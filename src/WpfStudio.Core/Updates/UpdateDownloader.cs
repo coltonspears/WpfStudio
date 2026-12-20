@@ -55,8 +55,14 @@ public sealed class UpdateDownloader(HttpClient http, string updatesDirectory) :
             await DownloadVerifiedAsync(asset, expected, archive, progress, cancellationToken).ConfigureAwait(false);
             progress?.Report(new UpdateProgress("Unpacking…"));
             var extracted = Path.Combine(folder, "package");
-            try { await ZipFile.ExtractToDirectoryAsync(archive, extracted, cancellationToken).ConfigureAwait(false); } // Refuses entries that would land outside the folder.
-            catch (InvalidDataException exception) { throw new UpdateException($"{asset.Name} is not a readable zip file.", exception); }
+            try
+            {
+                await ZipFile.ExtractToDirectoryAsync(archive, extracted, cancellationToken).ConfigureAwait(false);
+            } // Refuses entries that would land outside the folder.
+            catch (InvalidDataException exception)
+            {
+                throw new UpdateException($"{asset.Name} is not a readable zip file.", exception);
+            }
             File.Delete(archive);
             var root = FindPackageRoot(extracted) ?? throw new UpdateException($"{asset.Name} holds no {InstalledPackage.ExecutableName}.");
             var marker = InstalledPackage.TryRead(root, out var problem)
@@ -85,8 +91,14 @@ public sealed class UpdateDownloader(HttpClient http, string updatesDirectory) :
     /// <summary>Takes <c>.in-use</c> in an update's folder for this process alone; null when another process has it.</summary>
     public static FileStream? Hold(string folder)
     {
-        try { return new FileStream(Path.Combine(folder, InUseFileName), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose); }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return null; }
+        try
+        {
+            return new FileStream(Path.Combine(folder, InUseFileName), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     /// <summary>The update's folder in <paramref name="updatesDirectory"/> that holds a staged package, or null when it is not in one.</summary>
@@ -108,8 +120,14 @@ public sealed class UpdateDownloader(HttpClient http, string updatesDirectory) :
             using var probe = new FileStream(marker, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
             return false;
         }
-        catch (FileNotFoundException) { return false; } // Released just now.
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return true; }
+        catch (FileNotFoundException)
+        {
+            return false;
+        } // Released just now.
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return true;
+        }
     }
 
     private async Task DownloadVerifiedAsync(ReleaseAsset asset, string expectedSha256, string path, IProgress<UpdateProgress>? progress, CancellationToken cancellationToken)
@@ -175,9 +193,18 @@ public sealed class UpdateDownloader(HttpClient http, string updatesDirectory) :
     {
         if (address.Scheme != Uri.UriSchemeHttps) throw new UpdateException($"Updates are only downloaded over HTTPS, not from {address}.");
         HttpResponseMessage response;
-        try { response = await http.GetAsync(address, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false); }
-        catch (HttpRequestException exception) { throw new UpdateException($"The download could not start: {exception.Message}", exception); }
-        catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested) { throw new UpdateException("The download stopped answering.", exception); }
+        try
+        {
+            response = await http.GetAsync(address, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+        }
+        catch (HttpRequestException exception)
+        {
+            throw new UpdateException($"The download could not start: {exception.Message}", exception);
+        }
+        catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new UpdateException("The download stopped answering.", exception);
+        }
         if (!response.IsSuccessStatusCode)
         {
             using (response) throw new UpdateException($"GitHub answered {(int)response.StatusCode} {response.ReasonPhrase} for {Path.GetFileName(address.AbsolutePath)}.");
@@ -209,7 +236,10 @@ public sealed class UpdateDownloader(HttpClient http, string updatesDirectory) :
 
     internal static void DeleteDirectory(string folder)
     {
-        try { if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true); }
+        try
+        {
+            if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+        }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { /* In use, perhaps by the update that is installing; the next start removes it. */ }
     }
 

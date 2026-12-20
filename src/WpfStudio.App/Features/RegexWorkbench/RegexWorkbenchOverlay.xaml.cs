@@ -28,7 +28,10 @@ public partial class RegexWorkbenchOverlay : UserControl
         SampleEditor.TextChanged += (_, _) => Pull(() => _model!.Sample = SampleEditor.Text);
         Loaded += (_, _) => Attach(DataContext as RegexWorkbenchViewModel);
         Unloaded += (_, _) => Attach(null);
-        DataContextChanged += (_, _) => { if (IsLoaded) Attach(DataContext as RegexWorkbenchViewModel); };
+        DataContextChanged += (_, _) =>
+        {
+            if (IsLoaded) Attach(DataContext as RegexWorkbenchViewModel);
+        };
         IsVisibleChanged += (_, args) =>
         {
             if (args.NewValue is true) _ = Dispatcher.BeginInvoke(DispatcherPriority.Input, () => PatternEditor.TextArea.Focus());
@@ -60,10 +63,18 @@ public partial class RegexWorkbenchOverlay : UserControl
         if (_model is not { } model) return;
         switch (args.PropertyName)
         {
-            case nameof(RegexWorkbenchViewModel.Pattern): Push(PatternEditor, model.Pattern); break;
-            case nameof(RegexWorkbenchViewModel.Sample): Push(SampleEditor, model.Sample); break;
-            case nameof(RegexWorkbenchViewModel.Highlights): _matches.Show(model.Highlights); break;
-            case nameof(RegexWorkbenchViewModel.ErrorOffset): _error.Show(model.ErrorOffset); break;
+            case nameof(RegexWorkbenchViewModel.Pattern):
+                Push(PatternEditor, model.Pattern);
+                break;
+            case nameof(RegexWorkbenchViewModel.Sample):
+                Push(SampleEditor, model.Sample);
+                break;
+            case nameof(RegexWorkbenchViewModel.Highlights):
+                _matches.Show(model.Highlights);
+                break;
+            case nameof(RegexWorkbenchViewModel.ErrorOffset):
+                _error.Show(model.ErrorOffset);
+                break;
         }
     }
 
@@ -72,8 +83,14 @@ public partial class RegexWorkbenchOverlay : UserControl
     {
         if (_pushing || _model is null) return;
         _pushing = true;
-        try { update(); }
-        finally { _pushing = false; }
+        try
+        {
+            update();
+        }
+        finally
+        {
+            _pushing = false;
+        }
     }
 
     /// <summary>Puts the model's text in the editor when it differs, such as a loaded or saved expression.</summary>
@@ -81,8 +98,14 @@ public partial class RegexWorkbenchOverlay : UserControl
     {
         if (_pushing || editor.Text == text) return;
         _pushing = true;
-        try { editor.Text = text; }
-        finally { _pushing = false; }
+        try
+        {
+            editor.Text = text;
+        }
+        finally
+        {
+            _pushing = false;
+        }
     }
 
     private void SelectSample(int start, int length) => Select(SampleEditor, start, length);

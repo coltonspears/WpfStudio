@@ -467,7 +467,11 @@ public sealed class ApiLoadRunnerRefusalTests
         var request = LoadTesting.Get("Orders", "/orders");
         request.Auth = new ApiAuth { Kind = AuthKind.OAuth2, OAuth = new OAuthSettings { Token = new OAuthToken { AccessToken = access, ExpiresAt = DateTimeOffset.UtcNow.AddHours(1) } } };
         string? sent = null;
-        var capturing = new FakeLoadHandler(TimeProvider.System, (message, _) => { sent = message.Headers.Authorization?.ToString(); return FakeLoadHandler.Ok(); }, TimeSpan.Zero);
+        var capturing = new FakeLoadHandler(TimeProvider.System, (message, _) =>
+        {
+            sent = message.Headers.Authorization?.ToString();
+            return FakeLoadHandler.Ok();
+        }, TimeSpan.Zero);
         var runner = LoadTesting.Runner(LoadTesting.Collection("http://shop.test", request), Once, handler: capturing);
 
         await runner.RunAsync(CancellationToken.None);

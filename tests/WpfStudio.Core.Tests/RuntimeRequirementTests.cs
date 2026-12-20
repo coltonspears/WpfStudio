@@ -12,6 +12,7 @@ public sealed class RuntimeRequirementTests
     private static WorkspaceProject Project(string name, string? framework, bool executable = true, IReadOnlyList<ProjectDependency>? dependencies = null, bool sdkStyle = true, string? moniker = null, params string[] files) =>
         new(name, name, $@"C:\repo\{name}\{name}.csproj", framework, null, executable, files.Select(file => new WorkspaceFile($@"C:\repo\{name}\{file}", file, "Compile")).ToArray(),
             IsSdkStyle: sdkStyle, TargetFrameworkMoniker: moniker, Dependencies: dependencies);
+
     private static ProjectDependency Framework(string name) => new("Framework", name);
     private static ProjectDependency Package(string name) => new("Package", name, "1.0");
 
@@ -114,7 +115,10 @@ public sealed class RuntimeRequirementTests
             File.WriteAllText(path, """{ "msbuild-sdks": {} }""");
             Assert.Null(RuntimeRequirements.ReadGlobalJsonVersion(path));
         }
-        finally { File.Delete(path); }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     // ------------------------------------------------------------------ Release metadata and installers
@@ -129,6 +133,7 @@ public sealed class RuntimeRequirementTests
         """;
 
     private static string Hash(char digit) => new(digit, 128);
+
     private static string Asset(string name, string rid, string host = "builds.dotnet.microsoft.com", char hash = 'a') =>
         $$"""{ "name": "{{name}}", "rid": "{{rid}}", "url": "https://{{host}}/dotnet/{{name}}", "hash": "{{Hash(hash)}}" }""";
 
@@ -152,13 +157,16 @@ public sealed class RuntimeRequirementTests
     private sealed class Server(Func<Uri, HttpResponseMessage?> answer) : HttpMessageHandler
     {
         public List<Uri> Requests { get; } = [];
+
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Requests.Add(request.RequestUri!);
             return Task.FromResult(answer(request.RequestUri!) ?? new HttpResponseMessage(HttpStatusCode.NotFound));
         }
     }
+
     private static HttpResponseMessage Json(string text) => new(HttpStatusCode.OK) { Content = new StringContent(text, Encoding.UTF8, "application/json") };
+
     private static DotNetReleases Releases() => new(new HttpClient(new Server(url => url.AbsolutePath switch
     {
         "/dotnet/release-metadata/releases-index.json" => Json(Index),
@@ -202,6 +210,7 @@ public sealed class RuntimeRequirementTests
     private sealed class Launcher(int exitCode) : IInstallerLauncher
     {
         public List<(string Path, bool Existed, long Length)> Runs { get; } = [];
+
         public Task<int> RunAsync(string path, CancellationToken cancellationToken)
         {
             Runs.Add((path, System.IO.File.Exists(path), System.IO.File.Exists(path) ? new FileInfo(path).Length : 0));
@@ -238,7 +247,10 @@ public sealed class RuntimeRequirementTests
             Assert.False(System.IO.File.Exists(run.Path));
             Assert.Contains(messages, message => message.StartsWith("Installing Test runtime", StringComparison.Ordinal));
         }
-        finally { if (Directory.Exists(folder)) Directory.Delete(folder, true); }
+        finally
+        {
+            if (Directory.Exists(folder)) Directory.Delete(folder, true);
+        }
     }
 
     [Fact]
@@ -253,8 +265,14 @@ public sealed class RuntimeRequirementTests
             Assert.Empty(Directory.GetFiles(folder));
             await Assert.ThrowsAsync<InvalidOperationException>(() => installer.InstallAsync(file with { Url = new Uri("http://builds.dotnet.microsoft.com/x.exe") }, null, CancellationToken.None));
         }
-        finally { if (Directory.Exists(folder)) Directory.Delete(folder, true); }
+        finally
+        {
+            if (Directory.Exists(folder)) Directory.Delete(folder, true);
+        }
     }
 
-    private sealed class SynchronousProgress(Action<string> report) : IProgress<string> { public void Report(string value) => report(value); }
+    private sealed class SynchronousProgress(Action<string> report) : IProgress<string>
+    {
+        public void Report(string value) => report(value);
+    }
 }

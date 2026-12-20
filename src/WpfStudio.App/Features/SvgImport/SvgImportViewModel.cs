@@ -27,9 +27,13 @@ public sealed partial class SvgImportOutputChoice(SvgImportOutput kind, string t
     public SvgImportOutput Kind => kind;
     public string Text => text;
     public string Description => description;
-    [ObservableProperty] public partial bool IsAvailable { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool IsAvailable { get; set; } = true;
+
     /// <summary>Why the choice is not available for this picture; the dropdown shows it as a tooltip.</summary>
-    [ObservableProperty] public partial string? Reason { get; set; }
+    [ObservableProperty]
+    public partial string? Reason { get; set; }
 }
 
 /// <summary>
@@ -51,7 +55,10 @@ public sealed partial class SvgImportViewModel : ObservableObject
 
     public SvgImportViewModel(ISvgImportHost host, IFileDialogService files, IClipboardService clipboard, IUiDispatcher dispatcher)
     {
-        _host = host; _files = files; _clipboard = clipboard; _dispatcher = dispatcher;
+        _host = host;
+        _files = files;
+        _clipboard = clipboard;
+        _dispatcher = dispatcher;
         Outputs =
         [
             new(SvgImportOutput.DrawingImage, "DrawingImage resource", "A keyed DrawingImage for Image.Source, menus and buttons"),
@@ -72,7 +79,9 @@ public sealed partial class SvgImportViewModel : ObservableObject
 
     // ------------------------------------------------------------------ The overlay
 
-    [ObservableProperty] public partial bool IsOpen { get; set; }
+    [ObservableProperty]
+    public partial bool IsOpen { get; set; }
+
     partial void OnIsOpenChanged(bool value) => _host.SvgImportOverlayChanged(value);
 
     /// <summary>
@@ -84,7 +93,11 @@ public sealed partial class SvgImportViewModel : ObservableObject
         IsOpen = true;
         InsertAtCaretCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(InsertTarget));
-        if (_host.ActiveDocument is { State.Extension: ".svg" } svg) { SetSource(svg.State.Content, svg.State.Path); return; }
+        if (_host.ActiveDocument is { State.Extension: ".svg" } svg)
+        {
+            SetSource(svg.State.Content, svg.State.Path);
+            return;
+        }
         _dispatcher.Post(PrefillFromClipboard);
     }
 
@@ -92,19 +105,34 @@ public sealed partial class SvgImportViewModel : ObservableObject
     {
         if (!IsOpen) return;
         string? text;
-        try { text = _clipboard.TryGetText(); }
-        catch (Exception) { return; } // another application can hold the clipboard; prefilling is only a convenience
-        if (SvgImportConverter.LooksLikeSvg(text) && text != Source) { SourceName = "the clipboard"; Source = text!; }
+        try
+        {
+            text = _clipboard.TryGetText();
+        }
+        catch (Exception)
+        {
+            return;
+        } // another application can hold the clipboard; prefilling is only a convenience
+        if (SvgImportConverter.LooksLikeSvg(text) && text != Source)
+        {
+            SourceName = "the clipboard";
+            Source = text!;
+        }
     }
 
-    [RelayCommand] private void Close() => IsOpen = false;
+    [RelayCommand]
+    private void Close() => IsOpen = false;
 
     // ------------------------------------------------------------------ Source
 
-    [ObservableProperty] public partial string Source { get; set; } = "";
+    [ObservableProperty]
+    public partial string Source { get; set; } = "";
+
     partial void OnSourceChanged(string value) => ScheduleConversion();
+
     /// <summary>Where the source came from, for the summary line: a file name or "the clipboard".</summary>
-    [ObservableProperty] public partial string? SourceName { get; private set; }
+    [ObservableProperty]
+    public partial string? SourceName { get; private set; }
 
     private void SetSource(string text, string path)
     {
@@ -137,55 +165,82 @@ public sealed partial class SvgImportViewModel : ObservableObject
     private void Paste()
     {
         var text = _clipboard.TryGetText();
-        if (string.IsNullOrEmpty(text)) { _host.ShowStatus("The clipboard holds no text, or another application is using it. Try again."); return; }
+        if (string.IsNullOrEmpty(text))
+        {
+            _host.ShowStatus("The clipboard holds no text, or another application is using it. Try again.");
+            return;
+        }
         SourceName = "the clipboard";
         Source = text;
     }
 
     // ------------------------------------------------------------------ Options
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(UsesKey), nameof(KeyProblem), nameof(CanFreeze), nameof(ForegroundReason), nameof(CanUseForeground))]
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(UsesKey), nameof(KeyProblem), nameof(CanFreeze), nameof(ForegroundReason), nameof(CanUseForeground))]
     [NotifyCanExecuteChangedFor(nameof(SaveAsDictionaryCommand))]
     public partial SvgImportOutputChoice SelectedOutput { get; set; }
+
     partial void OnSelectedOutputChanged(SvgImportOutputChoice value) => ScheduleConversion();
 
     /// <summary>The Viewbox form goes into a layout and has no key.</summary>
     public bool UsesKey => SelectedOutput.Kind != SvgImportOutput.Viewbox;
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(KeyProblem))]
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(KeyProblem))]
     public partial string ResourceKey { get; set; } = "Icon";
+
     partial void OnResourceKeyChanged(string value) => ScheduleConversion();
     /// <summary>Why the key cannot be used, shown under the box as it is typed.</summary>
     public string? KeyProblem => UsesKey ? SvgImportConverter.ResourceKeyProblem(ResourceKey) : null;
 
-    [ObservableProperty] public partial int Decimals { get; set; } = 2;
+    [ObservableProperty]
+    public partial int Decimals { get; set; } = 2;
+
     partial void OnDecimalsChanged(int value) => ScheduleConversion();
 
-    [ObservableProperty] public partial bool UseForeground { get; set; }
+    [ObservableProperty]
+    public partial bool UseForeground { get; set; }
+
     partial void OnUseForegroundChanged(bool value) => ScheduleConversion();
+
     /// <summary>Why the colour cannot come from Foreground, or null when it can.</summary>
     public string? ForegroundReason => SelectedOutput.Kind != SvgImportOutput.Viewbox
         ? "Only the Viewbox form can take its colour from Foreground."
         : _read?.Picture?.ForegroundUnavailableReason is { } reason ? "Not for this picture: " + reason + "." : null;
+
     public bool CanUseForeground => ForegroundReason is null;
 
-    [ObservableProperty] public partial bool Freeze { get; set; }
+    [ObservableProperty]
+    public partial bool Freeze { get; set; }
+
     partial void OnFreezeChanged(bool value) => ScheduleConversion();
     public bool CanFreeze => SelectedOutput.Kind == SvgImportOutput.DrawingImage;
 
     // ------------------------------------------------------------------ Result
 
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(InsertAtCaretCommand), nameof(CopyCommand), nameof(SaveAsDictionaryCommand))]
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(InsertAtCaretCommand), nameof(CopyCommand), nameof(SaveAsDictionaryCommand))]
     public partial string Xaml { get; private set; } = "";
+
     /// <summary>What was converted and skipped: "12 paths, 2 gradients; skipped: 1 text element".</summary>
-    [ObservableProperty] public partial string Summary { get; private set; } = "";
-    [ObservableProperty] public partial string Notes { get; private set; } = "";
-    [ObservableProperty] public partial string? Error { get; private set; }
+    [ObservableProperty]
+    public partial string Summary { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string Notes { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string? Error { get; private set; }
+
     /// <summary>True from a change of the source or an option until its conversion lands; the result is stale meanwhile.</summary>
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(InsertAtCaretCommand), nameof(CopyCommand), nameof(SaveAsDictionaryCommand))]
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(InsertAtCaretCommand), nameof(CopyCommand), nameof(SaveAsDictionaryCommand))]
     public partial bool IsConverting { get; private set; }
+
     /// <summary>The output form the current <see cref="Xaml"/> was written in, for the preview.</summary>
-    [ObservableProperty] public partial SvgImportOutput XamlOutput { get; private set; }
+    [ObservableProperty]
+    public partial SvgImportOutput XamlOutput { get; private set; }
 
     public SvgImportSettings Settings => new(SelectedOutput.Kind, ResourceKey, Decimals, UseForeground && CanUseForeground, Freeze && CanFreeze);
 
@@ -195,7 +250,11 @@ public sealed partial class SvgImportViewModel : ObservableObject
         if (string.IsNullOrWhiteSpace(Source))
         {
             _conversion = null;
-            IsConverting = false; Xaml = ""; Summary = ""; Notes = ""; Error = null;
+            IsConverting = false;
+            Xaml = "";
+            Summary = "";
+            Notes = "";
+            Error = null;
             LastConversion = Task.CompletedTask;
             return;
         }
@@ -224,20 +283,33 @@ public sealed partial class SvgImportViewModel : ObservableObject
         catch (Exception ex)
         {
             if (!ReferenceEquals(_conversion, cancellation)) return;
-            Xaml = ""; Summary = ""; Notes = ""; Error = "The SVG could not be converted: " + ex.Message;
+            Xaml = "";
+            Summary = "";
+            Notes = "";
+            Error = "The SVG could not be converted: " + ex.Message;
         }
         finally
         {
             // Only the newest conversion is still referenced (and cancelled by the next change); older ones are done with.
-            if (ReferenceEquals(_conversion, cancellation)) { IsConverting = false; _conversion = null; }
+            if (ReferenceEquals(_conversion, cancellation))
+            {
+                IsConverting = false;
+                _conversion = null;
+            }
             cancellation.Dispose();
         }
     }
 
     private static SvgImportRead Read(string source, CancellationToken token)
     {
-        try { return new(source, SvgImportReader.Read(source, token), null); }
-        catch (InvalidDataException ex) { return new(source, null, ex.Message); }
+        try
+        {
+            return new(source, SvgImportReader.Read(source, token), null);
+        }
+        catch (InvalidDataException ex)
+        {
+            return new(source, null, ex.Message);
+        }
     }
 
     private void Apply(SvgImportRead read, SvgImportConversion? conversion, SvgImportSettings settings)
@@ -254,7 +326,11 @@ public sealed partial class SvgImportViewModel : ObservableObject
         OnPropertyChanged(nameof(ForegroundReason));
         OnPropertyChanged(nameof(CanUseForeground));
         // The preview reads both; clearing the XAML first keeps it from loading the old XAML as the new form.
-        if (XamlOutput != output) { Xaml = ""; XamlOutput = output; }
+        if (XamlOutput != output)
+        {
+            Xaml = "";
+            XamlOutput = output;
+        }
         Xaml = conversion?.Xaml ?? "";
         Error = read.Error ?? conversion?.Error;
         Summary = conversion is null ? "" : (SourceName is { } name ? "From " + name + ": " : "") + conversion.Summary;
@@ -313,7 +389,10 @@ public sealed partial class SvgImportViewModel : ObservableObject
         var xaml = Xaml;
         var path = await _files.SaveFileAsync("Save as resource dictionary", "XAML files|*.xaml", _xamlKey + ".xaml");
         if (path is null) return;
-        try { await AtomicFile.WriteAsync(path, Encoding.UTF8.GetBytes(SvgImportConverter.ResourceDictionary(xaml))); }
+        try
+        {
+            await AtomicFile.WriteAsync(path, Encoding.UTF8.GetBytes(SvgImportConverter.ResourceDictionary(xaml)));
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             Error = $"{Path.GetFileName(path)} could not be written: {ex.Message}";

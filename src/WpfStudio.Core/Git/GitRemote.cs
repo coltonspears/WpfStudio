@@ -104,6 +104,7 @@ public sealed partial record GitRemote(GitHost Host, string WebUrl, string Name)
 
     [GeneratedRegex(@"^(?:ssh://)?(?:[^@/]+@)?(?:ssh\.dev\.azure\.com|(?<legacy>vs-ssh\.visualstudio\.com))(?::22)?[:/]v3/(?<org>[^/]+)/(?<project>[^/]+)/(?<repo>[^/]+?)(?:\.git)?/?$", RegexOptions.IgnoreCase)]
     private static partial Regex AzureSsh();
+
     [GeneratedRegex(@"^(?:[^@/]+@)?(?<host>[A-Za-z0-9.\-]+):(?<path>[^/\\][^:]*)$")]
     private static partial Regex ScpLike();
 }

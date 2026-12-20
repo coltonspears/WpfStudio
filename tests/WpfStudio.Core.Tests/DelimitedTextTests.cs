@@ -56,7 +56,8 @@ public sealed class DelimitedTextTests
         Assert.Equal([1, 2, 5], table.Rows.Select(row => row.Line));
         Assert.Equal(3, table.ColumnCount);
         Assert.Equal("", table.Rows[2][2]);
-        Assert.False(table.IsCut); Assert.False(table.HasUnclosedQuote);
+        Assert.False(table.IsCut);
+        Assert.False(table.HasUnclosedQuote);
     }
 
     [Fact]

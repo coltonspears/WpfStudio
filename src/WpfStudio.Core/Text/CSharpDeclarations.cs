@@ -22,15 +22,28 @@ public static class CSharpDeclarations
         var bodies = new Stack<bool>();
         while (found.Count < limit && scanner.Read())
         {
-            if (scanner.Is('}')) { bodies.TryPop(out _); continue; }
+            if (scanner.Is('}'))
+            {
+                bodies.TryPop(out _);
+                continue;
+            }
             if (scanner.Is(';')) continue;
             int start = scanner.Start;
             switch (ReadHeader(ref scanner, inType: bodies.TryPeek(out var isType) && isType))
             {
-                case Header.Counted: found.Add(start); break;
-                case Header.CountedType: found.Add(start); bodies.Push(true); break;
-                case Header.ExtensionBlock: bodies.Push(true); break;
-                case Header.Namespace: bodies.Push(false); break;
+                case Header.Counted:
+                    found.Add(start);
+                    break;
+                case Header.CountedType:
+                    found.Add(start);
+                    bodies.Push(true);
+                    break;
+                case Header.ExtensionBlock:
+                    bodies.Push(true);
+                    break;
+                case Header.Namespace:
+                    bodies.Push(false);
+                    break;
             }
         }
         return found;
@@ -65,9 +78,17 @@ public static class CSharpDeclarations
             return ReadType(ref scanner, isEnum: word is "enum");
         if (word is "extension" && inType && scanner.Next is '(' or '<')
             return ReadType(ref scanner, isEnum: false) is Header.CountedType ? Header.ExtensionBlock : Header.Other;
-        if (word is "delegate" && scanner.Next != '*') { scanner.SkipStatement(); return Header.Counted; }
+        if (word is "delegate" && scanner.Next != '*')
+        {
+            scanner.SkipStatement();
+            return Header.Counted;
+        }
         // Outside a type only types are declared. What else stands there are using directives and statements.
-        if (!inType) { scanner.SkipStatement(); return Header.Other; }
+        if (!inType)
+        {
+            scanner.SkipStatement();
+            return Header.Other;
+        }
         return ReadMember(ref scanner, observable);
     }
 
@@ -98,10 +119,18 @@ public static class CSharpDeclarations
             if (scanner.Is('{')) // The body of a method, or the accessors of a property or an event.
             {
                 scanner.SkipBrackets();
-                if (!hasParameters && scanner.Next == '=') { scanner.Read(); scanner.SkipStatement(); } // The property's initializer.
+                if (!hasParameters && scanner.Next == '=')
+                {
+                    scanner.Read();
+                    scanner.SkipStatement();
+                } // The property's initializer.
                 return Counted();
             }
-            if (scanner.IsArrow) { scanner.SkipStatement(); return Counted(); }
+            if (scanner.IsArrow)
+            {
+                scanner.SkipStatement();
+                return Counted();
+            }
             if (scanner.Is('}')) return Header.Other; // Incomplete code. The brace closes the type, but losing count of it only misses rows.
             if (hasParameters)
             {
@@ -109,7 +138,11 @@ public static class CSharpDeclarations
                 continue;
             }
             if (scanner.Is('=')) return Field(oneVariable: !scanner.SkipStatement());
-            if (scanner.Is(',')) { scanner.SkipStatement(); return Field(oneVariable: false); }
+            if (scanner.Is(','))
+            {
+                scanner.SkipStatement();
+                return Field(oneVariable: false);
+            }
             if (scanner.Is('<')) scanner.SkipTypeArguments();
             else if (scanner.Is('[')) scanner.SkipBrackets();
             else if (scanner.Is('('))
@@ -160,8 +193,10 @@ public static class CSharpDeclarations
         public readonly ReadOnlySpan<char> Word => Start < _text.Length && IsWordStart(_text[Start]) && _text[Start] != '@' ? _text.AsSpan(Start, _end - Start) : default;
         public readonly bool Is(char punctuation) => _end == Start + 1 && _text[Start] == punctuation;
         public readonly bool IsArrow => _end == Start + 2 && _text[Start] == '=' && _text[Start + 1] == '>';
+
         public readonly bool IsModifier => Word is "public" or "private" or "protected" or "internal" or "static" or "sealed" or "abstract" or "partial"
             or "readonly" or "ref" or "unsafe" or "new" or "file" or "extern" or "virtual" or "override" or "async" or "volatile" or "required" or "const" or "fixed";
+
         /// <summary>The current token comes after a name, with or without type arguments.</summary>
         public readonly bool FollowsName => _wordBefore || _before == '>';
 
@@ -174,6 +209,7 @@ public static class CSharpDeclarations
                 return ahead.Read() ? _text[ahead.Start] : '\0';
             }
         }
+
         public readonly bool NextIsWord => IsWordStart(Next);
 
         /// <summary>Moves to the next token, past whitespace, comments and directives. False at the end.</summary>
@@ -260,7 +296,11 @@ public static class CSharpDeclarations
                 if (Is('=') || IsArrow) inExpression = true;
                 if (Is(',')) declaresAnother |= NextIsVariable();
                 if (Is('(') || Is('[')) SkipBrackets();
-                else if (Is('{')) { SkipBrackets(); if (!inExpression) return declaresAnother; }
+                else if (Is('{'))
+                {
+                    SkipBrackets();
+                    if (!inExpression) return declaresAnother;
+                }
                 else if (Is('}')) return declaresAnother;
             }
             while (Read());
@@ -392,8 +432,16 @@ public static class CSharpDeclarations
             for (int depth = 1; index < _text.Length;)
             {
                 char c = _text[index];
-                if (IsLiteralStart(index)) { index = SkipLiteral(index); continue; }
-                if (c == '/' && At(index + 1) is '/' or '*') { index = SkipTrivia(index); continue; } // A comment may hold a brace.
+                if (IsLiteralStart(index))
+                {
+                    index = SkipLiteral(index);
+                    continue;
+                }
+                if (c == '/' && At(index + 1) is '/' or '*')
+                {
+                    index = SkipTrivia(index);
+                    continue;
+                } // A comment may hold a brace.
                 if (c is '(' or '[' or '{') depth++;
                 else if (c is ')' or ']' or '}' && --depth == 0) return index + 1;
                 else if (c == ':' && depth == 1) // A format goes up to the brace.

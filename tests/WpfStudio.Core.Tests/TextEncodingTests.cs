@@ -79,6 +79,9 @@ public sealed class TextEncodingTests
             Assert.True(written.AsSpan().StartsWith(Encoding.Unicode.GetPreamble()));
             Assert.Equal("after", File.ReadAllText(path));
         }
-        finally { File.Delete(path); }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 }

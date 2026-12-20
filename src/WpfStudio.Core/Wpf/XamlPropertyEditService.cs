@@ -164,53 +164,88 @@ public static class XamlPropertyEditService
     }
 
     private static XamlPropertyEditResult Fail(string message) => new(null, message, message);
+
     private static bool TryIdentity(XamlPropertyEditRequest request, out Identity? identity, out string? error)
     {
-        identity = null; error = null;
+        identity = null;
+        error = null;
         if (string.IsNullOrWhiteSpace(request.OwnerType) || string.IsNullOrWhiteSpace(request.OwnerAssembly))
-        { error = "Canonical CLR property owner and assembly metadata are required; a display name alone is ambiguous."; return false; }
+        {
+            error = "Canonical CLR property owner and assembly metadata are required; a display name alone is ambiguous.";
+            return false;
+        }
         var dot = request.OwnerType.LastIndexOf('.');
         var owner = request.OwnerType[(dot + 1)..];
         var ns = dot < 0 ? "" : request.OwnerType[..dot];
         VerifyIdentifier(owner);
         if (ns.Length > 0 && ns.Split('.').Any(part => !ValidIdentifier(part))
             || request.OwnerAssembly.Any(c => !char.IsLetterOrDigit(c) && c is not ('_' or '-' or '.')))
-        { error = "The CLR property owner identity cannot be represented unambiguously in XAML."; return false; }
+        {
+            error = "The CLR property owner identity cannot be represented unambiguously in XAML.";
+            return false;
+        }
         if (!SplitProperty(request.Property, out var prefix, out var namedOwner, out var member))
-        { error = "Use a property name or a single owner-qualified attached property name."; return false; }
+        {
+            error = "Use a property name or a single owner-qualified attached property name.";
+            return false;
+        }
         if (namedOwner is not null && namedOwner != owner)
-        { error = "The property display identifier does not match its canonical CLR owner."; return false; }
+        {
+            error = "The property display identifier does not match its canonical CLR owner.";
+            return false;
+        }
         if (!request.IsAttached && (prefix is not null || namedOwner is not null))
-        { error = "A verified normal CLR property must be requested by its bare member name."; return false; }
+        {
+            error = "A verified normal CLR property must be requested by its bare member name.";
+            return false;
+        }
         if (!request.IsAttached && member == "xmlns")
-        { error = "Namespace declarations cannot be edited as CLR property values."; return false; }
+        {
+            error = "Namespace declarations cannot be edited as CLR property values.";
+            return false;
+        }
         identity = new Identity(member!, owner, ns, request.OwnerAssembly, prefix);
         return true;
     }
+
     private static bool SplitProperty(string name, out string? prefix, out string? owner, out string? member)
     {
-        prefix = null; owner = null; member = null;
+        prefix = null;
+        owner = null;
+        member = null;
         if (string.IsNullOrWhiteSpace(name)) return false;
         var colon = name.IndexOf(':');
         if (colon >= 0)
         {
             if (colon != name.LastIndexOf(':') || !ValidIdentifier(name[..colon])) return false;
-            prefix = name[..colon]; name = name[(colon + 1)..];
+            prefix = name[..colon];
+            name = name[(colon + 1)..];
         }
         var dot = name.IndexOf('.');
         if (dot >= 0)
         {
             if (dot != name.LastIndexOf('.') || !ValidIdentifier(name[..dot])) return false;
-            owner = name[..dot]; name = name[(dot + 1)..];
+            owner = name[..dot];
+            name = name[(dot + 1)..];
         }
         if (!ValidIdentifier(name)) return false;
-        member = name; return true;
+        member = name;
+        return true;
     }
+
     private static bool ValidIdentifier(string value)
     {
-        try { VerifyIdentifier(value); return true; }
-        catch (XmlException) { return false; }
+        try
+        {
+            VerifyIdentifier(value);
+            return true;
+        }
+        catch (XmlException)
+        {
+            return false;
+        }
     }
+
     private static void VerifyIdentifier(string value)
     {
         XmlConvert.VerifyNCName(value);
@@ -239,6 +274,7 @@ public static class XamlPropertyEditService
         // Without that schema proof, never introduce a potentially duplicate local value.
         return Match.Ambiguous;
     }
+
     private static Match OwnerMatches(string? uri, string owner, Identity identity, string? sourceAssembly)
     {
         if (uri == Presentation)
@@ -254,11 +290,13 @@ public static class XamlPropertyEditService
         if (string.IsNullOrWhiteSpace(assembly)) return Match.Ambiguous;
         return owner == identity.Owner && parts[0] == identity.Namespace && string.Equals(assembly, identity.Assembly, StringComparison.OrdinalIgnoreCase) ? Match.Yes : Match.No;
     }
+
     private static bool IsKnownWpfOwner(Identity identity) => identity.Assembly is "PresentationFramework" or "PresentationCore" or "WindowsBase"
         && identity.Namespace is "System.Windows" or "System.Windows.Controls" or "System.Windows.Controls.Primitives" or "System.Windows.Documents"
             or "System.Windows.Input" or "System.Windows.Media" or "System.Windows.Media.Animation" or "System.Windows.Media.Effects"
             or "System.Windows.Media.Imaging" or "System.Windows.Media.Media3D" or "System.Windows.Navigation" or "System.Windows.Shapes"
             or "System.Windows.Shell" or "System.Windows.Automation";
+
     private static string? InsertionName(Element selected, Identity identity, XamlPropertyEditRequest request)
     {
         if (!request.IsAttached) return identity.Member;
@@ -270,6 +308,7 @@ public static class XamlPropertyEditService
             .OrderBy(pair => pair.Key.Length).ThenBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => pair.Key).FirstOrDefault();
         return match is null ? null : (match.Length == 0 ? "" : match + ":") + identity.Owner + "." + identity.Member;
     }
+
     private static Dictionary<string, string> InScopeNamespaces(XElement element)
     {
         var namespaces = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -281,6 +320,7 @@ public static class XamlPropertyEditService
         }
         return namespaces;
     }
+
     private static bool IsNullExpression(string value, XElement scope)
     {
         value = value.Trim();
@@ -288,19 +328,25 @@ public static class XamlPropertyEditService
         var prefix = value[1..^6];
         return ValidIdentifier(prefix) && scope.GetNamespaceOfPrefix(prefix)?.NamespaceName == Language;
     }
+
     private static bool IsTextBlockText(XamlPropertyEditRequest request, Identity identity) => !request.IsAttached
         && request.OwnerType == "System.Windows.Controls.TextBlock" && request.OwnerAssembly == "PresentationFramework"
         && identity.Member == "Text" && request.ContentProperty == "Inlines";
+
     private static bool IsExpression(string value) => value.TrimStart().StartsWith('{') && !value.TrimStart().StartsWith("{}", StringComparison.Ordinal);
+
     private static bool ContainsExpression(Element element) => element.Xml.DescendantsAndSelf().Any(e =>
         e.Name.NamespaceName == Presentation && e.Name.LocalName is "Binding" or "MultiBinding" or "PriorityBinding" or "StaticResource" or "DynamicResource"
         || e.Name.NamespaceName == Language && e.Name.LocalName is "Static" or "Reference"
         || e.Attributes().Where(a => !a.IsNamespaceDeclaration).Any(a => IsExpression(a.Value)));
+
     private static TextEdit RemoveElement(Element element, string text) => new(element.Start, element.End - element.Start, PreservedComments(element, text));
+
     private static string PreservedComments(Element element, string text)
     {
         var parts = new List<Part>();
-        var pending = new Stack<Element>(); pending.Push(element);
+        var pending = new Stack<Element>();
+        pending.Push(element);
         while (pending.TryPop(out var current))
         {
             parts.AddRange(current.Parts.Where(p => p.Kind is PartKind.Comment or PartKind.Instruction));
@@ -308,6 +354,7 @@ public static class XamlPropertyEditService
         }
         return string.Concat(parts.OrderBy(p => p.Start).Select(p => text[p.Start..p.End]));
     }
+
     private static void RemoveContent(Element selected, IReadOnlyList<Part> content, string text, List<TextEdit> edits)
     {
         // xml:space makes otherwise blank text a real local value; it must also be cleared.
@@ -316,12 +363,14 @@ public static class XamlPropertyEditService
         foreach (var part in owned)
             edits.Add(part.Child is { } child ? RemoveElement(child, text) : new TextEdit(part.Start, part.ActualEnd - part.Start, ""));
     }
+
     private static char PreferredQuote(Element element)
     {
         for (var current = element; current is not null; current = current.Parent)
             if (current.Attributes.LastOrDefault() is { } attribute) return attribute.Quote;
         return '"';
     }
+
     private static (int Start, string Separator) Insertion(Element element, string text)
     {
         var start = element.Attributes.LastOrDefault()?.End ?? element.NameEnd;
@@ -335,6 +384,7 @@ public static class XamlPropertyEditService
         }
         return (start, " ");
     }
+
     private static string EscapeLiteral(string value, char quote)
     {
         var result = new StringBuilder();

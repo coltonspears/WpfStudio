@@ -64,8 +64,15 @@ public sealed record ProxyEnvironment(IReadOnlyDictionary<string, string> Variab
                 notes.Add($"Windows is asked which proxy it uses for {SystemProbe.Host} as each terminal or agent starts. An automatic configuration script can choose another for other hosts, but only that one answer is passed, and Windows' list of hosts that skip the proxy is not.");
                 if (resolveSystemProxy is null) return new(Empty.Variables, notes);
                 Uri? proxy;
-                try { proxy = resolveSystemProxy(SystemProbe); }
-                catch (Exception exception) { notes.Add("Windows' proxy could not be read (" + exception.Message + "), so none is passed."); return new(Empty.Variables, notes); }
+                try
+                {
+                    proxy = resolveSystemProxy(SystemProbe);
+                }
+                catch (Exception exception)
+                {
+                    notes.Add("Windows' proxy could not be read (" + exception.Message + "), so none is passed.");
+                    return new(Empty.Variables, notes);
+                }
                 if (proxy is not { IsAbsoluteUri: true } || !IsProxyScheme(proxy.Scheme) || SameServer(proxy, SystemProbe)) return new(Empty.Variables, notes);
                 // Windows sends local addresses direct; a variable WpfStudio was started with keeps its hosts.
                 var noProxy = Join(Split(readVariable(NoProxy)).Concat(Loopback));
@@ -134,7 +141,11 @@ public sealed record ProxyEnvironment(IReadOnlyDictionary<string, string> Variab
         var colon = item.LastIndexOf(':');
         var singleColon = colon > 0 && item.IndexOf(':', StringComparison.Ordinal) == colon;
         var afterBracket = item.StartsWith('[') && colon > item.IndexOf(']', StringComparison.Ordinal);
-        if (singleColon || afterBracket) { port = item[(colon + 1)..]; item = item[..colon]; }
+        if (singleColon || afterBracket)
+        {
+            port = item[(colon + 1)..];
+            item = item[..colon];
+        }
         if (port is "*" or "") port = null;
         else if (port is not null && !port.All(char.IsAsciiDigit)) return null;
         var host = item.Trim('[', ']');
@@ -196,6 +207,7 @@ public sealed record ProxyEnvironment(IReadOnlyDictionary<string, string> Variab
     private static string Join(IEnumerable<string> entries) => string.Join(",", entries.Distinct(StringComparer.OrdinalIgnoreCase));
 
     private static bool Has(IReadOnlyDictionary<string, string> variables, string name) => Get(variables, name) is { Length: > 0 };
+
     private static string? Get(IReadOnlyDictionary<string, string> variables, string name) =>
         variables.TryGetValue(name, out var value) ? value : variables.FirstOrDefault(pair => string.Equals(pair.Key, name, StringComparison.OrdinalIgnoreCase)).Value;
 

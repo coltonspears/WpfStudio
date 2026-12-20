@@ -82,8 +82,14 @@ public sealed partial class AzureDevOpsProvider
     /// <summary>The repository's id, which the build filters need; null when it cannot be read, and then the lists cover the project.</summary>
     private async Task<string?> RepositoryIdAsync(CancellationToken cancellationToken)
     {
-        try { return (await RepositoryAsync(cancellationToken).ConfigureAwait(false)).Str("id"); }
-        catch (DevOpsAccessDeniedException) { return null; }
+        try
+        {
+            return (await RepositoryAsync(cancellationToken).ConfigureAwait(false)).Str("id");
+        }
+        catch (DevOpsAccessDeniedException)
+        {
+            return null;
+        }
     }
 
     private DevOpsRun Run(JsonElement build)

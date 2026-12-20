@@ -14,11 +14,13 @@ public sealed class CompareShellTests
     {
         public Queue<string?> Files { get; } = new();
         public List<(string Title, string? Folder)> Asked { get; } = [];
+
         public Task<string?> OpenFileAsync(string title, string filter, string? initialDirectory = null)
         {
             Asked.Add((title, initialDirectory));
             return Task.FromResult(Files.TryDequeue(out var path) ? path : null);
         }
+
         public Task<string?> SaveFileAsync(string title, string filter, string? suggestedFileName = null) => Task.FromResult<string?>(null);
         public Task<string?> OpenFolderAsync(string title, string? initialDirectory = null) => Task.FromResult<string?>(null);
     }
@@ -222,7 +224,8 @@ public sealed class CompareShellTests
         await using var test = Create(picker, shown);
         var left = await WriteAsync(test, "a.txt", "one\ntwo\n");
         var right = await WriteAsync(test, Path.Combine("other", "b.txt"), "one\nthree\n");
-        picker.Files.Enqueue(left); picker.Files.Enqueue(right);
+        picker.Files.Enqueue(left);
+        picker.Files.Enqueue(right);
 
         await test.Shell.CompareTwoFilesCommand.ExecuteAsync(null);
 
@@ -235,7 +238,8 @@ public sealed class CompareShellTests
 
         var binary = Path.Combine(test.Root, "logo.png");
         await File.WriteAllBytesAsync(binary, [0x89, 0x50, 0x4E, 0x47, 0x00, 0x00]);
-        picker.Files.Enqueue(left); picker.Files.Enqueue(binary);
+        picker.Files.Enqueue(left);
+        picker.Files.Enqueue(binary);
         await test.Shell.CompareTwoFilesCommand.ExecuteAsync(null);
         Assert.Single(shown);
         Assert.Empty(test.Shell.Comparisons);

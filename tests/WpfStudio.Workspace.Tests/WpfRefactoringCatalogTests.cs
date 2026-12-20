@@ -85,10 +85,19 @@ public sealed class WpfRefactoringCatalogTests(ITestOutputHelper output)
     {
         var count = 0;
         var id = fixture.Document.Id;
-        void Count(DocumentId requested) { if (requested == id) Interlocked.Increment(ref count); }
+        void Count(DocumentId requested)
+        {
+            if (requested == id) Interlocked.Increment(ref count);
+        }
         WpfRefactoringCatalog.SemanticModelRequested += Count;
-        try { await work(); }
-        finally { WpfRefactoringCatalog.SemanticModelRequested -= Count; }
+        try
+        {
+            await work();
+        }
+        finally
+        {
+            WpfRefactoringCatalog.SemanticModelRequested -= Count;
+        }
         return count;
     }
 }

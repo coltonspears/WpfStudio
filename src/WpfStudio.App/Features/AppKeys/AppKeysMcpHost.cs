@@ -20,7 +20,11 @@ public sealed class AppKeysMcpHost(IUiDispatcher dispatcher, StudioMcpHost studi
         // Nothing is thrown on the UI thread: what the shell cannot answer is said once back here.
         await dispatcher.InvokeAsync(() =>
         {
-            if (studio.AttachedShell is not IAppKeysHost shell) { starting = true; return; }
+            if (studio.AttachedShell is not IAppKeysHost shell)
+            {
+                starting = true;
+                return;
+            }
             if (shell.WorkspacePath is null) return;
             sources = AppKeysSolution.Sources(shell.LoadedProjects);
             open = shell.OpenDocumentTexts();

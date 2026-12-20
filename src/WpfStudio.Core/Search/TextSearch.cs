@@ -68,7 +68,10 @@ public static class TextSearch
                     if (match.Length > 0) (spans ??= []).Add(new(match.Index, match.Length));
             }
             // An expression that cannot finish on this file's lines will not on the next one either.
-            catch (RegexMatchTimeoutException) { break; }
+            catch (RegexMatchTimeoutException)
+            {
+                break;
+            }
             if (spans is { Count: > 0 })
             {
                 found.Add(new LineMatch(path, number, start, line.ToString(), spans.ToArray()));
@@ -118,7 +121,8 @@ public static class TextSearch
                             limitReached = true;
                             stop.Cancel();
                         }
-                        lines += file.Lines.Count; matches += file.MatchCount;
+                        lines += file.Lines.Count;
+                        matches += file.MatchCount;
                         batch.Add(file);
                     }
                     results[nextToReport] = null;
@@ -151,7 +155,10 @@ public static class TextSearch
                         if (skipped == Skipped.Large) Interlocked.Increment(ref skippedLarge);
                         else if (skipped == Skipped.Binary) Interlocked.Increment(ref skippedBinary);
                     }
-                    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { Interlocked.Increment(ref unreadable); }
+                    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                    {
+                        Interlocked.Increment(ref unreadable);
+                    }
                 }
                 if (text is not null)
                 {

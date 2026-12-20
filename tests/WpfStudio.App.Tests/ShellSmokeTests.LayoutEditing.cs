@@ -88,7 +88,10 @@ public sealed partial class ShellSmokeTests
             await Task.WhenAny(diffOpened.Task, commit).WaitAsync(TimeSpan.FromSeconds(15));
             Assert.True(shell.IsPreviewOpen, model.Status);
         }
-        finally { shell.PropertyChanged -= changed; }
+        finally
+        {
+            shell.PropertyChanged -= changed;
+        }
         var change = Assert.Single(shell.ChangeReview.Changes);
         Assert.Contains("Width=\"264\" Height=\"42\" Content=\"Create workspace\"", change.After);
         Assert.Equal(source, document.State.Content);

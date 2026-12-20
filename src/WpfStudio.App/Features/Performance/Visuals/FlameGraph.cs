@@ -17,21 +17,52 @@ public sealed class FlameGraph : FrameworkElement
 {
     public static readonly DependencyProperty GraphProperty = DependencyProperty.Register(nameof(Graph), typeof(TraceFlameGraph), typeof(FlameGraph),
         new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsMeasure | FrameworkPropertyMetadataOptions.AffectsRender, (d, _) => ((FlameGraph)d).Reset()));
+
     public static readonly DependencyProperty SearchProperty = DependencyProperty.Register(nameof(Search), typeof(string), typeof(FlameGraph), new FrameworkPropertyMetadata("", FrameworkPropertyMetadataOptions.AffectsRender));
     public static readonly DependencyProperty SelectedFrameIdProperty = DependencyProperty.Register(nameof(SelectedFrameId), typeof(int), typeof(FlameGraph), new FrameworkPropertyMetadata(-1, FrameworkPropertyMetadataOptions.AffectsRender));
     public static readonly DependencyProperty SelectCommandProperty = DependencyProperty.Register(nameof(SelectCommand), typeof(ICommand), typeof(FlameGraph));
     public static readonly DependencyProperty ZoomCommandProperty = DependencyProperty.Register(nameof(ZoomCommand), typeof(ICommand), typeof(FlameGraph));
     public static readonly DependencyProperty EmptyTextProperty = DependencyProperty.Register(nameof(EmptyText), typeof(string), typeof(FlameGraph), new FrameworkPropertyMetadata("Nothing was measured here", FrameworkPropertyMetadataOptions.AffectsRender));
-    public TraceFlameGraph? Graph { get => (TraceFlameGraph?)GetValue(GraphProperty); set => SetValue(GraphProperty, value); }
+
+    public TraceFlameGraph? Graph
+    {
+        get => (TraceFlameGraph?)GetValue(GraphProperty);
+        set => SetValue(GraphProperty, value);
+    }
+
     /// <summary>Boxes whose method or module contains this text stay bright; the rest step back.</summary>
-    public string? Search { get => (string?)GetValue(SearchProperty); set => SetValue(SearchProperty, value); }
+    public string? Search
+    {
+        get => (string?)GetValue(SearchProperty);
+        set => SetValue(SearchProperty, value);
+    }
+
     /// <summary>Every box of this method is outlined, wherever it is called from.</summary>
-    public int SelectedFrameId { get => (int)GetValue(SelectedFrameIdProperty); set => SetValue(SelectedFrameIdProperty, value); }
+    public int SelectedFrameId
+    {
+        get => (int)GetValue(SelectedFrameIdProperty);
+        set => SetValue(SelectedFrameIdProperty, value);
+    }
+
     /// <summary>Run with the <see cref="TraceFlameNode"/> that was clicked.</summary>
-    public ICommand? SelectCommand { get => (ICommand?)GetValue(SelectCommandProperty); set => SetValue(SelectCommandProperty, value); }
+    public ICommand? SelectCommand
+    {
+        get => (ICommand?)GetValue(SelectCommandProperty);
+        set => SetValue(SelectCommandProperty, value);
+    }
+
     /// <summary>Run with the <see cref="TraceFlameNode"/> that was double-clicked.</summary>
-    public ICommand? ZoomCommand { get => (ICommand?)GetValue(ZoomCommandProperty); set => SetValue(ZoomCommandProperty, value); }
-    public string EmptyText { get => (string)GetValue(EmptyTextProperty); set => SetValue(EmptyTextProperty, value); }
+    public ICommand? ZoomCommand
+    {
+        get => (ICommand?)GetValue(ZoomCommandProperty);
+        set => SetValue(ZoomCommandProperty, value);
+    }
+
+    public string EmptyText
+    {
+        get => (string)GetValue(EmptyTextProperty);
+        set => SetValue(EmptyTextProperty, value);
+    }
 
     private const double RowHeight = 20, MinLabelWidth = 34;
     private readonly Dictionary<int, FrameStyle> _styles = [];
@@ -44,12 +75,21 @@ public sealed class FlameGraph : FrameworkElement
 
     public FlameGraph()
     {
-        Focusable = true; ClipToBounds = true; SnapsToDevicePixels = true;
+        Focusable = true;
+        ClipToBounds = true;
+        SnapsToDevicePixels = true;
         ToolTipService.SetInitialShowDelay(this, 300);
         ToolTipService.SetBetweenShowDelay(this, 0);
     }
 
-    private void Reset() { _laidOutFor = -1; _styles.Clear(); _hover = null; _focus = null; ToolTip = null; }
+    private void Reset()
+    {
+        _laidOutFor = -1;
+        _styles.Clear();
+        _hover = null;
+        _focus = null;
+        ToolTip = null;
+    }
 
     protected override Size MeasureOverride(Size availableSize)
     {
@@ -57,14 +97,23 @@ public sealed class FlameGraph : FrameworkElement
         return new(double.IsInfinity(availableSize.Width) ? 480 : 0, double.IsInfinity(availableSize.Height) ? natural : Math.Min(natural, availableSize.Height));
     }
 
-    protected override void OnRenderSizeChanged(SizeChangedInfo sizeInfo) { base.OnRenderSizeChanged(sizeInfo); _laidOutFor = -1; }
+    protected override void OnRenderSizeChanged(SizeChangedInfo sizeInfo)
+    {
+        base.OnRenderSizeChanged(sizeInfo);
+        _laidOutFor = -1;
+    }
 
     private void Layout()
     {
         double width = ActualWidth;
         if (width == _laidOutFor) return;
-        _laidOutFor = width; _hover = null;
-        if (Graph is not { Total: > 0, Nodes.Count: > 0 } graph || width < 8) { _rows = []; return; }
+        _laidOutFor = width;
+        _hover = null;
+        if (Graph is not { Total: > 0, Nodes.Count: > 0 } graph || width < 8)
+        {
+            _rows = [];
+            return;
+        }
         if (_styles.Count == 0)
         {
             var surface = ChartPalette.Resource(this, "SurfaceBrush", Colors.Black);
@@ -176,25 +225,43 @@ public sealed class FlameGraph : FrameworkElement
         InvalidateVisual();
     }
 
-    protected override void OnMouseLeave(MouseEventArgs e) { base.OnMouseLeave(e); _hover = null; InvalidateVisual(); }
+    protected override void OnMouseLeave(MouseEventArgs e)
+    {
+        base.OnMouseLeave(e);
+        _hover = null;
+        InvalidateVisual();
+    }
 
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
     {
-        base.OnMouseLeftButtonDown(e); Focus();
+        base.OnMouseLeftButtonDown(e);
+        Focus();
         if (Hit(e.GetPosition(this)) is not { } hit) return;
         _focus = hit;
         Run(e.ClickCount >= 2 ? ZoomCommand : SelectCommand, hit);
-        e.Handled = true; InvalidateVisual();
+        e.Handled = true;
+        InvalidateVisual();
     }
 
-    private static void Run(ICommand? command, Box box) { if (command?.CanExecute(box.Node) == true) command.Execute(box.Node); }
+    private static void Run(ICommand? command, Box box)
+    {
+        if (command?.CanExecute(box.Node) == true) command.Execute(box.Node);
+    }
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
         Layout();
         if (_rows.Length == 0 || _rows[0].Count == 0) return;
-        if (_focus is not { } current) { if (e.Key is Key.Down or Key.Right or Key.Left or Key.Up) { Move(_rows[0][0]); e.Handled = true; } return; }
+        if (_focus is not { } current)
+        {
+            if (e.Key is Key.Down or Key.Right or Key.Left or Key.Up)
+            {
+                Move(_rows[0][0]);
+                e.Handled = true;
+            }
+            return;
+        }
         var row = _rows[current.Depth];
         int index = row.IndexOf(current);
         double middle = current.X + current.Width / 2;
@@ -207,8 +274,16 @@ public sealed class FlameGraph : FrameworkElement
             Key.Down => current.Depth + 1 < _rows.Length ? _rows[current.Depth + 1].FirstOrDefault(box => box.X >= current.X - 0.01 && box.X < current.X + current.Width) : null,
             _ => null,
         };
-        if (e.Key == Key.Enter) { Run(ZoomCommand, current); e.Handled = true; }
-        else if (next is not null) { Move(next); e.Handled = true; }
+        if (e.Key == Key.Enter)
+        {
+            Run(ZoomCommand, current);
+            e.Handled = true;
+        }
+        else if (next is not null)
+        {
+            Move(next);
+            e.Handled = true;
+        }
     }
 
     private void Move(Box box)
@@ -220,6 +295,7 @@ public sealed class FlameGraph : FrameworkElement
     }
 
     protected override AutomationPeer OnCreateAutomationPeer() => new FlamePeer(this);
+
     private sealed class FlamePeer(FlameGraph owner) : FrameworkElementAutomationPeer(owner)
     {
         protected override string GetClassNameCore() => nameof(FlameGraph);

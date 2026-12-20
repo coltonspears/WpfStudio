@@ -24,6 +24,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
     private int applyingBreakpoints;
     private readonly List<DapBreakpoint> changesWhileApplying = [];
     public DebuggerViewModel(DebugSession session, IUiDispatcher dispatcher, IDebugAdapterProvider adapters, IMessenger messenger) : this(session, dispatcher, adapters, messenger, new BreakpointStore()) { }
+
     internal DebuggerViewModel(DebugSession session, IUiDispatcher dispatcher, IDebugAdapterProvider adapters, IMessenger messenger, BreakpointStore store)
     {
         this.session = session;
@@ -40,6 +41,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
         session.Output += output.Append;
         session.Error += OnError;
     }
+
     public string AdapterDescription => adapters.Description;
     public bool IsAdapterMissing => !File.Exists(session.AdapterPath);
 
@@ -49,6 +51,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
 
     [ObservableProperty]
     public partial string AdapterStatus { get; set; } = "";
+
     private bool CanInstallAdapter() => !IsInstallingAdapter;
 
     [RelayCommand(CanExecute = nameof(CanInstallAdapter))]
@@ -73,6 +76,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
             OnPropertyChanged(nameof(IsAdapterMissing));
         }
     }
+
     /// <summary>True when the adapter is present, installing it first if the user agrees.</summary>
     public async Task<bool> EnsureAdapterAsync(Func<Task<bool>> confirm)
     {
@@ -81,6 +85,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
         await InstallAdapterAsync();
         return !IsAdapterMissing;
     }
+
     public ObservableCollection<BreakpointViewModel> Breakpoints => store.Breakpoints;
     public ObservableCollection<DebugThread> Threads { get; } = [];
     public ObservableCollection<DebugFrame> Frames { get; } = [];
@@ -119,6 +124,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
 
     [ObservableProperty]
     public partial bool StopAtEntry { get; set; }
+
     public DebugLaunchOptions LaunchOptions => new(JustMyCode, StepFiltering, StopAtEntry);
     /// <summary>The assemblies the debuggee has loaded, matching <see cref="ModuleFilter"/>. They stay listed after the session ends, until the next one starts.</summary>
     public ObservableCollection<DebugModule> Modules { get; } = [];
@@ -126,12 +132,14 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
 
     [ObservableProperty]
     public partial string ModuleFilter { get; set; } = "";
+
     partial void OnModuleFilterChanged(string value)
     {
         Modules.Clear();
         foreach (var module in allModules.Where(MatchesModuleFilter)) Modules.Add(module);
         OnPropertyChanged(nameof(ModuleSummary));
     }
+
     public string ModuleSummary => allModules.Count == 0 ? "Modules are listed while a program is being debugged."
         : $"{allModules.Count} module{(allModules.Count == 1 ? "" : "s")} · {allModules.Count(module => module.HasSymbols)} with symbols" + (Modules.Count < allModules.Count ? $" · {Modules.Count} shown" : "");
 
@@ -148,14 +156,17 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
     [NotifyPropertyChangedFor(nameof(CanDetach))]
     [NotifyCanExecuteChangedFor(nameof(DetachCommand))]
     public partial bool IsActive { get; set; }
+
     public bool CanDetach => IsActive && session.CanDetach;
 
     [ObservableProperty]
     public partial bool IsStopped { get; set; }
+
     partial void OnIsStoppedChanged(bool value) => messenger.Send(new DebuggerStateMessage(value));
 
     [ObservableProperty]
     public partial int SelectedTab { get; set; }
+
     partial void OnSelectedThreadChanged(DebugThread? value)
     {
         if (value is not null && IsStopped)
@@ -164,7 +175,12 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
             _ = GuardAsync(RefreshFramesAsync);
         }
     }
-    partial void OnSelectedFrameChanged(DebugFrame? value) { if (value is not null && IsStopped) _ = GuardAsync(() => RefreshFrameAsync(value)); }
+
+    partial void OnSelectedFrameChanged(DebugFrame? value)
+    {
+        if (value is not null && IsStopped) _ = GuardAsync(() => RefreshFrameAsync(value));
+    }
+
     partial void OnBreakOnThrownChanged(bool value) => ExceptionSettingsChanged();
 
     public async Task SetWorkspaceAsync(string workspacePath)
@@ -175,7 +191,10 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
             await store.LoadAsync(workspacePath);
             foreach (var expression in store.WatchExpressions) Watches.Add(new DebugVariableViewModel(expression, "Run to evaluate", null, 0));
         }
-        catch (Exception ex) when (ex is IOException or JsonException) { Error = "Could not load debug settings: " + ex.Message; }
+        catch (Exception ex) when (ex is IOException or JsonException)
+        {
+            Error = "Could not load debug settings: " + ex.Message;
+        }
         LoadExceptionSettings(store.ExceptionSettings);
     }
 
@@ -227,10 +246,22 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
     /// <summary>True while the attach options are shown.</summary>
     [ObservableProperty]
     public partial bool IsAttachExpanded { get; set; }
-    partial void OnIsAttachExpandedChanged(bool value) { if (value) _ = RefreshProcessesCommand.ExecuteAsync(null); }
+
+    partial void OnIsAttachExpandedChanged(bool value)
+    {
+        if (value) _ = RefreshProcessesCommand.ExecuteAsync(null);
+    }
+
     // The list and the ID box show the same process; an ID typed by hand that is not listed leaves nothing chosen.
-    partial void OnSelectedProcessChanged(AttachableProcess? value) { if (value is not null) AttachProcessId = value.Id; }
-    partial void OnAttachProcessIdChanged(int value) { if (SelectedProcess?.Id != value) SelectedProcess = Processes.FirstOrDefault(process => process.Id == value); }
+    partial void OnSelectedProcessChanged(AttachableProcess? value)
+    {
+        if (value is not null) AttachProcessId = value.Id;
+    }
+
+    partial void OnAttachProcessIdChanged(int value)
+    {
+        if (SelectedProcess?.Id != value) SelectedProcess = Processes.FirstOrDefault(process => process.Id == value);
+    }
 
     [RelayCommand]
     private Task RefreshProcessesAsync() => GuardAsync(async () =>
@@ -250,6 +281,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
         }
         await AttachToAsync(AttachProcessId);
     });
+
     /// <summary>Attaches to a running .NET process with the breakpoints set here. A failure is the caller's to report.</summary>
     public async Task AttachToAsync(int processId, CancellationToken cancellationToken = default)
     {
@@ -258,7 +290,10 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
         ClearModules();
         PrepareSessionStart();
         var ends = sessionEnds;
-        try { await session.AttachAsync(processId, StartingBreakpoints(), BreakOnThrown, cancellationToken); }
+        try
+        {
+            await session.AttachAsync(processId, StartingBreakpoints(), BreakOnThrown, cancellationToken);
+        }
         catch
         {
             Status = "Not attached";
@@ -267,6 +302,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
         }
         await EnterRunningAsync(ends);
     }
+
     /// <summary>The adapter accepted the start, but a program that exits at once may already have ended the session, and nothing here may reopen it.</summary>
     private async Task EnterRunningAsync(int ends)
     {
@@ -332,17 +368,24 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
     });
 
     [RelayCommand]
-    private void NavigateBreakpoint() { if (SelectedBreakpoint is { } selected) messenger.Send(new DebuggerSourceMessage(selected.Path, selected.Line)); }
+    private void NavigateBreakpoint()
+    {
+        if (SelectedBreakpoint is { } selected) messenger.Send(new DebuggerSourceMessage(selected.Path, selected.Line));
+    }
 
     /// <summary>Asks the shell to open the settings of the selected breakpoint.</summary>
     [RelayCommand]
-    private void EditBreakpoint() { if (SelectedBreakpoint is { } selected) messenger.Send(new EditBreakpointMessage(selected)); }
+    private void EditBreakpoint()
+    {
+        if (SelectedBreakpoint is { } selected) messenger.Send(new EditBreakpointMessage(selected));
+    }
 
     [RelayCommand]
     private Task EnableAllBreakpointsAsync() => SetAllBreakpointsAsync(true);
 
     [RelayCommand]
     private Task DisableAllBreakpointsAsync() => SetAllBreakpointsAsync(false);
+
     private Task SetAllBreakpointsAsync(bool enabled) => GuardAsync(async () =>
     {
         foreach (var breakpoint in Breakpoints) breakpoint.Enabled = enabled;
@@ -403,7 +446,11 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
             }
         }
     }
-    private void ApplyChange(DapBreakpoint changed) { foreach (var item in store.Matching(changed)) item.ApplyChange(changed); }
+
+    private void ApplyChange(DapBreakpoint changed)
+    {
+        foreach (var item in store.Matching(changed)) item.ApplyChange(changed);
+    }
 
     private void OnDebugEvent(DebugEvent message)
     {
@@ -412,6 +459,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
         if (message.Name is not ("stopped" or "continued" or "terminated" or "exited" or "breakpoint" or "module" or "capabilities")) return;
         dispatcher.Post(() => ApplyDebugEvent(message));
     }
+
     private void ApplyDebugEvent(DebugEvent message)
     {
         if (message.Name == "stopped")
@@ -466,18 +514,23 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
                 module = module with { Name = module.Name.Length == 0 ? previous.Name : module.Name, Path = module.Path.Length == 0 ? previous.Path : module.Path, SymbolStatus = module.SymbolStatus.Length == 0 ? previous.SymbolStatus : module.SymbolStatus };
             if (known >= 0) allModules[known] = module;
             else allModules.Add(module);
-            if (!MatchesModuleFilter(module)) { if (shown >= 0) Modules.RemoveAt(shown); }
+            if (!MatchesModuleFilter(module))
+            {
+                if (shown >= 0) Modules.RemoveAt(shown);
+            }
             else if (shown >= 0) Modules[shown] = module;
             else Modules.Add(module);
         }
         OnPropertyChanged(nameof(ModuleSummary));
     }
+
     private bool MatchesModuleFilter(DebugModule module)
     {
         var filter = ModuleFilter.Trim();
         return filter.Length == 0 || module.Name.Contains(filter, StringComparison.OrdinalIgnoreCase) || module.Path.Contains(filter, StringComparison.OrdinalIgnoreCase)
             || module.SymbolStatus.Contains(filter, StringComparison.OrdinalIgnoreCase);
     }
+
     private void ClearModules()
     {
         allModules.Clear();
@@ -557,7 +610,10 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
             if (version != stopVersion || !IsStopped) return null;
             return expression + " = " + value.Result + (value.Type.Length > 0 ? "  (" + value.Type + ")" : "");
         }
-        catch (Exception ex) when (ex is not OperationCanceledException) { return null; }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return null;
+        }
     }
 
     /// <summary>Adds an expression to Watches, evaluating it immediately when paused.</summary>
@@ -577,6 +633,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
         foreach (var frame in frames) Frames.Add(frame);
         SelectedFrame = Frames.FirstOrDefault();
     }
+
     private async Task RefreshFrameAsync(DebugFrame frame)
     {
         if (!string.IsNullOrWhiteSpace(frame.Path) && frame.Line > 0) messenger.Send(new DebuggerSourceMessage(frame.Path, frame.Line));
@@ -592,7 +649,9 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
         }
         await RefreshWatchesAsync(frame.Id);
     }
+
     private Task<IReadOnlyList<DebugVariableViewModel>> LoadVariablesAsync(int reference) => LoadVariablesPageAsync(reference, 0, stopVersion);
+
     /// <summary>Loads the members behind a reference read at the stop <paramref name="version"/>, which their rows keep.</summary>
     private async Task<IReadOnlyList<DebugVariableViewModel>> LoadVariablesPageAsync(int reference, int start, int version)
     {
@@ -601,6 +660,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
         if (items.Count == 200) items.Add(new DebugVariableViewModel("Next 200 values…", "Expand to load", null, reference, _ => MembersReadAt(version, reference, start + 200)));
         return items;
     }
+
     /// <summary>
     /// Opens a row read at the stop <paramref name="version"/>. The adapter's references last only until the program goes
     /// on, and may then name other objects, so a row kept from an earlier stop, such as an Immediate result, does not open.
@@ -608,6 +668,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
     private Task<IReadOnlyList<DebugVariableViewModel>> MembersReadAt(int version, int reference, int start = 0) =>
         version == stopVersion && IsStopped ? LoadVariablesPageAsync(reference, start, version)
             : Task.FromException<IReadOnlyList<DebugVariableViewModel>>(new InvalidOperationException("The program has moved on since this value was read. Evaluate it again to see its members."));
+
     private async Task RefreshWatchesAsync(int frameId)
     {
         var version = stopVersion;
@@ -628,12 +689,14 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
             }
         }
     }
+
     /// <summary>Empties the rows and supersedes any refresh still awaiting the adapter, whose answers would land on top of the newer rows.</summary>
     private int ResetWatchRows()
     {
         Watches.Clear();
         return ++watchRefresh;
     }
+
     private void EndSession()
     {
         sessionEnds++;
@@ -650,6 +713,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
         Frames.Clear();
         Locals.Clear();
     }
+
     // The session is torn down as well: left active after its adapter crashed or sent an unreadable frame, it would refuse
     // every later launch with "Stop the active debugging session first", and could leave the program frozen at a breakpoint.
     private void OnError(string value) => dispatcher.Post(() =>
@@ -658,6 +722,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
         EndSession();
         session.DisposeAsync().AsTask().Forget();
     });
+
     private async Task GuardAsync(Func<Task> action)
     {
         try
@@ -670,6 +735,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
             Error = ex.Message;
         }
     }
+
     public async ValueTask DisposeAsync()
     {
         output.Close();

@@ -126,11 +126,13 @@ public sealed class DebugRequestsTests
     internal sealed class ScriptedAdapter : Dictionary<string, string>
     {
         private readonly DebugCapabilities capabilities;
+
         public ScriptedAdapter(string? capabilities)
         {
             this.capabilities = capabilities is null ? DebugCapabilities.None : DebugCapabilities.Read(Json(capabilities));
             Requests = new(SendAsync, () => this.capabilities);
         }
+
         public DebugRequests Requests { get; }
         public List<(string Command, string Arguments)> Sent { get; } = [];
         /// <summary>When set, every request is refused with this message, as a failed response is.</summary>

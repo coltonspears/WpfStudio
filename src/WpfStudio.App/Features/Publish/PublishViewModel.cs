@@ -52,7 +52,11 @@ public sealed partial class PublishViewModel : ObservableObject
 
     public PublishViewModel(IPublishHost host, IUserDialogService dialogs, IFileDialogService files, IDesktopService desktop, IClipboardService clipboard)
     {
-        _host = host; _dialogs = dialogs; _files = files; _desktop = desktop; _clipboard = clipboard;
+        _host = host;
+        _dialogs = dialogs;
+        _files = files;
+        _desktop = desktop;
+        _clipboard = clipboard;
         Runtimes = [.. PublishRuntimes.Windows.Select(id => new PublishRuntimeChoice(id))];
         Runtime = Runtimes[0];
         SymbolsChoice = SymbolChoices[0];
@@ -65,6 +69,7 @@ public sealed partial class PublishViewModel : ObservableObject
     public IReadOnlyList<string> Deployments { get; } = [FrameworkDependent, SelfContainedText];
     /// <summary>Portable is listed only while it can be chosen: framework-dependent and not a single file.</summary>
     public ObservableCollection<PublishRuntimeChoice> Runtimes { get; }
+
     public IReadOnlyList<PublishSymbolsChoice> SymbolChoices { get; } =
     [
         new(PublishDebugSymbols.Separate, "Separate files (.pdb beside the program)"),
@@ -72,57 +77,129 @@ public sealed partial class PublishViewModel : ObservableObject
         new(PublishDebugSymbols.None, "None"),
     ];
 
-    [ObservableProperty] public partial bool IsOpen { get; set; }
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(PublishCommand), nameof(SaveProfileCommand), nameof(SaveProfileAsCommand))] public partial bool IsLoading { get; private set; }
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(PublishCommand), nameof(SaveProfileCommand), nameof(SaveProfileAsCommand))] public partial bool IsPublishing { get; private set; }
-    [ObservableProperty] public partial WorkspaceProject? SelectedProject { get; set; }
-    [ObservableProperty] public partial PublishProfileChoice? SelectedProfile { get; set; }
-    [ObservableProperty] public partial string Configuration { get; set; } = "Release";
-    [ObservableProperty] public partial string TargetFramework { get; set; } = "";
-    [ObservableProperty] public partial string Deployment { get; set; } = FrameworkDependent;
-    [ObservableProperty] public partial PublishRuntimeChoice? Runtime { get; set; }
-    [ObservableProperty] public partial bool SingleFile { get; set; }
-    [ObservableProperty] public partial bool CompressSingleFile { get; set; }
-    [ObservableProperty] public partial bool ReadyToRun { get; set; }
-    [ObservableProperty] public partial bool Trimmed { get; set; }
-    [ObservableProperty] public partial bool IncludeNativeLibraries { get; set; }
-    [ObservableProperty] public partial PublishSymbolsChoice? SymbolsChoice { get; set; }
-    [ObservableProperty] public partial string OutputFolder { get; set; } = "";
-    [ObservableProperty] public partial bool DeleteExistingFiles { get; set; }
+    [ObservableProperty]
+    public partial bool IsOpen { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(PublishCommand), nameof(SaveProfileCommand), nameof(SaveProfileAsCommand))]
+    public partial bool IsLoading { get; private set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(PublishCommand), nameof(SaveProfileCommand), nameof(SaveProfileAsCommand))]
+    public partial bool IsPublishing { get; private set; }
+
+    [ObservableProperty]
+    public partial WorkspaceProject? SelectedProject { get; set; }
+
+    [ObservableProperty]
+    public partial PublishProfileChoice? SelectedProfile { get; set; }
+
+    [ObservableProperty]
+    public partial string Configuration { get; set; } = "Release";
+
+    [ObservableProperty]
+    public partial string TargetFramework { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string Deployment { get; set; } = FrameworkDependent;
+
+    [ObservableProperty]
+    public partial PublishRuntimeChoice? Runtime { get; set; }
+
+    [ObservableProperty]
+    public partial bool SingleFile { get; set; }
+
+    [ObservableProperty]
+    public partial bool CompressSingleFile { get; set; }
+
+    [ObservableProperty]
+    public partial bool ReadyToRun { get; set; }
+
+    [ObservableProperty]
+    public partial bool Trimmed { get; set; }
+
+    [ObservableProperty]
+    public partial bool IncludeNativeLibraries { get; set; }
+
+    [ObservableProperty]
+    public partial PublishSymbolsChoice? SymbolsChoice { get; set; }
+
+    [ObservableProperty]
+    public partial string OutputFolder { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool DeleteExistingFiles { get; set; }
 
     /// <summary>What the dialog changed by itself after the last choice, such as picking win-x64 for a single file.</summary>
-    [ObservableProperty] public partial string Notice { get; private set; } = "";
-    [ObservableProperty] public partial string Error { get; private set; } = "";
-    [ObservableProperty] public partial string Status { get; private set; } = "";
-    [ObservableProperty] public partial string CommandLine { get; private set; } = "";
+    [ObservableProperty]
+    public partial string Notice { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string Error { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string Status { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string CommandLine { get; private set; } = "";
 
     // The list to confirm before anything is deleted.
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(PublishCommand))] public partial bool IsConfirmingDelete { get; private set; }
-    [ObservableProperty] public partial string DeleteSummary { get; private set; } = "";
-    [ObservableProperty] public partial IReadOnlyList<PublishFileLine> DeleteFiles { get; private set; } = [];
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(PublishCommand))]
+    public partial bool IsConfirmingDelete { get; private set; }
+
+    [ObservableProperty]
+    public partial string DeleteSummary { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial IReadOnlyList<PublishFileLine> DeleteFiles { get; private set; } = [];
 
     // The result of the last publish.
-    [ObservableProperty] public partial bool HasResult { get; private set; }
-    [ObservableProperty] public partial bool Succeeded { get; private set; }
-    [ObservableProperty] public partial string ResultTitle { get; private set; } = "";
-    [ObservableProperty] public partial string ResultFolder { get; private set; } = "";
-    [ObservableProperty] public partial string ResultSummary { get; private set; } = "";
-    [ObservableProperty] public partial string ResultExecutable { get; private set; } = "";
-    [ObservableProperty] public partial string Comparison { get; private set; } = "";
-    [ObservableProperty] public partial IReadOnlyList<PublishFileLine> LargestFiles { get; private set; } = [];
-    [ObservableProperty] public partial IReadOnlyList<string> Errors { get; private set; } = [];
+    [ObservableProperty]
+    public partial bool HasResult { get; private set; }
+
+    [ObservableProperty]
+    public partial bool Succeeded { get; private set; }
+
+    [ObservableProperty]
+    public partial string ResultTitle { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string ResultFolder { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string ResultSummary { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string ResultExecutable { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string Comparison { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial IReadOnlyList<PublishFileLine> LargestFiles { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial IReadOnlyList<string> Errors { get; private set; } = [];
 
     /// <summary>The settings as they stand, made valid; null until a project is loaded.</summary>
     public PublishSettings? Settings => _current;
+
     /// <summary>The arguments Publish runs now: the command line shown is made from these.</summary>
     public IReadOnlyList<string> Arguments
     {
         get
         {
             if (_facts is not { } facts || _current is not { } current || _baseline is not { } baseline) return [];
-            try { return PublishCommandLine.Arguments(facts, current, baseline, ProfileFile?.Name, ProfileFile?.Directory); }
+            try
+            {
+                return PublishCommandLine.Arguments(facts, current, baseline, ProfileFile?.Name, ProfileFile?.Directory);
+            }
             // A folder that is not a path yet, while it is being typed; the folder's problem says so.
-            catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException) { return []; }
+            catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+            {
+                return [];
+            }
         }
     }
 
@@ -158,7 +235,9 @@ public sealed partial class PublishViewModel : ObservableObject
     public async Task OpenAsync(string? projectPath)
     {
         if (!IsPublishing) HasResult = false;
-        Error = ""; Notice = ""; Status = "";
+        Error = "";
+        Notice = "";
+        Status = "";
         IsOpen = true;
         _updating = true;
         try
@@ -169,11 +248,22 @@ public sealed partial class PublishViewModel : ObservableObject
             foreach (var configuration in _host.Configurations) Configurations.Add(configuration);
             if (!Configurations.Contains("Release")) Configurations.Add("Release");
         }
-        finally { _updating = false; }
-        if (Projects.Count == 0) { Error = "No project in this workspace builds a program to publish. Open a solution with an application project."; return; }
+        finally
+        {
+            _updating = false;
+        }
+        if (Projects.Count == 0)
+        {
+            Error = "No project in this workspace builds a program to publish. Open a solution with an application project.";
+            return;
+        }
         var chosen = Projects.FirstOrDefault(project => Same(project.ProjectPath, projectPath))
             ?? Projects.FirstOrDefault(project => Same(project.ProjectPath, _host.StartupProject?.ProjectPath)) ?? Projects[0];
-        if (ReferenceEquals(chosen, SelectedProject) && _facts is not null && Same(_facts.ProjectPath, chosen.ProjectPath)) { await LoadProjectAsync(chosen, ProfileFile?.Name); return; }
+        if (ReferenceEquals(chosen, SelectedProject) && _facts is not null && Same(_facts.ProjectPath, chosen.ProjectPath))
+        {
+            await LoadProjectAsync(chosen, ProfileFile?.Name);
+            return;
+        }
         _updating = true;
         SelectedProject = chosen;
         _updating = false;
@@ -194,7 +284,8 @@ public sealed partial class PublishViewModel : ObservableObject
     private async Task LoadProjectAsync(WorkspaceProject project, string? profileName)
     {
         var generation = ++_generation;
-        IsLoading = true; Error = "";
+        IsLoading = true;
+        Error = "";
         try
         {
             PublishProjectFacts facts;
@@ -207,7 +298,8 @@ public sealed partial class PublishViewModel : ObservableObject
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or XmlException or InvalidOperationException)
             {
                 if (generation != _generation) return;
-                _facts = null; _current = null;
+                _facts = null;
+                _current = null;
                 Error = $"{project.Name} could not be read: {exception.Message}";
                 Refresh();
                 return;
@@ -225,10 +317,16 @@ public sealed partial class PublishViewModel : ObservableObject
                 SelectedProfile = Profiles.FirstOrDefault(choice => choice.File is not null && string.Equals(choice.Name, profileName, StringComparison.OrdinalIgnoreCase))
                     ?? (profileName is null ? Profiles.FirstOrDefault(choice => choice.File is { IsSupported: true }) : null) ?? Profiles[0];
             }
-            finally { _updating = false; }
+            finally
+            {
+                _updating = false;
+            }
             ApplyProfile();
         }
-        finally { if (generation == _generation) IsLoading = false; }
+        finally
+        {
+            if (generation == _generation) IsLoading = false;
+        }
     }
 
     partial void OnSelectedProfileChanged(PublishProfileChoice? value)
@@ -245,8 +343,15 @@ public sealed partial class PublishViewModel : ObservableObject
         PublishSettings start;
         if (ProfileFile is { IsSupported: true } file)
         {
-            try { _baseline = PublishProfiles.Apply(facts.Baseline, file); }
-            catch (Exception exception) when (exception is XmlException or InvalidOperationException) { Error = $"{file.Name} could not be read: {exception.Message}"; _baseline = facts.Baseline; }
+            try
+            {
+                _baseline = PublishProfiles.Apply(facts.Baseline, file);
+            }
+            catch (Exception exception) when (exception is XmlException or InvalidOperationException)
+            {
+                Error = $"{file.Name} could not be read: {exception.Message}";
+                _baseline = facts.Baseline;
+            }
             start = _baseline;
         }
         else
@@ -274,7 +379,11 @@ public sealed partial class PublishViewModel : ObservableObject
             Deployment = settings.SelfContained ? SelfContainedText : FrameworkDependent;
             // The runtime is chosen before Portable is taken out of the list, so the list never loses its selection.
             var runtime = Runtimes.FirstOrDefault(choice => string.Equals(choice.Id, settings.RuntimeIdentifier, StringComparison.OrdinalIgnoreCase));
-            if (runtime is null) { runtime = new(settings.RuntimeIdentifier); Runtimes.Insert(settings.IsPortable ? 0 : Runtimes.Count, runtime); }
+            if (runtime is null)
+            {
+                runtime = new(settings.RuntimeIdentifier);
+                Runtimes.Insert(settings.IsPortable ? 0 : Runtimes.Count, runtime);
+            }
             Runtime = runtime;
             var portableAllowed = PublishRules.RuntimeChoices(settings).Contains(PublishRuntimes.Portable);
             var portable = Runtimes.FirstOrDefault(choice => choice.Id.Length == 0);
@@ -289,7 +398,10 @@ public sealed partial class PublishViewModel : ObservableObject
             OutputFolder = settings.OutputFolder;
             DeleteExistingFiles = settings.DeleteExistingFiles;
         }
-        finally { _updating = false; }
+        finally
+        {
+            _updating = false;
+        }
     }
 
     private PublishSettings Read() => new(Configuration ?? "", TargetFramework ?? "", IsSelfContained, Runtime?.Id ?? "", SingleFile, CompressSingleFile, ReadyToRun, Trimmed,
@@ -298,7 +410,11 @@ public sealed partial class PublishViewModel : ObservableObject
     /// <summary>After any change: keeps the settings valid, says what the dialog changed by itself, and refreshes the command.</summary>
     private void Update(bool fromProfile = false)
     {
-        if (_facts is not { } facts) { Refresh(); return; }
+        if (_facts is not { } facts)
+        {
+            Refresh();
+            return;
+        }
         var previous = _current;
         var settings = Read();
         var (adjusted, notice) = PublishRules.Adjust(settings, facts);
@@ -318,14 +434,31 @@ public sealed partial class PublishViewModel : ObservableObject
             nameof(CanReadyToRun), nameof(ReadyToRunNote), nameof(CanTrim), nameof(TrimNote), nameof(CanIncludeNativeLibraries), nameof(NativeLibrariesNote), nameof(ProjectProblem), nameof(ProfileProblem),
             nameof(ConfigurationProblem), nameof(FrameworkProblem), nameof(RuntimeProblem), nameof(FolderProblem), nameof(BusyNote), nameof(FolderHint), nameof(Settings), nameof(Arguments)])
             OnPropertyChanged(name);
-        PublishCommand.NotifyCanExecuteChanged(); SaveProfileCommand.NotifyCanExecuteChanged(); SaveProfileAsCommand.NotifyCanExecuteChanged();
+        PublishCommand.NotifyCanExecuteChanged();
+        SaveProfileCommand.NotifyCanExecuteChanged();
+        SaveProfileAsCommand.NotifyCanExecuteChanged();
     }
 
-    private void Changed() { if (!_updating) Update(); }
+    private void Changed()
+    {
+        if (!_updating) Update();
+    }
+
     partial void OnConfigurationChanged(string value) => Changed();
     partial void OnTargetFrameworkChanged(string value) => Changed();
     partial void OnDeploymentChanged(string value) => Changed();
-    partial void OnRuntimeChanged(PublishRuntimeChoice? value) { if (value is null && !_updating) { _updating = true; Runtime = Runtimes.FirstOrDefault(); _updating = false; } Changed(); }
+
+    partial void OnRuntimeChanged(PublishRuntimeChoice? value)
+    {
+        if (value is null && !_updating)
+        {
+            _updating = true;
+            Runtime = Runtimes.FirstOrDefault();
+            _updating = false;
+        }
+        Changed();
+    }
+
     partial void OnSingleFileChanged(bool value) => Changed();
     partial void OnCompressSingleFileChanged(bool value) => Changed();
     partial void OnReadyToRunChanged(bool value) => Changed();
@@ -348,20 +481,35 @@ public sealed partial class PublishViewModel : ObservableObject
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanPublish))]
     private async Task PublishAsync(CancellationToken cancel)
     {
-        try { await PublishCoreAsync(cancel); }
-        catch (OperationCanceledException) when (cancel.IsCancellationRequested) { Status = "Publish cancelled."; }
+        try
+        {
+            await PublishCoreAsync(cancel);
+        }
+        catch (OperationCanceledException) when (cancel.IsCancellationRequested)
+        {
+            Status = "Publish cancelled.";
+        }
         // One failure, such as dotnet missing from PATH, is shown in the dialog rather than taking the IDE down.
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            Succeeded = false; ResultTitle = "Publish did not run"; ResultFolder = ""; ResultSummary = exception.Message;
-            ResultExecutable = ""; Comparison = ""; LargestFiles = []; Errors = []; HasResult = true;
+            Succeeded = false;
+            ResultTitle = "Publish did not run";
+            ResultFolder = "";
+            ResultSummary = exception.Message;
+            ResultExecutable = "";
+            Comparison = "";
+            LargestFiles = [];
+            Errors = [];
+            HasResult = true;
         }
     }
 
     private async Task PublishCoreAsync(CancellationToken cancel)
     {
         if (_facts is not { } facts || _current is not { } settings) return;
-        Error = ""; Status = ""; HasResult = false;
+        Error = "";
+        Status = "";
+        HasResult = false;
         var arguments = Arguments;
         var profile = ProfileFile;
         var folder = PublishPaths.Resolve(settings.OutputFolder, facts.ProjectDirectory, settings, profile?.Directory);
@@ -372,8 +520,16 @@ public sealed partial class PublishViewModel : ObservableObject
             var guarded = _host.GuardedFolders;
             var written = PublishHistoryRecord.WrittenTo(history, folder);
             plan = await Task.Run(() => PublishFolderSafety.Plan(folder, facts.ProjectDirectory, guarded, PublishFolderListing.Read(folder), written), cancel);
-            if (plan.IsRefused) { Error = plan.Refusal!; return; }
-            if (plan.Files.Count > 0 && !await ConfirmDeleteAsync(plan, cancel)) { Status = "Nothing was deleted or published."; return; }
+            if (plan.IsRefused)
+            {
+                Error = plan.Refusal!;
+                return;
+            }
+            if (plan.Files.Count > 0 && !await ConfirmDeleteAsync(plan, cancel))
+            {
+                Status = "Nothing was deleted or published.";
+                return;
+            }
         }
         var label = $"Publish {facts.Name}" + (profile is null ? "" : $" ({profile.Name})");
         PublishFolderListing? before = null;
@@ -386,22 +542,43 @@ public sealed partial class PublishViewModel : ObservableObject
             }
             // Read inside the operation, just before the publish starts: afterwards only files that are new or changed since, and
             // files earlier publishes wrote, count as this publish's. Unreadable, nothing new is counted, so nothing can be deleted later.
-            try { before = await Task.Run(() => PublishFolderListing.Read(folder), token); }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Security.SecurityException) { before = null; }
+            try
+            {
+                before = await Task.Run(() => PublishFolderListing.Read(folder), token);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+            {
+                before = null;
+            }
             return true;
         });
         IsPublishing = true;
         OnPropertyChanged(nameof(BusyNote));
         BuildResult? result;
-        try { result = await _host.PublishAsync(request, cancel); }
+        try
+        {
+            result = await _host.PublishAsync(request, cancel);
+        }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             ShowFailure(label, folder, exception.Message, []);
             return;
         }
-        finally { IsPublishing = false; OnPropertyChanged(nameof(BusyNote)); }
-        if (result is null) { Status = _host.IsBusy ? "Another operation is running: publish when it has finished." : "The publish did not start."; return; }
-        if (result.Cancelled) { Status = "Publish cancelled."; return; }
+        finally
+        {
+            IsPublishing = false;
+            OnPropertyChanged(nameof(BusyNote));
+        }
+        if (result is null)
+        {
+            Status = _host.IsBusy ? "Another operation is running: publish when it has finished." : "The publish did not start.";
+            return;
+        }
+        if (result.Cancelled)
+        {
+            Status = "Publish cancelled.";
+            return;
+        }
         if (result.ExitCode != 0)
         {
             var errors = result.Diagnostics.Where(diagnostic => diagnostic.Severity.Equals("Error", StringComparison.OrdinalIgnoreCase)).Take(5).Select(Describe).ToArray();
@@ -426,17 +603,29 @@ public sealed partial class PublishViewModel : ObservableObject
             using var registration = cancel.Register(() => _deleteAnswer?.TrySetResult(false));
             return await _deleteAnswer.Task;
         }
-        finally { IsConfirmingDelete = false; _deleteAnswer = null; DeleteFiles = []; }
+        finally
+        {
+            IsConfirmingDelete = false;
+            _deleteAnswer = null;
+            DeleteFiles = [];
+        }
     }
 
-    [RelayCommand] private void ConfirmDelete() => _deleteAnswer?.TrySetResult(true);
-    [RelayCommand] private void KeepFiles() => _deleteAnswer?.TrySetResult(false);
+    [RelayCommand]
+    private void ConfirmDelete() => _deleteAnswer?.TrySetResult(true);
+
+    [RelayCommand]
+    private void KeepFiles() => _deleteAnswer?.TrySetResult(false);
 
     private void ShowFailure(string label, string folder, string message, IReadOnlyList<string> errors)
     {
         Succeeded = false;
         ResultTitle = label + " failed";
-        ResultFolder = folder; ResultSummary = message; ResultExecutable = ""; Comparison = ""; LargestFiles = [];
+        ResultFolder = folder;
+        ResultSummary = message;
+        ResultExecutable = "";
+        Comparison = "";
+        LargestFiles = [];
         Errors = errors;
         HasResult = true;
         Status = "";
@@ -466,20 +655,38 @@ public sealed partial class PublishViewModel : ObservableObject
             // Kept so the next publish can be compared, and so "Delete existing files first" knows which files a publish wrote:
             // only those, never a file that was in the folder before and that the publish did not change.
             var records = PublishHistoryRecord.With(history, PublishHistoryRecord.Create(key, folder, DateTimeOffset.Now, output.Written));
-            try { await _host.SaveHistoryAsync(records); }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { Status = "This publish was not recorded for the next comparison: " + exception.Message; }
+            try
+            {
+                await _host.SaveHistoryAsync(records);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                Status = "This publish was not recorded for the next comparison: " + exception.Message;
+            }
         }
     }
 
-    [RelayCommand] private void OpenFolder() { if (ResultFolder.Length > 0 && Directory.Exists(ResultFolder)) _desktop.Reveal(ResultFolder); else Status = "The folder does not exist."; }
+    [RelayCommand]
+    private void OpenFolder()
+    {
+        if (ResultFolder.Length > 0 && Directory.Exists(ResultFolder)) _desktop.Reveal(ResultFolder); else Status = "The folder does not exist.";
+    }
 
-    [RelayCommand] private void CopyPath() => Status = _clipboard.TrySetText(ResultFolder) ? "Copied the folder path." : "The clipboard is in use by another application. Try again.";
+    [RelayCommand]
+    private void CopyPath() => Status = _clipboard.TrySetText(ResultFolder) ? "Copied the folder path." : "The clipboard is in use by another application. Try again.";
 
-    [RelayCommand] private void CopyCommandLine() => Status = _clipboard.TrySetText(CommandLine) ? "Copied the command." : "The clipboard is in use by another application. Try again.";
+    [RelayCommand]
+    private void CopyCommandLine() => Status = _clipboard.TrySetText(CommandLine) ? "Copied the command." : "The clipboard is in use by another application. Try again.";
 
-    [RelayCommand] private void ShowProblems() { IsOpen = false; _host.ShowProblems(); }
+    [RelayCommand]
+    private void ShowProblems()
+    {
+        IsOpen = false;
+        _host.ShowProblems();
+    }
 
-    [RelayCommand] private void DismissResult() => HasResult = false;
+    [RelayCommand]
+    private void DismissResult() => HasResult = false;
 
     [RelayCommand]
     private void Close()
@@ -517,12 +724,20 @@ public sealed partial class PublishViewModel : ObservableObject
         var name = await _dialogs.PromptAsync("Save publish profile", "Profile name (saved in Properties\\PublishProfiles):", ProfileFile?.Name is { Length: > 0 } shown ? shown + " copy" : "FolderProfile");
         if (name is null) return;
         name = name.Trim();
-        if (!PublishProfiles.IsValidName(name)) { Error = "Use letters, digits, spaces, dots, dashes and underscores for a profile name."; return; }
+        if (!PublishProfiles.IsValidName(name))
+        {
+            Error = "Use letters, digits, spaces, dots, dashes and underscores for a profile name.";
+            return;
+        }
         var path = PublishProfiles.PathOf(facts.ProjectDirectory, name);
         if (File.Exists(path))
         {
             var existing = Profiles.FirstOrDefault(choice => choice.File is { } file && string.Equals(file.Path, path, StringComparison.OrdinalIgnoreCase))?.File;
-            if (existing is { IsSupported: false }) { Error = $"{name}.pubxml publishes another way and cannot be changed here. Choose another name."; return; }
+            if (existing is { IsSupported: false })
+            {
+                Error = $"{name}.pubxml publishes another way and cannot be changed here. Choose another name.";
+                return;
+            }
             if (!await _dialogs.ConfirmAsync("Save publish profile", $"{name}.pubxml exists. Write these options into it? Anything else in the file stays as it is.")) return;
         }
         await SaveToAsync(path);
@@ -550,9 +765,15 @@ public sealed partial class PublishViewModel : ObservableObject
     {
         if (IsPublishing) return;
         _deleteAnswer?.TrySetResult(false);
-        IsOpen = false; HasResult = false;
-        _facts = null; _current = null; _baseline = null; _generation++;
-        Projects.Clear(); Profiles.Clear(); Frameworks.Clear();
+        IsOpen = false;
+        HasResult = false;
+        _facts = null;
+        _current = null;
+        _baseline = null;
+        _generation++;
+        Projects.Clear();
+        Profiles.Clear();
+        Frameworks.Clear();
         Refresh();
     }
 }

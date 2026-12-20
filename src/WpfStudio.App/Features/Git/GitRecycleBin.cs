@@ -46,12 +46,22 @@ public sealed class WindowsRecycleBin : IGitRecycleBin
         {
             public nint Window;
             public uint Function;
-            [MarshalAs(UnmanagedType.LPWStr)] public string From;
-            [MarshalAs(UnmanagedType.LPWStr)] public string? To;
+
+            [MarshalAs(UnmanagedType.LPWStr)]
+            public string From;
+
+            [MarshalAs(UnmanagedType.LPWStr)]
+            public string? To;
+
             public ushort Flags;
-            [MarshalAs(UnmanagedType.Bool)] public bool AnyOperationsAborted;
+
+            [MarshalAs(UnmanagedType.Bool)]
+            public bool AnyOperationsAborted;
+
             public nint NameMappings;
-            [MarshalAs(UnmanagedType.LPWStr)] public string? ProgressTitle;
+
+            [MarshalAs(UnmanagedType.LPWStr)]
+            public string? ProgressTitle;
         }
 
         [DllImport("shell32.dll", CharSet = CharSet.Unicode, EntryPoint = "SHFileOperationW")]

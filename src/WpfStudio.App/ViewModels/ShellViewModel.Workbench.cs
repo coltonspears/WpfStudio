@@ -16,27 +16,50 @@ public sealed partial class ShellViewModel
     }
 
     // ------------------------------------------------------------------ Close solution
-    [RelayCommand] private Task CloseSolutionAsync() => GuardAsync(async () => { await CloseWorkspaceAsync(); });
+    [RelayCommand]
+    private Task CloseSolutionAsync() => GuardAsync(async () =>
+    {
+        await CloseWorkspaceAsync();
+    });
+
     /// <summary>Closes every tab and unloads the solution, returning to the start page. False when the user cancels a save prompt.</summary>
     public Task<bool> CloseWorkspaceAsync() => WorkspaceLifecycle.CloseWorkspaceAsync();
 
     // ------------------------------------------------------------------ Window > close tabs
     // Each takes the tab whose menu was opened, or acts on the active one; pinned tabs stay (ShellViewModel.Tabs.cs).
-    [RelayCommand] private Task CloseAllDocumentsAsync(object? tab) => GuardAsync(() => CloseTabsAsync(tab, TabCloseKind.All));
-    [RelayCommand] private Task CloseOtherDocumentsAsync(object? tab) => GuardAsync(() => CloseTabsAsync(tab, TabCloseKind.Others));
+    [RelayCommand]
+    private Task CloseAllDocumentsAsync(object? tab) => GuardAsync(() => CloseTabsAsync(tab, TabCloseKind.All));
+
+    [RelayCommand]
+    private Task CloseOtherDocumentsAsync(object? tab) => GuardAsync(() => CloseTabsAsync(tab, TabCloseKind.Others));
+
     /// <summary>Closes the tabs without unsaved edits, so the ones still open are the ones that need attention.</summary>
-    [RelayCommand] private Task CloseSavedDocumentsAsync(object? tab) => GuardAsync(() => CloseTabsAsync(tab, TabCloseKind.Saved));
-    [RelayCommand] private Task CloseDocumentsToRightAsync(object? tab) => GuardAsync(() => CloseTabsAsync(tab, TabCloseKind.ToTheRight));
+    [RelayCommand]
+    private Task CloseSavedDocumentsAsync(object? tab) => GuardAsync(() => CloseTabsAsync(tab, TabCloseKind.Saved));
+
+    [RelayCommand]
+    private Task CloseDocumentsToRightAsync(object? tab) => GuardAsync(() => CloseTabsAsync(tab, TabCloseKind.ToTheRight));
 
     // ------------------------------------------------------------------ Help > About / What's new / Check for updates
-    [ObservableProperty] public partial bool IsAboutOpen { get; set; }
+    [ObservableProperty]
+    public partial bool IsAboutOpen { get; set; }
+
     partial void OnIsAboutOpenChanged(bool value) => UpdateDesignerOverlay();
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsAboutPage))] public partial bool IsWhatsNewPage { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsAboutPage))]
+    public partial bool IsWhatsNewPage { get; set; }
+
     /// <summary>The overlay's Updates page; see ShellViewModel.Updates.cs.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsAboutPage))] public partial bool IsUpdatesPage { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsAboutPage))]
+    public partial bool IsUpdatesPage { get; set; }
+
     public bool IsAboutPage => !IsWhatsNewPage && !IsUpdatesPage;
+
     public string ProductVersion { get; } = typeof(ShellViewModel).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]
         ?? typeof(ShellViewModel).Assembly.GetName().Version?.ToString() ?? "development build";
+
     public string BuildCommit { get; } = typeof(ShellViewModel).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+') is [_, var commit, ..] ? commit[..Math.Min(commit.Length, 10)] : "";
     public string RuntimeDescription { get; } = $"{RuntimeInformation.FrameworkDescription} · {RuntimeInformation.ProcessArchitecture}";
     public string OperatingSystemDescription { get; } = RuntimeInformation.OSDescription;
@@ -44,20 +67,41 @@ public sealed partial class ShellViewModel
     public IReadOnlyList<ReleaseNote> ReleaseNotes => ReleaseNoteCatalog.All;
     /// <summary>Version, runtime and OS in one block for bug reports.</summary>
     public string AboutText => $"WpfStudio {ProductVersion}{(BuildCommit.Length > 0 ? " (" + BuildCommit + ")" : "")}\n{RuntimeDescription}\n{OperatingSystemDescription}\nSDK: {Workspace?.SdkVersion ?? "no workspace open"}";
-    [RelayCommand] private void ShowAbout() { IsWhatsNewPage = false; IsUpdatesPage = false; OnPropertyChanged(nameof(AboutText)); IsAboutOpen = true; }
-    [RelayCommand] private void ShowWhatsNew() { IsUpdatesPage = false; IsWhatsNewPage = true; IsAboutOpen = true; }
-    [RelayCommand] private void CloseAbout() => IsAboutOpen = false;
+
+    [RelayCommand]
+    private void ShowAbout()
+    {
+        IsWhatsNewPage = false;
+        IsUpdatesPage = false;
+        OnPropertyChanged(nameof(AboutText));
+        IsAboutOpen = true;
+    }
+
+    [RelayCommand]
+    private void ShowWhatsNew()
+    {
+        IsUpdatesPage = false;
+        IsWhatsNewPage = true;
+        IsAboutOpen = true;
+    }
+
+    [RelayCommand]
+    private void CloseAbout() => IsAboutOpen = false;
+
     /// <summary>
     /// Shows what the IDE and the language worker measured since the last report, and starts counting again: reproduce
     /// what felt slow, then ask for the report, and it covers just that. The same text goes to the performance log.
     /// </summary>
-    [RelayCommand] private Task ShowPerformanceReportAsync() => GuardAsync(async () =>
+    [RelayCommand]
+    private Task ShowPerformanceReportAsync() => GuardAsync(async () =>
     {
         AppendOutput(await _performance.ReportAsync(_workspace, reset: true, _lifetime.Token));
         ToolRequested?.Invoke(Workbenches.Output);
         Status = "Performance report written to " + _performance.Path;
     });
-    [RelayCommand] private void CopyAboutText() => Status = _clipboard.TrySetText(AboutText) ? "Version information copied" : "Another application is using the clipboard. Try again.";
+
+    [RelayCommand]
+    private void CopyAboutText() => Status = _clipboard.TrySetText(AboutText) ? "Version information copied" : "Another application is using the clipboard. Try again.";
 
     private IEnumerable<PaletteEntry> WorkbenchCommands()
     {

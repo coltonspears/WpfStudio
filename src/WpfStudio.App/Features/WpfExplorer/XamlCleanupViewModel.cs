@@ -60,7 +60,9 @@ public sealed partial class XamlCleanupItem(XamlCleanupFinding finding, string i
     public bool CanRemove => Finding.RemoveStart >= 0;
     public string Related => Finding.RelatedPath is null ? "" : $"See {Path.GetFileName(Finding.RelatedPath)}:{Finding.RelatedLine}";
     public string ToolTip => Fix is null ? Reason : Reason + Environment.NewLine + Fix;
-    [ObservableProperty] public partial bool IsIgnored { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsIgnored { get; set; }
 }
 
 /// <summary>
@@ -79,14 +81,30 @@ public sealed partial class XamlCleanupViewModel : ObservableObject
 
     public BulkObservableCollection<XamlCleanupItem> Items { get; } = [];
     public BulkObservableCollection<XamlCleanupScope> Scopes { get; } = [new("Whole solution", null)];
-    [ObservableProperty] public partial XamlCleanupScope? Scope { get; set; }
-    [ObservableProperty] public partial bool ShowIgnored { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanAct))] public partial bool IsRunning { get; set; }
-    [ObservableProperty] public partial bool IsStale { get; set; }
-    [ObservableProperty] public partial string Summary { get; set; } = Idle;
-    [ObservableProperty] public partial string Limits { get; set; } = "";
+
+    [ObservableProperty]
+    public partial XamlCleanupScope? Scope { get; set; }
+
+    [ObservableProperty]
+    public partial bool ShowIgnored { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanAct))]
+    public partial bool IsRunning { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsStale { get; set; }
+
+    [ObservableProperty]
+    public partial string Summary { get; set; } = Idle;
+
+    [ObservableProperty]
+    public partial string Limits { get; set; } = "";
+
     /// <summary>Bound to the tab, so the WPF menu's command can bring it forward.</summary>
-    [ObservableProperty] public partial bool IsSelected { get; set; }
+    [ObservableProperty]
+    public partial bool IsSelected { get; set; }
+
     public bool HasResults => _result is not null;
     public bool CanAct => !IsRunning && _result is not null;
     public string EmptyText => _result is null ? "Nothing analyzed yet." : _all.Count == 0 ? "Nothing to clean up was found." : "Every finding is ignored. Turn on Show ignored to see them.";
@@ -121,11 +139,19 @@ public sealed partial class XamlCleanupViewModel : ObservableObject
         Scope = Scopes.FirstOrDefault(scope => string.Equals(scope.ProjectPath, selected, StringComparison.OrdinalIgnoreCase)) ?? Scopes[0];
         if (string.Equals(workspace?.Path, _workspacePath, StringComparison.OrdinalIgnoreCase)) return;
         // A run for the previous workspace is stopped: its result would be dropped anyway, and it must not keep the tab busy.
-        if (IsRunning) { AnalyzeCancelCommand.Execute(null); IsRunning = false; }
+        if (IsRunning)
+        {
+            AnalyzeCancelCommand.Execute(null);
+            IsRunning = false;
+        }
         _generation++;
         _workspacePath = workspace?.Path;
-        _result = null; _all = []; _ignored = new(StringComparer.Ordinal);
-        Summary = Idle; Limits = ""; IsStale = false;
+        _result = null;
+        _all = [];
+        _ignored = new(StringComparer.Ordinal);
+        Summary = Idle;
+        Limits = "";
+        IsStale = false;
         RefreshItems();
     }
 
@@ -138,7 +164,11 @@ public sealed partial class XamlCleanupViewModel : ObservableObject
     private Task AnalyzeAsync(CancellationToken cancel) => Host.GuardAsync(async () =>
     {
         var host = Host;
-        if (host.Workspace is not { } workspace) { Summary = "Open a solution to analyze its XAML."; return; }
+        if (host.Workspace is not { } workspace)
+        {
+            Summary = "Open a solution to analyze its XAML.";
+            return;
+        }
         if (!string.Equals(workspace.Path, _workspacePath, StringComparison.OrdinalIgnoreCase)) SetWorkspace(workspace);
         long generation = ++_generation, revision = host.SourceRevision;
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancel, host.Lifetime);
@@ -156,9 +186,16 @@ public sealed partial class XamlCleanupViewModel : ObservableObject
             if (generation == _generation) Summary = _result is null ? Idle : "Analysis cancelled; the results below are from the previous run.";
             return;
         }
-        finally { if (generation == _generation) IsRunning = false; }
+        finally
+        {
+            if (generation == _generation) IsRunning = false;
+        }
         if (generation != _generation) return;
-        if (!result.Accepted) { Summary = result.Status ?? "The analysis could not run. Try again."; return; }
+        if (!result.Accepted)
+        {
+            Summary = result.Status ?? "The analysis could not run. Try again.";
+            return;
+        }
         _result = result;
         _analyzedRevision = revision;
         _ignored = new(ignored, StringComparer.Ordinal);
@@ -198,9 +235,17 @@ public sealed partial class XamlCleanupViewModel : ObservableObject
     {
         var host = Host;
         var items = Selected(selection).Where(item => item.CanRemove).ToList();
-        if (items.Count == 0) { host.ReportStatus("Select findings that can be removed: unused resources, identical duplicates, unused names and unused aliases."); return; }
+        if (items.Count == 0)
+        {
+            host.ReportStatus("Select findings that can be removed: unused resources, identical duplicates, unused names and unused aliases.");
+            return;
+        }
         CheckStale();
-        if (IsStale) { host.ReportStatus("XAML or C# changed since the analysis. Analyze again before removing anything."); return; }
+        if (IsStale)
+        {
+            host.ReportStatus("XAML or C# changed since the analysis. Analyze again before removing anything.");
+            return;
+        }
         bool applied = false;
         // Reading a closed file opens it; whether the review is accepted, declined or refused, a file nobody kept open is closed
         // again, so no hidden buffer outlives this command and later analyses read the file from disk.
@@ -211,7 +256,10 @@ public sealed partial class XamlCleanupViewModel : ObservableObject
             {
                 var text = await host.ReadCurrentTextAsync(file.Key, host.Lifetime);
                 if (DocumentStore.Hash(Encoding.UTF8.GetBytes(text)) != file.First().Finding.TextHash)
-                { host.ReportStatus($"{Path.GetFileName(file.Key)} changed since the analysis. Analyze again before removing anything."); return; }
+                {
+                    host.ReportStatus($"{Path.GetFileName(file.Key)} changed since the analysis. Analyze again before removing anything.");
+                    return;
+                }
                 var after = XamlCleanupEdits.Apply(text, file.Select(item => (item.Finding.RemoveStart, item.Finding.RemoveLength)));
                 changes.Add(new(file.Key, text, after, Describe(file.ToList())));
             }
@@ -234,6 +282,7 @@ public sealed partial class XamlCleanupViewModel : ObservableObject
 
     [RelayCommand]
     private Task IgnoreAsync(IList? selection) => SetIgnoredAsync(selection, true);
+
     [RelayCommand]
     private Task StopIgnoringAsync(IList? selection) => SetIgnoredAsync(selection, false);
 

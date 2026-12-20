@@ -38,8 +38,15 @@ public sealed class ApiLoadHistogram
     public void Record(double milliseconds)
     {
         if (double.IsNaN(milliseconds) || milliseconds < 0) milliseconds = 0;
-        if (Count == 0) { Min = Max = milliseconds; }
-        else { Min = Math.Min(Min, milliseconds); Max = Math.Max(Max, milliseconds); }
+        if (Count == 0)
+        {
+            Min = Max = milliseconds;
+        }
+        else
+        {
+            Min = Math.Min(Min, milliseconds);
+            Max = Math.Max(Max, milliseconds);
+        }
         Count++;
         Sum += milliseconds;
         _counts[IndexOf(milliseconds)]++;
@@ -50,8 +57,16 @@ public sealed class ApiLoadHistogram
     {
         if (other.Growth != Growth) throw new ArgumentException("Only histograms with the same buckets can be added.", nameof(other));
         if (other.Count == 0) return;
-        if (Count == 0) { Min = other.Min; Max = other.Max; }
-        else { Min = Math.Min(Min, other.Min); Max = Math.Max(Max, other.Max); }
+        if (Count == 0)
+        {
+            Min = other.Min;
+            Max = other.Max;
+        }
+        else
+        {
+            Min = Math.Min(Min, other.Min);
+            Max = Math.Max(Max, other.Max);
+        }
         Count += other.Count;
         Sum += other.Sum;
         for (var i = 0; i < _counts.Length; i++) _counts[i] += other._counts[i];

@@ -48,15 +48,27 @@ public sealed class MockRequestInfo
     /// <summary>A query name or value as sent by a form: <c>+</c> is a space, and percent escapes are undone.</summary>
     internal static string Decode(string text)
     {
-        try { return Uri.UnescapeDataString(text.Replace('+', ' ')); }
-        catch (UriFormatException) { return text; }
+        try
+        {
+            return Uri.UnescapeDataString(text.Replace('+', ' '));
+        }
+        catch (UriFormatException)
+        {
+            return text;
+        }
     }
 
     /// <summary>A path segment: percent escapes are undone, and <c>+</c> stays a plus, as it is in a path.</summary>
     internal static string DecodePath(string text)
     {
-        try { return Uri.UnescapeDataString(text); }
-        catch (UriFormatException) { return text; }
+        try
+        {
+            return Uri.UnescapeDataString(text);
+        }
+        catch (UriFormatException)
+        {
+            return text;
+        }
     }
 }
 
@@ -101,7 +113,11 @@ public sealed partial class MockRouter
         {
             if (!MethodMatches(route.Route.Method, request.Method) || !Conditions(route.Route, request)) continue;
             if (TryCapture(route.Template, segments) is not { } parameters) continue;
-            if (best is null || Compare(route, best, request.Method) < 0) { best = route; bestParameters = parameters; }
+            if (best is null || Compare(route, best, request.Method) < 0)
+            {
+                best = route;
+                bestParameters = parameters;
+            }
         }
         return best is null ? null : (best.Route, bestParameters!);
     }
@@ -199,7 +215,10 @@ public sealed partial class MockRouter
                 return parameters;
             }
             if (i >= segments.Length) return null;
-            if (part.Kind == SegmentKind.Literal) { if (!string.Equals(part.Text, segments[i], StringComparison.Ordinal)) return null; }
+            if (part.Kind == SegmentKind.Literal)
+            {
+                if (!string.Equals(part.Text, segments[i], StringComparison.Ordinal)) return null;
+            }
             else parameters[part.Text] = segments[i];
         }
         return template.Count == segments.Length ? parameters : null;

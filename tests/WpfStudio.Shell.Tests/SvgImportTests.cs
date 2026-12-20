@@ -56,7 +56,11 @@ public sealed class SvgImportTests
             })
             {
                 var conversion = SvgImportConverter.Write(picture, settings);
-                if (settings.Output == SvgImportOutput.PathData && picture.PathDataUnavailableReason is not null) { Assert.False(conversion.Succeeded); continue; }
+                if (settings.Output == SvgImportOutput.PathData && picture.PathDataUnavailableReason is not null)
+                {
+                    Assert.False(conversion.Succeeded);
+                    continue;
+                }
                 Assert.True(conversion.Succeeded, conversion.Error);
                 var create = SvgImportPreviewLoader.Load(conversion.Xaml, settings.Output);
                 for (int i = 0; i < 2; i++) Assert.NotNull(create(Brushes.Black));
@@ -259,7 +263,10 @@ public sealed class SvgImportTests
             model.CopyCommand.Execute(null);
             Assert.Equal(model.Xaml, clipboard.Copied.Single());
         }
-        finally { Directory.Delete(folder, recursive: true); }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
     });
 
     [Fact]
@@ -301,7 +308,10 @@ public sealed class SvgImportTests
             Assert.Equal("Triangle", (string?)resource.Attribute(XName.Get("Key", SvgImportConverter.XamlNamespace)));
             Assert.Equal([target], host.Opened);
         }
-        finally { Directory.Delete(folder, recursive: true); }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
     });
 
     [Fact]
@@ -327,7 +337,10 @@ public sealed class SvgImportTests
             Assert.Contains("larger than 5 MB", model.Error, StringComparison.Ordinal);
             Assert.Equal(Triangle, model.Source);
         }
-        finally { Directory.Delete(folder, recursive: true); }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
     });
 
     private static (SvgImportViewModel Model, Host Host, Files Files, FakeDesktop Clipboard) Create()
@@ -344,7 +357,13 @@ public sealed class SvgImportTests
         public List<string> Opened { get; } = [];
         public List<string> Statuses { get; } = [];
         public bool? OverlayOpen { get; private set; }
-        public Task OpenDocumentAsync(string path) { Opened.Add(path); return Task.CompletedTask; }
+
+        public Task OpenDocumentAsync(string path)
+        {
+            Opened.Add(path);
+            return Task.CompletedTask;
+        }
+
         public void ShowStatus(string status) => Statuses.Add(status);
         public void SvgImportOverlayChanged(bool isOpen) => OverlayOpen = isOpen;
     }
@@ -355,11 +374,13 @@ public sealed class SvgImportTests
         public Queue<string> SavePaths { get; } = new();
         public List<string?> SuggestedNames { get; } = [];
         public Task<string?> OpenFileAsync(string title, string filter, string? initialDirectory = null) => Task.FromResult(OpenPaths.TryDequeue(out var path) ? path : null);
+
         public Task<string?> SaveFileAsync(string title, string filter, string? suggestedFileName = null)
         {
             SuggestedNames.Add(suggestedFileName);
             return Task.FromResult(SavePaths.TryDequeue(out var path) ? path : null);
         }
+
         public Task<string?> OpenFolderAsync(string title, string? initialDirectory = null) => Task.FromResult<string?>(null);
     }
 
@@ -372,9 +393,19 @@ public sealed class SvgImportTests
             SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(dispatcher));
             dispatcher.BeginInvoke(async () =>
             {
-                try { await action(); completion.SetResult(); }
-                catch (Exception exception) { completion.SetException(exception); }
-                finally { dispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
+                try
+                {
+                    await action();
+                    completion.SetResult();
+                }
+                catch (Exception exception)
+                {
+                    completion.SetException(exception);
+                }
+                finally
+                {
+                    dispatcher.BeginInvokeShutdown(DispatcherPriority.Background);
+                }
             });
             Dispatcher.Run();
         });

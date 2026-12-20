@@ -30,12 +30,15 @@ public sealed class ProblemsViewModelTests
         Assert.Equal(["CS0103", "IDE0005"], problems.Visible.Select(d => d.Id));
         Assert.Equal("2 of 3 shown", problems.FilterSummary);
 
-        problems.ShowWarnings = true; problems.Scope = ProblemsViewModel.OpenFilesScope;
+        problems.ShowWarnings = true;
+        problems.Scope = ProblemsViewModel.OpenFilesScope;
         Assert.Equal("CS0103", Assert.Single(problems.Visible).Id);
-        host.OpenPaths = [@"C:\Shop\Order.cs", @"C:\Shop\Invoice.cs"]; host.ChangeDocuments();
+        host.OpenPaths = [@"C:\Shop\Order.cs", @"C:\Shop\Invoice.cs"];
+        host.ChangeDocuments();
         Assert.Equal(3, problems.Visible.Count);
 
-        problems.Scope = ProblemsViewModel.CurrentFileScope; problems.Filter = "-cs0103";
+        problems.Scope = ProblemsViewModel.CurrentFileScope;
+        problems.Filter = "-cs0103";
         Assert.Empty(problems.Visible);
         problems.ClearFilterCommand.Execute(null);
         Assert.Equal(3, problems.Visible.Count);

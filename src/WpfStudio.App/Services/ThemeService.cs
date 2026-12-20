@@ -66,6 +66,10 @@ public sealed class ThemeService(IMessenger messenger) : IThemeService
             _syntaxConfigured = true;
         }
         app.Resources[Palette.ResourceKey] = Palette;
-        foreach (Window window in app.Windows) { window.InvalidateVisual(); WindowChromeService.ApplyFrame(window, Palette); }
+        foreach (Window window in app.Windows)
+        {
+            window.InvalidateVisual();
+            WindowChromeService.ApplyFrame(window, Palette);
+        }
     }
 }

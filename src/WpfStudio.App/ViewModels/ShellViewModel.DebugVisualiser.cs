@@ -15,6 +15,7 @@ public sealed partial class ShellViewModel : IDebugVisualiserHost
     IClipboardService IDebugVisualiserHost.Clipboard => _clipboard;
     IFileDialogService IDebugVisualiserHost.Files => _files;
     void IDebugVisualiserHost.ReportStatus(string status) => Status = status;
+
     void IDebugVisualiserHost.VisualiserOverlayChanged(bool isOpen)
     {
         UpdateDesignerOverlay();

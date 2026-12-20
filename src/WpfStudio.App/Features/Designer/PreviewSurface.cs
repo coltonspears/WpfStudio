@@ -24,29 +24,78 @@ public sealed partial class PreviewSurface : FrameworkElement
     private BitmapSource? _bitmap;
     private (Rect Bounds, PreviewNode Node)[] _hoverTargets = [];
     private PreviewNode? _hover;
-    public byte[]? ImageBytes { get => (byte[]?)GetValue(ImageBytesProperty); set => SetValue(ImageBytesProperty, value); }
-    public double Scale { get => (double)GetValue(ScaleProperty); set => SetValue(ScaleProperty, value); }
-    public PreviewBounds? Selection { get => (PreviewBounds?)GetValue(SelectionProperty); set => SetValue(SelectionProperty, value); }
-    public ICommand? PickCommand { get => (ICommand?)GetValue(PickCommandProperty); set => SetValue(PickCommandProperty, value); }
-    public IReadOnlyList<LayoutOverlay>? LayoutOverlays { get => (IReadOnlyList<LayoutOverlay>?)GetValue(LayoutOverlaysProperty); set => SetValue(LayoutOverlaysProperty, value); }
+
+    public byte[]? ImageBytes
+    {
+        get => (byte[]?)GetValue(ImageBytesProperty);
+        set => SetValue(ImageBytesProperty, value);
+    }
+
+    public double Scale
+    {
+        get => (double)GetValue(ScaleProperty);
+        set => SetValue(ScaleProperty, value);
+    }
+
+    public PreviewBounds? Selection
+    {
+        get => (PreviewBounds?)GetValue(SelectionProperty);
+        set => SetValue(SelectionProperty, value);
+    }
+
+    public ICommand? PickCommand
+    {
+        get => (ICommand?)GetValue(PickCommandProperty);
+        set => SetValue(PickCommandProperty, value);
+    }
+
+    public IReadOnlyList<LayoutOverlay>? LayoutOverlays
+    {
+        get => (IReadOnlyList<LayoutOverlay>?)GetValue(LayoutOverlaysProperty);
+        set => SetValue(LayoutOverlaysProperty, value);
+    }
+
     /// <summary>Snapshot nodes used for hover hints; the click itself is still hit tested by the preview host.</summary>
-    public IReadOnlyList<PreviewNode>? HoverNodes { get => (IReadOnlyList<PreviewNode>?)GetValue(HoverNodesProperty); set => SetValue(HoverNodesProperty, value); }
+    public IReadOnlyList<PreviewNode>? HoverNodes
+    {
+        get => (IReadOnlyList<PreviewNode>?)GetValue(HoverNodesProperty);
+        set => SetValue(HoverNodesProperty, value);
+    }
+
     /// <summary>Type and name shown on the selection adorner.</summary>
-    public string? SelectionLabel { get => (string?)GetValue(SelectionLabelProperty); set => SetValue(SelectionLabelProperty, value); }
+    public string? SelectionLabel
+    {
+        get => (string?)GetValue(SelectionLabelProperty);
+        set => SetValue(SelectionLabelProperty, value);
+    }
+
     private double SafeScale => double.IsFinite(Scale) ? Math.Clamp(Scale, .1, 3) : 1;
+
     private static void ImageChanged(DependencyObject owner, DependencyPropertyChangedEventArgs args)
     {
-        var surface = (PreviewSurface)owner; surface.CancelLayoutGesture(); surface._bitmap = null;
+        var surface = (PreviewSurface)owner;
+        surface.CancelLayoutGesture();
+        surface._bitmap = null;
         if (args.NewValue is not byte[] { Length: > 0 } bytes) return;
         try
         {
             using var stream = new MemoryStream(bytes);
-            var bitmap = new BitmapImage(); bitmap.BeginInit(); bitmap.CacheOption = BitmapCacheOption.OnLoad; bitmap.StreamSource = stream; bitmap.EndInit(); bitmap.Freeze();
+            var bitmap = new BitmapImage();
+            bitmap.BeginInit();
+            bitmap.CacheOption = BitmapCacheOption.OnLoad;
+            bitmap.StreamSource = stream;
+            bitmap.EndInit();
+            bitmap.Freeze();
             surface._bitmap = bitmap;
         }
-        catch (Exception exception) when (exception is IOException or NotSupportedException or System.Runtime.InteropServices.COMException) { surface.ToolTip = exception.Message; }
+        catch (Exception exception) when (exception is IOException or NotSupportedException or System.Runtime.InteropServices.COMException)
+        {
+            surface.ToolTip = exception.Message;
+        }
     }
+
     protected override Size MeasureOverride(Size availableSize) => _bitmap == null ? new(0, 0) : new(_bitmap.PixelWidth * SafeScale, _bitmap.PixelHeight * SafeScale);
+
     protected override void OnRender(DrawingContext drawing)
     {
         if (_bitmap == null) return;
@@ -99,12 +148,19 @@ public sealed partial class PreviewSurface : FrameworkElement
     // Selection and hover adorners use one fixed designer colour so they stay visible on any artboard.
     private static readonly Color AdornerColor = Color.FromRgb(0x4F, 0x6B, 0xFF);
     private static readonly Color HoverColor = Color.FromRgb(0x8C, 0x9B, 0xFF);
-    private static Pen AdornerPen(double thickness) { var pen = new Pen(new SolidColorBrush(AdornerColor), thickness); pen.Freeze(); return pen; }
+
+    private static Pen AdornerPen(double thickness)
+    {
+        var pen = new Pen(new SolidColorBrush(AdornerColor), thickness);
+        pen.Freeze();
+        return pen;
+    }
 
     private static void DrawCornerTicks(DrawingContext drawing, Rect rect)
     {
         if (rect.Width < 12 || rect.Height < 12) return;
-        var brush = new SolidColorBrush(AdornerColor); brush.Freeze();
+        var brush = new SolidColorBrush(AdornerColor);
+        brush.Freeze();
         const double size = 5;
         foreach (var corner in new[] { rect.TopLeft, rect.TopRight, rect.BottomRight, rect.BottomLeft })
             drawing.DrawRectangle(Brushes.White, new Pen(brush, 1.25), new Rect(corner.X - size / 2, corner.Y - size / 2, size, size));
@@ -150,7 +206,11 @@ public sealed partial class PreviewSurface : FrameworkElement
 
     private void UpdateHover(Point point)
     {
-        if (!IsEnabled || _bitmap is null || _pointerArmed) { SetHover(null); return; }
+        if (!IsEnabled || _bitmap is null || _pointerArmed)
+        {
+            SetHover(null);
+            return;
+        }
         var target = new Point(point.X / SafeScale, point.Y / SafeScale);
         SetHover(_hoverTargets.FirstOrDefault(candidate => candidate.Bounds.Contains(target)).Node);
     }
@@ -161,6 +221,7 @@ public sealed partial class PreviewSurface : FrameworkElement
         _hover = node;
         InvalidateVisual();
     }
+
     private static bool TryGeometry(LayoutOverlay overlay, double scale, out StreamGeometry geometry)
     {
         geometry = new StreamGeometry();

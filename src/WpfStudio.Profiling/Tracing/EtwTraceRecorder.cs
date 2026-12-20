@@ -61,7 +61,10 @@ internal sealed class EtwTraceRecorder : ITraceRecording
         _session = session;
         _sessionName = sessionName;
         _process = process;
-        try { _lastCpu = process.TotalProcessorTime; }
+        try
+        {
+            _lastCpu = process.TotalProcessorTime;
+        }
         catch (Exception ex) when (IsGone(ex)) { }
     }
 
@@ -76,8 +79,14 @@ internal sealed class EtwTraceRecorder : ITraceRecording
     {
         get
         {
-            try { return _process.HasExited; }
-            catch (Exception ex) when (IsGone(ex)) { return true; }
+            try
+            {
+                return _process.HasExited;
+            }
+            catch (Exception ex) when (IsGone(ex))
+            {
+                return true;
+            }
         }
     }
 
@@ -91,7 +100,10 @@ internal sealed class EtwTraceRecorder : ITraceRecording
             using var image = new PEReader(stream);
             return image.HasMetadata && image.PEHeaders.CorHeader is not null;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or BadImageFormatException or InvalidOperationException or ArgumentException or NotSupportedException) { return false; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or BadImageFormatException or InvalidOperationException or ArgumentException or NotSupportedException)
+        {
+            return false;
+        }
     }
 
     /// <summary>True for a running process with the desktop runtime (.NET Framework 4 or later) in it.</summary>
@@ -115,7 +127,10 @@ internal sealed class EtwTraceRecorder : ITraceRecording
             using var process = Process.GetProcessById(processId);
             return IsFrameworkProcess(process);
         }
-        catch (Exception ex) when (IsGone(ex)) { return false; }
+        catch (Exception ex) when (IsGone(ex))
+        {
+            return false;
+        }
     }
 
     /// <summary>Whether this process may start an event tracing session; false anywhere but on Windows.</summary>
@@ -159,8 +174,14 @@ internal sealed class EtwTraceRecorder : ITraceRecording
         int processId = request.ProcessId ?? throw new ArgumentException("Choose a process to record, or a program to start.");
         if (processId == Environment.ProcessId) throw new InvalidOperationException("The profiler cannot record itself.");
         Process target;
-        try { target = Process.GetProcessById(processId); }
-        catch (ArgumentException) { throw new InvalidOperationException($"Process {processId} is not running."); }
+        try
+        {
+            target = Process.GetProcessById(processId);
+        }
+        catch (ArgumentException)
+        {
+            throw new InvalidOperationException($"Process {processId} is not running.");
+        }
         try
         {
             string name = target.ProcessName;
@@ -168,13 +189,20 @@ internal sealed class EtwTraceRecorder : ITraceRecording
             var session = Open(sessionName, path, options, providers, new TraceEventProviderOptions { ProcessIDFilter = [processId] });
             return new(id, path, name, session, sessionName, target);
         }
-        catch (Exception) { target.Dispose(); throw; }
+        catch (Exception)
+        {
+            target.Dispose();
+            throw;
+        }
     }
 
     public TraceRecordingStatus Status()
     {
         long written = 0;
-        try { written = new FileInfo(Path).Length; }
+        try
+        {
+            written = new FileInfo(Path).Length;
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         return new(Id, ProcessId, ProcessName, StartedAt, _clock.Elapsed.TotalSeconds, written, TargetExited, Path, Counters(), _error);
     }
@@ -199,9 +227,14 @@ internal sealed class EtwTraceRecorder : ITraceRecording
         bool running = !TargetExited;
         // Sampling ends first: listing its methods is work the runtime does for the profiler, not something the program did.
         _session.Stop(noThrow: true);
-        try { if (running) Rundown(token); }
+        try
+        {
+            if (running) Rundown(token);
+        }
         catch (Exception ex) when (ex is COMException or UnauthorizedAccessException or IOException or InvalidOperationException or ArgumentException or System.ComponentModel.Win32Exception)
-        { _error = "The runtime could not be asked to describe its methods, so some frames may have no name: " + ex.Message; }
+        {
+            _error = "The runtime could not be asked to describe its methods, so some frames may have no name: " + ex.Message;
+        }
         Merge();
     }
 
@@ -229,7 +262,12 @@ internal sealed class EtwTraceRecorder : ITraceRecording
         {
             Thread.Sleep(250);
             long now = Length(session, file);
-            if (now > length) { length = now; quietSince = clock.Elapsed; continue; }
+            if (now > length)
+            {
+                length = now;
+                quietSince = clock.Elapsed;
+                continue;
+            }
             var quiet = clock.Elapsed - quietSince;
             // Once something arrived, a second of silence is the end of it. A runtime that says nothing at all gets longer.
             if (length > start ? quiet >= TimeSpan.FromSeconds(1) : quiet >= RundownSilence) break;
@@ -241,10 +279,19 @@ internal sealed class EtwTraceRecorder : ITraceRecording
     private static long Length(TraceEventSession session, string file)
     {
         // Windows writes a buffer when it is full. Flushing writes what there is, so the file's length follows the runtime.
-        try { session.Flush(); }
+        try
+        {
+            session.Flush();
+        }
         catch (Exception ex) when (ex is COMException or InvalidOperationException) { }
-        try { return new FileInfo(file).Length; }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return 0; }
+        try
+        {
+            return new FileInfo(file).Length;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return 0;
+        }
     }
 
     /// <summary>
@@ -265,14 +312,20 @@ internal sealed class EtwTraceRecorder : ITraceRecording
         }
         catch (Exception ex) when (ex is not OutOfMemoryException and not OperationCanceledException)
         {
-            try { File.Delete(merged); }
+            try
+            {
+                File.Delete(merged);
+            }
             catch (Exception inner) when (inner is IOException or UnauthorizedAccessException) { }
         }
     }
 
     private void Release()
     {
-        try { _session.Stop(noThrow: true); }
+        try
+        {
+            _session.Stop(noThrow: true);
+        }
         catch (Exception ex) when (ex is COMException or InvalidOperationException) { }
         _session.Dispose();
         _process.Dispose();
@@ -325,10 +378,16 @@ internal sealed class EtwTraceRecorder : ITraceRecording
 
     private static void Abandon(TraceEventSession session, string path)
     {
-        try { session.Stop(noThrow: true); }
+        try
+        {
+            session.Stop(noThrow: true);
+        }
         catch (Exception ex) when (ex is COMException or InvalidOperationException) { }
         session.Dispose();
-        try { File.Delete(path); }
+        try
+        {
+            File.Delete(path);
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
@@ -363,7 +422,10 @@ internal sealed class EtwTraceRecorder : ITraceRecording
             using var process = Process.GetProcessById(processId);
             return process.ProcessName.Equals(name, StringComparison.OrdinalIgnoreCase);
         }
-        catch (Exception ex) when (IsGone(ex)) { return false; }
+        catch (Exception ex) when (IsGone(ex))
+        {
+            return false;
+        }
     }
 
     /// <summary>The desktop runtime publishes no counters, so a recording shows signs of life with what Windows knows about the process.</summary>
@@ -389,7 +451,10 @@ internal sealed class EtwTraceRecorder : ITraceRecording
                     new("handle-count", "Handles", "", _process.HandleCount),
                 ];
             }
-            catch (Exception ex) when (IsGone(ex)) { return []; }
+            catch (Exception ex) when (IsGone(ex))
+            {
+                return [];
+            }
         }
     }
 

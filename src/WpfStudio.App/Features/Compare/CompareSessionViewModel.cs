@@ -30,33 +30,60 @@ public sealed partial class CompareSessionViewModel : ObservableObject, IDisposa
 
     public CompareSessionViewModel(ICompareHost host, IUiDispatcher dispatcher, CompareSide left, CompareSide right)
     {
-        _host = host; _dispatcher = dispatcher;
-        Left = left; Right = right;
+        _host = host;
+        _dispatcher = dispatcher;
+        Left = left;
+        Right = right;
         Follow();
     }
 
     /// <summary>Raised once, when the comparison is closed and its watchers are gone.</summary>
     public event Action<CompareSessionViewModel>? Closed;
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Title), nameof(FilePath))] public partial CompareSide Left { get; private set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Title), nameof(FilePath))] public partial CompareSide Right { get; private set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Title), nameof(FilePath))]
+    public partial CompareSide Left { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Title), nameof(FilePath))]
+    public partial CompareSide Right { get; private set; }
+
     /// <summary>"left ↔ right", by short names; the window's title.</summary>
     public string Title => CompareLabels.Title(Left.ShortName, Right.ShortName);
     /// <summary>Chooses syntax highlighting: the right side's file, else the left's.</summary>
     public string? FilePath => Right.Path ?? Left.Path;
-    [ObservableProperty] public partial string? Before { get; private set; }
-    [ObservableProperty] public partial string? After { get; private set; }
-    [ObservableProperty] public partial string OldLabel { get; private set; } = "";
-    [ObservableProperty] public partial string NewLabel { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string? Before { get; private set; }
+
+    [ObservableProperty]
+    public partial string? After { get; private set; }
+
+    [ObservableProperty]
+    public partial string OldLabel { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string NewLabel { get; private set; } = "";
+
     /// <summary>Shown instead of the diff: why the sides could not be compared.</summary>
-    [ObservableProperty] public partial string? Message { get; private set; }
+    [ObservableProperty]
+    public partial string? Message { get; private set; }
+
     /// <summary>What the diff alone would not say, such as "only line endings differ"; empty otherwise.</summary>
-    [ObservableProperty] public partial string Note { get; private set; } = "";
-    [ObservableProperty] public partial CompareVerdictKind Verdict { get; private set; }
+    [ObservableProperty]
+    public partial string Note { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial CompareVerdictKind Verdict { get; private set; }
+
     /// <summary>Why the last refresh could not compare; <see cref="CompareProblem.None"/> when it did.</summary>
-    [ObservableProperty] public partial CompareProblem Problem { get; private set; }
+    [ObservableProperty]
+    public partial CompareProblem Problem { get; private set; }
+
     /// <summary>On by default: the diff then reads CRLF, LF and CR alike. Off, every line break is drawn and compared.</summary>
-    [ObservableProperty] public partial bool IgnoreLineEndings { get; set; } = true;
+    [ObservableProperty]
+    public partial bool IgnoreLineEndings { get; set; } = true;
+
     partial void OnIgnoreLineEndingsChanged(bool value) => RefreshAsync(ask: false).Forget(_host.ReportFault);
     /// <summary>How long edits and file changes must pause before the comparison is refreshed.</summary>
     public TimeSpan RefreshDelay { get; set; } = TimeSpan.FromMilliseconds(400);
@@ -66,7 +93,8 @@ public sealed partial class CompareSessionViewModel : ObservableObject, IDisposa
     /// <summary>The first comparison. Asks before reading a large file; returns why it could not compare, or null.</summary>
     public Task<string?> LoadAsync() => RefreshAsync(ask: true);
 
-    [RelayCommand] private Task Refresh() => RefreshAsync(ask: true);
+    [RelayCommand]
+    private Task Refresh() => RefreshAsync(ask: true);
 
     [RelayCommand]
     private Task Swap()
@@ -115,8 +143,16 @@ public sealed partial class CompareSessionViewModel : ObservableObject, IDisposa
     {
         if (_disposed) return;
         bool changed = false;
-        if (ReferenceEquals(Left.Document, document)) { Left = CompareSide.File(document.Path); changed = true; }
-        if (ReferenceEquals(Right.Document, document)) { Right = CompareSide.File(document.Path); changed = true; }
+        if (ReferenceEquals(Left.Document, document))
+        {
+            Left = CompareSide.File(document.Path);
+            changed = true;
+        }
+        if (ReferenceEquals(Right.Document, document))
+        {
+            Right = CompareSide.File(document.Path);
+            changed = true;
+        }
         if (!changed) return;
         Follow();
         ScheduleRefresh();
@@ -125,15 +161,25 @@ public sealed partial class CompareSessionViewModel : ObservableObject, IDisposa
     /// <summary>Follows each side: editors through their text, files through a watcher on their folders.</summary>
     private void Follow()
     {
-        foreach (var document in _followed) { document.ContentChanged -= DocumentEdited; document.PropertyChanged -= DocumentSaved; }
+        foreach (var document in _followed)
+        {
+            document.ContentChanged -= DocumentEdited;
+            document.PropertyChanged -= DocumentSaved;
+        }
         _followed.Clear();
         foreach (var document in new[] { Left.Document, Right.Document }.OfType<DocumentState>().Distinct())
         {
-            document.ContentChanged += DocumentEdited; document.PropertyChanged += DocumentSaved;
+            document.ContentChanged += DocumentEdited;
+            document.PropertyChanged += DocumentSaved;
             _followed.Add(document);
         }
         var paths = new[] { Left, Right }.Where(side => side.IsOnDisk).Select(side => side.Path!).ToList();
-        if (paths.Count == 0) { _watcher?.Dispose(); _watcher = null; return; }
+        if (paths.Count == 0)
+        {
+            _watcher?.Dispose();
+            _watcher = null;
+            return;
+        }
         _watcher ??= new OpenDocumentWatcher(() => _dispatcher.Post(ScheduleRefresh));
         _watcher.Watch(paths);
     }
@@ -164,8 +210,14 @@ public sealed partial class CompareSessionViewModel : ObservableObject, IDisposa
             for (long wait = delay; wait > 0; wait = Volatile.Read(ref _changedAt) + delay - Environment.TickCount64)
                 await Task.Delay(TimeSpan.FromMilliseconds(wait), _lifetime.Token);
         }
-        catch (OperationCanceledException) { return; }
-        finally { _refreshScheduled = false; }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        finally
+        {
+            _refreshScheduled = false;
+        }
         await RefreshAsync(ask: false);
     }
 
@@ -178,7 +230,8 @@ public sealed partial class CompareSessionViewModel : ObservableObject, IDisposa
     {
         if (_disposed) return null;
         var version = ++_version;
-        _refresh?.Cancel(); _refresh?.Dispose();
+        _refresh?.Cancel();
+        _refresh?.Dispose();
         _refresh = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
         var token = _refresh.Token;
         // Read on the UI thread, where the editor writes its text and the labels' "(unsaved edits)" is decided.
@@ -186,8 +239,14 @@ public sealed partial class CompareSessionViewModel : ObservableObject, IDisposa
         var (leftName, rightName) = (left.Name, right.Name);
         string? leftText = TextOf(left), rightText = TextOf(right);
         ComparePrepared prepared;
-        try { prepared = await Task.Run(() => Prepare(left, leftText, right, rightText, ignore, allowLarge), token); }
-        catch (OperationCanceledException) when (token.IsCancellationRequested) { return null; }
+        try
+        {
+            prepared = await Task.Run(() => Prepare(left, leftText, right, rightText, ignore, allowLarge), token);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            return null;
+        }
         if (version != _version || _disposed) return null;
         if (prepared.Problem == CompareProblem.Large && ask)
         {
@@ -214,8 +273,17 @@ public sealed partial class CompareSessionViewModel : ObservableObject, IDisposa
         Verdict = prepared.Verdict;
         Problem = prepared.Problem;
         Note = prepared.Note;
-        if (prepared.Problem == CompareProblem.None) { Message = null; Before = prepared.Before; After = prepared.After; }
-        else { Message = prepared.Message; Before = After = null; }
+        if (prepared.Problem == CompareProblem.None)
+        {
+            Message = null;
+            Before = prepared.Before;
+            After = prepared.After;
+        }
+        else
+        {
+            Message = prepared.Message;
+            Before = After = null;
+        }
         Refreshes++;
     }
 
@@ -258,10 +326,16 @@ public sealed partial class CompareSessionViewModel : ObservableObject, IDisposa
         if (_disposed) return;
         _disposed = true;
         _lifetime.Cancel();
-        _refresh?.Dispose(); _refresh = null;
-        foreach (var document in _followed) { document.ContentChanged -= DocumentEdited; document.PropertyChanged -= DocumentSaved; }
+        _refresh?.Dispose();
+        _refresh = null;
+        foreach (var document in _followed)
+        {
+            document.ContentChanged -= DocumentEdited;
+            document.PropertyChanged -= DocumentSaved;
+        }
         _followed.Clear();
-        _watcher?.Dispose(); _watcher = null;
+        _watcher?.Dispose();
+        _watcher = null;
         Closed?.Invoke(this);
     }
 }

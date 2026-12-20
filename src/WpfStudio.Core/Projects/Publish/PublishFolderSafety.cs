@@ -27,12 +27,28 @@ public sealed record PublishFolderListing(string Folder, bool Exists, IReadOnlyL
         {
             foreach (var entry in pending.Pop().EnumerateFileSystemInfos("*", options))
             {
-                if (entry.Name.Equals(".git", StringComparison.OrdinalIgnoreCase)) { git = true; continue; }
-                if (entry.Attributes.HasFlag(FileAttributes.ReparsePoint)) { links = true; continue; }
+                if (entry.Name.Equals(".git", StringComparison.OrdinalIgnoreCase))
+                {
+                    git = true;
+                    continue;
+                }
+                if (entry.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                {
+                    links = true;
+                    continue;
+                }
                 var relative = Path.GetRelativePath(folder, entry.FullName);
-                if (entry is DirectoryInfo directory) { directories.Add(relative); pending.Push(directory); }
+                if (entry is DirectoryInfo directory)
+                {
+                    directories.Add(relative);
+                    pending.Push(directory);
+                }
                 else if (entry is FileInfo file) files.Add(new(relative, file.Length, file.LastWriteTimeUtc));
-                if (files.Count + directories.Count > limit) { tooLarge = true; break; }
+                if (files.Count + directories.Count > limit)
+                {
+                    tooLarge = true;
+                    break;
+                }
             }
         }
         // Read all the same, for the result card; Plan and Delete refuse a linked folder.
@@ -48,7 +64,10 @@ public sealed record PublishFolderListing(string Folder, bool Exists, IReadOnlyL
                 if (directory.Exists && directory.Attributes.HasFlag(FileAttributes.ReparsePoint)) return true;
             return false;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Security.SecurityException) { return true; }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            return true;
+        }
     }
 }
 
@@ -137,7 +156,10 @@ public static class PublishFolderSafety
         {
             var path = Path.GetFullPath(Path.Combine(plan.Folder, directory));
             if (!PublishPaths.IsInside(path, plan.Folder) || PublishPaths.Same(path, plan.Folder)) continue;
-            try { if (Directory.Exists(path) && !Directory.EnumerateFileSystemEntries(path).Any()) Directory.Delete(path); }
+            try
+            {
+                if (Directory.Exists(path) && !Directory.EnumerateFileSystemEntries(path).Any()) Directory.Delete(path);
+            }
             catch (IOException) { } // Something was added meanwhile; it stays.
         }
         return deleted;

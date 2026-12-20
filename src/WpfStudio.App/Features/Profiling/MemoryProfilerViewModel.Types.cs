@@ -41,6 +41,7 @@ public sealed partial class MemoryProfilerViewModel
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(TypeGroupProperty))]
     public partial MemoryTypeGrouping TypeGrouping { get; set; }
+
     /// <summary>The row property the type list groups by; null shows it flat.</summary>
     public string? TypeGroupProperty => TypeGrouping == MemoryTypeGrouping.None ? null : nameof(MemoryTypeRow.Group);
 
@@ -70,11 +71,14 @@ public sealed partial class MemoryProfilerViewModel
     /// <summary>Retention paths (0) or instances (1) for the selected type.</summary>
     [ObservableProperty]
     public partial int TypeDetailTab { get; set; }
+
     public bool HasSelectedType => SelectedType is not null;
     public string SelectedTypeTitle => SelectedType?.ShortName ?? "";
+
     public string SelectedTypeDetail => SelectedType is { } t
         ? $"{t.Namespace} · {t.Module} · {t.Count:N0} objects ({t.UnreachableCount:N0} collectible) · own {t.BytesText} · retains {t.RetainedText}" + (t.HasBaseline ? $" · {t.Growth} since baseline" : "")
         : "";
+
     public long MaxObjectRetained => Objects.Count == 0 ? 1 : Math.Max(1, Objects.Max(o => o.RetainedBytes));
 
     partial void OnSelectedTypeChanged(MemoryTypeRow? value)
@@ -89,6 +93,7 @@ public sealed partial class MemoryProfilerViewModel
         }
         if (IsGrouped) LoadGroupsAsync(_lifetime.Token).Forget(ReportFault);
     }
+
     partial void OnObjectFilterChanged(string value)
     {
         if (!_updating)
@@ -97,12 +102,17 @@ public sealed partial class MemoryProfilerViewModel
             QueueQuery();
         }
     }
+
     partial void OnTypeFilterChanged(string value) => TypeFilterThrottle.Request();
     partial void OnTypeSortChanged(string value) => RefreshTypes();
     partial void OnTypeGroupingChanged(MemoryTypeGrouping value) => RefreshTypes();
     partial void OnOnlyApplicationTypesChanged(bool value) => RefreshTypes();
     partial void OnFlowUsesBytesChanged(bool value) => DescribeFlow();
-    partial void OnSelectedObjectChanged(MemoryObjectInfo? value) { if (!_updating && value is not null) Browser.InspectObjectAsync(value.Id, _lifetime.Token).Forget(ReportFault); }
+
+    partial void OnSelectedObjectChanged(MemoryObjectInfo? value)
+    {
+        if (!_updating && value is not null) Browser.InspectObjectAsync(value.Id, _lifetime.Token).Forget(ReportFault);
+    }
 
     private void RefreshTypes()
     {
@@ -153,7 +163,10 @@ public sealed partial class MemoryProfilerViewModel
             Types.ReplaceAll(rows);
             SelectedType = Types.FirstOrDefault(r => r.Key == selectedKey);
         }
-        finally { _updating = false; }
+        finally
+        {
+            _updating = false;
+        }
         if (selectedKey is not null && SelectedType is null)
         {
             _skip = 0;
@@ -166,7 +179,11 @@ public sealed partial class MemoryProfilerViewModel
         OnPropertyChanged(nameof(SelectedTypeTitle));
     }
 
-    private void QueueQuery() { QueryObjectsAsync(_lifetime.Token).Forget(ReportFault); }
+    private void QueueQuery()
+    {
+        QueryObjectsAsync(_lifetime.Token).Forget(ReportFault);
+    }
+
     private void CancelQuery()
     {
         _queryRevision++;
@@ -198,7 +215,10 @@ public sealed partial class MemoryProfilerViewModel
                 TotalObjects = page.TotalCount;
                 SelectedObject = null;
             }
-            finally { _updating = false; }
+            finally
+            {
+                _updating = false;
+            }
             OnPropertyChanged(nameof(MaxObjectRetained));
             ObjectPageDescription = page.Objects.Count == 0 ? "No matching objects in this capture."
                 : $"{_skip + 1:N0}–{_skip + page.Objects.Count:N0} of {page.TotalCount:N0} objects · largest retained first";
@@ -209,8 +229,12 @@ public sealed partial class MemoryProfilerViewModel
             if (shown == _objectsShown) SelectedObject = Objects.FirstOrDefault();
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) { if (!_disposed && revision == _revision && queryRevision == _queryRevision) Status = "Object search failed: " + ex.Message; }
+        catch (Exception ex)
+        {
+            if (!_disposed && revision == _revision && queryRevision == _queryRevision) Status = "Object search failed: " + ex.Message;
+        }
     }
+
     private bool CanPrevious() => CanUseCapture() && _skip > 0;
     private bool CanNext() => CanUseCapture() && _skip + 200 < TotalObjects;
 
@@ -275,7 +299,10 @@ public sealed partial class MemoryProfilerViewModel
                 FlowDescription = "Retention paths are unavailable: " + ex.Message;
             }
         }
-        finally { if (flowRevision == _flowRevision) IsLoadingFlow = false; }
+        finally
+        {
+            if (flowRevision == _flowRevision) IsLoadingFlow = false;
+        }
     }
 
     private void DescribeFlow()

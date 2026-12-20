@@ -145,6 +145,7 @@ public static class MemoryReport
 
     private static string Bar(long value, long max) =>
         $"<div class=\"bar\"><i style=\"width:{(100.0 * value / Math.Max(1, max)).ToString("0.#", CultureInfo.InvariantCulture)}%\"></i></div>";
+
     private static string Share(long part, long whole) => whole <= 0 ? "0%" : ((double)part / whole).ToString("P0", CultureInfo.CurrentCulture);
     private static string Size(long bytes) => E(MemorySize.Format(bytes));
     private static string E(string? text) => WebUtility.HtmlEncode(text ?? "");

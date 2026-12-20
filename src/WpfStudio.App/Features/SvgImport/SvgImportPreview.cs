@@ -106,8 +106,16 @@ public sealed class SvgImportPreview : Border
     {
         Problem = null;
         var xaml = Xaml;
-        if (string.IsNullOrEmpty(xaml)) { Child = null; return; }
-        if (xaml.Length > SvgImportPreviewLoader.MaxPreviewLength(Output)) { Child = Message("This result is too large to preview here. Insert or copy it to see it in place.", danger: false); return; }
+        if (string.IsNullOrEmpty(xaml))
+        {
+            Child = null;
+            return;
+        }
+        if (xaml.Length > SvgImportPreviewLoader.MaxPreviewLength(Output))
+        {
+            Child = Message("This result is too large to preview here. Insert or copy it to see it in place.", danger: false);
+            return;
+        }
         try
         {
             var create = SvgImportPreviewLoader.Load(xaml, Output);

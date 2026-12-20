@@ -48,6 +48,7 @@ internal sealed class XamlHotReloadNode
     /// <summary>Object elements only: attributes and plain-text property elements by property name.</summary>
     public Dictionary<string, XamlValue> Properties { get; } = new(StringComparer.Ordinal);
     public string Signature => field ??= Name.ToString() + "\u0001" + Key;
+
     /// <summary>The signature with every value and the text: siblings alike in all of these are taken to be the same element.</summary>
     public string StrongSignature => field ??= Signature + "\u0002" + Text + "\u0002"
         + string.Join("\u0003", Properties.OrderBy(pair => pair.Key, StringComparer.Ordinal).Select(pair => $"{pair.Key}={(int)pair.Value.Kind}:{pair.Value.Text}"));
@@ -69,17 +70,31 @@ internal sealed class XamlHotReloadTree
 
     private XamlHotReloadTree(string text, IReadOnlyList<XamlHotReloadNode> nodes, int[] lineStarts, long work)
     {
-        Text = text; Nodes = nodes; _lineStarts = lineStarts; Work = work;
+        Text = text;
+        Nodes = nodes;
+        _lineStarts = lineStarts;
+        Work = work;
     }
 
     /// <summary>Null with a status when the text does not parse: halfway through typing, that is the normal case.</summary>
     public static XamlHotReloadTree? TryParse(string? text, out string status)
     {
         status = "";
-        if (string.IsNullOrWhiteSpace(text)) { status = "The file is empty."; return null; }
-        if (text.Length > MaximumLength) { status = "The file is too large to compare live."; return null; }
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            status = "The file is empty.";
+            return null;
+        }
+        if (text.Length > MaximumLength)
+        {
+            status = "The file is too large to compare live.";
+            return null;
+        }
         XamlPropertySourceDocument document;
-        try { document = XamlPropertySourceDocument.Parse(text); }
+        try
+        {
+            document = XamlPropertySourceDocument.Parse(text);
+        }
         catch (Exception exception) when (exception is XmlException or ArgumentException or InvalidOperationException)
         {
             status = "Nothing to apply yet: the XAML does not parse.";
@@ -95,10 +110,22 @@ internal sealed class XamlHotReloadTree
             var node = new XamlHotReloadNode { Index = nodes.Count, Start = element.Start, Name = element.Xml.Name, Parent = parent };
             bySource[element] = node;
             nodes.Add(node);
-            if (parent is not null) { node.SiblingIndex = parent.Children.Count; parent.Children.Add(node); }
+            if (parent is not null)
+            {
+                node.SiblingIndex = parent.Children.Count;
+                parent.Children.Add(node);
+            }
             node.Text = DirectText(element.Xml);
-            if (parent?.ContextRoot is { } inherited) { node.ContextRoot = inherited; node.ContextDescription = parent.ContextDescription; }
-            else if (OwnContext(node) is { } context) { node.ContextRoot = node; node.ContextDescription = context; }
+            if (parent?.ContextRoot is { } inherited)
+            {
+                node.ContextRoot = inherited;
+                node.ContextDescription = parent.ContextDescription;
+            }
+            else if (OwnContext(node) is { } context)
+            {
+                node.ContextRoot = node;
+                node.ContextDescription = context;
+            }
             if (node.IsPropertyElement)
             {
                 // A property element is a value of its owner: text is a plain value, objects are compared as elements of their own.
@@ -122,13 +149,26 @@ internal sealed class XamlHotReloadTree
                     node.Properties["x:" + local] = new(XamlValueKind.Directive, xml.Value);
                     continue;
                 }
-                if (ns == Compatibility) { node.Properties["mc:" + local] = new(XamlValueKind.Directive, xml.Value); continue; }
-                if (ns.Length == 0 && local == "Name") { node.Identity ??= xml.Value; node.Properties["Name"] = new(XamlValueKind.Directive, xml.Value); continue; }
+                if (ns == Compatibility)
+                {
+                    node.Properties["mc:" + local] = new(XamlValueKind.Directive, xml.Value);
+                    continue;
+                }
+                if (ns.Length == 0 && local == "Name")
+                {
+                    node.Identity ??= xml.Value;
+                    node.Properties["Name"] = new(XamlValueKind.Directive, xml.Value);
+                    continue;
+                }
                 string name = PropertyName(local, node.LocalName);
                 node.Properties[name] = Classify(element.Xml, name, xml.Value);
             }
         }
-        if (nodes.Count == 0) { status = "The file has no root element."; return null; }
+        if (nodes.Count == 0)
+        {
+            status = "The file has no root element.";
+            return null;
+        }
         return new(text, nodes, LineStarts(text), work);
     }
 
@@ -178,6 +218,7 @@ internal sealed class XamlHotReloadTree
         "ContentRendered", "SourceInitialized", "Drop", "GotFocus", "LostFocus", "ToolTipOpening", "ToolTipClosing", "ContextMenuOpening",
         "ContextMenuClosing", "RequestBringIntoView", "Navigated", "Navigating", "LoadCompleted", "SelectionChanged", "TextChanged",
     };
+
     private static readonly string[] EventSuffixes =
         ["Changed", "Click", "MouseDown", "MouseUp", "KeyDown", "KeyUp", "Enter", "Leave", "MouseMove", "Wheel", "Opening", "Closing", "Opened", "Closed", "Loaded", "Unloaded"];
 
@@ -232,8 +273,16 @@ internal sealed class XamlHotReloadTree
         bool space = false;
         foreach (char c in text)
         {
-            if (c is ' ' or '\t' or '\r' or '\n') { space = builder.Length > 0; continue; }
-            if (space) { builder.Append(' '); space = false; }
+            if (c is ' ' or '\t' or '\r' or '\n')
+            {
+                space = builder.Length > 0;
+                continue;
+            }
+            if (space)
+            {
+                builder.Append(' ');
+                space = false;
+            }
             builder.Append(c);
         }
         return builder.ToString();
@@ -244,7 +293,11 @@ internal sealed class XamlHotReloadTree
         var starts = new List<int> { 0 };
         for (int i = 0; i < text.Length; i++)
         {
-            if (text[i] == '\r') { if (i + 1 < text.Length && text[i + 1] == '\n') i++; starts.Add(i + 1); }
+            if (text[i] == '\r')
+            {
+                if (i + 1 < text.Length && text[i + 1] == '\n') i++;
+                starts.Add(i + 1);
+            }
             else if (text[i] == '\n') starts.Add(i + 1);
         }
         return [.. starts];

@@ -19,9 +19,18 @@ public sealed class ScratchpadRunTests(ITestOutputHelper output) : IDisposable
         var top = Path.GetDirectoryName(_root)!;
         for (var attempt = 0; attempt < 5 && Directory.Exists(top); attempt++)
         {
-            try { Directory.Delete(top, recursive: true); }
-            catch (IOException) { Thread.Sleep(200 << attempt); }
-            catch (UnauthorizedAccessException) { Thread.Sleep(200 << attempt); }
+            try
+            {
+                Directory.Delete(top, recursive: true);
+            }
+            catch (IOException)
+            {
+                Thread.Sleep(200 << attempt);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                Thread.Sleep(200 << attempt);
+            }
         }
     }
 
@@ -139,9 +148,19 @@ public sealed class ScratchpadRunTests(ITestOutputHelper output) : IDisposable
 
     private static bool IsRunning(int processId)
     {
-        try { using var process = Process.GetProcessById(processId); return !process.HasExited; }
-        catch (ArgumentException) { return false; }
-        catch (InvalidOperationException) { return false; }
+        try
+        {
+            using var process = Process.GetProcessById(processId);
+            return !process.HasExited;
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
     }
 
     [Fact]
@@ -212,7 +231,10 @@ public sealed class ScratchpadRunTests(ITestOutputHelper output) : IDisposable
             using var response = await http.GetAsync("https://api.nuget.org/v3-flatcontainer/humanizer.core/index.json");
             return response.IsSuccessStatusCode ? null : "HTTP " + (int)response.StatusCode;
         }
-        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException) { return exception.Message; }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
+        {
+            return exception.Message;
+        }
     }
 
     internal sealed class Listener : IScratchpadRunListener
@@ -220,10 +242,32 @@ public sealed class ScratchpadRunTests(ITestOutputHelper output) : IDisposable
         private readonly Lock _gate = new();
         private readonly List<(string Text, bool IsError)> _lines = [];
         private readonly List<ScratchpadPhase> _phases = [];
-        public IReadOnlyList<(string Text, bool IsError)> Lines { get { lock (_gate) return _lines.ToArray(); } }
-        public IReadOnlyList<ScratchpadPhase> Phases { get { lock (_gate) return _phases.ToArray(); } }
-        public void PhaseChanged(ScratchpadPhase phase, TimeSpan? buildTime) { lock (_gate) _phases.Add(phase); }
-        public void Line(string text, bool isError) { lock (_gate) _lines.Add((text, isError)); }
+
+        public IReadOnlyList<(string Text, bool IsError)> Lines
+        {
+            get
+            {
+                lock (_gate) return _lines.ToArray();
+            }
+        }
+
+        public IReadOnlyList<ScratchpadPhase> Phases
+        {
+            get
+            {
+                lock (_gate) return _phases.ToArray();
+            }
+        }
+
+        public void PhaseChanged(ScratchpadPhase phase, TimeSpan? buildTime)
+        {
+            lock (_gate) _phases.Add(phase);
+        }
+
+        public void Line(string text, bool isError)
+        {
+            lock (_gate) _lines.Add((text, isError));
+        }
 
         public async Task<string> WaitForAsync(Func<string, bool> match, TimeSpan deadline)
         {

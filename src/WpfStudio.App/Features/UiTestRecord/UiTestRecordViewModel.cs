@@ -76,26 +76,42 @@ public sealed partial class UiTestRecordViewModel : ObservableObject
         UpdateConnection();
     }
 
-    [ObservableProperty] public partial bool IsOpen { get; private set; }
+    [ObservableProperty]
+    public partial bool IsOpen { get; private set; }
+
     partial void OnIsOpenChanged(bool value) => _host.UiTestRecordOpenChanged(value);
 
     /// <summary>What happened last, or what to do next.</summary>
-    [ObservableProperty] public partial string StatusText { get; private set; } = "";
+    [ObservableProperty]
+    public partial string StatusText { get; private set; } = "";
 
     // ------------------------------------------------------------------ The app
 
     /// <summary>An app runs with inspection and its agent can record.</summary>
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(RecordCommand), nameof(AddCheckCommand))] public partial bool IsConnected { get; private set; }
-    /// <summary>No app runs with inspection: Start with inspection is offered.</summary>
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(StartAppCommand))] public partial bool NeedsApp { get; private set; } = true;
-    [ObservableProperty] public partial string ConnectionText { get; private set; } = "";
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RecordCommand), nameof(AddCheckCommand))]
+    public partial bool IsConnected { get; private set; }
 
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(RecordCommand), nameof(StopCommand), nameof(ClearCommand), nameof(GenerateCommand))]
+    /// <summary>No app runs with inspection: Start with inspection is offered.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(StartAppCommand))]
+    public partial bool NeedsApp { get; private set; } = true;
+
+    [ObservableProperty]
+    public partial string ConnectionText { get; private set; } = "";
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RecordCommand), nameof(StopCommand), nameof(ClearCommand), nameof(GenerateCommand))]
     public partial bool IsRecording { get; private set; }
+
     /// <summary>Recording is starting or stopping.</summary>
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(RecordCommand), nameof(StopCommand), nameof(StartAppCommand))] public partial bool IsBusy { get; private set; }
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RecordCommand), nameof(StopCommand), nameof(StartAppCommand))]
+    public partial bool IsBusy { get; private set; }
+
     /// <summary>The app stopped recording at its limit of steps.</summary>
-    [ObservableProperty] public partial bool CapReached { get; private set; }
+    [ObservableProperty]
+    public partial bool CapReached { get; private set; }
 
     /// <summary>The shell's live inspection connected, disconnected or paused: what can be done changes, and a recording in an app that went away ends.</summary>
     public void ConnectionChanged()
@@ -131,6 +147,7 @@ public sealed partial class UiTestRecordViewModel : ObservableObject
         UpdateConnection();
         if (!NeedsApp) StatusText = "The app is running with inspection. Record when you are ready.";
     }
+
     private bool CanStartApp() => NeedsApp && !IsBusy;
 
     // ------------------------------------------------------------------ Opening and keeping
@@ -160,7 +177,11 @@ public sealed partial class UiTestRecordViewModel : ObservableObject
         bool adopt = _loaded && _loadedFor is null && Steps.Count > 0;
         _loaded = true;
         _loadedFor = path;
-        if (adopt) { Save(); return; }
+        if (adopt)
+        {
+            Save();
+            return;
+        }
         Restore(null);
         if (path is null) return;
         var saved = await _store.LoadAsync(path, _host.UiTestLifetime);
@@ -186,7 +207,10 @@ public sealed partial class UiTestRecordViewModel : ObservableObject
             _savedProject = state?.Project;
             if (_savedProject is not null && TestProjects.FirstOrDefault(project => project.Name == _savedProject) is { } project) SelectedTestProject = project;
         }
-        finally { _restoring = false; }
+        finally
+        {
+            _restoring = false;
+        }
         Renumber();
     }
 
@@ -202,22 +226,34 @@ public sealed partial class UiTestRecordViewModel : ObservableObject
     // ------------------------------------------------------------------ Recording
 
     public ObservableCollection<UiTestRecordStepViewModel> Steps { get; } = [];
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(DeleteStepCommand), nameof(MoveUpCommand), nameof(MoveDownCommand), nameof(AddAutomationIdCommand))]
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(DeleteStepCommand), nameof(MoveUpCommand), nameof(MoveDownCommand), nameof(AddAutomationIdCommand))]
     public partial UiTestRecordStepViewModel? SelectedStep { get; set; }
+
     /// <summary>"12 steps · 3 weak".</summary>
-    [ObservableProperty] public partial string SummaryText { get; private set; } = "No steps yet.";
+    [ObservableProperty]
+    public partial string SummaryText { get; private set; } = "No steps yet.";
 
     [RelayCommand(CanExecute = nameof(CanRecord))]
     private async Task RecordAsync()
     {
-        try { await StartRecordingAsync(); }
+        try
+        {
+            await StartRecordingAsync();
+        }
         catch (OperationCanceledException) { }
-        catch (Exception exception) when (exception is not OutOfMemoryException) { StatusText = exception.Message; }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            StatusText = exception.Message;
+        }
     }
+
     private bool CanRecord() => IsConnected && !IsRecording && !IsBusy;
 
     [RelayCommand(CanExecute = nameof(CanStop))]
     private Task StopAsync() => StopRecordingAsync();
+
     private bool CanStop() => IsRecording && !IsBusy;
 
     /// <summary>
@@ -334,7 +370,11 @@ public sealed partial class UiTestRecordViewModel : ObservableObject
             if (step.Sequence <= _lastSequence) continue;
             _lastSequence = step.Sequence;
             if (!UiTestRecordProtocol.IsValid(step)) continue;
-            if (Steps.Count >= MostSteps) { CapReached = true; break; }
+            if (Steps.Count >= MostSteps)
+            {
+                CapReached = true;
+                break;
+            }
             Steps.Add(Row(Prepared(step)));
             added++;
         }
@@ -394,10 +434,12 @@ public sealed partial class UiTestRecordViewModel : ObservableObject
 
     [RelayCommand(CanExecute = nameof(CanMoveUp))]
     private void MoveUp() => Move(-1);
+
     private bool CanMoveUp() => SelectedStep is { } row && Steps.IndexOf(row) > 0;
 
     [RelayCommand(CanExecute = nameof(CanMoveDown))]
     private void MoveDown() => Move(1);
+
     private bool CanMoveDown() => SelectedStep is { } row && Steps.IndexOf(row) is int index && index >= 0 && index < Steps.Count - 1;
 
     private void Move(int by)
@@ -425,14 +467,20 @@ public sealed partial class UiTestRecordViewModel : ObservableObject
         Renumber();
         Save();
     }
+
     private bool CanClear() => Steps.Count > 0 && !IsRecording;
 
     // ------------------------------------------------------------------ Add check
 
     /// <summary>Waiting for the user to click the element to check in the app.</summary>
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(AddCheckCommand))] public partial bool IsPicking { get; private set; }
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(AddCheckCommand))]
+    public partial bool IsPicking { get; private set; }
+
     /// <summary>The check being set up; null when none is.</summary>
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(AddCheckCommand), nameof(ConfirmCheckCommand))] public partial UiTestRecordCheckDraft? CheckDraft { get; private set; }
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(AddCheckCommand), nameof(ConfirmCheckCommand))]
+    public partial UiTestRecordCheckDraft? CheckDraft { get; private set; }
 
     [RelayCommand(CanExecute = nameof(CanAddCheck))]
     private async Task AddCheckAsync()
@@ -444,10 +492,22 @@ public sealed partial class UiTestRecordViewModel : ObservableObject
         try
         {
             var picked = await _host.PickUiTestElementAsync(pick.Token);
-            if (picked.NodeId is not { } id) { StatusText = picked.Status; return; }
-            if (!ReferenceEquals(_host.UiTestSession, session)) { StatusText = "The app disconnected before the check was added."; return; }
+            if (picked.NodeId is not { } id)
+            {
+                StatusText = picked.Status;
+                return;
+            }
+            if (!ReferenceEquals(_host.UiTestSession, session))
+            {
+                StatusText = "The app disconnected before the check was added.";
+                return;
+            }
             var state = await session.DescribeUiTestElementAsync(new(id), _host.UiTestLifetime);
-            if (!state.Available || state.Target is not { } target) { StatusText = state.Status ?? "The element is no longer in the app. Pick it again."; return; }
+            if (!state.Available || state.Target is not { } target)
+            {
+                StatusText = state.Status ?? "The element is no longer in the app. Pick it again.";
+                return;
+            }
             if (target.Kind == UiTestRecordLocatorKinds.None)
             {
                 StatusText = "A test could not find this element: it has no AutomationId, name or text, and it is not inside a window. Pick another element.";
@@ -456,8 +516,14 @@ public sealed partial class UiTestRecordViewModel : ObservableObject
             CheckDraft = new(state);
             StatusText = "Choose what the test checks and the value it expects. The values are the element's state now.";
         }
-        catch (OperationCanceledException) { StatusText = "No element was picked."; }
-        catch (Exception exception) when (exception is not OutOfMemoryException) { StatusText = "The check could not be added: " + exception.Message; }
+        catch (OperationCanceledException)
+        {
+            StatusText = "No element was picked.";
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            StatusText = "The check could not be added: " + exception.Message;
+        }
         finally
         {
             IsPicking = false;
@@ -465,9 +531,11 @@ public sealed partial class UiTestRecordViewModel : ObservableObject
             pick.Dispose();
         }
     }
+
     private bool CanAddCheck() => IsConnected && !IsPicking && CheckDraft is null;
 
-    [RelayCommand] private void CancelPick() => _pick?.Cancel();
+    [RelayCommand]
+    private void CancelPick() => _pick?.Cancel();
 
     /// <summary>Adds the check after the selected step, or at the end.</summary>
     [RelayCommand(CanExecute = nameof(CanConfirmCheck))]
@@ -478,7 +546,11 @@ public sealed partial class UiTestRecordViewModel : ObservableObject
             if (CheckDraft?.Problem is { } problem) StatusText = problem;
             return;
         }
-        if (Steps.Count >= MostSteps) { StatusText = $"The recording holds {MostSteps:N0} steps, the most it keeps. Delete a step first."; return; }
+        if (Steps.Count >= MostSteps)
+        {
+            StatusText = $"The recording holds {MostSteps:N0} steps, the most it keeps. Delete a step first.";
+            return;
+        }
         var row = Row(step);
         int at = SelectedStep is { } selected && Steps.IndexOf(selected) is int index && index >= 0 ? index + 1 : Steps.Count;
         Steps.Insert(at, row);
@@ -488,6 +560,7 @@ public sealed partial class UiTestRecordViewModel : ObservableObject
         Renumber();
         Save();
     }
+
     private bool CanConfirmCheck() => CheckDraft is not null;
 
     [RelayCommand]
@@ -500,13 +573,22 @@ public sealed partial class UiTestRecordViewModel : ObservableObject
     // ------------------------------------------------------------------ Add AutomationId
 
     /// <summary>The weak step whose element is being given an AutomationId; null when none is.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(AutomationIdProblem)), NotifyCanExecuteChangedFor(nameof(ConfirmAutomationIdCommand))]
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AutomationIdProblem))]
+    [NotifyCanExecuteChangedFor(nameof(ConfirmAutomationIdCommand))]
     public partial UiTestRecordStepViewModel? IdStep { get; private set; }
+
     /// <summary>The id to write, proposed from the element's text and type; any id the user prefers, so it is typed.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(AutomationIdProblem)), NotifyCanExecuteChangedFor(nameof(ConfirmAutomationIdCommand))]
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AutomationIdProblem))]
+    [NotifyCanExecuteChangedFor(nameof(ConfirmAutomationIdCommand))]
     public partial string AutomationIdText { get; set; } = "";
+
     public string? AutomationIdProblem => IdStep is null ? null : UiTestRecordAutomationId.Problem(AutomationIdText);
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(ConfirmAutomationIdCommand), nameof(AddAutomationIdCommand))] public partial bool IsWritingId { get; private set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ConfirmAutomationIdCommand), nameof(AddAutomationIdCommand))]
+    public partial bool IsWritingId { get; private set; }
 
     [RelayCommand(CanExecute = nameof(CanAddAutomationId))]
     private void AddAutomationId()
@@ -520,6 +602,7 @@ public sealed partial class UiTestRecordViewModel : ObservableObject
         IdStep = row;
         StatusText = "WpfStudio writes AutomationProperties.AutomationId on the element in its XAML. Check the id, then add it.";
     }
+
     private bool CanAddAutomationId() => SelectedStep is { CanAddAutomationId: true } && !IsWritingId;
 
     [RelayCommand(CanExecute = nameof(CanConfirmAutomationId))]
@@ -542,12 +625,20 @@ public sealed partial class UiTestRecordViewModel : ObservableObject
             Save();
         }
         catch (OperationCanceledException) { }
-        catch (Exception exception) when (exception is not OutOfMemoryException) { StatusText = "The AutomationId could not be added: " + exception.Message; }
-        finally { IsWritingId = false; }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            StatusText = "The AutomationId could not be added: " + exception.Message;
+        }
+        finally
+        {
+            IsWritingId = false;
+        }
     }
+
     private bool CanConfirmAutomationId() => IdStep is not null && AutomationIdProblem is null && !IsWritingId;
 
-    [RelayCommand] private void CancelAutomationId() => IdStep = null;
+    [RelayCommand]
+    private void CancelAutomationId() => IdStep = null;
 
     private static bool SameElement(UiTestRecordStep first, UiTestRecordStep second) =>
         first.Source is { } source && source == second.Source && first.ElementType == second.ElementType && first.Target == second.Target;
@@ -559,24 +650,44 @@ public sealed partial class UiTestRecordViewModel : ObservableObject
         new(UiTestRecordDriver.FlaUI, "FlaUI (UIA3)", "Uses the FlaUI.UIA3 package, which the test project must reference."),
         new(UiTestRecordDriver.UiAutomation, "UI Automation (no package)", "Uses .NET's System.Windows.Automation; the test project must target Windows with UseWPF or UseWindowsForms."),
     ];
+
     public ObservableCollection<UiTestRecordTestProject> TestProjects { get; } = [];
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(PackageNotice), nameof(CanOpenPackage), nameof(TargetText)), NotifyCanExecuteChangedFor(nameof(GenerateCommand), nameof(OpenPackageCommand))]
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PackageNotice), nameof(CanOpenPackage), nameof(TargetText))]
+    [NotifyCanExecuteChangedFor(nameof(GenerateCommand), nameof(OpenPackageCommand))]
     public partial UiTestRecordTestProject? SelectedTestProject { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(PackageNotice), nameof(CanOpenPackage)), NotifyCanExecuteChangedFor(nameof(OpenPackageCommand))]
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PackageNotice), nameof(CanOpenPackage))]
+    [NotifyCanExecuteChangedFor(nameof(OpenPackageCommand))]
     public partial UiTestRecordDriverChoice SelectedDriver { get; set; }
+
     /// <summary>The test class's name; any name the user chooses, so it is typed.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(NamesProblem), nameof(TargetText)), NotifyCanExecuteChangedFor(nameof(GenerateCommand))]
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NamesProblem), nameof(TargetText))]
+    [NotifyCanExecuteChangedFor(nameof(GenerateCommand))]
     public partial string ClassName { get; set; } = DefaultClassName;
+
     /// <summary>The test method's name; any name the user chooses, so it is typed.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(NamesProblem)), NotifyCanExecuteChangedFor(nameof(GenerateCommand))]
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NamesProblem))]
+    [NotifyCanExecuteChangedFor(nameof(GenerateCommand))]
     public partial string MethodName { get; set; } = DefaultMethodName;
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(GenerateCommand))] public partial bool IsGenerating { get; private set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(GenerateCommand))]
+    public partial bool IsGenerating { get; private set; }
+
     /// <summary>Why the solution offers nowhere to put the test; null when it has a test project.</summary>
-    [ObservableProperty] public partial string? ProjectsNotice { get; private set; }
+    [ObservableProperty]
+    public partial string? ProjectsNotice { get; private set; }
+
     /// <summary>Steps the test cannot replay, and other notes from the last Generate.</summary>
     public ObservableCollection<string> Notes { get; } = [];
 
     public string? NamesProblem => UiTestRecordNames.NamesProblem(ClassName, MethodName);
+
     public string TargetText => SelectedTestProject is { } project && UiTestRecordNames.IdentifierProblem(ClassName, "class") is null
         ? $"Creates {ClassName}.cs in {project.Name}, in namespace {project.Namespace}." : "";
 
@@ -587,6 +698,7 @@ public sealed partial class UiTestRecordViewModel : ObservableObject
         : SelectedDriver.Driver == UiTestRecordDriver.UiAutomation && !project.HasWindowsDesktop
             ? $"{project.Name} does not target Windows with UseWPF or UseWindowsForms, which System.Windows.Automation needs. Set that in the project, or choose FlaUI."
         : null;
+
     public bool CanOpenPackage => SelectedTestProject is { ReferencesFlaUI: false } && SelectedDriver.Driver == UiTestRecordDriver.FlaUI;
 
     /// <summary>Lists the solution's test projects again, keeping the chosen one.</summary>
@@ -607,14 +719,30 @@ public sealed partial class UiTestRecordViewModel : ObservableObject
     private async Task GenerateAsync()
     {
         if (SelectedTestProject is not { } project) return;
-        if (NamesProblem is { } names) { StatusText = names; return; }
-        if (_host.UiTestApp() is not { } app) { StatusText = "No project of the solution builds a program, so the test would have nothing to start."; return; }
-        if (Steps.FirstOrDefault(row => row.VariableProblem is not null) is { } secret) { StatusText = $"Step {secret.Number}: {secret.VariableProblem}"; return; }
+        if (NamesProblem is { } names)
+        {
+            StatusText = names;
+            return;
+        }
+        if (_host.UiTestApp() is not { } app)
+        {
+            StatusText = "No project of the solution builds a program, so the test would have nothing to start.";
+            return;
+        }
+        if (Steps.FirstOrDefault(row => row.VariableProblem is not null) is { } secret)
+        {
+            StatusText = $"Step {secret.Number}: {secret.VariableProblem}";
+            return;
+        }
         string className = ClassName, file = Path.Combine(Path.GetDirectoryName(project.ProjectPath) ?? "", className + ".cs");
         IsGenerating = true;
         try
         {
-            if (await _host.UiTestClassProblemAsync(project, className, file, _host.UiTestLifetime) is { } problem) { StatusText = problem; return; }
+            if (await _host.UiTestClassProblemAsync(project, className, file, _host.UiTestLifetime) is { } problem)
+            {
+                StatusText = problem;
+                return;
+            }
             var code = UiTestRecordCodeGenerator.Generate([.. Steps.Select(row => row.Step)],
                 new(project.Namespace, className, MethodName, app.Path, SelectedDriver.Driver, project.Framework, app.Name));
             Notes.Clear();
@@ -630,9 +758,16 @@ public sealed partial class UiTestRecordViewModel : ObservableObject
             IsOpen = false;
         }
         catch (OperationCanceledException) { }
-        catch (Exception exception) when (exception is not OutOfMemoryException) { StatusText = "The test could not be created: " + exception.Message; }
-        finally { IsGenerating = false; }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            StatusText = "The test could not be created: " + exception.Message;
+        }
+        finally
+        {
+            IsGenerating = false;
+        }
     }
+
     private bool CanGenerate() => Steps.Count > 0 && !IsRecording && !IsGenerating && SelectedTestProject is not null && NamesProblem is null;
 
     [RelayCommand(CanExecute = nameof(CanOpenPackage))]
@@ -645,6 +780,7 @@ public sealed partial class UiTestRecordViewModel : ObservableObject
     }
 
     partial void OnSelectedDriverChanged(UiTestRecordDriverChoice value) => Save();
+
     partial void OnSelectedTestProjectChanged(UiTestRecordTestProject? value)
     {
         if (value is not null && !_restoring) _savedProject = value.Name;

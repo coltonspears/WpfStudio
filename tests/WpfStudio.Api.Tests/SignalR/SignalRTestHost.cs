@@ -75,8 +75,14 @@ public sealed class SignalRTestChatHub(SignalRHubProbe probe) : Hub
     /// <summary>Asks the client for a result; this client has no handlers, so it must say so rather than leave the hub waiting.</summary>
     public async Task<string> AskClient()
     {
-        try { return "answered: " + await Clients.Caller.InvokeAsync<string>("Question", "why?", Context.ConnectionAborted); }
-        catch (Exception exception) when (exception is HubException or IOException) { return "refused: " + exception.Message; }
+        try
+        {
+            return "answered: " + await Clients.Caller.InvokeAsync<string>("Question", "why?", Context.ConnectionAborted);
+        }
+        catch (Exception exception) when (exception is HubException or IOException)
+        {
+            return "refused: " + exception.Message;
+        }
     }
 
     public string AccessToken() => Context.GetHttpContext()?.Request.Query["access_token"].ToString() ?? "";
@@ -97,7 +103,12 @@ internal sealed class SignalRTestHost : IAsyncDisposable
 {
     private readonly WebApplication _app;
 
-    private SignalRTestHost(WebApplication app, string address, SignalRHubProbe probe) { _app = app; Address = address; Probe = probe; }
+    private SignalRTestHost(WebApplication app, string address, SignalRHubProbe probe)
+    {
+        _app = app;
+        Address = address;
+        Probe = probe;
+    }
 
     public string Address { get; }
     public SignalRHubProbe Probe { get; }
@@ -133,7 +144,11 @@ internal sealed class SignalRTestHost : IAsyncDisposable
         app.MapPost("/loop/negotiate", () => Results.Text(JsonSerializer.Serialize(new Dictionary<string, string> { ["url"] = address + "/loop" }), "application/json"));
         app.Map("/raw", async context =>
         {
-            if (!context.WebSockets.IsWebSocketRequest) { context.Response.StatusCode = 400; return; }
+            if (!context.WebSockets.IsWebSocketRequest)
+            {
+                context.Response.StatusCode = 400;
+                return;
+            }
             using var socket = await context.WebSockets.AcceptWebSocketAsync();
             var buffer = new byte[4096];
             await socket.ReceiveAsync(buffer.AsMemory(), context.RequestAborted);
@@ -145,9 +160,17 @@ internal sealed class SignalRTestHost : IAsyncDisposable
                 while (socket.State == WebSocketState.Open)
                 {
                     var result = await socket.ReceiveAsync(buffer.AsMemory(), context.RequestAborted);
-                    if (result.MessageType == WebSocketMessageType.Close) { await socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "", CancellationToken.None); break; }
+                    if (result.MessageType == WebSocketMessageType.Close)
+                    {
+                        await socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "", CancellationToken.None);
+                        break;
+                    }
                     List<byte[]> replies;
-                    lock (probe.RawFrames) { replies = [.. probe.RawReplies]; probe.RawReplies.Clear(); }
+                    lock (probe.RawFrames)
+                    {
+                        replies = [.. probe.RawReplies];
+                        probe.RawReplies.Clear();
+                    }
                     foreach (var reply in replies) await socket.SendAsync(reply, WebSocketMessageType.Text, endOfMessage: true, context.RequestAborted);
                 }
             }
@@ -161,7 +184,10 @@ internal sealed class SignalRTestHost : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-        try { await _app.StopAsync(timeout.Token); }
+        try
+        {
+            await _app.StopAsync(timeout.Token);
+        }
         catch (OperationCanceledException) { }
         await _app.DisposeAsync();
     }

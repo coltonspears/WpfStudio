@@ -49,11 +49,20 @@ public sealed partial class ClipboardHistoryViewModel(IClipboardHistoryHost host
     private IReadOnlyList<ClipboardHistoryEntry> _listed = [];
 
     public ObservableCollection<ClipboardHistoryRow> Rows { get; } = [];
-    [ObservableProperty] public partial bool IsOpen { get; set; }
-    [ObservableProperty] public partial string Filter { get; set; } = "";
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Preview), nameof(HasSelection))] public partial ClipboardHistoryRow? Selected { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsOpen { get; set; }
+
+    [ObservableProperty]
+    public partial string Filter { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Preview), nameof(HasSelection))]
+    public partial ClipboardHistoryRow? Selected { get; set; }
+
     /// <summary>The name of the file the paste goes into, which the title shows.</summary>
-    [ObservableProperty] public partial string Target { get; set; } = "";
+    [ObservableProperty]
+    public partial string Target { get; set; } = "";
 
     public bool HasSelection => Selected is not null;
     public bool IsEmpty => Rows.Count == 0;
@@ -63,7 +72,11 @@ public sealed partial class ClipboardHistoryViewModel(IClipboardHistoryHost host
     /// <summary>Opens the picker over the active editor. Nothing opens when no editor can take a paste.</summary>
     public bool Open()
     {
-        if (host.PasteTarget is not { } editor) { host.ReportStatus("Open a file you can edit to paste from the clipboard history"); return false; }
+        if (host.PasteTarget is not { } editor)
+        {
+            host.ReportStatus("Open a file you can edit to paste from the clipboard history");
+            return false;
+        }
         Target = editor.State.Name;
         _listed = store.WithClipboard(clipboard.TryGetText(), _time.GetUtcNow());
         Filter = "";
@@ -72,13 +85,25 @@ public sealed partial class ClipboardHistoryViewModel(IClipboardHistoryHost host
         return true;
     }
 
-    [RelayCommand] private void Close() => IsOpen = false;
+    [RelayCommand]
+    private void Close() => IsOpen = false;
+
     partial void OnIsOpenChanged(bool value)
     {
-        if (!value) { Rows.Clear(); _listed = []; Selected = null; OnPropertyChanged(nameof(IsEmpty)); }
+        if (!value)
+        {
+            Rows.Clear();
+            _listed = [];
+            Selected = null;
+            OnPropertyChanged(nameof(IsEmpty));
+        }
         host.ClipboardHistoryOpenChanged();
     }
-    partial void OnFilterChanged(string value) { if (IsOpen) Refresh(); }
+
+    partial void OnFilterChanged(string value)
+    {
+        if (IsOpen) Refresh();
+    }
 
     private void Refresh()
     {
@@ -87,11 +112,16 @@ public sealed partial class ClipboardHistoryViewModel(IClipboardHistoryHost host
         var number = 0;
         foreach (var entry in _listed.Where(entry => ClipboardHistorySummary.Matches(entry, Filter))) Rows.Add(new(entry, ++number, now));
         Selected = Rows.FirstOrDefault();
-        OnPropertyChanged(nameof(IsEmpty)); OnPropertyChanged(nameof(EmptyText));
+        OnPropertyChanged(nameof(IsEmpty));
+        OnPropertyChanged(nameof(EmptyText));
     }
 
-    [RelayCommand] private void Next() => Move(1);
-    [RelayCommand] private void Previous() => Move(-1);
+    [RelayCommand]
+    private void Next() => Move(1);
+
+    [RelayCommand]
+    private void Previous() => Move(-1);
+
     private void Move(int step)
     {
         if (Rows.Count == 0) return;
@@ -100,7 +130,11 @@ public sealed partial class ClipboardHistoryViewModel(IClipboardHistoryHost host
     }
 
     /// <summary>Enter: pastes the selected entry.</summary>
-    [RelayCommand] private void Paste() { if (Selected is { } row) PasteRow(row); }
+    [RelayCommand]
+    private void Paste()
+    {
+        if (Selected is { } row) PasteRow(row);
+    }
 
     /// <summary>A number key: pastes the entry with that number in the list as it is shown. False when there is none.</summary>
     public bool PasteNumber(int number)
@@ -136,7 +170,12 @@ public sealed partial class ClipboardHistoryViewModel(IClipboardHistoryHost host
     private void PasteRow(ClipboardHistoryRow row)
     {
         var entry = row.Entry;
-        if (host.PasteTarget is not { } editor) { IsOpen = false; host.ReportStatus("Open a file you can edit to paste from the clipboard history"); return; }
+        if (host.PasteTarget is not { } editor)
+        {
+            IsOpen = false;
+            host.ReportStatus("Open a file you can edit to paste from the clipboard history");
+            return;
+        }
         var document = editor.State.Content;
         if (PasteAsInsertion.Paste(document, editor.SelectionStart, editor.SelectionLength, editor.State.CaretOffset, entry, editor.Indentation.Size) is not { } plan)
         {

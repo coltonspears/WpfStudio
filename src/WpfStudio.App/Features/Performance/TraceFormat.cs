@@ -77,17 +77,29 @@ public static class TraceFormat
         int end = method.IndexOf('(');
         string head = end < 0 ? method : method[..end];
         int last = LastDot(head, head.Length);
-        if (method.EndsWith(" [local]", StringComparison.Ordinal) && last > 0) { head = head[..last]; last = LastDot(head, head.Length); }
+        if (method.EndsWith(" [local]", StringComparison.Ordinal) && last > 0)
+        {
+            head = head[..last];
+            last = LastDot(head, head.Length);
+        }
         if (last <= 0) return ("", Bare(head));
         string member = head[(last + 1)..], type = head[(LastDot(head, last) + 1)..last];
         type = Bare(type[(type.LastIndexOf('+') + 1)..]);
         if (member is ".ctor" or ".cctor") return (type, type);
-        foreach (string accessor in Accessors) if (member.StartsWith(accessor, StringComparison.Ordinal)) { member = member[accessor.Length..]; break; }
+        foreach (string accessor in Accessors) if (member.StartsWith(accessor, StringComparison.Ordinal))
+        {
+            member = member[accessor.Length..];
+            break;
+        }
         return (type, Bare(member));
     }
 
     // Without generic arguments or arity: List<T> and List`1 are both List.
-    private static string Bare(string name) { int cut = name.IndexOfAny(['<', '`', '[']); return cut > 0 ? name[..cut] : name; }
+    private static string Bare(string name)
+    {
+        int cut = name.IndexOfAny(['<', '`', '[']);
+        return cut > 0 ? name[..cut] : name;
+    }
 
     // The last dot before 'before' that is not inside <...> or [...].
     private static int LastDot(string text, int before)

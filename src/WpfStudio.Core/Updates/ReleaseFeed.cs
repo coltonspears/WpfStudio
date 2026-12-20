@@ -54,9 +54,18 @@ public sealed class ReleaseFeed
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
         request.Headers.Add("X-GitHub-Api-Version", "2022-11-28");
         HttpResponseMessage response;
-        try { response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false); }
-        catch (HttpRequestException exception) { throw new UpdateException($"GitHub could not be reached: {exception.Message}", exception); }
-        catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested) { throw new UpdateException("GitHub did not answer in time.", exception); }
+        try
+        {
+            response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+        }
+        catch (HttpRequestException exception)
+        {
+            throw new UpdateException($"GitHub could not be reached: {exception.Message}", exception);
+        }
+        catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new UpdateException("GitHub did not answer in time.", exception);
+        }
         using (response)
         {
             // GitHub answers 404 both for a repository without releases and for one it does not show; either way there is nothing to offer.
@@ -71,7 +80,10 @@ public sealed class ReleaseFeed
                 using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken).ConfigureAwait(false);
                 return Read(document.RootElement, ReleasesPage);
             }
-            catch (JsonException exception) { throw new UpdateException("GitHub's description of the newest release could not be read.", exception); }
+            catch (JsonException exception)
+            {
+                throw new UpdateException("GitHub's description of the newest release could not be read.", exception);
+            }
         }
     }
 
@@ -110,6 +122,7 @@ public sealed class ReleaseFeed
     }
 
     internal static bool IsSha256(string value) => value.Length == 64 && value.All(char.IsAsciiHexDigit);
+
     private static string Text(JsonElement value, string property) =>
         value.ValueKind == JsonValueKind.Object && value.TryGetProperty(property, out var member) && member.ValueKind == JsonValueKind.String ? member.GetString()! : "";
 }

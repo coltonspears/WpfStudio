@@ -25,6 +25,7 @@ public sealed partial class DebuggerViewModel
 
     /// <summary>False once an adapter has said it cannot break at a function; before any session it is not known, so they can be set up.</summary>
     public bool CanUseFunctionBreakpoints => !AdapterCapabilities.IsKnown || AdapterCapabilities.FunctionBreakpoints;
+
     public string FunctionBreakpointToolTip => CanUseFunctionBreakpoints
         ? "Break whenever a method with this name is called, such as Save, Order.Save or App.dll!Order.Save. Enter adds it."
         : DebugRequests.NoFunctionBreakpoints;
@@ -89,7 +90,9 @@ public sealed partial class DebuggerViewModel
         }
         foreach (var added in FunctionBreakpoints.Where(observedFunctions.Add)) added.PropertyChanged += FunctionBreakpointChanged;
     }
+
     private void FunctionBreakpointsChanged(object? sender, NotifyCollectionChangedEventArgs e) => ObserveFunctionBreakpoints();
+
     internal void DetachFunctionBreakpoints()
     {
         if (functionsSubscribed)
@@ -101,6 +104,7 @@ public sealed partial class DebuggerViewModel
             item.PropertyChanged -= FunctionBreakpointChanged;
         observedFunctions.Clear();
     }
+
     private void FunctionBreakpointChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(FunctionBreakpointViewModel.Enabled) or nameof(FunctionBreakpointViewModel.Condition)) _ = GuardAsync(SaveAndApplyFunctionBreakpointsAsync);

@@ -29,11 +29,20 @@ internal sealed partial class RunningInspector
         private static UiTestRecording? _active;
 
         // Per UI thread: the last input and what it went to, the mouse-down a click needs, and the last key that became a step.
-        [ThreadStatic] private static long t_lastInput;
-        [ThreadStatic] private static WeakReference<DependencyObject>? t_lastTarget;
-        [ThreadStatic] private static WeakReference<RoutedEventArgs>? t_lastArgs;
-        [ThreadStatic] private static WeakReference<DependencyObject>? t_pressed;
-        [ThreadStatic] private static long t_keyStep;
+        [ThreadStatic]
+        private static long t_lastInput;
+
+        [ThreadStatic]
+        private static WeakReference<DependencyObject>? t_lastTarget;
+
+        [ThreadStatic]
+        private static WeakReference<RoutedEventArgs>? t_lastArgs;
+
+        [ThreadStatic]
+        private static WeakReference<DependencyObject>? t_pressed;
+
+        [ThreadStatic]
+        private static long t_keyStep;
 
         public static void Start(UiTestRecording recording)
         {
@@ -471,7 +480,10 @@ internal sealed partial class RunningInspector
                 }
                 return null;
             }
-            catch (Exception) { return null; }
+            catch (Exception)
+            {
+                return null;
+            }
         }
 
         /// <summary>A peer's children in the control view: elements that are not controls are skipped and their children taken instead.</summary>

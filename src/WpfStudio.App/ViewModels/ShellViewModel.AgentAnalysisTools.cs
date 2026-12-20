@@ -78,7 +78,12 @@ public sealed partial class ShellViewModel : IAgentAnalysisShell
         foreach (var project in targets)
         {
             var result = await metrics.GetCodeMetricsAsync(new(0, project.ProjectPath, filePath), token);
-            if (result.Accepted) { roots.Add(CodeMetricTree.Build(result)); files += result.FilesMeasured; skipped += result.GeneratedFilesSkipped; }
+            if (result.Accepted)
+            {
+                roots.Add(CodeMetricTree.Build(result));
+                files += result.FilesMeasured;
+                skipped += result.GeneratedFilesSkipped;
+            }
             else problems.Add($"{project.Name}: {result.Status}");
         }
         var thresholds = (await metrics.LoadThresholdsAsync(workspace.Path, token))?.Clamped() ?? new();
@@ -199,8 +204,14 @@ public sealed partial class ShellViewModel : IAgentAnalysisShell
         var directory = Path.GetDirectoryName(projectPath)!;
         var inherited = await Task.Run(() => InheritedProperties.Find(directory), token);
         ProjectPropertyDocument document;
-        try { document = ProjectPropertyDocument.Parse(text, inherited); }
-        catch (System.Xml.XmlException exception) { throw new InvalidOperationException($"{Path.GetFileName(projectPath)} could not be read: {exception.Message} It must be fixed in the editor first."); }
+        try
+        {
+            document = ProjectPropertyDocument.Parse(text, inherited);
+        }
+        catch (System.Xml.XmlException exception)
+        {
+            throw new InvalidOperationException($"{Path.GetFileName(projectPath)} could not be read: {exception.Message} It must be fixed in the editor first.");
+        }
         var properties = ProjectPropertyCatalog.For(document.IsSdkStyle).Select(descriptor =>
         {
             var value = descriptor.Name == ProjectPropertyCatalog.FrameworksRow ? ProjectPropertyCatalog.ReadFrameworks(document) : document.Read(descriptor.Name);
@@ -217,8 +228,14 @@ public sealed partial class ShellViewModel : IAgentAnalysisShell
         {
             var (launch, _, launchExists) = await VerifiedFileWriter.ReadAsync(Path.Combine(directory, "Properties", "launchSettings.json"), token);
             // Only the names: a profile's environment variables can hold secrets, and its command line can too.
-            try { if (launchExists) profiles = [.. LaunchSettingsDocument.Parse(launch).ReadProfiles().Select(profile => profile.Name)]; }
-            catch (Exception exception) when (exception is System.Text.Json.JsonException or FormatException) { launchNote = @"Properties\launchSettings.json is not valid JSON, so its profiles are not listed."; }
+            try
+            {
+                if (launchExists) profiles = [.. LaunchSettingsDocument.Parse(launch).ReadProfiles().Select(profile => profile.Name)];
+            }
+            catch (Exception exception) when (exception is System.Text.Json.JsonException or FormatException)
+            {
+                launchNote = @"Properties\launchSettings.json is not valid JSON, so its profiles are not listed.";
+            }
         }
         return new(Path.GetFileNameWithoutExtension(projectPath), projectPath, document.IsSdkStyle, properties, profiles, launchNote);
     }

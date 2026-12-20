@@ -170,14 +170,23 @@ public sealed class ResourceStyleReaderTests(PreviewFixture fixture)
     private sealed class CountingDictionary : ResourceDictionary
     {
         internal int Lookups;
+
         protected override void OnGettingValue(object key, ref object value, out bool canCache)
-        { Lookups++; base.OnGettingValue(key, ref value, out canCache); }
+        {
+            Lookups++;
+            base.OnGettingValue(key, ref value, out canCache);
+        }
     }
 
     private sealed class ExplosiveKey
     {
         internal int FormattingCalls;
-        public override string ToString() { FormattingCalls++; throw new InvalidOperationException("Do not format custom keys."); }
+
+        public override string ToString()
+        {
+            FormattingCalls++;
+            throw new InvalidOperationException("Do not format custom keys.");
+        }
     }
 
     private sealed class ExplosiveValue
@@ -188,15 +197,44 @@ public sealed class ResourceStyleReaderTests(PreviewFixture fixture)
     private sealed class CustomAmbientBorder : Border, IQueryAmbient
     {
         internal int AmbientCalls;
-        bool IQueryAmbient.IsAmbientPropertyAvailable(string propertyName) { AmbientCalls++; throw new InvalidOperationException("Do not invoke custom ambient accessors."); }
+
+        bool IQueryAmbient.IsAmbientPropertyAvailable(string propertyName)
+        {
+            AmbientCalls++;
+            throw new InvalidOperationException("Do not invoke custom ambient accessors.");
+        }
     }
 
     private sealed class GuardedType(Type type) : TypeDelegator(type)
     {
         internal bool Armed;
         internal int MetadataReads;
-        public override string? FullName { get { Guard(); return base.FullName; } }
-        public override string Name { get { Guard(); return base.Name; } }
-        private void Guard() { if (Armed) { MetadataReads++; throw new InvalidOperationException("Do not read custom type metadata."); } }
+
+        public override string? FullName
+        {
+            get
+            {
+                Guard();
+                return base.FullName;
+            }
+        }
+
+        public override string Name
+        {
+            get
+            {
+                Guard();
+                return base.Name;
+            }
+        }
+
+        private void Guard()
+        {
+            if (Armed)
+            {
+                MetadataReads++;
+                throw new InvalidOperationException("Do not read custom type metadata.");
+            }
+        }
     }
 }

@@ -48,8 +48,16 @@ public static class FileTransfers
         var caseOnly = move.Source.Equals(move.Destination, StringComparison.OrdinalIgnoreCase);
         if (!caseOnly && (File.Exists(move.Destination) || Directory.Exists(move.Destination)))
             throw new IOException($"{Path.GetFileName(move.Destination)} already exists. Nothing was replaced.");
-        if (!move.IsDirectory) { File.Move(move.Source, move.Destination, overwrite: false); return; }
-        if (!caseOnly) { Directory.Move(move.Source, move.Destination); return; }
+        if (!move.IsDirectory)
+        {
+            File.Move(move.Source, move.Destination, overwrite: false);
+            return;
+        }
+        if (!caseOnly)
+        {
+            Directory.Move(move.Source, move.Destination);
+            return;
+        }
         // A folder whose name only changes case is renamed through a free name, which every file system accepts.
         var step = move.Source + "." + Guid.NewGuid().ToString("N")[..8];
         Directory.Move(move.Source, step);
@@ -59,7 +67,11 @@ public static class FileTransfers
     private static void Copy(FileMove move)
     {
         if (File.Exists(move.Destination) || Directory.Exists(move.Destination)) throw new IOException($"{Path.GetFileName(move.Destination)} already exists. Nothing was replaced.");
-        if (!move.IsDirectory) { File.Copy(move.Source, move.Destination, overwrite: false); return; }
+        if (!move.IsDirectory)
+        {
+            File.Copy(move.Source, move.Destination, overwrite: false);
+            return;
+        }
         Directory.CreateDirectory(move.Destination);
         try
         {
@@ -75,7 +87,10 @@ public static class FileTransfers
         catch
         {
             // The folder was made by this copy, so a copy that fails part way removes it with what it holds so far.
-            try { Directory.Delete(move.Destination, recursive: true); }
+            try
+            {
+                Directory.Delete(move.Destination, recursive: true);
+            }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
             throw;
         }
@@ -91,7 +106,11 @@ public static class FileTransfers
         var arriving = new List<string>();
         foreach (var move in plan.Moves)
         {
-            if (!move.IsDirectory) { arriving.Add(move.Destination); continue; }
+            if (!move.IsDirectory)
+            {
+                arriving.Add(move.Destination);
+                continue;
+            }
             if (!Directory.Exists(move.Source)) continue;
             foreach (var file in Directory.EnumerateFiles(move.Source, "*", SearchOption.AllDirectories))
             {
@@ -122,7 +141,10 @@ public static class FileTransfers
                 else if (move.IsDirectory) Directory.Delete(move.Destination, recursive: true);
                 else File.Delete(move.Destination);
             }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { left.Add(move); }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                left.Add(move);
+            }
         }
         return left;
     }

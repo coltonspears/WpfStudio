@@ -22,7 +22,11 @@ public sealed class DecompiledNavigationShellTests : IDisposable
         Environment.SetEnvironmentVariable("WPFSTUDIO_DECOMPILED_SOURCES", _previous);
         if (!Directory.Exists(_root)) return;
         foreach (var file in Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories)) File.SetAttributes(file, FileAttributes.Normal);
-        try { Directory.Delete(_root, true); } catch (IOException) { }
+        try
+        {
+            Directory.Delete(_root, true);
+        }
+        catch (IOException) { }
     }
 
     [Fact]

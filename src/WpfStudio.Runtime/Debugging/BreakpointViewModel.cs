@@ -30,11 +30,13 @@ public sealed partial class BreakpointViewModel : ObservableObject
     /// <summary>Hits counted in the current session, after any condition was true.</summary>
     [ObservableProperty]
     public partial int HitCount { get; set; }
+
     /// <summary>The adapter's identifier and resolved line; a breakpoint can bind to the next statement.</summary>
     public int? AdapterId { get; set; }
     public int? BoundLine { get; set; }
     public bool IsTracepoint => LogMessage.Length > 0;
     public bool HasClientBehavior => HitCondition.Length > 0 || LogMessage.Length > 0;
+
     public string Summary
     {
         get
@@ -45,6 +47,7 @@ public sealed partial class BreakpointViewModel : ObservableObject
             return string.Join(" · ", parts);
         }
     }
+
     /// <summary>The adapter's answer to setBreakpoints.</summary>
     public void Apply(DapBreakpoint answer)
     {
@@ -52,11 +55,13 @@ public sealed partial class BreakpointViewModel : ObservableObject
         AdapterId = answer.Id;
         BoundLine = answer.Line is > 0 and var bound ? bound : null;
     }
+
     /// <summary>A later <c>breakpoint</c> event, which only says what changed.</summary>
     public void ApplyChange(DapBreakpoint changed)
     {
         Status = changed.Verified ? "Bound" : changed.Message ?? "Unbound";
         if (changed.Line > 0) BoundLine = changed.Line;
     }
+
     public SourceBreakpoint ToModel() => new(Path, Line, Condition, Enabled, HitCondition.Length == 0 ? null : HitCondition, LogMessage.Length == 0 ? null : LogMessage);
 }

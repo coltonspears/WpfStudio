@@ -33,19 +33,23 @@ internal static class SolutionCache
     internal sealed record Entry(int Format, string Path, string Configuration, string? TargetFramework, string Sdk,
         IReadOnlyList<Stamp> Inputs, IReadOnlyList<CachedProject> Projects, IReadOnlyList<CachedEvaluation> Evaluations,
         IReadOnlyList<WorkspaceProject> Models);
+
     internal sealed record Stamp(string Path, long Ticks, long Length);
     internal sealed record CachedEvaluation(string ProjectPath, ProjectDiscovery.EvaluatedProject Project);
     internal sealed record CachedDocument(string Path, string Name, IReadOnlyList<string> Folders, bool Script);
     internal sealed record CachedReference(string Path, IReadOnlyList<string> Aliases, bool EmbedInteropTypes);
     internal sealed record CachedProjectReference(Guid Project, IReadOnlyList<string> Aliases, bool EmbedInteropTypes);
+
     internal sealed record CachedProject(Guid Id, string Name, string AssemblyName, string? FilePath, string? OutputFilePath,
         string? OutputRefFilePath, string? CompilationOutputPath, string? DefaultNamespace, CachedCompilation Compilation, CachedParse Parse,
         IReadOnlyList<CachedDocument> Documents, IReadOnlyList<CachedDocument> AdditionalDocuments, IReadOnlyList<CachedDocument> AnalyzerConfigDocuments,
         IReadOnlyList<CachedReference> MetadataReferences, IReadOnlyList<string> Analyzers, IReadOnlyList<CachedProjectReference> ProjectReferences);
+
     internal sealed record CachedCompilation(OutputKind OutputKind, string? ModuleName, string? MainTypeName, IReadOnlyList<string> Usings,
         OptimizationLevel Optimization, bool CheckOverflow, bool AllowUnsafe, Platform Platform, ReportDiagnostic GeneralDiagnosticOption,
         int WarningLevel, IReadOnlyDictionary<string, ReportDiagnostic> SpecificDiagnosticOptions, NullableContextOptions Nullable,
         bool Deterministic, string? CryptoKeyFile, bool? DelaySign, bool PublicSign, bool ConcurrentBuild);
+
     internal sealed record CachedParse(LanguageVersion LanguageVersion, DocumentationMode DocumentationMode, IReadOnlyList<string> PreprocessorSymbols,
         IReadOnlyDictionary<string, string> Features);
 
@@ -69,7 +73,10 @@ internal static class SolutionCache
             await using var stream = File.OpenRead(file);
             entry = await JsonSerializer.DeserializeAsync<Entry>(stream, Json, cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException or NotSupportedException) { return null; }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException or NotSupportedException)
+        {
+            return null;
+        }
         if (entry is null || entry.Format != Format || entry.Sdk != sdk || entry.Projects.Count == 0
             || !string.Equals(entry.Path, Path.GetFullPath(request.Path), StringComparison.OrdinalIgnoreCase)) return null;
         return entry;
@@ -99,7 +106,10 @@ internal static class SolutionCache
             File.WriteAllBytes(temporary, JsonSerializer.SerializeToUtf8Bytes(entry, Json));
             File.Move(temporary, file, overwrite: true);
         }
-        finally { if (File.Exists(temporary)) File.Delete(temporary); }
+        finally
+        {
+            if (File.Exists(temporary)) File.Delete(temporary);
+        }
         Prune(file);
     }
 
@@ -117,7 +127,11 @@ internal static class SolutionCache
 
     public static void Delete(LoadWorkspaceRequest request)
     {
-        try { File.Delete(FileFor(request)); } catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
+        try
+        {
+            File.Delete(FileFor(request));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
     }
 
     // The files a design-time build depends on that change without the project file changing: imports found

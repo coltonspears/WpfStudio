@@ -320,8 +320,10 @@ public sealed class XamlInspectionTests
 
     private static IReadOnlyList<XamlCodeAction> Actions(string marked) =>
         XamlInspections.GetCodeActions("View.xaml", marked.Remove(marked.IndexOf("$$", StringComparison.Ordinal), 2), marked.IndexOf("$$", StringComparison.Ordinal), 3);
+
     private static IReadOnlyList<XamlCodeAction> Imports(string marked) =>
         XamlTypeImports.GetCodeActions("View.xaml", marked.Remove(marked.IndexOf("$$", StringComparison.Ordinal), 2), marked.IndexOf("$$", StringComparison.Ordinal), 3, Fixture.Value);
+
     private static IEnumerable<string> Titles(string marked) => Actions(marked).Select(action => action.Title);
     private static IEnumerable<string> ImportTitles(string marked) => Imports(marked).Select(action => action.Title);
     private static string Apply(string marked, string title) => Edited(marked, Actions(marked), title);

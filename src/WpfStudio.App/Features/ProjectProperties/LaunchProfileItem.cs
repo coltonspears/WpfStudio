@@ -20,13 +20,18 @@ public sealed partial class LaunchProfileItem : ObservableObject
 
     public LaunchProfileItem(LaunchProfileData profile, string? originalName, string? copyOf = null)
     {
-        OriginalName = originalName; CopyOf = copyOf;
+        OriginalName = originalName;
+        CopyOf = copyOf;
         Name = profile.Name;
         CommandName = profile.CommandName ?? "";
         ExecutablePath = profile.ExecutablePath ?? "";
         CommandLineArgs = profile.CommandLineArgs ?? "";
         WorkingDirectory = profile.WorkingDirectory ?? "";
-        foreach (var (name, value) in profile.Environment) { AddVariable(name, value); _readKeys.Add(name); }
+        foreach (var (name, value) in profile.Environment)
+        {
+            AddVariable(name, value);
+            _readKeys.Add(name);
+        }
         EnvironmentVariables.CollectionChanged += VariablesChanged;
         // Profiles that IIS, a WSL distribution or another tool runs keep their command, which the list then offers too.
         if (CommandName.Length > 0 && !CommandNames.Contains(CommandName)) CommandNames.Add(CommandName);
@@ -40,18 +45,36 @@ public sealed partial class LaunchProfileItem : ObservableObject
     public ObservableCollection<string> CommandNames { get; } = [ProjectCommand, ExecutableCommand];
     public ObservableCollection<EnvironmentVariableRow> EnvironmentVariables { get; } = [];
 
-    [ObservableProperty] public partial string Name { get; set; } = "";
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsExecutable))] public partial string CommandName { get; set; } = "";
-    [ObservableProperty] public partial string ExecutablePath { get; set; } = "";
-    [ObservableProperty] public partial string CommandLineArgs { get; set; } = "";
-    [ObservableProperty] public partial string WorkingDirectory { get; set; } = "";
+    [ObservableProperty]
+    public partial string Name { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsExecutable))]
+    public partial string CommandName { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string ExecutablePath { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string CommandLineArgs { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string WorkingDirectory { get; set; } = "";
+
     /// <summary>The first profile, which dotnet run and the Run toolbar start unless told otherwise.</summary>
-    [ObservableProperty] public partial bool IsDefault { get; set; }
-    [ObservableProperty] public partial string Error { get; set; } = "";
+    [ObservableProperty]
+    public partial bool IsDefault { get; set; }
+
+    [ObservableProperty]
+    public partial string Error { get; set; } = "";
+
     /// <summary>A warning beside the program's path: nothing is there yet, or it is a folder. It does not stop Apply, since the program may be built later.</summary>
-    [ObservableProperty] public partial string ExecutableNote { get; private set; } = "";
+    [ObservableProperty]
+    public partial string ExecutableNote { get; private set; } = "";
+
     /// <summary>A warning beside the working folder: it does not exist, or it is a file.</summary>
-    [ObservableProperty] public partial string WorkingDirectoryNote { get; private set; } = "";
+    [ObservableProperty]
+    public partial string WorkingDirectoryNote { get; private set; } = "";
 
     public bool IsExecutable => CommandName == ExecutableCommand;
 
@@ -76,11 +99,19 @@ public sealed partial class LaunchProfileItem : ObservableObject
     internal void CheckPaths(string baseDirectory)
     {
         _baseDirectory = baseDirectory;
-        CheckProgram(); CheckFolder();
+        CheckProgram();
+        CheckFolder();
     }
 
-    partial void OnExecutablePathChanged(string value) { if (_baseDirectory.Length > 0) CheckProgram(); }
-    partial void OnWorkingDirectoryChanged(string value) { if (_baseDirectory.Length > 0) CheckFolder(); }
+    partial void OnExecutablePathChanged(string value)
+    {
+        if (_baseDirectory.Length > 0) CheckProgram();
+    }
+
+    partial void OnWorkingDirectoryChanged(string value)
+    {
+        if (_baseDirectory.Length > 0) CheckFolder();
+    }
 
     private void CheckProgram()
     {
@@ -104,10 +135,21 @@ public sealed partial class LaunchProfileItem : ObservableObject
     }
 
     private void VariablesChanged(object? sender, NotifyCollectionChangedEventArgs e) => Changed?.Invoke();
-    private void VariableChanged(object? sender, PropertyChangedEventArgs e) { if (e.PropertyName != nameof(EnvironmentVariableRow.FocusName)) Changed?.Invoke(); }
 
-    [RelayCommand] private void AddEnvironmentVariable() { AddVariable("", ""); EnvironmentVariables[^1].FocusName = true; }
-    [RelayCommand] private void RemoveEnvironmentVariable(EnvironmentVariableRow? row)
+    private void VariableChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName != nameof(EnvironmentVariableRow.FocusName)) Changed?.Invoke();
+    }
+
+    [RelayCommand]
+    private void AddEnvironmentVariable()
+    {
+        AddVariable("", "");
+        EnvironmentVariables[^1].FocusName = true;
+    }
+
+    [RelayCommand]
+    private void RemoveEnvironmentVariable(EnvironmentVariableRow? row)
     {
         if (row == null) return;
         row.PropertyChanged -= VariableChanged;

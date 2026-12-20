@@ -65,9 +65,19 @@ public sealed class EditorSnippetTests
             SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(dispatcher));
             dispatcher.BeginInvoke(async () =>
             {
-                try { await action(); completion.SetResult(); }
-                catch (Exception exception) { completion.SetException(exception); }
-                finally { dispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
+                try
+                {
+                    await action();
+                    completion.SetResult();
+                }
+                catch (Exception exception)
+                {
+                    completion.SetException(exception);
+                }
+                finally
+                {
+                    dispatcher.BeginInvokeShutdown(DispatcherPriority.Background);
+                }
             });
             Dispatcher.Run();
         });

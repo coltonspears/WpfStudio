@@ -26,7 +26,11 @@ public partial class DocumentFormatIndicators : UserControl
     {
         InitializeComponent();
         _recount = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(500) };
-        _recount.Tick += (_, _) => { _recount.Stop(); _watched?.RefreshLineEndings(); };
+        _recount.Tick += (_, _) =>
+        {
+            _recount.Stop();
+            _watched?.RefreshLineEndings();
+        };
         DataContextChanged += (_, _) => Attach(DataContext as ShellViewModel);
         Unloaded += (_, _) => Attach(null);
         Loaded += (_, _) => Attach(DataContext as ShellViewModel);
@@ -62,7 +66,11 @@ public partial class DocumentFormatIndicators : UserControl
 
     private void ContentChanged(object? sender, EventArgs e)
     {
-        if (!Dispatcher.CheckAccess()) { _ = Dispatcher.InvokeAsync(() => ContentChanged(sender, e)); return; }
+        if (!Dispatcher.CheckAccess())
+        {
+            _ = Dispatcher.InvokeAsync(() => ContentChanged(sender, e));
+            return;
+        }
         _recount.Stop();
         _recount.Start();
     }
@@ -125,7 +133,10 @@ public partial class DocumentFormatIndicators : UserControl
     {
         var menu = new ContextMenu { PlacementTarget = target, Placement = PlacementMode.Top };
         foreach (var item in items) menu.Items.Add(item);
-        menu.Opened += (_, _) => { if (items.FirstOrDefault(item => item.IsEnabled) is { } first) Keyboard.Focus(first); };
+        menu.Opened += (_, _) =>
+        {
+            if (items.FirstOrDefault(item => item.IsEnabled) is { } first) Keyboard.Focus(first);
+        };
         menu.IsOpen = true;
     }
 }

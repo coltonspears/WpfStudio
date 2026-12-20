@@ -70,8 +70,12 @@ public sealed partial class GraphQLExplorerViewModel : ObservableObject
     {
         switch (value)
         {
-            case GraphQLExplorerNode { Field: { } field } node: Describe(node.Parent.Name + "." + field.Name, field, Schema.Type(field.Type.NamedType)); break;
-            case GraphQLExplorerNode node: DescribeType(Schema.Type(node.TypeName)); break;
+            case GraphQLExplorerNode { Field: { } field } node:
+                Describe(node.Parent.Name + "." + field.Name, field, Schema.Type(field.Type.NamedType));
+                break;
+            case GraphQLExplorerNode node:
+                DescribeType(Schema.Type(node.TypeName));
+                break;
             case GraphQLExplorerResult { FieldName: { } fieldName } result:
                 var owner = Schema.Type(result.TypeName);
                 if (owner?.Field(fieldName) is { } definition)
@@ -89,7 +93,9 @@ public sealed partial class GraphQLExplorerViewModel : ObservableObject
                     Details = "A value of " + owner.Name + Paragraph(enumValue.Description) + (enumValue.IsDeprecated ? Paragraph("Deprecated: " + enumValue.DeprecationReason) : "");
                 }
                 break;
-            case GraphQLExplorerResult result: DescribeType(Schema.Type(result.TypeName)); break;
+            case GraphQLExplorerResult result:
+                DescribeType(Schema.Type(result.TypeName));
+                break;
         }
     }
 
@@ -221,6 +227,7 @@ public sealed partial class GraphQLExplorerNode : ObservableObject
     }
 
     private static GraphQLExplorerNode Placeholder(GraphQLExplorerViewModel explorer) => new(explorer);
+
     private GraphQLExplorerNode(GraphQLExplorerViewModel explorer)
     {
         _explorer = explorer;

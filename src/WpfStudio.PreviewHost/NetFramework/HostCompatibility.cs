@@ -12,7 +12,11 @@ namespace System
         {
             public static int ProcessId
             {
-                get { using var process = Process.GetCurrentProcess(); return process.Id; }
+                get
+                {
+                    using var process = Process.GetCurrentProcess();
+                    return process.Id;
+                }
             }
 
             public static long TickCount64 => (long)GetTickCount64();
@@ -56,15 +60,22 @@ namespace System
             }
         }
 
-        [DllImport("kernel32.dll", SetLastError = true)] private static extern void SetLastError(int error);
-        [DllImport("kernel32.dll")] private static extern ulong GetTickCount64();
-        [DllImport("ntdll.dll")] private static extern int RtlGetVersion(ref OsVersionInfo version);
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern void SetLastError(int error);
+
+        [DllImport("kernel32.dll")]
+        private static extern ulong GetTickCount64();
+
+        [DllImport("ntdll.dll")]
+        private static extern int RtlGetVersion(ref OsVersionInfo version);
 
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
         private struct OsVersionInfo
         {
             public int Size, Major, Minor, Build, PlatformId;
-            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string ServicePack;
+
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)]
+            public string ServicePack;
         }
     }
 }

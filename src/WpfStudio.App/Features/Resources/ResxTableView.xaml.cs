@@ -73,7 +73,11 @@ public partial class ResxTableView : UserControl
     {
         if (args.Row.Item is not ResxRowViewModel row || _model is null) return;
         bool isComment = args.Column.Header as string == "Comment";
-        if (!row.IsString && !isComment) { args.Cancel = true; return; }
+        if (!row.IsString && !isComment)
+        {
+            args.Cancel = true;
+            return;
+        }
         if (row.IsMultiLine || isComment && row.Comment.Contains('\n'))
         {
             args.Cancel = true;
@@ -95,7 +99,11 @@ public partial class ResxTableView : UserControl
     private void OnPreviewMouseRightButtonDown(object sender, MouseButtonEventArgs args)
     {
         for (var element = args.OriginalSource as DependencyObject; element is not null && element != Table; element = ParentOf(element))
-            if (element is DataGridRow { Item: ResxRowViewModel row }) { Table.SelectedItem = row; return; }
+            if (element is DataGridRow { Item: ResxRowViewModel row })
+            {
+                Table.SelectedItem = row;
+                return;
+            }
     }
 
     // Text in a cell is a Run, which is not in the visual tree.

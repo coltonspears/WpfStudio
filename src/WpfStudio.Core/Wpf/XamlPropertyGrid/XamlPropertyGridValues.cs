@@ -20,9 +20,14 @@ public static class XamlPropertyGridValues
 
     public static bool TryNumber(string input, bool allowsAuto, out string value, out string? error)
     {
-        value = ""; error = null;
+        value = "";
+        error = null;
         var text = input.Trim();
-        if (allowsAuto && text.Equals("Auto", StringComparison.OrdinalIgnoreCase)) { value = "Auto"; return true; }
+        if (allowsAuto && text.Equals("Auto", StringComparison.OrdinalIgnoreCase))
+        {
+            value = "Auto";
+            return true;
+        }
         if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) || !double.IsFinite(number))
         {
             error = allowsAuto ? "Type a number such as 12 or 0.5, or Auto." : "Type a number such as 12 or 0.5.";
@@ -34,7 +39,8 @@ public static class XamlPropertyGridValues
 
     public static bool TryInteger(string input, int minimum, int maximum, out string value, out string? error)
     {
-        value = ""; error = null;
+        value = "";
+        error = null;
         if (!int.TryParse(input.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var number))
         {
             error = $"Type a whole number from {minimum} to {maximum}.";
@@ -87,12 +93,17 @@ public static class XamlPropertyGridValues
     /// </summary>
     public static bool TryColor(string input, out string value, out string? error)
     {
-        value = ""; error = null;
+        value = "";
+        error = null;
         var text = input.Trim();
         if (text.StartsWith('#'))
         {
             var digits = text[1..];
-            if (digits.Length is 3 or 4 or 6 or 8 && digits.All(Uri.IsHexDigit)) { value = "#" + digits.ToUpperInvariant(); return true; }
+            if (digits.Length is 3 or 4 or 6 or 8 && digits.All(Uri.IsHexDigit))
+            {
+                value = "#" + digits.ToUpperInvariant();
+                return true;
+            }
         }
         else if (PropertyValueChoices.ColorNames.FirstOrDefault(name => name.Equals(text, StringComparison.OrdinalIgnoreCase)) is { } name)
         {

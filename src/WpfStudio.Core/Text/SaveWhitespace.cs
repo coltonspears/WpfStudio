@@ -99,12 +99,17 @@ public static class SaveWhitespace
         var start = 0;
         for (var i = 0; i < text.Length; i++)
         {
-            if (text[i] == '\n') { lines.Add(new(start, i, i + 1)); start = i + 1; }
+            if (text[i] == '\n')
+            {
+                lines.Add(new(start, i, i + 1));
+                start = i + 1;
+            }
             else if (text[i] == '\r')
             {
                 var end = i + 1 < text.Length && text[i + 1] == '\n' ? i + 2 : i + 1;
                 lines.Add(new(start, i, end));
-                start = end; i = end - 1;
+                start = end;
+                i = end - 1;
             }
         }
         lines.Add(new(start, text.Length, text.Length));
@@ -120,7 +125,11 @@ public static class SaveWhitespace
             if (text[i] == '\n') lf++;
             else if (text[i] == '\r')
             {
-                if (i + 1 < text.Length && text[i + 1] == '\n') { crlf++; i++; }
+                if (i + 1 < text.Length && text[i + 1] == '\n')
+                {
+                    crlf++;
+                    i++;
+                }
                 else cr++;
             }
         }

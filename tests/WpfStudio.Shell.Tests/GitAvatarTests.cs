@@ -26,7 +26,11 @@ public sealed class GitAvatarTests
     {
         var converter = new GitAvatarBrushConverter();
         var brushes = Enumerable.Range(0, GitText.AvatarCount).Select(index => (Brush)converter.Convert(index, typeof(Brush), null, CultureInfo.InvariantCulture)).ToArray();
-        Assert.All(brushes, brush => { Assert.True(brush.IsFrozen); Assert.NotEqual(Brushes.Gray, brush); });
+        Assert.All(brushes, brush =>
+        {
+            Assert.True(brush.IsFrozen);
+            Assert.NotEqual(Brushes.Gray, brush);
+        });
         Assert.Equal(GitText.AvatarCount, brushes.Distinct().Count());
         Assert.Equal(Brushes.Gray, converter.Convert(GitText.AvatarCount, typeof(Brush), null, CultureInfo.InvariantCulture));
     }

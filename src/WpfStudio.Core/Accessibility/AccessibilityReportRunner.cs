@@ -59,7 +59,10 @@ public static class AccessibilityReportRunner
         {
             token.ThrowIfCancellationRequested();
             XamlProjectAnalysisResult result;
-            try { result = await analyze(target.ProjectPath, token).ConfigureAwait(false); }
+            try
+            {
+                result = await analyze(target.ProjectPath, token).ConfigureAwait(false);
+            }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
                 return new(target.Name, 0, target.XamlFiles, Status: "Not checked: " + exception.Message.TrimEnd('.') + ".");

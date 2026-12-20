@@ -14,6 +14,7 @@ namespace WpfStudio.App.Services;
 public sealed class FontCatalog : ObservableObject
 {
     private bool _listingFamilies;
+
     public IReadOnlyList<string> Families
     {
         get
@@ -38,8 +39,14 @@ public sealed class FontCatalog : ObservableObject
     {
         IReadOnlyList<string> families;
         IReadOnlyCollection<string> names = [];
-        try { (families, names) = await Task.Run(ListFamilies).ConfigureAwait(false); }
-        catch (Exception) { families = [EditorSettings.DefaultFontFamily]; } // The settings page only needs something to offer.
+        try
+        {
+            (families, names) = await Task.Run(ListFamilies).ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            families = [EditorSettings.DefaultFontFamily];
+        } // The settings page only needs something to offer.
         Names = names;
         Families = families;
         // Not through the first reader's dispatcher: that reader may be on a thread that never runs one.
@@ -56,7 +63,8 @@ public sealed class FontCatalog : ObservableObject
         {
             var name = family.FamilyNames.TryGetValue(language, out var localized) ? localized : family.Source;
             families.Add((name, IsMonospace(family)));
-            names.Add(name); names.Add(family.Source);
+            names.Add(name);
+            names.Add(family.Source);
             foreach (var other in family.FamilyNames.Values) names.Add(other);
         }
         return (families.DistinctBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
@@ -73,6 +81,9 @@ public sealed class FontCatalog : ObservableObject
             var narrow = Width('i');
             return narrow > 0 && Math.Abs(narrow - Width('W')) < 0.001 && Math.Abs(narrow - Width('.')) < 0.001;
         }
-        catch (Exception exception) when (exception is ArgumentException or System.IO.IOException or UnauthorizedAccessException) { return false; }
+        catch (Exception exception) when (exception is ArgumentException or System.IO.IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 }

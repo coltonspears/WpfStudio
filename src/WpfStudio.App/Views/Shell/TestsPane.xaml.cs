@@ -13,5 +13,8 @@ public partial class TestsPane : UserControl
     }
 
     // Looking for tests makes the language worker compile test projects, so it waits until somebody looks at the list.
-    private void TellShown() { if (DataContext is ShellViewModel shell) shell.Tests.IsShown = IsVisible; }
+    private void TellShown()
+    {
+        if (DataContext is ShellViewModel shell) shell.Tests.IsShown = IsVisible;
+    }
 }

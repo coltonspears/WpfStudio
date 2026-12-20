@@ -21,6 +21,7 @@ internal static partial class TraceFileReader
     private const int MaxCustomEvents = 200_000;
     private const string RuntimeProvider = "Microsoft-Windows-DotNETRuntime";
     private const string ActivityProvider = "Microsoft-Diagnostics-DiagnosticSource";
+
     private static readonly HashSet<string> IgnoredProviders = new(StringComparer.Ordinal)
     {
         "Microsoft-Windows-DotNETRuntimeRundown", "Microsoft-DotNETCore-SampleProfiler", "Microsoft-DotNETCore-EventPipe",
@@ -49,14 +50,19 @@ internal static partial class TraceFileReader
                 else TraceLog.CreateFromEventPipeDataFile(full, index, new TraceLogOptions { ContinueOnError = true });
             }
             catch (Exception ex) when (ex is not OperationCanceledException and not IOException and not UnauthorizedAccessException)
-            { throw new InvalidDataException($"The file is not a readable {(windows ? ".etl" : ".nettrace")} recording: " + ex.Message, ex); }
+            {
+                throw new InvalidDataException($"The file is not a readable {(windows ? ".etl" : ".nettrace")} recording: " + ex.Message, ex);
+            }
             token.ThrowIfCancellationRequested();
             using var log = new TraceLog(index);
             return Read(log, full, windows, processId, token);
         }
         finally
         {
-            try { File.Delete(index); }
+            try
+            {
+                File.Delete(index);
+            }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         }
     }
@@ -101,7 +107,11 @@ internal static partial class TraceFileReader
             string provider = data.ProviderName;
             if (IgnoredProviders.Contains(provider)) continue;
             string name = data.EventName;
-            if (name == "EventCounters") { ReadCounter(builder, data, provider, time); continue; }
+            if (name == "EventCounters")
+            {
+                ReadCounter(builder, data, provider, time);
+                continue;
+            }
             if (provider == RuntimeProvider)
             {
                 switch (name)
@@ -278,8 +288,14 @@ internal static partial class TraceFileReader
         for (int i = 0; i < names.Length && i < 16; i++)
         {
             string value;
-            try { value = data.PayloadString(i) ?? ""; }
-            catch (Exception ex) when (ex is not OutOfMemoryException) { value = "?"; }
+            try
+            {
+                value = data.PayloadString(i) ?? "";
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                value = "?";
+            }
             properties.Add(new(names[i], value.Length > 300 ? value[..300] + "…" : value));
         }
         string detail = string.Join(", ", properties.Select(p => p.Name + "=" + p.Value));
@@ -288,7 +304,11 @@ internal static partial class TraceFileReader
         if (task.Length == 0) task = name;
         // An activity id pairs a start with its stop across threads; without one the thread does.
         var key = (data.ProviderName, task, data.ActivityID, data.ActivityID == Guid.Empty ? data.ThreadID : 0);
-        if (start) { starts[key] = (time, stacks.Node(data.CallStackIndex()), detail); return; }
+        if (start)
+        {
+            starts[key] = (time, stacks.Node(data.CallStackIndex()), detail);
+            return;
+        }
         if (stop && starts.Remove(key, out var begun))
         {
             builder.AddEvent(new(TraceEventKind.Custom, begun.Time, time - begun.Time, data.ThreadID, begun.Stack, data.ProviderName + "/" + task,
@@ -312,14 +332,26 @@ internal static partial class TraceFileReader
 
     private static string Text(TraceEvent data, string name)
     {
-        try { return data.PayloadByName(name)?.ToString() ?? ""; }
-        catch (Exception ex) when (ex is not OutOfMemoryException) { return ""; }
+        try
+        {
+            return data.PayloadByName(name)?.ToString() ?? "";
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return "";
+        }
     }
 
     private static double Number(TraceEvent data, string name)
     {
-        try { return data.PayloadByName(name) is IConvertible value ? value.ToDouble(CultureInfo.InvariantCulture) : 0; }
-        catch (Exception ex) when (ex is FormatException or InvalidCastException or OverflowException or ArgumentException) { return 0; }
+        try
+        {
+            return data.PayloadByName(name) is IConvertible value ? value.ToDouble(CultureInfo.InvariantCulture) : 0;
+        }
+        catch (Exception ex) when (ex is FormatException or InvalidCastException or OverflowException or ArgumentException)
+        {
+            return 0;
+        }
     }
 
     private static string Round(double value) => double.IsFinite(value) ? value.ToString("0.###", CultureInfo.InvariantCulture) : "";
@@ -347,6 +379,7 @@ internal static partial class TraceFileReader
 
     [GeneratedRegex(@"\[([^,\]]+), ([^\]]*)\]")]
     private static partial Regex TagPattern();
+
     [GeneratedRegex(@"/Microsoft\.NETCore\.App/(\d+\.\d+\.\d+[^/]*)/", RegexOptions.IgnoreCase)]
     private static partial Regex RuntimeDirectoryPattern();
 
@@ -375,7 +408,11 @@ internal static partial class TraceFileReader
         {
             if (index == CallStackIndex.Invalid || (int)index >= _nodes.Length) return 0;
             var current = index;
-            while (current != CallStackIndex.Invalid && _nodes[(int)current] < 0) { _pending.Push(current); current = log.CallStacks.Caller(current); }
+            while (current != CallStackIndex.Invalid && _nodes[(int)current] < 0)
+            {
+                _pending.Push(current);
+                current = log.CallStacks.Caller(current);
+            }
             int node = current == CallStackIndex.Invalid ? 0 : _nodes[(int)current];
             while (_pending.Count > 0)
             {
@@ -388,7 +425,10 @@ internal static partial class TraceFileReader
             // only says nothing either way.
             int named = node;
             while (native && named > 0 && builder.IsNative(builder.Stacks.Frame(named))) named = builder.Stacks.Parent(named);
-            if (named > 0) { if (_unresolvedFrames.Contains(builder.Stacks.Frame(named))) _unresolvedLeaves++; else _resolvedLeaves++; }
+            if (named > 0)
+            {
+                if (_unresolvedFrames.Contains(builder.Stacks.Frame(named))) _unresolvedLeaves++; else _resolvedLeaves++;
+            }
             else if (!native) _resolvedLeaves++;
             return node;
         }

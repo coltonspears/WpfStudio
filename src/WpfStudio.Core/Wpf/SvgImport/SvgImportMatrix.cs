@@ -74,9 +74,12 @@ public readonly record struct SvgImportMatrix(double A, double B, double C, doub
     {
         switch (name)
         {
-            case "matrix" when a.Count == 6: return new(a[0], a[1], a[2], a[3], a[4], a[5]);
-            case "translate" when a.Count is 1 or 2: return Translation(a[0], a.Count == 2 ? a[1] : 0);
-            case "scale" when a.Count is 1 or 2: return new(a[0], 0, 0, a.Count == 2 ? a[1] : a[0], 0, 0);
+            case "matrix" when a.Count == 6:
+                return new(a[0], a[1], a[2], a[3], a[4], a[5]);
+            case "translate" when a.Count is 1 or 2:
+                return Translation(a[0], a.Count == 2 ? a[1] : 0);
+            case "scale" when a.Count is 1 or 2:
+                return new(a[0], 0, 0, a.Count == 2 ? a[1] : a[0], 0, 0);
             case "rotate" when a.Count is 1 or 3:
             {
                 var radians = a[0] * Math.PI / 180;
@@ -84,9 +87,12 @@ public readonly record struct SvgImportMatrix(double A, double B, double C, doub
                 var rotation = new SvgImportMatrix(cos, sin, -sin, cos, 0, 0);
                 return a.Count == 1 ? rotation : Translation(a[1], a[2]).Then(rotation).Then(Translation(-a[1], -a[2]));
             }
-            case "skewX" when a.Count == 1: return new(1, 0, Clean(Math.Tan(a[0] * Math.PI / 180)), 1, 0, 0);
-            case "skewY" when a.Count == 1: return new(1, Clean(Math.Tan(a[0] * Math.PI / 180)), 0, 1, 0, 0);
-            default: return null;
+            case "skewX" when a.Count == 1:
+                return new(1, 0, Clean(Math.Tan(a[0] * Math.PI / 180)), 1, 0, 0);
+            case "skewY" when a.Count == 1:
+                return new(1, Clean(Math.Tan(a[0] * Math.PI / 180)), 0, 1, 0, 0);
+            default:
+                return null;
         }
     }
 

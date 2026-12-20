@@ -182,7 +182,12 @@ public sealed class MockServerTests
         var options = new MockServerOptions
         {
             RequestTimeout = TimeSpan.FromSeconds(2),
-            Delay = async (_, cancellationToken) => { Interlocked.Increment(ref delays); asked.TrySetResult(); await release.Task.WaitAsync(cancellationToken); },
+            Delay = async (_, cancellationToken) =>
+            {
+                Interlocked.Increment(ref delays);
+                asked.TrySetResult();
+                await release.Task.WaitAsync(cancellationToken);
+            },
         };
         var slow = Route("GET", "/slow", "slow");
         slow.Responses[0].DelayMilliseconds = 60_000;

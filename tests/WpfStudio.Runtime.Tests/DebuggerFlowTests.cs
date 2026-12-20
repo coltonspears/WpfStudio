@@ -212,7 +212,10 @@ public sealed class DebuggerFlowTests
             await saved.LoadAsync(Workspace);
             Assert.Equal([12, 20, 21], saved.Breakpoints.Select(item => item.Line));
         }
-        finally { if (Directory.Exists(directory)) Directory.Delete(directory, true); }
+        finally
+        {
+            if (Directory.Exists(directory)) Directory.Delete(directory, true);
+        }
     }
 
     [Fact]
@@ -252,7 +255,8 @@ public sealed class DebuggerFlowTests
         Assert.Contains("launch justMyCode=False enableStepFiltering=True stopAtEntry=True", model.Output);
     }, start: model =>
     {
-        model.JustMyCode = false; model.StopAtEntry = true;
+        model.JustMyCode = false;
+        model.StopAtEntry = true;
         Assert.Equal(new DebugLaunchOptions(JustMyCode: false, StepFiltering: true, StopAtEntry: true), model.LaunchOptions);
         return model.LaunchAsync(new DebugLaunchConfiguration(@"C:\src\App.exe", @"C:\src"));
     });
@@ -454,12 +458,19 @@ public sealed class DebuggerFlowTests
                     await test(model);
                     result.TrySetResult();
                 }
-                catch (Exception exception) { result.TrySetException(exception); }
-                finally { dispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
+                catch (Exception exception)
+                {
+                    result.TrySetException(exception);
+                }
+                finally
+                {
+                    dispatcher.BeginInvokeShutdown(DispatcherPriority.Background);
+                }
             });
             Dispatcher.Run();
         }) { IsBackground = true, Name = "Debugger flow test" };
-        thread.SetApartmentState(ApartmentState.STA); thread.Start();
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
         return result.Task.WaitAsync(TimeSpan.FromSeconds(30));
     }
 

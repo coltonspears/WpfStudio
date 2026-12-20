@@ -67,6 +67,7 @@ public static class XamlToolboxCatalog
         "Decorator", "AdornerDecorator", "HeaderedContentControl", "StatusBarItem", "Popup", "DataTemplate", "ControlTemplate",
         "ItemsPanelTemplate", "HierarchicalDataTemplate", "Frame", "NavigationWindow"
     };
+
     private static readonly HashSet<string> SingleValueProperties = new(StringComparer.Ordinal)
     {
         "Content", "Child", "Header", "ItemTemplate", "ContentTemplate", "Template", "ItemsPanel", "ToolTip", "ContextMenu", "Style", "DataContext"
@@ -111,9 +112,16 @@ public static class XamlToolboxCatalog
         {
             switch (part)
             {
-                case Text.SnippetLiteral literal: builder.Append(literal.Text); break;
-                case Text.SnippetField field: values[field.Name] = field.Default; builder.Append(field.Default); break;
-                case Text.SnippetMirror mirror: builder.Append(values.GetValueOrDefault(mirror.Name, mirror.Name)); break;
+                case Text.SnippetLiteral literal:
+                    builder.Append(literal.Text);
+                    break;
+                case Text.SnippetField field:
+                    values[field.Name] = field.Default;
+                    builder.Append(field.Default);
+                    break;
+                case Text.SnippetMirror mirror:
+                    builder.Append(values.GetValueOrDefault(mirror.Name, mirror.Name));
+                    break;
             }
         }
         // A caret marker on a line of its own leaves only its indentation; the preview drops that line.
@@ -148,6 +156,7 @@ public static class XamlToolboxCatalog
     public static bool IsCollection(string type) => !IsString(type) && (type.EndsWith("[]", StringComparison.Ordinal)
         || type.Contains("Collection", StringComparison.Ordinal) || type.Contains("List", StringComparison.Ordinal)
         || type.Contains("IEnumerable", StringComparison.Ordinal) || type.Contains("ICollectionView", StringComparison.Ordinal));
+
     private static bool IsBusyName(string name) => name.Contains("Busy", StringComparison.Ordinal) || name.Contains("Loading", StringComparison.Ordinal) || name.Contains("Working", StringComparison.Ordinal);
     private static bool IsString(string type) => type is "string" or "string?" or "String";
     private static bool IsBool(string type) => type is "bool" or "bool?" or "Boolean";

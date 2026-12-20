@@ -15,10 +15,13 @@ internal sealed record MemberFeatureSet(float[] Context, float[] Candidates, flo
 internal static partial class MemberFeatures
 {
     private const int MatchTimeoutMilliseconds = 1000;
+
     [GeneratedRegex("""//[^\n]*|/\*[\s\S]*?\*/|@?"(?:""|\\.|[^"\\])*"|'(?:(?:\\.)|[^'\\])*'|[A-Za-z_][A-Za-z_0-9]*|\d+(?:\.\d+)?|[^\w\s]""", RegexOptions.None, MatchTimeoutMilliseconds)]
     private static partial Regex Lexer();
+
     [GeneratedRegex(@"[A-Z]+(?=[A-Z][a-z]|$)|[A-Z]?[a-z]+|\d+", RegexOptions.None, MatchTimeoutMilliseconds)]
     private static partial Regex WordParts();
+
     [GeneratedRegex(@"[^\W\d]\w*", RegexOptions.None, MatchTimeoutMilliseconds)]
     private static partial Regex CommentWords();
 

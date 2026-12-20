@@ -18,7 +18,10 @@ public sealed class TerminalTaskTests
         var options = new ConPtyOptions
         {
             Environment = new Dictionary<string, string> { ["WPFSTUDIO_TASK_VALUE"] = "from the task" },
-            ObserveOutput = bytes => { lock (gate) seen.Append(Encoding.UTF8.GetString(bytes)); },
+            ObserveOutput = bytes =>
+            {
+                lock (gate) seen.Append(Encoding.UTF8.GetString(bytes));
+            },
             KeepOutputFlowing = true
         };
         await using var session = new ConPtySession(Cmd, "/d /s /c \"echo value=%WPFSTUDIO_TASK_VALUE%& exit /b 3\"", Path.GetTempPath(), options);
@@ -100,7 +103,11 @@ public sealed class TerminalTaskTests
     {
         var reads = 0;
         var value = "first";
-        IReadOnlyDictionary<string, string> Shared() { Interlocked.Increment(ref reads); return new Dictionary<string, string> { ["WPFSTUDIO_SHARED"] = value, ["WPFSTUDIO_OWN"] = "shared" }; }
+        IReadOnlyDictionary<string, string> Shared()
+        {
+            Interlocked.Increment(ref reads);
+            return new Dictionary<string, string> { ["WPFSTUDIO_SHARED"] = value, ["WPFSTUDIO_OWN"] = "shared" };
+        }
         await using var terminal = new TerminalViewModel(new DispatcherPost(dispatcher), Shared) { WorkingDirectory = Path.GetTempPath() };
         terminal.SelectedShell = terminal.Shells.Single(shell => shell.Name == "Command Prompt");
         await terminal.NewSessionCommand.ExecuteAsync(null);
@@ -126,7 +133,10 @@ public sealed class TerminalTaskTests
         Assert.Equal("", terminal.Error);
     });
 
-    private static bool Contains(StringBuilder text, object gate, string value) { lock (gate) return text.ToString().Contains(value, StringComparison.Ordinal); }
+    private static bool Contains(StringBuilder text, object gate, string value)
+    {
+        lock (gate) return text.ToString().Contains(value, StringComparison.Ordinal);
+    }
 
     private static Task OnDispatcherAsync(Func<Dispatcher, Task> test)
     {
@@ -137,13 +147,24 @@ public sealed class TerminalTaskTests
             SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(dispatcher));
             dispatcher.BeginInvoke(async () =>
             {
-                try { await test(dispatcher); result.TrySetResult(); }
-                catch (Exception exception) { result.TrySetException(exception); }
-                finally { dispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
+                try
+                {
+                    await test(dispatcher);
+                    result.TrySetResult();
+                }
+                catch (Exception exception)
+                {
+                    result.TrySetException(exception);
+                }
+                finally
+                {
+                    dispatcher.BeginInvokeShutdown(DispatcherPriority.Background);
+                }
             });
             Dispatcher.Run();
         }) { IsBackground = true, Name = "Terminal task test" };
-        thread.SetApartmentState(ApartmentState.STA); thread.Start();
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
         return result.Task.WaitAsync(TimeSpan.FromSeconds(60));
     }
 

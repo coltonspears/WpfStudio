@@ -18,27 +18,60 @@ public sealed class MemoryTimeline : FrameworkElement
     public static readonly DependencyProperty WindowSecondsProperty = DependencyProperty.Register(nameof(WindowSeconds), typeof(double), typeof(MemoryTimeline), new FrameworkPropertyMetadata(300d, FrameworkPropertyMetadataOptions.AffectsRender));
     public static readonly DependencyProperty SelectCommandProperty = DependencyProperty.Register(nameof(SelectCommand), typeof(ICommand), typeof(MemoryTimeline));
     public static readonly DependencyProperty EmptyTextProperty = DependencyProperty.Register(nameof(EmptyText), typeof(string), typeof(MemoryTimeline), new FrameworkPropertyMetadata("", FrameworkPropertyMetadataOptions.AffectsRender));
-    public IReadOnlyList<ProcessMemorySample>? Samples { get => (IReadOnlyList<ProcessMemorySample>?)GetValue(SamplesProperty); set => SetValue(SamplesProperty, value); }
-    public IReadOnlyList<TimelineMarker>? Markers { get => (IReadOnlyList<TimelineMarker>?)GetValue(MarkersProperty); set => SetValue(MarkersProperty, value); }
-    public double WindowSeconds { get => (double)GetValue(WindowSecondsProperty); set => SetValue(WindowSecondsProperty, value); }
+
+    public IReadOnlyList<ProcessMemorySample>? Samples
+    {
+        get => (IReadOnlyList<ProcessMemorySample>?)GetValue(SamplesProperty);
+        set => SetValue(SamplesProperty, value);
+    }
+
+    public IReadOnlyList<TimelineMarker>? Markers
+    {
+        get => (IReadOnlyList<TimelineMarker>?)GetValue(MarkersProperty);
+        set => SetValue(MarkersProperty, value);
+    }
+
+    public double WindowSeconds
+    {
+        get => (double)GetValue(WindowSecondsProperty);
+        set => SetValue(WindowSecondsProperty, value);
+    }
+
     /// <summary>Invoked with a marker's Tag when it is clicked.</summary>
-    public ICommand? SelectCommand { get => (ICommand?)GetValue(SelectCommandProperty); set => SetValue(SelectCommandProperty, value); }
-    public string EmptyText { get => (string)GetValue(EmptyTextProperty); set => SetValue(EmptyTextProperty, value); }
+    public ICommand? SelectCommand
+    {
+        get => (ICommand?)GetValue(SelectCommandProperty);
+        set => SetValue(SelectCommandProperty, value);
+    }
+
+    public string EmptyText
+    {
+        get => (string)GetValue(EmptyTextProperty);
+        set => SetValue(EmptyTextProperty, value);
+    }
 
     private const double Left = 58, Right = 14, Top = 18, Bottom = 20;
     private readonly List<(Point At, TimelineMarker Marker)> _markerHits = [];
     private Point? _hover;
     private Func<double, DateTimeOffset>? _timeAt;
 
-    public MemoryTimeline() { MinHeight = 120; ToolTipService.SetInitialShowDelay(this, 0); ToolTipService.SetBetweenShowDelay(this, 0); Cursor = Cursors.Cross; }
+    public MemoryTimeline()
+    {
+        MinHeight = 120;
+        ToolTipService.SetInitialShowDelay(this, 0);
+        ToolTipService.SetBetweenShowDelay(this, 0);
+        Cursor = Cursors.Cross;
+    }
 
     protected override Size MeasureOverride(Size availableSize) =>
         new(double.IsInfinity(availableSize.Width) ? 320 : 0, double.IsInfinity(availableSize.Height) ? 150 : Math.Min(150, availableSize.Height));
 
     protected override void OnRender(DrawingContext dc)
     {
-        _markerHits.Clear(); _timeAt = null;
-        var w = ActualWidth; var h = ActualHeight;
+        _markerHits.Clear();
+        _timeAt = null;
+        var w = ActualWidth;
+        var h = ActualHeight;
         dc.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, w, h));
         if (w < Left + Right + 40 || h < Top + Bottom + 30) return;
         var text = ChartPalette.Resource(this, "TextBrush", Colors.White);
@@ -62,7 +95,8 @@ public sealed class MemoryTimeline : FrameworkElement
         }
 
         // X scale: wall-clock time over the window, or one slot per snapshot.
-        Func<DateTimeOffset, double> xOfTime = _ => plot.Left; Func<int, double> xOfIndex = _ => plot.Left;
+        Func<DateTimeOffset, double> xOfTime = _ => plot.Left;
+        Func<int, double> xOfIndex = _ => plot.Left;
         DateTimeOffset end = default, start = default;
         if (timeMode)
         {
@@ -93,7 +127,8 @@ public sealed class MemoryTimeline : FrameworkElement
         var gridPen = ChartPalette.Pen(ChartPalette.WithAlpha(grid, 0.9), 1);
         for (var i = 0; i <= 3; i++)
         {
-            var value = max * i / 3; var y = Math.Round(Y(value)) + 0.5;
+            var value = max * i / 3;
+            var y = Math.Round(Y(value)) + 0.5;
             dc.DrawLine(gridPen, new Point(plot.Left, y), new Point(plot.Right, y));
             var label = ChartPalette.Text(this, MemorySize.Format((long)value), 10, subtle, Left - 8);
             dc.DrawText(label, new Point(Left - 8 - label.Width, y - label.Height / 2));
@@ -171,7 +206,11 @@ public sealed class MemoryTimeline : FrameworkElement
 
     private static void DrawLine(DrawingContext dc, Point[] points, Pen pen)
     {
-        if (points.Length < 2) { if (points.Length == 1) dc.DrawEllipse(pen.Brush, null, points[0], 1.5, 1.5); return; }
+        if (points.Length < 2)
+        {
+            if (points.Length == 1) dc.DrawEllipse(pen.Brush, null, points[0], 1.5, 1.5);
+            return;
+        }
         var geometry = new StreamGeometry();
         using (var g = geometry.Open())
         {
@@ -210,7 +249,13 @@ public sealed class MemoryTimeline : FrameworkElement
         InvalidateVisual();
     }
 
-    protected override void OnMouseLeave(MouseEventArgs e) { base.OnMouseLeave(e); _hover = null; ToolTip = null; InvalidateVisual(); }
+    protected override void OnMouseLeave(MouseEventArgs e)
+    {
+        base.OnMouseLeave(e);
+        _hover = null;
+        ToolTip = null;
+        InvalidateVisual();
+    }
 
     protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
     {
@@ -220,11 +265,16 @@ public sealed class MemoryTimeline : FrameworkElement
 
     private TimelineMarker? NearestMarker(Point point)
     {
-        TimelineMarker? best = null; var bestDistance = 10d;
+        TimelineMarker? best = null;
+        var bestDistance = 10d;
         foreach (var (at, marker) in _markerHits)
         {
             var distance = Math.Abs(at.X - point.X);
-            if (distance < bestDistance) { best = marker; bestDistance = distance; }
+            if (distance < bestDistance)
+            {
+                best = marker;
+                bestDistance = distance;
+            }
         }
         return best;
     }
@@ -235,23 +285,44 @@ public sealed class Sparkline : FrameworkElement
 {
     public static readonly DependencyProperty ValuesProperty = DependencyProperty.Register(nameof(Values), typeof(IReadOnlyList<double>), typeof(Sparkline), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
     public static readonly DependencyProperty StrokeProperty = DependencyProperty.Register(nameof(Stroke), typeof(Brush), typeof(Sparkline), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
-    public IReadOnlyList<double>? Values { get => (IReadOnlyList<double>?)GetValue(ValuesProperty); set => SetValue(ValuesProperty, value); }
-    public Brush? Stroke { get => (Brush?)GetValue(StrokeProperty); set => SetValue(StrokeProperty, value); }
 
-    public Sparkline() { Height = 18; SnapsToDevicePixels = true; }
+    public IReadOnlyList<double>? Values
+    {
+        get => (IReadOnlyList<double>?)GetValue(ValuesProperty);
+        set => SetValue(ValuesProperty, value);
+    }
+
+    public Brush? Stroke
+    {
+        get => (Brush?)GetValue(StrokeProperty);
+        set => SetValue(StrokeProperty, value);
+    }
+
+    public Sparkline()
+    {
+        Height = 18;
+        SnapsToDevicePixels = true;
+    }
 
     protected override Size MeasureOverride(Size availableSize) =>
         new(double.IsInfinity(availableSize.Width) ? 60 : Math.Min(60, availableSize.Width), Math.Min(double.IsNaN(Height) ? 18 : Height, availableSize.Height));
 
     protected override void OnRender(DrawingContext dc)
     {
-        var w = ActualWidth; var h = ActualHeight;
+        var w = ActualWidth;
+        var h = ActualHeight;
         if (Values is not { Count: > 1 } values || w <= 6 || h <= 4) return;
-        var min = values.Min(); var max = values.Max(); var range = max - min;
+        var min = values.Min();
+        var max = values.Max();
+        var range = max - min;
         var color = Stroke is SolidColorBrush brush ? brush.Color : ChartPalette.Resource(this, "AccentBrush", Colors.SteelBlue);
         var points = values.Select((v, i) => new Point(2 + (w - 4) * i / (values.Count - 1), range <= 0 ? h / 2 : h - 2 - (h - 4) * (v - min) / range)).ToArray();
         var geometry = new StreamGeometry();
-        using (var g = geometry.Open()) { g.BeginFigure(points[0], false, false); g.PolyLineTo(points[1..], true, true); }
+        using (var g = geometry.Open())
+        {
+            g.BeginFigure(points[0], false, false);
+            g.PolyLineTo(points[1..], true, true);
+        }
         geometry.Freeze();
         dc.DrawGeometry(null, ChartPalette.Pen(color, 1.3), geometry);
         dc.DrawEllipse(ChartPalette.Frozen(color), null, points[^1], 2.2, 2.2);
@@ -263,16 +334,26 @@ public sealed class Sparkline : FrameworkElement
 public sealed class DeltaBar : FrameworkElement
 {
     public static readonly DependencyProperty ValueProperty = DependencyProperty.Register(nameof(Value), typeof(double), typeof(DeltaBar), new FrameworkPropertyMetadata(0d, FrameworkPropertyMetadataOptions.AffectsRender));
-    public double Value { get => (double)GetValue(ValueProperty); set => SetValue(ValueProperty, value); }
 
-    public DeltaBar() { Height = 8; SnapsToDevicePixels = true; }
+    public double Value
+    {
+        get => (double)GetValue(ValueProperty);
+        set => SetValue(ValueProperty, value);
+    }
+
+    public DeltaBar()
+    {
+        Height = 8;
+        SnapsToDevicePixels = true;
+    }
 
     protected override Size MeasureOverride(Size availableSize) =>
         new(double.IsInfinity(availableSize.Width) ? 80 : 0, Math.Min(double.IsNaN(Height) ? 8 : Height, availableSize.Height));
 
     protected override void OnRender(DrawingContext dc)
     {
-        var w = ActualWidth; var h = ActualHeight;
+        var w = ActualWidth;
+        var h = ActualHeight;
         if (w <= 4 || h <= 0) return;
         var mid = Math.Round(w / 2);
         dc.DrawRectangle(ChartPalette.Brush(this, "BorderBrush"), null, new Rect(mid - 0.5, 0, 1, h));

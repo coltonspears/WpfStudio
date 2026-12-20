@@ -20,7 +20,8 @@ public sealed partial class ShellSmokeTests
     {
         var agents = shell.CodingAgents;
         await agents.InitializeAsync();
-        await shell.OpenAgentsCommand.ExecuteAsync(null); await Idle();
+        await shell.OpenAgentsCommand.ExecuteAsync(null);
+        await Idle();
         var anchorable = manager.Layout.Descendents().OfType<LayoutAnchorable>().Single(t => t.ContentId == "Agents");
         Assert.True(anchorable.IsSelected);
         Assert.Equal("Agents", anchorable.Title);
@@ -34,7 +35,8 @@ public sealed partial class ShellSmokeTests
         Assert.Empty(agents.Sessions);
         Screenshot(pane, Path.Combine(root, "artifacts/screenshots/agents.png"));
 
-        await shell.OpenSettingsCommand.ExecuteAsync(ShellViewModel.AgentsPage); await Idle();
+        await shell.OpenSettingsCommand.ExecuteAsync(ShellViewModel.AgentsPage);
+        await Idle();
         var settings = Descendants<SettingsView>(window).Single();
         var defaultAgent = Bound<ComboBox>(settings, ComboBox.SelectedItemProperty, "DefaultAgent");
         Assert.Same(agents, defaultAgent.DataContext);
@@ -44,6 +46,7 @@ public sealed partial class ShellSmokeTests
         // One editable row for each agent, so every command line WpfStudio uses can be changed without a new release.
         Assert.Equal(agents.Agents.Count, Descendants<TextBox>(settings).Count(text => System.Windows.Data.BindingOperations.GetBinding(text, TextBox.TextProperty)?.Path.Path == "Arguments"));
         Screenshot((FrameworkElement)window.Content, Path.Combine(root, "artifacts/screenshots/settings-coding-agents.png"));
-        shell.CloseSettingsCommand.Execute(null); await Idle();
+        shell.CloseSettingsCommand.Execute(null);
+        await Idle();
     }
 }

@@ -109,7 +109,10 @@ public sealed class BufferAndProfileTests
             Assert.Equal("\"A\",\"B\"" + Environment.NewLine + "\"hello,\"\"world\"\"\nnext\",\"\"" + Environment.NewLine, await File.ReadAllTextAsync(path));
             Assert.True((await File.ReadAllBytesAsync(path)).AsSpan().StartsWith(Encoding.UTF8.GetPreamble()));
         }
-        finally { File.Delete(path); }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     [Fact]
@@ -130,7 +133,10 @@ public sealed class BufferAndProfileTests
             Assert.Equal(remembered.Password, store.UnlockPassword(loaded[0]));
             Assert.Equal("", store.UnlockPassword(loaded[1]));
         }
-        finally { File.Delete(path); }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     [Fact]

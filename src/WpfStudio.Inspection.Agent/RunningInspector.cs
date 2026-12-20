@@ -15,10 +15,13 @@ namespace WpfStudio.Inspection.Agent;
 internal sealed partial class RunningInspector(BindingTraceBuffer traces, Wpf.Diagnostics.StaticResourceEvidenceCollector? resources = null) : IAsyncDisposable
 {
     private sealed record Identity(string Id);
+
     private sealed record Entry(WeakReference<DependencyObject> Target, WeakReference<PresentationSource> Source,
         WeakReference<Visual> Root);
+
     private sealed record SourceTree(List<InspectionNode> Nodes, Dictionary<string, Entry> Entries,
         bool Truncated, string? Status = null, BindingScan? Bindings = null);
+
     // A window's walk stops after half a second of its dispatcher thread's running time. On a thread that hardly runs, the walk
     // and binding scan stop a second after they started, ahead of the two seconds after which OnDispatcherAsync drops the window.
     private static readonly TimeSpan WalkWork = TimeSpan.FromMilliseconds(500);
@@ -50,7 +53,11 @@ internal sealed partial class RunningInspector(BindingTraceBuffer traces, Wpf.Di
             if (tree.Status is not null) statuses.Add(tree.Status);
             foreach (var node in tree.Nodes)
             {
-                if (nodes.Count == maximum) { truncated = true; break; }
+                if (nodes.Count == maximum)
+                {
+                    truncated = true;
+                    break;
+                }
                 if (!entries.TryAdd(node.Id, tree.Entries[node.Id])) continue;
                 nodes.Add(node);
             }
@@ -82,7 +89,10 @@ internal sealed partial class RunningInspector(BindingTraceBuffer traces, Wpf.Di
 
     private async Task<SourceTree> ReadSourceAsync(PresentationSource source, int maximum, int maximumBindings)
     {
-        try { return await OnDispatcherAsync(source.Dispatcher, token => ReadSource(source, maximum, maximumBindings, token)).ConfigureAwait(false); }
+        try
+        {
+            return await OnDispatcherAsync(source.Dispatcher, token => ReadSource(source, maximum, maximumBindings, token)).ConfigureAwait(false);
+        }
         catch (Exception exception)
         {
             return new([], new(StringComparer.Ordinal), true,
@@ -111,7 +121,11 @@ internal sealed partial class RunningInspector(BindingTraceBuffer traces, Wpf.Di
             // but every later read of the node goes through its dispatcher, so listing it would fail the whole window's tree.
             if (target.Dispatcher is null) continue;
             // Cross-dispatcher objects can only appear as external references.
-            if (!target.CheckAccess()) { omitted = true; continue; }
+            if (!target.CheckAccess())
+            {
+                omitted = true;
+                continue;
+            }
             string id = GetId(target);
             nodes.Add(Node(target, parent, root));
             entries[id] = new(new(target), new(source), new(root));
@@ -123,13 +137,21 @@ internal sealed partial class RunningInspector(BindingTraceBuffer traces, Wpf.Di
                 int actualCount = VisualTreeHelper.GetChildrenCount(target);
                 int count = Math.Min(actualCount, maximum);
                 omitted |= actualCount > count;
-                for (int i = 0; i < count; i++) { var child = VisualTreeHelper.GetChild(target, i); if (listed.Add(child)) children.Add(child); }
+                for (int i = 0; i < count; i++)
+                {
+                    var child = VisualTreeHelper.GetChild(target, i);
+                    if (listed.Add(child)) children.Add(child);
+                }
             }
             foreach (object child in LogicalTreeHelper.GetChildren(target))
             {
                 token.ThrowIfCancellationRequested();
                 if (child is DependencyObject dependency && listed.Add(dependency)) children.Add(dependency);
-                if (children.Count >= maximum || budget.IsSpent) { omitted = true; break; }
+                if (children.Count >= maximum || budget.IsSpent)
+                {
+                    omitted = true;
+                    break;
+                }
             }
             for (int i = children.Count - 1; i >= 0; i--) stack.Push((children[i], target));
         }
@@ -155,7 +177,10 @@ internal sealed partial class RunningInspector(BindingTraceBuffer traces, Wpf.Di
                 return ReadElement(request, target, token);
             }).ConfigureAwait(false);
         }
-        catch (Exception exception) { return Unavailable(request, Limit(exception.GetBaseException().Message, 1500)); }
+        catch (Exception exception)
+        {
+            return Unavailable(request, Limit(exception.GetBaseException().Message, 1500));
+        }
     }
 
     private InspectionElement ReadElement(InspectionNodeRequest request, DependencyObject target, CancellationToken token)
@@ -200,7 +225,10 @@ internal sealed partial class RunningInspector(BindingTraceBuffer traces, Wpf.Di
                 if (described.PropertyId is { } propertyId)
                     appearanceObservations.Add(propertyId, new(property, described.Name, described.OwnerType, described.OwnerAssembly));
             }
-            catch (Exception exception) { errors.Add($"{property.Name}: {Limit(exception.GetBaseException().Message, 150)}"); }
+            catch (Exception exception)
+            {
+                errors.Add($"{property.Name}: {Limit(exception.GetBaseException().Message, 150)}");
+            }
         }
         _propertyObservations.GetOrCreateValue(target).Properties = observations;
         _sourceObservations.GetOrCreateValue(target).Properties = sourceObservations;
@@ -267,7 +295,10 @@ internal sealed partial class RunningInspector(BindingTraceBuffer traces, Wpf.Di
         if (dispatcher.HasShutdownStarted || dispatcher.HasShutdownFinished) throw new InvalidOperationException("The owning dispatcher has shut down.");
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
         var operation = dispatcher.InvokeAsync(() => action(timeout.Token), DispatcherPriority.Background, timeout.Token);
-        try { return await operation.Task.WaitAsync(timeout.Token).ConfigureAwait(false); }
+        try
+        {
+            return await operation.Task.WaitAsync(timeout.Token).ConfigureAwait(false);
+        }
         catch (OperationCanceledException)
         {
             operation.Abort();
@@ -277,6 +308,7 @@ internal sealed partial class RunningInspector(BindingTraceBuffer traces, Wpf.Di
 
     internal static string TypeName(Type type) => Limit(type.FullName ?? type.Name, 512);
     internal static string Limit(string text, int maximum) => text.Length <= maximum ? text : text[..maximum] + "…";
+
     internal static string Format(object? value)
     {
         if (value is null) return "(null)";

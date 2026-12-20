@@ -74,13 +74,17 @@ public sealed class XamlSymbolIntegrationTests
         Assert.DoesNotContain(references.Locations, location => location.Path == fixture.Second);
         var result = await fixture.Client.RenameAsync(new(fixture.Xaml, text.IndexOf("Na&#", StringComparison.Ordinal), 9, "DisplayName", text, fixture.Projects[0], overlays));
         var xaml = Assert.Single(result.Documents, document => document.Path == fixture.Xaml);
-        Assert.Equal(9, xaml.Version); Assert.Equal(Hash(text), xaml.ExpectedTextHash);
+        Assert.Equal(9, xaml.Version);
+        Assert.Equal(Hash(text), xaml.ExpectedTextHash);
         Assert.Contains("Binding DisplayName", Apply(text, xaml.Edits));
         var model = Assert.Single(result.Documents, document => document.Path == fixture.Model);
-        Assert.Equal(7, model.Version); Assert.Equal(Hash(code), model.ExpectedTextHash);
+        Assert.Equal(7, model.Version);
+        Assert.Equal(Hash(code), model.ExpectedTextHash);
         Assert.Contains("Unsaved => 42", Apply(code, model.Edits));
         var other = Assert.Single(result.Documents, document => document.Path == fixture.Second);
-        Assert.Equal(2, other.Version); Assert.Equal(Hash(View("Other")), other.ExpectedTextHash); Assert.Empty(other.Edits);
+        Assert.Equal(2, other.Version);
+        Assert.Equal(Hash(View("Other")), other.ExpectedTextHash);
+        Assert.Empty(other.Edits);
         Assert.Equal(disk, await File.ReadAllTextAsync(fixture.Xaml));
         await Assert.ThrowsAnyAsync<Exception>(() => fixture.Client.RenameAsync(new(fixture.Xaml, text.IndexOf("Na&#", StringComparison.Ordinal), 10, "DisplayName", text, fixture.Projects[0], overlays)));
     }
@@ -123,8 +127,14 @@ public sealed class XamlSymbolIntegrationTests
         await Assert.ThrowsAnyAsync<Exception>(() => fixture.Client.RenameAsync(request));
         await File.WriteAllTextAsync(fixture.Second, View("Name"));
         File.SetAttributes(fixture.Second, FileAttributes.ReadOnly);
-        try { await Assert.ThrowsAnyAsync<Exception>(() => fixture.Client.RenameAsync(request)); }
-        finally { File.SetAttributes(fixture.Second, FileAttributes.Normal); }
+        try
+        {
+            await Assert.ThrowsAnyAsync<Exception>(() => fixture.Client.RenameAsync(request));
+        }
+        finally
+        {
+            File.SetAttributes(fixture.Second, FileAttributes.Normal);
+        }
         Assert.Equal(markup, await File.ReadAllTextAsync(fixture.Xaml));
     }
 
@@ -143,7 +153,10 @@ public sealed class XamlSymbolIntegrationTests
             await referenceNotification.Task.WaitAsync(TimeSpan.FromSeconds(10));
             Assert.True(fixture.Client.IsConnected);
         }
-        finally { fixture.Client.SemanticStateChanged -= referenceHandler; }
+        finally
+        {
+            fixture.Client.SemanticStateChanged -= referenceHandler;
+        }
 
         var rejectionNotification = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         EventHandler rejectionHandler = (_, _) => rejectionNotification.TrySetResult();
@@ -158,7 +171,10 @@ public sealed class XamlSymbolIntegrationTests
             Assert.True(fixture.Client.IsConnected);
             Assert.Equal(changed, await File.ReadAllTextAsync(fixture.Model));
         }
-        finally { fixture.Client.SemanticStateChanged -= rejectionHandler; }
+        finally
+        {
+            fixture.Client.SemanticStateChanged -= rejectionHandler;
+        }
     }
 
     [Fact]
@@ -212,7 +228,9 @@ public sealed class XamlSymbolIntegrationTests
         const string markup = "<Window xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' xmlns:local='clr-namespace:Fixture' x:Class='Fixture.View'><Window.DataContext><local:ViewModel/></Window.DataContext><StackPanel><TextBlock Text='{Binding Name}'/><Button Click='OnActivated'/></StackPanel></Window>";
         const string code = "using System.Windows; namespace Fixture; public partial class View : Window { public View() { InitializeComponent(); } private void OnActivated(object sender, RoutedEventArgs e) { } }";
         await File.WriteAllTextAsync(project, $"<Project Sdk='Microsoft.NET.Sdk'><PropertyGroup><TargetFramework>{framework}</TargetFramework><UseWPF>true</UseWPF></PropertyGroup></Project>");
-        await File.WriteAllTextAsync(path, markup); await File.WriteAllTextAsync(codePath, code); await File.WriteAllTextAsync(modelPath, Model);
+        await File.WriteAllTextAsync(path, markup);
+        await File.WriteAllTextAsync(codePath, code);
+        await File.WriteAllTextAsync(modelPath, Model);
         try
         {
             Assert.Equal(0, (await new BuildService().RunAsync(new(project, BuildOperation.Restore, "Release"))).ExitCode);
@@ -226,25 +244,43 @@ public sealed class XamlSymbolIntegrationTests
                 XamlOverlays: [new(path, newMarkup, 2)]));
             string newCode = Apply(code, Assert.Single(handler.Documents, edit => edit.Path == codePath).Edits);
             newMarkup = Apply(newMarkup, Assert.Single(handler.Documents, edit => edit.Path == path).Edits);
-            Assert.Contains("Binding DisplayName", newMarkup); Assert.Contains("Click='OnReady'", newMarkup);
+            Assert.Contains("Binding DisplayName", newMarkup);
+            Assert.Contains("Click='OnReady'", newMarkup);
             Assert.DoesNotContain(property.Documents.Concat(handler.Documents), edit => edit.Path.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
-            await File.WriteAllTextAsync(path, newMarkup); await File.WriteAllTextAsync(modelPath, newModel); await File.WriteAllTextAsync(codePath, newCode);
+            await File.WriteAllTextAsync(path, newMarkup);
+            await File.WriteAllTextAsync(modelPath, newModel);
+            await File.WriteAllTextAsync(codePath, newCode);
             var build = await new BuildService().RunAsync(new(project, BuildOperation.Build, "Release"));
             Assert.True(build.ExitCode == 0, string.Join("\n", build.Diagnostics.Select(diagnostic => diagnostic.Message)));
         }
-        finally { Directory.Delete(directory, recursive: true); }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
     }
 
     private static string View(string name, bool referenced = false) => "<local:View xmlns:local='clr-namespace:Fixture' xmlns:vm='clr-namespace:Fixture" + (referenced ? ";assembly=Models" : "")
         + "' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' xmlns:d='http://schemas.microsoft.com/expression/blend/2008' x:Class='Fixture.View' d:DataContext='{d:DesignInstance vm:ViewModel}' Activated='OnActivated'><Label Text='{Binding " + name + "}'/></local:View>";
+
     private static string Apply(string text, IEnumerable<TextEdit> edits)
-    { foreach (var edit in edits.OrderByDescending(edit => edit.Start)) text = text.Remove(edit.Start, edit.Length).Insert(edit.Start, edit.NewText); return text; }
+    {
+        foreach (var edit in edits.OrderByDescending(edit => edit.Start)) text = text.Remove(edit.Start, edit.Length).Insert(edit.Start, edit.NewText);
+        return text;
+    }
+
     private static string Hash(string text) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
 
     private sealed class Fixture : IAsyncDisposable
     {
         private Fixture(string directory, string[] projects, string model, string code, WorkspaceClient client)
-        { DirectoryPath = directory; Projects = projects; Model = model; Code = code; Client = client; }
+        {
+            DirectoryPath = directory;
+            Projects = projects;
+            Model = model;
+            Code = code;
+            Client = client;
+        }
+
         private string DirectoryPath { get; }
         public string[] Projects { get; }
         public string Model { get; }
@@ -253,6 +289,7 @@ public sealed class XamlSymbolIntegrationTests
         public string Second => Path.Combine(DirectoryPath, "Views", "Second.xaml");
         public string Idle => Path.Combine(DirectoryPath, "Views", "Idle.xaml");
         public WorkspaceClient Client { get; }
+
         public static async Task<Fixture> CreateAsync(bool linked = false, bool referenced = false, string? model = null)
         {
             string directory = Path.Combine(Path.GetTempPath(), "WpfStudio-XamlSymbols-" + Guid.NewGuid().ToString("N"));
@@ -272,15 +309,19 @@ public sealed class XamlSymbolIntegrationTests
             }
             foreach (string name in linked ? new[] { "First", "Second" } : ["First"])
             {
-                string folder = Path.Combine(directory, name); Directory.CreateDirectory(folder);
-                string project = Path.Combine(folder, name + ".csproj"); projects.Add(project);
+                string folder = Path.Combine(directory, name);
+                Directory.CreateDirectory(folder);
+                string project = Path.Combine(folder, name + ".csproj");
+                projects.Add(project);
                 await File.WriteAllTextAsync(project, "<Project Sdk='Microsoft.NET.Sdk'><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup><ItemGroup><None Include='../Views/*.xaml' Link='Views/%(Filename)%(Extension)'/>"
                     + (referenced ? "<ProjectReference Include='../Models/Models.csproj'/>" : "") + "</ItemGroup></Project>");
-                string code = Path.Combine(folder, "View.cs"); await File.WriteAllTextAsync(code, XamlSymbolIntegrationTests.Code);
+                string code = Path.Combine(folder, "View.cs");
+                await File.WriteAllTextAsync(code, XamlSymbolIntegrationTests.Code);
                 if (codePath.Length == 0) codePath = code;
                 if (!referenced)
                 {
-                    string source = Path.Combine(folder, "ViewModel.cs"); await File.WriteAllTextAsync(source, model ?? XamlSymbolIntegrationTests.Model);
+                    string source = Path.Combine(folder, "ViewModel.cs");
+                    await File.WriteAllTextAsync(source, model ?? XamlSymbolIntegrationTests.Model);
                     if (modelPath.Length == 0) modelPath = source;
                 }
                 Assert.Equal(0, (await new BuildService().RunAsync(new(project, BuildOperation.Restore, "Release"))).ExitCode);
@@ -298,8 +339,17 @@ public sealed class XamlSymbolIntegrationTests
                 Assert.DoesNotContain(loaded.Issues, issue => issue.Severity == "Error");
                 return new(directory, projects.ToArray(), modelPath, codePath, client);
             }
-            catch { await client.DisposeAsync(); throw; }
+            catch
+            {
+                await client.DisposeAsync();
+                throw;
+            }
         }
-        public async ValueTask DisposeAsync() { await Client.DisposeAsync(); Directory.Delete(DirectoryPath, recursive: true); }
+
+        public async ValueTask DisposeAsync()
+        {
+            await Client.DisposeAsync();
+            Directory.Delete(DirectoryPath, recursive: true);
+        }
     }
 }

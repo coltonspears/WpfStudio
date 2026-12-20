@@ -24,15 +24,28 @@ internal sealed partial class PreviewDocument
         int depth = 0;
         for (var current = element; current is not null; current = current.Parent)
         {
-            if (++depth > 64) { unavailable = "The authored ancestry exceeds the layout editing limit."; break; }
+            if (++depth > 64)
+            {
+                unavailable = "The authored ancestry exceeds the layout editing limit.";
+                break;
+            }
             if (current.Name.NamespaceName == "http://schemas.microsoft.com/expression/blend/2008")
-            { unavailable = "Design-only objects cannot establish runtime layout source edits."; break; }
+            {
+                unavailable = "Design-only objects cannot establish runtime layout source edits.";
+                break;
+            }
             if (current.Attribute(Xaml + "Key") is not null || current.Name.LocalName.EndsWith(".Resources", StringComparison.Ordinal))
-            { unavailable = "Resource declarations do not establish a direct authored layout child."; break; }
+            {
+                unavailable = "Resource declarations do not establish a direct authored layout child.";
+                break;
+            }
             var currentType = ReferenceEquals(current, element) ? type : ResolveType(current.Name, assembly);
             if (currentType is not null && (typeof(FrameworkTemplate).IsAssignableFrom(currentType)
                 || typeof(ResourceDictionary).IsAssignableFrom(currentType) || typeof(Style).IsAssignableFrom(currentType)))
-            { unavailable = "Template and resource declarations can create shared or deferred instances. Edit their XAML directly."; break; }
+            {
+                unavailable = "Template and resource declarations can create shared or deferred instances. Edit their XAML directly.";
+                break;
+            }
         }
         _layoutSources[id] = new(id, GetSource(request, element), parent is null ? null : GetSource(request, parent), type, unavailable);
     }

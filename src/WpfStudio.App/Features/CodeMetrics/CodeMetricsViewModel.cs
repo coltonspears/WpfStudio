@@ -52,15 +52,26 @@ public sealed partial class CodeMetricsViewModel(ICodeMetricHost host) : Observa
 
     // ------------------------------------------------------------------ Opening and closing
 
-    [ObservableProperty] public partial bool IsOpen { get; set; }
+    [ObservableProperty]
+    public partial bool IsOpen { get; set; }
+
     partial void OnIsOpenChanged(bool value) => host.OverlayChanged(value);
 
     /// <summary>The second tab; false for the metrics table.</summary>
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(CopyAsTextCommand), nameof(SaveCsvCommand))] public partial bool IsHotspotsTab { get; set; }
-    partial void OnIsHotspotsTabChanged(bool value) { if (value) RankHotspots(); }
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CopyAsTextCommand), nameof(SaveCsvCommand))]
+    public partial bool IsHotspotsTab { get; set; }
+
+    partial void OnIsHotspotsTabChanged(bool value)
+    {
+        if (value) RankHotspots();
+    }
 
     public BulkObservableCollection<CodeMetricScope> Scopes { get; } = [new("Whole solution", null)];
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(CalculateCommand))] public partial CodeMetricScope? Scope { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CalculateCommand))]
+    public partial CodeMetricScope? Scope { get; set; }
 
     /// <summary>The path of the workspace the results and thresholds belong to.</summary>
     public string? WorkspacePath { get; private set; }
@@ -68,7 +79,11 @@ public sealed partial class CodeMetricsViewModel(ICodeMetricHost host) : Observa
     [RelayCommand]
     private async Task OpenAsync()
     {
-        if (host.Workspace is not { } workspace) { host.ReportStatus("Open a solution or project to calculate its code metrics."); return; }
+        if (host.Workspace is not { } workspace)
+        {
+            host.ReportStatus("Open a solution or project to calculate its code metrics.");
+            return;
+        }
         if (!string.Equals(WorkspacePath, workspace.Path, StringComparison.OrdinalIgnoreCase)) Clear();
         WorkspacePath = workspace.Path;
         var selected = Scope;
@@ -87,7 +102,10 @@ public sealed partial class CodeMetricsViewModel(ICodeMetricHost host) : Observa
             ComplexityThreshold = saved.Complexity;
             MaintainabilityThreshold = saved.Maintainability;
         }
-        finally { _loadingThresholds = false; }
+        finally
+        {
+            _loadingThresholds = false;
+        }
         ApplyThresholds();
     }
 
@@ -116,7 +134,9 @@ public sealed partial class CodeMetricsViewModel(ICodeMetricHost host) : Observa
         _roots = [];
         Rows.ReplaceAll([]);
         Hotspots.ReplaceAll([]);
-        _rankedFor = null; _read = null; _readFor = null;
+        _rankedFor = null;
+        _read = null;
+        _readFor = null;
         HasResults = false;
         Status = "";
         HotspotsMessage = null;
@@ -128,10 +148,19 @@ public sealed partial class CodeMetricsViewModel(ICodeMetricHost host) : Observa
 
     // ------------------------------------------------------------------ Calculating
 
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(CopyAsTextCommand), nameof(SaveCsvCommand))] public partial bool IsCalculating { get; set; }
-    [ObservableProperty] public partial double Progress { get; set; }
-    [ObservableProperty] public partial string Status { get; set; } = "";
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(CopyAsTextCommand), nameof(SaveCsvCommand))] public partial bool HasResults { get; set; }
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CopyAsTextCommand), nameof(SaveCsvCommand))]
+    public partial bool IsCalculating { get; set; }
+
+    [ObservableProperty]
+    public partial double Progress { get; set; }
+
+    [ObservableProperty]
+    public partial string Status { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CopyAsTextCommand), nameof(SaveCsvCommand))]
+    public partial bool HasResults { get; set; }
 
     private bool CanCalculate() => Scope is not null;
 
@@ -141,7 +170,11 @@ public sealed partial class CodeMetricsViewModel(ICodeMetricHost host) : Observa
         if (host.Workspace is not { } workspace || Scope is not { } scope) return;
         var targets = scope.ProjectPath is { } only ? CSharpProjects(workspace).Where(project => string.Equals(project.ProjectPath, only, StringComparison.OrdinalIgnoreCase)).ToList()
             : CSharpProjects(workspace);
-        if (targets.Count == 0) { Status = "The workspace has no C# project to measure."; return; }
+        if (targets.Count == 0)
+        {
+            Status = "The workspace has no C# project to measure.";
+            return;
+        }
         long generation = ++_generation;
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, host.Lifetime);
         IsCalculating = true;
@@ -158,7 +191,12 @@ public sealed partial class CodeMetricsViewModel(ICodeMetricHost host) : Observa
                 Status = $"Measuring {project.Name} ({done + 1} of {targets.Count})…";
                 var result = await host.GetCodeMetricsAsync(new(generation, project.ProjectPath, scope.FilePath), linked.Token);
                 if (generation != _generation || result.Generation != generation) return;
-                if (result.Accepted) { roots.Add(CodeMetricTree.Build(result)); files += result.FilesMeasured; skipped += result.GeneratedFilesSkipped; }
+                if (result.Accepted)
+                {
+                    roots.Add(CodeMetricTree.Build(result));
+                    files += result.FilesMeasured;
+                    skipped += result.GeneratedFilesSkipped;
+                }
                 else problems.Add($"{project.Name}: {result.Status}");
                 Progress = (double)++done / targets.Count;
             }
@@ -196,18 +234,39 @@ public sealed partial class CodeMetricsViewModel(ICodeMetricHost host) : Observa
 
     /// <summary>The rows shown, in order: the virtualised table's items.</summary>
     public BulkObservableCollection<CodeMetricRow> Rows { get; } = [];
-    [ObservableProperty] public partial CodeMetricRow? SelectedRow { get; set; }
-    [ObservableProperty] public partial string Search { get; set; } = "";
+
+    [ObservableProperty]
+    public partial CodeMetricRow? SelectedRow { get; set; }
+
+    [ObservableProperty]
+    public partial string Search { get; set; } = "";
+
     partial void OnSearchChanged(string value) => Refresh();
-    [ObservableProperty] public partial bool AttentionOnly { get; set; }
+
+    [ObservableProperty]
+    public partial bool AttentionOnly { get; set; }
+
     partial void OnAttentionOnlyChanged(bool value) => Refresh();
-    [ObservableProperty] public partial int ComplexityThreshold { get; set; } = CodeMetricThresholds.DefaultComplexity;
+
+    [ObservableProperty]
+    public partial int ComplexityThreshold { get; set; } = CodeMetricThresholds.DefaultComplexity;
+
     partial void OnComplexityThresholdChanged(int value) => ThresholdChanged();
-    [ObservableProperty] public partial int MaintainabilityThreshold { get; set; } = CodeMetricThresholds.DefaultMaintainability;
+
+    [ObservableProperty]
+    public partial int MaintainabilityThreshold { get; set; } = CodeMetricThresholds.DefaultMaintainability;
+
     partial void OnMaintainabilityThresholdChanged(int value) => ThresholdChanged();
-    [ObservableProperty] public partial int AttentionCount { get; set; }
-    [ObservableProperty] public partial CodeMetricColumn? SortColumn { get; set; }
-    [ObservableProperty] public partial bool SortDescending { get; set; }
+
+    [ObservableProperty]
+    public partial int AttentionCount { get; set; }
+
+    [ObservableProperty]
+    public partial CodeMetricColumn? SortColumn { get; set; }
+
+    [ObservableProperty]
+    public partial bool SortDescending { get; set; }
+
     /// <summary>Said in the table's place when rows exist but the filters hide them all.</summary>
     public bool NothingMatches => HasResults && Rows.Count == 0;
 
@@ -244,14 +303,21 @@ public sealed partial class CodeMetricsViewModel(ICodeMetricHost host) : Observa
 
     [RelayCommand]
     private void ExpandAll() => SetExpanded(true);
+
     [RelayCommand]
     private void CollapseAll() => SetExpanded(false);
 
     private void SetExpanded(bool expanded)
     {
         _refreshing = true;
-        try { foreach (var row in _roots.SelectMany(Descendants).Where(row => row.HasChildren)) row.IsExpanded = expanded || row.Node.Level == CodeMetricLevel.Project; }
-        finally { _refreshing = false; }
+        try
+        {
+            foreach (var row in _roots.SelectMany(Descendants).Where(row => row.HasChildren)) row.IsExpanded = expanded || row.Node.Level == CodeMetricLevel.Project;
+        }
+        finally
+        {
+            _refreshing = false;
+        }
         Refresh();
     }
 
@@ -271,8 +337,14 @@ public sealed partial class CodeMetricsViewModel(ICodeMetricHost host) : Observa
         var thresholds = Thresholds;
         var shown = new HashSet<CodeMetricRow>();
         _refreshing = true;
-        try { foreach (var root in _roots) Mark(root, false); }
-        finally { _refreshing = false; }
+        try
+        {
+            foreach (var root in _roots) Mark(root, false);
+        }
+        finally
+        {
+            _refreshing = false;
+        }
         _shown = shown;
         var rows = new List<CodeMetricRow>();
         foreach (var root in Sorted(_roots)) Emit(root, rows);
@@ -309,7 +381,11 @@ public sealed partial class CodeMetricsViewModel(ICodeMetricHost host) : Observa
         int end = index + 1;
         while (end < Rows.Count && Rows[end].Node.Level > row.Node.Level) end++;
         for (int at = end - 1; at > index; at--) Rows.RemoveAt(at);
-        if (!row.ShowsChildren) { if (SelectedRow is { } selected && !Rows.Contains(selected)) SelectedRow = row; return; }
+        if (!row.ShowsChildren)
+        {
+            if (SelectedRow is { } selected && !Rows.Contains(selected)) SelectedRow = row;
+            return;
+        }
         var under = new List<CodeMetricRow>();
         foreach (var child in Sorted(row.Children)) Emit(child, under);
         for (int offset = 0; offset < under.Count; offset++) Rows.Insert(index + 1 + offset, under[offset]);
@@ -406,19 +482,41 @@ public sealed partial class CodeMetricsViewModel(ICodeMetricHost host) : Observa
 
     private static readonly CodeMetricPeriodChoice[] PeriodChoices = [new(CodeMetricPeriod.ThreeMonths, "Last 3 months"), new(CodeMetricPeriod.SixMonths, "Last 6 months"),
         new(CodeMetricPeriod.TwelveMonths, "Last 12 months"), new(CodeMetricPeriod.AllTime, "All time")];
+
     public IReadOnlyList<CodeMetricPeriodChoice> Periods => PeriodChoices;
+
     /// <summary>Twelve months unless the user picks another period.</summary>
-    [ObservableProperty] public partial CodeMetricPeriodChoice? Period { get; set; } = PeriodChoices[2];
-    partial void OnPeriodChanged(CodeMetricPeriodChoice? value) { if (IsHotspotsTab) RankHotspots(); }
+    [ObservableProperty]
+    public partial CodeMetricPeriodChoice? Period { get; set; } = PeriodChoices[2];
+
+    partial void OnPeriodChanged(CodeMetricPeriodChoice? value)
+    {
+        if (IsHotspotsTab) RankHotspots();
+    }
+
     /// <summary>Rank types rather than members.</summary>
-    [ObservableProperty] public partial bool RankTypes { get; set; }
-    partial void OnRankTypesChanged(bool value) { if (IsHotspotsTab) RankHotspots(); }
+    [ObservableProperty]
+    public partial bool RankTypes { get; set; }
+
+    partial void OnRankTypesChanged(bool value)
+    {
+        if (IsHotspotsTab) RankHotspots();
+    }
+
     public BulkObservableCollection<CodeMetricHotspotRow> Hotspots { get; } = [];
-    [ObservableProperty] public partial CodeMetricHotspotRow? SelectedHotspot { get; set; }
-    [ObservableProperty] public partial bool IsReadingHistory { get; set; }
+
+    [ObservableProperty]
+    public partial CodeMetricHotspotRow? SelectedHotspot { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsReadingHistory { get; set; }
+
     /// <summary>Said in the list's place: calculate first, not a Git repository, nothing changed, or what went wrong.</summary>
-    [ObservableProperty] public partial string? HotspotsMessage { get; set; }
-    [ObservableProperty] public partial string HotspotsSummary { get; set; } = "";
+    [ObservableProperty]
+    public partial string? HotspotsMessage { get; set; }
+
+    [ObservableProperty]
+    public partial string HotspotsSummary { get; set; } = "";
 
     private void RankHotspots() => RankHotspotsAsync().Forget(exception => HotspotsMessage = "The change history could not be read: " + exception.Message);
 
@@ -430,7 +528,8 @@ public sealed partial class CodeMetricsViewModel(ICodeMetricHost host) : Observa
         {
             Hotspots.ReplaceAll([]);
             HotspotsMessage = "Calculate the code metrics first: hotspots are the complex code whose files change most.";
-            CopyAsTextCommand.NotifyCanExecuteChanged(); SaveCsvCommand.NotifyCanExecuteChanged();
+            CopyAsTextCommand.NotifyCanExecuteChanged();
+            SaveCsvCommand.NotifyCanExecuteChanged();
             return;
         }
         // A read for another period still under way is stopped first, so its answer can never fill the table under this period.
@@ -449,7 +548,8 @@ public sealed partial class CodeMetricsViewModel(ICodeMetricHost host) : Observa
                 _rankedFor = null;
                 var read = await host.ReadChangeHistoryAsync(workspace, CodeMetricGitLog.Since(period, host.Now), cancel.Token);
                 if (cancel.IsCancellationRequested) return;
-                _read = read; _readFor = (period, workspace);
+                _read = read;
+                _readFor = (period, workspace);
             }
             if (generation != _generation) return;
             _rankedFor = (period, generation, level);
@@ -468,8 +568,13 @@ public sealed partial class CodeMetricsViewModel(ICodeMetricHost host) : Observa
         catch (OperationCanceledException) when (cancel.IsCancellationRequested) { }
         finally
         {
-            if (ReferenceEquals(_history, cancel)) { _history = null; IsReadingHistory = false; }
-            CopyAsTextCommand.NotifyCanExecuteChanged(); SaveCsvCommand.NotifyCanExecuteChanged();
+            if (ReferenceEquals(_history, cancel))
+            {
+                _history = null;
+                IsReadingHistory = false;
+            }
+            CopyAsTextCommand.NotifyCanExecuteChanged();
+            SaveCsvCommand.NotifyCanExecuteChanged();
         }
     }
 }

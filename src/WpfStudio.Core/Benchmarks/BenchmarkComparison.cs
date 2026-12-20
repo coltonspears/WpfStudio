@@ -98,7 +98,11 @@ public static class BenchmarkComparer
         {
             if (!seen.Add((result.Key, result.Job))) continue;
             var name = NameOf(result, jobsNow);
-            if (against is null) { changes.Add(new(name, null, result, BenchmarkChangeKind.New, null, BenchmarkAllocationChange.None, null)); continue; }
+            if (against is null)
+            {
+                changes.Add(new(name, null, result, BenchmarkChangeKind.New, null, BenchmarkAllocationChange.None, null));
+                continue;
+            }
             var index = MatchOf(result, before, matched, single: jobsNow[result.Key] == 1 && jobsBefore.GetValueOrDefault(result.Key) == 1);
             if (index >= 0) matched[index] = true;
             changes.Add(CompareOne(index >= 0 ? before[index] : null, result, threshold) with { Key = name });

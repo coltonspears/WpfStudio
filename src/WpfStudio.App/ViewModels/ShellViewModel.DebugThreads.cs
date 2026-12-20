@@ -9,7 +9,8 @@ public sealed partial class ShellViewModel : IDebugThreadsHost
 {
     public DebugThreadsViewModel DebugThreads => field ??= new(this, new DebugThreadsDebuggerSource(Debugger, _dispatcher), _clipboard);
 
-    [RelayCommand] private Task ShowDebugThreadsAsync() => GuardAsync(DebugThreads.OpenAsync);
+    [RelayCommand]
+    private Task ShowDebugThreadsAsync() => GuardAsync(DebugThreads.OpenAsync);
 
     string? IDebugThreadsHost.SolutionDirectory => Workspace?.Path is { Length: > 0 } path ? (Directory.Exists(path) ? path : Path.GetDirectoryName(path)) : null;
     void IDebugThreadsHost.ShowStatus(string status) => Status = status;

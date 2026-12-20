@@ -7,7 +7,9 @@ namespace WpfStudio.Api.Models;
 public sealed class GrpcRequestSettings
 {
     /// <summary>Fields this build does not know, such as a newer build's, kept so that saving does not drop them.</summary>
-    [System.Text.Json.Serialization.JsonExtensionData] public Dictionary<string, System.Text.Json.JsonElement>? Extra { get; set; }
+    [System.Text.Json.Serialization.JsonExtensionData]
+    public Dictionary<string, System.Text.Json.JsonElement>? Extra { get; set; }
+
     /// <summary>The .proto files that describe the service. Saved relative to the collection's folder when they are inside it.</summary>
     public List<string> ProtoFiles { get; set; } = [];
     /// <summary>Folders their imports are looked up in, besides each file's own folder.</summary>

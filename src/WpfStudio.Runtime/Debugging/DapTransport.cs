@@ -41,15 +41,24 @@ public sealed class DapTransport(Stream input, Stream output) : IAsyncDisposable
         {
             var payload = JsonSerializer.SerializeToUtf8Bytes(new { seq = id, type = "request", command, arguments = arguments ?? new { } });
             await writer.WaitAsync(timeout.Token).ConfigureAwait(false);
-            try { await WriteFrameAsync(output, payload, timeout.Token).ConfigureAwait(false); }
+            try
+            {
+                await WriteFrameAsync(output, payload, timeout.Token).ConfigureAwait(false);
+            }
             finally
             {
-                try { writer.Release(); }
+                try
+                {
+                    writer.Release();
+                }
                 catch (ObjectDisposedException) { }
             }
             return await completion.Task.ConfigureAwait(false);
         }
-        finally { pending.TryRemove(id, out _); }
+        finally
+        {
+            pending.TryRemove(id, out _);
+        }
     }
 
     public static async Task WriteFrameAsync(Stream stream, ReadOnlyMemory<byte> payload, CancellationToken cancellationToken = default)
@@ -96,13 +105,22 @@ public sealed class DapTransport(Stream input, Stream output) : IAsyncDisposable
     {
         Exception failure = new EndOfStreamException("The debugger connection closed.");
         // Nothing observes this task until disposal, so whatever ended the loop becomes the reason and nothing escapes it.
-        try { while (await ReadFrameAsync(input, lifetime.Token).ConfigureAwait(false) is { } message) Dispatch(message); }
-        catch (Exception ex) { failure = ex; }
+        try
+        {
+            while (await ReadFrameAsync(input, lifetime.Token).ConfigureAwait(false) is { } message) Dispatch(message);
+        }
+        catch (Exception ex)
+        {
+            failure = ex;
+        }
         Interlocked.CompareExchange(ref closedFailure, failure, null);
         foreach (var item in pending.Values) item.TrySetException(failure);
         pending.Clear();
         if (lifetime.IsCancellationRequested) return;
-        try { ConnectionClosed?.Invoke(failure); }
+        try
+        {
+            ConnectionClosed?.Invoke(failure);
+        }
         catch (Exception) { /* A failing subscriber cannot change that the connection closed. */ }
     }
 
@@ -124,7 +142,10 @@ public sealed class DapTransport(Stream input, Stream output) : IAsyncDisposable
                     var eventBody = message.TryGetProperty("body", out var rawBody) ? rawBody.Clone() : default;
                     foreach (Action<string, JsonElement> handler in handlers.GetInvocationList())
                     {
-                        try { handler(name, eventBody); }
+                        try
+                        {
+                            handler(name, eventBody);
+                        }
                         catch (Exception ex) when (ex is not OutOfMemoryException) { /* A failing event subscriber cannot terminate the DAP read loop. */ }
                     }
                 }
@@ -142,8 +163,14 @@ public sealed class DapTransport(Stream input, Stream output) : IAsyncDisposable
         Interlocked.CompareExchange(ref closedFailure, new ObjectDisposedException(nameof(DapTransport)), null);
         await lifetime.CancelAsync().ConfigureAwait(false);
         var closing = Task.WhenAll(CloseAsync(input), CloseAsync(output), reader ?? Task.CompletedTask);
-        try { await closing.WaitAsync(CloseGrace).ConfigureAwait(false); }
-        catch (Exception) { closing.Forget(); }
+        try
+        {
+            await closing.WaitAsync(CloseGrace).ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            closing.Forget();
+        }
         try
         {
             if (await writer.WaitAsync(CloseGrace).ConfigureAwait(false))

@@ -23,14 +23,25 @@ public sealed partial class NativePreviewIntegrationTests
             SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
             Dispatcher.CurrentDispatcher.BeginInvoke(async () =>
             {
-                try { await VerifyAsync(); completion.TrySetResult(); }
-                catch (Exception exception) { completion.TrySetException(exception); }
-                finally { Dispatcher.CurrentDispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
+                try
+                {
+                    await VerifyAsync();
+                    completion.TrySetResult();
+                }
+                catch (Exception exception)
+                {
+                    completion.TrySetException(exception);
+                }
+                finally
+                {
+                    Dispatcher.CurrentDispatcher.BeginInvokeShutdown(DispatcherPriority.Background);
+                }
             });
             Dispatcher.Run();
             if (previous != 0) SetThreadDpiAwarenessContext(previous);
         }) { IsBackground = true, Name = "Native preview process integration" };
-        thread.SetApartmentState(ApartmentState.STA); thread.Start();
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
         await completion.Task.WaitAsync(TimeSpan.FromMinutes(1));
     }
 
@@ -162,9 +173,19 @@ public sealed partial class NativePreviewIntegrationTests
     }
 
     private delegate bool EnumWindow(nint hwnd, nint parameter);
-    [DllImport("user32")] private static extern nint SetThreadDpiAwarenessContext(nint context);
-    [DllImport("user32")] private static extern bool IsWindowVisible(nint hwnd);
-    [DllImport("user32")] private static extern nint GetParent(nint hwnd);
-    [DllImport("user32")] private static extern uint GetWindowThreadProcessId(nint hwnd, out uint processId);
-    [DllImport("user32")] private static extern bool EnumChildWindows(nint hwnd, EnumWindow callback, nint parameter);
+
+    [DllImport("user32")]
+    private static extern nint SetThreadDpiAwarenessContext(nint context);
+
+    [DllImport("user32")]
+    private static extern bool IsWindowVisible(nint hwnd);
+
+    [DllImport("user32")]
+    private static extern nint GetParent(nint hwnd);
+
+    [DllImport("user32")]
+    private static extern uint GetWindowThreadProcessId(nint hwnd, out uint processId);
+
+    [DllImport("user32")]
+    private static extern bool EnumChildWindows(nint hwnd, EnumWindow callback, nint parameter);
 }

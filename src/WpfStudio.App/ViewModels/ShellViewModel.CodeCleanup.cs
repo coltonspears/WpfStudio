@@ -19,7 +19,9 @@ public sealed partial class ShellViewModel
     private CancellationTokenSource? _cleanup;
 
     /// <summary>A project or solution cleanup is computing its edits.</summary>
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(CancelCleanupCommand))] public partial bool IsCleaningUp { get; private set; }
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CancelCleanupCommand))]
+    public partial bool IsCleaningUp { get; private set; }
 
     private CodeCleanupOptions CleanupProfile()
     {
@@ -27,9 +29,14 @@ public sealed partial class ShellViewModel
         return new(settings.CleanupFormat, settings.CleanupSortUsings, settings.CleanupRemoveUnusedUsings, settings.CleanupApplyCodeStyle);
     }
 
-    [RelayCommand] private Task CleanupActiveDocumentAsync() => GuardAsync(async () =>
+    [RelayCommand]
+    private Task CleanupActiveDocumentAsync() => GuardAsync(async () =>
     {
-        if (ActiveDocument is not { } editor) { Status = "Open a document to clean it up."; return; }
+        if (ActiveDocument is not { } editor)
+        {
+            Status = "Open a document to clean it up.";
+            return;
+        }
         await CleanupDocumentAsync(editor);
     });
 
@@ -37,7 +44,11 @@ public sealed partial class ShellViewModel
     private async Task CleanupDocumentAsync(EditorViewModel editor)
     {
         if (!Documents.Contains(editor)) return;
-        if (editor.IsReadOnly) { Status = "This document is read-only."; return; }
+        if (editor.IsReadOnly)
+        {
+            Status = "This document is read-only.";
+            return;
+        }
         var state = editor.State;
         var config = _editorConfig.Resolve(state.Path);
         editor.EditorConfig = config;
@@ -47,7 +58,11 @@ public sealed partial class ShellViewModel
         var (formatting, note) = await ComputeFormattingAsync(editor, config, profile, formatXaml: profile.Format, changedLinesOnly: false, timeout: null);
         if (!Documents.Contains(editor)) return;
         // A generated file keeps its whitespace too; the formatting step already said why it was skipped.
-        if (FormattingEligibility.IsGenerated(state.Path, state.Content, config)) { Status = note.Length == 0 ? $"{state.Name} is generated code, so it was left as it is." : note; return; }
+        if (FormattingEligibility.IsGenerated(state.Path, state.Content, config))
+        {
+            Status = note.Length == 0 ? $"{state.Name} is generated code, so it was left as it is." : note;
+            return;
+        }
         // The whitespace steps of the profile; an .editorconfig that says otherwise wins. Unlike a save, cleanup converts
         // line breaks to the .editorconfig's end_of_line, except inside literals, comments and preserved content.
         var rules = new SaveWhitespaceRules(config.TrimTrailingWhitespace ?? settings.CleanupTrimTrailingWhitespace && state.Extension != ".md",
@@ -62,30 +77,48 @@ public sealed partial class ShellViewModel
             if (rules.IsLimitedBy(protection)) note = JoinNotes(note, $"Whitespace and line endings in {state.Name} were left as they are: {protection.Unknown}.");
         }
         if (!Documents.Contains(editor)) return;
-        if (state.Content != source) { Status = $"{state.Name} changed while it was being cleaned up, so it was left as it is."; return; }
+        if (state.Content != source)
+        {
+            Status = $"{state.Name} changed while it was being cleaned up, so it was left as it is.";
+            return;
+        }
         var before = state.Content;
         editor.ApplySteps([formatting, whitespace]);
         var changed = state.Content != before;
         Status = (changed ? $"Cleaned up {state.Name}. Ctrl+Z undoes it." : $"{state.Name} is already clean.") + (note.Length == 0 ? "" : " " + note);
     }
 
-    [RelayCommand] private Task CleanupProjectAsync() => GuardAsync(async () =>
+    [RelayCommand]
+    private Task CleanupProjectAsync() => GuardAsync(async () =>
     {
         var project = ActiveDocument is { } editor
             ? Workspace?.Projects.FirstOrDefault(project => project.Files.Any(file => file.Path.Equals(editor.State.Path, StringComparison.OrdinalIgnoreCase)))
             : null;
         project ??= StartupProject;
-        if (project is null) { Status = "Open a file of the project to clean up, or choose a startup project."; return; }
+        if (project is null)
+        {
+            Status = "Open a file of the project to clean up, or choose a startup project.";
+            return;
+        }
         await CleanupScopeAsync(project.ProjectPath, $"Code cleanup: {project.Name}");
     });
 
-    [RelayCommand] private Task CleanupSolutionAsync() => GuardAsync(async () =>
+    [RelayCommand]
+    private Task CleanupSolutionAsync() => GuardAsync(async () =>
     {
-        if (Workspace is null) { Status = "Open a solution to clean it up."; return; }
+        if (Workspace is null)
+        {
+            Status = "Open a solution to clean it up.";
+            return;
+        }
         await CleanupScopeAsync(null, $"Code cleanup: {Path.GetFileName(Workspace.Path)}");
     });
 
-    [RelayCommand(CanExecute = nameof(IsCleaningUp))] private void CancelCleanup() { _cleanup?.Cancel(); }
+    [RelayCommand(CanExecute = nameof(IsCleaningUp))]
+    private void CancelCleanup()
+    {
+        _cleanup?.Cancel();
+    }
 
     /// <summary>
     /// Cleans every C# file of a project (or the solution when <paramref name="projectPath"/> is null) and shows the files
@@ -97,10 +130,22 @@ public sealed partial class ShellViewModel
     /// </summary>
     private async Task CleanupScopeAsync(string? projectPath, string title)
     {
-        if (IsCleaningUp) { Status = "A code cleanup is already running. Cancel it first."; return; }
-        if (!_workspace.IsConnected) { Status = "Code cleanup needs the language worker. Reload the workspace and try again."; return; }
+        if (IsCleaningUp)
+        {
+            Status = "A code cleanup is already running. Cancel it first.";
+            return;
+        }
+        if (!_workspace.IsConnected)
+        {
+            Status = "Code cleanup needs the language worker. Reload the workspace and try again.";
+            return;
+        }
         var profile = CleanupProfile();
-        if (profile.IsEmpty) { Status = "The code cleanup profile has no steps ticked. Choose them in Settings, Files and saving."; return; }
+        if (profile.IsEmpty)
+        {
+            Status = "The code cleanup profile has no steps ticked. Choose them in Settings, Files and saving.";
+            return;
+        }
         using var cleanup = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
         _cleanup = cleanup;
         IsCleaningUp = true;
@@ -125,8 +170,16 @@ public sealed partial class ShellViewModel
         var refused = new List<string>();
         bool Editable(DocumentEdits edit)
         {
-            try { EnsureCodeActionTargetEditable(edit.Path); return true; }
-            catch (InvalidOperationException exception) { refused.Add(exception.Message); return false; }
+            try
+            {
+                EnsureCodeActionTargetEditable(edit.Path);
+                return true;
+            }
+            catch (InvalidOperationException exception)
+            {
+                refused.Add(exception.Message);
+                return false;
+            }
         }
         result = result with { Documents = result.Documents.Where(Editable).ToArray() };
         foreach (var reason in refused) AppendOutput("Code cleanup: " + reason);
@@ -148,7 +201,11 @@ public sealed partial class ShellViewModel
             if (changes.Length == 0 || !await PreviewAsync(title, changes, string.Join(Environment.NewLine, reviewNotes))) return;
             bool IsOpen(FileChange change) => Documents.Any(document => document.State.Path.Equals(Path.GetFullPath(change.Path), StringComparison.OrdinalIgnoreCase));
             var open = changes.Where(IsOpen).ToArray();
-            if (open.Length != 0) { await _edits.ApplyAsync(open, _lifetime.Token); edited = open.Length; }
+            if (open.Length != 0)
+            {
+                await _edits.ApplyAsync(open, _lifetime.Token);
+                edited = open.Length;
+            }
             // Each closed file is written on its own: one that fails is reported and the rest still go.
             foreach (var change in changes.Where(change => !IsOpen(change)))
             {
@@ -177,7 +234,11 @@ public sealed partial class ShellViewModel
         foreach (var path in written) AppendOutput("Code cleanup saved " + path);
         foreach (var (path, reason, changed) in failed)
             AppendOutput($"Code cleanup could not save {path}: {reason}" + (changed ? ". The cleaned text is open in a tab, unsaved." : ". It was left as it is."));
-        if (edited + written.Count + failed.Count == 0) { Status = "Code cleanup was not applied."; return; }
+        if (edited + written.Count + failed.Count == 0)
+        {
+            Status = "Code cleanup was not applied.";
+            return;
+        }
         XamlAnalysis.RequestKeepingResults();
         var summary = $"Code cleanup changed {edited + written.Count} file{Plural(edited + written.Count)}";
         if (written.Count != 0) summary += $" (saved {written.Count})";

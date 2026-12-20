@@ -26,8 +26,11 @@ public sealed class KeymapStore
 
     private sealed class KeymapFile
     {
-        [JsonPropertyName("version")] public int Version { get; set; } = 1;
-        [JsonPropertyName("shortcuts")] public Dictionary<string, List<string>>? Shortcuts { get; set; }
+        [JsonPropertyName("version")]
+        public int Version { get; set; } = 1;
+
+        [JsonPropertyName("shortcuts")]
+        public Dictionary<string, List<string>>? Shortcuts { get; set; }
     }
 
     public async Task<KeymapLoadResult> LoadAsync(CancellationToken cancellationToken = default)

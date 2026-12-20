@@ -10,8 +10,10 @@ public sealed record GitCommitDetails(string Id, IReadOnlyList<string> Parents, 
     public string Subject => Message.Split('\n', 2)[0].TrimEnd('\r');
     public string Body => Message.Contains('\n') ? Message.Split('\n', 2)[1].Trim() : "";
     public bool HasLongBody => Body.Length > 160 || Body.Count(c => c == '\n') >= 2;
+
     public string DisplayDate => DateTimeOffset.TryParse(AuthorDate, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
         ? $"{date.LocalDateTime:dddd, MMM d, yyyy · HH:mm} ({GitText.Relative(date)})" : AuthorDate;
+
     public string ParentText => Parents.Count == 0 ? "Root commit" : (Parents.Count > 1 ? "Merge of " : "Parent ") + string.Join(", ", Parents.Select(p => p[..Math.Min(8, p.Length)]));
     public string Initials => GitText.Initials(Author);
     public int AvatarIndex => GitText.AvatarIndex(Author);

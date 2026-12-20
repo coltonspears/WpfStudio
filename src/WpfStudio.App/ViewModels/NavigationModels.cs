@@ -12,13 +12,23 @@ public sealed partial class ExplorerNode : ObservableObject
 {
     private Func<IEnumerable<ExplorerNode>>? _load;
     private readonly string? _iconKind;
+
     public ExplorerNode(string name, string path, bool isFolder, Func<IEnumerable<ExplorerNode>>? load = null, string? projectPath = null)
         : this(name, path, isFolder ? ExplorerNodeKind.Folder : ExplorerNodeKind.File, load, projectPath) { }
+
     public ExplorerNode(string name, string path, ExplorerNodeKind kind, Func<IEnumerable<ExplorerNode>>? load = null, string? projectPath = null, string? detail = null, ProjectDependency? dependency = null, string? iconKind = null)
     {
-        Name = name; Path = path; Kind = kind; _load = load; ProjectPath = projectPath; Detail = detail ?? ""; Dependency = dependency; _iconKind = iconKind ?? dependency?.Kind;
+        Name = name;
+        Path = path;
+        Kind = kind;
+        _load = load;
+        ProjectPath = projectPath;
+        Detail = detail ?? "";
+        Dependency = dependency;
+        _iconKind = iconKind ?? dependency?.Kind;
         if (load != null) Children.Add(new ExplorerNode("Loading…", "", false));
     }
+
     public string Name { get; }
     public string Path { get; }
     public string? ProjectPath { get; }
@@ -38,6 +48,7 @@ public sealed partial class ExplorerNode : ObservableObject
     /// <summary>The node stands for a file or a package of its own; the others only hold nodes and expand.</summary>
     public bool CanOpen => !IsFolder;
     public string ToolTip => Path.Length > 0 ? Path : Detail.Length > 0 ? $"{Name} {Detail}" : Name;
+
     public string IconKind => _iconKind ?? Kind switch
     {
         ExplorerNodeKind.Solution => "Solution",
@@ -45,16 +56,24 @@ public sealed partial class ExplorerNode : ObservableObject
         ExplorerNodeKind.Project => "Project",
         _ => IsFolder ? "Folder" : FileTypes.For(Path).Icon
     };
+
     /// <summary>Identifies the same node in a rebuilt tree, so a reload keeps what was expanded and selected.</summary>
     public string Key => $"{Kind}|{ProjectPath}|{Path}|{Name}";
     public ObservableCollection<ExplorerNode> Children { get; } = [];
-    [ObservableProperty] public partial bool IsExpanded { get; set; }
-    [ObservableProperty] public partial bool IsSelected { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsExpanded { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsSelected { get; set; }
+
     partial void OnIsExpandedChanged(bool value)
     {
         if (!value || _load == null) return;
-        var factory = _load; _load = null;
-        Children.Clear(); foreach (var item in factory()) Children.Add(item);
+        var factory = _load;
+        _load = null;
+        Children.Clear();
+        foreach (var item in factory()) Children.Add(item);
     }
 
     /// <param name="solutionPath">The workspace file: the solution, or a solution filter, which a build of the node builds.</param>
@@ -125,6 +144,7 @@ public sealed partial class ExplorerNode : ObservableObject
 
     /// <summary>Dependency kinds in the order Visual Studio lists them.</summary>
     private static readonly (string Kind, string Name)[] DependencyGroups = [("Assembly", "Assemblies"), ("Framework", "Frameworks"), ("Package", "Packages"), ("Project", "Projects")];
+
     /// <summary>SDK-style projects call their references Dependencies; legacy projects call them References, as Visual Studio does.</summary>
     private static ExplorerNode ForDependencies(WorkspaceProject project, IReadOnlyList<ProjectDependency> dependencies) =>
         new(project.IsSdkStyle ? "Dependencies" : "References", "", ExplorerNodeKind.Dependencies, () =>
@@ -145,7 +165,11 @@ public sealed partial class ExplorerNode : ObservableObject
             foreach (var node in level)
             {
                 if (node.IsSelected) selected = node.Key;
-                if (node.IsExpanded) { expanded.Add(node.Key); Visit(node.Children); }
+                if (node.IsExpanded)
+                {
+                    expanded.Add(node.Key);
+                    Visit(node.Children);
+                }
             }
         }
         Visit(nodes);
@@ -164,6 +188,7 @@ public sealed partial class ExplorerNode : ObservableObject
             else if (node.Kind == ExplorerNodeKind.File && state.Selected is { } selected && RevealNested(node, selected)) node.IsExpanded = true;
         }
     }
+
     public static IEnumerable<ExplorerNode> FromFiles(string root, IEnumerable<string> paths, string? projectPath = null, bool nestRelated = true) =>
         FromFiles(root, paths, projectPath, NestingFor(nestRelated));
 
@@ -174,10 +199,16 @@ public sealed partial class ExplorerNode : ObservableObject
     public static IEnumerable<ExplorerNode> FromFiles(string root, IEnumerable<string> paths, string? projectPath, FileNestingMode nesting, FileNestingLinks? links = null)
     {
         var files = paths.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-        var groups = files.GroupBy(path => { var relative = System.IO.Path.GetRelativePath(root, path); var split = relative.IndexOf(System.IO.Path.DirectorySeparatorChar); return split < 0 ? "" : relative[..split]; }).ToArray();
+        var groups = files.GroupBy(path =>
+        {
+            var relative = System.IO.Path.GetRelativePath(root, path);
+            var split = relative.IndexOf(System.IO.Path.DirectorySeparatorChar);
+            return split < 0 ? "" : relative[..split];
+        }).ToArray();
         foreach (var group in groups.Where(g => g.Key != "").OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase))
         {
-            var subRoot = System.IO.Path.Combine(root, group.Key); var subFiles = group.ToArray();
+            var subRoot = System.IO.Path.Combine(root, group.Key);
+            var subFiles = group.ToArray();
             yield return new ExplorerNode(group.Key, subRoot, true, () => FromFiles(subRoot, subFiles, projectPath, nesting, links), projectPath);
         }
         var level = groups.Where(g => g.Key == "").SelectMany(g => g).OrderBy(System.IO.Path.GetFileName, StringComparer.OrdinalIgnoreCase)

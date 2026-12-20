@@ -16,7 +16,8 @@ public sealed class CrashGuardTests
         var directory = Directory.CreateTempSubdirectory("WpfStudio-WatcherGuard-").FullName;
         try
         {
-            var source = Path.Combine(directory, "Main.xaml"); File.WriteAllText(source, "<Grid />");
+            var source = Path.Combine(directory, "Main.xaml");
+            File.WriteAllText(source, "<Grid />");
             Exception? reported = null;
             using var watcher = new KnownSourceFileWatcher([source], _ => throw new InvalidOperationException("consumer failed"), TimeSpan.Zero,
                 failed: exception => reported = exception);
@@ -24,7 +25,10 @@ public sealed class CrashGuardTests
             Assert.IsType<InvalidOperationException>(reported);
             Assert.Equal("consumer failed", reported.Message);
         }
-        finally { Directory.Delete(directory, true); }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
     }
 
     [Fact]
@@ -33,12 +37,16 @@ public sealed class CrashGuardTests
         var directory = Directory.CreateTempSubdirectory("WpfStudio-WatcherGuard-").FullName;
         try
         {
-            var source = Path.Combine(directory, "Main.xaml"); File.WriteAllText(source, "<Grid />");
+            var source = Path.Combine(directory, "Main.xaml");
+            File.WriteAllText(source, "<Grid />");
             using var watcher = new KnownSourceFileWatcher([source], _ => throw new InvalidOperationException(), TimeSpan.Zero,
                 failed: _ => throw new NotSupportedException());
             watcher.Reconcile();
         }
-        finally { Directory.Delete(directory, true); }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
     }
 
     [Fact]
@@ -47,7 +55,8 @@ public sealed class CrashGuardTests
         var directory = Directory.CreateTempSubdirectory("WpfStudio-LogGuard-").FullName;
         try
         {
-            var logs = Path.Combine(directory, "Logs"); Directory.CreateDirectory(logs);
+            var logs = Path.Combine(directory, "Logs");
+            Directory.CreateDirectory(logs);
             var path = Path.Combine(logs, "studio.log");
             using var provider = new StudioLogProvider(directory);
             var logger = provider.CreateLogger("Tests");
@@ -59,7 +68,10 @@ public sealed class CrashGuardTests
             logger.LogWarning("after unlock");
             Assert.DoesNotContain("while locked", File.ReadAllText(path));
         }
-        finally { Directory.Delete(directory, true); }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
     }
 
     [Fact]
@@ -80,7 +92,10 @@ public sealed class CrashGuardTests
             provider.CreateLogger("Tests").LogWarning("after dispose"); // Too late to write, but must not throw.
             provider.Dispose();
         }
-        finally { Directory.Delete(directory, true); }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
     }
 
     [Fact]
@@ -89,7 +104,8 @@ public sealed class CrashGuardTests
         var directory = Directory.CreateTempSubdirectory("WpfStudio-LogQueue-").FullName;
         try
         {
-            var logs = Path.Combine(directory, "Logs"); Directory.CreateDirectory(logs);
+            var logs = Path.Combine(directory, "Logs");
+            Directory.CreateDirectory(logs);
             using var provider = new StudioLogProvider(directory);
             var logger = provider.CreateLogger("Tests");
             using var locked = new FileStream(Path.Combine(logs, "studio.log"), FileMode.Create, FileAccess.ReadWrite, FileShare.None);
@@ -97,7 +113,10 @@ public sealed class CrashGuardTests
             for (var line = 0; line < 10_000; line++) logger.LogError("line {Line}", line); // More than the queue holds: the oldest lines give way.
             Assert.InRange(clock.Elapsed.TotalSeconds, 0, 5);
         }
-        finally { Directory.Delete(directory, true); }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
     }
 
     [Fact]
@@ -112,12 +131,22 @@ public sealed class CrashGuardTests
                 // CurrentSources spans every thread, so a window another test owns can be listed here.
                 var prompt = System.Windows.PresentationSource.CurrentSources.OfType<System.Windows.Interop.HwndSource>().Where(source => source.CheckAccess())
                     .Select(source => source.RootVisual).OfType<System.Windows.Window>().FirstOrDefault(window => window.Title == "No theme");
-                if (prompt is null) { dispatcher.BeginInvoke(Answer, System.Windows.Threading.DispatcherPriority.Background); return; }
+                if (prompt is null)
+                {
+                    dispatcher.BeginInvoke(Answer, System.Windows.Threading.DispatcherPriority.Background);
+                    return;
+                }
                 prompt.DialogResult = true;
             }
             dispatcher.BeginInvoke(Answer, System.Windows.Threading.DispatcherPriority.Background);
-            try { completion.TrySetResult(new DesktopDialogs(() => null).PromptAsync("No theme", "Name", "kept").Result); }
-            catch (Exception exception) { completion.TrySetException(exception); }
+            try
+            {
+                completion.TrySetResult(new DesktopDialogs(() => null).PromptAsync("No theme", "Name", "kept").Result);
+            }
+            catch (Exception exception)
+            {
+                completion.TrySetException(exception);
+            }
             dispatcher.InvokeShutdown();
         });
         thread.SetApartmentState(ApartmentState.STA);
@@ -142,7 +171,10 @@ public sealed class CrashGuardTests
                 Assert.Equal("Dark", loaded.Theme);
             }
         }
-        finally { Directory.Delete(directory, true); }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
     }
 
     [Fact]
@@ -156,7 +188,10 @@ public sealed class CrashGuardTests
             var path = Directory.EnumerateFiles(Path.Combine(directory, "tasks"), "*.json").Single();
             using (DenyRead(path)) Assert.Empty(await store.LoadAsync(@"C:\work\App.sln"));
         }
-        finally { Directory.Delete(directory, true); }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
     }
 
     [Fact]
@@ -164,22 +199,43 @@ public sealed class CrashGuardTests
     {
         var marker = "forgotten-" + Guid.NewGuid().ToString("N");
         var unobserved = 0;
-        void Unobserved(object? sender, UnobservedTaskExceptionEventArgs args) { if (args.Exception.ToString().Contains(marker)) Interlocked.Increment(ref unobserved); }
+        void Unobserved(object? sender, UnobservedTaskExceptionEventArgs args)
+        {
+            if (args.Exception.ToString().Contains(marker)) Interlocked.Increment(ref unobserved);
+        }
         TaskScheduler.UnobservedTaskException += Unobserved;
         try
         {
             await StartAndForgetAsync(marker);
-            for (var pass = 0; pass < 3; pass++) { GC.Collect(); GC.WaitForPendingFinalizers(); }
+            for (var pass = 0; pass < 3; pass++)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+            }
             Assert.Equal(0, Volatile.Read(ref unobserved));
         }
-        finally { TaskScheduler.UnobservedTaskException -= Unobserved; }
+        finally
+        {
+            TaskScheduler.UnobservedTaskException -= Unobserved;
+        }
     }
+
     // Not inlined, so the JIT keeps no reference to the faulted task in the caller's frame.
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     private static async Task StartAndForgetAsync(string marker)
     {
         var finished = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        Task.Run(() => { try { throw new InvalidOperationException(marker); } finally { finished.SetResult(); } }).Forget();
+        Task.Run(() =>
+        {
+            try
+            {
+                throw new InvalidOperationException(marker);
+            }
+            finally
+            {
+                finished.SetResult();
+            }
+        }).Forget();
         await finished.Task;
         await Task.Delay(50);
     }
@@ -217,7 +273,11 @@ public sealed class CrashGuardTests
             Assert.StartsWith("[background task]", details);
             Assert.Contains("lens request failed", File.ReadAllText(Path.Combine(directory, "unhandled-error.log")));
         }
-        finally { ui.InvokeShutdown(); Directory.Delete(directory, true); }
+        finally
+        {
+            ui.InvokeShutdown();
+            Directory.Delete(directory, true);
+        }
     }
 
     [Fact]
@@ -228,13 +288,21 @@ public sealed class CrashGuardTests
         try
         {
             var dispatcherFault = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            ui.UnhandledException += (_, args) => { args.Handled = true; dispatcherFault.TrySetResult(); };
+            ui.UnhandledException += (_, args) =>
+            {
+                args.Handled = true;
+                dispatcherFault.TrySetResult();
+            };
             var reporter = new UnhandledFaultReporter(ui, directory, () => null, (_, _) => throw new InvalidOperationException("window is gone"));
             Assert.True(reporter.Report(new InvalidOperationException("first"), "process"));
             await ui.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
             Assert.False(dispatcherFault.Task.IsCompleted);
         }
-        finally { ui.InvokeShutdown(); Directory.Delete(directory, true); }
+        finally
+        {
+            ui.InvokeShutdown();
+            Directory.Delete(directory, true);
+        }
     }
 
     [Fact]
@@ -248,7 +316,10 @@ public sealed class CrashGuardTests
             Assert.False(reporter.Report(new OutOfMemoryException(), "process"));
 #pragma warning restore CA2201
         }
-        finally { Directory.Delete(directory, true); }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
     }
 
     private static async Task<System.Windows.Threading.Dispatcher> StartDispatcherAsync()
@@ -270,11 +341,18 @@ public sealed class CrashGuardTests
         var file = new FileInfo(path);
         var security = file.GetAccessControl();
         var rule = new FileSystemAccessRule(WindowsIdentity.GetCurrent().User!, FileSystemRights.Read, AccessControlType.Deny);
-        security.AddAccessRule(rule); file.SetAccessControl(security);
+        security.AddAccessRule(rule);
+        file.SetAccessControl(security);
         return new Restore(file, rule);
     }
+
     private sealed class Restore(FileInfo file, FileSystemAccessRule rule) : IDisposable
     {
-        public void Dispose() { var security = file.GetAccessControl(); security.RemoveAccessRule(rule); file.SetAccessControl(security); }
+        public void Dispose()
+        {
+            var security = file.GetAccessControl();
+            security.RemoveAccessRule(rule);
+            file.SetAccessControl(security);
+        }
     }
 }

@@ -121,7 +121,10 @@ public sealed partial class GitViewModel
         LoadListAsync(() => _service.GetRecentMessagesAsync(root, RecentMessageCount), RecentMessages).Forget();
     }
 
-    partial void OnReusedMessageChanged(string? value) { if (value is not null) CommitMessage = value; }
+    partial void OnReusedMessageChanged(string? value)
+    {
+        if (value is not null) CommitMessage = value;
+    }
 
     partial void OnIsFixupListOpenChanged(bool value)
     {
@@ -138,7 +141,10 @@ public sealed partial class GitViewModel
             var items = await read();
             if (version == _workspaceVersion) Replace(target, items);
         }
-        catch (Exception exception) when (exception is InvalidOperationException or System.ComponentModel.Win32Exception) { Error = GitDiagnosticSanitizer.Redact(exception.Message); }
+        catch (Exception exception) when (exception is InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            Error = GitDiagnosticSanitizer.Redact(exception.Message);
+        }
     }
 
     /// <summary>Reads the last commit and what amending would make of it, cancelling an older read.</summary>

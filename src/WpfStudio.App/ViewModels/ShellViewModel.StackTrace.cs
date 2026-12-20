@@ -10,11 +10,20 @@ public sealed partial class ShellViewModel
     // A deep recursion repeats the same few methods, and each one is looked up once.
     private const int StackSymbolLookups = 60;
 
-    [RelayCommand] private Task OpenStackTraceAsync() => GuardAsync(async () =>
+    [RelayCommand]
+    private Task OpenStackTraceAsync() => GuardAsync(async () =>
     {
-        if (_clipboard.TryGetText() is not { Length: > 0 } text) { Status = "Copy a stack trace first, then open it from here"; return; }
+        if (_clipboard.TryGetText() is not { Length: > 0 } text)
+        {
+            Status = "Copy a stack trace first, then open it from here";
+            return;
+        }
         var frames = StackTraceText.Parse(text);
-        if (frames.Count == 0) { Status = "The clipboard holds no .NET stack trace"; return; }
+        if (frames.Count == 0)
+        {
+            Status = "The clipboard holds no .NET stack trace";
+            return;
+        }
         var workspace = Workspace;
         var found = new List<NavigationResult>();
         var methods = new Dictionary<(string, string), NavigationResult?>();
@@ -30,7 +39,11 @@ public sealed partial class ShellViewModel
         }
         var headline = StackTraceText.Headline(text) is { } exception ? exception + " · " : "";
         int elsewhere = frames.Count - found.Count;
-        if (found.Count == 0) { Status = $"None of the trace's {Count(frames.Count, "call", "calls")} is in this solution"; return; }
+        if (found.Count == 0)
+        {
+            Status = $"None of the trace's {Count(frames.Count, "call", "calls")} is in this solution";
+            return;
+        }
         ShowResults(headline + Count(found.Count, "call", "calls") + " in this solution" + (elsewhere > 0 ? $" ({elsewhere} elsewhere)" : "") + ",", found);
         await NavigateAsync(found[0].Path, found[0].Line, found[0].Column);
     });
@@ -63,11 +76,15 @@ public sealed partial class ShellViewModel
         });
         return match is null ? null : new(match.Location.Path, match.Location.Line, match.Location.Column, "");
     }
+
     private static string WithoutTypeParameters(string type)
     {
         var plain = new System.Text.StringBuilder();
         int depth = 0;
-        foreach (char c in type) { if (c == '<') depth++; else if (c == '>') depth--; else if (depth == 0) plain.Append(c); }
+        foreach (char c in type)
+        {
+            if (c == '<') depth++; else if (c == '>') depth--; else if (depth == 0) plain.Append(c);
+        }
         return plain.ToString();
     }
 }

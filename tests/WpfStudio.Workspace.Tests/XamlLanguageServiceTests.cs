@@ -11,8 +11,10 @@ public sealed class XamlLanguageServiceTests
     private const string Namespaces = "xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\" xmlns:d=\"http://schemas.microsoft.com/expression/blend/2008\" xmlns:vm=\"clr-namespace:Demo\" xmlns:model=\"clr-namespace:Domain;assembly=Domain\"";
     private const string DesignContext = "d:DataContext=\"{d:DesignInstance Type=vm:AppViewModel}\"";
     private const string FilePath = "CustomerView.xaml";
+
     private static readonly IReadOnlyList<MetadataReference> PlatformReferences = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
         .Split(Path.PathSeparator).Select(path => MetadataReference.CreateFromFile(path)).ToArray();
+
     private static readonly Lazy<CSharpCompilation> FixtureCompilation = new(CreateCompilation);
 
     [Fact]

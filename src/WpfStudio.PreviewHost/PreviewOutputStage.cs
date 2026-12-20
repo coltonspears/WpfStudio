@@ -86,6 +86,7 @@ internal static class PreviewOutputStage
 #else
     // A missing .exe is an unbuilt .NET Framework application, chosen before anything could tell it runs on that host.
     private const string AssemblyRequirement = "The preview assembly must be a DLL inside the selected local project directory.";
+
     private static bool IsAssemblyFile(string path) =>
         string.Equals(Path.GetExtension(path), ".dll", StringComparison.OrdinalIgnoreCase) || !File.Exists(path) && string.Equals(Path.GetExtension(path), ".exe", StringComparison.OrdinalIgnoreCase);
 #endif

@@ -11,6 +11,7 @@ public sealed class TracingToolProvider(ITraceProfiler profiler) : IMcpToolProvi
     public string Id => "tracing";
     public string Title => "Performance profiler";
     public string Summary => "Record .NET processes and read the traces: call trees, hot spots, timelines, GC pauses, locks, exceptions and spans.";
+
     public string Instructions =>
         """
         Use these to find where a .NET program spends its time, and why.

@@ -14,10 +14,13 @@ public sealed class GitGraphCell : FrameworkElement
 {
     public static readonly DependencyProperty CommitProperty = DependencyProperty.Register(nameof(Commit), typeof(GitCommit), typeof(GitGraphCell),
         new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsMeasure | FrameworkPropertyMetadataOptions.AffectsRender));
+
     public static readonly DependencyProperty GraphProperty = DependencyProperty.Register(nameof(Graph), typeof(GitGraphLayout), typeof(GitGraphCell),
         new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsMeasure | FrameworkPropertyMetadataOptions.AffectsRender));
+
     public static readonly DependencyProperty OverhangProperty = DependencyProperty.Register(nameof(Overhang), typeof(double), typeof(GitGraphCell),
         new FrameworkPropertyMetadata(0.0, FrameworkPropertyMetadataOptions.AffectsRender));
+
     public static readonly DependencyProperty DotCenterProperty = DependencyProperty.Register(nameof(DotCenter), typeof(double), typeof(GitGraphCell),
         new FrameworkPropertyMetadata(14.0, FrameworkPropertyMetadataOptions.AffectsRender));
 
@@ -47,17 +50,20 @@ public sealed class GitGraphCell : FrameworkElement
         get => (GitCommit?)GetValue(CommitProperty);
         set => SetValue(CommitProperty, value);
     }
+
     public GitGraphLayout? Graph
     {
         get => (GitGraphLayout?)GetValue(GraphProperty);
         set => SetValue(GraphProperty, value);
     }
+
     /// <summary>How far above and below the element the lines reach, to meet the neighbouring rows' lines.</summary>
     public double Overhang
     {
         get => (double)GetValue(OverhangProperty);
         set => SetValue(OverhangProperty, value);
     }
+
     /// <summary>The dot's distance from the element's top, level with the row's first line.</summary>
     public double DotCenter
     {

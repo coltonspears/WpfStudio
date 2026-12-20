@@ -161,7 +161,11 @@ public sealed partial class ProjectPropertiesViewModelTests : IDisposable
         _properties.AddProfileCommand.Execute(null);
         _properties.SelectedProfile!.CommandLineArgs = "--demo";
         // Someone else writes the launch file after the page read it, so its write is refused.
-        _host.WhileReviewing = () => { Directory.CreateDirectory(Path.GetDirectoryName(LaunchPath)!); File.WriteAllText(LaunchPath, "{ \"profiles\": {} }"); };
+        _host.WhileReviewing = () =>
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(LaunchPath)!);
+            File.WriteAllText(LaunchPath, "{ \"profiles\": {} }");
+        };
 
         var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => _properties.ApplyCommand.ExecuteAsync(null));
 
@@ -213,23 +217,32 @@ public sealed partial class ProjectPropertiesViewModelTests : IDisposable
         public (string Project, bool LaunchChanged)? Written { get; private set; }
         public IReadOnlyList<WorkspaceProject> WorkspaceProjects => projects;
         public string ActiveConfiguration => "Debug";
+
         public Task<bool> ReviewProjectChangesAsync(string title, IReadOnlyList<FileChange> changes, string warnings)
         {
             Reviewed.Add(changes);
             WhileReviewing?.Invoke();
             return Task.FromResult(Accept);
         }
+
         public bool HasUnsavedEdits(string path) => Unsaved.Contains(path);
+
         public Task ProjectFilesWrittenAsync(string projectPath, IReadOnlyList<string> paths, bool launchProfilesChanged)
         {
             Written = (projectPath, launchProfilesChanged);
             return Task.CompletedTask;
         }
+
         public Task<IReadOnlyList<string>> FindStartupObjectsAsync(string projectPath, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<string>>(["Shop.App"]);
         public Task RunDotNetInTerminalAsync(string title, string workingDirectory, IReadOnlyList<string> arguments) => Task.CompletedTask;
         public Task EditProjectFileAsync(string projectPath) => Task.CompletedTask;
 
-        public event Action? DocumentsChanged { add { } remove { } }
+        public event Action? DocumentsChanged
+        {
+            add { }
+            remove { }
+        }
+
         public string? WorkspacePath => projects[0].ProjectPath;
         public IReadOnlyList<string> WorkspaceFiles => [];
         public IReadOnlyList<string> OpenDocumentPaths => [];

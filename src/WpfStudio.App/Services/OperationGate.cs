@@ -35,9 +35,21 @@ public sealed class OperationGate(Action<bool> busyChanged, CancellationToken li
     {
         private readonly OperationGate _gate;
         private readonly CancellationTokenSource _source;
-        internal Lease(OperationGate gate, CancellationTokenSource source) { _gate = gate; _source = source; Token = source.Token; }
+
+        internal Lease(OperationGate gate, CancellationTokenSource source)
+        {
+            _gate = gate;
+            _source = source;
+            Token = source.Token;
+        }
+
         public CancellationToken Token { get; }
         internal void Cancel() => _source.Cancel();
-        public void Dispose() { _gate.Release(this); _source.Dispose(); }
+
+        public void Dispose()
+        {
+            _gate.Release(this);
+            _source.Dispose();
+        }
     }
 }

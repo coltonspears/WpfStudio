@@ -227,7 +227,10 @@ public sealed class ApiLoadPlanTests
             Assert.Equal("0.25 %", ApiLoadText.Percent(0.25));
             Assert.Equal("12,345", ApiLoadText.Count(12345));
         }
-        finally { Thread.CurrentThread.CurrentCulture = previous; }
+        finally
+        {
+            Thread.CurrentThread.CurrentCulture = previous;
+        }
     }
 }
 

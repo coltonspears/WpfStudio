@@ -45,7 +45,12 @@ public static class DebugThreadsTree
             {
                 var frame = thread.Frames[count - 1 - depth];
                 var key = DebugThreadsGrouping.FrameKey(frame);
-                if (!level.ByKey.TryGetValue(key, out var node)) { node = new Builder(frame, depth); level.ByKey.Add(key, node); level.Nodes.Add(node); }
+                if (!level.ByKey.TryGetValue(key, out var node))
+                {
+                    node = new Builder(frame, depth);
+                    level.ByKey.Add(key, node);
+                    level.Nodes.Add(node);
+                }
                 node.Threads.Add(thread);
                 level = node.Children;
             }
@@ -61,8 +66,16 @@ public static class DebugThreadsTree
         {
             var end = index;
             if (!showRuntime) while (end < frames.Count && DebugThreadsFrameNames.IsRuntimePlumbing(frames[end].Frame)) end++;
-            if (end - index >= 2) { lines.Add(new(null, [.. frames.Skip(index).Take(end - index)])); index = end; }
-            else { lines.Add(new(frames[index], [])); index++; }
+            if (end - index >= 2)
+            {
+                lines.Add(new(null, [.. frames.Skip(index).Take(end - index)]));
+                index = end;
+            }
+            else
+            {
+                lines.Add(new(frames[index], []));
+                index++;
+            }
         }
         return lines;
     }

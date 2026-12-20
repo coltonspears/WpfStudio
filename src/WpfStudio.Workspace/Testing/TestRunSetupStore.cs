@@ -7,7 +7,9 @@ namespace WpfStudio.Workspace.Testing;
 public sealed class TestRunSetupFile
 {
     /// <summary>Fields this build does not know, such as a newer build's, kept so that saving does not drop them.</summary>
-    [JsonExtensionData] public Dictionary<string, System.Text.Json.JsonElement>? Extra { get; set; }
+    [JsonExtensionData]
+    public Dictionary<string, System.Text.Json.JsonElement>? Extra { get; set; }
+
     public string? SettingsFile { get; set; }
     public List<TestRunSetupFileVariable> Environment { get; set; } = [];
     public string? Configuration { get; set; }
@@ -41,8 +43,15 @@ public sealed class TestRunSetupStore(string directory, Func<string, string> pro
         {
             if (string.IsNullOrEmpty(variable.Name)) continue;
             string value;
-            try { value = variable.ProtectedValue.Length == 0 ? "" : unprotect(variable.ProtectedValue); }
-            catch (Exception exception) when (exception is System.Security.Cryptography.CryptographicException or FormatException) { value = ""; unreadable.Add(variable.Name); }
+            try
+            {
+                value = variable.ProtectedValue.Length == 0 ? "" : unprotect(variable.ProtectedValue);
+            }
+            catch (Exception exception) when (exception is System.Security.Cryptography.CryptographicException or FormatException)
+            {
+                value = "";
+                unreadable.Add(variable.Name);
+            }
             variables.Add(new(variable.Name, value));
         }
         return (new(Blank(file.SettingsFile), variables, Blank(file.Configuration), Blank(file.Framework), Blank(file.ExtraArguments)), unreadable);

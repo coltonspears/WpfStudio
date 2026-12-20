@@ -149,7 +149,10 @@ public sealed partial class NuGetPackageService : INuGetPackageService, IDisposa
             }
             return result;
         }
-        finally { _mutation.Release(); }
+        finally
+        {
+            _mutation.Release();
+        }
     }
 
     /// <summary>`dotnet list package` and `dotnet add package` work with PackageReference items only.</summary>
@@ -252,7 +255,8 @@ public sealed partial class NuGetPackageService : INuGetPackageService, IDisposa
         string? search = null, content = null;
         foreach (var resource in resources.EnumerateArray())
         {
-            var type = Text(resource, "@type"); var address = Text(resource, "@id");
+            var type = Text(resource, "@type");
+            var address = Text(resource, "@id");
             if (type.StartsWith("SearchQueryService", StringComparison.Ordinal)) search ??= address;
             if (type.StartsWith("PackageBaseAddress/3.0.0", StringComparison.Ordinal)) content ??= address;
         }
@@ -302,14 +306,21 @@ public sealed partial class NuGetPackageService : INuGetPackageService, IDisposa
     }
 
     private static string Text(JsonElement item, string name) => item.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : "";
-    private static void ValidatePackageId(string packageId) { if (!PackageIdRegex().IsMatch(packageId)) throw new ArgumentException("Enter a valid NuGet package ID (letters, digits, dots, hyphens or underscores)."); }
+
+    private static void ValidatePackageId(string packageId)
+    {
+        if (!PackageIdRegex().IsMatch(packageId)) throw new ArgumentException("Enter a valid NuGet package ID (letters, digits, dots, hyphens or underscores).");
+    }
+
     private static string ShortError(string error) => error.Length > 1200 ? error[^1200..].Trim() : error.Trim();
+
     private static string? FindAncestorFile(string directory, string name)
     {
         for (var current = new DirectoryInfo(directory); current is not null; current = current.Parent)
             if (File.Exists(Path.Combine(current.FullName, name))) return Path.Combine(current.FullName, name);
         return null;
     }
+
     private static IReadOnlyList<string> FindConfigurationFiles(string directory)
     {
         var files = new List<string>();
@@ -322,7 +333,12 @@ public sealed partial class NuGetPackageService : INuGetPackageService, IDisposa
         }
         return files;
     }
-    public void Dispose() { if (_ownsHttp) _http.Dispose(); _mutation.Dispose(); }
+
+    public void Dispose()
+    {
+        if (_ownsHttp) _http.Dispose();
+        _mutation.Dispose();
+    }
 }
 
 internal sealed class PackageVersionComparer : IComparer<string>

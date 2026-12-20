@@ -101,8 +101,10 @@ public sealed class XamlSchemaMetadataCacheTests
             namespace First { public class Widget { public string Name { get; set; } } }
             namespace Second { public class Widget { public string Title { get; set; } } }
             """, path: "Widgets.cs")], References(), new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
     private static SyntaxTree Mapping(string target, string path = "Mapping.cs") => CSharpSyntaxTree.ParseText(
         $"[assembly: System.Windows.Markup.XmlnsDefinition(\"{Uri}\", \"{target}\")]", path: path);
+
     private static IEnumerable<MetadataReference> References() => ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
         .Select(path => MetadataReference.CreateFromFile(path));
 }

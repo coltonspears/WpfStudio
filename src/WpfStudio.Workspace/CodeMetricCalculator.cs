@@ -25,9 +25,11 @@ internal static class CodeMetricCalculator
         memberOptions: SymbolDisplayMemberOptions.IncludeParameters,
         parameterOptions: SymbolDisplayParameterOptions.IncludeType | SymbolDisplayParameterOptions.IncludeParamsRefOut,
         miscellaneousOptions: SymbolDisplayMiscellaneousOptions.UseSpecialTypes | SymbolDisplayMiscellaneousOptions.IncludeNullableReferenceTypeModifier);
+
     private static readonly SymbolDisplayFormat TypeFormat = new(
         typeQualificationStyle: SymbolDisplayTypeQualificationStyle.NameAndContainingTypes,
         genericsOptions: SymbolDisplayGenericsOptions.IncludeTypeParameters);
+
     private static readonly SymbolDisplayFormat CoupledFormat = new(
         typeQualificationStyle: SymbolDisplayTypeQualificationStyle.NameAndContainingTypesAndNamespaces,
         genericsOptions: SymbolDisplayGenericsOptions.IncludeTypeParameters);
@@ -52,7 +54,11 @@ internal static class CodeMetricCalculator
         int files = 0, skipped = 0;
         foreach (var document in measured)
         {
-            if (document is null) { skipped++; continue; }
+            if (document is null)
+            {
+                skipped++;
+                continue;
+            }
             files++;
             foreach (var declaration in document.Declarations)
             {
@@ -80,7 +86,11 @@ internal static class CodeMetricCalculator
             foreach (var symbol in coupled)
             {
                 var name = symbol.ToDisplayString(CoupledFormat);
-                if (!table.TryGetValue(name, out var index)) { table[name] = index = names.Count; names.Add(name); }
+                if (!table.TryGetValue(name, out var index))
+                {
+                    table[name] = index = names.Count;
+                    names.Add(name);
+                }
                 indexes.Add(index);
             }
             return [.. indexes];
@@ -152,7 +162,11 @@ internal static class CodeMetricCalculator
             foreach (var arguments in bases.Types.OfType<PrimaryConstructorBaseTypeSyntax>()) own.Add(arguments.ArgumentList, tree);
         }
         if (declaration is TypeDeclarationSyntax { ParameterList: { } primary }) Couple(primary, model, symbol, coupling, token);
-        if (declaration is DelegateDeclarationSyntax @delegate) { Couple(@delegate.ReturnType, model, symbol, coupling, token); Couple(@delegate.ParameterList, model, symbol, coupling, token); }
+        if (declaration is DelegateDeclarationSyntax @delegate)
+        {
+            Couple(@delegate.ReturnType, model, symbol, coupling, token);
+            Couple(@delegate.ParameterList, model, symbol, coupling, token);
+        }
 
         if (declaration is TypeDeclarationSyntax type)
         {
@@ -222,9 +236,17 @@ internal static class CodeMetricCalculator
         foreach (var attribute in member.AttributeLists) Couple(attribute, model, type, coupling, token);
         switch (symbol)
         {
-            case IMethodSymbol method: AddType(method.ReturnType, type, coupling); foreach (var parameter in method.Parameters) AddType(parameter.Type, type, coupling); break;
-            case IPropertySymbol property: AddType(property.Type, type, coupling); foreach (var parameter in property.Parameters) AddType(parameter.Type, type, coupling); break;
-            case IEventSymbol @event: AddType(@event.Type, type, coupling); break;
+            case IMethodSymbol method:
+                AddType(method.ReturnType, type, coupling);
+                foreach (var parameter in method.Parameters) AddType(parameter.Type, type, coupling);
+                break;
+            case IPropertySymbol property:
+                AddType(property.Type, type, coupling);
+                foreach (var parameter in property.Parameters) AddType(parameter.Type, type, coupling);
+                break;
+            case IEventSymbol @event:
+                AddType(@event.Type, type, coupling);
+                break;
         }
         code.Couple(model, type, coupling, token);
         var (line, column) = Position(member.SyntaxTree, NameToken(member));
@@ -252,9 +274,14 @@ internal static class CodeMetricCalculator
                 switch (node)
                 {
                     case StatementSyntax statement when statement is not (BlockSyntax or EmptyStatementSyntax or LocalFunctionStatementSyntax):
-                        Lines.Add(Line(tree, statement)); break;
-                    case ArrowExpressionClauseSyntax arrow: Lines.Add(Line(tree, arrow.Expression)); break;
-                    case LambdaExpressionSyntax { ExpressionBody: { } body }: Lines.Add(Line(tree, body)); break;
+                        Lines.Add(Line(tree, statement));
+                        break;
+                    case ArrowExpressionClauseSyntax arrow:
+                        Lines.Add(Line(tree, arrow.Expression));
+                        break;
+                    case LambdaExpressionSyntax { ExpressionBody: { } body }:
+                        Lines.Add(Line(tree, body));
+                        break;
                 }
             }
         }
@@ -303,9 +330,14 @@ internal static class CodeMetricCalculator
             var symbol = model.GetSymbolInfo(expression, token).Symbol;
             switch (symbol)
             {
-                case ITypeSymbol named: AddType(named, self, coupling); break;
-                case IMethodSymbol { MethodKind: MethodKind.LocalFunction or MethodKind.AnonymousFunction }: break;
-                case IMethodSymbol or IPropertySymbol or IFieldSymbol or IEventSymbol: AddType(symbol.ContainingType, self, coupling); break;
+                case ITypeSymbol named:
+                    AddType(named, self, coupling);
+                    break;
+                case IMethodSymbol { MethodKind: MethodKind.LocalFunction or MethodKind.AnonymousFunction }:
+                    break;
+                case IMethodSymbol or IPropertySymbol or IFieldSymbol or IEventSymbol:
+                    AddType(symbol.ContainingType, self, coupling);
+                    break;
             }
             AddType(model.GetTypeInfo(expression, token).Type, self, coupling);
         }
@@ -315,10 +347,18 @@ internal static class CodeMetricCalculator
     {
         switch (type)
         {
-            case IArrayTypeSymbol array: AddType(array.ElementType, self, coupling); return;
-            case IPointerTypeSymbol pointer: AddType(pointer.PointedAtType, self, coupling); return;
+            case IArrayTypeSymbol array:
+                AddType(array.ElementType, self, coupling);
+                return;
+            case IPointerTypeSymbol pointer:
+                AddType(pointer.PointedAtType, self, coupling);
+                return;
             case INamedTypeSymbol named when named.TypeKind != TypeKind.Error && !named.IsAnonymousType:
-                if (named.IsTupleType) { foreach (var element in named.TupleElements) AddType(element.Type, self, coupling); return; }
+                if (named.IsTupleType)
+                {
+                    foreach (var element in named.TupleElements) AddType(element.Type, self, coupling);
+                    return;
+                }
                 foreach (var argument in named.TypeArguments) AddType(argument, self, coupling);
                 var definition = named.OriginalDefinition;
                 // int? is int, and the C# keyword types are not coupling.
@@ -393,8 +433,10 @@ internal static class CodeMetricCalculator
 
     private sealed record DocumentMeasure(List<DeclarationMeasure> Declarations);
     private sealed record TypeIdentity(string Namespace, string Name, string Kind, string Path, int Line, int Column, int? Depth);
+
     private sealed record DeclarationMeasure(INamedTypeSymbol Symbol, TypeIdentity Identity, int Complexity, int SourceLines, int ExecutableLines,
         HashSet<INamedTypeSymbol> Coupling, List<MemberMeasure> Members);
+
     private sealed record MemberMeasure(string Name, string Kind, string Path, int Line, int Column, int Complexity, int SourceLines, int ExecutableLines,
         double Volume, HashSet<INamedTypeSymbol> Coupling);
 

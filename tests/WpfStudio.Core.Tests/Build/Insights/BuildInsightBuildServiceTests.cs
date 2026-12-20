@@ -28,6 +28,7 @@ public sealed class BuildInsightBuildServiceTests : IDisposable
     private sealed class Recorder
     {
         public List<(string[] Arguments, IDictionary<string, string?> Environment)> Starts { get; } = [];
+
         public Task<int> RunAsync(ProcessStartInfo start, Action<string, bool> line, CancellationToken cancellationToken)
         {
             Starts.Add(([.. start.ArgumentList], new Dictionary<string, string?>(start.Environment)));
@@ -83,7 +84,12 @@ public sealed class BuildInsightBuildServiceTests : IDisposable
     {
         var project = await ProjectAsync();
         using var cancel = new CancellationTokenSource();
-        using (BuildService.SubstituteProcesses(async (_, _, token) => { await cancel.CancelAsync(); token.ThrowIfCancellationRequested(); return 0; }))
+        using (BuildService.SubstituteProcesses(async (_, _, token) =>
+        {
+            await cancel.CancelAsync();
+            token.ThrowIfCancellationRequested();
+            return 0;
+        }))
         using (var capture = BuildService.TimeNextBuild(Path.Combine(_root, "log.txt")))
         {
             var result = await new BuildService().RunAsync(new BuildRequest(project), cancellationToken: cancel.Token);

@@ -24,6 +24,7 @@ public sealed class RebasePlanViewModelTests
         /// <summary>The Git pane is running an action of its own, so it takes no other.</summary>
         public bool GitBusy;
         public readonly List<string> GitOperations = [];
+
         public async Task<bool> RunAsGitOperationAsync(string label, Func<CancellationToken, Task> action, CancellationToken cancel)
         {
             if (GitBusy) return false;
@@ -31,6 +32,7 @@ public sealed class RebasePlanViewModelTests
             await action(cancel);
             return true;
         }
+
         public void RebasePlanChangedRepository() => Changes++;
         public void ShowRebaseConflicts() => ConflictsShown++;
         public void ReportRebaseStatus(string text) => Reported = text;
@@ -50,19 +52,48 @@ public sealed class RebasePlanViewModelTests
         public Func<RebasePlanOnto, int, Task<RebasePlanRange>>? ReadRange;
 
         public Task<RebasePlanRepository> ReadRepositoryAsync(string path, CancellationToken cancellationToken = default) => Task.FromResult(Repository with { InProgress = CurrentStop });
+
         public Task<RebasePlanRange> ReadRangeAsync(string root, RebasePlanOnto onto, int lastCount, CancellationToken cancellationToken = default)
         {
             LastOnto = onto;
             LastCount = lastCount;
             return ReadRange?.Invoke(onto, lastCount) ?? Task.FromResult(Range);
         }
+
         /// <summary>When set, runs in place of the default start, after the request is recorded.</summary>
         public Func<CancellationToken, Task<RebasePlanRunResult>>? Start;
-        public Task<RebasePlanRunResult> StartAsync(RebasePlanRequest request, CancellationToken cancellationToken = default) { Started = request; return Start?.Invoke(cancellationToken) ?? Next(); }
-        public Task<RebasePlanRunResult> ContinueAsync(string root, CancellationToken cancellationToken = default) { Calls.Add("continue"); return Next(); }
-        public Task<RebasePlanRunResult> SkipAsync(string root, CancellationToken cancellationToken = default) { Calls.Add("skip"); return Next(); }
-        public Task AbortAsync(string root, CancellationToken cancellationToken = default) { Calls.Add("abort"); CurrentStop = null; return Task.CompletedTask; }
-        public Task<string> UndoAsync(string root, string branch, CancellationToken cancellationToken = default) { Calls.Add("undo " + branch); return Task.FromResult("1234567890abcdef"); }
+
+        public Task<RebasePlanRunResult> StartAsync(RebasePlanRequest request, CancellationToken cancellationToken = default)
+        {
+            Started = request;
+            return Start?.Invoke(cancellationToken) ?? Next();
+        }
+
+        public Task<RebasePlanRunResult> ContinueAsync(string root, CancellationToken cancellationToken = default)
+        {
+            Calls.Add("continue");
+            return Next();
+        }
+
+        public Task<RebasePlanRunResult> SkipAsync(string root, CancellationToken cancellationToken = default)
+        {
+            Calls.Add("skip");
+            return Next();
+        }
+
+        public Task AbortAsync(string root, CancellationToken cancellationToken = default)
+        {
+            Calls.Add("abort");
+            CurrentStop = null;
+            return Task.CompletedTask;
+        }
+
+        public Task<string> UndoAsync(string root, string branch, CancellationToken cancellationToken = default)
+        {
+            Calls.Add("undo " + branch);
+            return Task.FromResult("1234567890abcdef");
+        }
+
         public Task<RebasePlanStop?> ReadStopAsync(string root, CancellationToken cancellationToken = default) => Task.FromResult(CurrentStop);
 
         private Task<RebasePlanRunResult> Next()
@@ -429,7 +460,11 @@ public sealed class RebasePlanViewModelTests
 
         // One that starts while the files are being saved is caught too.
         host.RebaseBlockedReason = null;
-        host.Save = () => { host.RebaseBlockedReason = "Wait for the Git operation to finish."; return Task.FromResult(true); };
+        host.Save = () =>
+        {
+            host.RebaseBlockedReason = "Wait for the Git operation to finish.";
+            return Task.FromResult(true);
+        };
         await form.StartCommand.ExecuteAsync(null);
         Assert.Null(runner.Started);
         Assert.Equal("Wait for the Git operation to finish.", form.Problem);
@@ -523,8 +558,10 @@ public sealed class RebasePlanViewModelTests
     {
         public Task<RebasePlanRepository> ReadRepositoryAsync(string path, CancellationToken cancellationToken = default) => inner.ReadRepositoryAsync(path, cancellationToken);
         public Task<RebasePlanRange> ReadRangeAsync(string root, RebasePlanOnto onto, int lastCount, CancellationToken cancellationToken = default) => inner.ReadRangeAsync(root, onto, lastCount, cancellationToken);
+
         public Task<RebasePlanRunResult> StartAsync(RebasePlanRequest request, CancellationToken cancellationToken = default) =>
             Task.FromException<RebasePlanRunResult>(new InvalidOperationException("The branch has changed since the plan was made."));
+
         public Task<RebasePlanRunResult> ContinueAsync(string root, CancellationToken cancellationToken = default) => inner.ContinueAsync(root, cancellationToken);
         public Task<RebasePlanRunResult> SkipAsync(string root, CancellationToken cancellationToken = default) => inner.SkipAsync(root, cancellationToken);
         public Task AbortAsync(string root, CancellationToken cancellationToken = default) => inner.AbortAsync(root, cancellationToken);

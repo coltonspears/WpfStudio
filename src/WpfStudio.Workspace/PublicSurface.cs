@@ -76,8 +76,10 @@ public static class PublicSurface
         for (var current = symbol; current is not null and not INamespaceSymbol; current = current.ContainingSymbol)
             switch (current.DeclaredAccessibility)
             {
-                case Accessibility.Private: return false;
-                case Accessibility.Internal or Accessibility.ProtectedAndInternal when !internalsVisible: return false;
+                case Accessibility.Private:
+                    return false;
+                case Accessibility.Internal or Accessibility.ProtectedAndInternal when !internalsVisible:
+                    return false;
             }
         return true;
     }

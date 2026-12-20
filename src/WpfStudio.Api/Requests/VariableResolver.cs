@@ -117,10 +117,26 @@ public sealed partial class VariableResolver
         for (var i = 0; i < value.Length; i++)
         {
             var c = value[i];
-            if (c == '%' && i + 2 < value.Length && Uri.IsHexDigit(value[i + 1]) && Uri.IsHexDigit(value[i + 2])) { builder.Append(c); continue; }
-            if (char.IsAsciiLetterOrDigit(c) || c is '-' or '.' or '_' or '~' or '!' or '$' or '\'' or '(' or ')' or '*' or ',' or ';' or ':' or '@') { builder.Append(c); continue; }
-            if (c is '/' or '?' && !pathSegment) { builder.Append(c); continue; }
-            if (c == ' ' && spaceAsPlus) { builder.Append('+'); continue; }
+            if (c == '%' && i + 2 < value.Length && Uri.IsHexDigit(value[i + 1]) && Uri.IsHexDigit(value[i + 2]))
+            {
+                builder.Append(c);
+                continue;
+            }
+            if (char.IsAsciiLetterOrDigit(c) || c is '-' or '.' or '_' or '~' or '!' or '$' or '\'' or '(' or ')' or '*' or ',' or ';' or ':' or '@')
+            {
+                builder.Append(c);
+                continue;
+            }
+            if (c is '/' or '?' && !pathSegment)
+            {
+                builder.Append(c);
+                continue;
+            }
+            if (c == ' ' && spaceAsPlus)
+            {
+                builder.Append('+');
+                continue;
+            }
             var length = char.IsHighSurrogate(c) && i + 1 < value.Length && char.IsLowSurrogate(value[i + 1])
                 ? Encoding.UTF8.GetBytes(value.AsSpan(i++, 2), bytes)
                 : Encoding.UTF8.GetBytes(value.AsSpan(i, 1), bytes);

@@ -18,15 +18,27 @@ public sealed class WindowsSecretProtector(string purpose) : ISecretProtector
     public string Protect(string value)
     {
         var bytes = Encoding.UTF8.GetBytes(value);
-        try { return Convert.ToBase64String(ProtectedData.Protect(bytes, _entropy, DataProtectionScope.CurrentUser)); }
-        finally { CryptographicOperations.ZeroMemory(bytes); }
+        try
+        {
+            return Convert.ToBase64String(ProtectedData.Protect(bytes, _entropy, DataProtectionScope.CurrentUser));
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(bytes);
+        }
     }
 
     public string Unprotect(string value)
     {
         var bytes = ProtectedData.Unprotect(Convert.FromBase64String(value), _entropy, DataProtectionScope.CurrentUser);
-        try { return Encoding.UTF8.GetString(bytes); }
-        finally { CryptographicOperations.ZeroMemory(bytes); }
+        try
+        {
+            return Encoding.UTF8.GetString(bytes);
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(bytes);
+        }
     }
 }
 
@@ -44,7 +56,12 @@ public sealed partial class NetworkPreferences : ObservableObject
     private volatile bool _passToTerminals = true;
 
     public NetworkPreferences(StudioWebProxy proxy) : this(proxy, new WindowsSecretProtector("WpfStudio.Network.Proxy.v1")) { }
-    public NetworkPreferences(StudioWebProxy proxy, ISecretProtector protector) { _proxy = proxy; _protector = protector; }
+
+    public NetworkPreferences(StudioWebProxy proxy, ISecretProtector protector)
+    {
+        _proxy = proxy;
+        _protector = protector;
+    }
 
     public IReadOnlyList<Choice<ProxyMode>> Modes { get; } =
     [
@@ -53,19 +70,43 @@ public sealed partial class NetworkPreferences : ObservableObject
         new(ProxyMode.Manual, "Manual proxy", "Sends requests through the proxy server below, except to the hosts it skips."),
     ];
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsManual), nameof(UsesProxy), nameof(Explanation), nameof(AddressError))] public partial ProxyMode Mode { get; set; } = ProxyMode.System;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(AddressError))] public partial string Address { get; set; } = "";
-    [ObservableProperty] public partial string Bypass { get; set; } = "";
-    [ObservableProperty] public partial bool BypassLocalAddresses { get; set; } = true;
-    [ObservableProperty] public partial bool UseDefaultCredentials { get; set; }
-    [ObservableProperty] public partial string UserName { get; set; } = "";
-    [ObservableProperty] public partial string Password { get; set; } = "";
-    [ObservableProperty] public partial string TestAddress { get; set; } = "https://www.microsoft.com";
-    [ObservableProperty] public partial string TestResult { get; set; } = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsManual), nameof(UsesProxy), nameof(Explanation), nameof(AddressError))]
+    public partial ProxyMode Mode { get; set; } = ProxyMode.System;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AddressError))]
+    public partial string Address { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string Bypass { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool BypassLocalAddresses { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool UseDefaultCredentials { get; set; }
+
+    [ObservableProperty]
+    public partial string UserName { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string Password { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string TestAddress { get; set; } = "https://www.microsoft.com";
+
+    [ObservableProperty]
+    public partial string TestResult { get; set; } = "";
+
     /// <summary>Why a saved password could not be read, shown on the page.</summary>
-    [ObservableProperty] public partial string Notice { get; set; } = "";
+    [ObservableProperty]
+    public partial string Notice { get; set; } = "";
+
     /// <summary>Terminals and coding agent sessions get the proxy as HTTP_PROXY, HTTPS_PROXY and NO_PROXY.</summary>
-    [ObservableProperty] public partial bool PassProxyToTerminals { get; set; } = true;
+    [ObservableProperty]
+    public partial bool PassProxyToTerminals { get; set; } = true;
+
     partial void OnPassProxyToTerminalsChanged(bool value) => _passToTerminals = value;
 
     public bool IsManual => Mode == ProxyMode.Manual;
@@ -94,16 +135,31 @@ public sealed partial class NetworkPreferences : ObservableObject
         _loading = true;
         try
         {
-            Mode = settings.ProxyMode; Address = settings.ProxyAddress; Bypass = settings.ProxyBypass; BypassLocalAddresses = settings.BypassLocalAddresses;
-            UseDefaultCredentials = settings.UseDefaultCredentials; UserName = settings.ProxyUserName; PassProxyToTerminals = settings.PassProxyToTerminals; Notice = "";
+            Mode = settings.ProxyMode;
+            Address = settings.ProxyAddress;
+            Bypass = settings.ProxyBypass;
+            BypassLocalAddresses = settings.BypassLocalAddresses;
+            UseDefaultCredentials = settings.UseDefaultCredentials;
+            UserName = settings.ProxyUserName;
+            PassProxyToTerminals = settings.PassProxyToTerminals;
+            Notice = "";
             Password = "";
             if (!string.IsNullOrEmpty(settings.ProtectedProxyPassword))
             {
-                try { Password = _protector.Unprotect(settings.ProtectedProxyPassword); }
-                catch (Exception exception) when (exception is CryptographicException or FormatException) { Notice = "The saved proxy password was protected by another Windows user or computer. Enter it again."; }
+                try
+                {
+                    Password = _protector.Unprotect(settings.ProtectedProxyPassword);
+                }
+                catch (Exception exception) when (exception is CryptographicException or FormatException)
+                {
+                    Notice = "The saved proxy password was protected by another Windows user or computer. Enter it again.";
+                }
             }
         }
-        finally { _loading = false; }
+        finally
+        {
+            _loading = false;
+        }
         Apply();
     }
 
@@ -144,7 +200,13 @@ public sealed partial class NetworkPreferences : ObservableObject
                 ? "The proxy asked for credentials it did not accept (407). Check the user name and password, or sign in as the Windows user."
                 : $"Reached {response.Address?.Host} in {response.ElapsedMilliseconds:N0} ms: {response.StatusCode} {response.ReasonPhrase}. {response.Proxy}.";
         }
-        catch (ApiRequestException exception) { TestResult = exception.Message; }
-        catch (OperationCanceledException) { TestResult = "Cancelled"; }
+        catch (ApiRequestException exception)
+        {
+            TestResult = exception.Message;
+        }
+        catch (OperationCanceledException)
+        {
+            TestResult = "Cancelled";
+        }
     }
 }

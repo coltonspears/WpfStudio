@@ -33,7 +33,10 @@ public sealed class PinnedSdk8Tests
         Assert.Equal(0, selected.ExitCode);
         Assert.Equal(sdk, selected.Output.Trim());
         var output = new List<string>();
-        var result = await new BuildService().RunAsync(new BuildRequest(project), new DirectProgress<BuildOutputEvent>(line => { lock (output) output.Add(line.Text); }));
+        var result = await new BuildService().RunAsync(new BuildRequest(project), new DirectProgress<BuildOutputEvent>(line =>
+        {
+            lock (output) output.Add(line.Text);
+        }));
         Assert.True(result.ExitCode == 0, string.Join(Environment.NewLine, output));
         await using var client = new WorkspaceClient();
         var workspace = await client.LoadAsync(new LoadWorkspaceRequest(project));
@@ -49,5 +52,8 @@ public sealed class PinnedSdk8Tests
         Assert.Contains(Assert.Single(workspace.Projects).Files, file => file.IsGenerated && file.Name.EndsWith(".g.cs", StringComparison.Ordinal));
     }
 
-    private sealed class DirectProgress<T>(Action<T> report) : IProgress<T> { public void Report(T value) => report(value); }
+    private sealed class DirectProgress<T>(Action<T> report) : IProgress<T>
+    {
+        public void Report(T value) => report(value);
+    }
 }

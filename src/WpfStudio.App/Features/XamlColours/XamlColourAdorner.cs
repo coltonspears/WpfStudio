@@ -62,10 +62,26 @@ internal sealed class XamlColourAdorner
         _timer.Tick += (_, _) => StartScan();
         owner.TextArea.TextView.ElementGenerators.Add(_generator);
         owner.DocumentChanged += (_, _) => Rebind();
-        owner.Loaded += (_, _) => { Rebind(); ObserveModel(owner.ViewModel); };
-        owner.Unloaded += (_, _) => { Cancel(); _timer.Stop(); ClosePicker(accept: false); ObserveModel(null); };
-        owner.TextArea.TextView.VisualLinesChanged += (_, _) => { if (!VisibleRangeScanned()) Schedule(60); };
-        owner.GotKeyboardFocus += (_, _) => { if (_owner.ViewModel is { IsXaml: true } vm && !ReferenceEquals(vm.XamlColourIndex, _scannedIndex)) Schedule(60); };
+        owner.Loaded += (_, _) =>
+        {
+            Rebind();
+            ObserveModel(owner.ViewModel);
+        };
+        owner.Unloaded += (_, _) =>
+        {
+            Cancel();
+            _timer.Stop();
+            ClosePicker(accept: false);
+            ObserveModel(null);
+        };
+        owner.TextArea.TextView.VisualLinesChanged += (_, _) =>
+        {
+            if (!VisibleRangeScanned()) Schedule(60);
+        };
+        owner.GotKeyboardFocus += (_, _) =>
+        {
+            if (_owner.ViewModel is { IsXaml: true } vm && !ReferenceEquals(vm.XamlColourIndex, _scannedIndex)) Schedule(60);
+        };
         _popup.Closed += (_, _) => Finish();
         Rebind();
     }
@@ -81,6 +97,7 @@ internal sealed class XamlColourAdorner
     // ------------------------------------------------------------------ Finding swatches
 
     private EditorViewModel? _observed;
+
     private void ObserveModel(EditorViewModel? model)
     {
         if (ReferenceEquals(model, _observed)) return;
@@ -98,8 +115,13 @@ internal sealed class XamlColourAdorner
         if (_owner.IsLoaded) ObserveModel(_owner.ViewModel);
         Cancel();
         ClosePicker(accept: false); // Another file: what was picked belongs to the one that was shown.
-        if (_swatches.Count > 0) { _swatches = []; _owner.TextArea.TextView.Redraw(); }
-        _scannedFrom = _scannedTo = -1; _scannedIndex = null;
+        if (_swatches.Count > 0)
+        {
+            _swatches = [];
+            _owner.TextArea.TextView.Redraw();
+        }
+        _scannedFrom = _scannedTo = -1;
+        _scannedIndex = null;
         Schedule(0);
     }
 
@@ -124,13 +146,26 @@ internal sealed class XamlColourAdorner
 
     private void Schedule(int milliseconds)
     {
-        if (_owner.ViewModel is not { IsXaml: true }) { if (_swatches.Count > 0) { _swatches = []; _owner.TextArea.TextView.Redraw(); } return; }
+        if (_owner.ViewModel is not { IsXaml: true })
+        {
+            if (_swatches.Count > 0)
+            {
+                _swatches = [];
+                _owner.TextArea.TextView.Redraw();
+            }
+            return;
+        }
         _timer.Stop();
         _timer.Interval = TimeSpan.FromMilliseconds(milliseconds);
         _timer.Start();
     }
 
-    private void Cancel() { _scan?.Cancel(); _scan?.Dispose(); _scan = null; }
+    private void Cancel()
+    {
+        _scan?.Cancel();
+        _scan?.Dispose();
+        _scan = null;
+    }
 
     private (int From, int To)? VisibleRange()
     {
@@ -162,7 +197,11 @@ internal sealed class XamlColourAdorner
         string text = vm.State.Content;
         if (text.Length > XamlColourScanner.MaximumLength || text.Length != _owner.Document.TextLength)
         {
-            if (_swatches.Count > 0) { _swatches = []; _owner.TextArea.TextView.Redraw(); }
+            if (_swatches.Count > 0)
+            {
+                _swatches = [];
+                _owner.TextArea.TextView.Redraw();
+            }
             return;
         }
         if (VisibleRange() is not { } range) return;
@@ -175,13 +214,21 @@ internal sealed class XamlColourAdorner
     {
         string path = vm.State.Path;
         List<Swatch> found;
-        try { found = await Task.Run(() => Find(text, from, to, index, path, token), token); }
-        catch (OperationCanceledException) { return; }
+        try
+        {
+            found = await Task.Run(() => Find(text, from, to, index, path, token), token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
         if (token.IsCancellationRequested || !ReferenceEquals(vm, _owner.AttachedModel) || vm.State.Version != version || _owner.Document.TextLength != text.Length) return;
         bool same = found.Count == _swatches.Count && found.Zip(_swatches).All(pair => pair.First.Start == pair.Second.Start && pair.First.Colour == pair.Second.Colour
             && pair.First.Length == pair.Second.Length && pair.First.Resolution?.Describe() == pair.Second.Resolution?.Describe());
         // Only the scanned range keeps swatches, so what an edit moves stays bounded by what is on screen.
-        _scannedFrom = from; _scannedTo = to; _scannedIndex = index;
+        _scannedFrom = from;
+        _scannedTo = to;
+        _scannedIndex = index;
         if (same) return;
         _swatches = found;
         _owner.TextArea.TextView.Redraw(from, Math.Max(0, Math.Min(to, _owner.Document.TextLength) - from));
@@ -193,7 +240,11 @@ internal sealed class XamlColourAdorner
         XamlColourResources? resources = null;
         foreach (var colourToken in XamlColourScanner.Scan(text, from, to, token))
         {
-            if (colourToken.Literal is { } literal) { swatches.Add(new(colourToken.Start, colourToken.Length, literal.Colour, colourToken, null)); continue; }
+            if (colourToken.Literal is { } literal)
+            {
+                swatches.Add(new(colourToken.Start, colourToken.Length, literal.Colour, colourToken, null));
+                continue;
+            }
             if (index is null || colourToken.ResourceKey is not { } key) continue;
             resources ??= XamlColourResources.For(index, token);
             if (resources.Resolve(key, path) is { Colour: { } colour } resolution) swatches.Add(new(colourToken.Start, colourToken.Length, colour, colourToken, resolution));
@@ -206,7 +257,11 @@ internal sealed class XamlColourAdorner
     private int IndexAtOrAfter(int offset)
     {
         int low = 0, high = _swatches.Count;
-        while (low < high) { int middle = (low + high) / 2; if (_swatches[middle].Start < offset) low = middle + 1; else high = middle; }
+        while (low < high)
+        {
+            int middle = (low + high) / 2;
+            if (_swatches[middle].Start < offset) low = middle + 1; else high = middle;
+        }
         return low;
     }
 
@@ -225,12 +280,17 @@ internal sealed class XamlColourAdorner
             ? resolution.Describe() + "\nClick to go to the definition"
             : swatch.Colour.Describe() + (editable ? "\nClick to change the colour" : "");
         bool pressed = false;
-        chip.MouseLeftButtonDown += (_, e) => { pressed = true; e.Handled = true; };
+        chip.MouseLeftButtonDown += (_, e) =>
+        {
+            pressed = true;
+            e.Handled = true;
+        };
         chip.MouseLeave += (_, _) => pressed = false;
         chip.MouseLeftButtonUp += (_, e) =>
         {
             if (!pressed) return;
-            pressed = false; e.Handled = true;
+            pressed = false;
+            e.Handled = true;
             // Opened once the click is over: a popup opened while the button is down is closed again by the release.
             _ = _owner.Dispatcher.BeginInvoke(DispatcherPriority.Input, () => Activate(swatch));
         };
@@ -240,7 +300,11 @@ internal sealed class XamlColourAdorner
     private void Activate(Swatch swatch)
     {
         if (!_swatches.Contains(swatch) || _owner.ViewModel is not { } vm) return;
-        if (swatch.IsLiteral) { if (!_owner.IsReadOnly) Open(swatch.Token, swatch.Start); return; }
+        if (swatch.IsLiteral)
+        {
+            if (!_owner.IsReadOnly) Open(swatch.Token, swatch.Start);
+            return;
+        }
         // The editor's own go to definition, from the key, which also knows resources it could not colour.
         _owner.CaretOffset = Math.Clamp(swatch.Start + (swatch.Token.KeyStart - swatch.Token.Start) + 1, 0, _owner.Document.TextLength);
         vm.ActionCommand.Execute(EditorAction.Definition);
@@ -249,7 +313,13 @@ internal sealed class XamlColourAdorner
     private sealed class SwatchGenerator(XamlColourAdorner adorner) : VisualLineElementGenerator
     {
         private int _emittedAt = -1;
-        public override void StartGeneration(ITextRunConstructionContext context) { base.StartGeneration(context); _emittedAt = -1; }
+
+        public override void StartGeneration(ITextRunConstructionContext context)
+        {
+            base.StartGeneration(context);
+            _emittedAt = -1;
+        }
+
         public override int GetFirstInterestedOffset(int startOffset)
         {
             var swatches = adorner._swatches;
@@ -260,6 +330,7 @@ internal sealed class XamlColourAdorner
             int position = swatches[index].Start;
             return position <= CurrentContext.VisualLine.LastDocumentLine.EndOffset ? position : -1;
         }
+
         public override VisualLineElement? ConstructElement(int offset)
         {
             var swatches = adorner._swatches;
@@ -283,10 +354,16 @@ internal sealed class XamlColourAdorner
     internal async Task PickAtCaretAsync()
     {
         if (_owner.ViewModel is not { IsXaml: true } vm || _owner.IsReadOnly) return;
-        string text = vm.State.Content; long version = vm.State.Version; int caret = _owner.CaretOffset;
+        string text = vm.State.Content;
+        long version = vm.State.Version;
+        int caret = _owner.CaretOffset;
         var found = await Task.Run(() => XamlColourScanner.At(text, caret));
         if (!ReferenceEquals(vm, _owner.AttachedModel) || vm.State.Version != version) return;
-        if (found?.Literal is null) { vm.LanguageStatus = found is null ? "Put the caret in a colour value to pick a colour" : "This colour comes from a resource; pick it where the resource is defined"; return; }
+        if (found?.Literal is null)
+        {
+            vm.LanguageStatus = found is null ? "Put the caret in a colour value to pick a colour" : "This colour comes from a resource; pick it where the resource is defined";
+            return;
+        }
         Open(found, found.Start);
     }
 
@@ -299,8 +376,14 @@ internal sealed class XamlColourAdorner
         var model = new XamlColourPickerModel(token);
         var picker = new XamlColourPicker(model);
         var session = new PickerSession(document, start, token.Text, picker, vm);
-        picker.Accepted += () => { if (ReferenceEquals(_session, session)) ClosePicker(accept: true); };
-        picker.Cancelled += () => { if (ReferenceEquals(_session, session)) ClosePicker(accept: false); };
+        picker.Accepted += () =>
+        {
+            if (ReferenceEquals(_session, session)) ClosePicker(accept: true);
+        };
+        picker.Cancelled += () =>
+        {
+            if (ReferenceEquals(_session, session)) ClosePicker(accept: false);
+        };
         _session = session;
         LoadResourcesAsync(model, vm.XamlColourIndex, token.IsColorTyped, vm.State.Path, vm.State.Content, start).Forget(vm.ReportFault);
 
@@ -342,7 +425,11 @@ internal sealed class XamlColourAdorner
         if (_session is not { } session) return;
         _session = null;
         _popup.Child = null;
-        if (session.Cancelled || _owner.IsReadOnly || !ReferenceEquals(_owner.Document, session.Document) || !ReferenceEquals(_owner.ViewModel, session.Model)) { _owner.Focus(); return; }
+        if (session.Cancelled || _owner.IsReadOnly || !ReferenceEquals(_owner.Document, session.Document) || !ReferenceEquals(_owner.ViewModel, session.Model))
+        {
+            _owner.Focus();
+            return;
+        }
         var document = session.Document;
         // The text may have changed under the popup (a reload from disk): write only over the value that was picked from.
         if (session.Start + session.Original.Length > document.TextLength || document.GetText(session.Start, session.Original.Length) != session.Original) return;

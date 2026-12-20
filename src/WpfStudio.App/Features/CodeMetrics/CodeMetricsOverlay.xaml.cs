@@ -22,8 +22,16 @@ public partial class CodeMetricsOverlay : UserControl
     private void OnTableKeyDown(object sender, KeyEventArgs e)
     {
         if (DataContext is not CodeMetricsViewModel { SelectedRow: { } row } model || Keyboard.Modifiers != ModifierKeys.None) return;
-        if (e.Key == Key.Right && row.HasChildren && !row.ShowsChildren) { row.ShowsChildren = true; e.Handled = true; }
-        else if (e.Key == Key.Left && row.HasChildren && row.ShowsChildren) { row.ShowsChildren = false; e.Handled = true; }
+        if (e.Key == Key.Right && row.HasChildren && !row.ShowsChildren)
+        {
+            row.ShowsChildren = true;
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Left && row.HasChildren && row.ShowsChildren)
+        {
+            row.ShowsChildren = false;
+            e.Handled = true;
+        }
         else if (e.Key == Key.Left && row.Parent is { } parent && model.Rows.Contains(parent))
         {
             model.SelectedRow = parent;

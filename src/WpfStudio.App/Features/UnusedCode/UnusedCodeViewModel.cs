@@ -67,8 +67,13 @@ public sealed partial class UnusedCodeRow(UnusedCodeFinding finding) : UnusedCod
     public string Reason => Finding.Where is { Length: > 0 } where ? $"{Finding.Reason} ({where})" : Finding.Reason;
     public bool IsProbable => Finding.Group == UnusedCodeGroups.Probably;
     public bool CanRemove => Finding.CanRemove;
-    [ObservableProperty] public partial bool IsChecked { get; set; }
-    [ObservableProperty] public partial bool IsIgnored { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsChecked { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsIgnored { get; set; }
+
     public string AutomationName => $"{Finding.Kind} {Display} {Container}, {Accessibility}. {Reason}";
 }
 
@@ -97,7 +102,9 @@ public sealed partial class UnusedCodeViewModel : ObservableObject
 
     // ------------------------------------------------------------------ The overlay
 
-    [ObservableProperty] public partial bool IsOpen { get; set; }
+    [ObservableProperty]
+    public partial bool IsOpen { get; set; }
+
     partial void OnIsOpenChanged(bool value) => _host.UnusedCodeOverlayChanged();
 
     /// <summary>Opens the overlay with the last results, if there are any.</summary>
@@ -113,35 +120,64 @@ public sealed partial class UnusedCodeViewModel : ObservableObject
     // ------------------------------------------------------------------ Scope and options
 
     public IReadOnlyList<UnusedCodeScopeChoice> Scopes { get; }
-    [ObservableProperty] public partial UnusedCodeScopeChoice Scope { get; set; }
-    [ObservableProperty] public partial bool ApplicationPublicMembers { get; set; } = true;
-    [ObservableProperty] public partial bool LibraryPublicMembers { get; set; }
-    [ObservableProperty] public partial bool EnumMembers { get; set; }
-    [ObservableProperty] public partial bool TestOnly { get; set; } = true;
+
+    [ObservableProperty]
+    public partial UnusedCodeScopeChoice Scope { get; set; }
+
+    [ObservableProperty]
+    public partial bool ApplicationPublicMembers { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool LibraryPublicMembers { get; set; }
+
+    [ObservableProperty]
+    public partial bool EnumMembers { get; set; }
+
+    [ObservableProperty]
+    public partial bool TestOnly { get; set; } = true;
+
     partial void OnApplicationPublicMembersChanged(bool value) => OptionsChanged();
     partial void OnLibraryPublicMembersChanged(bool value) => OptionsChanged();
     partial void OnEnumMembersChanged(bool value) => OptionsChanged();
     partial void OnTestOnlyChanged(bool value) => OptionsChanged();
     private UnusedCodeSettings Settings => new(ApplicationPublicMembers, LibraryPublicMembers, EnumMembers, TestOnly);
+
     /// <summary>Set when the options no longer match the ones the listed results were found with.</summary>
-    [ObservableProperty] public partial string? OptionsNote { get; set; }
+    [ObservableProperty]
+    public partial string? OptionsNote { get; set; }
+
     private void OptionsChanged() => OptionsNote = _searchedWith is { } used && used != Settings ? "The options changed since this list was made. Find again to use them." : null;
 
     // ------------------------------------------------------------------ Finding
 
-    [ObservableProperty] public partial string Progress { get; set; } = "";
-    [ObservableProperty] public partial double ProgressValue { get; set; }
-    [ObservableProperty] public partial string Summary { get; set; } = "Choose a scope and press Find. Nothing is changed until you remove something and accept the review.";
-    [ObservableProperty] public partial string? Error { get; set; }
+    [ObservableProperty]
+    public partial string Progress { get; set; } = "";
+
+    [ObservableProperty]
+    public partial double ProgressValue { get; set; }
+
+    [ObservableProperty]
+    public partial string Summary { get; set; } = "Choose a scope and press Find. Nothing is changed until you remove something and accept the review.";
+
+    [ObservableProperty]
+    public partial string? Error { get; set; }
+
     /// <summary>What may have been missed: XAML or projects the worker could not read, or a list cut short.</summary>
-    [ObservableProperty] public partial string? Limits { get; set; }
-    [ObservableProperty] public partial bool HasResults { get; set; }
+    [ObservableProperty]
+    public partial string? Limits { get; set; }
+
+    [ObservableProperty]
+    public partial bool HasResults { get; set; }
 
     [RelayCommand(IncludeCancelCommand = true)]
     private async Task FindAsync(CancellationToken token)
     {
         Error = null;
-        if (_host.Workspace is not { } workspace) { Error = "Open a solution or project to look for unused code."; return; }
+        if (_host.Workspace is not { } workspace)
+        {
+            Error = "Open a solution or project to look for unused code.";
+            return;
+        }
         var projects = workspace.Projects.Where(project => project.ProjectPath.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase))
             .DistinctBy(project => Path.GetFullPath(project.ProjectPath), StringComparer.OrdinalIgnoreCase).ToArray();
         string? file = null;
@@ -149,15 +185,27 @@ public sealed partial class UnusedCodeViewModel : ObservableObject
         {
             var active = _host.ActivePath;
             var owner = active is null ? null : projects.FirstOrDefault(project => project.Files.Any(item => item.Path.Equals(active, StringComparison.OrdinalIgnoreCase)));
-            if (owner is null) { Error = Scope.Scope == UnusedCodeScope.File ? "Open a C# file of the loaded solution to check it." : "Open a file of a C# project to check that project."; return; }
+            if (owner is null)
+            {
+                Error = Scope.Scope == UnusedCodeScope.File ? "Open a C# file of the loaded solution to check it." : "Open a file of a C# project to check that project.";
+                return;
+            }
             if (Scope.Scope == UnusedCodeScope.File)
             {
-                if (!active!.EndsWith(".cs", StringComparison.OrdinalIgnoreCase)) { Error = "The current file is not a C# file. Choose a C# file, or check its project."; return; }
+                if (!active!.EndsWith(".cs", StringComparison.OrdinalIgnoreCase))
+                {
+                    Error = "The current file is not a C# file. Choose a C# file, or check its project.";
+                    return;
+                }
                 file = active;
             }
             projects = [owner];
         }
-        if (projects.Length == 0) { Error = "The loaded solution has no C# project."; return; }
+        if (projects.Length == 0)
+        {
+            Error = "The loaded solution has no C# project.";
+            return;
+        }
 
         await LoadIgnoredAsync(workspace.Path, token);
         CheckChanged();
@@ -193,8 +241,14 @@ public sealed partial class UnusedCodeViewModel : ObservableObject
             }
         }
         bool stopped = false;
-        try { await Task.WhenAll(projects.Select((_, index) => AskAsync(index))); }
-        catch (OperationCanceledException) when (token.IsCancellationRequested) { stopped = true; }
+        try
+        {
+            await Task.WhenAll(projects.Select((_, index) => AskAsync(index)));
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            stopped = true;
+        }
         Progress = "";
 
         var accepted = reports.OfType<UnusedCodeReport>().Where(report => report.Accepted).ToArray();
@@ -230,17 +284,38 @@ public sealed partial class UnusedCodeViewModel : ObservableObject
     // ------------------------------------------------------------------ The list
 
     public BulkObservableCollection<UnusedCodeListRow> Rows { get; } = [];
-    [ObservableProperty] public partial UnusedCodeListRow? SelectedRow { get; set; }
-    [ObservableProperty] public partial string Filter { get; set; } = "";
-    [ObservableProperty] public partial bool ShowTypes { get; set; } = true;
-    [ObservableProperty] public partial bool ShowMethods { get; set; } = true;
-    [ObservableProperty] public partial bool ShowProperties { get; set; } = true;
-    [ObservableProperty] public partial bool ShowFields { get; set; } = true;
-    [ObservableProperty] public partial bool ShowEvents { get; set; } = true;
-    [ObservableProperty] public partial bool ShowIgnored { get; set; }
-    [ObservableProperty] public partial int IgnoredCount { get; set; }
+
+    [ObservableProperty]
+    public partial UnusedCodeListRow? SelectedRow { get; set; }
+
+    [ObservableProperty]
+    public partial string Filter { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool ShowTypes { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool ShowMethods { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool ShowProperties { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool ShowFields { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool ShowEvents { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool ShowIgnored { get; set; }
+
+    [ObservableProperty]
+    public partial int IgnoredCount { get; set; }
+
     /// <summary>How many findings pass the filter and kind toggles, collapsed groups included.</summary>
-    [ObservableProperty] public partial int ListedCount { get; set; }
+    [ObservableProperty]
+    public partial int ListedCount { get; set; }
+
     partial void OnFilterChanged(string value) => Refresh();
     partial void OnShowTypesChanged(bool value) => Refresh();
     partial void OnShowMethodsChanged(bool value) => Refresh();
@@ -421,7 +496,11 @@ public sealed partial class UnusedCodeViewModel : ObservableObject
             return;
         }
         string title = removable.Length == 1 ? $"Remove unused {removable[0].Finding.Kind.ToLowerInvariant()} {removable[0].Finding.Name}" : $"Remove {removable.Length} unused declarations";
-        if (!await _host.ReviewAndApplyAsync(title, result)) { _host.ShowStatus("Nothing was removed."); return; }
+        if (!await _host.ReviewAndApplyAsync(title, result))
+        {
+            _host.ShowStatus("Nothing was removed.");
+            return;
+        }
         // A removed type takes its members with it.
         var removedTypes = removable.Where(row => row.Finding.Kind == UnusedCodeKinds.Type).Select(row => row.Finding).ToArray();
         _all.RemoveAll(row => removable.Contains(row) || removedTypes.Any(type => Inside(row.Finding, type)));
@@ -450,8 +529,14 @@ public sealed partial class UnusedCodeViewModel : ObservableObject
             if (ignore) _ignored.Add(row.Finding.Key); else _ignored.Remove(row.Finding.Key);
         }
         Refresh();
-        try { await _host.SaveIgnoredAsync(workspace.Path, [.. _ignored.Order(StringComparer.Ordinal)], CancellationToken.None); }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { Error = "The ignore list could not be saved: " + exception.Message; }
+        try
+        {
+            await _host.SaveIgnoredAsync(workspace.Path, [.. _ignored.Order(StringComparer.Ordinal)], CancellationToken.None);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Error = "The ignore list could not be saved: " + exception.Message;
+        }
         _host.ShowStatus(ignore ? $"Ignoring {Count(targets.Count, "declaration")} in this workspace" : $"No longer ignoring {Count(targets.Count, "declaration")}");
     }
 
@@ -459,8 +544,14 @@ public sealed partial class UnusedCodeViewModel : ObservableObject
     {
         if (string.Equals(_ignoredFor, workspacePath, StringComparison.OrdinalIgnoreCase)) return;
         _ignored.Clear();
-        try { _ignored.UnionWith(await _host.LoadIgnoredAsync(workspacePath, token)); }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Text.Json.JsonException) { Error = "The ignore list could not be read: " + exception.Message; }
+        try
+        {
+            _ignored.UnionWith(await _host.LoadIgnoredAsync(workspacePath, token));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            Error = "The ignore list could not be read: " + exception.Message;
+        }
         _ignoredFor = workspacePath;
     }
 

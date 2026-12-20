@@ -226,7 +226,9 @@ public sealed class XamlToolboxTests
             var recent = new XamlToolboxRecent(path);
             await recent.LoadAsync();
             Assert.Empty(recent.Ids);
-            await recent.UseAsync("Grid"); await recent.UseAsync("Button"); await recent.UseAsync("Grid");
+            await recent.UseAsync("Grid");
+            await recent.UseAsync("Button");
+            await recent.UseAsync("Grid");
             var reloaded = new XamlToolboxRecent(path);
             await reloaded.LoadAsync();
             Assert.Equal(["Grid", "Button"], reloaded.Ids);
@@ -237,7 +239,10 @@ public sealed class XamlToolboxTests
             await damaged.LoadAsync();
             Assert.Empty(damaged.Ids);
         }
-        finally { if (Directory.Exists(directory)) Directory.Delete(directory, true); }
+        finally
+        {
+            if (Directory.Exists(directory)) Directory.Delete(directory, true);
+        }
     }
 
     [Fact]

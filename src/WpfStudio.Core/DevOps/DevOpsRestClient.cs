@@ -23,6 +23,7 @@ public sealed record DevOpsResponse(int Status, string Body, string ContentType,
 {
     public bool IsSuccess => Status is >= 200 and < 300;
     public string? Header(string name) => Headers.TryGetValue(name, out var value) ? value : null;
+
     public JsonElement Json()
     {
         if (Body.Length == 0) return default;
@@ -31,7 +32,10 @@ public sealed record DevOpsResponse(int Status, string Body, string ContentType,
             using var document = JsonDocument.Parse(Body);
             return document.RootElement.Clone();
         }
-        catch (JsonException ex) { throw new DevOpsException("The service returned a response that is not valid JSON.", Status, ex); }
+        catch (JsonException ex)
+        {
+            throw new DevOpsException("The service returned a response that is not valid JSON.", Status, ex);
+        }
     }
 }
 
@@ -68,7 +72,11 @@ public sealed class DevOpsRestClient(HttpClient http, AuthenticationHeaderValue 
                 // Same scheme, host and port, and still the service: anything else gets the request without credentials.
                 authenticate = authenticate && Uri.Compare(uri, next, UriComponents.SchemeAndServer, UriFormat.Unescaped, StringComparison.OrdinalIgnoreCase) == 0
                     && mayAuthenticate(next);
-                if (status == 303 || (status is 301 or 302 && method != HttpMethod.Get)) { method = HttpMethod.Get; body = null; }
+                if (status == 303 || (status is 301 or 302 && method != HttpMethod.Get))
+                {
+                    method = HttpMethod.Get;
+                    body = null;
+                }
                 uri = next;
                 continue;
             }
@@ -97,7 +105,10 @@ public sealed class DevOpsRestClient(HttpClient http, AuthenticationHeaderValue 
         var encoding = Encoding.UTF8;
         if (!string.IsNullOrEmpty(charset))
         {
-            try { encoding = Encoding.GetEncoding(charset.Trim('"')); }
+            try
+            {
+                encoding = Encoding.GetEncoding(charset.Trim('"'));
+            }
             catch (ArgumentException) { /* An unknown charset: UTF-8, which every DevOps API uses. */ }
         }
         return encoding.GetString(bytes);

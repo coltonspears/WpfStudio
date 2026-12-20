@@ -8,7 +8,10 @@ public sealed class CodeAssistEngineTests : IDisposable
     private static readonly string[] ListMembers = ["Add", "AddRange", "Clear", "Contains", "Count", "IndexOf", "Insert", "Remove", "Sort", "ToArray"];
     private readonly string _copy = Path.Combine(Path.GetTempPath(), "WpfStudio-CodeAssist-" + Guid.NewGuid().ToString("N"));
 
-    public void Dispose() { if (Directory.Exists(_copy)) Directory.Delete(_copy, recursive: true); }
+    public void Dispose()
+    {
+        if (Directory.Exists(_copy)) Directory.Delete(_copy, recursive: true);
+    }
 
     // These tests check what the ranking says, not how fast it is: a busy machine must not turn them into tests of the budget.
     private static CodeAssistEngine NewEngine() => new(new AssistModelCatalog(AssistModelCatalog.DefaultDirectory)) { RankingBudget = TimeSpan.FromSeconds(30) };
@@ -86,7 +89,10 @@ public sealed class CodeAssistEngineTests : IDisposable
         // Every run is reported as slow, and the report holds the run until the test lets it go: it cannot finish within any budget.
         using var release = new ManualResetEventSlim();
         var perf = new PerfMonitor(slowAfter: _ => TimeSpan.Zero);
-        perf.Slow += operation => { if (operation.Name == nameof(CodeAssistEngine.RankMembersAsync)) release.Wait(); };
+        perf.Slow += operation =>
+        {
+            if (operation.Name == nameof(CodeAssistEngine.RankMembersAsync)) release.Wait();
+        };
         using var engine = new CodeAssistEngine(new AssistModelCatalog(AssistModelCatalog.DefaultDirectory), perf);
         Assert.Equal(TimeSpan.FromMilliseconds(150), engine.RankingBudget);
         await engine.ConfigureAsync(new CodeAssistOptions(true));

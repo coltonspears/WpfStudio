@@ -14,10 +14,20 @@ public sealed partial class AgentItemViewModel : ObservableObject
 
     internal AgentItemViewModel(CodingAgent agent, CodingAgent? builtIn, Action<AgentItemViewModel> changed)
     {
-        _changed = changed; Agent = agent; BuiltIn = builtIn;
+        _changed = changed;
+        Agent = agent;
+        BuiltIn = builtIn;
         _loading = true;
-        try { Command = agent.Command; Arguments = agent.Arguments; ToolArguments = agent.ToolArguments; }
-        finally { _loading = false; }
+        try
+        {
+            Command = agent.Command;
+            Arguments = agent.Arguments;
+            ToolArguments = agent.ToolArguments;
+        }
+        finally
+        {
+            _loading = false;
+        }
     }
 
     /// <summary>The agent with the user's changes, as a new session starts it.</summary>
@@ -31,6 +41,7 @@ public sealed partial class AgentItemViewModel : ObservableObject
     public bool HasInstallCommand => InstallCommand.Length > 0;
     public string InstallUrl => Agent.InstallUrl;
     public bool HasInstallUrl => InstallUrl.Length > 0;
+
     /// <summary>How the agent reaches WpfStudio's tools, in words for the settings page.</summary>
     public string WiringText => Agent.Wiring switch
     {
@@ -40,17 +51,40 @@ public sealed partial class AgentItemViewModel : ObservableObject
         _ => "Gets WPFSTUDIO_MCP_URL and WPFSTUDIO_MCP_TOKEN in its environment; use them in its arguments or its own configuration."
     };
 
-    [ObservableProperty] public partial string Command { get; set; } = "";
-    [ObservableProperty] public partial string Arguments { get; set; } = "";
-    [ObservableProperty] public partial string ToolArguments { get; set; } = "";
-    partial void OnCommandChanged(string value) { if (!_loading) _changed(this); }
-    partial void OnArgumentsChanged(string value) { if (!_loading) _changed(this); }
-    partial void OnToolArgumentsChanged(string value) { if (!_loading) _changed(this); }
+    [ObservableProperty]
+    public partial string Command { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string Arguments { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string ToolArguments { get; set; } = "";
+
+    partial void OnCommandChanged(string value)
+    {
+        if (!_loading) _changed(this);
+    }
+
+    partial void OnArgumentsChanged(string value)
+    {
+        if (!_loading) _changed(this);
+    }
+
+    partial void OnToolArgumentsChanged(string value)
+    {
+        if (!_loading) _changed(this);
+    }
 
     /// <summary>The program's full path, or null when it was not found.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsInstalled), nameof(LocationText))] public partial string? Path { get; internal set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsInstalled), nameof(LocationText))]
+    public partial string? Path { get; internal set; }
+
     /// <summary>False until the first search for the program has finished.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(LocationText))] public partial bool IsDetected { get; internal set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(LocationText))]
+    public partial bool IsDetected { get; internal set; }
+
     public bool IsInstalled => Path is not null;
     public string LocationText => !IsDetected ? "Looking for it…" : Path ?? "Not installed";
 
@@ -59,8 +93,16 @@ public sealed partial class AgentItemViewModel : ObservableObject
     {
         if (BuiltIn is not { } known) return;
         _loading = true;
-        try { Command = known.Command; Arguments = known.Arguments; ToolArguments = known.ToolArguments; }
-        finally { _loading = false; }
+        try
+        {
+            Command = known.Command;
+            Arguments = known.Arguments;
+            ToolArguments = known.ToolArguments;
+        }
+        finally
+        {
+            _loading = false;
+        }
         _changed(this);
     }
 

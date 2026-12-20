@@ -14,13 +14,20 @@ internal sealed partial class PreviewAssemblyResolver
     // File name to the symbol directory it was staged from. Kept for the life of the process: a library loads once, and every later render runs on it.
     private readonly SortedDictionary<string, string> _fromSymbolDirectories = new(StringComparer.OrdinalIgnoreCase);
 
-    public void ForgetUnresolved() { lock (_unresolved) _unresolved.Clear(); }
+    public void ForgetUnresolved()
+    {
+        lock (_unresolved) _unresolved.Clear();
+    }
 
     /// <summary>Assemblies requested since the last call that were in neither the output, the staged references, a HintPath folder nor a symbol directory.</summary>
     public IReadOnlyList<string> UnresolvedAssemblies()
     {
         string[] names;
-        lock (_unresolved) { names = [.. _unresolved.Order(StringComparer.OrdinalIgnoreCase)]; _unresolved.Clear(); }
+        lock (_unresolved)
+        {
+            names = [.. _unresolved.Order(StringComparer.OrdinalIgnoreCase)];
+            _unresolved.Clear();
+        }
         string searched = "the build output" + (_searchDirectories.Count + _symbolDirectories.Count == 0 ? " and restored packages" : ", restored packages")
             + (_searchDirectories.Count == 0 ? "" : $"{(_symbolDirectories.Count == 0 ? " and" : ",")} HintPath folders {string.Join(", ", _searchDirectories)}")
             + (_symbolDirectories.Count == 0 ? "" : $" and symbol directories {string.Join(", ", _symbolDirectories)}");
@@ -139,8 +146,14 @@ internal sealed partial class PreviewAssemblyResolver
             {
                 if (AppDomain.CurrentDomain.GetAssemblies().Any(assembly => string.Equals(assembly.GetName().Name, library.Name, StringComparison.OrdinalIgnoreCase))) continue;
                 // Load by name first so the build's dependency manifest picks the copy a real run would use.
-                try { Assembly.Load(AssemblyName.GetAssemblyName(library.Path)); }
-                catch (FileNotFoundException) { LoadFromPath(library.Path); }
+                try
+                {
+                    Assembly.Load(AssemblyName.GetAssemblyName(library.Path));
+                }
+                catch (FileNotFoundException)
+                {
+                    LoadFromPath(library.Path);
+                }
             }
             catch (Exception exception) when (exception is FileNotFoundException or FileLoadException or BadImageFormatException)
             {
@@ -154,6 +167,7 @@ internal sealed partial class PreviewAssemblyResolver
     }
 
     private readonly Dictionary<string, (DateTime Written, XamlNamespaceLibrary? Library)> _libraries = new(StringComparer.OrdinalIgnoreCase);
+
     private XamlNamespaceLibrary? ReadLibrary(string path)
     {
         var written = File.GetLastWriteTimeUtc(path);
@@ -164,6 +178,7 @@ internal sealed partial class PreviewAssemblyResolver
     }
 
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Assembly, string[]> LoadedNamespaces = new();
+
     private static IEnumerable<string> LoadedXamlNamespaces() =>
         AppDomain.CurrentDomain.GetAssemblies().Where(assembly => !assembly.IsDynamic).SelectMany(assembly => LoadedNamespaces.GetValue(assembly, static assembly =>
         {
@@ -173,6 +188,9 @@ internal sealed partial class PreviewAssemblyResolver
                     .Where(attribute => attribute.AttributeType.FullName == "System.Windows.Markup.XmlnsDefinitionAttribute" && attribute.ConstructorArguments.Count > 0)
                     .Select(attribute => attribute.ConstructorArguments[0].Value as string).OfType<string>().ToArray();
             }
-            catch (Exception exception) when (exception is FileNotFoundException or FileLoadException or TypeLoadException) { return []; }
+            catch (Exception exception) when (exception is FileNotFoundException or FileLoadException or TypeLoadException)
+            {
+                return [];
+            }
         }));
 }

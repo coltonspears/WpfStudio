@@ -36,11 +36,13 @@ public sealed partial class GitViewModel
     public string RemoteText => Remote is null ? "No web remote" : $"Open on {Remote.HostName}";
     public string PullRequestText => Remote?.Host == GitHost.GitLab ? "Create merge request" : "Create pull request";
     public bool HasOperation => Operation != GitOperation.None;
+
     public string OperationText => Operation switch
     {
         GitOperation.Merge => "Merge in progress", GitOperation.Rebase => "Rebase in progress",
         GitOperation.CherryPick => "Cherry-pick in progress", GitOperation.Revert => "Revert in progress", _ => ""
     } + (ConflictCount > 0 ? $" · {ConflictCount} conflicted file{(ConflictCount == 1 ? "" : "s")}" : " · all conflicts resolved");
+
     public int ConflictCount => Staged.Concat(Unstaged).Where(change => change.IsConflict).Select(change => change.Path).Distinct().Count();
 
     partial void OnRemoteChanged(GitRemote? value) => NotifyCollaborationCommands();
@@ -68,6 +70,7 @@ public sealed partial class GitViewModel
     // ------------------------------------------------------------------ Remote links
     [RelayCommand(CanExecute = nameof(HasRemote))]
     private void OpenRemote() => Open(Remote!.BranchUrl(Branch));
+
     private bool CanCreatePullRequest() => HasRemote && HasRepository && Branch is not ("Detached HEAD" or "No repository" or "Loading repository…");
 
     [RelayCommand(CanExecute = nameof(CanCreatePullRequest))]
@@ -118,6 +121,7 @@ public sealed partial class GitViewModel
         else await MutateAsync(label, token => Run(false, token), cancellationToken, save: changesWorkspaceFiles, changesWorkspaceFiles);
         return completed;
     }
+
     private void Open(string url)
     {
         try
@@ -147,7 +151,10 @@ public sealed partial class GitViewModel
         CanSignIn = false;
         return MutateAsync(label, async token =>
         {
-            try { return await action(false, token); }
+            try
+            {
+                return await action(false, token);
+            }
             catch (InvalidOperationException ex) when (GitOutput.IsAuthenticationFailure(ex.Message))
             {
                 _signInRetry = new(label, retryToken => action(true, retryToken), save, changesWorkspaceFiles);
@@ -156,6 +163,7 @@ public sealed partial class GitViewModel
             }
         }, cancel, save, changesWorkspaceFiles);
     }
+
     private bool CanRetryWithSignIn() => CanOperate() && CanSignIn && _signInRetry is not null;
 
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanRetryWithSignIn))]
@@ -176,6 +184,7 @@ public sealed partial class GitViewModel
         IsBranchPickerOpen = false;
         return MutateAsync($"Merge {MergeSource} into {Branch}", token => _service.MergeAsync(RepositoryRoot!, MergeSource!, token), cancel, save: true, changesWorkspaceFiles: true);
     }
+
     private bool CanEndOperation() => CanOperate() && HasOperation;
 
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanEndOperation))]

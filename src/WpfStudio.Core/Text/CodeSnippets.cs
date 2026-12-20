@@ -124,13 +124,29 @@ public static partial class SnippetCatalog
         var fields = new HashSet<string>(StringComparer.Ordinal);
         for (var i = 0; i < body.Length; i++)
         {
-            if (body[i] != '$') { literal.Append(body[i]); continue; }
+            if (body[i] != '$')
+            {
+                literal.Append(body[i]);
+                continue;
+            }
             var close = body.IndexOf('$', i + 1);
-            if (close < 0) { literal.Append(body, i, body.Length - i); break; }
+            if (close < 0)
+            {
+                literal.Append(body, i, body.Length - i);
+                break;
+            }
             var token = body[(i + 1)..close];
             i = close;
-            if (token.Length == 0) { literal.Append('$'); continue; }
-            if (literal.Length > 0) { parts.Add(new SnippetLiteral(literal.ToString())); literal.Clear(); }
+            if (token.Length == 0)
+            {
+                literal.Append('$');
+                continue;
+            }
+            if (literal.Length > 0)
+            {
+                parts.Add(new SnippetLiteral(literal.ToString()));
+                literal.Clear();
+            }
             var equals = token.IndexOf('=');
             var name = equals < 0 ? token : token[..equals];
             if (name == "end") parts.Add(new SnippetCaret());

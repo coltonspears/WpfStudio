@@ -61,7 +61,9 @@ public sealed partial class AppLogsViewModel : ObservableObject
         Minutes = [.. Enumerable.Range(0, 60)];
     }
 
-    [ObservableProperty] public partial bool IsOpen { get; private set; }
+    [ObservableProperty]
+    public partial bool IsOpen { get; private set; }
+
     partial void OnIsOpenChanged(bool value)
     {
         _host.AppLogsOpenChanged(value);
@@ -71,7 +73,10 @@ public sealed partial class AppLogsViewModel : ObservableObject
     // ------------------------------------------------------------------ Sources
 
     public ObservableCollection<AppLogProjectChoice> Projects { get; } = [];
-    [ObservableProperty] public partial AppLogProjectChoice? SelectedProject { get; set; }
+
+    [ObservableProperty]
+    public partial AppLogProjectChoice? SelectedProject { get; set; }
+
     partial void OnSelectedProjectChanged(AppLogProjectChoice? value)
     {
         if (_choosing) return;
@@ -80,7 +85,11 @@ public sealed partial class AppLogsViewModel : ObservableObject
     }
 
     public ObservableCollection<AppLogFileChoice> Files { get; } = [];
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsRolling))] public partial AppLogFileChoice? SelectedFile { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsRolling))]
+    public partial AppLogFileChoice? SelectedFile { get; set; }
+
     partial void OnSelectedFileChanged(AppLogFileChoice? value)
     {
         if (_choosing || value is null) return;
@@ -91,40 +100,72 @@ public sealed partial class AppLogsViewModel : ObservableObject
     /// <summary>The files of the selected rolling set, newest first, to read an older one.</summary>
     public ObservableCollection<AppLogSetFileChoice> SetFiles { get; } = [];
     public bool IsRolling => SelectedFile?.Set is { IsRolling: true };
-    [ObservableProperty] public partial AppLogSetFileChoice? SelectedSetFile { get; set; }
-    partial void OnSelectedSetFileChanged(AppLogSetFileChoice? value) { if (!_choosing && value is not null) Open(value.Path); }
 
-    [ObservableProperty] public partial bool IsFinding { get; private set; }
+    [ObservableProperty]
+    public partial AppLogSetFileChoice? SelectedSetFile { get; set; }
+
+    partial void OnSelectedSetFileChanged(AppLogSetFileChoice? value)
+    {
+        if (!_choosing && value is not null) Open(value.Path);
+    }
+
+    [ObservableProperty]
+    public partial bool IsFinding { get; private set; }
+
     /// <summary>Why the list is empty: nothing open, or where the search looked.</summary>
-    [ObservableProperty] public partial string? FindMessage { get; private set; }
+    [ObservableProperty]
+    public partial string? FindMessage { get; private set; }
+
     /// <summary>The active editor's log file, offered beside the list; null when the active file is not one.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ActiveFileLabel))] public partial string? ActiveFile { get; private set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ActiveFileLabel))]
+    public partial string? ActiveFile { get; private set; }
+
     public string ActiveFileLabel => ActiveFile is null ? "" : "Open " + Path.GetFileName(ActiveFile);
 
     // ------------------------------------------------------------------ The open file
 
-    [ObservableProperty] public partial string? FilePath { get; private set; }
-    [ObservableProperty] public partial string FormatText { get; private set; } = "";
+    [ObservableProperty]
+    public partial string? FilePath { get; private set; }
+
+    [ObservableProperty]
+    public partial string FormatText { get; private set; } = "";
+
     /// <summary>Reading the file or filtering it: the busy sweep shows.</summary>
-    [ObservableProperty] public partial bool IsBusy { get; private set; }
+    [ObservableProperty]
+    public partial bool IsBusy { get; private set; }
+
     /// <summary>What changed with the file (truncated, replaced, gone), or why it cannot be read.</summary>
-    [ObservableProperty] public partial string? Notice { get; private set; }
-    [ObservableProperty] public partial string StatusText { get; private set; } = "";
+    [ObservableProperty]
+    public partial string? Notice { get; private set; }
+
+    [ObservableProperty]
+    public partial string StatusText { get; private set; } = "";
+
     public AppLogRows Rows { get; }
 
-    [ObservableProperty] public partial AppLogRowViewModel? SelectedRow { get; set; }
+    [ObservableProperty]
+    public partial AppLogRowViewModel? SelectedRow { get; set; }
+
     partial void OnSelectedRowChanged(AppLogRowViewModel? value) => LoadDetailsAsync(value).Forget(_host.ReportFault);
-    [ObservableProperty] public partial AppLogDetailsViewModel? Details { get; private set; }
+
+    [ObservableProperty]
+    public partial AppLogDetailsViewModel? Details { get; private set; }
 
     /// <summary>Keeps the newest entry in view; scrolling up turns it off.</summary>
-    [ObservableProperty] public partial bool Follow { get; set; } = true;
+    [ObservableProperty]
+    public partial bool Follow { get; set; } = true;
+
     partial void OnFollowChanged(bool value)
     {
         UpdateStatus();
         if (value) EndRequested?.Invoke(this, EventArgs.Empty);
     }
+
     /// <summary>Stops reading the file: what it gains waits until Pause is turned off.</summary>
-    [ObservableProperty] public partial bool IsPaused { get; set; }
+    [ObservableProperty]
+    public partial bool IsPaused { get; set; }
+
     partial void OnIsPausedChanged(bool value)
     {
         UpdateStatus();
@@ -138,36 +179,72 @@ public sealed partial class AppLogsViewModel : ObservableObject
 
     public IReadOnlyList<AppLogLevelChip> Levels { get; }
     public ObservableCollection<AppLogCategoryChoice> Categories { get; } = [];
+
     /// <summary>The chosen category; empty for all.</summary>
-    [ObservableProperty] public partial string CategoryFilter { get; set; } = "";
+    [ObservableProperty]
+    public partial string CategoryFilter { get; set; } = "";
+
     partial void OnCategoryFilterChanged(string value) => FiltersChanged();
 
     /// <summary>Free text: what to look for in messages, exceptions, categories and properties cannot be offered as a list.</summary>
-    [ObservableProperty] public partial string SearchText { get; set; } = "";
-    partial void OnSearchTextChanged(string value) { CheckPattern(); FiltersChanged(); }
-    [ObservableProperty] public partial bool IsRegex { get; set; }
-    partial void OnIsRegexChanged(bool value) { CheckPattern(); FiltersChanged(); }
+    [ObservableProperty]
+    public partial string SearchText { get; set; } = "";
+
+    partial void OnSearchTextChanged(string value)
+    {
+        CheckPattern();
+        FiltersChanged();
+    }
+
+    [ObservableProperty]
+    public partial bool IsRegex { get; set; }
+
+    partial void OnIsRegexChanged(bool value)
+    {
+        CheckPattern();
+        FiltersChanged();
+    }
+
     /// <summary>Why the pattern is not valid; while it is not, the text filter is left out.</summary>
-    [ObservableProperty] public partial string? PatternProblem { get; private set; }
+    [ObservableProperty]
+    public partial string? PatternProblem { get; private set; }
 
     public ObservableCollection<AppLogTimeRangeChoice> TimeRanges { get; } = [];
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsCustomRange))] public partial AppLogTimeRange TimeRange { get; set; } = AppLogTimeRange.All;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsCustomRange))]
+    public partial AppLogTimeRange TimeRange { get; set; } = AppLogTimeRange.All;
+
     partial void OnTimeRangeChanged(AppLogTimeRange value)
     {
         if (value == AppLogTimeRange.Custom && FromDay is null) DefaultCustomRange();
         FiltersChanged();
     }
+
     public bool IsCustomRange => TimeRange == AppLogTimeRange.Custom;
     /// <summary>The days the file's entries span, newest last, for the custom range's two pickers.</summary>
     public ObservableCollection<AppLogDayChoice> Days { get; } = [];
     public IReadOnlyList<int> Hours { get; }
     public IReadOnlyList<int> Minutes { get; }
-    [ObservableProperty] public partial DateOnly? FromDay { get; set; }
-    [ObservableProperty] public partial int FromHour { get; set; }
-    [ObservableProperty] public partial int FromMinute { get; set; }
-    [ObservableProperty] public partial DateOnly? ToDay { get; set; }
-    [ObservableProperty] public partial int ToHour { get; set; } = 23;
-    [ObservableProperty] public partial int ToMinute { get; set; } = 59;
+
+    [ObservableProperty]
+    public partial DateOnly? FromDay { get; set; }
+
+    [ObservableProperty]
+    public partial int FromHour { get; set; }
+
+    [ObservableProperty]
+    public partial int FromMinute { get; set; }
+
+    [ObservableProperty]
+    public partial DateOnly? ToDay { get; set; }
+
+    [ObservableProperty]
+    public partial int ToHour { get; set; } = 23;
+
+    [ObservableProperty]
+    public partial int ToMinute { get; set; } = 59;
+
     partial void OnFromDayChanged(DateOnly? value) => CustomRangeChanged();
     partial void OnFromHourChanged(int value) => CustomRangeChanged();
     partial void OnFromMinuteChanged(int value) => CustomRangeChanged();
@@ -176,15 +253,27 @@ public sealed partial class AppLogsViewModel : ObservableObject
     partial void OnToMinuteChanged(int value) => CustomRangeChanged();
 
     /// <summary>Only the entries of one repeated message, chosen in Top messages.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasGroupFilter))] public partial string? GroupFilter { get; private set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasGroupFilter))]
+    public partial string? GroupFilter { get; private set; }
+
     public bool HasGroupFilter => GroupFilter is not null;
 
     // ------------------------------------------------------------------ Top messages
 
-    [ObservableProperty] public partial int SelectedTab { get; set; }
-    partial void OnSelectedTabChanged(int value) { if (value == TopMessagesTab) RegroupAsync().Forget(_host.ReportFault); }
-    [ObservableProperty] public partial IReadOnlyList<AppLogGroupViewModel> Groups { get; private set; } = [];
-    [ObservableProperty] public partial bool IsGrouping { get; private set; }
+    [ObservableProperty]
+    public partial int SelectedTab { get; set; }
+
+    partial void OnSelectedTabChanged(int value)
+    {
+        if (value == TopMessagesTab) RegroupAsync().Forget(_host.ReportFault);
+    }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<AppLogGroupViewModel> Groups { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial bool IsGrouping { get; private set; }
 
     // ------------------------------------------------------------------ Opening
 
@@ -202,12 +291,16 @@ public sealed partial class AppLogsViewModel : ObservableObject
             foreach (var project in projects) Projects.Add(project);
             SelectedProject = Projects.FirstOrDefault(project => string.Equals(project.Info.ProjectPath, selected, StringComparison.OrdinalIgnoreCase)) ?? Projects.FirstOrDefault();
         }
-        finally { _choosing = false; }
+        finally
+        {
+            _choosing = false;
+        }
         RefreshTimeRanges();
         await FindLogsAsync();
     }
 
-    [RelayCommand] private void Close() => IsOpen = false;
+    [RelayCommand]
+    private void Close() => IsOpen = false;
 
     /// <summary>WpfStudio started the app again: This run starts from now.</summary>
     public void RunStarted()
@@ -217,7 +310,8 @@ public sealed partial class AppLogsViewModel : ObservableObject
     }
 
     /// <summary>Searches the project's folders again, for a log the app has started writing since.</summary>
-    [RelayCommand] private Task Refresh() => FindLogsAsync();
+    [RelayCommand]
+    private Task Refresh() => FindLogsAsync();
 
     [RelayCommand]
     private async Task BrowseAsync()
@@ -271,7 +365,11 @@ public sealed partial class AppLogsViewModel : ObservableObject
         catch (OperationCanceledException) { }
         finally
         {
-            if (ReferenceEquals(_finding, finding)) { IsFinding = false; _finding = null; }
+            if (ReferenceEquals(_finding, finding))
+            {
+                IsFinding = false;
+                _finding = null;
+            }
             finding.Dispose();
         }
     }
@@ -291,7 +389,10 @@ public sealed partial class AppLogsViewModel : ObservableObject
                 : string.Equals(file.Path, open, StringComparison.OrdinalIgnoreCase));
             ShowSetFiles(SelectedFile, open);
         }
-        finally { _choosing = false; }
+        finally
+        {
+            _choosing = false;
+        }
         // Nothing open yet, or the open file is not in this project's list: its newest log opens.
         if (SelectedFile is null && found.Count > 0) SelectedFile = found[0];
     }
@@ -313,9 +414,14 @@ public sealed partial class AppLogsViewModel : ObservableObject
     {
         if (_session is { } current && string.Equals(current.Index.Path, path, StringComparison.OrdinalIgnoreCase)) return;
         _session?.Stop();
-        _details?.Cancel(); _grouping?.Cancel();
+        _details?.Cancel();
+        _grouping?.Cancel();
         Rows.Reset([]);
-        Details = null; Groups = []; Notice = null; GroupFilter = null; FormatText = "";
+        Details = null;
+        Groups = [];
+        Notice = null;
+        GroupFilter = null;
+        FormatText = "";
         _levelCounts = new int[6];
         Categories.Clear();
         Days.Clear();
@@ -336,8 +442,14 @@ public sealed partial class AppLogsViewModel : ObservableObject
     /// </summary>
     private async Task PumpAsync(AppLogSession session)
     {
-        try { await ReadAndFollowAsync(session); }
-        finally { if (ReferenceEquals(_session, session)) IsBusy = false; }
+        try
+        {
+            await ReadAndFollowAsync(session);
+        }
+        finally
+        {
+            if (ReferenceEquals(_session, session)) IsBusy = false;
+        }
     }
 
     private async Task ReadAndFollowAsync(AppLogSession session)
@@ -355,9 +467,19 @@ public sealed partial class AppLogsViewModel : ObservableObject
                 int from = session.FilteredUpTo;
                 if (full || !session.HasRead) IsBusy = true;
                 AppLogPass pass;
-                try { pass = await UnderGateAsync(() => AppLogPass.Run(session.Index, read, full, from, query, work.Token), work.Token); }
-                catch (OperationCanceledException) when (!token.IsCancellationRequested) { session.NeedsFull = true; continue; }
-                catch (OperationCanceledException) { return; }
+                try
+                {
+                    pass = await UnderGateAsync(() => AppLogPass.Run(session.Index, read, full, from, query, work.Token), work.Token);
+                }
+                catch (OperationCanceledException) when (!token.IsCancellationRequested)
+                {
+                    session.NeedsFull = true;
+                    continue;
+                }
+                catch (OperationCanceledException)
+                {
+                    return;
+                }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
                     IsBusy = false;
@@ -368,7 +490,10 @@ public sealed partial class AppLogsViewModel : ObservableObject
                     await session.NapAsync(_pollInterval * 4);
                     continue;
                 }
-                finally { session.Work = null; }
+                finally
+                {
+                    session.Work = null;
+                }
                 if (token.IsCancellationRequested) return;
                 if (pass.Change.Reason is { } reason) Notice = reason;
                 else if (session.Failed) Notice = null;
@@ -420,8 +545,14 @@ public sealed partial class AppLogsViewModel : ObservableObject
     private async Task<T> UnderGateAsync<T>(Func<T> work, CancellationToken token)
     {
         await _gate.WaitAsync(token);
-        try { return await Task.Run(work, token); }
-        finally { _gate.Release(); }
+        try
+        {
+            return await Task.Run(work, token);
+        }
+        finally
+        {
+            _gate.Release();
+        }
     }
 
     private AppLogQuery Query()
@@ -458,7 +589,10 @@ public sealed partial class AppLogsViewModel : ObservableObject
         UpdateStatus();
     }
 
-    private void CustomRangeChanged() { if (TimeRange == AppLogTimeRange.Custom) FiltersChanged(); }
+    private void CustomRangeChanged()
+    {
+        if (TimeRange == AppLogTimeRange.Custom) FiltersChanged();
+    }
 
     private void CheckPattern() => PatternProblem = IsRegex ? AppLogSearch.PatternProblem(SearchText) : null;
 
@@ -493,7 +627,8 @@ public sealed partial class AppLogsViewModel : ObservableObject
         _choosing = true;
         Days.Clear();
         for (var day = from; day <= to; day = day.AddDays(1)) Days.Add(new(day, day.ToString("ddd yyyy-MM-dd", CultureInfo.CurrentCulture)));
-        FromDay = fromDay; ToDay = toDay;
+        FromDay = fromDay;
+        ToDay = toDay;
         _choosing = false;
         OnPropertyChanged(nameof(FromDay));
         OnPropertyChanged(nameof(ToDay));
@@ -503,8 +638,12 @@ public sealed partial class AppLogsViewModel : ObservableObject
     {
         if (Days.Count == 0) ShowDays(null, null);
         _choosing = true;
-        FromDay = Days[0].Day; FromHour = 0; FromMinute = 0;
-        ToDay = Days[^1].Day; ToHour = 23; ToMinute = 59;
+        FromDay = Days[0].Day;
+        FromHour = 0;
+        FromMinute = 0;
+        ToDay = Days[^1].Day;
+        ToHour = 23;
+        ToMinute = 59;
         _choosing = false;
     }
 
@@ -541,7 +680,11 @@ public sealed partial class AppLogsViewModel : ObservableObject
 
     private void UpdateStatus()
     {
-        if (_session is not { } session) { StatusText = ""; return; }
+        if (_session is not { } session)
+        {
+            StatusText = "";
+            return;
+        }
         var totals = session.Totals;
         int total = totals.Sum(), errors = totals[(int)AppLogLevel.Error] + totals[(int)AppLogLevel.Fatal];
         string entries = Rows.Count == total ? AppLogText.Count(total, "entry", "entries") : $"{Rows.Count:N0} of {AppLogText.Count(total, "entry", "entries")}";
@@ -556,9 +699,19 @@ public sealed partial class AppLogsViewModel : ObservableObject
     {
         if (_session is not { } session) return;
         IReadOnlyList<AppLogRowData> rows;
-        try { rows = await UnderGateAsync(() => ReadRows(session.Index, positions, session.Life.Token), session.Life.Token); }
-        catch (OperationCanceledException) { return; }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Rows.Failed(generation, page); return; }
+        try
+        {
+            rows = await UnderGateAsync(() => ReadRows(session.Index, positions, session.Life.Token), session.Life.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Rows.Failed(generation, page);
+            return;
+        }
         if (ReferenceEquals(_session, session)) Rows.Fill(generation, rows, page);
     }
 
@@ -571,7 +724,11 @@ public sealed partial class AppLogsViewModel : ObservableObject
     private async Task LoadDetailsAsync(AppLogRowViewModel? row)
     {
         _details?.Cancel();
-        if (row is null || _session is not { } session) { Details = null; return; }
+        if (row is null || _session is not { } session)
+        {
+            Details = null;
+            return;
+        }
         var loading = _details = CancellationTokenSource.CreateLinkedTokenSource(session.Life.Token);
         try
         {
@@ -579,7 +736,10 @@ public sealed partial class AppLogsViewModel : ObservableObject
             if (!loading.IsCancellationRequested) Details = entry is null ? null : new AppLogDetailsViewModel(entry);
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Notice = $"The entry could not be read: {ex.Message}"; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Notice = $"The entry could not be read: {ex.Message}";
+        }
     }
 
     private async Task RegroupAsync()
@@ -600,8 +760,14 @@ public sealed partial class AppLogsViewModel : ObservableObject
             if (!grouping.IsCancellationRequested) Groups = [.. groups.Select(group => new AppLogGroupViewModel(group))];
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Notice = $"The messages could not be grouped: {ex.Message}"; }
-        finally { if (ReferenceEquals(_grouping, grouping)) IsGrouping = false; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Notice = $"The messages could not be grouped: {ex.Message}";
+        }
+        finally
+        {
+            if (ReferenceEquals(_grouping, grouping)) IsGrouping = false;
+        }
     }
 
     /// <summary>Shows only the entries of one repeated message, in the Entries tab.</summary>
@@ -640,7 +806,11 @@ public sealed partial class AppLogsViewModel : ObservableObject
         if (frame is not { HasSource: true, File: { } file }) return;
         var solutionFiles = _host.SolutionFiles().ToArray();
         string? path = await Task.Run(() => File.Exists(file) ? file : AppLogSourceMatch.Find(file, solutionFiles), _host.Lifetime);
-        if (path is null) { _host.ShowStatus($"{Path.GetFileName(file)} is neither at {file} on this machine nor in the solution"); return; }
+        if (path is null)
+        {
+            _host.ShowStatus($"{Path.GetFileName(file)} is neither at {file} on this machine nor in the solution");
+            return;
+        }
         await _host.ShowAppLogSourceAsync(path, frame.Line);
     }
 
@@ -697,7 +867,11 @@ internal sealed record AppLogPass(AppLogIndexChange Change, bool Full, int Start
         int count = index.Count;
         int start = full ? 0 : Math.Min(from, change.FirstChanged);
         // Only the last entry can change in place; anything more is filtered again from the start.
-        if (!full && start < from - 1) { full = true; start = 0; }
+        if (!full && start < from - 1)
+        {
+            full = true;
+            start = 0;
+        }
         // The last entry is filtered on its own, so the next pass knows how it was counted if it grows.
         int split = Math.Max(start, count - 1);
         var body = AppLogSearch.Run(index, query, start, split, token);

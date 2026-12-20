@@ -161,10 +161,12 @@ public sealed class DatabaseViewTests
             foreach (DependencyObject nested in Descendants(child)) yield return nested;
         }
     }
+
     /// <summary>Other test classes bind on their own threads at the same time, so only this pane's view models count.</summary>
     private sealed class BindingFailureListener(List<string> failures) : TraceListener
     {
         public override void Write(string? message) { }
+
         public override void WriteLine(string? message)
         {
             if (message is not null && message.Contains("BindingExpression path error", StringComparison.Ordinal) && message.Contains("ViewModel'", StringComparison.Ordinal))
@@ -177,14 +179,25 @@ public sealed class DatabaseViewTests
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var thread = new Thread(() =>
         {
-            try { action(); completion.SetResult(); }
-            catch (Exception exception) { completion.SetException(exception); }
-            finally { System.Windows.Threading.Dispatcher.CurrentDispatcher.InvokeShutdown(); }
+            try
+            {
+                action();
+                completion.SetResult();
+            }
+            catch (Exception exception)
+            {
+                completion.SetException(exception);
+            }
+            finally
+            {
+                System.Windows.Threading.Dispatcher.CurrentDispatcher.InvokeShutdown();
+            }
         });
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
         return completion.Task;
     }
+
     private sealed class NullDialogs : IFileDialogService
     {
         public Task<string?> OpenFileAsync(string title, string filter, string? initialDirectory = null) => Task.FromResult<string?>(null);

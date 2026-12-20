@@ -144,7 +144,11 @@ public sealed class RuntimeInstaller(HttpClient http, IInstallerLauncher launche
                     hash.AppendData(buffer, 0, read);
                     await target.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
                     received += read;
-                    if (total is > 0 && received - reported > total / 10) { reported = received; progress?.Report($"Downloading {file.Title}… {received * 100 / total}%"); }
+                    if (total is > 0 && received - reported > total / 10)
+                    {
+                        reported = received;
+                        progress?.Report($"Downloading {file.Title}… {received * 100 / total}%");
+                    }
                 }
                 var actual = Convert.ToHexStringLower(hash.GetHashAndReset());
                 if (!actual.Equals(file.Sha512, StringComparison.OrdinalIgnoreCase))
@@ -162,7 +166,11 @@ public sealed class RuntimeInstaller(HttpClient http, IInstallerLauncher launche
         }
         finally
         {
-            try { if (File.Exists(path)) File.Delete(path); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            try
+            {
+                if (File.Exists(path)) File.Delete(path);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         }
     }
 }

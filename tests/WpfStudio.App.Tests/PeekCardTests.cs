@@ -19,13 +19,24 @@ public sealed class PeekCardTests
             SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
             Dispatcher.CurrentDispatcher.BeginInvoke(async () =>
             {
-                try { await VerifyAsync(); completion.TrySetResult(); }
-                catch (Exception exception) { completion.TrySetException(exception); }
-                finally { Dispatcher.CurrentDispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
+                try
+                {
+                    await VerifyAsync();
+                    completion.TrySetResult();
+                }
+                catch (Exception exception)
+                {
+                    completion.TrySetException(exception);
+                }
+                finally
+                {
+                    Dispatcher.CurrentDispatcher.BeginInvokeShutdown(DispatcherPriority.Background);
+                }
             });
             Dispatcher.Run();
         }) { IsBackground = true, Name = "Peek card test" };
-        thread.SetApartmentState(ApartmentState.STA); thread.Start();
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
         await completion.Task.WaitAsync(TimeSpan.FromMinutes(1));
     }
 
@@ -55,7 +66,10 @@ public sealed class PeekCardTests
             Assert.Contains(TextsIn(card), text => text.StartsWith("B.cs", StringComparison.Ordinal));
             Assert.DoesNotContain(TextsIn(card), text => text.StartsWith("A.cs", StringComparison.Ordinal));
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     private static Task Idle() => Dispatcher.CurrentDispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle).Task;

@@ -41,7 +41,8 @@ public sealed class BindingExplanationPresentationTests
         vm.Clear("Paused");
         Assert.False(vm.Available);
         Assert.Null(vm.Observation);
-        Assert.Empty(vm.Segments); Assert.Empty(vm.Evidence);
+        Assert.Empty(vm.Segments);
+        Assert.Empty(vm.Evidence);
     }
 
     [Fact]
@@ -52,9 +53,11 @@ public sealed class BindingExplanationPresentationTests
         var vm = new BindingExplanationViewModel();
         var observation = BindingExplanationTestData.Observation("AsyncRequestPending");
         vm.Apply(item, observation with { Details = observation.Details! with { PathState = new(true, "NotObserved", [], UnavailableReason: "WPF transfer is pending.") } }, "", "Local");
-        Assert.Contains("pending", vm.PathStatus); Assert.Empty(vm.Segments);
+        Assert.Contains("pending", vm.PathStatus);
+        Assert.Empty(vm.Segments);
         vm.Apply(item, null, "", "Local");
-        Assert.False(vm.Available); Assert.Contains("host", vm.Status);
+        Assert.False(vm.Available);
+        Assert.Contains("host", vm.Status);
         Assert.Empty(vm.Evidence);
     }
 }
@@ -79,7 +82,9 @@ public sealed partial class DesignerTests
         };
         await using var model = new DesignerViewModel(client, new InlineDispatcher());
         model.StubHost().PropertyEdit = _ => Task.FromResult(false);
-        await model.OpenAsync(document); model.SelectedNode = model.Tree[0]; model.SelectedProperty = model.Properties[0];
+        await model.OpenAsync(document);
+        model.SelectedNode = model.Tree[0];
+        model.SelectedProperty = model.Properties[0];
         model.EditedValue = "Unsubmitted draft";
         var pendingValidation = new TaskCompletionSource<PreviewPropertyValidation>();
         var pendingPick = new TaskCompletionSource<PreviewInspection>();
@@ -89,11 +94,19 @@ public sealed partial class DesignerTests
         var reviewing = model.WritePropertyToSourceCommand.ExecuteAsync(null);
         var picking = model.PickAsync(1, 1);
         Assert.False(model.BindingExplanation.Available);
-        if (!inspectionFinishesFirst) { pendingValidation.SetResult(new(false, "Validation rejected")); await reviewing; }
+        if (!inspectionFinishesFirst)
+        {
+            pendingValidation.SetResult(new(false, "Validation rejected"));
+            await reviewing;
+        }
         var picked = await client.Inspect(new(client.Requests.Last().Version, "1"));
         pendingPick.SetResult(picked with { Properties = picked.Properties.Select(property => property with { Value = "New observed value" }).ToArray() });
         await picking;
-        if (inspectionFinishesFirst) { pendingValidation.SetResult(new(false, "Validation rejected")); await reviewing; }
+        if (inspectionFinishesFirst)
+        {
+            pendingValidation.SetResult(new(false, "Validation rejected"));
+            await reviewing;
+        }
         Assert.False(model.BindingExplanation.Available);
         Assert.Equal("New observed value", model.SelectedProperty!.Value);
         Assert.Equal("Unsubmitted draft", model.EditedValue);
@@ -120,8 +133,10 @@ public sealed partial class DesignerTests
     {
         var client = ExplanationPreview();
         await using var model = new DesignerViewModel(client, new InlineDispatcher());
-        await model.OpenAsync(Document("Binding.xaml")); model.SelectedNode = model.Tree[0];
-        model.SelectedProperty = model.Properties[0]; model.EditedValue = "Unsubmitted draft";
+        await model.OpenAsync(Document("Binding.xaml"));
+        model.SelectedNode = model.Tree[0];
+        model.SelectedProperty = model.Properties[0];
+        model.EditedValue = "Unsubmitted draft";
         model.BindingDeclarations.Selected = model.BindingDeclarations.Items.Single(item => item.Declaration.ExpressionId == "second-expression");
         Assert.Equal("Second", model.BindingExplanation.Observation!.Path);
         Assert.Equal("Tag", model.BindingDeclarations.Selected.Property);
@@ -142,7 +157,8 @@ public sealed partial class DesignerTests
         var client = ExplanationPreview();
         client.Render = request => Task.FromResult(Snapshot(request.Version) with { Diagnostics = [current, historical] });
         await using var model = new DesignerViewModel(client, new InlineDispatcher());
-        await model.OpenAsync(Document("Binding.xaml")); model.SelectedNode = model.Tree[0];
+        await model.OpenAsync(Document("Binding.xaml"));
+        model.SelectedNode = model.Tree[0];
         // Re-introduce the snapshot's failure for the diagnostic action, then make
         // the ensuing observation a verified success of the same expression.
         model.Diagnostics.Add(current);
@@ -153,13 +169,16 @@ public sealed partial class DesignerTests
             return result with { Properties = result.Properties.Select(property => property with
             { Binding = BindingExplanationTestData.Observation("Active"), BindingSources = BindingExplanationTestData.WithObservations(property.BindingSources!, "Active") }).ToArray() };
         };
-        model.SelectedProperty = model.Properties[1]; model.EditedValue = "Keep Tag draft";
+        model.SelectedProperty = model.Properties[1];
+        model.EditedValue = "Keep Tag draft";
         await model.ShowBindingDiagnosticCommand.ExecuteAsync(current);
         Assert.Equal("text-expression", model.BindingDeclarations.Selected!.BindingId);
         Assert.Equal("Active", model.BindingExplanation.Observation!.Status);
         Assert.Single(model.BindingExplanation.Evidence);
-        Assert.DoesNotContain(current, model.Diagnostics); Assert.Contains(historical, model.Diagnostics);
-        Assert.Equal("Tag", model.SelectedProperty!.Name); Assert.Equal("Keep Tag draft", model.EditedValue);
+        Assert.DoesNotContain(current, model.Diagnostics);
+        Assert.Contains(historical, model.Diagnostics);
+        Assert.Equal("Tag", model.SelectedProperty!.Name);
+        Assert.Equal("Keep Tag draft", model.EditedValue);
         Assert.False(model.ShowBindingDiagnosticCommand.CanExecute(historical));
     }
 
@@ -174,7 +193,9 @@ public sealed partial class DesignerTests
         client.Render = request => Task.FromResult(Snapshot(request.Version) with { Diagnostics = [issue] });
         await using var model = new DesignerViewModel(client, new InlineDispatcher()) { AutoRefresh = false };
         var document = Document("Binding.xaml");
-        await model.OpenAsync(document); model.SelectedNode = model.Tree[0]; model.Diagnostics.Add(issue);
+        await model.OpenAsync(document);
+        model.SelectedNode = model.Tree[0];
+        model.Diagnostics.Add(issue);
         var inspect = client.Inspect;
         var pending = new TaskCompletionSource<PreviewInspection>();
         client.Inspect = _ => pending.Task;
@@ -185,7 +206,8 @@ public sealed partial class DesignerTests
             ? property with { BindingSources = BindingExplanationTestData.WithObservations(BindingNavigationTestData.Single("file:///C:/View.xaml", "replacement")) } : property).ToArray() };
         if (change == "selection") model.BindingDeclarations.Selected = model.BindingDeclarations.Items.Single(item => item.Declaration.ExpressionId == "second-expression");
         if (change == "source") document.Content += "<!-- edited -->";
-        pending.SetResult(response); await action;
+        pending.SetResult(response);
+        await action;
         if (change == "selection") Assert.Equal("second-expression", model.BindingDeclarations.Selected!.Declaration.ExpressionId);
         else Assert.False(model.BindingExplanation.Available);
         Assert.NotEqual("replacement", model.BindingDeclarations.Selected?.BindingId);
@@ -207,7 +229,8 @@ public sealed partial class InspectionViewModelTests
     {
         var session = ExplanationSession();
         await using var model = new InspectionViewModel(new InlineDispatcher()) { AutoRefresh = false };
-        await model.AttachAsync(session); model.SelectedNode = model.Tree[0];
+        await model.AttachAsync(session);
+        model.SelectedNode = model.Tree[0];
         model.SelectedProperty = model.Properties.Single(property => property.Name == "Text");
         model.EditedValue = "Keep this draft";
         var issue = new WpfStudio.Runtime.Inspection.InspectionBindingIssue("text-expression", model.SelectedNode.Node.Id, "Target", "Text", "Nmae", "Demo.Model",
@@ -216,7 +239,11 @@ public sealed partial class InspectionViewModelTests
         var pendingInspection = new TaskCompletionSource<InspectionElement>();
         var pendingValidation = new TaskCompletionSource<InspectionPropertyValidation>();
         InspectionNodeRequest? request = null;
-        session.Inspect = value => { request = value; return pendingInspection.Task; };
+        session.Inspect = value =>
+        {
+            request = value;
+            return pendingInspection.Task;
+        };
         session.Validate = _ => pendingValidation.Task;
         Task validation = Task.CompletedTask;
         void StartOperation()
@@ -232,7 +259,11 @@ public sealed partial class InspectionViewModelTests
         async Task FinishOperation()
         {
             if (operation == "source") model.IsSourceEditRunning = false;
-            else { pendingValidation.SetResult(new(true)); await validation; }
+            else
+            {
+                pendingValidation.SetResult(new(true));
+                await validation;
+            }
         }
         if (operationStartsFirst) StartOperation();
         var selecting = model.SelectBindingIssueCommand.ExecuteAsync(issue);
@@ -275,15 +306,18 @@ public sealed partial class InspectionViewModelTests
     {
         var session = ExplanationSession();
         await using var model = new InspectionViewModel(new InlineDispatcher()) { AutoRefresh = false };
-        await model.AttachAsync(session); model.SelectedNode = model.Tree[0];
-        model.SelectedProperty = model.Properties.Single(property => property.Name == "Tag"); model.EditedValue = "Tag draft";
+        await model.AttachAsync(session);
+        model.SelectedNode = model.Tree[0];
+        model.SelectedProperty = model.Properties.Single(property => property.Name == "Tag");
+        model.EditedValue = "Tag draft";
         var issue = new WpfStudio.Runtime.Inspection.InspectionBindingIssue("text-expression", model.SelectedNode.Node.Id, "Target", "Text", "Nmae", "Demo.Model",
             "PathError", "Failure", "Active", 1, DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch);
         await model.SelectBindingIssueCommand.ExecuteAsync(issue);
         Assert.Equal("text-expression", model.BindingDeclarations.Selected!.BindingId);
         Assert.Equal("Text", model.BindingDeclarations.Selected.Property);
         Assert.True(model.BindingExplanation.Available);
-        Assert.Equal("Tag", model.SelectedProperty!.Name); Assert.Equal("Tag draft", model.EditedValue);
+        Assert.Equal("Tag", model.SelectedProperty!.Name);
+        Assert.Equal("Tag draft", model.EditedValue);
         model.BindingDeclarations.Selected = model.BindingDeclarations.Items.Single(item => item.Declaration.ExpressionId == "second-expression");
         await model.RefreshCommand.ExecuteAsync(null);
         Assert.Equal("second-expression", model.BindingDeclarations.Selected!.Declaration.ExpressionId);
@@ -300,13 +334,18 @@ public sealed partial class InspectionViewModelTests
     {
         var session = ExplanationSession();
         await using var model = new InspectionViewModel(new InlineDispatcher()) { AutoRefresh = false };
-        await model.AttachAsync(session, debugging: true); model.SelectedNode = model.Tree[0];
+        await model.AttachAsync(session, debugging: true);
+        model.SelectedNode = model.Tree[0];
         var issue = new WpfStudio.Runtime.Inspection.InspectionBindingIssue("text-expression", model.SelectedNode.Node.Id, "Target", "Text", "Nmae", "Demo.Model",
             "PathError", "Failure", "Active", 1, DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch);
         var inspect = session.Inspect;
         var pending = new TaskCompletionSource<InspectionElement>();
         InspectionNodeRequest? request = null;
-        session.Inspect = value => { request = value; return pending.Task; };
+        session.Inspect = value =>
+        {
+            request = value;
+            return pending.Task;
+        };
         var selecting = model.SelectBindingIssueCommand.ExecuteAsync(issue);
         Assert.False(model.BindingExplanation.Available);
         var response = await inspect(request!);
@@ -315,7 +354,8 @@ public sealed partial class InspectionViewModelTests
         if (change == "selection") model.BindingDeclarations.Selected = model.BindingDeclarations.Items.Single(item => item.Declaration.ExpressionId == "second-expression");
         if (change == "pause") model.SetDebuggerState(true);
         if (change == "disconnect") await model.DisconnectCommand.ExecuteAsync(null);
-        pending.SetResult(response); await selecting;
+        pending.SetResult(response);
+        await selecting;
         if (change == "selection") Assert.Equal("second-expression", model.BindingDeclarations.Selected!.Declaration.ExpressionId);
         else Assert.False(model.BindingExplanation.Available);
         Assert.NotEqual("replacement", model.BindingDeclarations.Selected?.BindingId);
@@ -326,10 +366,12 @@ public sealed partial class InspectionViewModelTests
     {
         var session = BindingSourceSession(); // Root data exists, child detail did not exist in old hosts.
         await using var model = new InspectionViewModel(new InlineDispatcher()) { AutoRefresh = false };
-        await model.AttachAsync(session); model.SelectedNode = model.Tree[0];
+        await model.AttachAsync(session);
+        model.SelectedNode = model.Tree[0];
         Assert.True(model.BindingExplanation.Available);
         model.BindingDeclarations.Selected = model.BindingDeclarations.Items.Single(item => item.Declaration.ExpressionId == "second-expression");
-        Assert.False(model.BindingExplanation.Available); Assert.Contains("host", model.BindingExplanation.Status);
+        Assert.False(model.BindingExplanation.Available);
+        Assert.Contains("host", model.BindingExplanation.Status);
         var inspect = session.Inspect;
         session.Inspect = async request =>
         {
@@ -337,6 +379,7 @@ public sealed partial class InspectionViewModelTests
             return response with { Properties = response.Properties.Select(property => property with { Binding = property.Binding! with { Sources = null } }).ToArray() };
         };
         await model.RefreshCommand.ExecuteAsync(null);
-        Assert.False(model.BindingExplanation.Available); Assert.Contains("identities", model.BindingExplanation.Status);
+        Assert.False(model.BindingExplanation.Available);
+        Assert.Contains("identities", model.BindingExplanation.Status);
     }
 }

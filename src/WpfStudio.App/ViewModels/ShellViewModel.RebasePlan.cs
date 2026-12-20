@@ -63,8 +63,15 @@ public sealed partial class ShellViewModel : IRebasePlanHost
         await ((IGitOperationHost)Features.Git).RunAsync(label, async _ =>
         {
             ran = true;
-            try { await action(cancel); }
-            catch (Exception ex) { failure = ExceptionDispatchInfo.Capture(ex); throw; }
+            try
+            {
+                await action(cancel);
+            }
+            catch (Exception ex)
+            {
+                failure = ExceptionDispatchInfo.Capture(ex);
+                throw;
+            }
         }, cancel);
         failure?.Throw();
         return ran;

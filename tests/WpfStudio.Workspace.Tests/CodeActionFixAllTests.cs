@@ -52,7 +52,10 @@ public sealed class CodeActionFixAllTests(ITestOutputHelper output)
             var error = await Assert.ThrowsAsync<InvalidOperationException>(() => CodeActionCatalog.GetChangesAsync(entry.Action, fixture.Solution, CancellationToken.None));
             Assert.Contains("smaller scope", error.Message);
         }
-        finally { CodeActionFixAll.Budget = budget; }
+        finally
+        {
+            CodeActionFixAll.Budget = budget;
+        }
     }
 
     [Fact]

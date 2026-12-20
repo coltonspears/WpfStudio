@@ -25,47 +25,71 @@ public sealed class MemoryProfilerViewModelTests
     {
         var first = new Session(Summary([Type("Page", 2, 20), Type("Removed", 3, 60)]));
         var second = new Session(Summary([Type("Page", 4, 40)]));
-        var profiler = new Profiler(); profiler.Sessions.Enqueue(first); profiler.Sessions.Enqueue(second);
+        var profiler = new Profiler();
+        profiler.Sessions.Enqueue(first);
+        profiler.Sessions.Enqueue(second);
         await using var model = new MemoryProfilerViewModel(profiler, new Files(), new FakeDesktop(), new ProcessMemorySampler());
         await model.OpenDumpCommand.ExecuteAsync(null);
-        Assert.True(model.HasCapture); Assert.False(model.IsBusy);
-        Assert.NotNull(model.Browser.Details); Assert.NotNull(model.Graph);
+        Assert.True(model.HasCapture);
+        Assert.False(model.IsBusy);
+        Assert.NotNull(model.Browser.Details);
+        Assert.NotNull(model.Graph);
         model.SetBaselineCommand.Execute(null);
         await model.OpenDumpCommand.ExecuteAsync(null);
         Assert.True(first.Disposed);
         var grown = Assert.Single(model.Types, t => t.Key == "Page");
-        Assert.Equal(20, grown.BytesDelta); Assert.Equal("+2", grown.CountGrowth);
+        Assert.Equal(20, grown.BytesDelta);
+        Assert.Equal("+2", grown.CountGrowth);
         var removed = Assert.Single(model.Types, t => t.Key == "Removed");
-        Assert.Equal(-60, removed.BytesDelta); Assert.Equal(0, removed.Count);
+        Assert.Equal(-60, removed.BytesDelta);
+        Assert.Equal(0, removed.Count);
         model.Browser.SelectedReference = second.Reference;
         await model.Browser.EstimateReferenceCommand.ExecuteAsync(null);
         Assert.Equal(second.Reference.Id, second.LastRelease!.ReferenceId);
-        Assert.Equal(MemoryProfilerViewModel.KeepsAliveTab, model.Browser.InspectorTab); Assert.NotNull(model.Browser.ReleaseEstimate);
+        Assert.Equal(MemoryProfilerViewModel.KeepsAliveTab, model.Browser.InspectorTab);
+        Assert.NotNull(model.Browser.ReleaseEstimate);
         await model.Browser.EstimateObjectCommand.ExecuteAsync(null);
         Assert.Null(second.LastRelease.ReferenceId);
         model.ClearBaselineCommand.Execute(null);
-        Assert.False(model.HasBaseline); Assert.DoesNotContain(model.Types, t => t.Key == "Removed");
+        Assert.False(model.HasBaseline);
+        Assert.DoesNotContain(model.Types, t => t.Key == "Removed");
         await model.CloseCaptureCommand.ExecuteAsync(null);
-        Assert.True(second.Disposed); Assert.False(model.HasCapture); Assert.Null(model.Graph);
+        Assert.True(second.Disposed);
+        Assert.False(model.HasCapture);
+        Assert.Null(model.Graph);
     }
 
     [Fact]
     public async Task CancellationAndFailurePreservePreviousCaptureAndBaseline()
     {
         var first = new Session(Summary([Type("Page", 1, 10)]));
-        var profiler = new Profiler(); profiler.Sessions.Enqueue(first);
+        var profiler = new Profiler();
+        profiler.Sessions.Enqueue(first);
         await using var model = new MemoryProfilerViewModel(profiler, new Files(), new FakeDesktop(), new ProcessMemorySampler());
-        await model.OpenDumpCommand.ExecuteAsync(null); model.SetBaselineCommand.Execute(null);
+        await model.OpenDumpCommand.ExecuteAsync(null);
+        model.SetBaselineCommand.Execute(null);
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        profiler.Open = async token => { started.SetResult(); await Task.Delay(Timeout.Infinite, token); throw new InvalidOperationException(); };
-        var opening = model.OpenDumpCommand.ExecuteAsync(null); await started.Task;
-        Assert.True(model.IsBusy); Assert.False(model.CaptureCommand.CanExecute(null));
-        model.OpenDumpCancelCommand.Execute(null); await opening;
-        Assert.Same(first.Summary, model.Summary); Assert.True(model.HasBaseline); Assert.False(first.Disposed);
-        Assert.False(model.IsBusy); Assert.Contains("cancelled", model.Status);
+        profiler.Open = async token =>
+        {
+            started.SetResult();
+            await Task.Delay(Timeout.Infinite, token);
+            throw new InvalidOperationException();
+        };
+        var opening = model.OpenDumpCommand.ExecuteAsync(null);
+        await started.Task;
+        Assert.True(model.IsBusy);
+        Assert.False(model.CaptureCommand.CanExecute(null));
+        model.OpenDumpCancelCommand.Execute(null);
+        await opening;
+        Assert.Same(first.Summary, model.Summary);
+        Assert.True(model.HasBaseline);
+        Assert.False(first.Disposed);
+        Assert.False(model.IsBusy);
+        Assert.Contains("cancelled", model.Status);
         profiler.Open = _ => Task.FromException<IMemorySession>(new InvalidDataException("Full heap data missing"));
         await model.OpenDumpCommand.ExecuteAsync(null);
-        Assert.Same(first.Summary, model.Summary); Assert.Contains("Full heap data missing", model.Status);
+        Assert.Same(first.Summary, model.Summary);
+        Assert.Contains("Full heap data missing", model.Status);
         Assert.False(model.IsBusy);
     }
 
@@ -73,7 +97,8 @@ public sealed class MemoryProfilerViewModelTests
     public async Task OlderInspectionCannotOverwriteNewerObjectSelection()
     {
         var session = new Session(Summary([Type("Page", 2, 20)]));
-        var profiler = new Profiler(); profiler.Sessions.Enqueue(session);
+        var profiler = new Profiler();
+        profiler.Sessions.Enqueue(session);
         await using var model = new MemoryProfilerViewModel(profiler, new Files(), new FakeDesktop(), new ProcessMemorySampler());
         await model.OpenDumpCommand.ExecuteAsync(null);
         var pending = new TaskCompletionSource<MemoryObjectDetails>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -81,15 +106,18 @@ public sealed class MemoryProfilerViewModelTests
         var older = model.Browser.InspectObjectCommand.ExecuteAsync(1);
         await model.Browser.OpenReferenceTargetCommand.ExecuteAsync(session.Reference with { ToId = 2 });
         Assert.Equal(2, model.Browser.Details!.Object.Id);
-        pending.SetResult(session.Detail(1)); await older;
-        Assert.Equal(2, model.Browser.Details.Object.Id); Assert.False(model.Browser.IsInspecting);
+        pending.SetResult(session.Detail(1));
+        await older;
+        Assert.Equal(2, model.Browser.Details.Object.Id);
+        Assert.False(model.Browser.IsInspecting);
     }
 
     [Fact]
     public async Task EmptySearchClearsPreviousInspectionAndCleanupEstimate()
     {
         var session = new Session(Summary([Type("Page", 1, 10)]));
-        var profiler = new Profiler(); profiler.Sessions.Enqueue(session);
+        var profiler = new Profiler();
+        profiler.Sessions.Enqueue(session);
         await using var model = new MemoryProfilerViewModel(profiler, new Files(), new FakeDesktop(), new ProcessMemorySampler());
         await model.OpenDumpCommand.ExecuteAsync(null);
         model.Browser.SelectedIncomingReference = session.Reference;
@@ -97,9 +125,13 @@ public sealed class MemoryProfilerViewModelTests
         Assert.NotNull(model.Browser.ReleaseEstimate);
         session.Query = _ => Task.FromResult(new MemoryObjectPage(0, []));
         model.ObjectFilter = "absent type";
-        Assert.Empty(model.Objects); Assert.Null(model.SelectedObject);
-        Assert.Null(model.Browser.Details); Assert.Null(model.Graph); Assert.Null(model.Browser.ReleaseEstimate);
-        Assert.Null(model.Browser.SelectedReference); Assert.Null(model.Browser.SelectedIncomingReference);
+        Assert.Empty(model.Objects);
+        Assert.Null(model.SelectedObject);
+        Assert.Null(model.Browser.Details);
+        Assert.Null(model.Graph);
+        Assert.Null(model.Browser.ReleaseEstimate);
+        Assert.Null(model.Browser.SelectedReference);
+        Assert.Null(model.Browser.SelectedIncomingReference);
         Assert.False(model.Browser.EstimateObjectCommand.CanExecute(null));
         Assert.False(model.Browser.EstimateReferenceCommand.CanExecute(null));
     }
@@ -108,13 +140,20 @@ public sealed class MemoryProfilerViewModelTests
     public async Task ProcessSelectionCarriesIdentityAndUserAnalysisLimitsToCapture()
     {
         var session = new Session(Summary([Type("Page", 1, 10)]));
-        var profiler = new Profiler(); profiler.Sessions.Enqueue(session);
+        var profiler = new Profiler();
+        profiler.Sessions.Enqueue(session);
         await using var model = new MemoryProfilerViewModel(profiler, new Files(), new FakeDesktop(), new ProcessMemorySampler());
         await model.RefreshProcessesCommand.ExecuteAsync(null);
-        model.LimitAnalysis = true; model.MaxObjects = 250_000; model.MaxReferences = 2_000_000; model.RuntimeIndex = 1; model.DacPath = "C:\\runtime\\mscordacwks.dll";
+        model.LimitAnalysis = true;
+        model.MaxObjects = 250_000;
+        model.MaxReferences = 2_000_000;
+        model.RuntimeIndex = 1;
+        model.DacPath = "C:\\runtime\\mscordacwks.dll";
         await model.CaptureCommand.ExecuteAsync(null);
-        Assert.Equal(125, profiler.LastCapture!.ProcessId); Assert.Equal(55, profiler.LastCapture.ProcessStartTimeUtcTicks);
-        Assert.Equal(250_000, profiler.LastCapture.MaxObjects); Assert.Equal(2_000_000, profiler.LastCapture.MaxReferences);
+        Assert.Equal(125, profiler.LastCapture!.ProcessId);
+        Assert.Equal(55, profiler.LastCapture.ProcessStartTimeUtcTicks);
+        Assert.Equal(250_000, profiler.LastCapture.MaxObjects);
+        Assert.Equal(2_000_000, profiler.LastCapture.MaxReferences);
         Assert.Equal(1, profiler.LastCapture.RuntimeIndex);
         Assert.Equal(model.DacPath, profiler.LastCapture.DacPath);
     }
@@ -123,42 +162,51 @@ public sealed class MemoryProfilerViewModelTests
     public async Task CaptureReadsTheWholeHeapUnlessTheUserLimitsIt()
     {
         var session = new Session(Summary([Type("Page", 1, 10)]));
-        var profiler = new Profiler(); profiler.Sessions.Enqueue(session);
+        var profiler = new Profiler();
+        profiler.Sessions.Enqueue(session);
         await using var model = new MemoryProfilerViewModel(profiler, new Files(), new FakeDesktop(), new ProcessMemorySampler());
         await model.RefreshProcessesCommand.ExecuteAsync(null);
         Assert.False(model.LimitAnalysis);
         await model.CaptureCommand.ExecuteAsync(null);
-        Assert.Equal(0, profiler.LastCapture!.MaxObjects); Assert.Equal(0, profiler.LastCapture.MaxReferences);
+        Assert.Equal(0, profiler.LastCapture!.MaxObjects);
+        Assert.Equal(0, profiler.LastCapture.MaxReferences);
     }
 
     [Fact]
     public async Task BrowserHistoryWalksBackAndForwardAndFieldsLoadLazily()
     {
         var session = new Session(Summary([Type("Page", 1, 10)]));
-        var profiler = new Profiler(); profiler.Sessions.Enqueue(session);
+        var profiler = new Profiler();
+        profiler.Sessions.Enqueue(session);
         await using var model = new MemoryProfilerViewModel(profiler, new Files(), new FakeDesktop(), new ProcessMemorySampler());
         await model.OpenDumpCommand.ExecuteAsync(null);
         Assert.Equal(0, model.Browser.Details!.Object.Id);
         Assert.Equal(2, model.Browser.FieldNodes.Count);
         var owner = model.Browser.FieldNodes[1];
-        Assert.True(owner.IsReference); Assert.Single(owner.Children); Assert.True(owner.Children[0].IsPlaceholder);
+        Assert.True(owner.IsReference);
+        Assert.Single(owner.Children);
+        Assert.True(owner.Children[0].IsPlaceholder);
         owner.IsExpanded = true;
         while (owner.IsLoading) await Task.Delay(5);
         Assert.Equal(new[] { "Name", "Owner" }, owner.Children.Select(c => c.Name));
         await model.Browser.OpenNodeCommand.ExecuteAsync(owner);
         Assert.Equal(1, model.Browser.Details!.Object.Id);
         await model.Browser.InspectObjectCommand.ExecuteAsync(5);
-        Assert.True(model.Browser.CanGoBack); Assert.False(model.Browser.CanGoForward);
+        Assert.True(model.Browser.CanGoBack);
+        Assert.False(model.Browser.CanGoForward);
         Assert.Equal(new[] { 0, 1, 5 }, model.Browser.Trail.Select(t => t.Id));
         await model.Browser.BackCommand.ExecuteAsync(null);
-        Assert.Equal(1, model.Browser.Details!.Object.Id); Assert.True(model.Browser.CanGoForward);
+        Assert.Equal(1, model.Browser.Details!.Object.Id);
+        Assert.True(model.Browser.CanGoForward);
         await model.Browser.BackCommand.ExecuteAsync(null);
-        Assert.Equal(0, model.Browser.Details!.Object.Id); Assert.False(model.Browser.CanGoBack);
+        Assert.Equal(0, model.Browser.Details!.Object.Id);
+        Assert.False(model.Browser.CanGoBack);
         await model.Browser.ForwardCommand.ExecuteAsync(null);
         Assert.Equal(1, model.Browser.Details!.Object.Id);
         await model.Browser.InspectObjectCommand.ExecuteAsync(9);
         Assert.False(model.Browser.CanGoForward);
-        Assert.NotNull(model.Browser.RetainedComposition); Assert.Single(model.Browser.RetainedTypes);
+        Assert.NotNull(model.Browser.RetainedComposition);
+        Assert.Single(model.Browser.RetainedTypes);
     }
 
     [Fact]
@@ -168,7 +216,9 @@ public sealed class MemoryProfilerViewModelTests
             [new("MainWindow", "0x1", 1, 4000, "Page", 3)]);
         var first = new Session(Summary([Type("Page", 2, 20)]) with { Insights = [insight], Generations = [new("Generation2", 2, 20)] });
         var second = new Session(Summary([Type("Page", 6, 60)]));
-        var profiler = new Profiler(); profiler.Sessions.Enqueue(first); profiler.Sessions.Enqueue(second);
+        var profiler = new Profiler();
+        profiler.Sessions.Enqueue(first);
+        profiler.Sessions.Enqueue(second);
         await using var model = new MemoryProfilerViewModel(profiler, new Files(), new FakeDesktop(), new ProcessMemorySampler());
         await model.OpenDumpCommand.ExecuteAsync(null);
         Assert.Equal(5, model.Kpis.Count);
@@ -204,21 +254,29 @@ public sealed class MemoryProfilerViewModelTests
         var files = new Files();
         await using var model = new MemoryProfilerViewModel(profiler, files, new FakeDesktop(), new Sampler());
         await model.OpenDumpCommand.ExecuteAsync(null);
-        Assert.Single(model.Snapshots); Assert.False(model.HasComparison); Assert.False(model.HasBaseline);
+        Assert.Single(model.Snapshots);
+        Assert.False(model.HasComparison);
+        Assert.False(model.HasBaseline);
         Assert.True(model.LeakSteps[1].IsNext);
         await model.OpenDumpCommand.ExecuteAsync(null);
-        Assert.Same(model.Snapshots[0], model.BaselineSnapshot); Assert.True(model.HasComparison);
+        Assert.Same(model.Snapshots[0], model.BaselineSnapshot);
+        Assert.True(model.HasComparison);
         Assert.Equal(20, Assert.Single(model.ComparisonRows).BytesDelta);
         await model.OpenDumpCommand.ExecuteAsync(null);
         // The newest snapshot is compared with the previous one and Page grew in all three.
         Assert.Same(model.Snapshots[1], model.BaselineSnapshot);
         var page = Assert.Single(model.ComparisonRows);
-        Assert.True(page.GrowsEveryTime); Assert.Equal("Grows every time", page.Badge); Assert.Equal([20d, 40, 70], page.Trend);
+        Assert.True(page.GrowsEveryTime);
+        Assert.Equal("Grows every time", page.Badge);
+        Assert.Equal([20d, 40, 70], page.Trend);
         var steady = model.Findings[0];
-        Assert.Equal("steady-growth", steady.Insight.Id); Assert.Equal("High", steady.Severity);
+        Assert.Equal("steady-growth", steady.Insight.Id);
+        Assert.Equal("High", steady.Severity);
         Assert.Equal("Danger", model.ComparisonTiles.Single(t => t.Label == "Steady growth").Tone);
         Assert.Equal(3, model.TimelineMarkers.Count);
-        Assert.True(model.Snapshots[2].IsCurrent); Assert.True(model.Snapshots[1].IsBaseline); Assert.True(model.Snapshots[2].IsGrowth);
+        Assert.True(model.Snapshots[2].IsCurrent);
+        Assert.True(model.Snapshots[1].IsBaseline);
+        Assert.True(model.Snapshots[2].IsGrowth);
 
         // A baseline picked by the user sticks for later captures.
         model.CompareWithCommand.Execute(model.Snapshots[0]);
@@ -241,7 +299,8 @@ public sealed class MemoryProfilerViewModelTests
         model.ComparisonFilter = "New";
         Assert.Equal("Fresh", Assert.Single(model.ComparisonRows).Key);
         model.RemoveSnapshotCommand.Execute(model.Snapshots[0]);
-        Assert.Null(model.BaselineSnapshot); Assert.Equal(3, model.Snapshots.Count);
+        Assert.Null(model.BaselineSnapshot);
+        Assert.Equal(3, model.Snapshots.Count);
 
         var report = Path.Combine(Path.GetTempPath(), $"memory-report-{Guid.NewGuid():N}.html");
         try
@@ -249,16 +308,21 @@ public sealed class MemoryProfilerViewModelTests
             files.SavePath = report;
             await model.ExportReportCommand.ExecuteAsync(null);
             var html = await File.ReadAllTextAsync(report);
-            Assert.Contains("Memory report", html); Assert.Contains("Managed heap across snapshots", html);
+            Assert.Contains("Memory report", html);
+            Assert.Contains("Managed heap across snapshots", html);
         }
-        finally { File.Delete(report); }
+        finally
+        {
+            File.Delete(report);
+        }
     }
 
     [Fact]
     public async Task GroupsSunburstAndLiveMemoryFollowTheSelection()
     {
         var session = new Session(Summary([Type("Page", 3, 30)]));
-        var profiler = new Profiler(); profiler.Sessions.Enqueue(session);
+        var profiler = new Profiler();
+        profiler.Sessions.Enqueue(session);
         var sampler = new Sampler();
         await using var model = new MemoryProfilerViewModel(profiler, new Files(), new FakeDesktop(), sampler);
         await model.OpenDumpCommand.ExecuteAsync(null);
@@ -267,7 +331,8 @@ public sealed class MemoryProfilerViewModelTests
         Assert.Equal(("Page", "Retention"), (session.GroupRequests[^1].TypeKey, session.GroupRequests[^1].By));
         Assert.Contains("FinalizerQueue", session.GroupRequests[^1].HiddenRootKinds!);
         Assert.Equal(["List<Page> · _items"], model.GroupRows[0].Steps);
-        Assert.True(model.GroupRows[0].IsRoot); Assert.True(model.GroupRows[1].IsCollectible);
+        Assert.True(model.GroupRows[0].IsRoot);
+        Assert.True(model.GroupRows[1].IsCollectible);
         model.InspectGroupCommand.Execute(model.GroupRows[0]);
         while (model.Browser.Details?.Object.Id != 0) await Task.Delay(5);
         model.InstanceGrouping = "None";
@@ -286,8 +351,11 @@ public sealed class MemoryProfilerViewModelTests
 
         await model.RefreshProcessesCommand.ExecuteAsync(null);
         Assert.NotNull(model.SelectedProcess);
-        model.Timeline.SampleMemory(); sampler.PrivateBytes = 200 << 20; model.Timeline.SampleMemory();
-        Assert.Equal(2, model.Timeline.LiveSamples.Count); Assert.True(model.Timeline.HasLiveSamples);
+        model.Timeline.SampleMemory();
+        sampler.PrivateBytes = 200 << 20;
+        model.Timeline.SampleMemory();
+        Assert.Equal(2, model.Timeline.LiveSamples.Count);
+        Assert.True(model.Timeline.HasLiveSamples);
         Assert.Contains("200.00 MiB", model.Timeline.LiveMemoryText);
     }
 
@@ -348,7 +416,8 @@ public sealed class MemoryProfilerViewModelTests
     [Fact]
     public async Task GroupingTypesAssignsEachRowItsGroupAndNamesTheGroupingProperty()
     {
-        var profiler = new Profiler(); profiler.Sessions.Enqueue(new Session(Summary([Type("Small", 1, 10), Type("Large", 1, 90)])));
+        var profiler = new Profiler();
+        profiler.Sessions.Enqueue(new Session(Summary([Type("Small", 1, 10), Type("Large", 1, 90)])));
         await using var model = new MemoryProfilerViewModel(profiler, new Files(), new FakeDesktop(), new ProcessMemorySampler());
         await model.OpenDumpCommand.ExecuteAsync(null);
         Assert.Equal(MemoryTypeGrouping.None, model.TypeGrouping);
@@ -372,7 +441,8 @@ public sealed class MemoryProfilerViewModelTests
     [Fact]
     public async Task AComparisonRowOpensItsTypeUnlessTheTypeIsGoneOrACaptureIsLoading()
     {
-        var profiler = new Profiler(); profiler.Sessions.Enqueue(new Session(Summary([Type("Page", 1, 10)])));
+        var profiler = new Profiler();
+        profiler.Sessions.Enqueue(new Session(Summary([Type("Page", 1, 10)])));
         await using var model = new MemoryProfilerViewModel(profiler, new Files(), new FakeDesktop(), new ProcessMemorySampler());
         await model.OpenDumpCommand.ExecuteAsync(null);
         static ComparisonRow Row(string key, bool gone) => new(key, key, "app", 0, 1, 0, 10, !gone, gone, false, []);
@@ -385,24 +455,39 @@ public sealed class MemoryProfilerViewModelTests
         Assert.Equal("Page", model.SelectedType?.Key);
 
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        profiler.Open = async token => { started.SetResult(); await Task.Delay(Timeout.Infinite, token); throw new InvalidOperationException(); };
-        var opening = model.OpenDumpCommand.ExecuteAsync(null); await started.Task;
+        profiler.Open = async token =>
+        {
+            started.SetResult();
+            await Task.Delay(Timeout.Infinite, token);
+            throw new InvalidOperationException();
+        };
+        var opening = model.OpenDumpCommand.ExecuteAsync(null);
+        await started.Task;
         Assert.False(model.OpenComparisonRowCommand.CanExecute(Row("Page", gone: false)));
-        model.OpenDumpCancelCommand.Execute(null); await opening;
+        model.OpenDumpCancelCommand.Execute(null);
+        await opening;
     }
 
     [Fact]
     public async Task OpeningATypeIsUnavailableWhileACaptureLoads()
     {
-        var profiler = new Profiler(); profiler.Sessions.Enqueue(new Session(Summary([Type("Page", 1, 10)])));
+        var profiler = new Profiler();
+        profiler.Sessions.Enqueue(new Session(Summary([Type("Page", 1, 10)])));
         await using var model = new MemoryProfilerViewModel(profiler, new Files(), new FakeDesktop(), new ProcessMemorySampler());
         await model.OpenDumpCommand.ExecuteAsync(null);
         Assert.True(model.OpenTypeCommand.CanExecute("Page"));
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        profiler.Open = async token => { started.SetResult(); await Task.Delay(Timeout.Infinite, token); throw new InvalidOperationException(); };
-        var opening = model.OpenDumpCommand.ExecuteAsync(null); await started.Task;
+        profiler.Open = async token =>
+        {
+            started.SetResult();
+            await Task.Delay(Timeout.Infinite, token);
+            throw new InvalidOperationException();
+        };
+        var opening = model.OpenDumpCommand.ExecuteAsync(null);
+        await started.Task;
         Assert.False(model.OpenTypeCommand.CanExecute("Page"));
-        model.OpenDumpCancelCommand.Execute(null); await opening;
+        model.OpenDumpCancelCommand.Execute(null);
+        await opening;
         Assert.True(model.OpenTypeCommand.CanExecute("Page"));
     }
 
@@ -410,7 +495,8 @@ public sealed class MemoryProfilerViewModelTests
     public async Task FailedGraphLeavesTheObjectItsFieldsAndWhatItRetains()
     {
         var session = new Session(Summary([Type("Page", 1, 10)]));
-        var profiler = new Profiler(); profiler.Sessions.Enqueue(session);
+        var profiler = new Profiler();
+        profiler.Sessions.Enqueue(session);
         await using var model = new MemoryProfilerViewModel(profiler, new Files(), new FakeDesktop(), new ProcessMemorySampler());
         await model.OpenDumpCommand.ExecuteAsync(null);
         session.GraphLoad = _ => Task.FromException<MemoryGraph>(new InvalidOperationException("graph unavailable"));
@@ -427,7 +513,8 @@ public sealed class MemoryProfilerViewModelTests
     public async Task FailedDetailsLeaveTheGraphAndStillObserveTheOtherParts()
     {
         var session = new Session(Summary([Type("Page", 1, 10)]));
-        var profiler = new Profiler(); profiler.Sessions.Enqueue(session);
+        var profiler = new Profiler();
+        profiler.Sessions.Enqueue(session);
         await using var model = new MemoryProfilerViewModel(profiler, new Files(), new FakeDesktop(), new ProcessMemorySampler());
         await model.OpenDumpCommand.ExecuteAsync(null);
         session.Inspection = _ => Task.FromException<MemoryObjectDetails>(new InvalidOperationException("details unavailable"));
@@ -452,18 +539,22 @@ public sealed class MemoryProfilerViewModelTests
             await Task.Delay(Timeout.Infinite, token);
             throw new InvalidOperationException();
         };
-        var profiler = new Profiler(); profiler.Sessions.Enqueue(session);
+        var profiler = new Profiler();
+        profiler.Sessions.Enqueue(session);
         await using var model = new MemoryProfilerViewModel(profiler, new Files(), new FakeDesktop(), new ProcessMemorySampler());
         await model.RefreshProcessesCommand.ExecuteAsync(null);
         Assert.True(model.CaptureCommand.CanExecute(null));
         var opening = model.OpenDumpCommand.ExecuteAsync(null);
         await entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
-        Assert.False(model.IsBusy); Assert.True(model.HasCapture);
+        Assert.False(model.IsBusy);
+        Assert.True(model.HasCapture);
         Assert.False(model.CaptureCommand.CanExecute(null));
         model.OpenDumpCancelCommand.Execute(null);
         await opening.WaitAsync(TimeSpan.FromSeconds(10));
-        Assert.Same(summary, model.Summary); Assert.False(session.Disposed);
-        Assert.Null(model.Browser.Details); Assert.False(model.Browser.IsInspecting);
+        Assert.Same(summary, model.Summary);
+        Assert.False(session.Disposed);
+        Assert.Null(model.Browser.Details);
+        Assert.False(model.Browser.IsInspecting);
         Assert.Contains("cancelled", model.Status);
         Assert.True(model.CaptureCommand.CanExecute(null));
     }
@@ -476,29 +567,39 @@ public sealed class MemoryProfilerViewModelTests
         var more = new MemoryGraph([new(Obj(1), 0, true, false), new(Obj(2), -1, false, true)],
             [new(10, 2, 1, "a", "b", "f", "Strong", false, false), new(11, 3, 1, "x", "b", "g", "Strong", false, false)], true, "");
         var merged = MemoryProfilerViewModel.Merge(current, more);
-        Assert.Equal(2, merged.Nodes.Count); Assert.Single(merged.Nodes, n => n.IsFocus);
+        Assert.Equal(2, merged.Nodes.Count);
+        Assert.Single(merged.Nodes, n => n.IsFocus);
         Assert.Equal(10, Assert.Single(merged.References).Id);
         Assert.True(merged.IsTruncated);
     }
 
     private static MemoryTypeSummary Type(string key, int count, long bytes) => new(key, key, "fixture", count, bytes, count, bytes);
+
     private static HeapSummary Summary(IReadOnlyList<MemoryTypeSummary> types) => new("fixture.dmp", ".NET 10", "X64", DateTimeOffset.UtcNow,
         types.Sum(t => t.Count), types.Sum(t => t.Bytes), types.Sum(t => t.Bytes), 0, 0, 1, 1, true, [], types);
+
     private sealed class Sampler : IProcessMemorySampler
     {
         public long PrivateBytes { get; set; } = 100 << 20;
         public bool Exited { get; set; }
         public ProcessMemorySample? Sample(int processId, long startTimeUtcTicks) => Exited ? null : new(DateTimeOffset.Now, PrivateBytes, PrivateBytes / 2);
     }
+
     private sealed class Profiler : IMemoryProfiler
     {
         public Queue<IMemorySession> Sessions { get; } = [];
         public Func<CancellationToken, Task<IMemorySession>>? Open { get; set; }
         public HeapCaptureRequest? LastCapture { get; private set; }
+
         public Task<IMemorySession> OpenAsync(HeapCaptureRequest request, CancellationToken cancellationToken = default)
-        { LastCapture = request; return Open?.Invoke(cancellationToken) ?? Task.FromResult(Sessions.Dequeue()); }
+        {
+            LastCapture = request;
+            return Open?.Invoke(cancellationToken) ?? Task.FromResult(Sessions.Dequeue());
+        }
+
         public Task<IReadOnlyList<ProfileProcess>> GetProcessesAsync(CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<ProfileProcess>>([new(125, "fixture", 55, 100, ".NET")]);
     }
+
     private sealed class Session(HeapSummary summary) : IMemorySession
     {
         public HeapSummary Summary => summary;
@@ -515,9 +616,15 @@ public sealed class MemoryProfilerViewModelTests
         public Task<MemoryObjectPage> GetObjectsAsync(MemoryObjectQuery query, CancellationToken cancellationToken = default) => Query?.Invoke(query) ?? Task.FromResult(new MemoryObjectPage(1, [Object(0)]));
         public Task<MemoryObjectDetails> InspectAsync(int objectId, CancellationToken cancellationToken = default) => CancellableInspection?.Invoke(objectId, cancellationToken) ?? Inspection?.Invoke(objectId) ?? Task.FromResult(Detail(objectId));
         public Task<MemoryGraph> GetGraphAsync(MemoryGraphRequest request, CancellationToken cancellationToken = default) => GraphLoad?.Invoke(request) ?? Task.FromResult(new MemoryGraph([new(Object(request.ObjectId), 0, true, true)], [], false, "fixture"));
+
         public Task<MemoryReleaseEstimate> EstimateReleaseAsync(MemoryReleaseRequest request, CancellationToken cancellationToken = default)
-        { LastRelease = request; return Task.FromResult(new MemoryReleaseEstimate(10, 1, true, false, "model", [], [0], null)); }
+        {
+            LastRelease = request;
+            return Task.FromResult(new MemoryReleaseEstimate(10, 1, true, false, "model", [], [0], null));
+        }
+
         public List<MemoryNeighborRequest> NeighborRequests { get; } = [];
+
         public Task<MemoryGraph> GetNeighborsAsync(MemoryNeighborRequest request, CancellationToken cancellationToken = default)
         {
             NeighborRequests.Add(request);
@@ -525,22 +632,29 @@ public sealed class MemoryProfilerViewModelTests
             return Task.FromResult(new MemoryGraph([new(Object(request.ObjectId), 0, false, false), new(owner, -1, false, false)],
                 [new(500 + request.ObjectId, owner.Id, request.ObjectId, "owner", "page", "_page", "Strong reference", false, false)], false, "1 owner"));
         }
+
         public Task<MemoryDominatorPage> GetDominatorsAsync(MemoryDominatorQuery query, CancellationToken cancellationToken = default) =>
             Task.FromResult(new MemoryDominatorPage(query.ParentId, query.TypeKey, 1, 10,
                 [new MemoryDominatorNode("Page", "Page", 1, 10, 10, query.ParentId is null ? 1 : 0, Object(query.ParentId is null ? 0 : 7))], 0, 0));
+
         public Task<MemoryRetainedComposition> GetRetainedAsync(int objectId, CancellationToken cancellationToken = default) =>
             Task.FromResult(new MemoryRetainedComposition(objectId, 10, 1, [new("Page", 1, 10, "Page")], false));
+
         public List<MemoryFlowRequest> FlowRequests { get; } = [];
+
         public Task<MemoryRetentionFlow> GetRetentionFlowAsync(MemoryFlowRequest request, CancellationToken cancellationToken = default)
         {
             FlowRequests.Add(request);
             return Task.FromResult(new MemoryRetentionFlow("flow", [new(0, 0, "Page", "Page", "Target", 1, 10, "Page", 0), new(1, 1, "Cache.Pages", "Static Cache.Pages", "Static", 1, 10)],
                 [new(1, 0, "", 1, 10)], 1, 1, 0, false));
         }
+
         public Task<MemoryObjectChildren> GetChildrenAsync(MemoryChildrenRequest request, CancellationToken cancellationToken = default) =>
             ChildrenLoad?.Invoke(request) ?? Task.FromResult(new MemoryObjectChildren(request.ObjectId, "Object", "{Page}", 2, request.Skip,
                 [new("Name", "System.String", "\"page\"", "Field"), new("Owner", "Owner", "{Owner}", "Field", request.ObjectId + 1, 20, 10, HasChildren: true)]));
+
         public List<MemoryGroupRequest> GroupRequests { get; } = [];
+
         public Task<MemoryInstanceGroups> GetInstanceGroupsAsync(MemoryGroupRequest request, CancellationToken cancellationToken = default)
         {
             GroupRequests.Add(request);
@@ -548,7 +662,9 @@ public sealed class MemoryProfilerViewModelTests
                 [new("Static|Cache.Pages", "Cache.Pages", "Static App.Cache.Pages", "Static", 2, 20, 20, ["Cache.Pages", "List<Page> · _items"], [Object(0), Object(1)]),
                  new("unrooted", "No GC root", "", "Unrooted", 1, 10, 10, [], [Object(2)])], 0, 0, false, "2 distinct retention paths across 3 instances"));
         }
+
         public List<MemoryDominatorTreeRequest> TreeRequests { get; } = [];
+
         public Task<MemorySunburst> GetDominatorTreeAsync(MemoryDominatorTreeRequest request, CancellationToken cancellationToken = default)
         {
             TreeRequests.Add(request);
@@ -556,8 +672,14 @@ public sealed class MemoryProfilerViewModelTests
             var top = new MemorySunburstNode("o0", "Page", "Page", "Page", 1, 10, 0, [leaf]);
             return Task.FromResult(new MemorySunburst(new("heap", "", "Heap", "", 1, 10, null, [top]), 10, false));
         }
-        public ValueTask DisposeAsync() { Disposed = true; return ValueTask.CompletedTask; }
+
+        public ValueTask DisposeAsync()
+        {
+            Disposed = true;
+            return ValueTask.CompletedTask;
+        }
     }
+
     private sealed class Files : IFileDialogService
     {
         public Task<string?> OpenFileAsync(string title, string filter, string? initialDirectory = null) => Task.FromResult<string?>("fixture.dmp");

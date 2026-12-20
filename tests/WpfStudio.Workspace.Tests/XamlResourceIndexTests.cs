@@ -8,12 +8,16 @@ public sealed class XamlResourceIndexTests
     private const string Ns = "xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\" xmlns:vm=\"clr-namespace:Demo\"";
     private static Compilation Compilation => XamlResourceResolutionTests.SemanticFixture;
     private static string Assembly => Compilation.Assembly.Identity.GetDisplayName();
+
     private static XamlResourceDocument Identity(string logical, string? path = null, string kind = "Page") =>
         new(path ?? "C:/Project/" + logical, null, Assembly, logical, kind);
+
     private static string Dictionary(string body) => $"<ResourceDictionary {Ns}>{body}</ResourceDictionary>";
     private static string View(string dictionaries, string path = "Nmae") => $"<Window {Ns}><Window.Resources>{dictionaries}</Window.Resources><TextBlock Text=\"{{Binding {path}, Source={{StaticResource Model}}}}\"/></Window>";
+
     private static string Merge(params string[] sources) => "<ResourceDictionary><ResourceDictionary.MergedDictionaries>" +
         string.Concat(sources.Select(source => $"<ResourceDictionary Source=\"{source}\"/>")) + "</ResourceDictionary.MergedDictionaries></ResourceDictionary>";
+
     private static XamlResourceContext Context(XamlResourceDocument main, string text, XamlResourceIndex index,
         params XamlResourceDocument[] captured) => new(main.Path, Assembly, new[] { main with { Text = text } }.Concat(captured).ToArray(), Index: index);
 

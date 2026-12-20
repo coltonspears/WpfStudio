@@ -9,7 +9,8 @@ namespace WpfStudio.App.ViewModels;
 public sealed partial class EditorViewModel
 {
     /// <summary>The editor's context menu entry: the shell that shows this document opens the palette on it.</summary>
-    [RelayCommand] private void InsertControl() => XamlToolboxRequests.Request(this);
+    [RelayCommand]
+    private void InsertControl() => XamlToolboxRequests.Request(this);
 
     /// <summary>Whether a surface shows this document, so an insertion can be a snippet whose fields Tab moves between.</summary>
     internal bool HasSnippetSession => SnippetRequested is not null;

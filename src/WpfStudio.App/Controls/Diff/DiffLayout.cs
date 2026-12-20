@@ -21,7 +21,11 @@ public sealed class DiffLayout
     private DiffLayout(IReadOnlyList<DiffDisplayLine> left, IReadOnlyList<DiffDisplayLine> right, IReadOnlyList<DiffDisplayLine> inline,
         IReadOnlyList<int> sideBySideChanges, IReadOnlyList<int> inlineChanges)
     {
-        Left = left; Right = right; Inline = inline; SideBySideChanges = sideBySideChanges; InlineChanges = inlineChanges;
+        Left = left;
+        Right = right;
+        Inline = inline;
+        SideBySideChanges = sideBySideChanges;
+        InlineChanges = inlineChanges;
     }
 
     public IReadOnlyList<DiffDisplayLine> Left { get; }
@@ -45,7 +49,11 @@ public sealed class DiffLayout
         // Opened separators stay open: mark their rows visible before building either presentation.
         for (int i = 0; i < rows.Count;)
         {
-            if (visible[i]) { i++; continue; }
+            if (visible[i])
+            {
+                i++;
+                continue;
+            }
             int end = i;
             while (end < rows.Count && !visible[end]) end++;
             if (expandedGaps?.Contains(i) == true) for (int j = i; j < end; j++) visible[j] = true;
@@ -62,7 +70,8 @@ public sealed class DiffLayout
                 int end = i;
                 while (end < rows.Count && !visible[end]) end++;
                 var separator = new DiffDisplayLine(DiffLineKind.Separator, null, null, "", [], i, end);
-                left.Add(separator); right.Add(separator);
+                left.Add(separator);
+                right.Add(separator);
                 i = end;
                 continue;
             }

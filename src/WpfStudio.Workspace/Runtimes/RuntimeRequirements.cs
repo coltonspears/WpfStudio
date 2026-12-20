@@ -106,6 +106,7 @@ public static partial class RuntimeRequirements
         var match = MonikerPattern().Match(targetFramework.Trim());
         return match.Success && Version.TryParse(match.Groups["version"].Value, out var version) && version.Major >= (match.Groups["core"].Success ? 1 : 5) ? new Version(version.Major, Math.Max(0, version.Minor)) : null;
     }
+
     [GeneratedRegex(@"^net(?<core>coreapp)?(?<version>\d+\.\d+)(?:-.*)?$", RegexOptions.IgnoreCase)]
     private static partial Regex MonikerPattern();
 
@@ -117,6 +118,7 @@ public static partial class RuntimeRequirements
         runtimes.Split('\n').Select(line => ListingPattern().Match(line.Trim())).Where(match => match.Success && match.Groups["name"].Success)
             .Select(match => new InstalledRuntime(match.Groups["name"].Value, match.Groups["version"].Value)).ToArray(),
         sdks.Split('\n').Select(line => ListingPattern().Match(line.Trim())).Where(match => match.Success && !match.Groups["name"].Success).Select(match => match.Groups["version"].Value).ToArray());
+
     [GeneratedRegex(@"^(?:(?<name>[A-Za-z][\w.]+)\s+)?(?<version>\d+\.\d+\.\d+\S*)\s+\[.+\]$")]
     private static partial Regex ListingPattern();
 
@@ -130,7 +132,10 @@ public static partial class RuntimeRequirements
             await Task.WhenAll(runtimes, sdks).ConfigureAwait(false);
             return ParseInventory((await runtimes.ConfigureAwait(false)).Output, (await sdks.ConfigureAwait(false)).Output);
         }
-        catch (System.ComponentModel.Win32Exception) { return new([], []); }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            return new([], []);
+        }
     }
 
     /// <summary>
@@ -140,8 +145,14 @@ public static partial class RuntimeRequirements
     public static async Task<SdkRequirement?> FindMissingSdkAsync(string directory, CancellationToken cancellationToken)
     {
         (int ExitCode, string Output, string Error) result;
-        try { result = await ProcessRunner.CaptureAsync(ProcessRunner.DotNet(directory, "--version"), cancellationToken).ConfigureAwait(false); }
-        catch (System.ComponentModel.Win32Exception) { return new SdkRequirement(null, null, "The .NET SDK is not installed: no dotnet command was found on PATH."); }
+        try
+        {
+            result = await ProcessRunner.CaptureAsync(ProcessRunner.DotNet(directory, "--version"), cancellationToken).ConfigureAwait(false);
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            return new SdkRequirement(null, null, "The .NET SDK is not installed: no dotnet command was found on PATH.");
+        }
         if (result.ExitCode == 0) return null;
         var globalJson = FindGlobalJson(directory);
         var version = globalJson is null ? null : ReadGlobalJsonVersion(globalJson);
@@ -167,6 +178,9 @@ public static partial class RuntimeRequirements
             using var document = JsonDocument.Parse(File.ReadAllText(path), new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
             return document.RootElement.TryGetProperty("sdk", out var sdk) && sdk.ValueKind == JsonValueKind.Object && sdk.TryGetProperty("version", out var version) && version.ValueKind == JsonValueKind.String ? version.GetString() : null;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return null; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return null;
+        }
     }
 }

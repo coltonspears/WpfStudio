@@ -115,7 +115,10 @@ public sealed partial class WorkspaceEngine
         {
             while (await NextDueProjectAsync(token).ConfigureAwait(false) is { } project)
             {
-                try { await CheckProjectAsync(project, token).ConfigureAwait(false); }
+                try
+                {
+                    await CheckProjectAsync(project, token).ConfigureAwait(false);
+                }
                 // The project changed again meanwhile, and is still due.
                 catch (OperationCanceledException) when (!token.IsCancellationRequested) { }
             }
@@ -146,18 +149,30 @@ public sealed partial class WorkspaceEngine
             lock (_gate)
             {
                 token.ThrowIfCancellationRequested();
-                if (_projectDiagnostics.Due.Count == 0) { _projectDiagnostics.RoundEnded(); return null; }
+                if (_projectDiagnostics.Due.Count == 0)
+                {
+                    _projectDiagnostics.RoundEnded();
+                    return null;
+                }
                 remaining = _projectDiagnostics.Wait(ProjectErrorsDelay, LongestRest);
                 if (remaining <= TimeSpan.Zero && _projectDiagnostics.Urgent > 0) remaining = TimeSpan.FromMilliseconds(50);
             }
-            if (remaining > TimeSpan.Zero) { await Task.Delay(remaining, token).ConfigureAwait(false); continue; }
+            if (remaining > TimeSpan.Zero)
+            {
+                await Task.Delay(remaining, token).ConfigureAwait(false);
+                continue;
+            }
             await EnsurePageProjectionAsync(token).ConfigureAwait(false);
             bool several;
             ProjectId? next;
             lock (_gate)
             {
                 token.ThrowIfCancellationRequested();
-                if (_pages.Pending || CurrentSolution is not { } solution) { if (CurrentSolution is null) return null; continue; }
+                if (_pages.Pending || CurrentSolution is not { } solution)
+                {
+                    if (CurrentSolution is null) return null;
+                    continue;
+                }
                 var due = _projectDiagnostics.Due;
                 foreach (var gone in due.Keys.Where(id => !solution.ContainsProject(id)).ToArray()) due.Remove(gone);
                 next = solution.GetProjectDependencyGraph().GetTopologicallySortedProjects(token).Where(due.ContainsKey)
@@ -175,8 +190,14 @@ public sealed partial class WorkspaceEngine
     private async Task<T> AheadOfChecksAsync<T>(Func<Task<T>> request)
     {
         lock (_gate) _projectDiagnostics.Urgent++;
-        try { return await request().ConfigureAwait(false); }
-        finally { lock (_gate) _projectDiagnostics.Urgent--; }
+        try
+        {
+            return await request().ConfigureAwait(false);
+        }
+        finally
+        {
+            lock (_gate) _projectDiagnostics.Urgent--;
+        }
     }
 
     private async Task CheckProjectAsync(ProjectId id, CancellationToken token)
@@ -188,7 +209,10 @@ public sealed partial class WorkspaceEngine
             if (CurrentSolution?.GetProject(id) is not { } current || !_projectDiagnostics.Due.TryGetValue(id, out mark)) return;
             project = current;
         }
-        try { await CheckProjectAsync(project, mark, token).ConfigureAwait(false); }
+        try
+        {
+            await CheckProjectAsync(project, mark, token).ConfigureAwait(false);
+        }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             Console.Error.WriteLine("Project errors: " + exception.Message);
@@ -206,7 +230,11 @@ public sealed partial class WorkspaceEngine
         {
             token.ThrowIfCancellationRequested();
             if (!_projectDiagnostics.Due.TryGetValue(id, out var latest) || latest != mark) return;
-            if (compilation is null) { _projectDiagnostics.Due.Remove(id); return; }
+            if (compilation is null)
+            {
+                _projectDiagnostics.Due.Remove(id);
+                return;
+            }
             // An open file's analysis may have started on this project already. It is marked again whenever that becomes outdated.
             if (!_projectDiagnostics.Passes.TryGetValue(id, out var pass) || pass.Diagnostics is not null || pass.Cancellation.IsCancellationRequested)
             {

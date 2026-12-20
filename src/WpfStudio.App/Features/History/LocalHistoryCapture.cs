@@ -41,8 +41,15 @@ public sealed class LocalHistoryCapture : IDisposable
     public LocalHistoryCapture(ObservableCollection<EditorViewModel> documents, DocumentStore store, WorkspaceEditTransaction edits, ExternalChangesViewModel externalChanges,
         IMessenger messenger, IUiDispatcher dispatcher, string historyRoot, Action<string> reportFailure, CancellationToken lifetime)
     {
-        _documents = documents; _store = store; _edits = edits; _externalChanges = externalChanges; _messenger = messenger; _dispatcher = dispatcher;
-        _historyRoot = historyRoot; _reportFailure = reportFailure; _lifetime = lifetime;
+        _documents = documents;
+        _store = store;
+        _edits = edits;
+        _externalChanges = externalChanges;
+        _messenger = messenger;
+        _dispatcher = dispatcher;
+        _historyRoot = historyRoot;
+        _reportFailure = reportFailure;
+        _lifetime = lifetime;
         _documents.CollectionChanged += DocumentsChanged;
         _store.Reloading += Reloading;
         _store.Overwriting += Overwriting;
@@ -67,7 +74,11 @@ public sealed class LocalHistoryCapture : IDisposable
         if (workspace is not null && !_disposed)
         {
             var recorder = Recorder = new LocalHistoryRecorder(new LocalHistoryStore(_historyRoot, workspace.Path), ReportFailure);
-            recorder.RunAsync(async (store, token) => { await store.LoadSettingsAsync(token); return true; }).Forget();
+            recorder.RunAsync(async (store, token) =>
+            {
+                await store.LoadSettingsAsync(token);
+                return true;
+            }).Forget();
             Task.Delay(PruneDelay, _lifetime).ContinueWith(_ => recorder.PruneSoon(), CancellationToken.None, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default).Forget();
             // Tabs restored with the workspace are already open.
             foreach (var document in _documents) Opened(document);
@@ -97,7 +108,11 @@ public sealed class LocalHistoryCapture : IDisposable
     {
         var stopped = recorder.StopAsync(timeout);
         stopped.Forget();
-        lock (_stopping) { _stopping.RemoveAll(task => task.IsCompleted); _stopping.Add(stopped); }
+        lock (_stopping)
+        {
+            _stopping.RemoveAll(task => task.IsCompleted);
+            _stopping.Add(stopped);
+        }
     }
 
     /// <summary>
@@ -167,8 +182,16 @@ public sealed class LocalHistoryCapture : IDisposable
 
     private void ExternalChangesChanged(object? sender, NotifyCollectionChangedEventArgs args)
     {
-        if (args.NewItems is not null) foreach (ExternalChange change in args.NewItems) { change.PropertyChanged += ExternalChangeUpdated; _keptDiskVersions[change] = null; }
-        if (args.OldItems is not null) foreach (ExternalChange change in args.OldItems) { change.PropertyChanged -= ExternalChangeUpdated; _keptDiskVersions.Remove(change); }
+        if (args.NewItems is not null) foreach (ExternalChange change in args.NewItems)
+        {
+            change.PropertyChanged += ExternalChangeUpdated;
+            _keptDiskVersions[change] = null;
+        }
+        if (args.OldItems is not null) foreach (ExternalChange change in args.OldItems)
+        {
+            change.PropertyChanged -= ExternalChangeUpdated;
+            _keptDiskVersions.Remove(change);
+        }
         if (args.Action == NotifyCollectionChangedAction.Reset)
         {
             foreach (var change in _keptDiskVersions.Keys) change.PropertyChanged -= ExternalChangeUpdated;
@@ -187,7 +210,11 @@ public sealed class LocalHistoryCapture : IDisposable
         if (!_keptDiskVersions.TryGetValue(change, out var kept) || kept == version) return;
         _keptDiskVersions[change] = version;
         var encoding = change.Document.State.Encoding;
-        if (change.IsDeleted) { recorder.RecordDeleted(change.Path, change.EditorText, encoding); return; }
+        if (change.IsDeleted)
+        {
+            recorder.RecordDeleted(change.Path, change.EditorText, encoding);
+            return;
+        }
         recorder.Record(change.Path, change.EditorText, LocalHistoryReason.BeforeExternalChange, encoding: encoding);
         if (change.DiskText is { } disk) recorder.Record(change.Path, disk, LocalHistoryReason.ChangedOnDisk, encoding: encoding);
     }

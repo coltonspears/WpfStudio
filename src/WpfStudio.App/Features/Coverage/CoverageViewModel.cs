@@ -40,7 +40,11 @@ public sealed partial class CoverageViewModel : ObservableObject
 
     public CoverageViewModel(IWorkbenchHost host, TestsViewModel tests, IFileDialogService files, GitService git, IMessenger messenger, string dataDirectory)
     {
-        _host = host; _tests = tests; _files = files; _git = git; _store = new(dataDirectory);
+        _host = host;
+        _tests = tests;
+        _files = files;
+        _git = git;
+        _store = new(dataDirectory);
         messenger.Register<CoverageViewModel, WorkspaceChangedMessage>(this, static (coverage, message) => coverage.WorkspaceChanged(message.Workspace?.Path));
         messenger.Register<CoverageViewModel, DocumentSavedMessage>(this, static (coverage, _) => coverage.CheckEdits());
         tests.PropertyChanged += TestsChanged;
@@ -51,44 +55,93 @@ public sealed partial class CoverageViewModel : ObservableObject
     /// <summary>What the editors are to show changed: a new result, none, or the margin turned on or off.</summary>
     public event Action? Changed;
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasResult), nameof(IsBadgeShown), nameof(BadgeText)), NotifyCanExecuteChangedFor(nameof(ExportCommand), nameof(ClearCommand))]
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasResult), nameof(IsBadgeShown), nameof(BadgeText))]
+    [NotifyCanExecuteChangedFor(nameof(ExportCommand), nameof(ClearCommand))]
     public partial CoverageResult? Result { get; private set; }
+
     public bool HasResult => Result is not null;
+
     /// <summary>True while the summary covers the list of tests in the pane.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsBadgeShown))] public partial bool IsOpen { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsBadgeShown))]
+    public partial bool IsOpen { get; set; }
+
     /// <summary>While the tests are shown, a small button says there is coverage and opens it.</summary>
     public bool IsBadgeShown => HasResult && !IsOpen;
     public string BadgeText => Result is { } result ? "Coverage " + CoverageCounts.Format(result.Counts.Percent) : "";
-    partial void OnIsOpenChanged(bool value) { if (value) { UpdateHeader(); ReadChangesIfNeeded(); } }
+
+    partial void OnIsOpenChanged(bool value)
+    {
+        if (value)
+        {
+            UpdateHeader();
+            ReadChangesIfNeeded();
+        }
+    }
+
     /// <summary>Whether the editor's margin shows which lines ran.</summary>
-    [ObservableProperty] public partial bool ShowInEditor { get; set; } = true;
+    [ObservableProperty]
+    public partial bool ShowInEditor { get; set; } = true;
+
     partial void OnShowInEditorChanged(bool value) => Changed?.Invoke();
+
     /// <summary>The reports are being merged, or the last result read.</summary>
-    [ObservableProperty] public partial bool IsBusy { get; private set; }
+    [ObservableProperty]
+    public partial bool IsBusy { get; private set; }
 
     /// <summary>"78% of lines covered (1,234 of 1,580) · 64% of branches".</summary>
-    [ObservableProperty] public partial string Summary { get; private set; } = "";
+    [ObservableProperty]
+    public partial string Summary { get; private set; } = "";
+
     /// <summary>When the run was and which collector measured it.</summary>
-    [ObservableProperty] public partial string RunInfo { get; private set; } = "";
+    [ObservableProperty]
+    public partial string RunInfo { get; private set; } = "";
+
     /// <summary>Which covered files were edited since the run, whose lines may have moved.</summary>
-    [ObservableProperty] public partial string EditedNote { get; private set; } = "";
+    [ObservableProperty]
+    public partial string EditedNote { get; private set; } = "";
+
     /// <summary>How much of what was changed since the last commit is covered.</summary>
-    [ObservableProperty] public partial string ChangedNote { get; private set; } = "";
+    [ObservableProperty]
+    public partial string ChangedNote { get; private set; } = "";
+
     /// <summary>Why some test project has no coverage, one reason a line.</summary>
-    [ObservableProperty] public partial string Notes { get; private set; } = "";
+    [ObservableProperty]
+    public partial string Notes { get; private set; } = "";
+
     /// <summary>Shown instead of the summary when there is none.</summary>
-    [ObservableProperty] public partial string Message { get; private set; } = "Run tests with coverage to see which lines they reach. The Tests pane's coverage button runs the selected tests, or all of them.";
+    [ObservableProperty]
+    public partial string Message { get; private set; } = "Run tests with coverage to see which lines they reach. The Tests pane's coverage button runs the selected tests, or all of them.";
 
     public BulkObservableCollection<CoverageNode> Rows { get; } = [];
-    [ObservableProperty] public partial object? SelectedRow { get; set; }
-    [ObservableProperty] public partial string Filter { get; set; } = "";
+
+    [ObservableProperty]
+    public partial object? SelectedRow { get; set; }
+
+    [ObservableProperty]
+    public partial string Filter { get; set; } = "";
+
     partial void OnFilterChanged(string value) => ApplyFilter();
-    [ObservableProperty] public partial bool HideCovered { get; set; }
+
+    [ObservableProperty]
+    public partial bool HideCovered { get; set; }
+
     partial void OnHideCoveredChanged(bool value) => ApplyFilter();
+
     /// <summary>Only what holds changed lines that did not run.</summary>
-    [ObservableProperty] public partial bool OnlyUncoveredChanges { get; set; }
-    partial void OnOnlyUncoveredChangesChanged(bool value) { ReadChangesIfNeeded(); ApplyFilter(); }
-    [ObservableProperty] public partial string SortOrder { get; set; } = SortOrders[0];
+    [ObservableProperty]
+    public partial bool OnlyUncoveredChanges { get; set; }
+
+    partial void OnOnlyUncoveredChangesChanged(bool value)
+    {
+        ReadChangesIfNeeded();
+        ApplyFilter();
+    }
+
+    [ObservableProperty]
+    public partial string SortOrder { get; set; } = SortOrders[0];
+
     partial void OnSortOrderChanged(string value) => ApplyFilter();
 
     /// <summary>The coverage the editor of <paramref name="path"/> shows, or null for none.</summary>
@@ -97,16 +150,25 @@ public sealed partial class CoverageViewModel : ObservableObject
     // ------------------------------------------------------------------ Running
 
     private bool CanRun() => !_tests.IsHostBusy;
+
     private void TestsChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName != nameof(TestsViewModel.IsHostBusy)) return;
-        RunCommand.NotifyCanExecuteChanged(); RunAllCommand.NotifyCanExecuteChanged(); RunFailedCommand.NotifyCanExecuteChanged();
+        RunCommand.NotifyCanExecuteChanged();
+        RunAllCommand.NotifyCanExecuteChanged();
+        RunFailedCommand.NotifyCanExecuteChanged();
     }
 
     /// <summary>The selected tests in the Tests pane, or all of them when none is selected.</summary>
-    [RelayCommand(CanExecute = nameof(CanRun))] private Task RunAsync() => CollectAsync(() => _tests.RunWithCoverageAsync(_tests.Selected));
-    [RelayCommand(CanExecute = nameof(CanRun))] private Task RunAllAsync() => CollectAsync(() => _tests.RunWithCoverageAsync(null));
-    [RelayCommand(CanExecute = nameof(CanRun))] private Task RunFailedAsync() => CollectAsync(_tests.RunFailedWithCoverageAsync);
+    [RelayCommand(CanExecute = nameof(CanRun))]
+    private Task RunAsync() => CollectAsync(() => _tests.RunWithCoverageAsync(_tests.Selected));
+
+    [RelayCommand(CanExecute = nameof(CanRun))]
+    private Task RunAllAsync() => CollectAsync(() => _tests.RunWithCoverageAsync(null));
+
+    [RelayCommand(CanExecute = nameof(CanRun))]
+    private Task RunFailedAsync() => CollectAsync(_tests.RunFailedWithCoverageAsync);
+
     /// <summary>The test around the line, or the tests of the file, with coverage.</summary>
     public Task RunAtAsync(string path, int line) => CollectAsync(() => _tests.RunAtWithCoverageAsync(path, line));
 
@@ -115,7 +177,11 @@ public sealed partial class CoverageViewModel : ObservableObject
         var workspace = _host.WorkspacePath;
         var collection = await run();
         if (collection is null || workspace is null || !string.Equals(workspace, _host.WorkspacePath, StringComparison.OrdinalIgnoreCase)) return;
-        if (collection.IsCancelled) { _host.ReportStatus("Test run cancelled. The coverage shown is from before it."); return; }
+        if (collection.IsCancelled)
+        {
+            _host.ReportStatus("Test run cancelled. The coverage shown is from before it.");
+            return;
+        }
         var notes = collection.Runs.Select(run => run.Coverage.Choice.Problem).Where(problem => problem.Length > 0).Distinct().ToList();
         foreach (var (project, coverage) in collection.Runs)
             if (coverage.Choice.Collector is not null && coverage.Reports.Count == 0) notes.Add($"{Path.GetFileNameWithoutExtension(project)} wrote no coverage. Output says why.");
@@ -133,9 +199,18 @@ public sealed partial class CoverageViewModel : ObservableObject
         var token = Restart();
         CoverageResult result;
         IsBusy = true;
-        try { result = await Task.Run(() => CoverageMerger.Merge(reports, new CoveragePathMapper(files), collector, DateTimeOffset.Now, cancellationToken: token), token); }
-        catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
-        finally { EndBusy(token); }
+        try
+        {
+            result = await Task.Run(() => CoverageMerger.Merge(reports, new CoveragePathMapper(files), collector, DateTimeOffset.Now, cancellationToken: token), token);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            return;
+        }
+        finally
+        {
+            EndBusy(token);
+        }
         if (token.IsCancellationRequested) return;
         Apply(result, notes);
         IsOpen = true;
@@ -155,7 +230,10 @@ public sealed partial class CoverageViewModel : ObservableObject
     }
 
     /// <summary>Work that was replaced leaves the busy bar to the work that replaced it.</summary>
-    private void EndBusy(CancellationToken token) { if (token == _work.Token) IsBusy = false; }
+    private void EndBusy(CancellationToken token)
+    {
+        if (token == _work.Token) IsBusy = false;
+    }
 
     private void WorkspaceChanged(string? path)
     {
@@ -179,7 +257,10 @@ public sealed partial class CoverageViewModel : ObservableObject
             Apply(found.Result, found.Notes);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
-        finally { EndBusy(token); }
+        finally
+        {
+            EndBusy(token);
+        }
     }
 
     private void Apply(CoverageResult result, IReadOnlyList<string> notes)
@@ -192,7 +273,9 @@ public sealed partial class CoverageViewModel : ObservableObject
     private void Show(CoverageResult? result, IReadOnlyList<string> notes)
     {
         Result = result;
-        _changed = ChangedCoverage.None; ChangedNote = ""; EditedNote = "";
+        _changed = ChangedCoverage.None;
+        ChangedNote = "";
+        EditedNote = "";
         Notes = string.Join(Environment.NewLine, notes);
         _roots = result is null ? [] : BuildTree(result);
         SelectedRow = null;
@@ -212,19 +295,39 @@ public sealed partial class CoverageViewModel : ObservableObject
     /// <summary>A result still being written would otherwise come back the next time the solution opens.</summary>
     private async Task DeleteAfterSaveAsync(string path, Task saving)
     {
-        try { await saving; }
+        try
+        {
+            await saving;
+        }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or OperationCanceledException) { }
         _store.Delete(path);
     }
 
-    [RelayCommand] private void ShowSummary() => IsOpen = true;
-    [RelayCommand] private void HideSummary() => IsOpen = false;
-    [RelayCommand] private void ToggleEditor() => ShowInEditor = !ShowInEditor;
-    [RelayCommand] private void ClearFilter() { Filter = ""; HideCovered = false; OnlyUncoveredChanges = false; }
+    [RelayCommand]
+    private void ShowSummary() => IsOpen = true;
+
+    [RelayCommand]
+    private void HideSummary() => IsOpen = false;
+
+    [RelayCommand]
+    private void ToggleEditor() => ShowInEditor = !ShowInEditor;
+
+    [RelayCommand]
+    private void ClearFilter()
+    {
+        Filter = "";
+        HideCovered = false;
+        OnlyUncoveredChanges = false;
+    }
 
     private void UpdateHeader()
     {
-        if (Result is not { } result) { Summary = ""; RunInfo = ""; return; }
+        if (Result is not { } result)
+        {
+            Summary = "";
+            RunInfo = "";
+            return;
+        }
         var counts = result.Counts;
         Summary = $"{CoverageCounts.Format(counts.Percent)} of lines covered ({counts.Covered:N0} of {counts.Coverable:N0})"
             + (counts.BranchPercent is { } branches ? $" · {CoverageCounts.Format(branches)} of branches" : "");
@@ -251,8 +354,14 @@ public sealed partial class CoverageViewModel : ObservableObject
     private async Task CheckEditsAsync(CoverageResult result, int check, IReadOnlyDictionary<string, string> open, CancellationToken token)
     {
         string[] edited;
-        try { edited = await Task.Run(() => result.Files.Where(file => file.Stamp is { } stamp && IsEdited(file.Path, stamp, open)).Select(file => file.Path).ToArray(), token); }
-        catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
+        try
+        {
+            edited = await Task.Run(() => result.Files.Where(file => file.Stamp is { } stamp && IsEdited(file.Path, stamp, open)).Select(file => file.Path).ToArray(), token);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            return;
+        }
         // A later save asked again, or the result was replaced.
         if (check != _editCheck || !ReferenceEquals(result, Result)) return;
         EditedNote = edited.Length == 0 ? ""
@@ -271,7 +380,10 @@ public sealed partial class CoverageViewModel : ObservableObject
             if (info.Length == stamp.Length && info.LastWriteTimeUtc.Ticks == stamp.LastWriteUtcTicks) return false;
             return CoverageText.Hash(File.ReadAllText(path)) != stamp.TextHash;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return true; }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return true;
+        }
     }
 
     // ------------------------------------------------------------------ Changed lines
@@ -391,7 +503,11 @@ public sealed partial class CoverageViewModel : ObservableObject
     private Task OpenAsync(CoverageNode? row) => _host.GuardAsync(async () =>
     {
         if (row is null || row.Kind is CoverageNodeKind.Assembly or CoverageNodeKind.Namespace) return;
-        if (row.Path is not { } path) { _host.ReportStatus($"The source of {row.Name} is not on this machine"); return; }
+        if (row.Path is not { } path)
+        {
+            _host.ReportStatus($"The source of {row.Name} is not on this machine");
+            return;
+        }
         await _host.NavigateAsync(path, Math.Max(1, row.Line), 1);
     });
 
@@ -409,7 +525,11 @@ public sealed partial class CoverageViewModel : ObservableObject
         await Task.Run(() =>
         {
             using var stream = File.Create(path);
-            if (!isHtml) { CoverageExport.WriteCobertura(result, stream); return; }
+            if (!isHtml)
+            {
+                CoverageExport.WriteCobertura(result, stream);
+                return;
+            }
             using var writer = new StreamWriter(stream, new System.Text.UTF8Encoding(false));
             CoverageExport.WriteHtml(result, writer, title);
         });

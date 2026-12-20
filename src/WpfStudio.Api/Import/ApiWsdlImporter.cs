@@ -54,10 +54,24 @@ public static class ApiWsdlImporter
         var loader = new ApiWsdlLoader(text, location, limits);
         while (loader.Next() is { } pending)
         {
-            if (!pending.Address.IsFile) { loader.Skip(pending, "addresses are fetched only by the API client's import"); continue; }
-            if (FileProblem(loader, pending) is { } problem) { loader.Skip(pending, problem); continue; }
-            try { loader.Accept(pending, File.ReadAllBytes(pending.Address.LocalPath)); }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { loader.Skip(pending, "could not be read: " + exception.Message); }
+            if (!pending.Address.IsFile)
+            {
+                loader.Skip(pending, "addresses are fetched only by the API client's import");
+                continue;
+            }
+            if (FileProblem(loader, pending) is { } problem)
+            {
+                loader.Skip(pending, problem);
+                continue;
+            }
+            try
+            {
+                loader.Accept(pending, File.ReadAllBytes(pending.Address.LocalPath));
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                loader.Skip(pending, "could not be read: " + exception.Message);
+            }
         }
         return Build(loader, location, limits);
     }
@@ -75,16 +89,34 @@ public static class ApiWsdlImporter
             cancellationToken.ThrowIfCancellationRequested();
             if (pending.Address.IsFile)
             {
-                if (FileProblem(loader, pending) is { } problem) { loader.Skip(pending, problem); continue; }
+                if (FileProblem(loader, pending) is { } problem)
+                {
+                    loader.Skip(pending, problem);
+                    continue;
+                }
                 byte[] bytes;
-                try { bytes = await File.ReadAllBytesAsync(pending.Address.LocalPath, cancellationToken).ConfigureAwait(false); }
-                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { loader.Skip(pending, "could not be read: " + exception.Message); continue; }
+                try
+                {
+                    bytes = await File.ReadAllBytesAsync(pending.Address.LocalPath, cancellationToken).ConfigureAwait(false);
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    loader.Skip(pending, "could not be read: " + exception.Message);
+                    continue;
+                }
                 loader.Accept(pending, bytes);
                 continue;
             }
-            if (fetch is null) { loader.Skip(pending, "nothing to fetch it with"); continue; }
+            if (fetch is null)
+            {
+                loader.Skip(pending, "nothing to fetch it with");
+                continue;
+            }
             string fetched;
-            try { fetched = await fetch(pending.Address, cancellationToken).ConfigureAwait(false); }
+            try
+            {
+                fetched = await fetch(pending.Address, cancellationToken).ConfigureAwait(false);
+            }
             catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {
                 loader.Skip(pending, "could not be fetched: " + exception.Message.TrimEnd('.'));
@@ -120,7 +152,10 @@ public static class ApiWsdlImporter
             var file = new FileInfo(pending.Address.LocalPath);
             return file.Exists ? loader.TooLarge(file.Length) : "the file was not found";
         }
-        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException or UnauthorizedAccessException) { return "not a path that can be read"; }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException or UnauthorizedAccessException)
+        {
+            return "not a path that can be read";
+        }
     }
 
     // ------------------------------------------------------------------ the collection
@@ -332,7 +367,11 @@ public static class ApiWsdlImporter
                     warnings.Add($"The port {name} (line {ApiWsdlLoader.Line(port)}) uses the binding {(string?)port.Attribute("binding")}, which the WSDL does not define.");
                     continue;
                 }
-                if (SoapVersion(binding) is not { } soap12) { others.Add(name); continue; }
+                if (SoapVersion(binding) is not { } soap12)
+                {
+                    others.Add(name);
+                    continue;
+                }
                 var address = (string?)(port.Element((soap12 ? Soap12 : Soap11) + "address") ?? port.Element((soap12 ? Soap11 : Soap12) + "address"))?.Attribute("location");
                 ports.Add(new Port(serviceName, Documentation(service), name, binding, soap12, Absolute(address, loader)));
             }
@@ -435,7 +474,11 @@ public static class ApiWsdlImporter
                 var target = (string?)definitions.Attribute("targetNamespace") ?? "";
                 foreach (var child in definitions.Elements())
                 {
-                    if (child.Name == Wsdl + "service") { Services.Add(child); continue; }
+                    if (child.Name == Wsdl + "service")
+                    {
+                        Services.Add(child);
+                        continue;
+                    }
                     var table = child.Name == Wsdl + "message" ? Messages : child.Name == Wsdl + "portType" ? PortTypes : child.Name == Wsdl + "binding" ? Bindings : null;
                     if (table is not null && ApiWsdlSchemas.Name((string?)child.Attribute("name"), target) is { } name) table.TryAdd(name, child);
                 }

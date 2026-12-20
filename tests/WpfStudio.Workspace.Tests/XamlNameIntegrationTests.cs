@@ -123,7 +123,10 @@ public sealed class XamlNameIntegrationTests
             var build = await new BuildService().RunAsync(new(project, BuildOperation.Build, "Release"));
             Assert.Equal(0, build.ExitCode);
         }
-        finally { Directory.Delete(directory, true); }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
     }
 
     /// <summary>

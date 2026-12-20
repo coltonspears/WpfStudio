@@ -219,7 +219,12 @@ internal sealed class InsomniaImportContext
             request.Headers.RemoveAll(header => header.Key.Equals("Content-Type", StringComparison.OrdinalIgnoreCase));
             return;
         }
-        if (body.Text("fileName") is { Length: > 0 } file) { request.BodyMode = BodyMode.File; request.BodyFilePath = file; return; }
+        if (body.Text("fileName") is { Length: > 0 } file)
+        {
+            request.BodyMode = BodyMode.File;
+            request.BodyFilePath = file;
+            return;
+        }
         var text = Template(body.Text("text"));
         if (text.Length == 0) return;
         // GraphQL bodies are the JSON envelope Insomnia sends: query and variables.
@@ -245,16 +250,24 @@ internal sealed class InsomniaImportContext
         var type = auth.Text("type") ?? "";
         switch (type)
         {
-            case "none": return new ApiAuth { Kind = AuthKind.None };
-            case "inherit": return new ApiAuth { Kind = AuthKind.Inherit };
+            case "none":
+                return new ApiAuth { Kind = AuthKind.None };
+            case "inherit":
+                return new ApiAuth { Kind = AuthKind.Inherit };
             case "bearer":
                 if (Value("prefix").Trim() is { Length: > 0 } prefix && !prefix.Equals("Bearer", StringComparison.OrdinalIgnoreCase)) _unsupportedAuth.Add($"the prefix {prefix} ({owner}), sent as Bearer");
                 return new ApiAuth { Kind = AuthKind.Bearer, Token = Value("token") };
-            case "basic": return new ApiAuth { Kind = AuthKind.Basic, UserName = Value("username"), Password = Value("password") };
+            case "basic":
+                return new ApiAuth { Kind = AuthKind.Basic, UserName = Value("username"), Password = Value("password") };
             case "apikey":
-                if (auth.Text("addTo") == "cookie") { _unsupportedAuth.Add($"API key in a cookie ({owner})"); return new ApiAuth { Kind = AuthKind.None }; }
+                if (auth.Text("addTo") == "cookie")
+                {
+                    _unsupportedAuth.Add($"API key in a cookie ({owner})");
+                    return new ApiAuth { Kind = AuthKind.None };
+                }
                 return new ApiAuth { Kind = AuthKind.ApiKey, KeyName = Value("key") is { Length: > 0 } key ? key : "X-API-Key", KeyValue = Value("value"), KeyLocation = auth.Text("addTo") == "queryParams" ? ApiKeyLocation.Query : ApiKeyLocation.Header };
-            case "oauth2": return OAuth(Value, owner);
+            case "oauth2":
+                return OAuth(Value, owner);
             default:
                 _unsupportedAuth.Add($"{(type.Length == 0 ? "unknown" : type)} ({owner})");
                 return new ApiAuth { Kind = AuthKind.None };
@@ -300,7 +313,11 @@ internal sealed class InsomniaImportContext
         foreach (var (key, value) in data)
         {
             var name = prefix + key;
-            if (value is JsonObject nested) { Flatten(nested, name + ".", variables, secret, depth + 1); continue; }
+            if (value is JsonObject nested)
+            {
+                Flatten(nested, name + ".", variables, secret, depth + 1);
+                continue;
+            }
             var text = value is JsonValue scalar && scalar.TryGetValue<string>(out var plain) ? Template(plain) : value?.ToJsonString() ?? "";
             variables.Add(new KeyValue(name, text) { Secret = secret || PostmanScripts.LooksSecret(name) });
         }

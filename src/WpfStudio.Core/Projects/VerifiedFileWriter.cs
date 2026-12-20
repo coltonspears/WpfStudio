@@ -37,7 +37,10 @@ public static class VerifiedFileWriter
             var (readBack, _) = TextEncoding.Decode(await File.ReadAllBytesAsync(path, CancellationToken.None).ConfigureAwait(false));
             problem = readBack != after ? "it does not read back as written" : verify(readBack);
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { problem = exception.Message; }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            problem = exception.Message;
+        }
         if (problem == null) return;
         // Put the previous content back; a file that did not exist before is removed again.
         if (previous != null) await AtomicFile.WriteAsync(path, previous, CancellationToken.None).ConfigureAwait(false);

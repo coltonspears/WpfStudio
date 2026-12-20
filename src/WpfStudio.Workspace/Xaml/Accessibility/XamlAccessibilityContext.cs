@@ -43,8 +43,14 @@ internal static class XamlAccessibilityOptions
         {
             var path = SettingsPath;
             DateTime written;
-            try { written = File.Exists(path) ? File.GetLastWriteTimeUtc(path) : DateTime.MinValue; }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { written = DateTime.MinValue; }
+            try
+            {
+                written = File.Exists(path) ? File.GetLastWriteTimeUtc(path) : DateTime.MinValue;
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                written = DateTime.MinValue;
+            }
             lock (Gate)
             {
                 if (_cache is { } cached && cached.Path == path && cached.Written == written) return cached.Settings;

@@ -26,7 +26,10 @@ public partial class PackagesViewModel
                 projects.AddRange(report.Projects);
                 problems.AddRange(report.Problems.Select(problem => problem.Text).Where(text => text.Length > 0));
             }
-            catch (PackageListException exception) { problems.Add(exception.Message); }
+            catch (PackageListException exception)
+            {
+                problems.Add(exception.Message);
+            }
         }
         var updates = Updates.SelectMany(row => row.Summary.Usages.Select(usage => (usage.ProjectPath, row.Summary.Id, row.Summary.LatestVersion)))
             .GroupBy(entry => (Project: Path.GetFullPath(entry.ProjectPath), entry.Id), entry => entry.LatestVersion, ProjectAndId).ToDictionary(group => group.Key, group => group.First(), ProjectAndId);

@@ -44,11 +44,13 @@ public sealed class WorkspaceToolsMcpHost(IUiDispatcher dispatcher, StudioMcpHos
     private IAgentWorkspaceShell Shell => studio.AttachedShell as IAgentWorkspaceShell ?? throw new InvalidOperationException("WpfStudio is still starting. Try again in a moment.");
 
     public Task<StudioCodeActions> GetCodeActionsAsync(CodeRange range, CancellationToken cancellationToken) => OnUiAsync(() => Shell.CodeActionsForAgentAsync(range, cancellationToken), cancellationToken);
+
     public Task<CodeActionOutcome> ApplyCodeActionAsync(string path, long version, string id, bool saveDocuments, CancellationToken cancellationToken) =>
         OnUiAsync(() => Shell.ApplyCodeActionForAgentAsync(path, version, id, saveDocuments, cancellationToken), cancellationToken);
 
     public Task<StudioCoverage?> GetCoverageAsync(CancellationToken cancellationToken) => OnUiAsync(() => Task.FromResult(Shell.CoverageForAgent()), cancellationToken);
     public Task<bool> IsEditedSinceAsync(string path, CancellationToken cancellationToken) => OnUiAsync(() => Shell.CoverageEditedForAgentAsync(path, cancellationToken), cancellationToken);
+
     public Task<StudioCoverageRun> RunAsync(IReadOnlyList<StudioTestChoice> choices, bool saveDocuments, IProgress<StudioProgress> progress, CancellationToken cancellationToken) =>
         OnUiAsync(() => Shell.RunCoverageForAgentAsync(choices, saveDocuments, progress, cancellationToken), cancellationToken);
 
@@ -66,6 +68,7 @@ public sealed class WorkspaceToolsMcpHost(IUiDispatcher dispatcher, StudioMcpHos
     public Task<IReadOnlyList<StudioGitCommit>> GetLogAsync(int skip, int count, CancellationToken cancellationToken) => OnUiAsync(() => Shell.GitLogForAgentAsync(skip, count, cancellationToken), cancellationToken);
 
     public Task<StudioApiCatalog> GetRequestsAsync(CancellationToken cancellationToken) => OnUiAsync(() => Shell.ApiRequestsForAgentAsync(), cancellationToken);
+
     public Task<StudioApiResponse> SendAsync(string requestId, string? environment, Func<string, string?> refusal, CancellationToken cancellationToken) =>
         OnUiAsync(() => Shell.SendApiRequestForAgentAsync(requestId, environment, refusal, cancellationToken), cancellationToken);
 
@@ -78,10 +81,19 @@ public sealed class WorkspaceToolsMcpHost(IUiDispatcher dispatcher, StudioMcpHos
         Task<T>? started = null;
         await dispatcher.InvokeAsync(() =>
         {
-            try { started = action(); }
-            catch (Exception ex) { started = Task.FromException<T>(ex); }
+            try
+            {
+                started = action();
+            }
+            catch (Exception ex)
+            {
+                started = Task.FromException<T>(ex);
+            }
         }, token).ConfigureAwait(false);
-        try { return await started!.ConfigureAwait(false); }
+        try
+        {
+            return await started!.ConfigureAwait(false);
+        }
         catch (Exception ex) when (ex is not (OperationCanceledException or InvalidOperationException))
         {
             throw new InvalidOperationException(ex.Message, ex);

@@ -11,12 +11,15 @@ public sealed partial class InspectionViewModelTests
             OwnerType = "System.Windows.Controls.TextBlock", SourceEditToken = token,
             CanWriteSource = true, CanEdit = canEdit
         };
+
     private static readonly InspectionSourcePropertyIdentity SourceIdentity = new("Text", "System.Windows.Controls.TextBlock",
         "PresentationFramework", false, "Inlines", "System.Windows.Controls.TextBlock", "PresentationFramework",
         Guid.Parse("11111111-1111-1111-1111-111111111111"), Guid.Parse("22222222-2222-2222-2222-222222222222"));
+
     private static InspectionSourcePropertyResult SourceValidated(InspectionSourcePropertyRequest request) =>
         new(true, request.Revision, request.NodeId, request.PropertyId, request.SourceEditToken, SourceIdentity,
             request.Remove || request.VerifyOnly || request.IsNull ? null : request.Value?.Trim(), request.IsNull);
+
     private static FakeSession SourceEditingSession(Func<InspectionProperty>? property = null)
     {
         var session = SourceSession();
@@ -25,6 +28,7 @@ public sealed partial class InspectionViewModelTests
         session.ValidateSource = (request, _) => Task.FromResult(SourceValidated(request));
         return session;
     }
+
     private static void SelectSourceProperty(InspectionViewModel model)
     {
         model.SelectedNode = model.Tree[0];
@@ -36,11 +40,23 @@ public sealed partial class InspectionViewModelTests
     {
         var session = SourceEditingSession();
         int mutations = 0, temporaryValidations = 0, moduleReads = 0;
-        session.Edit = _ => { mutations++; throw new InvalidOperationException("Source writing must not mutate the target."); };
-        session.Validate = _ => { temporaryValidations++; throw new InvalidOperationException("Source validation is independent."); };
+        session.Edit = _ =>
+        {
+            mutations++;
+            throw new InvalidOperationException("Source writing must not mutate the target.");
+        };
+        session.Validate = _ =>
+        {
+            temporaryValidations++;
+            throw new InvalidOperationException("Source validation is independent.");
+        };
         session.Modules = _ => Task.FromResult(new InspectionModuleCatalog([], Status: "catalog-" + ++moduleReads));
         var validations = new List<InspectionSourcePropertyRequest>();
-        session.ValidateSource = (request, _) => { validations.Add(request); return Task.FromResult(SourceValidated(request)); };
+        session.ValidateSource = (request, _) =>
+        {
+            validations.Add(request);
+            return Task.FromResult(SourceValidated(request));
+        };
         await using var model = new InspectionViewModel(new InlineDispatcher()) { AutoRefresh = false };
         InspectionSourceEditRequest? captured = null;
         model.StubHost().SourceEdit = async (request, token) =>
@@ -58,7 +74,8 @@ public sealed partial class InspectionViewModelTests
             Assert.True((await request.ValidateAsync(true, token)).Success);
             return new(true, "Applied reviewed XAML to editor buffer.");
         };
-        await model.AttachAsync(session); SelectSourceProperty(model);
+        await model.AttachAsync(session);
+        SelectSourceProperty(model);
         Assert.Equal(6000, model.EditedValue.Length); // Full scalar text, never the abbreviated Value field.
         Assert.False(model.SelectedProperty!.CanEdit);
         Assert.True(model.WritePropertyToSourceCommand.CanExecute(null));
@@ -67,13 +84,16 @@ public sealed partial class InspectionViewModelTests
         Assert.Equal(2, validations.Count);
         Assert.All(validations, request =>
         {
-            Assert.Equal("first", request.NodeId); Assert.Equal("opaque-dp", request.PropertyId);
+            Assert.Equal("first", request.NodeId);
+            Assert.Equal("opaque-dp", request.PropertyId);
             Assert.Equal("source-v1", request.SourceEditToken);
         });
         Assert.True(validations[1].Revision > validations[0].Revision);
-        Assert.False(validations[0].VerifyOnly); Assert.True(validations[1].VerifyOnly);
+        Assert.False(validations[0].VerifyOnly);
+        Assert.True(validations[1].VerifyOnly);
         Assert.Null(validations[1].Value);
-        Assert.Equal(0, mutations); Assert.Equal(0, temporaryValidations);
+        Assert.Equal(0, mutations);
+        Assert.Equal(0, temporaryValidations);
         Assert.Equal("Applied reviewed XAML to editor buffer.", model.SourceEditStatus);
         Assert.False(model.IsSourceEditRunning);
         Assert.False(captured!.IsCurrent()); // Review delegates expire after the operation finishes.
@@ -86,7 +106,11 @@ public sealed partial class InspectionViewModelTests
     {
         var session = SourceEditingSession();
         var validations = new List<InspectionSourcePropertyRequest>();
-        session.ValidateSource = (request, _) => { validations.Add(request); return Task.FromResult(SourceValidated(request)); };
+        session.ValidateSource = (request, _) =>
+        {
+            validations.Add(request);
+            return Task.FromResult(SourceValidated(request));
+        };
         await using var model = new InspectionViewModel(new InlineDispatcher()) { AutoRefresh = false };
         model.StubHost().SourceEdit = async (request, token) =>
         {
@@ -97,14 +121,17 @@ public sealed partial class InspectionViewModelTests
             await request.ValidateAsync(true, token);
             return new(false, "Review cancelled.");
         };
-        await model.AttachAsync(session); SelectSourceProperty(model);
-        model.EditedValue = "unused draft"; model.EditAsNull = true;
+        await model.AttachAsync(session);
+        SelectSourceProperty(model);
+        model.EditedValue = "unused draft";
+        model.EditAsNull = true;
         await (remove ? model.RemovePropertyFromSourceCommand : model.WritePropertyToSourceCommand).ExecuteAsync(null);
         Assert.Equal(2, validations.Count);
         Assert.Equal(remove, validations[0].Remove);
         Assert.Equal(!remove, validations[0].IsNull);
         Assert.Equal(remove ? null : "unused draft", validations[0].Value);
-        Assert.True(validations[1].VerifyOnly); Assert.Equal(remove, validations[1].Remove);
+        Assert.True(validations[1].VerifyOnly);
+        Assert.Equal(remove, validations[1].Remove);
         Assert.Null(validations[1].Value);
         Assert.Equal("Review cancelled.", model.SourceEditStatus);
     }
@@ -129,15 +156,21 @@ public sealed partial class InspectionViewModelTests
         if (problem == "no-source-validation") session.Hello = session.Hello with { Capabilities = ["modules"] };
         await using var model = new InspectionViewModel(new InlineDispatcher()) { AutoRefresh = false };
         int reviews = 0;
-        if (problem != "no-review-handler") model.StubHost().SourceEdit = (_, _) => { reviews++; return Task.FromResult(new InspectionSourceEditOutcome(true, "Unexpected")); };
-        await model.AttachAsync(session, debugging: true); SelectSourceProperty(model);
+        if (problem != "no-review-handler") model.StubHost().SourceEdit = (_, _) =>
+        {
+            reviews++;
+            return Task.FromResult(new InspectionSourceEditOutcome(true, "Unexpected"));
+        };
+        await model.AttachAsync(session, debugging: true);
+        SelectSourceProperty(model);
         if (problem == "outside-properties") model.SelectedProperty = property with { PropertyId = "unobserved" };
         if (problem == "paused") model.SetDebuggerState(true);
         Assert.False(model.WritePropertyToSourceCommand.CanExecute(null));
         Assert.False(model.RemovePropertyFromSourceCommand.CanExecute(null));
         await model.WritePropertyToSourceCommand.ExecuteAsync(null);
         await model.RemovePropertyFromSourceCommand.ExecuteAsync(null);
-        Assert.Equal(0, reviews); Assert.Equal(0, session.ModuleReads);
+        Assert.Equal(0, reviews);
+        Assert.Equal(0, session.ModuleReads);
     }
 
     [Fact]
@@ -146,17 +179,23 @@ public sealed partial class InspectionViewModelTests
         var session = SourceEditingSession(() => SourceWritable(canEdit: true));
         var review = new TaskCompletionSource<InspectionSourceEditOutcome>(TaskCreationOptions.RunContinuationsAsynchronously);
         int mutations = 0;
-        session.Edit = request => { mutations++; return Task.FromResult(new InspectionPropertyEditResult(request.OperationId, "Unknown")); };
+        session.Edit = request =>
+        {
+            mutations++;
+            return Task.FromResult(new InspectionPropertyEditResult(request.OperationId, "Unknown"));
+        };
         await using var model = new InspectionViewModel(new InlineDispatcher()) { AutoRefresh = false };
         model.StubHost().SourceEdit = (_, _) => review.Task;
-        await model.AttachAsync(session); SelectSourceProperty(model);
+        await model.AttachAsync(session);
+        SelectSourceProperty(model);
         var pending = model.WritePropertyToSourceCommand.ExecuteAsync(null);
         Assert.True(model.IsSourceEditRunning);
         Assert.False(model.ApplyPropertyCommand.CanExecute(null));
         Assert.False(model.ValidatePropertyCommand.CanExecute(null));
         await model.ApplyPropertyCommand.ExecuteAsync(null);
         Assert.Equal(0, mutations);
-        review.SetResult(new(false, "Cancelled")); await pending;
+        review.SetResult(new(false, "Cancelled"));
+        await pending;
         await model.ApplyPropertyCommand.ExecuteAsync(null);
         Assert.Equal(1, mutations);
         Assert.False(model.WritePropertyToSourceCommand.CanExecute(null));
@@ -171,17 +210,27 @@ public sealed partial class InspectionViewModelTests
         var completion = new TaskCompletionSource<InspectionSourceEditOutcome>(TaskCreationOptions.RunContinuationsAsynchronously);
         InspectionSourceEditRequest? captured = null;
         await using var model = new InspectionViewModel(new InlineDispatcher()) { AutoRefresh = false };
-        model.StubHost().SourceEdit = (request, _) => { captured = request; return completion.Task; };
-        await model.AttachAsync(session); SelectSourceProperty(model);
+        model.StubHost().SourceEdit = (request, _) =>
+        {
+            captured = request;
+            return completion.Task;
+        };
+        await model.AttachAsync(session);
+        SelectSourceProperty(model);
         model.Properties.CollectionChanged += (_, e) =>
-        { if (e.Action == System.Collections.Specialized.NotifyCollectionChangedAction.Reset) model.SelectedProperty = null; };
+        {
+            if (e.Action == System.Collections.Specialized.NotifyCollectionChangedAction.Reset) model.SelectedProperty = null;
+        };
         model.Tree.CollectionChanged += (_, e) =>
-        { if (e.Action == System.Collections.Specialized.NotifyCollectionChangedAction.Reset) model.SelectedNode = null; };
+        {
+            if (e.Action == System.Collections.Specialized.NotifyCollectionChangedAction.Reset) model.SelectedNode = null;
+        };
         var pending = model.WritePropertyToSourceCommand.ExecuteAsync(null);
         await model.RefreshCommand.ExecuteAsync(null); // Reseeds the unchanged, clean 6,000-character draft.
         Assert.True(captured!.IsCurrent());
         Assert.True((await captured.ValidateAsync(true, default)).Success);
-        completion.SetResult(new(false, "Cancelled current review")); await pending;
+        completion.SetResult(new(false, "Cancelled current review"));
+        await pending;
         Assert.Equal("Cancelled current review", model.SourceEditStatus);
     }
 
@@ -203,11 +252,17 @@ public sealed partial class InspectionViewModelTests
         session.Modules = _ => modules.Task;
         await using var model = new InspectionViewModel(new InlineDispatcher()) { AutoRefresh = false };
         int reviews = 0;
-        model.StubHost().SourceEdit = (_, _) => { reviews++; return Task.FromResult(new InspectionSourceEditOutcome(true, "Stale source edit")); };
-        await model.AttachAsync(session, debugging: true); SelectSourceProperty(model);
+        model.StubHost().SourceEdit = (_, _) =>
+        {
+            reviews++;
+            return Task.FromResult(new InspectionSourceEditOutcome(true, "Stale source edit"));
+        };
+        await model.AttachAsync(session, debugging: true);
+        SelectSourceProperty(model);
         var pending = model.WritePropertyToSourceCommand.ExecuteAsync(null);
         await ChangeSourceEditContextAsync(model, change, () => property = property with { SourceEditToken = "source-v2" });
-        modules.SetResult(new([])); await pending;
+        modules.SetResult(new([]));
+        await pending;
         Assert.Equal(0, reviews);
         Assert.DoesNotContain("Stale source edit", model.SourceEditStatus);
         Assert.False(model.IsSourceEditRunning);
@@ -229,25 +284,34 @@ public sealed partial class InspectionViewModelTests
         var completion = new TaskCompletionSource<InspectionSourceEditOutcome>(TaskCreationOptions.RunContinuationsAsynchronously);
         InspectionSourceEditRequest? captured = null;
         await using var model = new InspectionViewModel(new InlineDispatcher()) { AutoRefresh = false };
-        model.StubHost().SourceEdit = (request, _) => { captured = request; return completion.Task; };
-        await model.AttachAsync(session, debugging: true); SelectSourceProperty(model);
+        model.StubHost().SourceEdit = (request, _) =>
+        {
+            captured = request;
+            return completion.Task;
+        };
+        await model.AttachAsync(session, debugging: true);
+        SelectSourceProperty(model);
         var pending = model.WritePropertyToSourceCommand.ExecuteAsync(null);
         await ChangeSourceEditContextAsync(model, change, () => property = property with { SourceEditToken = "source-v2" });
         Assert.False(captured!.IsCurrent());
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => captured.ValidateAsync(true, default));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => captured.RefreshModulesAsync(default));
         model.SourceEditStatus = "Newer context status";
-        completion.SetResult(new(true, "Stale edit applied")); await pending;
+        completion.SetResult(new(true, "Stale edit applied"));
+        await pending;
         Assert.Equal("Newer context status", model.SourceEditStatus);
     }
 
     [Fact]
     public async Task ASourceTokenChangeRequiresReloadBeforeStartingAnotherProposal()
     {
-        var property = SourceWritable(); var session = SourceEditingSession(() => property);
+        var property = SourceWritable();
+        var session = SourceEditingSession(() => property);
         await using var model = new InspectionViewModel(new InlineDispatcher()) { AutoRefresh = false };
         model.StubHost().SourceEdit = (_, _) => Task.FromResult(new InspectionSourceEditOutcome(false, "Cancelled"));
-        await model.AttachAsync(session); SelectSourceProperty(model); model.EditedValue = "draft";
+        await model.AttachAsync(session);
+        SelectSourceProperty(model);
+        model.EditedValue = "draft";
         property = property with { SourceEditToken = "source-v2" };
         await model.RefreshCommand.ExecuteAsync(null);
         Assert.Equal("draft", model.EditedValue);
@@ -266,7 +330,11 @@ public sealed partial class InspectionViewModelTests
         var validation = new TaskCompletionSource<InspectionSourcePropertyResult>(TaskCreationOptions.RunContinuationsAsynchronously);
         var modules = new TaskCompletionSource<InspectionModuleCatalog>(TaskCreationOptions.RunContinuationsAsynchronously);
         InspectionSourcePropertyRequest? validationRequest = null;
-        session.ValidateSource = (request, _) => { validationRequest = request; return validation.Task; };
+        session.ValidateSource = (request, _) =>
+        {
+            validationRequest = request;
+            return validation.Task;
+        };
         await using var model = new InspectionViewModel(new InlineDispatcher()) { AutoRefresh = false };
         bool reachedReview = false;
         model.StubHost().SourceEdit = async (request, token) =>
@@ -280,7 +348,8 @@ public sealed partial class InspectionViewModelTests
             reachedReview = true;
             return new(true, "Should never apply stale response");
         };
-        await model.AttachAsync(session); SelectSourceProperty(model);
+        await model.AttachAsync(session);
+        SelectSourceProperty(model);
         var pending = model.WritePropertyToSourceCommand.ExecuteAsync(null);
         model.EditedValue = "newer draft";
         model.SourceEditStatus = "Newer draft status";
@@ -300,15 +369,19 @@ public sealed partial class InspectionViewModelTests
         await using var model = new InspectionViewModel(new InlineDispatcher()) { AutoRefresh = false };
         int calls = 0;
         model.StubHost().SourceEdit = (_, _) => ++calls == 1 ? old.Task : current.Task;
-        await model.AttachAsync(SourceEditingSession()); SelectSourceProperty(model);
+        await model.AttachAsync(SourceEditingSession());
+        SelectSourceProperty(model);
         var first = model.WritePropertyToSourceCommand.ExecuteAsync(null);
-        await model.AttachAsync(SourceEditingSession()); SelectSourceProperty(model);
+        await model.AttachAsync(SourceEditingSession());
+        SelectSourceProperty(model);
         var second = model.RemovePropertyFromSourceCommand.ExecuteAsync(null);
         Assert.True(model.IsSourceEditRunning);
-        old.SetException(new InvalidOperationException("old session failure")); await first;
+        old.SetException(new InvalidOperationException("old session failure"));
+        await first;
         Assert.True(model.IsSourceEditRunning);
         Assert.DoesNotContain("old session failure", model.SourceEditStatus);
-        current.SetResult(new(false, "New session review cancelled")); await second;
+        current.SetResult(new(false, "New session review cancelled"));
+        await second;
         Assert.Equal("New session review cancelled", model.SourceEditStatus);
         Assert.False(model.IsSourceEditRunning);
     }
@@ -333,8 +406,13 @@ public sealed partial class InspectionViewModelTests
         await using var model = new InspectionViewModel(new InlineDispatcher()) { AutoRefresh = false };
         bool accepted = false;
         model.StubHost().SourceEdit = async (request, token) =>
-        { await request.ValidateAsync(false, token); accepted = true; return new(true, "Should not apply"); };
-        await model.AttachAsync(session); SelectSourceProperty(model);
+        {
+            await request.ValidateAsync(false, token);
+            accepted = true;
+            return new(true, "Should not apply");
+        };
+        await model.AttachAsync(session);
+        SelectSourceProperty(model);
         await model.WritePropertyToSourceCommand.ExecuteAsync(null);
         Assert.False(accepted);
         Assert.Contains("acknowledgement", model.SourceEditStatus, StringComparison.OrdinalIgnoreCase);
@@ -344,18 +422,44 @@ public sealed partial class InspectionViewModelTests
     {
         switch (change)
         {
-            case "draft": model.EditedValue = "new draft"; break;
+            case "draft":
+                model.EditedValue = "new draft";
+                break;
             case "draft-away-back":
-                var text = model.EditedValue; model.EditedValue = "intermediate draft"; model.EditedValue = text; break;
-            case "null-away-back": model.EditAsNull = !model.EditAsNull; model.EditAsNull = !model.EditAsNull; break;
-            case "property-away-back": model.SelectedProperty = model.Properties[1]; model.SelectedProperty = model.Properties[0]; break;
+                var text = model.EditedValue;
+                model.EditedValue = "intermediate draft";
+                model.EditedValue = text;
+                break;
+            case "null-away-back":
+                model.EditAsNull = !model.EditAsNull;
+                model.EditAsNull = !model.EditAsNull;
+                break;
+            case "property-away-back":
+                model.SelectedProperty = model.Properties[1];
+                model.SelectedProperty = model.Properties[0];
+                break;
             case "node-away-back":
-                model.SelectedNode = model.Tree[1]; model.SelectedNode = model.Tree[0]; model.SelectedProperty = model.Properties[0]; break;
-            case "source-token": changeToken(); await model.RefreshCommand.ExecuteAsync(null); break;
-            case "pause-resume": model.SetDebuggerState(true); model.SetDebuggerState(false); break;
-            case "disconnect": await model.DisconnectCommand.ExecuteAsync(null); break;
-            case "session": await model.AttachAsync(SourceEditingSession()); SelectSourceProperty(model); break;
-            default: throw new InvalidOperationException();
+                model.SelectedNode = model.Tree[1];
+                model.SelectedNode = model.Tree[0];
+                model.SelectedProperty = model.Properties[0];
+                break;
+            case "source-token":
+                changeToken();
+                await model.RefreshCommand.ExecuteAsync(null);
+                break;
+            case "pause-resume":
+                model.SetDebuggerState(true);
+                model.SetDebuggerState(false);
+                break;
+            case "disconnect":
+                await model.DisconnectCommand.ExecuteAsync(null);
+                break;
+            case "session":
+                await model.AttachAsync(SourceEditingSession());
+                SelectSourceProperty(model);
+                break;
+            default:
+                throw new InvalidOperationException();
         }
     }
 }

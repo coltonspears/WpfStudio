@@ -48,7 +48,8 @@ public sealed partial class ShellViewModel : IUserSecretsHost
     }
 
     /// <summary>The secrets of the project Build project builds (the active file's), else the startup project.</summary>
-    [RelayCommand] private Task ManageUserSecretsAsync() => GuardAsync(() => UserSecrets.OpenAsync(CurrentProject?.ProjectPath ?? StartupProject?.ProjectPath));
+    [RelayCommand]
+    private Task ManageUserSecretsAsync() => GuardAsync(() => UserSecrets.OpenAsync(CurrentProject?.ProjectPath ?? StartupProject?.ProjectPath));
 
     IReadOnlyList<WorkspaceProject> IUserSecretsHost.WorkspaceProjects => [.. Projects];
     Task<bool> IUserSecretsHost.ReviewChangesAsync(string title, IReadOnlyList<FileChange> changes, string warnings) => PreviewAsync(title, changes, warnings);

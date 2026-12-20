@@ -356,7 +356,11 @@ public sealed class DotnetWatchOutputTests
         var after = new List<string[]>();
         foreach (var line in Lines(text))
         {
-            if (builds.StartsNewBuild(DotnetWatchOutput.Classify(line))) { errors.Clear(); seen.Clear(); }
+            if (builds.StartsNewBuild(DotnetWatchOutput.Classify(line)))
+            {
+                errors.Clear();
+                seen.Clear();
+            }
             if (BuildService.ParseDiagnostic(DotnetWatchOutput.Body(line), "/work/HrApp") is { } diagnostic && seen.Add(diagnostic)) errors.Add(diagnostic);
             after.Add(errors.Select(error => error.Message).ToArray());
         }

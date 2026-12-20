@@ -30,7 +30,10 @@ public sealed class XamlFormattingIntegrationTests
             Assert.Empty(failedRequestedContext.Documents);
             Assert.NotEmpty(failedRequestedContext.Warnings);
         }
-        finally { Directory.Delete(directory, recursive: true); }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
     }
 
     [Fact]
@@ -102,7 +105,10 @@ public sealed class XamlFormattingIntegrationTests
             Assert.False((await client.RefreshDiskDocumentsAsync(new([modelPath]))).Truncated);
             Assert.NotEmpty(Assert.Single((await client.FormatXamlAsync(new(path, unsaved, 26, project))).Documents).Edits);
         }
-        finally { Directory.Delete(directory, recursive: true); }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
     }
 
     private static string Apply(string text, IReadOnlyList<TextEdit> edits)

@@ -30,6 +30,7 @@ public sealed partial class RetentionViewModel(IMemorySessionHost host) : Observ
 
     [ObservableProperty]
     public partial bool IsLoadingDominators { get; set; }
+
     public IReadOnlyList<string> RetentionCharts { get; } = ["Treemap", "Sunburst"];
 
     /// <summary>Treemap shows one level of owners; the sunburst shows several levels around the focused owner.</summary>
@@ -43,13 +44,18 @@ public sealed partial class RetentionViewModel(IMemorySessionHost host) : Observ
 
     [ObservableProperty]
     public partial bool IsLoadingSunburst { get; set; }
+
     public bool IsSunburst => RetentionChart == "Sunburst";
     private long _sunburstRevision;
     public string RetentionMapTitle => RetentionFocus is { } focus ? $"What {focus.Title} keeps alive" : "What the GC roots keep alive";
+
     public string RetentionMapDetail => RetentionFocus is { } focus ? $"{focus.RetainedText} · {focus.PercentText} of the heap · double-click {(IsSunburst ? "a segment" : "a rectangle")} to drill in"
         : host.Summary is { } s ? $"{MemorySize.Format(s.ReachableBytes)} reachable · " + (IsSunburst ? "rings show what each owner keeps alive, several levels deep" : "each rectangle is memory owned exclusively by one object or group") : "";
 
-    partial void OnRetentionChartChanged(string value) { if (value == "Sunburst") LoadSunburstAsync(host.Lifetime).Forget(host.ReportFault); }
+    partial void OnRetentionChartChanged(string value)
+    {
+        if (value == "Sunburst") LoadSunburstAsync(host.Lifetime).Forget(host.ReportFault);
+    }
 
     /// <summary>Loads the nested dominator slice around the current focus for the sunburst.</summary>
     private async Task LoadSunburstAsync(CancellationToken token)
@@ -68,12 +74,21 @@ public sealed partial class RetentionViewModel(IMemorySessionHost host) : Observ
             Sunburst = sunburst;
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) { if (!host.IsDisposed && sunburstRevision == _sunburstRevision) host.ReportStatus("The sunburst is unavailable: " + ex.Message); }
-        finally { if (sunburstRevision == _sunburstRevision) IsLoadingSunburst = false; }
+        catch (Exception ex)
+        {
+            if (!host.IsDisposed && sunburstRevision == _sunburstRevision) host.ReportStatus("The sunburst is unavailable: " + ex.Message);
+        }
+        finally
+        {
+            if (sunburstRevision == _sunburstRevision) IsLoadingSunburst = false;
+        }
     }
 
     [RelayCommand]
-    private void SetRetentionChart(string? chart) { if (chart is not null && RetentionCharts.Contains(chart)) RetentionChart = chart; }
+    private void SetRetentionChart(string? chart)
+    {
+        if (chart is not null && RetentionCharts.Contains(chart)) RetentionChart = chart;
+    }
 
     [RelayCommand]
     private void SelectSunburstNode(MemorySunburstNode? node)
@@ -107,6 +122,7 @@ public sealed partial class RetentionViewModel(IMemorySessionHost host) : Observ
 
     [RelayCommand]
     private Task RetentionUpAsync() => RetentionFocus is { } focus ? FocusDominatorAsync(focus.Parent) : Task.CompletedTask;
+
     private long HeapBytes => Math.Max(1, host.Summary?.ManagedBytes ?? 1);
 
     internal async Task LoadDominatorRootsAsync(CancellationToken token)
@@ -126,8 +142,14 @@ public sealed partial class RetentionViewModel(IMemorySessionHost host) : Observ
             if (IsSunburst) LoadSunburstAsync(host.Lifetime).Forget(host.ReportFault);
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) { if (!host.IsDisposed && revision == host.Revision) host.ReportStatus("The dominator tree is unavailable: " + ex.Message); }
-        finally { IsLoadingDominators = false; }
+        catch (Exception ex)
+        {
+            if (!host.IsDisposed && revision == host.Revision) host.ReportStatus("The dominator tree is unavailable: " + ex.Message);
+        }
+        finally
+        {
+            IsLoadingDominators = false;
+        }
     }
 
     /// <summary>Forgets the capture's tree and charts.</summary>

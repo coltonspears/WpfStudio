@@ -23,7 +23,9 @@ public sealed partial class ResxDraft(string culture, string header, string text
     public string Culture { get; } = culture;
     public string Header { get; } = header;
     public string Original { get; } = text;
-    [ObservableProperty] public partial string Text { get; set; } = text;
+
+    [ObservableProperty]
+    public partial string Text { get; set; } = text;
 }
 
 /// <summary>
@@ -56,7 +58,8 @@ public sealed partial class ResxTableViewModel : ObservableObject, IDisposable
 
     public ResxTableViewModel(IResxTableHost host, string path)
     {
-        _host = host; _path = Path.GetFullPath(path);
+        _host = host;
+        _path = Path.GetFullPath(path);
         _refresh = new(_lifetime.Token);
         Family = ResxFamily.Discover(_path, []);
         _host.DocumentsChanged += OnDocumentsChanged;
@@ -67,27 +70,48 @@ public sealed partial class ResxTableViewModel : ObservableObject, IDisposable
     /// <summary>The rows the filter lets through, in the chosen order; replaced in one notification.</summary>
     public BulkObservableCollection<ResxRowViewModel> Rows { get; } = [];
     public IReadOnlyList<string> SortOrders { get; } = [FileOrder, ByName];
-    [ObservableProperty] public partial string SortOrder { get; set; } = FileOrder;
-    [ObservableProperty] public partial string Filter { get; set; } = "";
-    [ObservableProperty] public partial bool MissingOnly { get; set; }
+
+    [ObservableProperty]
+    public partial string SortOrder { get; set; } = FileOrder;
+
+    [ObservableProperty]
+    public partial string Filter { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool MissingOnly { get; set; }
+
     partial void OnSortOrderChanged(string value) => ApplyView();
     partial void OnFilterChanged(string value) => ApplyView();
     partial void OnMissingOnlyChanged(bool value) => ApplyView();
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(RenameKeyCommand), nameof(DuplicateKeyCommand), nameof(DeleteKeyCommand))]
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RenameKeyCommand), nameof(DuplicateKeyCommand), nameof(DeleteKeyCommand))]
     public partial ResxRowViewModel? SelectedRow { get; set; }
+
     /// <summary>"12 of 40 resources", or why the table cannot show the files.</summary>
-    [ObservableProperty] public partial string Summary { get; private set; } = "";
+    [ObservableProperty]
+    public partial string Summary { get; private set; } = "";
+
     /// <summary>A file of the family that cannot be read, and what to do about it; empty when all can.</summary>
-    [ObservableProperty] public partial string Problem { get; private set; } = "";
-    [ObservableProperty] public partial ResxClassInfo? ClassInfo { get; private set; }
+    [ObservableProperty]
+    public partial string Problem { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial ResxClassInfo? ClassInfo { get; private set; }
+
     public string ClassSummary => ClassInfo?.Summary ?? "Strongly typed class: looking…";
     public bool HasClass => ClassInfo?.HasClass == true;
     /// <summary>A class can be created when there is none, no hand-written file is in its way and a project gives it a namespace.</summary>
     public bool CanCreateClass => ClassInfo is { HasClass: false, DesignerExists: false, Project: not null };
-    [ObservableProperty] public partial bool CreatePublicClass { get; set; }
+
+    [ObservableProperty]
+    public partial bool CreatePublicClass { get; set; }
+
     partial void OnClassInfoChanged(ResxClassInfo? value)
     {
-        OnPropertyChanged(nameof(ClassSummary)); OnPropertyChanged(nameof(HasClass)); OnPropertyChanged(nameof(CanCreateClass));
+        OnPropertyChanged(nameof(ClassSummary));
+        OnPropertyChanged(nameof(HasClass));
+        OnPropertyChanged(nameof(CanCreateClass));
         CreateClassCommand.NotifyCanExecuteChanged();
     }
 
@@ -116,7 +140,11 @@ public sealed partial class ResxTableViewModel : ObservableObject, IDisposable
     {
         _rediscover |= rediscover;
         if (_disposed) return;
-        if (!IsActive) { _stale = true; return; }
+        if (!IsActive)
+        {
+            _stale = true;
+            return;
+        }
         _refresh.RunAsync(delay, RefreshCoreAsync).Forget(_host.ReportFault);
     }
 
@@ -135,7 +163,10 @@ public sealed partial class ResxTableViewModel : ObservableObject, IDisposable
                 var directory = Path.GetDirectoryName(_path) ?? "";
                 var baseName = Path.GetFileNameWithoutExtension(ResxFamily.Split(_path).NeutralPath);
                 IEnumerable<string> onDisk = [];
-                try { if (Directory.Exists(directory)) onDisk = Directory.EnumerateFiles(directory, baseName + ".*.resx").ToArray(); }
+                try
+                {
+                    if (Directory.Exists(directory)) onDisk = Directory.EnumerateFiles(directory, baseName + ".*.resx").ToArray();
+                }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
                 family = ResxFamily.Discover(_path, onDisk.Concat(snapshot.OpenPaths.Where(path => string.Equals(Path.GetDirectoryName(path), directory, StringComparison.OrdinalIgnoreCase))).Distinct(StringComparer.OrdinalIgnoreCase));
             }
@@ -144,19 +175,27 @@ public sealed partial class ResxTableViewModel : ObservableObject, IDisposable
             {
                 token.ThrowIfCancellationRequested();
                 string? text = snapshot.OpenTexts.TryGetValue(file.Path, out var open) ? open : await ReadDiskAsync(file.Path, token);
-                if (text is null) { files.Add((file, null, file.IsNeutral ? $"{Path.GetFileName(file.Path)} is missing: the table needs the neutral file the cultures fall back to." : null)); continue; }
+                if (text is null)
+                {
+                    files.Add((file, null, file.IsNeutral ? $"{Path.GetFileName(file.Path)} is missing: the table needs the neutral file the cultures fall back to." : null));
+                    continue;
+                }
                 files.Add(ResxFile.TryParse(text, out var error) is { } parsed ? (file, parsed, null) : (file, null, $"{Path.GetFileName(file.Path)}: {error} Fix it in the XML view."));
             }
             var info = snapshot.Rediscover ? await _host.DescribeClassAsync(family.NeutralPath, token) : null;
             return (family, files, info);
         }, token);
-        await _host.Dispatcher.InvokeAsync(() => { if (!token.IsCancellationRequested && !_disposed) Apply(family, files, info); }, token);
+        await _host.Dispatcher.InvokeAsync(() =>
+        {
+            if (!token.IsCancellationRequested && !_disposed) Apply(family, files, info);
+        }, token);
     }
 
     private Snapshot TakeSnapshot()
     {
         _stale = false;
-        var rediscover = _rediscover; _rediscover = false;
+        var rediscover = _rediscover;
+        _rediscover = false;
         var directory = Path.GetDirectoryName(_path) ?? "";
         var open = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var paths = _host.OpenDocumentPaths.Where(path => path.EndsWith(".resx", StringComparison.OrdinalIgnoreCase)).ToArray();
@@ -168,8 +207,14 @@ public sealed partial class ResxTableViewModel : ObservableObject, IDisposable
 
     private static async Task<string?> ReadDiskAsync(string path, CancellationToken token)
     {
-        try { return File.Exists(path) ? TextEncoding.Decode(await File.ReadAllBytesAsync(path, token)).Text : null; }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+        try
+        {
+            return File.Exists(path) ? TextEncoding.Decode(await File.ReadAllBytesAsync(path, token)).Text : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     private void Apply(ResxFamily family, IReadOnlyList<(ResxCultureFile File, ResxFile? Parsed, string? Error)> files, ResxClassInfo? info)
@@ -181,8 +226,10 @@ public sealed partial class ResxTableViewModel : ObservableObject, IDisposable
         bool columnsChanged = !columns.SequenceEqual(Columns);
         if (columnsChanged)
         {
-            Columns.Clear(); foreach (var column in columns) Columns.Add(column);
-            _rowsByName.Clear(); _rows.Clear();
+            Columns.Clear();
+            foreach (var column in columns) Columns.Add(column);
+            _rowsByName.Clear();
+            _rows.Clear();
         }
         var built = ResxTable.Build(_neutral, files.Where(file => !file.File.IsNeutral).Select(file => (file.File.Culture, file.Parsed)).ToArray());
         var keep = new HashSet<string>(StringComparer.Ordinal);
@@ -216,7 +263,11 @@ public sealed partial class ResxTableViewModel : ObservableObject, IDisposable
     private void Watch(ResxFamily family)
     {
         var current = family.Files.Select(file => _host.FindDocument(file.Path)).OfType<DocumentState>().ToHashSet();
-        foreach (var document in _watched.Where(document => !current.Contains(document)).ToArray()) { document.ContentChanged -= OnFileChanged; _watched.Remove(document); }
+        foreach (var document in _watched.Where(document => !current.Contains(document)).ToArray())
+        {
+            document.ContentChanged -= OnFileChanged;
+            _watched.Remove(document);
+        }
         foreach (var document in current.Where(_watched.Add)) document.ContentChanged += OnFileChanged;
     }
 
@@ -234,10 +285,16 @@ public sealed partial class ResxTableViewModel : ObservableObject, IDisposable
     // ------------------------------------------------------------------ Editing
     // A refused edit shows the stored text again, so the row never shows a value the file does not hold.
     internal void RequestValue(ResxRowViewModel row, string culture, string value) =>
-        _host.GuardAsync(async () => { if (!await SetValueAsync(row.Name, culture, value)) row.Revert(); }).Forget(_host.ReportFault);
+        _host.GuardAsync(async () =>
+        {
+            if (!await SetValueAsync(row.Name, culture, value)) row.Revert();
+        }).Forget(_host.ReportFault);
 
     internal void RequestComment(ResxRowViewModel row, string comment) =>
-        _host.GuardAsync(async () => { if (!await SetCommentAsync(row.Name, comment)) row.Revert(); }).Forget(_host.ReportFault);
+        _host.GuardAsync(async () =>
+        {
+            if (!await SetCommentAsync(row.Name, comment)) row.Revert();
+        }).Forget(_host.ReportFault);
 
     /// <summary>
     /// Sets a value. A culture value that is emptied is removed from its file, so that culture shows the neutral text again;
@@ -279,31 +336,53 @@ public sealed partial class ResxTableViewModel : ObservableObject, IDisposable
             for (int i = 0; i < edits.Count; i++)
             {
                 var document = documents[i];
-                if (!ReferenceEquals(_host.FindDocument(document.Path), document)) { _host.ReportStatus($"{document.Name} was closed while the edit waited. Try again."); return false; }
+                if (!ReferenceEquals(_host.FindDocument(document.Path), document))
+                {
+                    _host.ReportStatus($"{document.Name} was closed while the edit waited. Try again.");
+                    return false;
+                }
                 if (ResxFile.TryParse(document.Content, out var error) is not { } file)
                 {
                     _host.ReportStatus($"{document.Name} cannot be edited in the table: {error} Fix it in the XML view.");
                     return false;
                 }
                 string after;
-                try { after = edits[i].Edit(file); }
-                catch (Exception ex) when (ex is ArgumentException or InvalidOperationException) { _host.ReportStatus(ex.Message); return false; }
+                try
+                {
+                    after = edits[i].Edit(file);
+                }
+                catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+                {
+                    _host.ReportStatus(ex.Message);
+                    return false;
+                }
                 if (after != document.Content) changes.Add((document, document.Content, after));
             }
             if (changes.Count == 0) return true;
             foreach (var (document, _, after) in changes) document.Content = after;
-            _undo.Push(new(description, changes)); _redo.Clear();
+            _undo.Push(new(description, changes));
+            _redo.Clear();
             NotifyHistory();
             _host.ReportStatus(description + (changes.Count > 1 ? $" in {changes.Count} files" : "") + ". Save to keep it.");
             ScheduleRefresh(TimeSpan.Zero);
             return true;
         }
-        finally { _editGate.Release(); }
+        finally
+        {
+            _editGate.Release();
+        }
     }
 
     public bool CanUndo => _undo.Count > 0;
     public bool CanRedo => _redo.Count > 0;
-    private void NotifyHistory() { UndoCommand.NotifyCanExecuteChanged(); RedoCommand.NotifyCanExecuteChanged(); OnPropertyChanged(nameof(CanUndo)); OnPropertyChanged(nameof(CanRedo)); }
+
+    private void NotifyHistory()
+    {
+        UndoCommand.NotifyCanExecuteChanged();
+        RedoCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(CanUndo));
+        OnPropertyChanged(nameof(CanRedo));
+    }
 
     /// <summary>Takes back the table's last change, as long as the files still read as that change left them.</summary>
     [RelayCommand(CanExecute = nameof(CanUndo))]
@@ -319,11 +398,13 @@ public sealed partial class ResxTableViewModel : ObservableObject, IDisposable
             if (!ReferenceEquals(_host.FindDocument(document.Path), document) || document.Content != (undo ? after : before))
             {
                 _host.ReportStatus($"{document.Name} changed after \"{step.Description}\". Undo it in the file's XML view instead.");
-                from.Clear(); NotifyHistory();
+                from.Clear();
+                NotifyHistory();
                 return;
             }
         foreach (var (document, before, after) in step.Changes) document.Content = undo ? before : after;
-        from.Pop(); to.Push(step);
+        from.Pop();
+        to.Push(step);
         NotifyHistory();
         _host.ReportStatus((undo ? "Undid: " : "Redid: ") + step.Description);
         ScheduleRefresh(TimeSpan.Zero);
@@ -331,14 +412,29 @@ public sealed partial class ResxTableViewModel : ObservableObject, IDisposable
 
     // ------------------------------------------------------------------ Keys
     /// <summary>True while the box for a new name, or a row's new name, is open.</summary>
-    [ObservableProperty] public partial bool IsKeyFormOpen { get; private set; }
-    [ObservableProperty] public partial string KeyFormTitle { get; private set; } = "Add a resource";
-    [ObservableProperty] public partial string KeyName { get; set; } = "";
-    [ObservableProperty] public partial string KeyValue { get; set; } = "";
-    [ObservableProperty] public partial string KeyComment { get; set; } = "";
+    [ObservableProperty]
+    public partial bool IsKeyFormOpen { get; private set; }
+
+    [ObservableProperty]
+    public partial string KeyFormTitle { get; private set; } = "Add a resource";
+
+    [ObservableProperty]
+    public partial string KeyName { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string KeyValue { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string KeyComment { get; set; } = "";
+
     /// <summary>Why the typed name cannot be used, shown under the box as it is typed.</summary>
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(AcceptKeyCommand))] public partial string KeyError { get; private set; } = "";
-    [ObservableProperty] public partial bool IsRenaming { get; private set; }
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(AcceptKeyCommand))]
+    public partial string KeyError { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial bool IsRenaming { get; private set; }
+
     private string? _renaming;
     partial void OnKeyNameChanged(string value) => ValidateKey();
 
@@ -349,8 +445,12 @@ public sealed partial class ResxTableViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void AddKey()
     {
-        _renaming = null; IsRenaming = false; KeyFormTitle = "Add a resource";
-        KeyValue = ""; KeyComment = ""; IsKeyFormOpen = true;
+        _renaming = null;
+        IsRenaming = false;
+        KeyFormTitle = "Add a resource";
+        KeyValue = "";
+        KeyComment = "";
+        IsKeyFormOpen = true;
         KeyName = ResxNames.Suggest("New string", AllNames);
         ValidateKey();
     }
@@ -361,12 +461,21 @@ public sealed partial class ResxTableViewModel : ObservableObject, IDisposable
     private void RenameKey()
     {
         if (SelectedRow is not { } row) return;
-        _renaming = row.Name; IsRenaming = true; KeyFormTitle = $"Rename {row.Name}";
-        IsKeyFormOpen = true; KeyName = row.Name;
+        _renaming = row.Name;
+        IsRenaming = true;
+        KeyFormTitle = $"Rename {row.Name}";
+        IsKeyFormOpen = true;
+        KeyName = row.Name;
         ValidateKey();
     }
 
-    [RelayCommand] private void CancelKey() { IsKeyFormOpen = false; _renaming = null; KeyError = ""; }
+    [RelayCommand]
+    private void CancelKey()
+    {
+        IsKeyFormOpen = false;
+        _renaming = null;
+        KeyError = "";
+    }
 
     private bool CanAcceptKey() => KeyError.Length == 0;
 
@@ -378,12 +487,17 @@ public sealed partial class ResxTableViewModel : ObservableObject, IDisposable
         var name = KeyName;
         if (_renaming is { } old)
         {
-            if (old == name) { CancelKey(); return; }
+            if (old == name)
+            {
+                CancelKey();
+                return;
+            }
             CancelKey();
             await RenameAsync(old, name);
             return;
         }
-        var value = KeyValue; var comment = KeyComment;
+        var value = KeyValue;
+        var comment = KeyComment;
         CancelKey();
         if (await EditAsync($"Added {name}", [(Family.NeutralPath, file => ResxEdits.Add(file, name, ResxEdits.NormalizeNewLines(value), ResxEdits.NormalizeNewLines(comment)))]))
             SelectWhenRead(name);
@@ -395,7 +509,11 @@ public sealed partial class ResxTableViewModel : ObservableObject, IDisposable
     /// </summary>
     public async Task<bool> RenameAsync(string name, string newName)
     {
-        if (ResxNames.Validate(newName, AllNames, HasClass, name) is { } reason) { _host.ReportStatus(reason); return false; }
+        if (ResxNames.Validate(newName, AllNames, HasClass, name) is { } reason)
+        {
+            _host.ReportStatus(reason);
+            return false;
+        }
         if (ClassInfo is { HasClass: true, DesignerExists: true } info && ResxClassGenerator.PropertyName(name) is { } property
             && await _host.Dialogs.ConfirmAsync("Rename uses in C#", $"Rename {info.Options!.ClassName}.{property} in C# code too? The language service renames the generated property and every C# use, after you review the change. {{x:Static}} uses in XAML are not renamed."))
             await _host.RenameGeneratedPropertyAsync(info, property, newName);
@@ -437,21 +555,36 @@ public sealed partial class ResxTableViewModel : ObservableObject, IDisposable
     }
 
     private string? _selectAfterRead;
+
     private void SelectWhenRead(string name)
     {
         _selectAfterRead = name;
-        if (_rowsByName.TryGetValue(name, out var row) && Rows.Contains(row)) { SelectedRow = row; _selectAfterRead = null; }
+        if (_rowsByName.TryGetValue(name, out var row) && Rows.Contains(row))
+        {
+            SelectedRow = row;
+            _selectAfterRead = null;
+        }
     }
 
     partial void OnSummaryChanged(string value)
     {
-        if (_selectAfterRead is { } name && _rowsByName.TryGetValue(name, out var row) && Rows.Contains(row)) { SelectedRow = row; _selectAfterRead = null; }
+        if (_selectAfterRead is { } name && _rowsByName.TryGetValue(name, out var row) && Rows.Contains(row))
+        {
+            SelectedRow = row;
+            _selectAfterRead = null;
+        }
     }
 
     // ------------------------------------------------------------------ Larger editor
-    [ObservableProperty] public partial ResxRowViewModel? ExpandedRow { get; private set; }
-    [ObservableProperty] public partial string ExpandedValue { get; set; } = "";
-    [ObservableProperty] public partial string ExpandedComment { get; set; } = "";
+    [ObservableProperty]
+    public partial ResxRowViewModel? ExpandedRow { get; private set; }
+
+    [ObservableProperty]
+    public partial string ExpandedValue { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string ExpandedComment { get; set; } = "";
+
     public ObservableCollection<ResxDraft> ExpandedDrafts { get; } = [];
 
     /// <summary>Opens the larger editor of a row (Alt+Enter), for values that span lines.</summary>
@@ -460,7 +593,11 @@ public sealed partial class ResxTableViewModel : ObservableObject, IDisposable
     {
         row ??= SelectedRow;
         if (row is null) return;
-        if (!row.IsString) { _host.ReportStatus($"{row.Name} is {row.TypeLabel}; edit it in the XML view."); return; }
+        if (!row.IsString)
+        {
+            _host.ReportStatus($"{row.Name} is {row.TypeLabel}; edit it in the XML view.");
+            return;
+        }
         SelectedRow = row;
         ExpandedRow = row;
         ExpandedValue = row.NeutralValue.Replace("\n", Environment.NewLine);
@@ -469,7 +606,12 @@ public sealed partial class ResxTableViewModel : ObservableObject, IDisposable
         foreach (var (column, cell) in Columns.Zip(row.Cells)) ExpandedDrafts.Add(new(column.Culture, column.Header, cell.Value.Replace("\n", Environment.NewLine)));
     }
 
-    [RelayCommand] private void CloseExpanded() { ExpandedRow = null; ExpandedDrafts.Clear(); }
+    [RelayCommand]
+    private void CloseExpanded()
+    {
+        ExpandedRow = null;
+        ExpandedDrafts.Clear();
+    }
 
     /// <summary>Writes the larger editor's texts, every file in one step.</summary>
     [RelayCommand]
@@ -499,10 +641,17 @@ public sealed partial class ResxTableViewModel : ObservableObject, IDisposable
     }
 
     // ------------------------------------------------------------------ Languages
-    [ObservableProperty] public partial bool IsLanguageFormOpen { get; private set; }
+    [ObservableProperty]
+    public partial bool IsLanguageFormOpen { get; private set; }
+
     /// <summary>The culture to add, typed or picked; the list offers every culture .NET knows with its English name.</summary>
-    [ObservableProperty] public partial string NewLanguage { get; set; } = "";
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(AcceptLanguageCommand))] public partial string LanguageError { get; private set; } = "";
+    [ObservableProperty]
+    public partial string NewLanguage { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(AcceptLanguageCommand))]
+    public partial string LanguageError { get; private set; } = "";
+
     partial void OnNewLanguageChanged(string value) => LanguageError = LanguageProblem(value) ?? "";
     public IReadOnlyList<ResxCultureChoice> LanguageChoices => field ??= ResxCultures.Known.Select(culture => new ResxCultureChoice(culture.Name, $"{culture.Name} · {culture.EnglishName}")).ToArray();
 
@@ -519,21 +668,42 @@ public sealed partial class ResxTableViewModel : ObservableObject, IDisposable
         return null;
     }
 
-    [RelayCommand] private void AddLanguage() { IsLanguageFormOpen = true; NewLanguage = ""; LanguageError = ""; }
-    [RelayCommand] private void CancelLanguage() { IsLanguageFormOpen = false; LanguageError = ""; }
+    [RelayCommand]
+    private void AddLanguage()
+    {
+        IsLanguageFormOpen = true;
+        NewLanguage = "";
+        LanguageError = "";
+    }
+
+    [RelayCommand]
+    private void CancelLanguage()
+    {
+        IsLanguageFormOpen = false;
+        LanguageError = "";
+    }
+
     private bool CanAcceptLanguage() => LanguageError.Length == 0;
 
     /// <summary>Creates the culture's file as a new, unsaved document with the neutral file's header and no entries.</summary>
     [RelayCommand(CanExecute = nameof(CanAcceptLanguage))]
     private async Task AcceptLanguageAsync()
     {
-        if (LanguageProblem(NewLanguage) is { } problem) { LanguageError = problem; return; }
+        if (LanguageProblem(NewLanguage) is { } problem)
+        {
+            LanguageError = problem;
+            return;
+        }
         var name = NewLanguage.Trim();
         if (name.IndexOf(' ') is > 0 and var space) name = name[..space];
         var culture = ResxCultures.Normalize(name);
         var neutral = _host.FindDocument(Family.NeutralPath)?.Content ?? await ReadDiskAsync(Family.NeutralPath, _lifetime.Token);
         string? error = "it is missing.";
-        if (neutral is null || ResxFile.TryParse(neutral, out error) is not { } parsed) { LanguageError = $"The neutral file cannot be read: {error}"; return; }
+        if (neutral is null || ResxFile.TryParse(neutral, out error) is not { } parsed)
+        {
+            LanguageError = $"The neutral file cannot be read: {error}";
+            return;
+        }
         var path = Family.PathFor(culture);
         _host.CreateDocument(path, ResxEdits.EmptyCopy(parsed));
         IsLanguageFormOpen = false;

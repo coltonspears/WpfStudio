@@ -64,16 +64,33 @@ public sealed partial class CommandPaletteViewModel : ObservableObject, IDisposa
     public CommandPaletteViewModel(ICommandPaletteHost host) => _host = host;
 
     public ObservableCollection<PaletteEntry> Results { get; } = [];
-    [ObservableProperty] public partial string Query { get; set; } = "";
-    [ObservableProperty] public partial bool IsOpen { get; set; }
-    partial void OnIsOpenChanged(bool value) { if (!value) EndLinePreview(); _host.PaletteOpenChanged(); }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsCommandMode), nameof(ModeLabel), nameof(Placeholder))] public partial PaletteMode Mode { get; set; }
+
+    [ObservableProperty]
+    public partial string Query { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool IsOpen { get; set; }
+
+    partial void OnIsOpenChanged(bool value)
+    {
+        if (!value) EndLinePreview();
+        _host.PaletteOpenChanged();
+    }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsCommandMode), nameof(ModeLabel), nameof(Placeholder))]
+    public partial PaletteMode Mode { get; set; }
+
     public bool IsCommandMode => Mode == PaletteMode.Commands;
+
     public string ModeLabel => Mode switch
     {
         PaletteMode.Commands => "Commands", PaletteMode.Symbols => "Symbols", PaletteMode.Outline => "File structure", PaletteMode.Recent => "Recent files", PaletteMode.Line => "Go to line", PaletteMode.Locations => "Recent locations", _ => "Files"
     };
-    [ObservableProperty] public partial PaletteEntry? Selected { get; set; }
+
+    [ObservableProperty]
+    public partial PaletteEntry? Selected { get; set; }
+
     public string Placeholder => Mode switch
     {
         PaletteMode.Commands => "Type a command name",
@@ -82,7 +99,11 @@ public sealed partial class CommandPaletteViewModel : ObservableObject, IDisposa
         PaletteMode.Locations => "Go to a place edited or visited recently",
         _ => "Go to file by name — # for a type or member, @ for this file's members, : for a line, > to run a command"
     };
-    partial void OnQueryChanged(string value) { if (!_opening) Refresh(); }
+
+    partial void OnQueryChanged(string value)
+    {
+        if (!_opening) Refresh();
+    }
 
     public void OpenFiles() => Open("");
     /// <summary>Opens on the command list; a query such as <c>"&gt; Snippet: "</c> narrows it at once.</summary>
@@ -93,22 +114,46 @@ public sealed partial class CommandPaletteViewModel : ObservableObject, IDisposa
     /// <summary>Opens on "go to line" for the active file.</summary>
     public void OpenLine() => Open(":");
     public void OpenLocations() => Open("", locationsOnly: true);
+
     private void Open(string query, bool recentOnly = false, bool locationsOnly = false)
     {
-        _recentOnly = recentOnly; _locationsOnly = locationsOnly;
+        _recentOnly = recentOnly;
+        _locationsOnly = locationsOnly;
         (_outline, _outlineKnown) = (null, false);
         _lineAccepted = false;
         // The list is made once, when both the query and the mode are set.
         _opening = true;
-        try { Query = query; IsOpen = true; }
-        finally { _opening = false; }
+        try
+        {
+            Query = query;
+            IsOpen = true;
+        }
+        finally
+        {
+            _opening = false;
+        }
         Refresh();
     }
 
-    [RelayCommand] private void Close() => IsOpen = false;
-    [RelayCommand] private Task ExecuteAsync() => _host.GuardAsync(async () => { var entry = Selected; if (entry == null) return; _lineAccepted = Mode == PaletteMode.Line; IsOpen = false; await entry.Execute(); });
-    [RelayCommand] private void Next() => Move(1);
-    [RelayCommand] private void Previous() => Move(-1);
+    [RelayCommand]
+    private void Close() => IsOpen = false;
+
+    [RelayCommand]
+    private Task ExecuteAsync() => _host.GuardAsync(async () =>
+    {
+        var entry = Selected;
+        if (entry == null) return;
+        _lineAccepted = Mode == PaletteMode.Line;
+        IsOpen = false;
+        await entry.Execute();
+    });
+
+    [RelayCommand]
+    private void Next() => Move(1);
+
+    [RelayCommand]
+    private void Previous() => Move(-1);
+
     private void Move(int delta)
     {
         if (Results.Count == 0) return;
@@ -120,17 +165,35 @@ public sealed partial class CommandPaletteViewModel : ObservableObject, IDisposa
     {
         Results.Clear();
         var query = Query.TrimStart();
-        if (_locationsOnly) { EndLinePreview(); Mode = PaletteMode.Locations; RefreshLocations(query.Trim()); return; }
+        if (_locationsOnly)
+        {
+            EndLinePreview();
+            Mode = PaletteMode.Locations;
+            RefreshLocations(query.Trim());
+            return;
+        }
         Mode = query.Length == 0 ? _recentOnly ? PaletteMode.Recent : PaletteMode.Files : query[0] switch
         {
             '>' => PaletteMode.Commands, '#' => PaletteMode.Symbols, '@' => PaletteMode.Outline, ':' => PaletteMode.Line, _ => _recentOnly ? PaletteMode.Recent : PaletteMode.Files
         };
         if (Mode is PaletteMode.Commands or PaletteMode.Symbols or PaletteMode.Outline or PaletteMode.Line) query = query[1..].Trim();
         if (Mode != PaletteMode.Line) EndLinePreview();
-        if (Mode == PaletteMode.Symbols) { RefreshSymbols(query); return; }
+        if (Mode == PaletteMode.Symbols)
+        {
+            RefreshSymbols(query);
+            return;
+        }
         _symbolSearch?.Cancel();
-        if (Mode == PaletteMode.Outline) { RefreshOutline(query); return; }
-        if (Mode == PaletteMode.Line) { RefreshLine(query); return; }
+        if (Mode == PaletteMode.Outline)
+        {
+            RefreshOutline(query);
+            return;
+        }
+        if (Mode == PaletteMode.Line)
+        {
+            RefreshLine(query);
+            return;
+        }
         // "Order.cs:120" is the file and a line of it.
         var place = Mode == PaletteMode.Commands ? null : LineTarget.SplitFile(query);
         if (place is { } named) query = named.File;
@@ -178,7 +241,11 @@ public sealed partial class CommandPaletteViewModel : ObservableObject, IDisposa
     private void RefreshLine(string query)
     {
         Selected = null;
-        if (_host.ActiveLines is not { } lines) { Results.Add(Hint("Open a file to go to a line in it", "")); return; }
+        if (_host.ActiveLines is not { } lines)
+        {
+            Results.Add(Hint("Open a file to go to a line in it", ""));
+            return;
+        }
         var range = lines.Count == 1 ? "This file has one line" : $"Lines 1 – {lines.Count}";
         if (LineTarget.Parse(query, lines.Line, lines.Count) is not { } target)
         {
@@ -189,11 +256,14 @@ public sealed partial class CommandPaletteViewModel : ObservableObject, IDisposa
         var entry = new PaletteEntry("Go to line " + target.Line + (target.Column > 1 ? ", column " + target.Column : ""),
             target.Clamped ? (target.Line == 1 ? "The first line" : $"The last line: this file has {lines.Count}") : $"{range} · the caret is on line {lines.Line}",
             () => _host.GoToLineAsync(target), Icon: "ArrowRight");
-        Results.Add(entry); Selected = entry;
+        Results.Add(entry);
+        Selected = entry;
         _previewingLine = true;
         _host.PreviewLine(target);
     }
+
     private static PaletteEntry Hint(string label, string detail) => new(label, detail, () => Task.CompletedTask, Icon: "ArrowRight");
+
     private void EndLinePreview()
     {
         if (!_previewingLine) return;
@@ -204,6 +274,7 @@ public sealed partial class CommandPaletteViewModel : ObservableObject, IDisposa
     // Each workspace file's name and workspace-relative path, the two texts a query is scored against. Worked out once for a list
     // of files, not for every file on every keystroke: the relative path alone costs two path normalizations per file.
     private (IReadOnlyList<string>? Files, string Root, (string Path, string Name, string Relative)[] Names) _workspaceFileNames = (null, "", []);
+
     private (string Path, string Name, string Relative)[] WorkspaceFileNames(string root)
     {
         var files = _host.WorkspaceFiles;
@@ -211,24 +282,32 @@ public sealed partial class CommandPaletteViewModel : ObservableObject, IDisposa
             _workspaceFileNames = (files, root, files.Select(path => Names(path, root)).ToArray());
         return _workspaceFileNames.Names;
     }
+
     private static (string Path, string Name, string Relative) Names(string path, string root) =>
         (path, Path.GetFileName(path), Path.GetRelativePath(root.Length > 0 ? root : Path.GetPathRoot(path) ?? "", path));
 
     /// <summary>'#' mode: search types and members across the solution as the query changes.</summary>
     private void RefreshSymbols(string query)
     {
-        _symbolSearch?.Cancel(); _symbolSearch?.Dispose();
+        _symbolSearch?.Cancel();
+        _symbolSearch?.Dispose();
         _symbolSearch = new();
-        Results.Clear(); Selected = null;
+        Results.Clear();
+        Selected = null;
         if (query.Length == 0) return;
         SearchSymbolsAsync(query, _symbolSearch.Token).Forget();
     }
+
     private async Task SearchSymbolsAsync(string query, CancellationToken token)
     {
         try
         {
             await Task.Delay(150, token); // Coalesce keystrokes into one worker query.
-            if (!_host.IsSymbolSearchAvailable) { _host.ReportStatus("Symbol search needs the language worker. Open a solution or restart the language service."); return; }
+            if (!_host.IsSymbolSearchAvailable)
+            {
+                _host.ReportStatus("Symbol search needs the language worker. Open a solution or restart the language service.");
+                return;
+            }
             var results = await _host.SearchSymbolsAsync(query, token);
             if (token.IsCancellationRequested || !IsOpen) return;
             Results.Clear();
@@ -236,8 +315,12 @@ public sealed partial class CommandPaletteViewModel : ObservableObject, IDisposa
             Selected = Results.FirstOrDefault();
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) { if (!token.IsCancellationRequested) _host.ReportStatus("Symbol search: " + ex.Message); }
+        catch (Exception ex)
+        {
+            if (!token.IsCancellationRequested) _host.ReportStatus("Symbol search: " + ex.Message);
+        }
     }
+
     private PaletteEntry SymbolEntry(SymbolSearchResult result)
     {
         var location = result.Location;
@@ -261,7 +344,13 @@ public sealed partial class CommandPaletteViewModel : ObservableObject, IDisposa
     private void RefreshOutline(string query)
     {
         Selected = null;
-        if (!_outlineKnown) { _symbolSearch?.Dispose(); _symbolSearch = new(); LoadOutlineAsync(_symbolSearch.Token).Forget(); return; }
+        if (!_outlineKnown)
+        {
+            _symbolSearch?.Dispose();
+            _symbolSearch = new();
+            LoadOutlineAsync(_symbolSearch.Token).Forget();
+            return;
+        }
         if (_outline is not { } outline) return;
         var entries = query.Length == 0 ? outline.Entries : outline.Entries
             .Select(entry => (entry, score: Best(FuzzyScore(entry.Name, query), FuzzyScore(entry.Container + "." + entry.Name, query) - 6)))
@@ -273,10 +362,15 @@ public sealed partial class CommandPaletteViewModel : ObservableObject, IDisposa
                 () => _host.NavigateAsync(outline.Path, entry.Line, entry.Column), entry.Kind, Icon: "Braces");
             Results.Add(item);
             // Opens on the member the caret is in: the last one to begin around it is the innermost.
-            if (query.Length == 0 && entry.Start <= outline.Caret && entry.End >= outline.Caret && (around is null || entry.Start >= around.Start)) { around = entry; Selected = item; }
+            if (query.Length == 0 && entry.Start <= outline.Caret && entry.End >= outline.Caret && (around is null || entry.Start >= around.Start))
+            {
+                around = entry;
+                Selected = item;
+            }
         }
         Selected ??= Results.FirstOrDefault();
     }
+
     private async Task LoadOutlineAsync(CancellationToken token)
     {
         try
@@ -288,7 +382,10 @@ public sealed partial class CommandPaletteViewModel : ObservableObject, IDisposa
             Refresh();
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) { if (!token.IsCancellationRequested) _host.ReportStatus("File structure: " + ex.Message); }
+        catch (Exception ex)
+        {
+            if (!token.IsCancellationRequested) _host.ReportStatus("File structure: " + ex.Message);
+        }
     }
 
     private static int? Best(int? first, int? second) => first == null ? second : second == null ? first : Math.Max(first.Value, second.Value);
@@ -303,7 +400,8 @@ public sealed partial class CommandPaletteViewModel : ObservableObject, IDisposa
             if (char.ToLowerInvariant(candidate[i]) != char.ToLowerInvariant(query[matched])) continue;
             var wordStart = i == 0 || !char.IsLetterOrDigit(candidate[i - 1]) || (char.IsUpper(candidate[i]) && char.IsLower(candidate[i - 1]));
             score += 1 + (wordStart ? 8 : 0) + (i == previous + 1 ? 5 : 0);
-            previous = i; matched++;
+            previous = i;
+            matched++;
         }
         if (matched < query.Length) return null;
         if (candidate.StartsWith(query, IgnoreCase)) score += 30;
@@ -311,5 +409,10 @@ public sealed partial class CommandPaletteViewModel : ObservableObject, IDisposa
         return score - candidate.Length / 10;
     }
 
-    public void Dispose() { _symbolSearch?.Cancel(); _symbolSearch?.Dispose(); _symbolSearch = null; }
+    public void Dispose()
+    {
+        _symbolSearch?.Cancel();
+        _symbolSearch?.Dispose();
+        _symbolSearch = null;
+    }
 }

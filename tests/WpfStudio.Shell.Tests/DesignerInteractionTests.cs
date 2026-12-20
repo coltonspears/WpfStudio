@@ -253,19 +253,40 @@ public sealed partial class DesignerTests
         public int SubscriberCount { get; private set; }
         public int Deactivations { get; private set; }
         public Func<Task> Deactivate { get; set; } = () => Task.CompletedTask;
+
         public event EventHandler<PreviewInteractionEvent>? Changed
         {
-            add { _changed += value; SubscriberCount++; }
-            remove { _changed -= value; SubscriberCount--; }
+            add
+            {
+                _changed += value;
+                SubscriberCount++;
+            }
+            remove
+            {
+                _changed -= value;
+                SubscriberCount--;
+            }
         }
+
         public Action CaptureNotification(PreviewInteractionEvent update)
         {
             var changed = _changed;
             return () => changed?.Invoke(this, update);
         }
+
         public Task<PreviewSurfaceResponse> UpdateAsync(PreviewSurfaceRequest request, CancellationToken cancellationToken = default) =>
             Task.FromResult(new PreviewSurfaceResponse(request, true));
-        public Task DeactivateAsync(CancellationToken cancellationToken = default) { Deactivations++; return Deactivate(); }
-        public void Abort(string reason) { IsAvailable = false; IsAttached = false; }
+
+        public Task DeactivateAsync(CancellationToken cancellationToken = default)
+        {
+            Deactivations++;
+            return Deactivate();
+        }
+
+        public void Abort(string reason)
+        {
+            IsAvailable = false;
+            IsAttached = false;
+        }
     }
 }

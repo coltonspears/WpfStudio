@@ -87,7 +87,10 @@ public sealed partial class ShellViewModel
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
         if (timeout is { } wait) limit.CancelAfter(wait);
-        try { return await Task.Run(() => SaveTextProtection.Read(path, text, CSharpProtectedText.Ranges, limit.Token), limit.Token); }
+        try
+        {
+            return await Task.Run(() => SaveTextProtection.Read(path, text, CSharpProtectedText.Ranges, limit.Token), limit.Token);
+        }
         catch (OperationCanceledException) when (!_lifetime.IsCancellationRequested)
         {
             return TextProtection.Unreadable($"reading its string literals took longer than {timeout!.Value.TotalSeconds:0} seconds", endIsSafe: false);
@@ -128,7 +131,8 @@ public sealed partial class ShellViewModel
             {
                 if (!_workspace.IsConnected) return ([], "C# was not formatted: the language worker is not running.");
                 await editor.SyncAsync(token);
-                version = state.Version; text = state.Content;
+                version = state.Version;
+                text = state.Content;
                 var ranges = spans?.Select(span => new SourceRange(span.Start, span.Length)).ToArray();
                 var result = await _workspace.CleanupDocumentAsync(new(state.Path, version, csharp, ranges), token);
                 warnings.AddRange(result.Warnings);
@@ -139,7 +143,8 @@ public sealed partial class ShellViewModel
             }
             else
             {
-                version = state.Version; text = state.Content;
+                version = state.Version;
+                text = state.Content;
                 var options = XamlFormattingOptionsFor(editor, config);
                 bool useProjectTypes = _workspace.IsConnected && !XamlAnalysis.ProjectReloadRequired && !XamlAnalysis.ProjectTypesPending
                     && await FormattingTypesCurrentAsync(token);

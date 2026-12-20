@@ -25,6 +25,7 @@ public static class AppKeysOverlayHost
         public PropertyChangedEventHandler? Handler;
         public FrameworkElement? Host;
     }
+
     private static readonly ConditionalWeakTable<FrameworkElement, AppKeysAttachment> Attachments = [];
 
     private static void ModelChanged(DependencyObject element, DependencyPropertyChangedEventArgs e)

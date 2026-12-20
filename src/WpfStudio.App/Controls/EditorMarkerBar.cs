@@ -25,14 +25,24 @@ public sealed class EditorMarkerBar : FrameworkElement
 
     public EditorMarkerBar()
     {
-        Width = BarWidth; Cursor = Cursors.Hand; SnapsToDevicePixels = true;
+        Width = BarWidth;
+        Cursor = Cursors.Hand;
+        SnapsToDevicePixels = true;
         _tip.PlacementTarget = this;
         Loaded += (_, _) => Observe(Editor);
         Unloaded += (_, _) => Observe(null);
     }
 
-    public EditorSurface? Editor { get => (EditorSurface?)GetValue(EditorProperty); set => SetValue(EditorProperty, value); }
-    private static void EditorChanged(DependencyObject owner, DependencyPropertyChangedEventArgs args) { if (owner is EditorMarkerBar { IsLoaded: true } bar) bar.Observe(bar.Editor); }
+    public EditorSurface? Editor
+    {
+        get => (EditorSurface?)GetValue(EditorProperty);
+        set => SetValue(EditorProperty, value);
+    }
+
+    private static void EditorChanged(DependencyObject owner, DependencyPropertyChangedEventArgs args)
+    {
+        if (owner is EditorMarkerBar { IsLoaded: true } bar) bar.Observe(bar.Editor);
+    }
 
     private void Observe(EditorSurface? editor)
     {
@@ -41,14 +51,16 @@ public sealed class EditorMarkerBar : FrameworkElement
             if (_observed is { } previous)
             {
                 previous.MarkersChanged -= OnMarkersChanged;
-                previous.TextArea.TextView.ScrollOffsetChanged -= OnViewChanged; previous.TextArea.TextView.VisualLinesChanged -= OnViewChanged;
+                previous.TextArea.TextView.ScrollOffsetChanged -= OnViewChanged;
+                previous.TextArea.TextView.VisualLinesChanged -= OnViewChanged;
                 previous.TextArea.Caret.PositionChanged -= OnViewChanged;
             }
             _observed = editor;
             if (editor is not null)
             {
                 editor.MarkersChanged += OnMarkersChanged;
-                editor.TextArea.TextView.ScrollOffsetChanged += OnViewChanged; editor.TextArea.TextView.VisualLinesChanged += OnViewChanged;
+                editor.TextArea.TextView.ScrollOffsetChanged += OnViewChanged;
+                editor.TextArea.TextView.VisualLinesChanged += OnViewChanged;
                 editor.TextArea.Caret.PositionChanged += OnViewChanged;
             }
         }
@@ -68,7 +80,12 @@ public sealed class EditorMarkerBar : FrameworkElement
         Visibility = _preferences?.ShowMarkerBar == false ? Visibility.Collapsed : Visibility.Visible;
         InvalidateVisual();
     }
-    private void PreferenceChanged(object? sender, PropertyChangedEventArgs args) { if (args.PropertyName is nameof(EditorPreferences.ShowMarkerBar) or nameof(EditorPreferences.HighlightOccurrences)) OnMarkersChanged(); }
+
+    private void PreferenceChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName is nameof(EditorPreferences.ShowMarkerBar) or nameof(EditorPreferences.HighlightOccurrences)) OnMarkersChanged();
+    }
+
     private void OnViewChanged(object? sender, EventArgs args) => InvalidateVisual();
 
     private IReadOnlyList<EditorMark> Marks => _marks ??= _observed?.Marks() ?? [];
@@ -79,8 +96,10 @@ public sealed class EditorMarkerBar : FrameworkElement
         var view = editor.TextArea.TextView;
         return ActualHeight / Math.Max(1, Math.Max(view.DocumentHeight, view.ActualHeight));
     }
+
     private static double Top(EditorSurface editor, int line, double scale) => editor.TextArea.TextView.GetVisualTopByDocumentLine(Math.Clamp(line, 1, editor.Document.LineCount)) * scale;
     private static double Bottom(EditorSurface editor, int line, double scale) => line >= editor.Document.LineCount ? editor.TextArea.TextView.DocumentHeight * scale : Top(editor, line + 1, scale);
+
     /// <summary>Where a mark of some height goes so that it stands beside the middle of its line.</summary>
     private double Beside(EditorSurface editor, int line, double scale, double height) =>
         Math.Clamp((Top(editor, line, scale) + Bottom(editor, line, scale) - height) / 2, 0, Math.Max(0, ActualHeight - height));
@@ -107,6 +126,7 @@ public sealed class EditorMarkerBar : FrameworkElement
     }
 
     private Brush Find(string key, Brush fallback) => TryFindResource(key) as Brush ?? fallback;
+
     private static string BrushKey(EditorMarkKind kind) => kind switch
     {
         EditorMarkKind.Error or EditorMarkKind.Deleted => "DangerBrush",
@@ -135,7 +155,11 @@ public sealed class EditorMarkerBar : FrameworkElement
     {
         base.OnMouseMove(e);
         double y = e.GetPosition(this).Y;
-        if (IsMouseCaptured) { Scroll(y); return; }
+        if (IsMouseCaptured)
+        {
+            Scroll(y);
+            return;
+        }
         var mark = MarkAt(y);
         _tip.Content = mark is null ? null : new TextBlock { Text = mark.Text, TextWrapping = TextWrapping.Wrap, MaxWidth = 420 };
         _tip.PlacementRectangle = new Rect(0, Math.Max(0, y - 8), ActualWidth, 16);
@@ -149,11 +173,21 @@ public sealed class EditorMarkerBar : FrameworkElement
         base.OnMouseLeftButtonDown(e);
         e.Handled = true;
         double y = e.GetPosition(this).Y;
-        if (MarkAt(y) is { } mark) { _tip.IsOpen = false; _observed?.ViewModel?.Navigate(mark.Offset); return; }
+        if (MarkAt(y) is { } mark)
+        {
+            _tip.IsOpen = false;
+            _observed?.ViewModel?.Navigate(mark.Offset);
+            return;
+        }
         CaptureMouse();
         Scroll(y);
     }
-    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e) { base.OnMouseLeftButtonUp(e); ReleaseMouseCapture(); }
+
+    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
+    {
+        base.OnMouseLeftButtonUp(e);
+        ReleaseMouseCapture();
+    }
 
     /// <summary>Brings the part of the document at a height on the bar to the middle of the view.</summary>
     private void Scroll(double y)

@@ -12,7 +12,11 @@ public partial class GrpcStreamView : UserControl
     {
         InitializeComponent();
         DataContextChanged += (_, _) => Follow();
-        Unloaded += (_, _) => { if (_messages is not null) _messages.CollectionChanged -= Added; _messages = null; };
+        Unloaded += (_, _) =>
+        {
+            if (_messages is not null) _messages.CollectionChanged -= Added;
+            _messages = null;
+        };
         Loaded += (_, _) => Follow();
     }
 

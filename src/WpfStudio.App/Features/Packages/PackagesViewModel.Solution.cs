@@ -33,6 +33,7 @@ public partial class PackagesViewModel
     public ObservableCollection<PackageUpdateRow> Updates { get; } = [];
     public ObservableCollection<VulnerablePackageRow> Vulnerabilities { get; } = [];
     public ObservableCollection<PackageConsolidationRow> Consolidation { get; } = [];
+
     public IReadOnlyList<PackageOfferChoice> OfferChoices { get; } =
         [new("Latest version", PackageUpdateRange.Latest), new("Latest minor version", PackageUpdateRange.Minor), new("Latest patch version", PackageUpdateRange.Patch)];
 
@@ -135,12 +136,14 @@ public partial class PackagesViewModel
         }
         NotifySolutionCommands();
     }
+
     private void OnRowPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(PackageVersionRow.IsSelected) or nameof(PackageVersionRow.TargetVersion)) NotifySolutionCommands();
     }
 
     partial void OnIsBusyChanged(bool value) => NotifySolutionCommands();
+
     private void NotifySolutionCommands()
     {
         CheckUpdatesCommand.NotifyCanExecuteChanged();
@@ -192,8 +195,10 @@ public partial class PackagesViewModel
     }
 
     private static bool IsSolutionFile(string? path) => Path.GetExtension(path ?? "").ToLowerInvariant() is ".sln" or ".slnx" or ".slnf";
+
     private static WorkspaceProject SolutionScope(string path, int projects) =>
         new(SolutionScopeId, $"Entire solution ({projects} project{(projects == 1 ? "" : "s")})", path, null, null, false, []);
+
     private string ScopeName => IsSolutionScope ? "the solution" : SelectedProject?.Name ?? "the project";
     private IEnumerable<WorkspaceProject> RealProjects => Projects.Where(project => project.Id != SolutionScopeId);
 
@@ -203,6 +208,7 @@ public partial class PackagesViewModel
     {
         if (!_applyingSettings) SaveSettingsAsync(value).Forget();
     }
+
     private async Task SaveSettingsAsync(bool checkOnOpen)
     {
         // The other settings (the source remembered for each workspace) are kept as they are.
@@ -389,7 +395,10 @@ public partial class PackagesViewModel
             if (token.IsCancellationRequested || _disposed) return;
             row.SetVersions(versions);
         }
-        catch (OperationCanceledException) { row.AllowReload(); }
+        catch (OperationCanceledException)
+        {
+            row.AllowReload();
+        }
         catch (Exception ex)
         {
             row.AllowReload();
@@ -406,8 +415,14 @@ public partial class PackagesViewModel
 
     private static PackageAssetsGraph? ReadGraph(string assetsPath)
     {
-        try { return File.Exists(assetsPath) ? PackageAssetsGraph.Parse(File.ReadAllText(assetsPath)) : null; }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException) { return null; }
+        try
+        {
+            return File.Exists(assetsPath) ? PackageAssetsGraph.Parse(File.ReadAllText(assetsPath)) : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            return null;
+        }
     }
 
     // ------------------------------------------------------------------ reviewed edits
@@ -456,8 +471,14 @@ public partial class PackagesViewModel
     private void OpenAdvisory(string? url)
     {
         if (string.IsNullOrWhiteSpace(url) || _desktop is null) return;
-        try { _desktop.OpenUrl(url); }
-        catch (Exception ex) { Warning = "The advisory could not be opened: " + ex.Message; }
+        try
+        {
+            _desktop.OpenUrl(url);
+        }
+        catch (Exception ex)
+        {
+            Warning = "The advisory could not be opened: " + ex.Message;
+        }
     }
 
     private bool CanConsolidate(PackageConsolidationRow? row) => CanCheck() && row is not null && PackageVersions.IsExact(row.TargetVersion);
@@ -549,7 +570,10 @@ public partial class PackagesViewModel
             {
                 if (!_disposed)
                 {
-                    try { await _workspaceChanged(); }
+                    try
+                    {
+                        await _workspaceChanged();
+                    }
                     catch (Exception ex)
                     {
                         AppendOutput("Workspace refresh failed: " + ex.Message);
@@ -574,7 +598,10 @@ public partial class PackagesViewModel
     private Progress<string> NewOutput()
     {
         var epoch = ++_outputEpoch;
-        return new(line => { if (!_disposed && _outputEpoch == epoch) AppendOutput(line); });
+        return new(line =>
+        {
+            if (!_disposed && _outputEpoch == epoch) AppendOutput(line);
+        });
     }
 
     // ------------------------------------------------------------------ Installed: transitive packages and deprecation marks
@@ -621,7 +648,10 @@ public partial class PackagesViewModel
                 for (var i = 0; i < Installed.Count; i++)
                     if (!Installed[i].IsTransitive && deprecations.TryGetValue(Installed[i].Id, out var deprecation)) Installed[i] = Installed[i] with { Deprecation = deprecation.Text };
             }
-            catch (PackageListException ex) { Warning = "Deprecated packages could not be checked: " + ex.Message; }
+            catch (PackageListException ex)
+            {
+                Warning = "Deprecated packages could not be checked: " + ex.Message;
+            }
         }
     }
 }

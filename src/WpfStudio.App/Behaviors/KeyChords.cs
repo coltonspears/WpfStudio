@@ -55,7 +55,10 @@ public static class KeyChords
         if (GetControlKControlE(element) is null) return null;
         var state = new KeyChordState();
         state.SetChords(ShortcutCatalog.CleanupChords.Select(text => KeyValuePair.Create(Shortcut.Parse(text)!, "Cleanup")));
-        var router = new KeyChordRouter(state, _ => { if (GetControlKControlE(element) is { } command && command.CanExecute(null)) command.Execute(null); });
+        var router = new KeyChordRouter(state, _ =>
+        {
+            if (GetControlKControlE(element) is { } command && command.CanExecute(null)) command.Execute(null);
+        });
         SetRouter(element, router);
         return router;
     }
@@ -70,7 +73,11 @@ public static class KeyChords
         // Most keys neither finish nor start a chord: they go through without a walk up the tree.
         if (router.State.Armed is null && !router.State.StartsChord(stroke)) return;
         var source = e.OriginalSource as DependencyObject;
-        if (CapturesKeys(source)) { router.State.Reset(); return; }
+        if (CapturesKeys(source))
+        {
+            router.State.Reset();
+            return;
+        }
         var step = router.State.Press(stroke, Environment.TickCount64, MayStartChord(source), e.IsRepeat);
         switch (step.Outcome)
         {

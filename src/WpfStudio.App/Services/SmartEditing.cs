@@ -30,7 +30,11 @@ internal static class SmartEditing
         int column = Width(text.AsSpan(lineStart, caret - lineStart), indentSize);
         int stop = (column - 1) / indentSize * indentSize;
         int start = caret;
-        while (start > lineStart && text[start - 1] == ' ' && column > stop) { start--; column--; }
+        while (start > lineStart && text[start - 1] == ' ' && column > stop)
+        {
+            start--;
+            column--;
+        }
         return caret - start > 1 ? new(new(start, caret - start, ""), start) : null;
     }
 
@@ -79,7 +83,11 @@ internal static class SmartEditing
         foreach (var line in lines.Skip(1))
         {
             result.Append('\n');
-            if (Empty(line)) { result.Append(line.AsSpan().TrimStart(" \t")); continue; }
+            if (Empty(line))
+            {
+                result.Append(line.AsSpan().TrimStart(" \t"));
+                continue;
+            }
             int width = Math.Max(0, target + Indent(line) - origin);
             if (insertSpaces) result.Append(' ', width);
             else result.Append('\t', width / indentSize).Append(' ', width % indentSize);
@@ -117,6 +125,16 @@ internal static class SmartEditing
         for (int i = start; i < end; i++) if (text[i] is not (' ' or '\t')) return false;
         return true;
     }
-    private static int LineStart(string text, int offset) { while (offset > 0 && text[offset - 1] is not ('\n' or '\r')) offset--; return offset; }
-    private static int LineEnd(string text, int offset) { while (offset < text.Length && text[offset] is not ('\n' or '\r')) offset++; return offset; }
+
+    private static int LineStart(string text, int offset)
+    {
+        while (offset > 0 && text[offset - 1] is not ('\n' or '\r')) offset--;
+        return offset;
+    }
+
+    private static int LineEnd(string text, int offset)
+    {
+        while (offset < text.Length && text[offset] is not ('\n' or '\r')) offset++;
+        return offset;
+    }
 }

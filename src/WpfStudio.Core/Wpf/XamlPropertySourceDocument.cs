@@ -7,11 +7,14 @@ namespace WpfStudio.Core.Wpf;
 internal sealed class XamlPropertySourceDocument
 {
     internal enum PartKind { Text, CData, Comment, Instruction, Element }
+
     internal sealed record Part(int Start, int End, PartKind Kind, Element? Child = null)
     {
         public int ActualEnd => Child?.End ?? End;
     }
+
     internal sealed record Attribute(string Name, XAttribute Xml, int LeadingStart, int Start, int End, int ValueStart, int ValueEnd, char Quote);
+
     internal sealed class Element(XElement xml, string name, int start, int nameEnd, Element? parent)
     {
         public XElement Xml { get; } = xml;
@@ -27,6 +30,7 @@ internal sealed class XamlPropertySourceDocument
         public List<Part> Parts { get; } = [];
         public IEnumerable<Element> Children => Parts.Where(p => p.Child is not null).Select(p => p.Child!);
     }
+
     public IReadOnlyList<Element> Elements { get; }
     private XamlPropertySourceDocument(IReadOnlyList<Element> elements) => Elements = elements;
 
@@ -46,14 +50,29 @@ internal sealed class XamlPropertySourceDocument
             if (open > i && stack.TryPeek(out var textOwner)) textOwner.Parts.Add(new Part(i, open, PartKind.Text));
             if (open == text.Length) break;
             i = open;
-            if (text.AsSpan(i).StartsWith("<!--")) { AddPart(PartKind.Comment, "-->", 4); continue; }
-            if (text.AsSpan(i).StartsWith("<![CDATA[")) { AddPart(PartKind.CData, "]]>", 9); continue; }
-            if (text.AsSpan(i).StartsWith("<?")) { AddPart(PartKind.Instruction, "?>", 2); continue; }
+            if (text.AsSpan(i).StartsWith("<!--"))
+            {
+                AddPart(PartKind.Comment, "-->", 4);
+                continue;
+            }
+            if (text.AsSpan(i).StartsWith("<![CDATA["))
+            {
+                AddPart(PartKind.CData, "]]>", 9);
+                continue;
+            }
+            if (text.AsSpan(i).StartsWith("<?"))
+            {
+                AddPart(PartKind.Instruction, "?>", 2);
+                continue;
+            }
             if (text.AsSpan(i).StartsWith("</"))
             {
                 var end = text.IndexOf('>', i + 2) + 1;
                 if (end <= i || !stack.TryPop(out var current)) throw new XmlException("The source element boundaries are inconsistent.");
-                current.CloseTagStart = i; current.End = end; i = end; continue;
+                current.CloseTagStart = i;
+                current.End = end;
+                i = end;
+                continue;
             }
             if (!xmlElements.MoveNext()) throw new XmlException("The source element mapping is inconsistent.");
             i++;
@@ -70,10 +89,18 @@ internal sealed class XamlPropertySourceDocument
                 var leadingStart = i;
                 while (i < text.Length && char.IsWhiteSpace(text[i])) i++;
                 if (i >= text.Length) throw new XmlException("The source start tag is incomplete.");
-                if (text[i] == '>') { element.CloseMarkerStart = i; i++; break; }
+                if (text[i] == '>')
+                {
+                    element.CloseMarkerStart = i;
+                    i++;
+                    break;
+                }
                 if (text[i] == '/' && i + 1 < text.Length && text[i + 1] == '>')
                 {
-                    element.CloseMarkerStart = i; selfClosing = true; i += 2; break;
+                    element.CloseMarkerStart = i;
+                    selfClosing = true;
+                    i += 2;
+                    break;
                 }
                 var attributeStart = i;
                 while (i < text.Length && !char.IsWhiteSpace(text[i]) && text[i] != '=') i++;
@@ -91,7 +118,11 @@ internal sealed class XamlPropertySourceDocument
             }
             if (attributeIndex != xmlAttributes.Length) throw new XmlException("The source attribute mapping is inconsistent.");
             element.StartTagEnd = i;
-            if (selfClosing) { element.CloseTagStart = element.CloseMarkerStart; element.End = i; }
+            if (selfClosing)
+            {
+                element.CloseTagStart = element.CloseMarkerStart;
+                element.End = i;
+            }
             else stack.Push(element);
 
             void AddPart(PartKind kind, string close, int openingLength)
@@ -109,11 +140,21 @@ internal sealed class XamlPropertySourceDocument
 
     public static (int Line, int Column) Position(string text, int offset)
     {
-        var line = 1; var lineStart = 0;
+        var line = 1;
+        var lineStart = 0;
         for (var i = 0; i < offset; i++)
         {
-            if (text[i] == '\r') { if (i + 1 < offset && text[i + 1] == '\n') i++; line++; lineStart = i + 1; }
-            else if (text[i] == '\n') { line++; lineStart = i + 1; }
+            if (text[i] == '\r')
+            {
+                if (i + 1 < offset && text[i + 1] == '\n') i++;
+                line++;
+                lineStart = i + 1;
+            }
+            else if (text[i] == '\n')
+            {
+                line++;
+                lineStart = i + 1;
+            }
         }
         return (line, offset - lineStart + 1);
     }

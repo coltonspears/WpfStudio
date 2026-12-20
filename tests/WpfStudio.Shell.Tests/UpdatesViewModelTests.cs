@@ -23,14 +23,22 @@ public sealed class UpdatesViewModelTests : IDisposable
     {
         // A service holds the update it downloaded until it is disposed.
         foreach (var service in _services) service.Dispose();
-        try { Directory.Delete(_root, recursive: true); }
+        try
+        {
+            Directory.Delete(_root, recursive: true);
+        }
         catch (IOException) { }
     }
 
     private sealed class Inline : IUiDispatcher
     {
         public void Post(Action action) => action();
-        public Task InvokeAsync(Action action, CancellationToken cancellationToken = default) { action(); return Task.CompletedTask; }
+
+        public Task InvokeAsync(Action action, CancellationToken cancellationToken = default)
+        {
+            action();
+            return Task.CompletedTask;
+        }
     }
 
     private sealed class Host : IUpdateHost
@@ -38,7 +46,13 @@ public sealed class UpdatesViewModelTests : IDisposable
         public List<(StagedUpdate Staged, bool Automatic)> Restarts { get; } = [];
         public List<string> Opened { get; } = [];
         public bool Restart { get; set; }
-        public Task<bool> RestartToUpdateAsync(StagedUpdate staged, bool automatic) { Restarts.Add((staged, automatic)); return Task.FromResult(Restart); }
+
+        public Task<bool> RestartToUpdateAsync(StagedUpdate staged, bool automatic)
+        {
+            Restarts.Add((staged, automatic));
+            return Task.FromResult(Restart);
+        }
+
         public void OpenUrl(string url) => Opened.Add(url);
     }
 
@@ -49,6 +63,7 @@ public sealed class UpdatesViewModelTests : IDisposable
         /// <summary>Held open until released, to cancel a download under way.</summary>
         public TaskCompletionSource? Gate { get; set; }
         public TaskCompletionSource Downloading { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             if (request.RequestUri!.Host == "api.github.com") return Latest();

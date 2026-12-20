@@ -45,7 +45,11 @@ internal sealed class EditorCompletion(EditorSurface owner, EditorTyping typing,
 
     public void OnTextEntering(object? sender, TextCompositionEventArgs args)
     {
-        if (_input.Queue(args.Text)) { args.Handled = true; return; }
+        if (_input.Queue(args.Text))
+        {
+            args.Handled = true;
+            return;
+        }
         if (!_input.IsReplaying && _window != null && args.Text.Length > 0 && !char.IsLetterOrDigit(args.Text[0]) && args.Text[0] != '_')
         {
             if (IsUnconfirmed(_window)) _window.Close();
@@ -74,14 +78,23 @@ internal sealed class EditorCompletion(EditorSurface owner, EditorTyping typing,
     // Takes the model now: the dependency property cannot be read from the thread a fault may arrive on.
     private void Observe(Task request) => request.Forget(owner.ViewModel is { } vm ? vm.ReportFault : null);
 
-    public void CancelRequest() { _request?.Cancel(); _request?.Dispose(); _request = null; }
+    public void CancelRequest()
+    {
+        _request?.Cancel();
+        _request?.Dispose();
+        _request = null;
+    }
 
     private async Task ShowCompletionAsync()
     {
         if (owner.ViewModel == null || owner.IsReadOnly || _input.IsPending) return;
         long asked = PerfMonitor.Now;
-        CancelRequest(); _request = new();
-        var token = _request.Token; var vm = owner.ViewModel; var version = vm.State.Version; var caret = owner.CaretOffset;
+        CancelRequest();
+        _request = new();
+        var token = _request.Token;
+        var vm = owner.ViewModel;
+        var version = vm.State.Version;
+        var caret = owner.CaretOffset;
         long contextRevision = vm.XamlContextRevision;
         try
         {
@@ -95,7 +108,10 @@ internal sealed class EditorCompletion(EditorSurface owner, EditorTyping typing,
             var list = window.CompletionList;
             if (owner.TryFindResource("CodeCompletionList") is Style rows) list.Style = rows;
             window.Width = CompletionRow.WidthFor(list.CompletionData.OfType<CompletionRow>().ToArray());
-            window.SourceInitialized += (_, _) => { if (owner.TryFindResource(Palette.ResourceKey) is Palette palette) WindowChromeService.ApplyFrame(window, palette); };
+            window.SourceInitialized += (_, _) =>
+            {
+                if (owner.TryFindResource(Palette.ResourceKey) is Palette palette) WindowChromeService.ApplyFrame(window, palette);
+            };
             // More matched than one reply carries. What is typed next narrows it, so the list is asked for again with that.
             bool incomplete = result.Incomplete;
             void FollowTyping(object? sender, EventArgs args)
@@ -107,9 +123,14 @@ internal sealed class EditorCompletion(EditorSurface owner, EditorTyping typing,
             window.Closed += (_, _) =>
             {
                 owner.TextArea.Caret.PositionChanged -= FollowTyping;
-                if (_window == window) { _window = null; CancelDetails(); }
+                if (_window == window)
+                {
+                    _window = null;
+                    CancelDetails();
+                }
             };
-            _window = window; window.Show();
+            _window = window;
+            window.Show();
             string typed = TypedInto(window);
             CompletionLabel.SetQuery(window, typed);
             var recommended = list.CompletionData.OfType<StudioCompletion>().FirstOrDefault(data => data.IsRecommended);
@@ -121,7 +142,10 @@ internal sealed class EditorCompletion(EditorSurface owner, EditorTyping typing,
             vm.Performance?.RecordSince(PerfAreas.Completion, vm.IsXaml ? "XAML list, asked to shown" : "C# list, asked to shown", asked);
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) { if (vm == owner.ViewModel) vm.LanguageStatus = ex.Message; }
+        catch (Exception ex)
+        {
+            if (vm == owner.ViewModel) vm.LanguageStatus = ex.Message;
+        }
     }
 
     private static IReadOnlyList<PostfixTemplate> Templates(EditorViewModel vm, CompletionResult result) => vm.Preferences?.PostfixTemplates != false ? result.Postfix?.Items ?? [] : [];
@@ -152,7 +176,8 @@ internal sealed class EditorCompletion(EditorSurface owner, EditorTyping typing,
     private async Task RefillAsync(CompletionWindow window, long contextRevision, Action<bool> stillIncomplete)
     {
         if (owner.ViewModel is not { } vm || _window != window || owner.CaretOffset <= window.StartOffset) return;
-        CancelRequest(); _request = new();
+        CancelRequest();
+        _request = new();
         var token = _request.Token;
         try
         {
@@ -172,7 +197,10 @@ internal sealed class EditorCompletion(EditorSurface owner, EditorTyping typing,
             list.SelectItem(TypedInto(window));
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) { if (vm == owner.ViewModel) vm.LanguageStatus = ex.Message; }
+        catch (Exception ex)
+        {
+            if (vm == owner.ViewModel) vm.LanguageStatus = ex.Message;
+        }
     }
 
     private string TypedInto(CompletionWindow window)
@@ -181,7 +209,12 @@ internal sealed class EditorCompletion(EditorSurface owner, EditorTyping typing,
         return caret > window.StartOffset && caret <= owner.Document.TextLength ? owner.Document.GetText(window.StartOffset, caret - window.StartOffset) : "";
     }
 
-    private void CancelDetails() { _details?.Cancel(); _details?.Dispose(); _details = null; }
+    private void CancelDetails()
+    {
+        _details?.Cancel();
+        _details?.Dispose();
+        _details = null;
+    }
 
     private async Task DescribeAsync(CompletionDetailsCard card, CompletionEntry entry, long version)
     {
@@ -198,7 +231,10 @@ internal sealed class EditorCompletion(EditorSurface owner, EditorTyping typing,
             card.IsDescribed = true;
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) { if (!token.IsCancellationRequested && vm == owner.ViewModel) vm.LanguageStatus = ex.Message; }
+        catch (Exception ex)
+        {
+            if (!token.IsCancellationRequested && vm == owner.ViewModel) vm.LanguageStatus = ex.Message;
+        }
     }
 
     private Task AcceptCompletionAsync(CompletionEntry entry, long version, long contextRevision, ISegment segment, EventArgs insertionRequest)
@@ -237,15 +273,24 @@ internal sealed class EditorCompletion(EditorSurface owner, EditorTyping typing,
             var result = await resolve(pending.Cancellation.Token);
             if (!_input.IsCurrent(pending) || pending.Cancellation.IsCancellationRequested) return;
             if (owner.ViewModel != vm || owner.Document != pending.Target.Document || vm.State.Version != result.Version)
-            { vm.LanguageStatus = "The document changed before completion finished. Typed input was kept."; return; }
+            {
+                vm.LanguageStatus = "The document changed before completion finished. Typed input was kept.";
+                return;
+            }
             if (result.Edit.Start < 0 || result.Edit.Length < 0 || result.Edit.Start + result.Edit.Length > owner.Document.TextLength)
                 throw new InvalidOperationException("The completion edit is outside the current document.");
             owner.Document.Replace(result.Edit.Start, result.Edit.Length, result.Edit.NewText);
             owner.CaretOffset = result.Edit.Start + result.Edit.NewText.Length;
             vm.LanguageStatus = "";
         }
-        catch (OperationCanceledException) { vm.LanguageStatus = "Completion cancelled. Typed input was kept."; }
-        catch (Exception exception) { vm.LanguageStatus = exception.Message; }
+        catch (OperationCanceledException)
+        {
+            vm.LanguageStatus = "Completion cancelled. Typed input was kept.";
+        }
+        catch (Exception exception)
+        {
+            vm.LanguageStatus = exception.Message;
+        }
         finally
         {
             bool replayed = _input.IsCurrent(pending);
@@ -255,10 +300,12 @@ internal sealed class EditorCompletion(EditorSurface owner, EditorTyping typing,
             if (replayed && punctuation is "(" && ReferenceEquals(owner.ViewModel, vm)) signature.Trigger();
         }
     }
+
     public void CancelPending()
     {
         if (_input.Current is not { } pending) return;
-        pending.Cancellation.Cancel(); Replay(pending);
+        pending.Cancellation.Cancel();
+        Replay(pending);
     }
 
     private void Replay(CompletionInputQueue<(EditorViewModel ViewModel, TextDocument Document)>.Pending pending) => owner.RunSynced(() => _input.Replay(() =>
@@ -282,6 +329,7 @@ internal sealed class EditorCompletion(EditorSurface owner, EditorTyping typing,
         public bool IsRecommended => entry.Recommended;
         public override Visibility StarVisibility => entry.Recommended ? Visibility.Visible : Visibility.Collapsed;
         public override object Content => entry.Recommended ? "\u2605 " + entry.DisplayText : entry.DisplayText;
+
         public override object Description
         {
             get
@@ -291,23 +339,28 @@ internal sealed class EditorCompletion(EditorSurface owner, EditorTyping typing,
                 return _details;
             }
         }
+
         public override double Priority => entry.Recommended ? 1 : 0;
         public override void Complete(TextArea textArea, ISegment completionSegment, EventArgs insertionRequestEventArgs) => owner.Observe(owner.AcceptCompletionAsync(entry, version, contextRevision, completionSegment, insertionRequestEventArgs));
     }
+
     private sealed class SnippetCompletion(EditorSurface owner, CodeSnippet snippet) : CompletionRow(owner, snippet.Shortcut, "Snippet", [], "snippet")
     {
         public override object Description => (snippet.OriginLabel.Length > 0 ? "Snippet (" + snippet.OriginLabel + "): " : "Snippet: ") + snippet.Title + " (Tab)";
+
         public override void Complete(TextArea textArea, ISegment completionSegment, EventArgs insertionRequestEventArgs)
         {
             if (insertionRequestEventArgs is TextCompositionEventArgs typed) typed.Handled = true;
             owner.InsertSnippet(snippet, completionSegment.Offset, completionSegment.Length);
         }
     }
+
     private sealed class PostfixCompletion(EditorSurface owner, PostfixTemplate template, int start) : CompletionRow(owner, template.Name, template.Example, [], "snippet")
     {
         public override object Description => "Becomes " + template.Example + " (Tab)";
         // A member with the same name is what was meant more often.
         public override double Priority => -1;
+
         public override void Complete(TextArea textArea, ISegment completionSegment, EventArgs insertionRequestEventArgs)
         {
             // Only Tab, Enter or a click rewrites the expression. A character that ends a name, as in "x.not(", is just typed.

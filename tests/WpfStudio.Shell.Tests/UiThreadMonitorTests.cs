@@ -14,6 +14,7 @@ namespace WpfStudio.Shell.Tests;
 public sealed class UiThreadMonitorTests
 {
     private const string Class = nameof(UiThreadMonitorTests);
+
     private sealed record Observed(IReadOnlyList<PerfStat> Stats, IReadOnlyList<SlowOperation> Slow)
     {
         public PerfStat? Find(string area, string name) => Stats.FirstOrDefault(stat => stat.Area == area && stat.Name == name);
@@ -35,6 +36,7 @@ public sealed class UiThreadMonitorTests
         var resumed = observed.Find(PerfAreas.Ui, Class + "." + nameof(WorkAfterAwaitAsync) + " (resumed)");
         Assert.True(resumed is { MaxMilliseconds: >= 35 }, observed.Names);
     }
+
     private static async Task WorkAfterAwaitAsync()
     {
         await Task.Delay(20);
@@ -127,7 +129,10 @@ public sealed class UiThreadMonitorTests
             Assert.Contains(lines, line => line.EndsWith("GetCompletionsAsync", StringComparison.Ordinal));
             Assert.Empty(perf.Snapshot());
         }
-        finally { Directory.Delete(directory, true); }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
     }
 
     [Fact]
@@ -174,8 +179,14 @@ public sealed class UiThreadMonitorTests
                     }
                     completion.SetResult(new(perf.Snapshot(), slow.ToArray()));
                 }
-                catch (Exception exception) { completion.SetException(exception); }
-                finally { dispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
+                catch (Exception exception)
+                {
+                    completion.SetException(exception);
+                }
+                finally
+                {
+                    dispatcher.BeginInvokeShutdown(DispatcherPriority.Background);
+                }
             });
             Dispatcher.Run();
         }) { IsBackground = true };

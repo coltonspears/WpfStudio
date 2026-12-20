@@ -65,7 +65,11 @@ public static class ResponseChecks
         var applied = new List<CaptureResult>(captures.Count);
         foreach (var capture in captures)
         {
-            if (!capture.Captured) { applied.Add(capture); continue; }
+            if (!capture.Captured)
+            {
+                applied.Add(capture);
+                continue;
+            }
             var name = capture.Capture.Variable.Trim();
             var existing = variables.FirstOrDefault(variable => variable.Key.Trim() == name);
             if (existing is null)
@@ -157,7 +161,10 @@ public static class ResponseChecks
                     return RunJson(test, resolved, body, Pass, Fail);
             }
         }
-        catch (InvalidOperationException exception) { return Fail("", exception.Message); }
+        catch (InvalidOperationException exception)
+        {
+            return Fail("", exception.Message);
+        }
     }
 
     private static TestResult RunJson(ResponseTest test, ResponseTest resolved, JsonBody body, Func<string, TestResult> pass, Func<string, string, TestResult> fail)
@@ -233,10 +240,25 @@ public static class ResponseChecks
     private static bool Matches(string text, string pattern, out string? problem)
     {
         problem = null;
-        if (pattern.Length == 0) { problem = "Enter the regular expression to match."; return false; }
-        try { return Regex.IsMatch(text, pattern, RegexOptions.CultureInvariant, RegexTimeout); }
-        catch (RegexMatchTimeoutException) { problem = "The pattern took longer than a second on this response. Simplify it, or anchor it with ^."; return false; }
-        catch (ArgumentException exception) { problem = "The pattern is not a regular expression: " + exception.Message; return false; }
+        if (pattern.Length == 0)
+        {
+            problem = "Enter the regular expression to match.";
+            return false;
+        }
+        try
+        {
+            return Regex.IsMatch(text, pattern, RegexOptions.CultureInvariant, RegexTimeout);
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            problem = "The pattern took longer than a second on this response. Simplify it, or anchor it with ^.";
+            return false;
+        }
+        catch (ArgumentException exception)
+        {
+            problem = "The pattern is not a regular expression: " + exception.Message;
+            return false;
+        }
     }
 
     // ------------------------------------------------------------------ JSON values
@@ -291,10 +313,14 @@ public static class ResponseChecks
                 return text == expected || text == trimmed || trimmed.Length >= 2 && trimmed[0] == '"' && TryParse(trimmed, out var quoted) && quoted.ValueKind == JsonValueKind.String && quoted.GetString() == text;
             case JsonValueKind.Number:
                 return value.TryGetDecimal(out var number) && TryNumber(trimmed, out var wanted) ? number == wanted : value.GetRawText() == trimmed;
-            case JsonValueKind.True: return trimmed.Equals("true", StringComparison.OrdinalIgnoreCase);
-            case JsonValueKind.False: return trimmed.Equals("false", StringComparison.OrdinalIgnoreCase);
-            case JsonValueKind.Null: return trimmed.Equals("null", StringComparison.OrdinalIgnoreCase);
-            default: return TryParse(trimmed, out var structure) && JsonElement.DeepEquals(value, structure);
+            case JsonValueKind.True:
+                return trimmed.Equals("true", StringComparison.OrdinalIgnoreCase);
+            case JsonValueKind.False:
+                return trimmed.Equals("false", StringComparison.OrdinalIgnoreCase);
+            case JsonValueKind.Null:
+                return trimmed.Equals("null", StringComparison.OrdinalIgnoreCase);
+            default:
+                return TryParse(trimmed, out var structure) && JsonElement.DeepEquals(value, structure);
         }
     }
 
@@ -324,7 +350,10 @@ public static class ResponseChecks
             value = document.RootElement.Clone();
             return true;
         }
-        catch (JsonException) { return false; }
+        catch (JsonException)
+        {
+            return false;
+        }
     }
 
     // ------------------------------------------------------------------ captures
@@ -355,8 +384,14 @@ public static class ResponseChecks
                     if (!match.Success) return Nothing("The pattern does not match the body.");
                     value = match.Groups.Count > 1 ? match.Groups[1].Value : match.Value;
                 }
-                catch (RegexMatchTimeoutException) { return Nothing("The pattern took longer than a second on this response. Simplify it."); }
-                catch (ArgumentException exception) { return Nothing("The pattern is not a regular expression: " + exception.Message); }
+                catch (RegexMatchTimeoutException)
+                {
+                    return Nothing("The pattern took longer than a second on this response. Simplify it.");
+                }
+                catch (ArgumentException exception)
+                {
+                    return Nothing("The pattern is not a regular expression: " + exception.Message);
+                }
                 break;
             default:
                 if (!JsonPath.TryParse(expression, out var path, out var pathError)) return Nothing(pathError);
@@ -393,8 +428,14 @@ public static class ResponseChecks
                 else if (response.Text.Trim().Length == 0) _error = "The response has no body to read as JSON.";
                 else
                 {
-                    try { _document = JsonDocument.Parse(response.Text, Lenient); }
-                    catch (JsonException exception) { _error = "The body is not JSON: " + exception.Message; }
+                    try
+                    {
+                        _document = JsonDocument.Parse(response.Text, Lenient);
+                    }
+                    catch (JsonException exception)
+                    {
+                        _error = "The body is not JSON: " + exception.Message;
+                    }
                 }
             }
             error = _error ?? "";

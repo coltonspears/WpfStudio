@@ -31,12 +31,20 @@ public static class BoundedXmlFormatter
                         }
                         if (empty) writer.WriteEndElement();
                         break;
-                    case XmlNodeType.EndElement: writer.WriteFullEndElement(); break;
+                    case XmlNodeType.EndElement:
+                        writer.WriteFullEndElement();
+                        break;
                     case XmlNodeType.Text:
                     case XmlNodeType.CDATA:
                     case XmlNodeType.Whitespace:
-                    case XmlNodeType.SignificantWhitespace: CopyValue(); break;
-                    case XmlNodeType.Comment: writer.WriteRaw("<!--"); CopyValue(raw: true); writer.WriteRaw("-->"); break;
+                    case XmlNodeType.SignificantWhitespace:
+                        CopyValue();
+                        break;
+                    case XmlNodeType.Comment:
+                        writer.WriteRaw("<!--");
+                        CopyValue(raw: true);
+                        writer.WriteRaw("-->");
+                        break;
                 }
                 writer.Flush();
             }
@@ -59,26 +67,39 @@ public static class BoundedXmlFormatter
                 }
             }
         }
-        catch (DisplayLimitException) { return (output.ToString(), true); }
+        catch (DisplayLimitException)
+        {
+            return (output.ToString(), true);
+        }
     }
+
     private sealed class DisplayLimitException : Exception;
+
     private sealed class LimitedWriter(int maximumCharacters) : TextWriter
     {
         private readonly StringBuilder _text = new();
         public override Encoding Encoding => Encoding.Unicode;
+
         public override void Write(char value)
         {
             if (_text.Length >= maximumCharacters) throw new DisplayLimitException();
             _text.Append(value);
         }
+
         public override void Write(char[] buffer, int index, int count) => Write(buffer.AsSpan(index, count));
-        public override void Write(string? value) { if (value is not null) Write(value.AsSpan()); }
+
+        public override void Write(string? value)
+        {
+            if (value is not null) Write(value.AsSpan());
+        }
+
         public override void Write(ReadOnlySpan<char> buffer)
         {
             int remaining = maximumCharacters - _text.Length;
             _text.Append(buffer[..Math.Min(remaining, buffer.Length)]);
             if (buffer.Length > remaining) throw new DisplayLimitException();
         }
+
         public override string ToString() => _text.ToString();
     }
 }

@@ -70,11 +70,16 @@ public static partial class EditorConfigSeverityWriter
         var ignoreCase = OperatingSystem.IsWindows();
         var lines = Lines(text);
         int update = -1, appendAfter = -1;
-        var inSection = false; var applies = false; var isCs = false;
+        var inSection = false;
+        var applies = false;
+        var isCs = false;
         for (var i = 0; i < lines.Count; i++)
         {
             var content = text.AsSpan(lines[i].Start, lines[i].Length).Trim();
-            if (content.IsEmpty || content[0] is '#' or ';') { continue; }
+            if (content.IsEmpty || content[0] is '#' or ';')
+            {
+                continue;
+            }
             if (content[0] == '[')
             {
                 var end = content.LastIndexOf(']');
@@ -137,7 +142,11 @@ public static partial class EditorConfigSeverityWriter
         while (start <= text.Length)
         {
             var next = text.IndexOf('\n', start);
-            if (next < 0) { if (start < text.Length) lines.Add((start, text.Length - start)); break; }
+            if (next < 0)
+            {
+                if (start < text.Length) lines.Add((start, text.Length - start));
+                break;
+            }
             var end = next > start && text[next - 1] == '\r' ? next - 1 : next;
             lines.Add((start, end - start));
             start = next + 1;

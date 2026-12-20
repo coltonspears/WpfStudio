@@ -25,6 +25,7 @@ public static class ApiContractOverlayHost
         public PropertyChangedEventHandler? Listener;
         public FrameworkElement? Overlay;
     }
+
     private static readonly ConditionalWeakTable<FrameworkElement, ApiContractOverlayPlacement> Placements = [];
 
     private static void OnModelChanged(DependencyObject element, DependencyPropertyChangedEventArgs e)

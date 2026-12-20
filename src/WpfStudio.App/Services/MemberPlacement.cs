@@ -141,19 +141,31 @@ internal static partial class MemberPlacement
         if (end < text.Length && text[end] == '\n') end++;
         return end;
     }
+
     private static bool IsBlank(string text, int start, int end)
     {
         for (int i = start; i < end; i++) if (text[i] is not (' ' or '\t')) return false;
         return true;
     }
+
     private static string LeadingWhitespace(string text, int lineStart)
     {
         int end = lineStart;
         while (end < text.Length && text[end] is ' ' or '\t') end++;
         return text[lineStart..end];
     }
-    private static int LineStart(string text, int offset) { while (offset > 0 && text[offset - 1] is not ('\n' or '\r')) offset--; return offset; }
-    private static int LineEnd(string text, int offset) { while (offset < text.Length && text[offset] is not ('\n' or '\r')) offset++; return offset; }
+
+    private static int LineStart(string text, int offset)
+    {
+        while (offset > 0 && text[offset - 1] is not ('\n' or '\r')) offset--;
+        return offset;
+    }
+
+    private static int LineEnd(string text, int offset)
+    {
+        while (offset < text.Length && text[offset] is not ('\n' or '\r')) offset++;
+        return offset;
+    }
 
     // A keyword followed by a name, so the constraint in "where T : class" does not make a method look like a type.
     [GeneratedRegex(@"\b(class|struct|record|interface)\s+[A-Za-z_@]")]

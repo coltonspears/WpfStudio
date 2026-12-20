@@ -16,8 +16,14 @@ internal sealed partial class RunningInspector
         var ownContext = AssemblyLoadContext.GetLoadContext(typeof(RunningInspector).Assembly);
         Assembly? resourceAssembly = null;
         bool resourceAssemblyUnavailable = false;
-        try { resourceAssembly = Application.ResourceAssembly; }
-        catch (Exception) { resourceAssemblyUnavailable = true; }
+        try
+        {
+            resourceAssembly = Application.ResourceAssembly;
+        }
+        catch (Exception)
+        {
+            resourceAssemblyUnavailable = true;
+        }
 
         bool truncated = false;
         bool metadataUnavailable = false;
@@ -59,7 +65,10 @@ internal sealed partial class RunningInspector
                 // resolver must reject ambiguity instead of silently picking one.
                 modules.Add(new(name, fullName, path, mvid, ReferenceEquals(assembly, resourceAssembly)));
             }
-            catch (Exception) { metadataUnavailable = true; }
+            catch (Exception)
+            {
+                metadataUnavailable = true;
+            }
         }
         var statuses = new List<string>();
         if (truncated) statuses.Add("The loaded module catalog reached its size or time limit.");

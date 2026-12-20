@@ -36,8 +36,14 @@ internal sealed class DesignSampleFactory(Assembly? projectAssembly)
     {
         _objects = 0;
         IList list;
-        try { list = (IList)Activator.CreateInstance(typeof(ObservableCollection<>).MakeGenericType(itemType))!; }
-        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or TargetInvocationException) { list = new ObservableCollection<object>(); }
+        try
+        {
+            list = (IList)Activator.CreateInstance(typeof(ObservableCollection<>).MakeGenericType(itemType))!;
+        }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or TargetInvocationException)
+        {
+            list = new ObservableCollection<object>();
+        }
         for (int index = 0; index < count; index++)
             if (Value(itemType, itemType.Name, null, index, 0) is { } item && (list is ObservableCollection<object> || itemType.IsInstanceOfType(item))) list.Add(item);
         return list;
@@ -57,9 +63,15 @@ internal sealed class DesignSampleFactory(Assembly? projectAssembly)
     {
         if (depth > MaximumDepth || _objects >= MaximumObjects || Implementation(type) is not { } concrete) return null;
         object instance;
-        try { instance = Uninitialized(concrete); }
+        try
+        {
+            instance = Uninitialized(concrete);
+        }
         // Allocation runs the type's static constructor, which is project code and may need the running application.
-        catch (Exception) { return null; }
+        catch (Exception)
+        {
+            return null;
+        }
         // The object never ran a constructor, so a finalizer would see fields no code initialized.
         if (!concrete.IsValueType) GC.SuppressFinalize(instance);
         _objects++;
@@ -86,7 +98,11 @@ internal sealed class DesignSampleFactory(Assembly? projectAssembly)
                 var field = BackingField(current, property);
                 // A computed property has nothing to seed: it reads the fields filled here.
                 if (field is null && property.SetMethod is not { IsPublic: true }) continue;
-                if (IsSelection(property)) { selections.Add((property, field)); continue; }
+                if (IsSelection(property))
+                {
+                    selections.Add((property, field));
+                    continue;
+                }
                 object? value = Assign(instance, property, field, () => Value(property.PropertyType, property.Name, type, index, depth));
                 if (value is IEnumerable sequence and not string && sequence.Cast<object?>().FirstOrDefault() is { } first) firstItems.Add(first);
             }
@@ -109,7 +125,10 @@ internal sealed class DesignSampleFactory(Assembly? projectAssembly)
         }
         // A setter or a nested type's static constructor is project code and can fail in any way, most often for
         // want of what the constructor would have set up. That member keeps its default and the rest stay usable.
-        catch (Exception) { return null; }
+        catch (Exception)
+        {
+            return null;
+        }
     }
 
     /// <summary>A member that names the chosen one of a list: SelectedOrder, CurrentPage, ActiveDocument.</summary>
@@ -193,7 +212,10 @@ internal sealed class DesignSampleFactory(Assembly? projectAssembly)
             double maximum = type == typeof(byte) ? byte.MaxValue : type == typeof(sbyte) ? sbyte.MaxValue : type == typeof(short) ? short.MaxValue : type == typeof(ushort) ? ushort.MaxValue : int.MaxValue;
             return Convert.ChangeType(Math.Min(whole, maximum), type, CultureInfo.InvariantCulture);
         }
-        catch (Exception exception) when (exception is InvalidCastException or OverflowException or FormatException) { return null; }
+        catch (Exception exception) when (exception is InvalidCastException or OverflowException or FormatException)
+        {
+            return null;
+        }
     }
 
     private object? Sequence(Type type, string member, int index, int depth)
@@ -255,7 +277,11 @@ internal sealed class DesignSampleFactory(Assembly? projectAssembly)
 
     private static object Fill(object collection, Type itemType, List<object> values)
     {
-        if (collection is IList list) { foreach (object value in values) list.Add(value); return collection; }
+        if (collection is IList list)
+        {
+            foreach (object value in values) list.Add(value);
+            return collection;
+        }
         var add = typeof(ICollection<>).MakeGenericType(itemType).GetMethod("Add")!;
         foreach (object value in values) add.Invoke(collection, [value]);
         return collection;
@@ -310,9 +336,15 @@ internal sealed class DesignSampleFactory(Assembly? projectAssembly)
 
     internal static IEnumerable<Type> LoadableTypes(Assembly assembly)
     {
-        try { return assembly.GetTypes(); }
+        try
+        {
+            return assembly.GetTypes();
+        }
         // Types whose dependencies are missing do not stop the rest from being considered.
-        catch (ReflectionTypeLoadException exception) { return exception.Types.Where(type => type is not null)!; }
+        catch (ReflectionTypeLoadException exception)
+        {
+            return exception.Types.Where(type => type is not null)!;
+        }
     }
 
     /// <summary>The runtime and its libraries. Their types hold no application data and many break when allocated without a constructor.</summary>
@@ -334,7 +366,13 @@ internal sealed class DesignSampleFactory(Assembly? projectAssembly)
 internal sealed class DesignCommand : ICommand
 {
     public static readonly DesignCommand Instance = new();
-    public event EventHandler? CanExecuteChanged { add { } remove { } }
+
+    public event EventHandler? CanExecuteChanged
+    {
+        add { }
+        remove { }
+    }
+
     public bool CanExecute(object? parameter) => true;
     public void Execute(object? parameter) { }
 }

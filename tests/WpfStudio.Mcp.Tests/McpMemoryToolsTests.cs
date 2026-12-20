@@ -105,13 +105,26 @@ public sealed class McpMemoryToolsTests
         public List<FakeSession> Sessions { get; } = [];
         /// <summary>When set, a capture stays in progress until this completes.</summary>
         public TaskCompletionSource? Reading { get; init; }
-        public int RequestCount { get { lock (_gate) return Requests.Count; } }
+
+        public int RequestCount
+        {
+            get
+            {
+                lock (_gate) return Requests.Count;
+            }
+        }
+
         public Task<IReadOnlyList<ProfileProcess>> GetProcessesAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult<IReadOnlyList<ProfileProcess>>([new(4242, "Shop", 7_000_000, 256 * 1048576L, ".NET Framework")]);
+
         public async Task<IMemorySession> OpenAsync(HeapCaptureRequest request, CancellationToken cancellationToken = default)
         {
             FakeSession session = new();
-            lock (_gate) { Requests.Add(request); Sessions.Add(session); }
+            lock (_gate)
+            {
+                Requests.Add(request);
+                Sessions.Add(session);
+            }
             if (Reading is not null) await Reading.Task.WaitAsync(cancellationToken);
             return session;
         }
@@ -123,18 +136,22 @@ public sealed class McpMemoryToolsTests
         private static readonly MemoryObjectInfo Page1 = new(1, "0x1000", "t-page", "Shop.OrderPage", "Shop", 96, 40 * Mb, true, "Gen2", false);
         private static readonly MemoryObjectInfo Page2 = new(2, "0x2000", "t-page", "Shop.OrderPage", "Shop", 96, 24 * Mb, true, "Gen2", false);
         public int Disposed { get; private set; }
+
         public HeapSummary Summary { get; } = new("Shop (4242)", ".NET Framework 4.8", "X64", DateTimeOffset.UnixEpoch, 3, 96 * Mb, 90 * Mb, 6 * Mb, 0, 5, 2, true, [],
             [new("t-bytes", "System.Byte[]", "mscorlib", 1, 60 * Mb, 1, 60 * Mb, 60 * Mb), new("t-page", "Shop.OrderPage", "Shop", 2, 192, 2, 40 * Mb, 64 * Mb)],
             Insights: [new("event-leak", "Leak", "High", "Pages are kept alive by an event", "2 OrderPage instances are reachable only through EventBus handlers.", "Unsubscribe when the page closes.", 2, 64 * Mb,
                 [new("Shop.OrderPage", "held by EventBus._handlers", 2, 64 * Mb, "t-page")])],
             TopRetainers: [Page1]);
+
         public Task<MemoryObjectPage> GetObjectsAsync(MemoryObjectQuery query, CancellationToken cancellationToken = default) =>
             Task.FromResult(new MemoryObjectPage(2, [.. new[] { Page1, Page2 }.Skip(query.Skip).Take(query.Take)]));
+
         public Task<MemoryObjectDetails> InspectAsync(int objectId, CancellationToken cancellationToken = default) => Task.FromResult(new MemoryObjectDetails(Page1, "OrderPage { Title = \"Orders\" }",
             [new("Title", "System.String", "\"Orders\""), new("_rows", "System.Byte[]", "byte[62914560]", 3)], [], [],
             [new([new(1, null, 10, "Shop.EventBus", "Shop.EventBus", "Instance", "Static", true, false), new(2, 10, 11, "Shop.EventBus", "System.EventHandler", "_handlers", "Field", false, false),
                 new(3, 11, 1, "System.EventHandler", "Shop.OrderPage", "_target", "Field", false, false)])],
             [], ["Reachable only through an event handler."], 1, 1, false, false));
+
         public Task<MemoryGraph> GetGraphAsync(MemoryGraphRequest request, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<MemoryGraph> GetNeighborsAsync(MemoryNeighborRequest request, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<MemoryReleaseEstimate> EstimateReleaseAsync(MemoryReleaseRequest request, CancellationToken cancellationToken = default) => throw new NotSupportedException();
@@ -144,6 +161,11 @@ public sealed class McpMemoryToolsTests
         public Task<MemoryObjectChildren> GetChildrenAsync(MemoryChildrenRequest request, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<MemoryInstanceGroups> GetInstanceGroupsAsync(MemoryGroupRequest request, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task<MemorySunburst> GetDominatorTreeAsync(MemoryDominatorTreeRequest request, CancellationToken cancellationToken = default) => throw new NotSupportedException();
-        public ValueTask DisposeAsync() { Disposed++; return ValueTask.CompletedTask; }
+
+        public ValueTask DisposeAsync()
+        {
+            Disposed++;
+            return ValueTask.CompletedTask;
+        }
     }
 }

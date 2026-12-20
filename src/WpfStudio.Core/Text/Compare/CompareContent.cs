@@ -97,7 +97,11 @@ public static class CompareInput
             if (text[i] == '\n') lf = true;
             else if (text[i] == '\r')
             {
-                if (i + 1 < text.Length && text[i + 1] == '\n') { crlf = true; i++; }
+                if (i + 1 < text.Length && text[i + 1] == '\n')
+                {
+                    crlf = true;
+                    i++;
+                }
                 else cr = true;
             }
         }
@@ -130,11 +134,23 @@ public static class CompareInput
         while (start < text.Length)
         {
             int end = text.AsSpan(start).IndexOfAny('\r', '\n');
-            if (end < 0) { shown.Append(text, start, text.Length - start); break; }
+            if (end < 0)
+            {
+                shown.Append(text, start, text.Length - start);
+                break;
+            }
             end += start;
             shown.Append(text, start, end - start);
-            if (text[end] == '\r' && end + 1 < text.Length && text[end + 1] == '\n') { shown.Append("␍␊\n"); start = end + 2; }
-            else { shown.Append(text[end] == '\r' ? "␍\n" : "␊\n"); start = end + 1; }
+            if (text[end] == '\r' && end + 1 < text.Length && text[end + 1] == '\n')
+            {
+                shown.Append("␍␊\n");
+                start = end + 2;
+            }
+            else
+            {
+                shown.Append(text[end] == '\r' ? "␍\n" : "␊\n");
+                start = end + 1;
+            }
         }
         return shown.ToString();
     }

@@ -41,11 +41,13 @@ public static class XamlPropertyGridCatalog
         "UseLayoutRounding", "SnapsToDevicePixels", "LayoutTransform", "RenderTransform", "RenderTransformOrigin", "Panel.ZIndex", "Dock", "LastChildFill",
         "ShowGridLines", "SizeToContent", "ResizeMode", "WindowStartupLocation", "WindowState", "Left", "Top",
     };
+
     private static readonly HashSet<string> AppearanceNames = new(StringComparer.Ordinal)
     {
         "Background", "Foreground", "BorderBrush", "BorderThickness", "CornerRadius", "Opacity", "OpacityMask", "Visibility", "Effect", "Fill", "Stroke",
         "StrokeThickness", "Style", "Template", "Cursor", "WindowStyle", "AllowsTransparency", "Icon", "Source",
     };
+
     private static readonly HashSet<string> CommonNames = new(StringComparer.Ordinal)
     {
         "Content", "Header", "Title", "ToolTip", "IsEnabled", "IsChecked", "IsReadOnly", "IsDefault", "IsCancel", "Command", "CommandParameter",
@@ -53,11 +55,13 @@ public static class XamlPropertyGridCatalog
         "SelectedValuePath", "DisplayMemberPath", "ItemTemplate", "ContentTemplate", "Value", "Minimum", "Maximum", "IsExpanded", "IsSelected",
         "IsHitTestVisible", "ContextMenu", "AutomationProperties.Name", "Name",
     };
+
     private static readonly HashSet<string> TextNames = new(StringComparer.Ordinal)
     {
         "Text", "TextWrapping", "TextAlignment", "TextTrimming", "TextDecorations", "LineHeight", "LineStackingStrategy", "CharacterSpacing",
         "AcceptsReturn", "AcceptsTab", "MaxLength", "MaxLines", "MinLines", "CaretBrush", "SelectionBrush", "PasswordChar", "Language",
     };
+
     /// <summary>Lengths that read "Auto" as "as large as the content needs" (which a number box must still let the user choose).</summary>
     private static readonly HashSet<string> AutoLengths = new(StringComparer.Ordinal) { "Width", "Height" };
     private static readonly HashSet<string> ContentNames = new(StringComparer.Ordinal) { "Content", "Child", "Children", "Items", "Inlines", "Text", "Blocks" };

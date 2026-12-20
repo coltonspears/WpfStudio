@@ -154,7 +154,11 @@ public sealed class FileNestingExplorerTests
         };
         var saved = new SolutionExplorerViewModel(host, [Project("MainWindow.xaml", "MainWindow.xaml.cs")], new FakeDesktop(), new FakeDesktop())
         {
-            ReadSavedNesting = () => { reads++; return FileNestingMode.Off; }
+            ReadSavedNesting = () =>
+            {
+                reads++;
+                return FileNestingMode.Off;
+            }
         };
         var changes = new List<FileNestingMode>();
         saved.NestingChanged += changes.Add;
@@ -165,7 +169,11 @@ public sealed class FileNestingExplorerTests
         Assert.Empty(changes);
         Assert.Contains(ProjectNode(saved).Children, node => node.Name == "MainWindow.xaml.cs");
 
-        explorer.ReadSavedNesting = () => { reads++; return FileNestingMode.Off; };
+        explorer.ReadSavedNesting = () =>
+        {
+            reads++;
+            return FileNestingMode.Off;
+        };
         explorer.Rebuild(keepState: false);
         Assert.Equal(1, reads);
         Assert.Equal(FileNestingMode.VisualStudio, explorer.NestingMode);
@@ -277,7 +285,10 @@ public sealed class FileNestingExplorerTests
             node.IsExpanded = true;
             Assert.Contains(node.Children, child => child.Name == "Sales.cs");
         }
-        finally { Directory.Delete(root, recursive: true); }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
     }
 
     [Fact]
@@ -290,7 +301,13 @@ public sealed class FileNestingExplorerTests
         public string Status { get; private set; } = "";
         public string? StartupProjectPath => null;
         public void SetStartupProject(WorkspaceProject project) { }
-        public event Action? DocumentsChanged { add { } remove { } }
+
+        public event Action? DocumentsChanged
+        {
+            add { }
+            remove { }
+        }
+
         public IReadOnlyList<string> WorkspaceFiles => [];
         public IReadOnlyList<string> OpenDocumentPaths => [];
         public IReadOnlyDictionary<string, string> OpenDocumentTexts() => new Dictionary<string, string>();

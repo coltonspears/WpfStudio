@@ -44,17 +44,32 @@ public static class CodeActionCatalog
         foreach (var name in new[] { "Microsoft.CodeAnalysis.Features", "Microsoft.CodeAnalysis.CSharp.Features" })
         {
             Type?[] types;
-            try { types = Assembly.Load(name).GetTypes(); }
-            catch (ReflectionTypeLoadException exception) { types = exception.Types; }
-            catch (Exception exception) when (exception is FileNotFoundException or FileLoadException or BadImageFormatException) { continue; }
+            try
+            {
+                types = Assembly.Load(name).GetTypes();
+            }
+            catch (ReflectionTypeLoadException exception)
+            {
+                types = exception.Types;
+            }
+            catch (Exception exception) when (exception is FileNotFoundException or FileLoadException or BadImageFormatException)
+            {
+                continue;
+            }
             foreach (var type in types.OfType<Type>().Where(t => t is { IsAbstract: false, IsGenericTypeDefinition: false }))
             {
                 if (typeof(CodeFixProvider).IsAssignableFrom(type) && type.GetCustomAttribute<ExportCodeFixProviderAttribute>() is { } fix && fix.Languages.Contains(LanguageNames.CSharp))
-                { if (Create<CodeFixProvider>(type) is { } provider) fixes.Add(provider); }
+                {
+                    if (Create<CodeFixProvider>(type) is { } provider) fixes.Add(provider);
+                }
                 else if (typeof(CodeRefactoringProvider).IsAssignableFrom(type) && type.GetCustomAttribute<ExportCodeRefactoringProviderAttribute>() is { } refactoring && refactoring.Languages.Contains(LanguageNames.CSharp))
-                { if (Create<CodeRefactoringProvider>(type) is { } provider) refactorings.Add(provider); }
+                {
+                    if (Create<CodeRefactoringProvider>(type) is { } provider) refactorings.Add(provider);
+                }
                 else if (typeof(DiagnosticAnalyzer).IsAssignableFrom(type) && type.GetCustomAttribute<DiagnosticAnalyzerAttribute>() is { } analyzer && analyzer.Languages.Contains(LanguageNames.CSharp))
-                { if (Create<DiagnosticAnalyzer>(type) is { } instance) analyzers.Add(instance); }
+                {
+                    if (Create<DiagnosticAnalyzer>(type) is { } instance) analyzers.Add(instance);
+                }
             }
         }
         refactorings.AddRange(WpfRefactorings.WpfRefactoringCatalog.Create());
@@ -62,7 +77,14 @@ public static class CodeActionCatalog
         foreach (var provider in fixes)
         {
             ImmutableArray<string> ids;
-            try { ids = provider.FixableDiagnosticIds; } catch { continue; }
+            try
+            {
+                ids = provider.FixableDiagnosticIds;
+            }
+            catch
+            {
+                continue;
+            }
             foreach (var id in ids) (byId.TryGetValue(id, out var list) ? list : byId[id] = []).Add(provider);
         }
         return new([.. fixes], [.. refactorings], [.. analyzers], byId.ToImmutableDictionary(pair => pair.Key, pair => pair.Value.ToImmutableArray(), StringComparer.Ordinal));
@@ -76,7 +98,10 @@ public static class CodeActionCatalog
             var constructor = type.GetConstructor(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, Type.EmptyTypes);
             return constructor?.Invoke(null) as T;
         }
-        catch (Exception exception) when (exception is TargetInvocationException or MemberAccessException or TypeLoadException) { return null; }
+        catch (Exception exception) when (exception is TargetInvocationException or MemberAccessException or TypeLoadException)
+        {
+            return null;
+        }
     }
 
     /// <param name="timeLimit">Budget for diagnostics and fixes, and again for refactorings. Slow providers are abandoned, not awaited.</param>
@@ -90,8 +115,14 @@ public static class CodeActionCatalog
         // Each fix with the provider and diagnostic it came from, for its "Fix all in …" entries.
         var fixes = new ConcurrentBag<(CodeActionCandidate Fix, CodeFixProvider Provider, Diagnostic Diagnostic)>();
         ImmutableArray<Diagnostic> diagnostics;
-        try { diagnostics = await DiagnosticsAsync(document, span, providers, token).ConfigureAwait(false); }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { diagnostics = []; } // Budget spent; offer refactorings only.
+        try
+        {
+            diagnostics = await DiagnosticsAsync(document, span, providers, token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            diagnostics = [];
+        } // Budget spent; offer refactorings only.
 
         var fixWork = diagnostics.SelectMany(diagnostic => providers.FixesById.GetValueOrDefault(diagnostic.Id, []).Select(provider => (diagnostic, provider)));
         await IgnoreBudget(Parallel.ForEachAsync(fixWork, new ParallelOptions { CancellationToken = token, MaxDegreeOfParallelism = Environment.ProcessorCount }, async (item, ct) =>
@@ -103,7 +134,8 @@ public static class CodeActionCatalog
                     (action, _) =>
                     {
                         CodeActionCandidate fix = new(action.Title, "Fix", action, rank);
-                        results.Add(fix); fixes.Add((fix, item.provider, item.diagnostic));
+                        results.Add(fix);
+                        fixes.Add((fix, item.provider, item.diagnostic));
                     }, ct)).ConfigureAwait(false);
             }
             catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested) { }
@@ -145,7 +177,10 @@ public static class CodeActionCatalog
 
     private static async Task IgnoreBudget(Task work)
     {
-        try { await work.ConfigureAwait(false); }
+        try
+        {
+            await work.ConfigureAwait(false);
+        }
         catch (OperationCanceledException) { }
     }
 
@@ -154,7 +189,11 @@ public static class CodeActionCatalog
         foreach (var candidate in candidates)
         {
             var nested = candidate.Action.NestedActions;
-            if (nested.IsDefaultOrEmpty) { yield return candidate; continue; }
+            if (nested.IsDefaultOrEmpty)
+            {
+                yield return candidate;
+                continue;
+            }
             foreach (var child in Flatten(nested.Select(action => candidate with { Title = candidate.Title + " › " + action.Title, Action = action })))
                 yield return child;
         }
@@ -202,7 +241,8 @@ public static class CodeActionCatalog
             if (project.GetRemovedDocuments().Any()) return null;
             foreach (var id in project.GetChangedDocuments(onlyGetDocumentsWithTextChanges: true))
             {
-                var before = original.GetDocument(id)!; var after = changed.GetDocument(id)!;
+                var before = original.GetDocument(id)!;
+                var after = changed.GetDocument(id)!;
                 if (before.FilePath is not { } path || files.ContainsKey(path)) continue; // Linked files change once.
                 var changes = (await after.GetTextChangesAsync(before, cancellationToken).ConfigureAwait(false)).ToArray();
                 files[path] = new(path, await before.GetTextAsync(cancellationToken).ConfigureAwait(false), await after.GetTextAsync(cancellationToken).ConfigureAwait(false), changes);

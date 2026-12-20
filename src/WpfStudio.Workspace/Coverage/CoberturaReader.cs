@@ -110,7 +110,8 @@ public static class CoberturaReader
         if (int.TryParse(text.AsSpan(open + 1, slash - open - 1), NumberStyles.Integer, CultureInfo.InvariantCulture, out var c)
             && int.TryParse(text.AsSpan(slash + 1, close - slash - 1), NumberStyles.Integer, CultureInfo.InvariantCulture, out var b) && b > 0)
         {
-            branches = b; covered = Math.Clamp(c, 0, b);
+            branches = b;
+            covered = Math.Clamp(c, 0, b);
         }
     }
 }

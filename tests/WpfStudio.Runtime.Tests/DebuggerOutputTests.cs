@@ -26,7 +26,8 @@ public sealed class DebuggerOutputTests
         Assert.EndsWith("LAST OUTPUT", shown);
         output.Append("This should be discarded");
         output.Clear();
-        await dispatcher.UntilPostedAsync(); dispatcher.Drain();
+        await dispatcher.UntilPostedAsync();
+        dispatcher.Drain();
         Assert.Empty(shown);
     }
 
@@ -39,11 +40,13 @@ public sealed class DebuggerOutputTests
         for (var batch = 0; batch < 3; batch++)
         {
             output.Append(new string('x', 100_000));
-            await dispatcher.UntilPostedAsync(); dispatcher.Drain();
+            await dispatcher.UntilPostedAsync();
+            dispatcher.Drain();
         }
         Assert.Equal(200_000, shown.Length);
         output.Append("END");
-        await dispatcher.UntilPostedAsync(); dispatcher.Drain();
+        await dispatcher.UntilPostedAsync();
+        dispatcher.Drain();
         Assert.Equal(200_003, shown.Length);
         Assert.EndsWith("END", shown);
     }
@@ -55,7 +58,8 @@ public sealed class DebuggerOutputTests
         var shown = "";
         var output = new OutputBuffer(dispatcher, text => shown = text);
         output.Append(new string('x', 300_000) + "END");
-        await dispatcher.UntilPostedAsync(); dispatcher.Drain();
+        await dispatcher.UntilPostedAsync();
+        dispatcher.Drain();
         Assert.Equal(250_000, shown.Length);
         Assert.EndsWith("END", shown);
     }
@@ -71,7 +75,8 @@ public sealed class DebuggerOutputTests
         output.Close();
         output.Append("after closing");
         dispatcher.Drain();
-        await Task.Delay(150); dispatcher.Drain();
+        await Task.Delay(150);
+        dispatcher.Drain();
         Assert.Equal(0, published);
     }
 
@@ -112,7 +117,13 @@ public sealed class DebuggerOutputTests
     {
         private readonly SemaphoreSlim _posted = new(0);
         public ConcurrentQueue<Action> Pending { get; } = new();
-        public void Post(Action action) { Pending.Enqueue(action); _posted.Release(); }
+
+        public void Post(Action action)
+        {
+            Pending.Enqueue(action);
+            _posted.Release();
+        }
+
         /// <summary>
         /// Waits for the next post. OutputBuffer posts from a thread-pool timer 50 ms after an append; with every test class
         /// starting at once on a four-core runner, that took longer than the fixed 150 ms these tests used to wait.
@@ -121,7 +132,16 @@ public sealed class DebuggerOutputTests
         {
             if (!await _posted.WaitAsync(TimeSpan.FromSeconds(30))) throw new TimeoutException("The output buffer posted nothing within 30 seconds.");
         }
-        public Task InvokeAsync(Action action, CancellationToken cancellationToken = default) { Post(action); return Task.CompletedTask; }
-        public void Drain() { while (Pending.TryDequeue(out var action)) action(); }
+
+        public Task InvokeAsync(Action action, CancellationToken cancellationToken = default)
+        {
+            Post(action);
+            return Task.CompletedTask;
+        }
+
+        public void Drain()
+        {
+            while (Pending.TryDequeue(out var action)) action();
+        }
     }
 }

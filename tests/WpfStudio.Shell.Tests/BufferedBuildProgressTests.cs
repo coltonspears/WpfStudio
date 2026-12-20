@@ -42,7 +42,13 @@ public sealed class BufferedBuildProgressTests
     {
         public Queue<Action> Callbacks { get; } = new();
         public void Post(Action action) => Callbacks.Enqueue(action);
-        public Task InvokeAsync(Action action, CancellationToken cancellationToken = default) { Post(action); return Task.CompletedTask; }
+
+        public Task InvokeAsync(Action action, CancellationToken cancellationToken = default)
+        {
+            Post(action);
+            return Task.CompletedTask;
+        }
+
         public void RunNext() => Callbacks.Dequeue()();
     }
 }

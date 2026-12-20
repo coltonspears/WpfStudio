@@ -26,14 +26,38 @@ public sealed partial class ShellViewModel
         var offer = item.Offer;
         var request = item.Request with { Kind = offer.Kind };
         if (!XamlRefactoringSourceCurrent(editor, request)) throw new InvalidOperationException(XamlRefactoringStale);
-        if (Core.Xaml.TemplateCopy.TemplateCopyKinds.TryParse(offer.Kind, out var copy)) { await OpenTemplateCopyAsync(editor, copy, request.Document.Position); return; }
-        if (Core.Xaml.GridEditorKinds.TryParse(offer.Kind, out var below)) { await GridEditor.OpenAsync(editor, request.Document.Position, below); return; }
-        if (offer.Kind == XamlRefactoringKinds.AddDesignDataContext) { await DeclareXamlDesignDataAsync(editor, request, offer); return; }
-        if (XamlRepeatedValueKinds.ParseEverywhere(offer.Kind) is { } everywhere) { await UseXamlResourceEverywhereAsync(everywhere); return; }
-        if (XamlRefactoringFormViewModel.NeedsForm(offer)) { XamlRefactoringForm.Open(editor, request, offer); return; }
+        if (Core.Xaml.TemplateCopy.TemplateCopyKinds.TryParse(offer.Kind, out var copy))
+        {
+            await OpenTemplateCopyAsync(editor, copy, request.Document.Position);
+            return;
+        }
+        if (Core.Xaml.GridEditorKinds.TryParse(offer.Kind, out var below))
+        {
+            await GridEditor.OpenAsync(editor, request.Document.Position, below);
+            return;
+        }
+        if (offer.Kind == XamlRefactoringKinds.AddDesignDataContext)
+        {
+            await DeclareXamlDesignDataAsync(editor, request, offer);
+            return;
+        }
+        if (XamlRepeatedValueKinds.ParseEverywhere(offer.Kind) is { } everywhere)
+        {
+            await UseXamlResourceEverywhereAsync(everywhere);
+            return;
+        }
+        if (XamlRefactoringFormViewModel.NeedsForm(offer))
+        {
+            XamlRefactoringForm.Open(editor, request, offer);
+            return;
+        }
         Status = offer.Title.TrimEnd('…') + "…";
         var result = await _workspace.ApplyXamlRefactoringAsync(request, _lifetime.Token);
-        if (result.Error is { } error) { Status = error; return; }
+        if (result.Error is { } error)
+        {
+            Status = error;
+            return;
+        }
         await ReviewXamlRefactoringAsync(editor, request, offer.Title, result);
     }
 
@@ -41,11 +65,26 @@ public sealed partial class ShellViewModel
     private async Task<string?> SubmitXamlRefactoringAsync(XamlRefactoringFormViewModel form)
     {
         if (form is not { Editor: { } editor, Request: { } request, Offer: { } offer }) return null;
-        if (!XamlRefactoringSourceCurrent(editor, request)) { form.Close(); Status = XamlRefactoringStale; return null; }
+        if (!XamlRefactoringSourceCurrent(editor, request))
+        {
+            form.Close();
+            Status = XamlRefactoringStale;
+            return null;
+        }
         XamlRefactoringResult result;
-        try { result = await _workspace.ApplyXamlRefactoringAsync(request with { Choices = form.Choices() }, _lifetime.Token); }
-        catch (OperationCanceledException) { form.Close(); return null; }
-        catch (Exception ex) { return ex.Message; }
+        try
+        {
+            result = await _workspace.ApplyXamlRefactoringAsync(request with { Choices = form.Choices() }, _lifetime.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            form.Close();
+            return null;
+        }
+        catch (Exception ex)
+        {
+            return ex.Message;
+        }
         if (result.Error is { } error) return error;
         form.Close();
         await GuardAsync(() => ReviewXamlRefactoringAsync(editor, request, offer.Title, result));
@@ -58,7 +97,11 @@ public sealed partial class ShellViewModel
         if (offer.Form?.TypeName is not { Length: > 0 } typeName) return Task.CompletedTask;
         var document = request.Document;
         var proposal = XamlDesignDataEditService.CreateEdit(new(document.Path, document.Text, document.Version, typeName, offer.Form.AssemblyName));
-        if (!proposal.Success || proposal.Edit is not { } edit) { Status = proposal.Error ?? proposal.Explanation; return Task.CompletedTask; }
+        if (!proposal.Success || proposal.Edit is not { } edit)
+        {
+            Status = proposal.Error ?? proposal.Explanation;
+            return Task.CompletedTask;
+        }
         return ReviewXamlRefactoringAsync(editor, request, offer.Title, new(new WorkspaceEditResult([edit], [proposal.Explanation])));
     }
 
@@ -74,7 +117,11 @@ public sealed partial class ShellViewModel
     private async Task ReviewXamlRefactoringAsync(EditorViewModel editor, XamlRefactoringRequest request, string title, XamlRefactoringResult result)
     {
         title = title.TrimEnd('…');
-        if (result.Edit is not { Documents.Count: > 0 } edit) { Status = "This refactoring would change nothing here."; return; }
+        if (result.Edit is not { Documents.Count: > 0 } edit)
+        {
+            Status = "This refactoring would change nothing here.";
+            return;
+        }
         VerifiedEditPipeline.RequireVerifiedTargets(edit.Documents, "The refactoring", "Press Ctrl+. again.");
         foreach (var target in edit.Documents) EnsureCodeActionTargetEditable(target.Path);
         IReadOnlyList<FileChange> changes = [];
@@ -87,9 +134,14 @@ public sealed partial class ShellViewModel
             bool Current() => XamlRefactoringSourceCurrent(editor, request) && targets.All(unchanged => unchanged());
             switch (await _verifiedEdits.ReviewAsync(title, changes, string.Join(Environment.NewLine, edit.Warnings), Current))
             {
-                case VerifiedEditReview.Unchanged: Status = "This refactoring would change nothing here."; return;
-                case VerifiedEditReview.Declined: Status = title + ": cancelled"; return;
-                case VerifiedEditReview.StaleBeforeReview or VerifiedEditReview.StaleAfterReview: throw new InvalidOperationException(XamlRefactoringStale);
+                case VerifiedEditReview.Unchanged:
+                    Status = "This refactoring would change nothing here.";
+                    return;
+                case VerifiedEditReview.Declined:
+                    Status = title + ": cancelled";
+                    return;
+                case VerifiedEditReview.StaleBeforeReview or VerifiedEditReview.StaleAfterReview:
+                    throw new InvalidOperationException(XamlRefactoringStale);
             }
             await _verifiedEdits.ApplyAsync(changes, Current, _lifetime.Token);
             applied = true;
@@ -101,8 +153,14 @@ public sealed partial class ShellViewModel
         foreach (var change in changes.Where(change => change.Before != change.After && Path.GetExtension(change.Path).Equals(".cs", StringComparison.OrdinalIgnoreCase)))
         {
             if (Documents.FirstOrDefault(document => document.State.Path.Equals(change.Path, StringComparison.OrdinalIgnoreCase)) is not { } changed) continue;
-            try { await changed.SyncAsync(_lifetime.Token); }
-            catch (Exception exception) { AppendOutput(title + "; language-service refresh: " + exception.Message); }
+            try
+            {
+                await changed.SyncAsync(_lifetime.Token);
+            }
+            catch (Exception exception)
+            {
+                AppendOutput(title + "; language-service refresh: " + exception.Message);
+            }
         }
     }
 }

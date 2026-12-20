@@ -13,6 +13,7 @@ public static class InspectionLaunch
 {
     private const string StartupHooksVariable = "DOTNET_STARTUP_HOOKS";
     private const string HookFileName = "WpfStudio.Inspection.StartupHook.dll";
+
     private static readonly string[] RequiredCompanions =
     [
         "WpfStudio.Inspection.Agent.dll",
@@ -101,9 +102,18 @@ public static class InspectionLaunch
             return Path.IsPathFullyQualified(first) && Path.IsPathFullyQualified(second)
                 && string.Equals(Path.GetFullPath(first), Path.GetFullPath(second), StringComparison.OrdinalIgnoreCase);
         }
-        catch (ArgumentException) { return false; }
-        catch (NotSupportedException) { return false; }
-        catch (PathTooLongException) { return false; }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+        catch (NotSupportedException)
+        {
+            return false;
+        }
+        catch (PathTooLongException)
+        {
+            return false;
+        }
     }
 
     public static ProcessStartInfo CreateStartInfo(ResolvedLaunch launch, IReadOnlyDictionary<string, string> overrides)

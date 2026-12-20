@@ -41,7 +41,10 @@ public readonly record struct MarkdownTarget(MarkdownTargetKind Kind, string Val
             if (full.StartsWith(@"\\", StringComparison.Ordinal) && !string.Equals(Path.GetPathRoot(full), Path.GetPathRoot(folder), StringComparison.OrdinalIgnoreCase)) return Nowhere;
             return new(MarkdownTargetKind.File, full);
         }
-        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { return Nowhere; }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return Nowhere;
+        }
     }
 
     private static string FromTop(string folder, string path)

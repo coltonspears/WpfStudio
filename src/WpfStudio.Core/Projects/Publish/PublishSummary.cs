@@ -24,7 +24,11 @@ public sealed record PublishSummary(int FileCount, long TotalBytes, IReadOnlyLis
         string[] units = ["KB", "MB", "GB", "TB"];
         double value = bytes;
         var unit = -1;
-        do { value /= 1024; unit++; } while (value >= 1024 && unit < units.Length - 1);
+        do
+        {
+            value /= 1024;
+            unit++;
+        } while (value >= 1024 && unit < units.Length - 1);
         return value.ToString(value >= 100 ? "N0" : "N1", culture) + " " + units[unit];
     }
 

@@ -56,6 +56,7 @@ public partial class PackagesViewModel
     /// <summary>The folder whose nuget.config chain applies: the selected project's (or the solution's) folder.</summary>
     private string? FeedDirectory => SelectedProject is { } project ? Path.GetDirectoryName(Path.GetFullPath(project.ProjectPath))
         : _workspacePath is { } path ? File.Exists(path) ? Path.GetDirectoryName(path) : path : null;
+
     private string? SolutionDirectory => _workspacePath is { } path ? File.Exists(path) ? Path.GetDirectoryName(path) : path : null;
 
     private void InitializeFeeds() =>
@@ -88,7 +89,10 @@ public partial class PackagesViewModel
             SelectedSource = Sources.FirstOrDefault(x => x.Address.Equals(previousAddress, StringComparison.OrdinalIgnoreCase))
                 ?? Sources.FirstOrDefault(x => x.Name.Equals(remembered, StringComparison.OrdinalIgnoreCase)) ?? Sources.FirstOrDefault();
         }
-        finally { _applyingInventory = false; }
+        finally
+        {
+            _applyingInventory = false;
+        }
     }
 
     private void RememberSource(PackageSource? source)
@@ -124,7 +128,10 @@ public partial class PackagesViewModel
     private async Task LoadSettingsAsync()
     {
         PackageSettings settings;
-        try { settings = await _service.LoadSettingsAsync(); }
+        try
+        {
+            settings = await _service.LoadSettingsAsync();
+        }
         catch (Exception ex)
         {
             settings = new();
@@ -133,8 +140,14 @@ public partial class PackagesViewModel
         }
         _settings = settings;
         _applyingSettings = true;
-        try { CheckVulnerabilitiesOnOpen = settings.CheckVulnerabilitiesOnOpen; }
-        finally { _applyingSettings = false; }
+        try
+        {
+            CheckVulnerabilitiesOnOpen = settings.CheckVulnerabilitiesOnOpen;
+        }
+        finally
+        {
+            _applyingSettings = false;
+        }
     }
 
     // ------------------------------------------------------------------ search
@@ -253,9 +266,18 @@ public partial class PackagesViewModel
 
     private async Task<PackageFeedAnswer> SearchQuietlyAsync(PackageSource source, string directory, string query, bool prerelease, CancellationToken token)
     {
-        try { return await _service.SearchFeedAsync(source, directory, query, prerelease, token); }
-        catch (OperationCanceledException) { throw; }
-        catch (Exception ex) { return new([], PackageFeedSearch.Describe(ex.Message)); }
+        try
+        {
+            return await _service.SearchFeedAsync(source, directory, query, prerelease, token);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            return new([], PackageFeedSearch.Describe(ex.Message));
+        }
     }
 
     private void ShowProblems(IReadOnlyList<(string Source, PackageFeedProblem Problem)> problems, bool all)
@@ -279,7 +301,10 @@ public partial class PackagesViewModel
             await run("Sign in to package sources", Path.GetDirectoryName(project)!, PackageFeedCommand.SignIn(project));
             Status = "Finish signing in in the terminal, then choose Try again.";
         }
-        catch (Exception ex) { Status = ex.Message + " Run the command shown here yourself, then choose Try again."; }
+        catch (Exception ex)
+        {
+            Status = ex.Message + " Run the command shown here yourself, then choose Try again.";
+        }
     }
 
     private bool CanTryAgain() => NeedsSignIn && CanSearch();
@@ -297,8 +322,14 @@ public partial class PackagesViewModel
         var sources = Sources.Where(item => !ReferenceEquals(item, AllSources)).ToArray();
         var results = await Task.WhenAll(sources.Select(async item =>
         {
-            try { return (Versions: await _service.GetFeedVersionsAsync(item, directory, packageId, prerelease, token), Error: (Exception?)null); }
-            catch (Exception ex) when (ex is not OperationCanceledException) { return (Versions: (IReadOnlyList<string>)Array.Empty<string>(), Error: ex); }
+            try
+            {
+                return (Versions: await _service.GetFeedVersionsAsync(item, directory, packageId, prerelease, token), Error: (Exception?)null);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                return (Versions: (IReadOnlyList<string>)Array.Empty<string>(), Error: ex);
+            }
         }));
         token.ThrowIfCancellationRequested();
         if (results.Length > 0 && results.All(result => result.Error is not null)) throw new InvalidOperationException(results[0].Error!.Message);
@@ -310,8 +341,14 @@ public partial class PackagesViewModel
     /// <summary>Reads packageSourceMapping for the project's folder. It is a hint: a config that cannot be read leaves no note.</summary>
     private async Task LoadMappingAsync(string projectPath, CancellationToken token)
     {
-        try { _mapping = (await _service.ReadFeedConfigAsync(Path.GetDirectoryName(Path.GetFullPath(projectPath))!, token)).Mapping; }
-        catch (Exception ex) when (ex is not OperationCanceledException) { _mapping = PackageFeedMapping.None; }
+        try
+        {
+            _mapping = (await _service.ReadFeedConfigAsync(Path.GetDirectoryName(Path.GetFullPath(projectPath))!, token)).Mapping;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _mapping = PackageFeedMapping.None;
+        }
         token.ThrowIfCancellationRequested();
         MappingNote = _mapping.Describe(PackageId);
     }

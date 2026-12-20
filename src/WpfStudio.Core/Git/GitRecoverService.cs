@@ -60,10 +60,12 @@ public sealed record GitRecoverUndo(GitRecoverAction Action, string Branch, stri
         GitRecoverAction.Reset => "reset", GitRecoverAction.Amend => "amend", GitRecoverAction.Merge => "merge",
         GitRecoverAction.Pull => "pull", GitRecoverAction.RebaseFinish => "rebase", _ => "action",
     };
+
     public string Label => "Undo " + ActionText;
     private string Article => Action == GitRecoverAction.Amend ? "an" : "a";
     /// <summary>The Undo bar's sentence.</summary>
     public string BarText => $"The last Git action was {Article} {ActionText} on {Branch}. Undo it to move {Branch} back to {Short(To)} “{ToSubject}”, where it was before.";
+
     /// <summary>The confirmation: exactly what moves where, and what happens to the files.</summary>
     public string ConfirmText => $"Move {Branch} from {Short(From)} “{FromSubject}” back to {Short(To)} “{ToSubject}”, where it was before the {ActionText}?\n\n"
         + (Action == GitRecoverAction.Amend
@@ -128,8 +130,14 @@ public sealed class GitRecoverService(IGitRecoverRunner git) : IGitRecoverServic
         var directory = Directory.Exists(workspacePath) ? workspacePath : Path.GetDirectoryName(workspacePath);
         if (directory is null || !Directory.Exists(directory)) return new(null, "The workspace folder is no longer available.");
         GitRecoverRun discovery;
-        try { discovery = await git.RunAsync(directory, ["rev-parse", "--show-toplevel"], GitRecoverRunOptions.Read, cancellationToken).ConfigureAwait(false); }
-        catch (Win32Exception) { return new(null, "Git was not found. Install Git for Windows, then restart WpfStudio."); }
+        try
+        {
+            discovery = await git.RunAsync(directory, ["rev-parse", "--show-toplevel"], GitRecoverRunOptions.Read, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Win32Exception)
+        {
+            return new(null, "Git was not found. Install Git for Windows, then restart WpfStudio.");
+        }
         if (!discovery.Succeeded)
             return discovery.Error.Contains("not a git repository", StringComparison.OrdinalIgnoreCase)
                 ? new(null, "This workspace is not in a Git repository, so there is no history to recover.")
@@ -164,7 +172,10 @@ public sealed class GitRecoverService(IGitRecoverRunner git) : IGitRecoverServic
             var lost = await LostAsync(root, entries.Select(entry => entry.Id), cancellationToken).ConfigureAwait(false);
             if (lost.Count > 0) entries = [.. entries.Select(entry => lost.Contains(entry.Id) ? entry with { IsLost = true } : entry)];
         }
-        catch (InvalidOperationException exception) { lostProblem = "Could not tell which commits are on no branch: " + exception.Message; }
+        catch (InvalidOperationException exception)
+        {
+            lostProblem = "Could not tell which commits are on no branch: " + exception.Message;
+        }
         // The branch's own reflog says where it was before the last action, whichever way that action got there.
         IReadOnlyList<GitRecoverEntry> branchLog = current is null ? [] : current == branch ? read : await ReadReflogAsync(root, current, 2, cancellationToken).ConfigureAwait(false);
         var undo = PlanUndo(await headLogTask.ConfigureAwait(false), branchLog, current, head, operation is not null);

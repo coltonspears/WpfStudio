@@ -14,6 +14,7 @@ public sealed class XamlLiveFieldShellTests
           <StackPanel><TextBox x:Name="Input"/><TextBlock Text="{Binding Text, ElementName=Input}"/></StackPanel>
         </Window>
         """;
+
     private const string Code = "using System.Windows; namespace LiveFieldShell; public partial class View : Window { public View() { InitializeComponent(); } }";
     private const string Observer = "namespace LiveFieldShell; public partial class View { public string Observe() => this.Input.Text; }";
     private const string CustomInput = "namespace LiveFieldShell; public class CustomInput : System.Windows.Controls.TextBox { }";
@@ -243,7 +244,11 @@ public sealed class XamlLiveFieldShellTests
         string path = Path.Combine(Path.GetTempPath(), "WpfStudio-CanceledNotification", "View" + extension);
         int names = 0, models = 0;
         client.NameProjectionChanged += (_, _) => names++;
-        client.CSharpModelChanged += (_, changedPath) => { Assert.Equal(path, changedPath); models++; };
+        client.CSharpModelChanged += (_, changedPath) =>
+        {
+            Assert.Equal(path, changedPath);
+            models++;
+        };
         int Notifications() => extension == ".xaml" ? names : models;
 
         Assert.True((await client.UpdateDocumentAsync(new(path, "A", 1, Analyze: false))).Accepted);
@@ -302,8 +307,14 @@ public sealed class XamlLiveFieldShellTests
     private static bool ModelEditAnalyzed(EditorViewModel model)
     {
         // The list is replaced on the thread the reply arrives on. A read that meets the replacement is taken again.
-        try { return model.Diagnostics.Any(diagnostic => diagnostic.Id == "CS1030" && diagnostic.Message.Contains("Custom model edit analyzed", StringComparison.Ordinal)); }
-        catch (InvalidOperationException) { return false; }
+        try
+        {
+            return model.Diagnostics.Any(diagnostic => diagnostic.Id == "CS1030" && diagnostic.Message.Contains("Custom model edit analyzed", StringComparison.Ordinal));
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
     }
 
     private static async Task ObserveCsharpRefreshAsync(ShellTestContext test, EditorViewModel observer, bool expectMissingField, Func<Task> change)
@@ -356,8 +367,16 @@ public sealed class XamlLiveFieldShellTests
     private sealed class Fixture : IAsyncDisposable
     {
         private readonly Dictionary<string, byte[]> _generated;
+
         private Fixture(ShellTestContext test, string project, string xaml, string observer, Dictionary<string, byte[]> generated)
-        { Test = test; ProjectPath = project; XamlPath = xaml; ObserverPath = observer; _generated = generated; }
+        {
+            Test = test;
+            ProjectPath = project;
+            XamlPath = xaml;
+            ObserverPath = observer;
+            _generated = generated;
+        }
+
         public ShellTestContext Test { get; }
         public string ProjectPath { get; }
         public string XamlPath { get; }
@@ -384,7 +403,11 @@ public sealed class XamlLiveFieldShellTests
                 Assert.NotEmpty(generated);
                 return new(test, project, xaml, observer, generated);
             }
-            catch { await test.DisposeAsync(); throw; }
+            catch
+            {
+                await test.DisposeAsync();
+                throw;
+            }
         }
 
         public async Task AssertGeneratedUnchangedAsync()

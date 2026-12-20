@@ -9,6 +9,7 @@ namespace WpfStudio.App.Controls.Editor;
 internal sealed class DebugMargin(EditorSurface owner) : AbstractMargin
 {
     protected override Size MeasureOverride(Size availableSize) => new(22, 0);
+
     protected override void OnRender(DrawingContext context)
     {
         if (TextView is not { VisualLinesValid: true } view || owner.ViewModel == null) return;
@@ -18,7 +19,8 @@ internal sealed class DebugMargin(EditorSurface owner) : AbstractMargin
         var execution = owner.TryFindResource("WarningBrush") as Brush ?? Brushes.Goldenrod;
         foreach (var visual in view.VisualLines)
         {
-            var line = visual.FirstDocumentLine.LineNumber; var y = visual.VisualTop - view.VerticalOffset + visual.Height / 2;
+            var line = visual.FirstDocumentLine.LineNumber;
+            var y = visual.VisualTop - view.VerticalOffset + visual.Height / 2;
             var marker = owner.ViewModel.BreakpointMarkers.FirstOrDefault(b => b.Line == line);
             if (marker != null)
             {
@@ -28,7 +30,13 @@ internal sealed class DebugMargin(EditorSurface owner) : AbstractMargin
                 {
                     // Tracepoints use a diamond, as in Visual Studio.
                     var diamond = new StreamGeometry();
-                    using (var g = diamond.Open()) { g.BeginFigure(new Point(10, y - 6), true, true); g.LineTo(new Point(16, y), true, false); g.LineTo(new Point(10, y + 6), true, false); g.LineTo(new Point(4, y), true, false); }
+                    using (var g = diamond.Open())
+                    {
+                        g.BeginFigure(new Point(10, y - 6), true, true);
+                        g.LineTo(new Point(16, y), true, false);
+                        g.LineTo(new Point(10, y + 6), true, false);
+                        g.LineTo(new Point(4, y), true, false);
+                    }
                     diamond.Freeze();
                     context.DrawGeometry(fill, new Pen(brush, 1.8), diamond);
                 }
@@ -40,12 +48,20 @@ internal sealed class DebugMargin(EditorSurface owner) : AbstractMargin
             {
                 // Current statement: a solid arrow drawn over the breakpoint column.
                 var arrow = new StreamGeometry();
-                using (var g = arrow.Open()) { g.BeginFigure(new Point(3, y - 4.5), true, true); g.LineTo(new Point(10, y - 4.5), true, false); g.LineTo(new Point(15, y), true, false); g.LineTo(new Point(10, y + 4.5), true, false); g.LineTo(new Point(3, y + 4.5), true, false); }
+                using (var g = arrow.Open())
+                {
+                    g.BeginFigure(new Point(3, y - 4.5), true, true);
+                    g.LineTo(new Point(10, y - 4.5), true, false);
+                    g.LineTo(new Point(15, y), true, false);
+                    g.LineTo(new Point(10, y + 4.5), true, false);
+                    g.LineTo(new Point(3, y + 4.5), true, false);
+                }
                 arrow.Freeze();
                 context.DrawGeometry(execution, null, arrow);
             }
         }
     }
+
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
     {
         if (TextView == null || owner.ViewModel == null) return;
@@ -55,6 +71,7 @@ internal sealed class DebugMargin(EditorSurface owner) : AbstractMargin
         if (line != null && owner.ViewModel.State.Extension == ".cs") owner.ViewModel.ToggleBreakpoint(line.Value);
         e.Handled = true;
     }
+
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
@@ -64,11 +81,13 @@ internal sealed class DebugMargin(EditorSurface owner) : AbstractMargin
             + (marker.Condition.Length > 0 ? $"\nCondition: {marker.Condition}" : "") + (marker.HitCondition.Length > 0 ? $"\nHit count: {marker.HitCondition}" : "")
             + (marker.IsTracepoint ? $"\nLogs: {marker.LogMessage}" : "") + "\nClick to remove. Right-click the line for conditions, hit counts and log messages.";
     }
+
     protected override void OnTextViewChanged(TextView? oldTextView, TextView? newTextView)
     {
         if (oldTextView != null) oldTextView.VisualLinesChanged -= Refresh;
         base.OnTextViewChanged(oldTextView, newTextView);
         if (newTextView != null) newTextView.VisualLinesChanged += Refresh;
     }
+
     private void Refresh(object? sender, EventArgs e) => InvalidateVisual();
 }

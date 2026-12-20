@@ -14,13 +14,23 @@ public partial class DiffView
 {
     public static readonly DependencyProperty CurrentChangeLinesProperty = DependencyProperty.Register(nameof(CurrentChangeLines), typeof(PatchSelection), typeof(DiffView),
         new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault));
+
     public static readonly DependencyProperty SelectedChangeLinesProperty = DependencyProperty.Register(nameof(SelectedChangeLines), typeof(PatchSelection), typeof(DiffView),
         new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault));
 
     /// <summary>The changed lines of the current change block; null without a diff or a change.</summary>
-    public PatchSelection? CurrentChangeLines { get => (PatchSelection?)GetValue(CurrentChangeLinesProperty); set => SetValue(CurrentChangeLinesProperty, value); }
+    public PatchSelection? CurrentChangeLines
+    {
+        get => (PatchSelection?)GetValue(CurrentChangeLinesProperty);
+        set => SetValue(CurrentChangeLinesProperty, value);
+    }
+
     /// <summary>The changed lines inside the text selection; null when nothing changed is selected.</summary>
-    public PatchSelection? SelectedChangeLines { get => (PatchSelection?)GetValue(SelectedChangeLinesProperty); set => SetValue(SelectedChangeLinesProperty, value); }
+    public PatchSelection? SelectedChangeLines
+    {
+        get => (PatchSelection?)GetValue(SelectedChangeLinesProperty);
+        set => SetValue(SelectedChangeLinesProperty, value);
+    }
 
     private void HookSelection()
     {
@@ -44,7 +54,11 @@ public partial class DiffView
     private void UpdateSelectedLines(TextEditor editor)
     {
         var selection = editor.TextArea.Selection;
-        if (selection.IsEmpty || _layout is null) { SetCurrentValue(SelectedChangeLinesProperty, null); return; }
+        if (selection.IsEmpty || _layout is null)
+        {
+            SetCurrentValue(SelectedChangeLinesProperty, null);
+            return;
+        }
         var first = selection.StartPosition.Line;
         var last = selection.EndPosition.Line;
         // A selection that ends at the start of a line does not include that line.
@@ -60,7 +74,11 @@ public partial class DiffView
         for (var index = changes.Count - 1; index >= 0; index--)
         {
             if (changes[index] > row) continue;
-            if (index != _current && RowIsChange(row)) { _current = index; NotifyNavigation(); }
+            if (index != _current && RowIsChange(row))
+            {
+                _current = index;
+                NotifyNavigation();
+            }
             return;
         }
     }
@@ -87,7 +105,11 @@ public partial class DiffView
         for (var row = Math.Max(0, first); row < count && row <= last; row++)
         {
             if (untilUnchanged && !RowIsChange(row)) break;
-            if (ShowsSplit) { Add(_leftLines[row]); Add(_rightLines[row]); }
+            if (ShowsSplit)
+            {
+                Add(_leftLines[row]);
+                Add(_rightLines[row]);
+            }
             else Add(_inlineLines[row]);
         }
         return removed.Count + added.Count == 0 ? null : new PatchSelection(removed, added);

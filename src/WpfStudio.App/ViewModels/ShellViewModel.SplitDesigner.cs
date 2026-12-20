@@ -34,18 +34,36 @@ public sealed partial class ShellViewModel : ISplitDesignerShell
     [RelayCommand]
     private void ToggleSplit()
     {
-        if (ActiveDocument?.Split is not { } split) { Status = "Split works on XAML files. Open a view, window or user control first."; return; }
-        if (!split.CanSplit) { Status = "Split works on XAML files in a project of the open workspace."; return; }
+        if (ActiveDocument?.Split is not { } split)
+        {
+            Status = "Split works on XAML files. Open a view, window or user control first.";
+            return;
+        }
+        if (!split.CanSplit)
+        {
+            Status = "Split works on XAML files in a project of the open workspace.";
+            return;
+        }
         split.IsSplit = !split.IsSplit;
     }
 
     Task<string?> ISplitDesignerShell.PreviewInSplitAsync(EditorViewModel editor, Func<bool> isWanted) => OpenDesignerForAsync(editor, showTool: false, isWanted);
     bool ISplitDesignerShell.SplitOwnsPreview => _previewOpenedForSplit;
+
     Task ISplitDesignerShell.OpenDesignerAsync(EditorViewModel editor) => GuardAsync(async () =>
     {
         if (await OpenDesignerForAsync(editor, showTool: true, () => true) is { } problem) Status = problem;
     });
-    void ISplitDesignerShell.Post(Action action) => _dispatcher.Post(() => { if (!_disposed) action(); });
-    Task ISplitDesignerShell.RunOnUiAsync(Action action) => _dispatcher.InvokeAsync(() => { if (!_disposed) action(); });
+
+    void ISplitDesignerShell.Post(Action action) => _dispatcher.Post(() =>
+    {
+        if (!_disposed) action();
+    });
+
+    Task ISplitDesignerShell.RunOnUiAsync(Action action) => _dispatcher.InvokeAsync(() =>
+    {
+        if (!_disposed) action();
+    });
+
     void ISplitDesignerShell.ReportBackgroundFault(Exception fault) => ReportBackgroundFault(fault);
 }

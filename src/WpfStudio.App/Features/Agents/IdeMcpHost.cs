@@ -69,10 +69,13 @@ public sealed class IdeMcpHost(IUiDispatcher dispatcher, StudioMcpHost studio) :
     // ------------------------------------------------------------------ Tests
     // The traits come from the Tests pane as well, read in the same visit to the UI thread.
     public Task<StudioTestCatalog> GetTestsAsync(CancellationToken cancellationToken) => OnUiAsync(async () => AnalysisMcpHost.WithTraits(await Shell.TestsForAgentAsync(cancellationToken), studio.AttachedShell), cancellationToken);
+
     public Task<StudioTestRun> RunAsync(IReadOnlyList<StudioTestChoice> choices, bool failedOnly, bool saveDocuments, IProgress<StudioProgress> progress, CancellationToken cancellationToken) =>
         OnUiAsync(() => Shell.RunTestsForAgentAsync(choices, failedOnly, saveDocuments, progress, cancellationToken), cancellationToken);
+
     public Task<StudioTestRun> RunRepeatedAsync(IReadOnlyList<StudioTestChoice> choices, bool failedOnly, int repeat, bool stopOnFailure, bool saveDocuments, IProgress<StudioProgress> progress,
         CancellationToken cancellationToken) => OnUiAsync(() => Shell.RunRepeatedTestsForAgentAsync(choices, failedOnly, repeat, stopOnFailure, saveDocuments, progress, cancellationToken), cancellationToken);
+
     Task<bool> ITestsHost.CancelAsync(CancellationToken cancellationToken) => OnUiAsync(() => Task.FromResult(Shell.CancelTestsForAgent()), cancellationToken);
 
     // ------------------------------------------------------------------ Code
@@ -96,13 +99,39 @@ public sealed class IdeMcpHost(IUiDispatcher dispatcher, StudioMcpHost studio) :
     public Task<IReadOnlyList<StudioBreakpoint>> GetBreakpointsAsync(CancellationToken cancellationToken) => OnUiAsync(() => Task.FromResult(Shell.BreakpointsForAgent()), cancellationToken);
     public Task<BreakpointSet> SetBreakpointAsync(BreakpointChange change, CancellationToken cancellationToken) => OnUiAsync(() => Shell.SetBreakpointForAgentAsync(change), cancellationToken);
     public Task<bool> RemoveBreakpointAsync(string path, int line, CancellationToken cancellationToken) => OnUiAsync(() => Shell.RemoveBreakpointForAgentAsync(path, line), cancellationToken);
-    public Task ContinueAsync(CancellationToken cancellationToken) => OnUiAsync(async () => { await Shell.ContinueForAgentAsync(); return true; }, cancellationToken);
-    public Task StepAsync(DebugStepKind kind, CancellationToken cancellationToken) => OnUiAsync(async () => { await Shell.StepForAgentAsync(kind); return true; }, cancellationToken);
-    public Task PauseAsync(CancellationToken cancellationToken) => OnUiAsync(async () => { await Shell.PauseForAgentAsync(); return true; }, cancellationToken);
+
+    public Task ContinueAsync(CancellationToken cancellationToken) => OnUiAsync(async () =>
+    {
+        await Shell.ContinueForAgentAsync();
+        return true;
+    }, cancellationToken);
+
+    public Task StepAsync(DebugStepKind kind, CancellationToken cancellationToken) => OnUiAsync(async () =>
+    {
+        await Shell.StepForAgentAsync(kind);
+        return true;
+    }, cancellationToken);
+
+    public Task PauseAsync(CancellationToken cancellationToken) => OnUiAsync(async () =>
+    {
+        await Shell.PauseForAgentAsync();
+        return true;
+    }, cancellationToken);
+
     public Task<DebugStopOutcome> StopAsync(CancellationToken cancellationToken) => OnUiAsync(() => Shell.StopDebuggingForAgentAsync(), cancellationToken);
     public Task<StudioEvaluation> EvaluateAsync(string expression, int frame, CancellationToken cancellationToken) => OnUiAsync(() => Shell.EvaluateForAgentAsync(expression, frame, cancellationToken), cancellationToken);
-    public Task StartAsync(bool saveDocuments, IProgress<StudioProgress> progress, CancellationToken cancellationToken) => OnUiAsync(async () => { await Shell.StartDebuggingForAgentAsync(saveDocuments, progress, cancellationToken); return true; }, cancellationToken);
-    public Task WaitForStopAsync(TimeSpan wait, CancellationToken cancellationToken) => OnUiAsync(async () => { await Shell.WaitForDebugStopForAgentAsync(wait, cancellationToken); return true; }, cancellationToken);
+
+    public Task StartAsync(bool saveDocuments, IProgress<StudioProgress> progress, CancellationToken cancellationToken) => OnUiAsync(async () =>
+    {
+        await Shell.StartDebuggingForAgentAsync(saveDocuments, progress, cancellationToken);
+        return true;
+    }, cancellationToken);
+
+    public Task WaitForStopAsync(TimeSpan wait, CancellationToken cancellationToken) => OnUiAsync(async () =>
+    {
+        await Shell.WaitForDebugStopForAgentAsync(wait, cancellationToken);
+        return true;
+    }, cancellationToken);
 
     /// <summary>
     /// Starts <paramref name="action"/> on the UI thread and waits for what it started. A failure the shell did not put into
@@ -113,10 +142,19 @@ public sealed class IdeMcpHost(IUiDispatcher dispatcher, StudioMcpHost studio) :
         Task<T>? started = null;
         await dispatcher.InvokeAsync(() =>
         {
-            try { started = action(); }
-            catch (Exception ex) { started = Task.FromException<T>(ex); }
+            try
+            {
+                started = action();
+            }
+            catch (Exception ex)
+            {
+                started = Task.FromException<T>(ex);
+            }
         }, token).ConfigureAwait(false);
-        try { return await started!.ConfigureAwait(false); }
+        try
+        {
+            return await started!.ConfigureAwait(false);
+        }
         catch (Exception ex) when (ex is not (OperationCanceledException or InvalidOperationException))
         {
             throw new InvalidOperationException(ex.Message, ex);

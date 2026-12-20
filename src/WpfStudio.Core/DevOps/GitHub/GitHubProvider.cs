@@ -16,6 +16,7 @@ public sealed partial class GitHubProvider : IDevOpsProvider
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
         DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull
     };
+
     private const string Accept = "application/vnd.github+json";
     /// <summary>The most pages one list reads, at 100 entries a page.</summary>
     private const int MaxPages = 30;
@@ -75,8 +76,14 @@ public sealed partial class GitHubProvider : IDevOpsProvider
         var user = await SendAsync(HttpMethod.Get, Url("user"), cancellationToken: cancellationToken).ConfigureAwait(false);
         JsonElement? repository = null;
         string? repositoryError = null;
-        try { repository = await RepositoryAsync(cancellationToken).ConfigureAwait(false); }
-        catch (DevOpsException ex) when (ex is not DevOpsAuthenticationException) { repositoryError = ex.Message; }
+        try
+        {
+            repository = await RepositoryAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (DevOpsException ex) when (ex is not DevOpsAuthenticationException)
+        {
+            repositoryError = ex.Message;
+        }
         var canSee = repository is not null;
         var isPrivate = repository?.Bool("private") != false;
         const string RepositoryScope = "repo (public_repo for a public repository)";
@@ -168,8 +175,14 @@ public sealed partial class GitHubProvider : IDevOpsProvider
 
     private static async Task<JsonElement?> OptionalAsync(Task<JsonElement> task)
     {
-        try { return await task.ConfigureAwait(false); }
-        catch (DevOpsException ex) when (ex is not DevOpsAuthenticationException) { return null; }
+        try
+        {
+            return await task.ConfigureAwait(false);
+        }
+        catch (DevOpsException ex) when (ex is not DevOpsAuthenticationException)
+        {
+            return null;
+        }
     }
 
     /// <summary>The repository's record (its default branch and visibility), read once.</summary>
@@ -222,7 +235,10 @@ public sealed partial class GitHubProvider : IDevOpsProvider
                 .Where(text => !string.IsNullOrWhiteSpace(text)).ToList();
             return errors.Count == 0 ? message : $"{message ?? "Validation failed"}: {string.Join("; ", errors)}";
         }
-        catch (JsonException) { return null; }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     private static DevOpsIdentity Identity(JsonElement? user) => user is not { } value ? DevOpsIdentity.Unknown :

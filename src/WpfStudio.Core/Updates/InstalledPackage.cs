@@ -29,8 +29,16 @@ public sealed record InstalledPackage(string Directory, string Kind, string Repo
             var kind = Text(root, "package");
             var repository = Text(root, "repository");
             // The kind becomes part of a file name to download, so it is held to the names Publish.ps1 writes.
-            if (kind.Length == 0 || !kind.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c == '-')) { problem = $"{MarkerFileName} names no package kind WpfStudio knows."; return null; }
-            if (!ReleaseFeed.IsRepositoryName(repository)) { problem = $"{MarkerFileName} names no GitHub repository."; return null; }
+            if (kind.Length == 0 || !kind.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c == '-'))
+            {
+                problem = $"{MarkerFileName} names no package kind WpfStudio knows.";
+                return null;
+            }
+            if (!ReleaseFeed.IsRepositoryName(repository))
+            {
+                problem = $"{MarkerFileName} names no GitHub repository.";
+                return null;
+            }
             return new InstalledPackage(directory, kind, repository);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
@@ -48,7 +56,10 @@ public sealed record InstalledPackage(string Directory, string Kind, string Repo
             using var probe = new FileStream(Path.Combine(Directory, ".write-test-" + Guid.NewGuid().ToString("N")), FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
             return true;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return false; }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     private static string Text(JsonElement value, string property) =>

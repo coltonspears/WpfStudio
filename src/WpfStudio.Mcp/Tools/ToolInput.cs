@@ -32,14 +32,27 @@ internal static class ToolInput
         var workspace = await studio.GetWorkspaceAsync(cancellationToken).ConfigureAwait(false);
         string folder = Folder(workspace) ?? throw new McpException(NoWorkspace);
         string full;
-        try { full = Path.GetFullPath(Path.IsPathFullyQualified(path) ? path : Path.Combine(folder, path)); }
-        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { throw new McpException($"'{path}' is not a valid file path."); }
+        try
+        {
+            full = Path.GetFullPath(Path.IsPathFullyQualified(path) ? path : Path.Combine(folder, path));
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            throw new McpException($"'{path}' is not a valid file path.");
+        }
         if (!IsAtOrUnder(full, Path.GetFullPath(folder)))
             throw new McpException($"{full} is outside the folder of the open solution ({folder}). These tools work on the solution's own files only.");
         // A link or junction inside the folder can lead out of it: what counts is where the path ends up.
         string target, resolvedFolder;
-        try { target = WithLinksResolved(full); resolvedFolder = WithLinksResolved(Path.GetFullPath(folder)); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { throw new McpException($"{full} could not be followed to the file it stands for: {ex.Message}"); }
+        try
+        {
+            target = WithLinksResolved(full);
+            resolvedFolder = WithLinksResolved(Path.GetFullPath(folder));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new McpException($"{full} could not be followed to the file it stands for: {ex.Message}");
+        }
         if (!IsAtOrUnder(target, resolvedFolder))
             throw new McpException($"{full} is a link that leads to {target}, outside the folder of the open solution ({folder}). These tools work on the solution's own files only.");
         return full;
@@ -171,7 +184,10 @@ internal static class ToolInput
             }
         }
 
-        public void Tick() { lock (_gate) Send(); }
+        public void Tick()
+        {
+            lock (_gate) Send();
+        }
 
         private void Send()
         {

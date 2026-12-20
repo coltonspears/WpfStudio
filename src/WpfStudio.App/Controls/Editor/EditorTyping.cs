@@ -94,6 +94,7 @@ internal sealed class EditorTyping(EditorSurface owner)
         private readonly WeakReference<TextArea> _textArea = new(textArea);
         private readonly WeakReference<TextDocument> _document = new(document);
         public void Undo() { }
+
         public void Redo()
         {
             if (!_textArea.TryGetTarget(out var area) || !_document.TryGetTarget(out var buffer) || area.Document != buffer) return;

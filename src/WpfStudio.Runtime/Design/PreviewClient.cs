@@ -46,20 +46,34 @@ public sealed partial class PreviewClient(string? hostPath = null, TimeSpan? req
     private bool _scenarioActive;
     private bool _disposed;
     public event EventHandler<string>? Disconnected;
-    public int? ProcessId { get { var lease = Volatile.Read(ref _lease); return lease is { IsAlive: true } ? lease.ProcessId : null; } }
+
+    public int? ProcessId
+    {
+        get
+        {
+            var lease = Volatile.Read(ref _lease);
+            return lease is { IsAlive: true } ? lease.ProcessId : null;
+        }
+    }
 
     public Task<PreviewSnapshot> RenderAsync(PreviewRequest request, CancellationToken cancellationToken = default) =>
         ExecuteAsync(proxy => proxy.RenderAsync(request, cancellationToken), request, cancellationToken);
+
     public Task<PreviewSnapshot> CaptureAsync(PreviewCaptureRequest request, CancellationToken cancellationToken = default) =>
         ExecuteAsync(proxy => proxy.CaptureAsync(request, cancellationToken), null, cancellationToken);
+
     public Task<PreviewInspection> InspectAsync(PreviewNodeRequest request, CancellationToken cancellationToken = default) =>
         ExecuteAsync(proxy => proxy.InspectAsync(request, cancellationToken), null, cancellationToken);
+
     public Task<PreviewInspection> PickAsync(PreviewPickRequest request, CancellationToken cancellationToken = default) =>
         ExecuteAsync(proxy => proxy.PickAsync(request, cancellationToken), null, cancellationToken);
+
     public Task<PreviewEditResult> SetPropertyAsync(PreviewPropertyEdit request, CancellationToken cancellationToken = default) =>
         ExecuteAsync(proxy => proxy.SetPropertyAsync(request, cancellationToken), null, cancellationToken);
+
     public Task<PreviewPropertyValidation> ValidatePropertyAsync(PreviewPropertyEdit request, CancellationToken cancellationToken = default) =>
         ExecuteAsync(proxy => proxy.ValidatePropertyAsync(request, cancellationToken), null, cancellationToken);
+
     public async Task<PreviewLayoutValidationResult> ValidateLayoutEditAsync(PreviewLayoutValidationRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -129,7 +143,8 @@ public sealed partial class PreviewClient(string? hostPath = null, TimeSpan? req
             try
             {
                 if (render is not null) await PrepareRenderAsync(deadline.Token, lifetime.Token).ConfigureAwait(false);
-                string? assemblyStamp; PreviewRuntime runtime;
+                string? assemblyStamp;
+                PreviewRuntime runtime;
                 try
                 {
                     assemblyStamp = render is null ? null : await Task.Run(() => PreviewDependencyCatalog.Read(render).Fingerprint(), deadline.Token).ConfigureAwait(false);
@@ -154,15 +169,21 @@ public sealed partial class PreviewClient(string? hostPath = null, TimeSpan? req
                     if (runtime != PreviewRuntime.DotNet && requestTimeout is null) deadline.CancelAfter(RequestTimeout * 2);
                     await StartAsync(runtime, deadline.Token).ConfigureAwait(false);
                     _runtime = runtime;
-                    _assembly = render.AssemblyPath; _assemblyStamp = assemblyStamp; _projectDirectory = render.ProjectDirectory;
-                    _mode = render.Mode; _applicationResourcePath = render.ApplicationResourcePath;
+                    _assembly = render.AssemblyPath;
+                    _assemblyStamp = assemblyStamp;
+                    _projectDirectory = render.ProjectDirectory;
+                    _mode = render.Mode;
+                    _applicationResourcePath = render.ApplicationResourcePath;
                     _scenarioActive = render.Scenario is not null;
                 }
                 var proxy = _proxy ?? throw new InvalidOperationException("Refresh the preview before inspecting it.");
                 // WaitAsync bounds RPCs even when project constructors ignore cancellation.
                 var call = action(proxy);
                 T result;
-                try { result = await call.WaitAsync(deadline.Token).ConfigureAwait(false); }
+                try
+                {
+                    result = await call.WaitAsync(deadline.Token).ConfigureAwait(false);
+                }
                 catch (OperationCanceledException) when (render is not null && token.IsCancellationRequested
                     && !_shutdown.IsCancellationRequested && !epoch.IsCancellationRequested)
                 {
@@ -179,7 +200,8 @@ public sealed partial class PreviewClient(string? hostPath = null, TimeSpan? req
                 {
                     // The caller lost interest in a query (a pick while the pointer moved on). The host is healthy:
                     // hold the gate until it acknowledges, as for a superseded render, rather than kill and cold-start it.
-                    releaseGate = false; abandoned = true;
+                    releaseGate = false;
+                    abandoned = true;
                     DrainSupersededAsync(call).Forget();
                     throw new OperationCanceledException("The preview request was cancelled.", token);
                 }
@@ -188,30 +210,52 @@ public sealed partial class PreviewClient(string? hostPath = null, TimeSpan? req
                 else if (result is PreviewEditResult edit) RememberSurface(edit.Snapshot);
                 return result;
             }
-            catch (SupersededRequestException) { throw; }
-            catch (OperationCanceledException) when (abandoned) { throw; }
+            catch (SupersededRequestException)
+            {
+                throw;
+            }
+            catch (OperationCanceledException) when (abandoned)
+            {
+                throw;
+            }
             catch (OperationCanceledException) when (!lifetime.IsCancellationRequested)
             {
                 await StopCoreAsync().ConfigureAwait(false);
                 throw new TimeoutException("The preview did not respond in time. Refresh to start a new preview process.");
             }
-            catch { await StopCoreAsync().ConfigureAwait(false); throw; }
+            catch
+            {
+                await StopCoreAsync().ConfigureAwait(false);
+                throw;
+            }
         }
-        finally { if (releaseGate) _gate.Release(); }
+        finally
+        {
+            if (releaseGate) _gate.Release();
+        }
     }
 
     private async Task DrainSupersededAsync(Task call)
     {
         try
         {
-            try { await call.WaitAsync(_supersededRequestGrace, _shutdown.Token).ConfigureAwait(false); }
+            try
+            {
+                await call.WaitAsync(_supersededRequestGrace, _shutdown.Token).ConfigureAwait(false);
+            }
             // The host acknowledged the cancellation before starting the work.
             catch (OperationCanceledException) when (!_shutdown.IsCancellationRequested) { }
             // A host that is still busy after the grace period, disconnected, or failed
             // is not trusted with the next request.
-            catch (Exception) { await StopCoreAsync().ConfigureAwait(false); }
+            catch (Exception)
+            {
+                await StopCoreAsync().ConfigureAwait(false);
+            }
         }
-        finally { _gate.Release(); }
+        finally
+        {
+            _gate.Release();
+        }
     }
 
     private sealed class SupersededRequestException(CancellationToken token)
@@ -248,8 +292,14 @@ public sealed partial class PreviewClient(string? hostPath = null, TimeSpan? req
         worker.Start();
         lease = new PreviewProcessLease(worker, sessionId);
         Volatile.Write(ref _lease, lease);
-        try { await worker.ConnectAsync(token).ConfigureAwait(false); }
-        catch (WorkerConnectionException ex) { throw new InvalidOperationException("Preview process could not connect. " + ex.ErrorTail, ex); }
+        try
+        {
+            await worker.ConnectAsync(token).ConfigureAwait(false);
+        }
+        catch (WorkerConnectionException ex)
+        {
+            throw new InvalidOperationException("Preview process could not connect. " + ex.ErrorTail, ex);
+        }
         _rpc = new JsonRpc(worker.Pipe);
         _proxy = _rpc.Attach<IPreviewRpc>();
         _rpc.StartListening();
@@ -303,26 +353,44 @@ public sealed partial class PreviewClient(string? hostPath = null, TimeSpan? req
         {
             await previousStop.ConfigureAwait(false);
             await _gate.WaitAsync().ConfigureAwait(false);
-            try { await StopCoreAsync().ConfigureAwait(false); }
-            finally { _gate.Release(); }
+            try
+            {
+                await StopCoreAsync().ConfigureAwait(false);
+            }
+            finally
+            {
+                _gate.Release();
+            }
         }
-        finally { completion.TrySetResult(); }
+        finally
+        {
+            completion.TrySetResult();
+        }
     }
+
     private async Task StopCoreAsync()
     {
         var lease = Volatile.Read(ref _lease);
-        var shadow = _shadowDirectory; _shadowDirectory = null;
-        _proxy = null; _rpc?.Dispose(); _rpc = null;
+        var shadow = _shadowDirectory;
+        _shadowDirectory = null;
+        _proxy = null;
+        _rpc?.Dispose();
+        _rpc = null;
         if (lease is not null)
         {
             // Run independently of the editor dispatcher. Native parenting can couple
             // input queues, so cleanup may not depend on a continuation on that thread.
-            await Task.Run(() => { lease.Terminate("Preview stopped."); lease.Dispose(); }).ConfigureAwait(false);
+            await Task.Run(() =>
+            {
+                lease.Terminate("Preview stopped.");
+                lease.Dispose();
+            }).ConfigureAwait(false);
             Interlocked.CompareExchange(ref _lease, null, lease);
         }
         RetireInteraction();
         if (shadow is not null) await shadow.CleanupAsync().ConfigureAwait(false);
     }
+
     public async ValueTask DisposeAsync()
     {
         _shutdown.Cancel();
@@ -336,6 +404,9 @@ public sealed partial class PreviewClient(string? hostPath = null, TimeSpan? req
             }
             await StopCoreAsync().ConfigureAwait(false);
         }
-        finally { _gate.Release(); }
+        finally
+        {
+            _gate.Release();
+        }
     }
 }

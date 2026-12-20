@@ -337,6 +337,7 @@ public sealed class XamlPropertyEditTests
     private static XamlPropertyEditResult Edit(string text, string literal = "new") => XamlPropertyEditService.CreateEdit(Request(text, literal: literal));
     private static XamlPropertyEditRequest ContentRequest(string text) => Request(text, "Button", "Content") with { OwnerType = "System.Windows.Controls.ContentControl", ContentProperty = "Content" };
     private static XamlPropertyEditRequest Attached(string text, string property, string owner, string assembly) => Request(text, property: property) with { OwnerType = owner, OwnerAssembly = assembly, IsAttached = true };
+
     private static XamlPropertyEditRequest Request(string text, string tag = "TextBlock", string property = "Text", string literal = "new", int occurrence = 0)
     {
         var start = -1;
@@ -347,25 +348,44 @@ public sealed class XamlPropertyEditTests
         for (; end < text.Length; end++)
         {
             var current = text[end];
-            if (quote != '\0') { if (current == quote) quote = '\0'; }
+            if (quote != '\0')
+            {
+                if (current == quote) quote = '\0';
+            }
             else if (current is '\'' or '"') quote = current;
-            else if (current == '>') { end++; break; }
+            else if (current == '>')
+            {
+                end++;
+                break;
+            }
         }
-        var line = 1; var lineStart = 0;
+        var line = 1;
+        var lineStart = 0;
         for (var i = 0; i < start; i++)
         {
-            if (text[i] == '\r') { if (i + 1 < start && text[i + 1] == '\n') i++; line++; lineStart = i + 1; }
-            else if (text[i] == '\n') { line++; lineStart = i + 1; }
+            if (text[i] == '\r')
+            {
+                if (i + 1 < start && text[i + 1] == '\n') i++;
+                line++;
+                lineStart = i + 1;
+            }
+            else if (text[i] == '\n')
+            {
+                line++;
+                lineStart = i + 1;
+            }
         }
         var source = new SourceLocation(Path, start, end - start, line, start - lineStart + 1, tag);
         return new XamlPropertyEditRequest(Path, text, 7, source, 7, DocumentStore.Hash(Encoding.UTF8.GetBytes(text)), property, literal,
             OwnerType: "System.Windows.Controls.TextBlock", OwnerAssembly: "PresentationFramework", ContentProperty: "Inlines");
     }
+
     private static string Apply(string text, XamlPropertyEditResult result)
     {
         Assert.True(result.Success, result.Error ?? result.Explanation);
         return WorkspaceEditTransaction.ApplyTextEdits(text, result.Edit!.Edits);
     }
+
     private static void AssertRejected(XamlPropertyEditResult result)
     {
         Assert.False(result.Success);

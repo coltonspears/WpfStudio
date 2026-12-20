@@ -22,7 +22,10 @@ public static class AtomicFile
         finally
         {
             // A leftover temporary file must not replace the result of the write.
-            try { if (File.Exists(temporary)) File.Delete(temporary); }
+            try
+            {
+                if (File.Exists(temporary)) File.Delete(temporary);
+            }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
         }
     }

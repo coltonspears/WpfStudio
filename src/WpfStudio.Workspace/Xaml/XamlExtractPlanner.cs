@@ -52,6 +52,7 @@ internal static partial class XamlExtractPlanner
                 if (ReferenceEquals(current, Target)) return true;
             return false;
         }
+
         public SourceLocation Place(int start, int length, string? display = null) => XamlExtractPlanner.Place(Path, Text, start, length, display);
         public SourceLocation Place(XamlSyntax.Attribute attribute) => Place(attribute.NameStart, Math.Min(Text.Length, attribute.ValueEnd + 1) - attribute.NameStart);
         public SourceLocation Place(Element element) => Place(element.NameStart, element.NameLength);

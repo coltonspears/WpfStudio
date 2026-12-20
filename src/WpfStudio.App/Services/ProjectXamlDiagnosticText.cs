@@ -29,6 +29,8 @@ public static class ProjectXamlDiagnosticText
             }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or DecoderFallbackException)
-        { return null; }
+        {
+            return null;
+        }
     }
 }

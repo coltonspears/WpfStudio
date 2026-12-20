@@ -18,7 +18,9 @@ public enum ProxyOverrideMode { Inherit, System, None, Custom }
 public sealed class KeyValue
 {
     /// <summary>Fields this build does not know, such as a newer build's, kept so that saving does not drop them.</summary>
-    [System.Text.Json.Serialization.JsonExtensionData] public Dictionary<string, System.Text.Json.JsonElement>? Extra { get; set; }
+    [System.Text.Json.Serialization.JsonExtensionData]
+    public Dictionary<string, System.Text.Json.JsonElement>? Extra { get; set; }
+
     public bool Enabled { get; set; } = true;
     public string Key { get; set; } = "";
     public string Value { get; set; } = "";
@@ -29,13 +31,21 @@ public sealed class KeyValue
     public bool IsFile { get; set; }
 
     public KeyValue() { }
-    public KeyValue(string key, string value, bool enabled = true) { Key = key; Value = value; Enabled = enabled; }
+
+    public KeyValue(string key, string value, bool enabled = true)
+    {
+        Key = key;
+        Value = value;
+        Enabled = enabled;
+    }
 }
 
 public sealed class ApiAuth
 {
     /// <summary>Fields this build does not know, such as a newer build's, kept so that saving does not drop them.</summary>
-    [System.Text.Json.Serialization.JsonExtensionData] public Dictionary<string, System.Text.Json.JsonElement>? Extra { get; set; }
+    [System.Text.Json.Serialization.JsonExtensionData]
+    public Dictionary<string, System.Text.Json.JsonElement>? Extra { get; set; }
+
     public AuthKind Kind { get; set; } = AuthKind.Inherit;
     public string Token { get; set; } = "";
     public string UserName { get; set; } = "";
@@ -51,7 +61,9 @@ public sealed class ApiAuth
 public sealed class ProxyOverride
 {
     /// <summary>Fields this build does not know, such as a newer build's, kept so that saving does not drop them.</summary>
-    [System.Text.Json.Serialization.JsonExtensionData] public Dictionary<string, System.Text.Json.JsonElement>? Extra { get; set; }
+    [System.Text.Json.Serialization.JsonExtensionData]
+    public Dictionary<string, System.Text.Json.JsonElement>? Extra { get; set; }
+
     public ProxyOverrideMode Mode { get; set; } = ProxyOverrideMode.Inherit;
     public string Address { get; set; } = "";
     public string Bypass { get; set; } = "";
@@ -64,7 +76,9 @@ public sealed class ProxyOverride
 public sealed class RequestSettings
 {
     /// <summary>Fields this build does not know, such as a newer build's, kept so that saving does not drop them.</summary>
-    [System.Text.Json.Serialization.JsonExtensionData] public Dictionary<string, System.Text.Json.JsonElement>? Extra { get; set; }
+    [System.Text.Json.Serialization.JsonExtensionData]
+    public Dictionary<string, System.Text.Json.JsonElement>? Extra { get; set; }
+
     /// <summary>Seconds before the request is abandoned; 0 waits as long as it takes.</summary>
     public int TimeoutSeconds { get; set; } = 100;
     public bool FollowRedirects { get; set; } = true;
@@ -77,7 +91,9 @@ public sealed class RequestSettings
 public sealed class ApiRequest
 {
     /// <summary>Fields this build does not know, such as a newer build's, kept so that saving does not drop them.</summary>
-    [System.Text.Json.Serialization.JsonExtensionData] public Dictionary<string, System.Text.Json.JsonElement>? Extra { get; set; }
+    [System.Text.Json.Serialization.JsonExtensionData]
+    public Dictionary<string, System.Text.Json.JsonElement>? Extra { get; set; }
+
     public string Id { get; set; } = NewId();
     public string Name { get; set; } = "New request";
     public string Method { get; set; } = "GET";
@@ -120,7 +136,9 @@ public sealed class ApiRequest
 public sealed class SavedMessage
 {
     /// <summary>Fields this build does not know, such as a newer build's, kept so that saving does not drop them.</summary>
-    [System.Text.Json.Serialization.JsonExtensionData] public Dictionary<string, System.Text.Json.JsonElement>? Extra { get; set; }
+    [System.Text.Json.Serialization.JsonExtensionData]
+    public Dictionary<string, System.Text.Json.JsonElement>? Extra { get; set; }
+
     public string Name { get; set; } = "";
     public string Text { get; set; } = "";
     public bool IsJson { get; set; }
@@ -130,7 +148,9 @@ public sealed class SavedMessage
 public sealed class CodeLink
 {
     /// <summary>Fields this build does not know, such as a newer build's, kept so that saving does not drop them.</summary>
-    [System.Text.Json.Serialization.JsonExtensionData] public Dictionary<string, System.Text.Json.JsonElement>? Extra { get; set; }
+    [System.Text.Json.Serialization.JsonExtensionData]
+    public Dictionary<string, System.Text.Json.JsonElement>? Extra { get; set; }
+
     public string FilePath { get; set; } = "";
     public int Line { get; set; }
     public int Column { get; set; }
@@ -141,7 +161,9 @@ public sealed class CodeLink
 public sealed class ApiFolder
 {
     /// <summary>Fields this build does not know, such as a newer build's, kept so that saving does not drop them.</summary>
-    [System.Text.Json.Serialization.JsonExtensionData] public Dictionary<string, System.Text.Json.JsonElement>? Extra { get; set; }
+    [System.Text.Json.Serialization.JsonExtensionData]
+    public Dictionary<string, System.Text.Json.JsonElement>? Extra { get; set; }
+
     public string Id { get; set; } = ApiRequest.NewId();
     public string Name { get; set; } = "New folder";
     public string Description { get; set; } = "";
@@ -153,7 +175,9 @@ public sealed class ApiFolder
 public sealed class ApiSource
 {
     /// <summary>Fields this build does not know, such as a newer build's, kept so that saving does not drop them.</summary>
-    [System.Text.Json.Serialization.JsonExtensionData] public Dictionary<string, System.Text.Json.JsonElement>? Extra { get; set; }
+    [System.Text.Json.Serialization.JsonExtensionData]
+    public Dictionary<string, System.Text.Json.JsonElement>? Extra { get; set; }
+
     /// <summary>OpenAPI 3.1.0, Swagger 2.0, Postman v2.1 and so on.</summary>
     public string Format { get; set; } = "";
     /// <summary>The file or address it was read from.</summary>
@@ -164,7 +188,9 @@ public sealed class ApiSource
 public sealed class ApiCollection
 {
     /// <summary>Fields this build does not know, such as a newer build's, kept so that saving does not drop them.</summary>
-    [System.Text.Json.Serialization.JsonExtensionData] public Dictionary<string, System.Text.Json.JsonElement>? Extra { get; set; }
+    [System.Text.Json.Serialization.JsonExtensionData]
+    public Dictionary<string, System.Text.Json.JsonElement>? Extra { get; set; }
+
     public string Id { get; set; } = ApiRequest.NewId();
     public string Name { get; set; } = "New collection";
     public string Description { get; set; } = "";
@@ -195,7 +221,9 @@ public sealed class ApiCollection
 public sealed class ApiEnvironment
 {
     /// <summary>Fields this build does not know, such as a newer build's, kept so that saving does not drop them.</summary>
-    [System.Text.Json.Serialization.JsonExtensionData] public Dictionary<string, System.Text.Json.JsonElement>? Extra { get; set; }
+    [System.Text.Json.Serialization.JsonExtensionData]
+    public Dictionary<string, System.Text.Json.JsonElement>? Extra { get; set; }
+
     public string Id { get; set; } = ApiRequest.NewId();
     public string Name { get; set; } = "New environment";
     public List<KeyValue> Variables { get; set; } = [];
@@ -205,7 +233,9 @@ public sealed class ApiEnvironment
 public sealed class HistoryEntry
 {
     /// <summary>Fields this build does not know, such as a newer build's, kept so that saving does not drop them.</summary>
-    [System.Text.Json.Serialization.JsonExtensionData] public Dictionary<string, System.Text.Json.JsonElement>? Extra { get; set; }
+    [System.Text.Json.Serialization.JsonExtensionData]
+    public Dictionary<string, System.Text.Json.JsonElement>? Extra { get; set; }
+
     public string Id { get; set; } = ApiRequest.NewId();
     public ApiRequest Request { get; set; } = new();
     public string? CollectionId { get; set; }

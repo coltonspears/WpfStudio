@@ -11,6 +11,7 @@ public sealed class BindingSourcePreviewTests
 {
     private static readonly string AssemblyPath = Path.Combine(AppContext.BaseDirectory, "CompiledFixture", "WpfStudio.PreviewFixture.dll");
     private const string Header = "xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' xmlns:d='http://schemas.microsoft.com/expression/blend/2008' xmlns:c='clr-namespace:WpfStudio.PreviewFixture'";
+
     private static PreviewRequest Request(string text, long version = 901) => new("C:/project/BindingSources.xaml", text,
         version, 500, 500, AssemblyPath, AppContext.BaseDirectory, ApplicationResourcePath: null);
 
@@ -156,6 +157,7 @@ public sealed class BindingSourcePreviewTests
         Assert.NotNull(value.BindingSources);
         return (node, value);
     }
+
     private static BindingSourceRequest ToRequest(PreviewSnapshot snapshot, (PreviewNode Node, PreviewProperty Property) selected, BindingSourceDeclaration? declaration = null)
     {
         var sources = selected.Property.BindingSources!;
@@ -163,6 +165,7 @@ public sealed class BindingSourcePreviewTests
         return new(snapshot.Version, selected.Node.Id, selected.Property.Name, sources.BindingId, declaration.ExpressionId,
             declaration.DeclarationId, selected.Property.OwnerType, selected.Property.OwnerAssembly);
     }
+
     private static void AssertPosition(BindingSourceDeclaration declaration, XObject source)
     {
         var info = (IXmlLineInfo)source;
@@ -170,5 +173,6 @@ public sealed class BindingSourcePreviewTests
         Assert.Equal(info.LineNumber, declaration.Source.Line);
         Assert.Equal(info.LinePosition, declaration.Source.Column);
     }
+
     private static string Errors(PreviewSnapshot snapshot) => string.Join("\n", snapshot.Diagnostics.Select(item => item.Message));
 }

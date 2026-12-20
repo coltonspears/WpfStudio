@@ -18,6 +18,7 @@ internal static class ProcessArchitecture
             _ => throw new PlatformNotSupportedException("This process architecture is not supported.")
         };
     }
+
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool IsWow64Process2(IntPtr process, out ushort processMachine, out ushort nativeMachine);

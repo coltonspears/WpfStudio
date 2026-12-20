@@ -116,7 +116,10 @@ public sealed partial class AzureDevOpsProvider
             var after = file.Change == FileChangeKind.Deleted ? null : await BlobAsync(file.HeadObjectId, file.Path, pullRequest.SourceCommit).ConfigureAwait(false);
             return Versions(before, after);
         }
-        catch (DevOpsException ex) when (ex.Message.Contains("MiB", StringComparison.Ordinal)) { return new(null, null, "This file is larger than the workbench compares. Open the pull request on the web to see it."); }
+        catch (DevOpsException ex) when (ex.Message.Contains("MiB", StringComparison.Ordinal))
+        {
+            return new(null, null, "This file is larger than the workbench compares. Open the pull request on the web to see it.");
+        }
     }
 
     internal static DevOpsFileVersions Versions(string? before, string? after)
@@ -235,8 +238,14 @@ public sealed partial class AzureDevOpsProvider
 
     private static async Task<JsonElement?> OptionalAsync(Task<JsonElement> task)
     {
-        try { return await task.ConfigureAwait(false); }
-        catch (DevOpsException) { return null; }
+        try
+        {
+            return await task.ConfigureAwait(false);
+        }
+        catch (DevOpsException)
+        {
+            return null;
+        }
     }
 
     private DevOpsPullRequest PullRequest(JsonElement item)

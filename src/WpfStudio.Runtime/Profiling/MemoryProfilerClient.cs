@@ -16,6 +16,7 @@ public sealed class MemoryProfilerClient(string? hostPath = null) : IMemoryProfi
     /// others raises it: there a 32-bit worker, often the machine's first 32-bit .NET process, can take longer to start.
     /// </summary>
     public TimeSpan ConnectTimeout { get; init; } = TimeSpan.FromSeconds(20);
+
     public async Task<IMemorySession> OpenAsync(HeapCaptureRequest request, CancellationToken cancellationToken = default)
     {
         var path = hostPath ?? Path.Combine(AppContext.BaseDirectory, "ProfilingHost", "WpfStudio.ProfilingHost.dll");
@@ -37,7 +38,11 @@ public sealed class MemoryProfilerClient(string? hostPath = null) : IMemoryProfi
                 TimeSpan.FromMinutes(5)).ConfigureAwait(false);
             return session;
         }
-        catch { await session.DisposeAsync().ConfigureAwait(false); throw; }
+        catch
+        {
+            await session.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
     }
 
     public Task<IReadOnlyList<ProfileProcess>> GetProcessesAsync(CancellationToken cancellationToken = default) => Task.Run<IReadOnlyList<ProfileProcess>>(() =>
@@ -74,8 +79,14 @@ public sealed class MemoryProfilerClient(string? hostPath = null) : IMemoryProfi
         private bool _disposed;
         private Task? _disposeTask;
         public HeapSummary Summary { get; internal set; } = null!;
+
         private WorkerSession(WorkerProcessHost worker, ConcurrentDictionary<int, long> owned, JsonRpc rpc, IMemoryProfilerRpc proxy)
-        { _worker = worker; _owned = owned; _rpc = rpc; _proxy = proxy; }
+        {
+            _worker = worker;
+            _owned = owned;
+            _rpc = rpc;
+            _proxy = proxy;
+        }
 
         internal static async Task<WorkerSession> StartAsync(string path, string? dotnetPath, ConcurrentDictionary<int, long> owned, TimeSpan connectTimeout, CancellationToken token)
         {
@@ -92,7 +103,8 @@ public sealed class MemoryProfilerClient(string? hostPath = null) : IMemoryProfi
                 await worker.ConnectAsync(token).ConfigureAwait(false);
                 // Must match the worker's formatter (WpfStudio.ProfilingHost).
                 var rpc = new JsonRpc(new HeaderDelimitedMessageHandler(worker.Pipe, worker.Pipe, new SystemTextJsonFormatter()));
-                var proxy = rpc.Attach<IMemoryProfilerRpc>(); rpc.StartListening();
+                var proxy = rpc.Attach<IMemoryProfilerRpc>();
+                rpc.StartListening();
                 return new(worker, owned, rpc, proxy);
             }
             catch (WorkerConnectionException ex)
@@ -100,17 +112,35 @@ public sealed class MemoryProfilerClient(string? hostPath = null) : IMemoryProfi
                 await StopAsync(worker, owned, TimeSpan.Zero).ConfigureAwait(false);
                 throw new InvalidOperationException(ex.ExitCode is { } code ? $"The profiling worker exited with code {code} before connecting. {ex.ErrorTail}" : "The profiling worker did not connect. " + ex.ErrorTail, ex);
             }
-            catch { await StopAsync(worker, owned, TimeSpan.Zero).ConfigureAwait(false); throw; }
+            catch
+            {
+                await StopAsync(worker, owned, TimeSpan.Zero).ConfigureAwait(false);
+                throw;
+            }
         }
 
         internal async Task<T> CallAsync<T>(Func<IMemoryProfilerRpc, Task<T>> call, CancellationToken token, TimeSpan? timeout = null)
         {
             lock (_lifetime) ObjectDisposedException.ThrowIf(_disposed, this);
-            try { return await call(_proxy).WaitAsync(timeout ?? TimeSpan.FromSeconds(60), token).ConfigureAwait(false); }
-            catch (TimeoutException) { await DisposeAsync().ConfigureAwait(false); throw new TimeoutException("Memory analysis timed out. Reopen the capture; the target application keeps running."); }
-            catch (RemoteInvocationException ex) { throw new InvalidOperationException(ex.Message, ex); }
-            catch (ConnectionLostException ex) { throw new InvalidOperationException("The profiling worker stopped. Reopen the memory capture. " + ex.Message, ex); }
+            try
+            {
+                return await call(_proxy).WaitAsync(timeout ?? TimeSpan.FromSeconds(60), token).ConfigureAwait(false);
+            }
+            catch (TimeoutException)
+            {
+                await DisposeAsync().ConfigureAwait(false);
+                throw new TimeoutException("Memory analysis timed out. Reopen the capture; the target application keeps running.");
+            }
+            catch (RemoteInvocationException ex)
+            {
+                throw new InvalidOperationException(ex.Message, ex);
+            }
+            catch (ConnectionLostException ex)
+            {
+                throw new InvalidOperationException("The profiling worker stopped. Reopen the memory capture. " + ex.Message, ex);
+            }
         }
+
         public Task<MemoryObjectPage> GetObjectsAsync(MemoryObjectQuery query, CancellationToken cancellationToken = default) => CallAsync(p => p.GetObjectsAsync(query, cancellationToken), cancellationToken);
         public Task<MemoryObjectDetails> InspectAsync(int objectId, CancellationToken cancellationToken = default) => CallAsync(p => p.InspectAsync(objectId, cancellationToken), cancellationToken);
         public Task<MemoryGraph> GetGraphAsync(MemoryGraphRequest request, CancellationToken cancellationToken = default) => CallAsync(p => p.GetGraphAsync(request, cancellationToken), cancellationToken);
@@ -122,13 +152,15 @@ public sealed class MemoryProfilerClient(string? hostPath = null) : IMemoryProfi
         public Task<MemoryObjectChildren> GetChildrenAsync(MemoryChildrenRequest request, CancellationToken cancellationToken = default) => CallAsync(p => p.GetChildrenAsync(request, cancellationToken), cancellationToken);
         public Task<MemoryInstanceGroups> GetInstanceGroupsAsync(MemoryGroupRequest request, CancellationToken cancellationToken = default) => CallAsync(p => p.GetInstanceGroupsAsync(request, cancellationToken), cancellationToken);
         public Task<MemorySunburst> GetDominatorTreeAsync(MemoryDominatorTreeRequest request, CancellationToken cancellationToken = default) => CallAsync(p => p.GetDominatorTreeAsync(request, cancellationToken), cancellationToken);
+
         public ValueTask DisposeAsync()
         {
             lock (_lifetime)
             {
                 if (_disposeTask is null)
                 {
-                    _disposed = true; _rpc.Dispose();
+                    _disposed = true;
+                    _rpc.Dispose();
                     // Disconnecting lets the worker dispose its DAC and PSS snapshot, including the VA clone.
                     // Killing first can strand a clone with open handles to the target's assemblies.
                     _disposeTask = StopAsync(_worker, _owned, TimeSpan.FromSeconds(5));
@@ -136,12 +168,19 @@ public sealed class MemoryProfilerClient(string? hostPath = null) : IMemoryProfi
                 return new(_disposeTask);
             }
         }
+
         // Do not return while the worker still owns the dump file or snapshot.
         private static async Task StopAsync(WorkerProcessHost worker, ConcurrentDictionary<int, long> owned, TimeSpan grace)
         {
             var id = worker.ProcessId;
-            try { await worker.StopAsync(grace).ConfigureAwait(false); }
-            finally { owned.TryRemove(id, out _); }
+            try
+            {
+                await worker.StopAsync(grace).ConfigureAwait(false);
+            }
+            finally
+            {
+                owned.TryRemove(id, out _);
+            }
         }
     }
 }

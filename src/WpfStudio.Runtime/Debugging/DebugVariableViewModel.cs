@@ -9,6 +9,7 @@ public sealed partial class DebugVariableViewModel : ObservableObject
 {
     private readonly Func<int, Task<IReadOnlyList<DebugVariableViewModel>>>? loader;
     private bool loaded;
+
     public DebugVariableViewModel(string name, string value, string? type, int reference, Func<int, Task<IReadOnlyList<DebugVariableViewModel>>>? loader = null)
     {
         Name = name;
@@ -18,6 +19,7 @@ public sealed partial class DebugVariableViewModel : ObservableObject
         this.loader = loader;
         if (reference > 0) Children.Add(new DebugVariableViewModel("Expand to load", "", null, 0));
     }
+
     public string Name { get; }
 
     [ObservableProperty]
@@ -25,13 +27,19 @@ public sealed partial class DebugVariableViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(CanVisualise))]
     [NotifyPropertyChangedFor(nameof(VisualiserToolTip))]
     public partial string Value { get; private set; } = "";
+
     public string? Type { get; }
     public int Reference { get; private set; }
     public ObservableCollection<DebugVariableViewModel> Children { get; } = [];
 
     [ObservableProperty]
     public partial bool IsExpanded { get; set; }
-    partial void OnIsExpandedChanged(bool value) { if (value && !loaded && Reference > 0) LoadAsync().Forget(); }
+
+    partial void OnIsExpandedChanged(bool value)
+    {
+        if (value && !loaded && Reference > 0) LoadAsync().Forget();
+    }
+
     private async Task LoadAsync()
     {
         loaded = true;
@@ -120,7 +128,10 @@ public sealed partial class DebugVariableViewModel : ObservableObject
             IsAssigning = false;
             EditError = ex.Message;
         }
-        finally { IsAssigning = false; }
+        finally
+        {
+            IsAssigning = false;
+        }
     }
 
     /// <summary>

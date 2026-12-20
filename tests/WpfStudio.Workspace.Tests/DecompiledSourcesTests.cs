@@ -24,6 +24,7 @@ public sealed class DecompiledSourcesTests : IDisposable
 
     private static readonly IReadOnlyList<MetadataReference> PlatformReferences = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
         .Split(Path.PathSeparator).Select(path => MetadataReference.CreateFromFile(path)).ToArray();
+
     private static readonly string RuntimeDirectory = Path.GetDirectoryName(typeof(object).Assembly.Location)!;
 
     private readonly string _root = Path.Combine(Path.GetTempPath(), "WpfStudio-Decompiled-" + Guid.NewGuid().ToString("N"));
@@ -33,7 +34,11 @@ public sealed class DecompiledSourcesTests : IDisposable
     {
         if (!Directory.Exists(_root)) return;
         foreach (var file in Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories)) File.SetAttributes(file, FileAttributes.Normal);
-        try { Directory.Delete(_root, true); } catch (IOException) { }
+        try
+        {
+            Directory.Delete(_root, true);
+        }
+        catch (IOException) { }
     }
 
     /// <summary>Compiles <paramref name="source"/> to <paramref name="relativePath"/> under the test folder, returning the file and the compilation.</summary>

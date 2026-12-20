@@ -28,7 +28,10 @@ public static partial class XamlDesignDataEditService
             if (root.Xml.Attribute(design + "DataContext") is not { } attribute) return null;
             return DesignDataSourceOf(attribute);
         }
-        catch (XmlException) { return null; }
+        catch (XmlException)
+        {
+            return null;
+        }
     }
 
     /// <summary>
@@ -93,7 +96,10 @@ public static partial class XamlDesignDataEditService
                 "Declares the captured data file as this view's design-time DataContext, so the designer draws the view with it and the editor checks bindings against its type. "
                 + "The declaration is ignored when the application is built and run.");
         }
-        catch (XmlException exception) { return Fail("The view's XAML could not be read: " + exception.Message); }
+        catch (XmlException exception)
+        {
+            return Fail("The view's XAML could not be read: " + exception.Message);
+        }
     }
 
     private static string? DesignDataSourceOf(XAttribute attribute)

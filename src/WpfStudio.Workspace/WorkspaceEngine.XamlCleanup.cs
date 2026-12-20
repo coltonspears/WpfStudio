@@ -29,8 +29,14 @@ public sealed partial class WorkspaceEngine
                      .Select(group => group.First()))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            try { code.Add((await document.GetTextAsync(cancellationToken).ConfigureAwait(false)).ToString()); }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException) { unreadCode++; }
+            try
+            {
+                code.Add((await document.GetTextAsync(cancellationToken).ConfigureAwait(false)).ToString());
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+            {
+                unreadCode++;
+            }
         }
         if (unreadCode > 0) limits.Add(unreadCode == 1 ? "1 C# file could not be read" : $"{unreadCode} C# files could not be read");
 
@@ -64,7 +70,11 @@ public sealed partial class WorkspaceEngine
             foreach (var group in solution.Projects.Where(project => project.FilePath is not null).GroupBy(project => project.FilePath!, StringComparer.OrdinalIgnoreCase))
             {
                 var project = group.First();
-                if (!_ownership.IsEvaluated(project.Id)) { limits.Add($"{project.Name} could not be evaluated, so its XAML is not included"); continue; }
+                if (!_ownership.IsEvaluated(project.Id))
+                {
+                    limits.Add($"{project.Name} could not be evaluated, so its XAML is not included");
+                    continue;
+                }
                 projects.Add((project, _ownership.Files[project.Id], _ownership.Resources.GetValueOrDefault(project.Id)));
             }
         }
@@ -90,7 +100,11 @@ public sealed partial class WorkspaceEngine
             foreach (var path in xaml)
             {
                 evaluated.TryGetValue(path, out var resource);
-                if (owners.TryGetValue(path, out var known)) { known.Projects.Add(project.FilePath!); continue; }
+                if (owners.TryGetValue(path, out var known))
+                {
+                    known.Projects.Add(project.FilePath!);
+                    continue;
+                }
                 owners[path] = ([project.FilePath!], resource?.ResourcePath, resource?.Kind ?? "None");
             }
         }

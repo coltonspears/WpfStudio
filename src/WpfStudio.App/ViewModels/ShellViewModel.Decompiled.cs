@@ -65,10 +65,19 @@ public sealed partial class ShellViewModel
             if (!result.Pending) return result;
             var progress = $"Decompiling {result.TypeName}…";
             Status = progress;
-            try { return await _workspace.GetDecompiledSourceAsync(request with { Decompile = true }, cancellation.Token); }
-            finally { EndProgressStatus(progress); }
+            try
+            {
+                return await _workspace.GetDecompiledSourceAsync(request with { Decompile = true }, cancellation.Token);
+            }
+            finally
+            {
+                EndProgressStatus(progress);
+            }
         }
-        catch (OperationCanceledException) when (cancellation.IsCancellationRequested && !_lifetime.IsCancellationRequested) { return null; }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested && !_lifetime.IsCancellationRequested)
+        {
+            return null;
+        }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             AppendOutput("Decompiled source: " + exception.Message);

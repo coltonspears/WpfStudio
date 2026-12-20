@@ -137,7 +137,8 @@ public sealed class ProjectDependenciesAssetsTests
         Assert.Equal(3, assets.Version);
         Assert.Equal(["net8.0-windows", "net472"], assets.Targets.Select(target => target.Framework));
         Assert.Contains(@"C:\Users\dev\.nuget\packages\", assets.PackageFolders);
-        var modern = assets.Targets[0]; var framework = assets.Targets[1];
+        var modern = assets.Targets[0];
+        var framework = assets.Targets[1];
         Assert.Equal(["Library", "Newtonsoft.Json"], modern.Direct.Select(reference => reference.Name));
         Assert.Equal(["Library", "Newtonsoft.Json", "System.ValueTuple"], framework.Direct.Select(reference => reference.Name));
         Assert.True(DependencyNames.SamePath(@"C:\src\Library\Library.csproj", modern.Find("Library")!.ProjectPath));
@@ -215,7 +216,10 @@ public sealed class ProjectDependenciesAssetsTests
             Assert.Equal(["Library", "Contoso.Analyzers", "Contoso.Build", "Contoso.Meta", "Newtonsoft.Json"], restored.References.Select(reference => reference.Name));
             Assert.All(restored.References, reference => Assert.Equal(DependencyVerdict.NotChecked, reference.Verdict));
         }
-        finally { directory.Delete(true); }
+        finally
+        {
+            directory.Delete(true);
+        }
     }
 
     [Fact]

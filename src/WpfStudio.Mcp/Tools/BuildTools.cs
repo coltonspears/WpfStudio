@@ -60,6 +60,7 @@ public sealed class BuildToolProvider(IBuildHost host, IStudioHost studio) : IMc
     public string Id => "build";
     public string Title => "Build";
     public string Summary => "Build, rebuild, clean or restore the open solution or one project, and read how the build ended.";
+
     public string Instructions =>
         """
         You edit files with your own tools; WpfStudio reads them from disk and analyses them as you go. The loop for a change:

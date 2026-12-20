@@ -13,7 +13,13 @@ public sealed partial class CoverageNode : ObservableObject, ITreeRow
 {
     internal CoverageNode(CoverageNodeKind kind, string name, CoverageCounts counts, string detail = "", string? path = null, int line = 0, IReadOnlyCollection<string>? files = null)
     {
-        Kind = kind; Name = name; Counts = counts; Detail = detail; Path = path; Line = line; Files = files ?? [];
+        Kind = kind;
+        Name = name;
+        Counts = counts;
+        Detail = detail;
+        Path = path;
+        Line = line;
+        Files = files ?? [];
         IsExpanded = kind == CoverageNodeKind.Assembly;
     }
 
@@ -33,6 +39,7 @@ public sealed partial class CoverageNode : ObservableObject, ITreeRow
     public string PercentText => Counts.Coverable == 0 ? "" : CoverageCounts.Format(Counts.Percent);
     public string UncoveredText => Counts.Uncovered == 0 ? "" : $"{Counts.Uncovered:N0} not covered";
     public bool IsComplete => Counts.IsComplete;
+
     public string ToolTip => $"{Name}{Detail}\n{Counts.Covered:N0} of {Counts.Coverable:N0} lines covered ({CoverageCounts.Format(Counts.Percent)})"
         + (Counts.BranchPercent is { } branches ? $"\n{Counts.CoveredBranches:N0} of {Counts.Branches:N0} branches taken ({CoverageCounts.Format(branches)})" : "")
         + (Path is null ? "" : "\n" + Path);
@@ -42,6 +49,9 @@ public sealed partial class CoverageNode : ObservableObject, ITreeRow
     public BulkObservableCollection<CoverageNode> Children { get; } = [];
     IEnumerable ITreeRow.ChildRows => Children;
 
-    [ObservableProperty] public partial bool IsExpanded { get; set; }
-    [ObservableProperty] public partial bool IsSelected { get; set; }
+    [ObservableProperty]
+    public partial bool IsExpanded { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsSelected { get; set; }
 }

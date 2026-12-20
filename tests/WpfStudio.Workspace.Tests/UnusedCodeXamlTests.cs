@@ -7,6 +7,7 @@ public sealed class UnusedCodeXamlTests
 {
     private const string Namespaces = "xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' " +
         "xmlns:d='http://schemas.microsoft.com/expression/blend/2008' xmlns:local='clr-namespace:Shop'";
+
     private const string Main = "namespace Shop; static class Program { static void Main() {} }";
 
     private static Task<UnusedCodeAnalysis> FindAsync(string code, string xaml) =>

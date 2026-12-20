@@ -43,17 +43,30 @@ public static class MultiCaretSearch
     /// </summary>
     public static MultiCaretFound? SelectAll(IMultiCaretText text, MultiCaretSet set)
     {
-        string term; bool wholeWords;
+        string term;
+        bool wholeWords;
         var source = set.Ranges.Where(range => !range.IsEmpty).OrderByDescending(range => range.Order).FirstOrDefault();
-        if (source.Length > 0) { term = text.Substring(source.Start, source.Length); wholeWords = set.MatchesWholeWords; }
-        else if (WordAt(text, set.Primary.Caret) is { } word) { term = text.Substring(word.Start, word.End - word.Start); wholeWords = true; }
+        if (source.Length > 0)
+        {
+            term = text.Substring(source.Start, source.Length);
+            wholeWords = set.MatchesWholeWords;
+        }
+        else if (WordAt(text, set.Primary.Caret) is { } word)
+        {
+            term = text.Substring(word.Start, word.End - word.Start);
+            wholeWords = true;
+        }
         else return null;
         var found = new List<MultiCaretRange>();
         bool capped = false;
         int primaryOrder = -1, primary = set.Primary.Start;
         foreach (int match in Matches(text, term, 0, text.Length, wholeWords))
         {
-            if (found.Count == MultiCaretSet.MaximumCarets) { capped = true; break; }
+            if (found.Count == MultiCaretSet.MaximumCarets)
+            {
+                capped = true;
+                break;
+            }
             var range = new MultiCaretRange(match, match + term.Length, found.Count + 1);
             if (primaryOrder < 0 && match <= primary && primary <= range.End) primaryOrder = range.Order;
             found.Add(range);
@@ -84,7 +97,11 @@ public static class MultiCaretSearch
         {
             int match = text.IndexOf(term, at, Math.Min(text.Length, to + term.Length - 1) - at);
             if (match < 0 || match >= to) yield break;
-            if (!wholeWords || IsWholeWord(text, match, term.Length)) { yield return match; at = match + term.Length; }
+            if (!wholeWords || IsWholeWord(text, match, term.Length))
+            {
+                yield return match;
+                at = match + term.Length;
+            }
             else at = match + 1;
         }
     }

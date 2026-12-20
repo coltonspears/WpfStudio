@@ -59,10 +59,19 @@ internal sealed class ApiContractMcpHost(IUiDispatcher dispatcher, ApiClientView
         Task<T>? started = null;
         await dispatcher.InvokeAsync(() =>
         {
-            try { started = action(); }
-            catch (Exception exception) { started = Task.FromException<T>(exception); }
+            try
+            {
+                started = action();
+            }
+            catch (Exception exception)
+            {
+                started = Task.FromException<T>(exception);
+            }
         }, cancellationToken).ConfigureAwait(false);
-        try { return await started!.ConfigureAwait(false); }
+        try
+        {
+            return await started!.ConfigureAwait(false);
+        }
         catch (Exception exception) when (exception is not (OperationCanceledException or InvalidOperationException))
         {
             throw new InvalidOperationException(exception.Message, exception);

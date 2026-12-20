@@ -10,7 +10,11 @@ public sealed class LocalDbFactAttribute : FactAttribute
     internal static string? Tool => Directory.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Microsoft SQL Server"))
         ? Directory.GetDirectories(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Microsoft SQL Server")).Select(path => Path.Combine(path, "Tools", "Binn", "SqlLocalDB.exe")).FirstOrDefault(File.Exists)
         : null;
-    public LocalDbFactAttribute() { if (Tool is null) Skip = "SQL Server LocalDB is not installed."; }
+
+    public LocalDbFactAttribute()
+    {
+        if (Tool is null) Skip = "SQL Server LocalDB is not installed.";
+    }
 }
 
 public sealed class LocalDbIntegrationTests
@@ -173,7 +177,9 @@ public sealed class LocalDbIntegrationTests
 
     private static long PrivateBytesAfterCollection()
     {
-        GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
         using var process = Process.GetCurrentProcess();
         process.Refresh();
         return process.PrivateMemorySize64;

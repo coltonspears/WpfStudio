@@ -149,8 +149,14 @@ public sealed class ResxEditorTests
     /// <summary>The save that writes the class is still running: a read that meets the writer means "not yet", not a failure.</summary>
     private static bool Reads(string path, string text)
     {
-        try { return ReadWhileReplaced(path).Contains(text, StringComparison.Ordinal); }
-        catch (IOException) { return false; }
+        try
+        {
+            return ReadWhileReplaced(path).Contains(text, StringComparison.Ordinal);
+        }
+        catch (IOException)
+        {
+            return false;
+        }
     }
 
     /// <summary>

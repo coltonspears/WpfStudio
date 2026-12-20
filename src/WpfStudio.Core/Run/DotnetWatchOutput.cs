@@ -154,24 +154,44 @@ public sealed class HotReloadSession
         var before = (Phase, LastApplied, LastRestarted, RestartsOnSave, Banner, Detail, ExitCode);
         switch (line.Kind)
         {
-            case DotnetWatchLineKind.Started: Phase = HotReloadPhase.Starting; break;
+            case DotnetWatchLineKind.Started:
+                Phase = HotReloadPhase.Starting;
+                break;
             case DotnetWatchLineKind.Watching:
-                if (_restartingAfterRudeEdit || Phase == HotReloadPhase.Restarting) { LastRestarted = now; _restartingAfterRudeEdit = false; }
+                if (_restartingAfterRudeEdit || Phase == HotReloadPhase.Restarting)
+                {
+                    LastRestarted = now;
+                    _restartingAfterRudeEdit = false;
+                }
                 // The program started again after it exited, so the banner that offered to start it goes.
                 if (Phase == HotReloadPhase.Exited) Banner = null;
-                Phase = HotReloadPhase.Watching; ExitCode = null;
+                Phase = HotReloadPhase.Watching;
+                ExitCode = null;
                 break;
-            case DotnetWatchLineKind.ChangeDetected: if (Phase != HotReloadPhase.Exited) Phase = HotReloadPhase.Applying; break;
-            case DotnetWatchLineKind.Applied: Phase = HotReloadPhase.Applied; LastApplied = now; break;
-            case DotnetWatchLineKind.BuildError: Phase = HotReloadPhase.BuildError; break;
+            case DotnetWatchLineKind.ChangeDetected:
+                if (Phase != HotReloadPhase.Exited) Phase = HotReloadPhase.Applying;
+                break;
+            case DotnetWatchLineKind.Applied:
+                Phase = HotReloadPhase.Applied;
+                LastApplied = now;
+                break;
+            case DotnetWatchLineKind.BuildError:
+                Phase = HotReloadPhase.BuildError;
+                break;
             case DotnetWatchLineKind.RestartNeeded:
                 // Run without a console to ask, dotnet watch restarts the program itself; the chip says so until it is back.
-                _restartingAfterRudeEdit = true; Phase = HotReloadPhase.Restarting; Banner = null;
+                _restartingAfterRudeEdit = true;
+                Phase = HotReloadPhase.Restarting;
+                Banner = null;
                 if (line.Message.Contains("ENC", StringComparison.Ordinal) || line.Message.Contains("requires restarting", StringComparison.OrdinalIgnoreCase)) Detail = line.Message;
                 break;
-            case DotnetWatchLineKind.Restarting: Phase = HotReloadPhase.Restarting; Banner = null; break;
+            case DotnetWatchLineKind.Restarting:
+                Phase = HotReloadPhase.Restarting;
+                Banner = null;
+                break;
             case DotnetWatchLineKind.RestartSuggested:
-                Phase = HotReloadPhase.RestartSuggested; Detail = line.Message;
+                Phase = HotReloadPhase.RestartSuggested;
+                Detail = line.Message;
                 Banner = "Some saved changes take effect only after a restart.";
                 break;
             case DotnetWatchLineKind.Exited:
@@ -180,16 +200,24 @@ public sealed class HotReloadSession
                 if (Phase != HotReloadPhase.Restarting && !_restartingAfterRudeEdit) Phase = HotReloadPhase.Exited;
                 break;
             case DotnetWatchLineKind.WaitingAfterExit:
-                Phase = HotReloadPhase.Exited; _restartingAfterRudeEdit = false;
+                Phase = HotReloadPhase.Exited;
+                _restartingAfterRudeEdit = false;
                 Banner = ExitCode is { } code and not 0 ? $"The app exited with code {code}. Save a change to start it again, or restart it now." : "The app exited. Save a change to start it again, or restart it now.";
                 break;
-            case DotnetWatchLineKind.NoHotReload: RestartsOnSave = true; Detail = line.Message; break;
+            case DotnetWatchLineKind.NoHotReload:
+                RestartsOnSave = true;
+                Detail = line.Message;
+                break;
         }
         return before != (Phase, LastApplied, LastRestarted, RestartsOnSave, Banner, Detail, ExitCode);
     }
 
     /// <summary>Hides the banner until something else asks for a restart.</summary>
-    public void Dismiss() { Banner = null; if (Phase == HotReloadPhase.RestartSuggested) Phase = HotReloadPhase.Watching; }
+    public void Dismiss()
+    {
+        Banner = null;
+        if (Phase == HotReloadPhase.RestartSuggested) Phase = HotReloadPhase.Watching;
+    }
 
     /// <summary>The chip's text, such as "Hot Reload: applied 14:02:11". Times are shown in the local time zone.</summary>
     public string Chip => "Hot Reload: " + Phase switch

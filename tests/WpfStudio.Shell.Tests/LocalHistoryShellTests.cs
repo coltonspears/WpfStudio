@@ -202,7 +202,11 @@ public sealed class LocalHistoryShellTests
         await history.ShowWorkspaceAsync();
         Assert.Equal(30, history.RetentionDays);
         var questions = new List<string>();
-        test.Dialogs.WhileConfirming = title => { questions.Add(title); return Task.CompletedTask; };
+        test.Dialogs.WhileConfirming = title =>
+        {
+            questions.Add(title);
+            return Task.CompletedTask;
+        };
 
         // Declined: the period and every version stay.
         history.RetentionDays = 7;

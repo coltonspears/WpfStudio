@@ -13,7 +13,8 @@ public sealed class MemoryProfilerClientTests
     [InlineData(true)]
     public async Task IsolatedWorkerSupportsModern64BitAndFramework32BitTargets(bool framework32)
     {
-        var root = FindRoot(); var configuration = GetType().Assembly.GetCustomAttribute<AssemblyConfigurationAttribute>()!.Configuration;
+        var root = FindRoot();
+        var configuration = GetType().Assembly.GetCustomAttribute<AssemblyConfigurationAttribute>()!.Configuration;
         var directory = framework32 ? "RetentionFixture32" : "RetentionFixture";
         var name = framework32 ? "WpfStudio.RetentionFixture32.exe" : "WpfStudio.RetentionFixture.dll";
         var path = Path.Combine(root, "tests", "WpfStudio.Profiling.Tests", "Fixtures", directory, "bin", configuration,
@@ -38,8 +39,10 @@ public sealed class MemoryProfilerClientTests
             var page = Assert.Single((await session.GetObjectsAsync(new(type.Key))).Objects);
             var details = await session.InspectAsync(page.Id);
             Assert.Contains(details.Fields, f => f.Name == "CustomerId" && f.Value == "42");
-            var graph = await session.GetGraphAsync(new(page.Id)); Assert.Contains(graph.Nodes, n => n.IsFocus);
-            var estimate = await session.EstimateReleaseAsync(new(page.Id)); Assert.True(estimate.ReclaimableBytes > 65_536);
+            var graph = await session.GetGraphAsync(new(page.Id));
+            Assert.Contains(graph.Nodes, n => n.IsFocus);
+            var estimate = await session.EstimateReleaseAsync(new(page.Id));
+            Assert.True(estimate.ReclaimableBytes > 65_536);
             await session.DisposeAsync();
             Assert.False(fixture.HasExited);
             var dump = Path.Combine(Path.GetTempPath(), "WpfStudio-WorkerDump-" + Guid.NewGuid().ToString("N") + ".dmp");
@@ -58,13 +61,22 @@ public sealed class MemoryProfilerClientTests
                     Assert.Contains("ProcDump -ma", unsupported.Message);
                     // A same-bitness writer captures x86 thread contexts instead of the WOW64 subsystem.
                     var writerStart = new ProcessStartInfo(path) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true };
-                    writerStart.ArgumentList.Add("--dump"); writerStart.ArgumentList.Add(fixture.Id.ToString()); writerStart.ArgumentList.Add(sameBitness);
+                    writerStart.ArgumentList.Add("--dump");
+                    writerStart.ArgumentList.Add(fixture.Id.ToString());
+                    writerStart.ArgumentList.Add(sameBitness);
                     using var writer = Process.Start(writerStart)!;
                     var writerErrors = writer.StandardError.ReadToEndAsync();
                     // A full dump of the 32-bit process can take a while among many parallel tests: this waits for the writer to end, up to a
                     // deadline, and a writer that fails says why.
-                    try { await writer.WaitForExitAsync().WaitAsync(TimeSpan.FromMinutes(2)); }
-                    catch (TimeoutException) { writer.Kill(); throw; }
+                    try
+                    {
+                        await writer.WaitForExitAsync().WaitAsync(TimeSpan.FromMinutes(2));
+                    }
+                    catch (TimeoutException)
+                    {
+                        writer.Kill();
+                        throw;
+                    }
                     Assert.True(writer.ExitCode == 0, $"The dump writer ended with {writer.ExitCode}: {await writerErrors}");
                     opened = sameBitness;
                 }
@@ -81,7 +93,10 @@ public sealed class MemoryProfilerClientTests
                 File.Delete(sameBitness);
             }
         }
-        finally { if (!fixture.HasExited) fixture.Kill(); }
+        finally
+        {
+            if (!fixture.HasExited) fixture.Kill();
+        }
     }
 
     [Fact]
@@ -101,6 +116,7 @@ public sealed class MemoryProfilerClientTests
             if (File.Exists(Path.Combine(directory.FullName, "WpfStudio.sln"))) return directory.FullName;
         throw new DirectoryNotFoundException();
     }
+
     [DllImport("Dbghelp.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool MiniDumpWriteDump(IntPtr process, int processId, SafeFileHandle file, int type,

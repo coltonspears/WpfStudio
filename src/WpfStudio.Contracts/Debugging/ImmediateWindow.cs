@@ -58,13 +58,29 @@ public abstract record ImmediateCommand
         for (var i = 0; i < text.Length; i++)
         {
             var c = text[i];
-            if (c is '"' or '\'') { i = SkipLiteral(text, i); continue; }
-            if (c is '(' or '[' or '{') { depth++; continue; }
-            if (c is ')' or ']' or '}') { depth--; continue; }
+            if (c is '"' or '\'')
+            {
+                i = SkipLiteral(text, i);
+                continue;
+            }
+            if (c is '(' or '[' or '{')
+            {
+                depth++;
+                continue;
+            }
+            if (c is ')' or ']' or '}')
+            {
+                depth--;
+                continue;
+            }
             if (c != '=' || depth != 0) continue;
             var next = i + 1 < text.Length ? text[i + 1] : '\0';
             var previous = i > 0 ? text[i - 1] : '\0';
-            if (next is '=' or '>') { i++; continue; } // == and =>
+            if (next is '=' or '>')
+            {
+                i++;
+                continue;
+            } // == and =>
             if (previous is '!' or '=') continue; // != and the second half of ==
             if (previous is '<' or '>')
             {
@@ -85,8 +101,16 @@ public abstract record ImmediateCommand
         var verbatim = quote == '"' && start > 0 && (text[start - 1] == '@' || start > 1 && text[start - 1] == '$' && text[start - 2] == '@');
         for (var i = start + 1; i < text.Length; i++)
         {
-            if (verbatim && text[i] == '"' && i + 1 < text.Length && text[i + 1] == '"') { i++; continue; }
-            if (!verbatim && text[i] == '\\') { i++; continue; }
+            if (verbatim && text[i] == '"' && i + 1 < text.Length && text[i + 1] == '"')
+            {
+                i++;
+                continue;
+            }
+            if (!verbatim && text[i] == '\\')
+            {
+                i++;
+                continue;
+            }
             if (text[i] == quote) return i;
         }
         return text.Length;
@@ -114,7 +138,8 @@ public sealed class ImmediateHistory(int capacity = 200)
             entries.Add(text);
             if (entries.Count > Math.Max(1, capacity)) entries.RemoveAt(0);
         }
-        position = entries.Count; draft = "";
+        position = entries.Count;
+        draft = "";
     }
 
     /// <summary>The entry before the one shown, or null at the oldest. <paramref name="current"/> is what the input holds now, kept when leaving the end.</summary>
@@ -133,5 +158,10 @@ public sealed class ImmediateHistory(int capacity = 200)
         return ++position == entries.Count ? draft : entries[position];
     }
 
-    public void Clear() { entries.Clear(); position = 0; draft = ""; }
+    public void Clear()
+    {
+        entries.Clear();
+        position = 0;
+        draft = "";
+    }
 }

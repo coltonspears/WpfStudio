@@ -259,7 +259,10 @@ public sealed partial class LiveDataCaptureViewModel : ObservableObject
             if (problem is not null) Status = problem;
             else IsOpen = false;
         }
-        catch (Exception exception) when (exception is not OutOfMemoryException) { Status = exception.Message; }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            Status = exception.Message;
+        }
     }
 
     [RelayCommand]

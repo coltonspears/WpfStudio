@@ -28,8 +28,14 @@ public static class PasteAsPath
         if (candidate.StartsWith("file:", StringComparison.OrdinalIgnoreCase))
             candidate = Uri.TryCreate(candidate, UriKind.Absolute, out var uri) && uri.IsFile ? uri.LocalPath : "";
         if (candidate.Length == 0 || candidate.AsSpan().IndexOfAny(Path.GetInvalidPathChars()) >= 0 || !Path.IsPathFullyQualified(candidate)) return null;
-        try { return Path.GetFullPath(candidate); }
-        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException) { return null; }
+        try
+        {
+            return Path.GetFullPath(candidate);
+        }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return null;
+        }
     }
 
     /// <summary>Whether <paramref name="path"/> is <paramref name="directory"/> or lies under it. Case is ignored, as on Windows.</summary>
@@ -72,7 +78,10 @@ public static class PasteAsPath
             var component = uri.IndexOf(";component/", StringComparison.Ordinal);
             return new(component < 0 ? uri : uri[(component + ";component".Length)..], null);
         }
-        catch (ArgumentException exception) { return PasteAsOutcome.Refused(exception.Message); }
+        catch (ArgumentException exception)
+        {
+            return PasteAsOutcome.Refused(exception.Message);
+        }
     }
 
     private static WorkspaceProject? OwnerOf(IReadOnlyList<WorkspaceProject> projects, string path) =>

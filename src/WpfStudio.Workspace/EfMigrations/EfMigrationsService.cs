@@ -48,7 +48,10 @@ public sealed class EfMigrationsService : IEfMigrationsRunner
             }
             line?.Invoke(value);
         }
-        string Text() { lock (gate) return text.ToString(); }
+        string Text()
+        {
+            lock (gate) return text.ToString();
+        }
         using var registration = cancellationToken.Register(() => ProcessRunner.Kill(process));
         async Task PumpAsync(StreamReader reader)
         {

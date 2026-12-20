@@ -20,7 +20,12 @@ internal sealed class PreviewVisualTree(PreviewScene scene, PreviewDiagnosticLog
     public bool TryGet(string nodeId, [NotNullWhen(true)] out DependencyObject? target) => _objects.TryGetValue(nodeId, out target);
     public bool Contains(DependencyObject target) => _ids.ContainsKey(target);
     public string? IdOf(DependencyObject target) => _ids.GetValueOrDefault(target);
-    public void Clear() { _objects.Clear(); _ids.Clear(); }
+
+    public void Clear()
+    {
+        _objects.Clear();
+        _ids.Clear();
+    }
 
     /// <summary>The most elements the outline lists. It virtualizes, so this bounds the render's own walk, not the view.</summary>
     internal const int MaximumNodes = 50_000;

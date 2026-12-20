@@ -8,7 +8,10 @@ internal static class DiRegistrationWorker
 {
     public static async Task<DiRegistrationReport> AskAsync(IWorkspaceRpc proxy, DiRegistrationRequest request, CancellationToken cancellationToken)
     {
-        try { return await proxy.FindDiRegistrationsAsync(request, cancellationToken).ConfigureAwait(false); }
+        try
+        {
+            return await proxy.FindDiRegistrationsAsync(request, cancellationToken).ConfigureAwait(false);
+        }
         catch (RemoteMethodNotFoundException)
         {
             return new(false, [], [], [], [], [], Status: "This language worker cannot list service registrations. Restart the language service.");

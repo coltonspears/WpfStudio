@@ -167,7 +167,9 @@ public static class DebugThreadsRules
 
     private enum LoopKind { MessageLoop, PoolPark, WorkItem }
     private static readonly DebugThreadsRuleIndex<Rule> Index = new(Rules.Select(rule => (rule.Frame, rule)));
+
     private static readonly DebugThreadsRuleIndex<LoopKind> Loops = new([.. MessageLoopFrames.Select(rule => (rule, LoopKind.MessageLoop)),
         .. PoolParkFrames.Select(rule => (rule, LoopKind.PoolPark)), .. WorkItemFrames.Select(rule => (rule, LoopKind.WorkItem))]);
+
     private static readonly DebugThreadsRuleIndex<bool> Idle = new(IdleMachinery.Select(rule => (rule, true)));
 }

@@ -220,7 +220,8 @@ public sealed partial class XamlNameServiceTests
     [Fact]
     public void NameOccurrenceAndRenameValidationHonorCancellation()
     {
-        using var cancellation = new CancellationTokenSource(); cancellation.Cancel();
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
         Assert.ThrowsAny<OperationCanceledException>(() => Service.GetNameOccurrences(Window("<TextBox x:Name='Input'/>"), Fixture.Value, cancellation.Token));
         var before = Service.GetNameOccurrences(Window("<TextBox x:Name='Input'/>"), Fixture.Value);
         Assert.ThrowsAny<OperationCanceledException>(() => Service.ValidateRename(before, before, Assert.Single(before.Declarations), "Other", [], cancellation.Token));
@@ -228,6 +229,7 @@ public sealed partial class XamlNameServiceTests
 
     private static IReadOnlyList<TextEdit> NameEdits(XamlNameOccurrenceResult result, XamlNameDeclaration declaration, string name)
         => result.Occurrences.Where(occurrence => occurrence.Declaration == declaration).Select(occurrence => new TextEdit(occurrence.Start, occurrence.Length, name)).ToArray();
+
     private static string ApplyNameEdits(string text, IReadOnlyList<TextEdit> edits)
     {
         foreach (var edit in edits.OrderByDescending(edit => edit.Start)) text = text.Remove(edit.Start, edit.Length).Insert(edit.Start, edit.NewText);

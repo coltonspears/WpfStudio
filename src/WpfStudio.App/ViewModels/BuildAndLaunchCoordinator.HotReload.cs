@@ -18,10 +18,23 @@ internal sealed partial class BuildAndLaunchCoordinator
     public Task RunWithHotReloadAsync(HotReloadViewModel hotReload, CancellationToken cancel) => host.GuardAsync(async () =>
     {
         if (host.Workspace == null) return;
-        if (hotReload.IsRunning) { host.Status = "Hot Reload is already running. Stop it with Shift+F5 or the Stop button first."; return; }
-        if (host.StartupProject is null) { host.Status = "Choose a startup project to run with Hot Reload"; return; }
-        if (lifecycle.TryEnter(cancel) is not { } lease) { host.Status = "Wait for the current workspace operation to finish"; return; }
-        host.RequestTool(Workbenches.Output); host.Output = "";
+        if (hotReload.IsRunning)
+        {
+            host.Status = "Hot Reload is already running. Stop it with Shift+F5 or the Stop button first.";
+            return;
+        }
+        if (host.StartupProject is null)
+        {
+            host.Status = "Choose a startup project to run with Hot Reload";
+            return;
+        }
+        if (lifecycle.TryEnter(cancel) is not { } lease)
+        {
+            host.Status = "Wait for the current workspace operation to finish";
+            return;
+        }
+        host.RequestTool(Workbenches.Output);
+        host.Output = "";
         try
         {
             if (!await documents.SaveAllDocumentsAsync()) return;
@@ -30,7 +43,8 @@ internal sealed partial class BuildAndLaunchCoordinator
             var request = RequestFor(project.ProjectPath, BuildOperation.Run, host.TargetFramework, host.LaunchProfile);
             var seen = new HashSet<WorkspaceDiagnostic>();
             var builds = new DotnetWatchBuildBoundaries();
-            _buildDiagnostics.Clear(); host.RefreshEditorDiagnostics();
+            _buildDiagnostics.Clear();
+            host.RefreshEditorDiagnostics();
             hotReload.Begin(project.Name);
             using var progress = new BufferedBuildProgress(host.Dispatcher, batch => AcceptWatchOutput(hotReload, batch, seen, builds));
             while (true)
@@ -40,18 +54,29 @@ internal sealed partial class BuildAndLaunchCoordinator
                 host.Status = $"Running {project.Name} with Hot Reload. {hotReload.SaveHint}";
                 BuildResult? result = null;
                 host.AppRunStarting(project.ProjectPath);
-                try { result = await host.Build.WatchAsync(request, progress, restart.Token); }
+                try
+                {
+                    result = await host.Build.WatchAsync(request, progress, restart.Token);
+                }
                 // Stopped or restarted before dotnet watch started: handled below like a cancelled run.
                 catch (OperationCanceledException) when (restart.IsCancellationRequested) { }
                 catch (Exception exception) when (exception is NotSupportedException or ArgumentException or FileNotFoundException)
                 {
                     // A project dotnet watch cannot run: say why, without a stack trace.
-                    host.AppendOutput(exception.Message); host.Status = exception.Message;
+                    host.AppendOutput(exception.Message);
+                    host.Status = exception.Message;
                     return;
                 }
-                finally { hotReload.SetRestart(null); }
+                finally
+                {
+                    hotReload.SetRestart(null);
+                }
                 progress.Flush();
-                if (lease.Token.IsCancellationRequested) { host.Status = $"Stopped {project.Name} and Hot Reload"; return; }
+                if (lease.Token.IsCancellationRequested)
+                {
+                    host.Status = $"Stopped {project.Name} and Hot Reload";
+                    return;
+                }
                 if (restart.IsCancellationRequested || result is null)
                 {
                     host.AppendOutput($"Restarting {project.Name} with Hot Reload…");
@@ -83,10 +108,16 @@ internal sealed partial class BuildAndLaunchCoordinator
             var line = DotnetWatchOutput.Classify(entry.Text);
             if (builds.StartsNewBuild(line) && _buildDiagnostics.Count > 0)
             {
-                _buildDiagnostics.Clear(); seen.Clear(); diagnosticsChanged = true;
+                _buildDiagnostics.Clear();
+                seen.Clear();
+                diagnosticsChanged = true;
             }
             // As for a build, at most 2,000; Output keeps every line.
-            if (entry.Diagnostic is { } diagnostic && seen.Count < 2000 && seen.Add(diagnostic)) { _buildDiagnostics.Add(diagnostic); diagnosticsChanged = true; }
+            if (entry.Diagnostic is { } diagnostic && seen.Count < 2000 && seen.Add(diagnostic))
+            {
+                _buildDiagnostics.Add(diagnostic);
+                diagnosticsChanged = true;
+            }
             hotReload.Accept(line, now);
         }
         if (diagnosticsChanged) host.RefreshEditorDiagnostics();

@@ -36,7 +36,11 @@ public sealed class InspectionLaunchTests
                 profile[hooksVariable] = "Profile.Hook.dll";
                 expected = ["Profile.Hook.dll", ownHook];
             }
-            else if (profileMode == "clear") { profile[hooksVariable] = ""; expected = [ownHook]; }
+            else if (profileMode == "clear")
+            {
+                profile[hooksVariable] = "";
+                expected = [ownHook];
+            }
             else if (profileMode == "own-duplicate")
             {
                 profile[hooksVariable] = ownHook + ";" + ownHook.ToUpperInvariant();

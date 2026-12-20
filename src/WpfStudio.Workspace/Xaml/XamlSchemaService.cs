@@ -289,7 +289,11 @@ public sealed class XamlSchemaService
         bool ignored = false;
         for (var current = element; current is not null; current = current.Parent)
         {
-            if (current.Ignored != 0) { ignored = current.Ignored == 2; break; }
+            if (current.Ignored != 0)
+            {
+                ignored = current.Ignored == 2;
+                break;
+            }
             unknown.Add(current);
         }
         // From the outermost element not yet judged down to this one: each is ignored when its parent is, or when it is itself.
@@ -324,6 +328,7 @@ public sealed class XamlSchemaService
 
     private static CompletionEntry MemberEntry(string name, SchemaMember member) => Entry(name, SchemaMembers.Describe(member.Symbol), member.IsEvent ? "Event" : "Property");
     private static CompletionEntry Entry(string name, string description, string tag) => new(name, name, name, description, [tag]);
+
     private static CompletionResult Result(long version, int start, int length, IEnumerable<CompletionEntry> items)
     {
         // One more than is sent, to learn whether more matched. Saying so has the editor ask again as the name is typed: without it,
@@ -331,6 +336,7 @@ public sealed class XamlSchemaService
         var top = items.DistinctBy(item => item.DisplayText).OrderBy(item => item.DisplayText, StringComparer.Ordinal).Take(251).ToArray();
         return new(version, start, length, top.Length > 250 ? top[..250] : top, top.Length > 250);
     }
+
     /// <summary>
     /// As <see cref="Result"/>, for types. Each is described, which reads and parses its documentation, only once it is among those
     /// sent: "&lt;" lists every type of every namespace in scope, and all but 250 of those descriptions were thrown away.
@@ -341,19 +347,29 @@ public sealed class XamlSchemaService
             .OrderBy(type => type.Name, StringComparer.Ordinal).Take(251).ToArray();
         return new(version, start, length, top.Take(250).Select(type => Entry(type.Name, SchemaMembers.Describe(type.Type), "Class")).ToArray(), top.Length > 250);
     }
+
     private static bool NameCharacter(char c) => char.IsLetterOrDigit(c) || c is '_' or ':' or '.' or '-';
+
     private static int Offset(string text, int line, int column)
     {
         var offset = 0;
-        for (var current = 1; current < line; current++) { var next = text.IndexOf('\n', offset); if (next < 0) return text.Length; offset = next + 1; }
+        for (var current = 1; current < line; current++)
+        {
+            var next = text.IndexOf('\n', offset);
+            if (next < 0) return text.Length;
+            offset = next + 1;
+        }
         return Math.Clamp(offset + Math.Max(0, column - 1), 0, text.Length);
     }
+
     private static WorkspaceDiagnostic Diagnostic(string path, string text, string id, string message, int start, int length, string severity = "Warning")
     {
-        start = Math.Clamp(start, 0, text.Length); length = Math.Clamp(length, 0, text.Length - start);
+        start = Math.Clamp(start, 0, text.Length);
+        length = Math.Clamp(length, 0, text.Length - start);
         var before = text.AsSpan(0, start);
         return new(id, message, severity, path, before.Count('\n') + 1, start - before.LastIndexOf('\n'), start, length);
     }
+
     private static string? Nearest(string name, IEnumerable<string> values)
     {
         if (name.Length > 128) return null;
@@ -361,6 +377,7 @@ public sealed class XamlSchemaService
             .Select(value => (Value: value, Distance: Distance(name, value))).Where(value => value.Distance <= (name.Length <= 3 ? 1 : 2))
             .OrderBy(value => value.Distance).ThenBy(value => value.Value, StringComparer.Ordinal).Select(value => value.Value).FirstOrDefault();
     }
+
     private static int Distance(string left, string right)
     {
         var costs = new int[left.Length + 1, right.Length + 1];

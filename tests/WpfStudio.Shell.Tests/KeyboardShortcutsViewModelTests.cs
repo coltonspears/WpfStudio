@@ -10,7 +10,15 @@ public sealed class KeyboardShortcutsViewModelTests : IDisposable
     private readonly string _root = Path.Combine(Path.GetTempPath(), "wpfstudio-keymap-" + Guid.NewGuid().ToString("N"));
 
     public KeyboardShortcutsViewModelTests() => Directory.CreateDirectory(_root);
-    public void Dispose() { try { Directory.Delete(_root, recursive: true); } catch (IOException) { } }
+
+    public void Dispose()
+    {
+        try
+        {
+            Directory.Delete(_root, recursive: true);
+        }
+        catch (IOException) { }
+    }
 
     private static Shortcut S(string text) => Shortcut.Parse(text) ?? throw new ArgumentException(text);
     private static KeyStroke K(string text) => S(text).First;
@@ -51,8 +59,14 @@ public sealed class KeyboardShortcutsViewModelTests : IDisposable
     /// the file while it is being written fails; that is "not saved yet", not an error.</summary>
     private string? SavedText()
     {
-        try { return File.Exists(KeymapFile) ? File.ReadAllText(KeymapFile) : null; }
-        catch (IOException) { return null; }
+        try
+        {
+            return File.Exists(KeymapFile) ? File.ReadAllText(KeymapFile) : null;
+        }
+        catch (IOException)
+        {
+            return null;
+        }
     }
 
     /// <summary>Waits until the saved keymap holds <paramref name="expected"/> and returns the text that did.</summary>

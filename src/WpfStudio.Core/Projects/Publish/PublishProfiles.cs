@@ -50,7 +50,10 @@ public static class PublishProfiles
     public static PublishProfileFile Parse(string name, string path, string text)
     {
         ProjectPropertyDocument document;
-        try { document = ProjectPropertyDocument.Parse(text); }
+        try
+        {
+            document = ProjectPropertyDocument.Parse(text);
+        }
         catch (Exception exception) when (exception is System.Xml.XmlException or InvalidOperationException)
         {
             return new(name, path, text, "", "Not a profile this dialog can read: " + exception.Message);
@@ -115,12 +118,18 @@ public static class PublishProfiles
         bool Declared(string name) => document.ReadDeclared(name) is not null;
         void Text(string name, string value, string projectValue)
         {
-            if (Declared(name)) { if (document.ReadDeclared(name) != value) changes[name] = value; }
+            if (Declared(name))
+            {
+                if (document.ReadDeclared(name) != value) changes[name] = value;
+            }
             else if (newProfile || !string.Equals(value, projectValue, StringComparison.OrdinalIgnoreCase)) changes[name] = value;
         }
         void Bool(string name, bool value, bool projectValue)
         {
-            if (Declared(name)) { if (!string.Equals(document.ReadDeclared(name), value ? "true" : "false", StringComparison.OrdinalIgnoreCase)) changes[name] = value ? "true" : "false"; }
+            if (Declared(name))
+            {
+                if (!string.Equals(document.ReadDeclared(name), value ? "true" : "false", StringComparison.OrdinalIgnoreCase)) changes[name] = value ? "true" : "false";
+            }
             else if (newProfile || value != projectValue) changes[name] = value ? "true" : "false";
         }
         Text("Configuration", settings.Configuration, "");
@@ -128,7 +137,10 @@ public static class PublishProfiles
         if (settings.IsPortable)
         {
             // Without a declaration the project's runtime would apply, so Portable over it is said with an empty value.
-            if (project.RuntimeIdentifier.Length > 0) { if (document.ReadDeclared("RuntimeIdentifier") is not "") changes["RuntimeIdentifier"] = ""; }
+            if (project.RuntimeIdentifier.Length > 0)
+            {
+                if (document.ReadDeclared("RuntimeIdentifier") is not "") changes["RuntimeIdentifier"] = "";
+            }
             else if (Declared("RuntimeIdentifier")) changes["RuntimeIdentifier"] = null;
         }
         else Text("RuntimeIdentifier", settings.RuntimeIdentifier, project.RuntimeIdentifier);

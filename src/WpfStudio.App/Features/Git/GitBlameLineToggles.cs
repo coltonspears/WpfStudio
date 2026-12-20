@@ -23,6 +23,7 @@ public sealed partial class GitBlameLineToggles(string path, CancellationToken l
     /// <summary>The blame margin left of the line numbers.</summary>
     [ObservableProperty]
     public partial bool ShowEveryLine { get; set; }
+
     partial void OnShowCurrentLineChanged(bool value) => Save();
     partial void OnShowEveryLineChanged(bool value) => Save();
 
@@ -42,7 +43,10 @@ public sealed partial class GitBlameLineToggles(string path, CancellationToken l
                 ShowCurrentLine = saved.ShowCurrentLine;
                 ShowEveryLine = saved.ShowEveryLine;
             }
-            finally { _loading = false; }
+            finally
+            {
+                _loading = false;
+            }
         }
     }
 

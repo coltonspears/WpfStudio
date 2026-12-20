@@ -46,10 +46,18 @@ public static class UserSecretsAppSettings
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                if (new FileInfo(path).Length > MaxFileBytes) { problems.Add($"{Path.GetFileName(path)} is too large to read here."); continue; }
+                if (new FileInfo(path).Length > MaxFileBytes)
+                {
+                    problems.Add($"{Path.GetFileName(path)} is too large to read here.");
+                    continue;
+                }
                 var (text, _) = TextEncoding.Decode(File.ReadAllBytes(path));
                 var parsed = UserSecretsJson.Parse(text, Path.GetFileName(path));
-                if (parsed.Problem is { } problem) { problems.Add(problem); continue; }
+                if (parsed.Problem is { } problem)
+                {
+                    problems.Add(problem);
+                    continue;
+                }
                 keys.AddRange(parsed.Pairs.Select(pair => new UserSecretsConfigKey(pair.Key, pair.Value, path)));
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -109,9 +117,15 @@ public static class UserSecretsAppSettings
                     containers[^1] = (true, containers[^1].Next + 1);
                 }
             }
-            void LeaveValue() { if (containers.Count > 0 && segments.Count > 0) segments.RemoveAt(segments.Count - 1); }
+            void LeaveValue()
+            {
+                if (containers.Count > 0 && segments.Count > 0) segments.RemoveAt(segments.Count - 1);
+            }
         }
-        catch (JsonException) { return null; }
+        catch (JsonException)
+        {
+            return null;
+        }
         if (spans.Count == 0) return null;
         var result = new StringBuilder(text);
         foreach (var (start, length) in spans.OrderByDescending(span => span.Start))

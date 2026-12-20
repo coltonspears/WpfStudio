@@ -26,7 +26,8 @@ public sealed class CounterAppScenarioTests
         AssertCounterAssemblyIsNotLoadedInTestProcess();
         string source = await File.ReadAllTextAsync(sourcePath);
         var catalog = await PreviewScenarioCatalog.LoadAsync(directory, sourcePath);
-        Assert.Empty(catalog.Warnings); Assert.NotNull(catalog.Fingerprint);
+        Assert.Empty(catalog.Warnings);
+        Assert.NotNull(catalog.Fingerprint);
         var scenario = Assert.Single(catalog.Scenarios, scenario => scenario.Name == scenarioName);
         string executable = PreviewHostUnderTest.ExecutablePath;
         await using var client = new PreviewClient(executable);

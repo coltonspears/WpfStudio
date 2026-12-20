@@ -239,6 +239,7 @@ public sealed class MarkdownTests
         MarkdownParagraph paragraph => InlineDepth(paragraph.Content),
         _ => 0
     }).DefaultIfEmpty().Max();
+
     private static int InlineDepth(IEnumerable<MarkdownInline> content) => content.Select(inline => 1 + inline switch
     {
         MarkdownEmphasis emphasis => InlineDepth(emphasis.Content),
@@ -247,6 +248,7 @@ public sealed class MarkdownTests
     }).DefaultIfEmpty().Max();
 
     private static string Outline(string text) => Blocks(MarkdownDocument.Parse(text).Blocks);
+
     private static string Blocks(IEnumerable<MarkdownBlock> blocks) => string.Join(' ', blocks.Select(block => block switch
     {
         MarkdownHeading heading => $"h{heading.Level}({Inlines(heading.Content)})",
@@ -258,6 +260,7 @@ public sealed class MarkdownTests
         MarkdownRule => "hr",
         _ => "?"
     }));
+
     private static string Inlines(IEnumerable<MarkdownInline> content) => string.Concat(content.Select(inline => inline switch
     {
         MarkdownText plain => plain.Text,
@@ -268,5 +271,6 @@ public sealed class MarkdownTests
         MarkdownLineBreak => "<br>",
         _ => "?"
     }));
+
     private static string Tag(MarkdownStyle style) => style switch { MarkdownStyle.Bold => "b", MarkdownStyle.Italic => "i", _ => "s" };
 }

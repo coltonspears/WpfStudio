@@ -194,7 +194,10 @@ public sealed class PreviewVariantPlanTests
             using var document = JsonDocument.Parse(json);
             Assert.Equal("Theme", document.RootElement[0].GetProperty("Across").GetString());
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, true);
+        }
     }
 
     private static string Describe(PreviewVariantAxis axis) => $"{axis.Dimension}|{axis.Fixed}|{string.Join(",", axis.Ticked)}";

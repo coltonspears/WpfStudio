@@ -49,7 +49,11 @@ public sealed class WindowKeymap
         _service = service;
         service.Changed += Apply;
         if (_window.IsLoaded) Start();
-        else { _window.Loaded -= OnLoaded; _window.Loaded += OnLoaded; }
+        else
+        {
+            _window.Loaded -= OnLoaded;
+            _window.Loaded += OnLoaded;
+        }
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
@@ -142,7 +146,11 @@ public sealed class WindowKeymap
     private void AddBinding(ICommand? command, object? parameter, Shortcut shortcut, List<string> refused)
     {
         if (command is null) return;
-        if (Gesture(shortcut) is not { } gesture) { refused.Add(shortcut.ToString()); return; }
+        if (Gesture(shortcut) is not { } gesture)
+        {
+            refused.Add(shortcut.ToString());
+            return;
+        }
         var binding = new KeyBinding { Command = command, CommandParameter = parameter, Gesture = gesture };
         _window.InputBindings.Add(binding);
         _added.Add(binding);
@@ -152,8 +160,14 @@ public sealed class WindowKeymap
     private static KeyGesture? Gesture(Shortcut shortcut)
     {
         if (shortcut.IsChord || !Enum.TryParse<Key>(shortcut.First.Key, out var key)) return null;
-        try { return new KeyGesture(key, (ModifierKeys)shortcut.First.Modifiers); }
-        catch (NotSupportedException) { return null; }
+        try
+        {
+            return new KeyGesture(key, (ModifierKeys)shortcut.First.Modifiers);
+        }
+        catch (NotSupportedException)
+        {
+            return null;
+        }
     }
 
     /// <summary>The command and parameter of a command id: a key binding's, or else the property at the id's path on the window's data context.</summary>
@@ -171,7 +185,11 @@ public sealed class WindowKeymap
     private void Execute(string id)
     {
         var name = ShortcutCatalog.Describe(id).Name;
-        if (ShortcutCatalog.IsEditorCommand(id)) { RunEditorCommand(id); return; }
+        if (ShortcutCatalog.IsEditorCommand(id))
+        {
+            RunEditorCommand(id);
+            return;
+        }
         var (command, parameter) = Resolve(id);
         if (command is null) _service?.Report(name + " is not available in this window");
         else if (!command.CanExecute(parameter)) _service?.Report(name + " isn't available right now");
@@ -181,7 +199,11 @@ public sealed class WindowKeymap
     private void RunEditorCommand(string id)
     {
         var name = ShortcutCatalog.Describe(id).Name;
-        if (FocusedEditor() is not { } editor) { _service?.Report("Put the caret in a code editor to use " + name.ToLowerInvariant()); return; }
+        if (FocusedEditor() is not { } editor)
+        {
+            _service?.Report("Put the caret in a code editor to use " + name.ToLowerInvariant());
+            return;
+        }
         bool done = id switch
         {
             ShortcutCatalog.CommentSelection => editor.SetLineComments(comment: true),
@@ -203,7 +225,12 @@ public sealed class WindowKeymap
     /// <summary>A one-key shortcut the user gave to an editor command: runs it on the focused editor.</summary>
     private sealed class EditorKeyCommand(WindowKeymap owner, string id) : ICommand
     {
-        public event EventHandler? CanExecuteChanged { add { } remove { } }
+        public event EventHandler? CanExecuteChanged
+        {
+            add { }
+            remove { }
+        }
+
         public bool CanExecute(object? parameter) => true;
         public void Execute(object? parameter) => owner.RunEditorCommand(id);
     }

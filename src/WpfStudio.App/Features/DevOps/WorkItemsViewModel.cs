@@ -88,7 +88,11 @@ public sealed partial class WorkItemsViewModel(IDevOpsHost host) : ObservableObj
         LoadList();
     }
 
-    partial void OnSelectedChanged(DevOpsWorkItem? value) { if (!_quiet) LoadDetails(); }
+    partial void OnSelectedChanged(DevOpsWorkItem? value)
+    {
+        if (!_quiet) LoadDetails();
+    }
+
     partial void OnDetailsChanged(DevOpsWorkItemDetails? value)
     {
         NewState = value?.Item.State;
@@ -152,7 +156,11 @@ public sealed partial class WorkItemsViewModel(IDevOpsHost host) : ObservableObj
     {
         if (_loadedVersion != host.Version) EnsureLoaded();
         IsCreating = false;
-        if (Items.FirstOrDefault(item => item.Id == id) is { } listed) { Selected = listed; return; }
+        if (Items.FirstOrDefault(item => item.Id == id) is { } listed)
+        {
+            Selected = listed;
+            return;
+        }
         _pendingId = id;
         LoadDetails(id);
     }
@@ -237,8 +245,10 @@ public sealed partial class WorkItemsViewModel(IDevOpsHost host) : ObservableObj
 
     private bool CanUse() => host.CanAct && Details is not null;
     private bool CanApplyState() => CanUse() && !string.IsNullOrEmpty(NewState) && NewState != Details!.Item.State;
+
     private bool CanAssignToMe() => CanUse() && host.User is not null && !string.Equals(Details!.Item.AssignedTo, host.User.DisplayName, StringComparison.OrdinalIgnoreCase)
         && !string.Equals(Details.Item.AssignedTo, host.User.UniqueName, StringComparison.OrdinalIgnoreCase);
+
     private bool CanUnassign() => CanUse() && !string.IsNullOrEmpty(Details!.Item.AssignedTo);
     private bool CanAddComment() => CanUse() && !string.IsNullOrWhiteSpace(NewComment);
     private bool CanCreateBranch() => CanUse() && host.Git.HasRepository && !host.Git.IsBusy;
@@ -340,7 +350,10 @@ public sealed partial class WorkItemsViewModel(IDevOpsHost host) : ObservableObj
             GitViewModel.Replace(Types, types);
             NewType = Types.FirstOrDefault(type => type is "Task" or "Bug" or "Issue") ?? Types.FirstOrDefault();
         }
-        catch (Exception ex) when (ex is not OperationCanceledException) { host.ReportError(ex); }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            host.ReportError(ex);
+        }
     }
 
     private bool CanStartCreate() => host.CanAct;
@@ -374,8 +387,14 @@ public sealed partial class WorkItemsViewModel(IDevOpsHost host) : ObservableObj
     {
         var previous = _quiet;
         _quiet = true;
-        try { action(); }
-        finally { _quiet = previous; }
+        try
+        {
+            action();
+        }
+        finally
+        {
+            _quiet = previous;
+        }
     }
 
     public void Dispose()

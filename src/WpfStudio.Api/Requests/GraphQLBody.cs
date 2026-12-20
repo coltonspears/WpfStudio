@@ -21,8 +21,14 @@ public static class GraphQLBody
         if (text.Length > 0)
         {
             JsonNode? node;
-            try { node = JsonNode.Parse(text, documentOptions: Lenient); }
-            catch (JsonException exception) { throw new ApiRequestException("The GraphQL variables are not valid JSON: " + exception.Message, exception); }
+            try
+            {
+                node = JsonNode.Parse(text, documentOptions: Lenient);
+            }
+            catch (JsonException exception)
+            {
+                throw new ApiRequestException("The GraphQL variables are not valid JSON: " + exception.Message, exception);
+            }
             if (node is not JsonObject) throw new ApiRequestException("The GraphQL variables must be a JSON object, such as { \"id\": 1 }.");
             payload["variables"] = node;
         }
@@ -62,6 +68,9 @@ public static class GraphQLBody
             if (JsonNode.Parse(body, documentOptions: Lenient) is not JsonObject payload || payload["query"] is not JsonValue query || !query.TryGetValue<string>(out var text)) return null;
             return (text, payload["variables"] is JsonObject variables ? variables.ToJsonString(Models.ApiJson.Readable) : "");
         }
-        catch (JsonException) { return null; }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 }

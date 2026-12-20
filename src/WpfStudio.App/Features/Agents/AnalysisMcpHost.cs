@@ -36,13 +36,16 @@ public sealed class AnalysisMcpHost(IUiDispatcher dispatcher, StudioMcpHost stud
 
     public Task<TypeHierarchyResult> GetTypeHierarchyAsync(CodePosition position, CancellationToken cancellationToken) => OnUiAsync(() => Shell.TypeHierarchyForAgentAsync(position, cancellationToken), cancellationToken);
     public Task<CallHierarchyResult> FindCallersAsync(CodePosition position, CancellationToken cancellationToken) => OnUiAsync(() => Shell.CallersForAgentAsync(position, cancellationToken), cancellationToken);
+
     public Task<StudioCodeMetrics> GetCodeMetricsAsync(string? projectPath, string? filePath, bool hotspots, CancellationToken cancellationToken) =>
         OnUiAsync(() => Shell.CodeMetricsForAgentAsync(projectPath, filePath, hotspots, cancellationToken), cancellationToken);
 
     public Task<StudioBuildTiming?> GetBuildTimingAsync(CancellationToken cancellationToken) => OnUiAsync(() => Shell.BuildTimingForAgentAsync(cancellationToken), cancellationToken);
     public Task<IReadOnlyList<StudioProjectNode>> GetProjectGraphAsync(CancellationToken cancellationToken) => OnUiAsync(() => Task.FromResult(Shell.ProjectGraphForAgent()), cancellationToken);
+
     public Task<StudioProjectDependencies> GetProjectDependenciesAsync(string projectPath, bool check, string? why, CancellationToken cancellationToken) =>
         OnUiAsync(() => Shell.ProjectDependenciesForAgentAsync(projectPath, check, why, cancellationToken), cancellationToken);
+
     public Task<StudioProjectProperties> GetProjectPropertiesAsync(string projectPath, CancellationToken cancellationToken) => OnUiAsync(() => Shell.ProjectPropertiesForAgentAsync(projectPath, cancellationToken), cancellationToken);
 
     /// <summary>
@@ -66,10 +69,19 @@ public sealed class AnalysisMcpHost(IUiDispatcher dispatcher, StudioMcpHost stud
         Task<T>? started = null;
         await dispatcher.InvokeAsync(() =>
         {
-            try { started = action(); }
-            catch (Exception ex) { started = Task.FromException<T>(ex); }
+            try
+            {
+                started = action();
+            }
+            catch (Exception ex)
+            {
+                started = Task.FromException<T>(ex);
+            }
         }, token).ConfigureAwait(false);
-        try { return await started!.ConfigureAwait(false); }
+        try
+        {
+            return await started!.ConfigureAwait(false);
+        }
         catch (Exception ex) when (ex is not (OperationCanceledException or InvalidOperationException))
         {
             throw new InvalidOperationException(ex.Message, ex);

@@ -75,9 +75,11 @@ public sealed partial class CreatePullRequestViewModel(IDevOpsHost host) : Obser
     public string WorkItemsLabel => host.Provider?.Capabilities.WorkItemsName ?? "Work items";
     /// <summary>The branch has no upstream, or commits its upstream lacks: the service cannot see them yet.</summary>
     public bool NeedsPublish => DevOpsViewModel.IsBranchName(host.Git.Branch) && (host.Git.Upstream is null || host.Git.AheadCount > 0);
+
     public string PublishText => host.Git.Upstream is null
         ? $"{SourceBranch} is not on the remote yet. Publish it so the pull request can be created."
         : $"{host.Git.AheadCount} commit{(host.Git.AheadCount == 1 ? " is" : "s are")} not pushed yet. Push to include {(host.Git.AheadCount == 1 ? "it" : "them")}.";
+
     public string PublishButtonText => host.Git.Upstream is null ? "Publish branch" : "Push";
 
     internal async Task OpenAsync()
@@ -135,7 +137,10 @@ public sealed partial class CreatePullRequestViewModel(IDevOpsHost host) : Obser
             _typedTarget.Cancel();
             StartPrefill();
         }
-        else _typedTarget.RunAsync(_ => Task.FromResult(value), typed => { if (IsOpen && !IsLoading && TargetBranch == typed) StartPrefill(); }).Forget(host.ReportError);
+        else _typedTarget.RunAsync(_ => Task.FromResult(value), typed =>
+        {
+            if (IsOpen && !IsLoading && TargetBranch == typed) StartPrefill();
+        }).Forget(host.ReportError);
     }
 
     private void StartPrefill() => _prefill.Start(PrefillFromCommitsAsync, host.ReportError, loading => IsLoading = loading);
@@ -196,7 +201,10 @@ public sealed partial class CreatePullRequestViewModel(IDevOpsHost host) : Obser
     private async Task CreateAsync()
     {
         IReadOnlyList<int> workItems;
-        try { workItems = ParseWorkItems(); }
+        try
+        {
+            workItems = ParseWorkItems();
+        }
         catch (InvalidOperationException ex)
         {
             host.ReportError(ex);

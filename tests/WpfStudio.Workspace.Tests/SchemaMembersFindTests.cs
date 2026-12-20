@@ -63,7 +63,11 @@ public sealed class SchemaMembersFindTests
     private static void AssertSame(SchemaMember? expected, SchemaMember? actual, INamedTypeSymbol type, string name, bool attached)
     {
         var where = $"{type.ToDisplayString()}.{name} (attached: {attached})";
-        if (expected is null) { Assert.True(actual is null, where); return; }
+        if (expected is null)
+        {
+            Assert.True(actual is null, where);
+            return;
+        }
         Assert.True(actual is not null, where);
         Assert.True(expected.Name == actual.Name && SymbolEqualityComparer.Default.Equals(expected.Symbol, actual.Symbol)
             && SymbolEqualityComparer.Default.Equals(expected.ValueType, actual.ValueType) && expected.CanWrite == actual.CanWrite

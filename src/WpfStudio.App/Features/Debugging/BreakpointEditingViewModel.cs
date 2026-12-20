@@ -38,7 +38,9 @@ public sealed partial class BreakpointEditingViewModel : ObservableObject, IDisp
 
     public BreakpointEditingViewModel(IBreakpointEditingHost host, DebuggerViewModel debugger, IMessenger messenger)
     {
-        _host = host; _debugger = debugger; _messenger = messenger;
+        _host = host;
+        _debugger = debugger;
+        _messenger = messenger;
         Settings = new(SaveSettingsAsync);
         _debugger.FunctionNameSource = SuggestFunctionNamesAsync;
         _debugger.Breakpoints.CollectionChanged += BreakpointsChanged;
@@ -53,12 +55,22 @@ public sealed partial class BreakpointEditingViewModel : ObservableObject, IDisp
     public BreakpointSettingsViewModel Settings { get; }
 
     private void BreakpointsChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e) => Observe();
+
     private void Observe()
     {
-        foreach (var removed in _observed.Where(b => !_debugger.Breakpoints.Contains(b)).ToArray()) { removed.PropertyChanged -= BreakpointChanged; _observed.Remove(removed); }
-        foreach (var added in _debugger.Breakpoints.Where(b => !_observed.Contains(b))) { added.PropertyChanged += BreakpointChanged; _observed.Add(added); }
+        foreach (var removed in _observed.Where(b => !_debugger.Breakpoints.Contains(b)).ToArray())
+        {
+            removed.PropertyChanged -= BreakpointChanged;
+            _observed.Remove(removed);
+        }
+        foreach (var added in _debugger.Breakpoints.Where(b => !_observed.Contains(b)))
+        {
+            added.PropertyChanged += BreakpointChanged;
+            _observed.Add(added);
+        }
         RefreshMarkers();
     }
+
     private void BreakpointChanged(object? sender, PropertyChangedEventArgs e) => RefreshMarkers();
 
     /// <summary>Rebuilds every open editor's breakpoint margin from the debugger's list; call after opening a document.</summary>
@@ -66,7 +78,8 @@ public sealed partial class BreakpointEditingViewModel : ObservableObject, IDisp
     {
         foreach (var doc in _host.Documents)
         {
-            doc.BreakpointLines.Clear(); doc.BreakpointMarkers.Clear();
+            doc.BreakpointLines.Clear();
+            doc.BreakpointMarkers.Clear();
             foreach (var bp in _debugger.Breakpoints.Where(b => b.Path.Equals(doc.State.Path, StringComparison.OrdinalIgnoreCase)))
             {
                 if (bp.Enabled) doc.BreakpointLines.Add(bp.Line);
@@ -75,20 +88,37 @@ public sealed partial class BreakpointEditingViewModel : ObservableObject, IDisp
         }
     }
 
-    [RelayCommand] private void Show() { _debugger.SelectedTab = BreakpointsTab; _messenger.Send(new ShowToolMessage(Workbenches.Debugger)); }
+    [RelayCommand]
+    private void Show()
+    {
+        _debugger.SelectedTab = BreakpointsTab;
+        _messenger.Send(new ShowToolMessage(Workbenches.Debugger));
+    }
 
-    [RelayCommand] private Task ToggleAsync() => _host.ActiveDocument is not { State.Extension: ".cs" } doc ? Task.CompletedTask
+    [RelayCommand]
+    private Task ToggleAsync() => _host.ActiveDocument is not { State.Extension: ".cs" } doc ? Task.CompletedTask
         : _host.GuardAsync(() => _debugger.ToggleBreakpointAsync(doc.State.Path, doc.State.CaretLine));
 
     // Each opens the same settings form at the caret line, with its own part turned on and focused.
-    [RelayCommand] private void EditSettings() => OpenSettingsAtCaret(null);
-    [RelayCommand] private void Condition() => OpenSettingsAtCaret(BreakpointSettingsFocus.Condition);
-    [RelayCommand] private void HitCount() => OpenSettingsAtCaret(BreakpointSettingsFocus.HitCount);
-    [RelayCommand] private void LogMessage() => OpenSettingsAtCaret(BreakpointSettingsFocus.LogMessage);
+    [RelayCommand]
+    private void EditSettings() => OpenSettingsAtCaret(null);
+
+    [RelayCommand]
+    private void Condition() => OpenSettingsAtCaret(BreakpointSettingsFocus.Condition);
+
+    [RelayCommand]
+    private void HitCount() => OpenSettingsAtCaret(BreakpointSettingsFocus.HitCount);
+
+    [RelayCommand]
+    private void LogMessage() => OpenSettingsAtCaret(BreakpointSettingsFocus.LogMessage);
 
     private void OpenSettingsAtCaret(BreakpointSettingsFocus? focus)
     {
-        if (_host.ActiveDocument is not { State.Extension: ".cs" } doc) { _host.ReportStatus("Place the caret on a line of C# code to edit its breakpoint"); return; }
+        if (_host.ActiveDocument is not { State.Extension: ".cs" } doc)
+        {
+            _host.ReportStatus("Place the caret on a line of C# code to edit its breakpoint");
+            return;
+        }
         Settings.Open(doc.State.Path, doc.State.CaretLine, AtCaret(doc), focus);
     }
 
@@ -109,33 +139,50 @@ public sealed partial class BreakpointEditingViewModel : ObservableObject, IDisp
         _host.ReportStatus(breakpoint.IsTracepoint ? $"Tracepoint at {form.Location}; its messages appear in Debugger > Output" : $"Breakpoint at {form.Location}: {form.Summary}");
     });
 
-    [RelayCommand] private Task AddWatchAsync() => _host.GuardAsync(async () =>
+    [RelayCommand]
+    private Task AddWatchAsync() => _host.GuardAsync(async () =>
     {
         if (_host.ActiveDocument is not { IsCSharp: true } doc || doc.DebugExpressionAt(doc.State.CaretOffset) is not { } expression)
-        { _host.ReportStatus("Place the caret on a variable or member, or select an expression, to add a watch"); return; }
+        {
+            _host.ReportStatus("Place the caret on a variable or member, or select an expression, to add a watch");
+            return;
+        }
         await _debugger.AddWatchAsync(expression);
-        _debugger.SelectedTab = WatchesTab; _messenger.Send(new ShowToolMessage(Workbenches.Debugger));
+        _debugger.SelectedTab = WatchesTab;
+        _messenger.Send(new ShowToolMessage(Workbenches.Debugger));
     });
 
-    [RelayCommand] private Task DisableAsync() => _host.GuardAsync(async () =>
+    [RelayCommand]
+    private Task DisableAsync() => _host.GuardAsync(async () =>
     {
         if (_host.ActiveDocument is not { } doc) return;
         var breakpoint = AtCaret(doc);
-        if (breakpoint == null) { _host.ReportStatus("No breakpoint on this line"); return; }
-        breakpoint.Enabled = !breakpoint.Enabled; await _debugger.ApplyBreakpointsCommand.ExecuteAsync(null);
+        if (breakpoint == null)
+        {
+            _host.ReportStatus("No breakpoint on this line");
+            return;
+        }
+        breakpoint.Enabled = !breakpoint.Enabled;
+        await _debugger.ApplyBreakpointsCommand.ExecuteAsync(null);
     });
 
     /// <summary>Deletes every source and function breakpoint of the workspace, after asking: they are saved with it.</summary>
-    [RelayCommand] private Task DeleteAllAsync() => _host.GuardAsync(async () =>
+    [RelayCommand]
+    private Task DeleteAllAsync() => _host.GuardAsync(async () =>
     {
         var count = _debugger.Breakpoints.Count + _debugger.FunctionBreakpoints.Count;
-        if (count == 0) { _host.ReportStatus("There are no breakpoints to delete"); return; }
+        if (count == 0)
+        {
+            _host.ReportStatus("There are no breakpoints to delete");
+            return;
+        }
         if (!await _host.Dialogs.ConfirmAsync("Delete all breakpoints", $"Delete all {count} breakpoint{(count == 1 ? "" : "s")} of this workspace, with their conditions, hit counts and log messages?")) return;
         await _debugger.RemoveAllBreakpointsAsync();
         _host.ReportStatus("Deleted all breakpoints");
     });
 
     private BreakpointViewModel? AtCaret(EditorViewModel doc) => At(doc.State.Path, doc.State.CaretLine);
+
     private BreakpointViewModel? At(string path, int line) =>
         _debugger.Breakpoints.FirstOrDefault(b => b.Path.Equals(path, StringComparison.OrdinalIgnoreCase) && b.Line == line);
 

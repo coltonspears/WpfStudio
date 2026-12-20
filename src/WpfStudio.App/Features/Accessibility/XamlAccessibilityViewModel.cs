@@ -41,7 +41,10 @@ public sealed partial class AccessibilityRuleSetting : ObservableObject
     public string Title => Rule.Title;
     public string Description => Rule.Description;
     public IReadOnlyList<AccessibilityLevelChoice> Choices { get; }
-    [ObservableProperty] public partial AccessibilityLevelChoice Selected { get; set; }
+
+    [ObservableProperty]
+    public partial AccessibilityLevelChoice Selected { get; set; }
+
     /// <summary>What the screen reader says for the combo box: the rule, not just "Suggestion".</summary>
     public string AutomationName => $"{Id} {Title}";
 }
@@ -62,7 +65,9 @@ public sealed partial class XamlAccessibilityViewModel : ObservableObject
 
     public XamlAccessibilityViewModel(IXamlAccessibilityHost host, WorkspaceClient workspace, IClipboardService clipboard)
     {
-        _host = host; _workspace = workspace; _clipboard = clipboard;
+        _host = host;
+        _workspace = workspace;
+        _clipboard = clipboard;
         Rules = [.. AccessibilityRules.All.Select(rule => new AccessibilityRuleSetting(rule, AccessibilityLevel.Default))];
     }
 
@@ -70,10 +75,14 @@ public sealed partial class XamlAccessibilityViewModel : ObservableObject
 
     // ------------------------------------------------------------------ The overlay
 
-    [ObservableProperty] public partial bool IsOpen { get; set; }
+    [ObservableProperty]
+    public partial bool IsOpen { get; set; }
+
     partial void OnIsOpenChanged(bool value) => _host.AccessibilityOverlayChanged();
+
     /// <summary>True for the settings page, false for the report's progress and result.</summary>
-    [ObservableProperty] public partial bool IsSettingsPage { get; set; } = true;
+    [ObservableProperty]
+    public partial bool IsSettingsPage { get; set; } = true;
 
     [RelayCommand]
     private void Close()
@@ -85,14 +94,23 @@ public sealed partial class XamlAccessibilityViewModel : ObservableObject
 
     // ------------------------------------------------------------------ Settings
 
-    [ObservableProperty] public partial bool Enabled { get; set; } = true;
+    [ObservableProperty]
+    public partial bool Enabled { get; set; } = true;
+
     public IReadOnlyList<AccessibilityRuleSetting> Rules { get; }
-    [ObservableProperty] public partial string? Error { get; set; }
+
+    [ObservableProperty]
+    public partial string? Error { get; set; }
 
     [RelayCommand]
     private void OpenSettings()
     {
-        if (IsReportRunning) { IsSettingsPage = false; IsOpen = true; return; }
+        if (IsReportRunning)
+        {
+            IsSettingsPage = false;
+            IsOpen = true;
+            return;
+        }
         var settings = XamlAccessibilitySettings.Load(SettingsPath, out var problem);
         Enabled = settings.Enabled;
         foreach (var rule in Rules) rule.Selected = rule.Choices.First(choice => choice.Level == settings.LevelOf(rule.Id));
@@ -116,7 +134,10 @@ public sealed partial class XamlAccessibilityViewModel : ObservableObject
         var settings = new XamlAccessibilitySettings { Enabled = Enabled };
         foreach (var rule in Rules.Where(rule => rule.Selected.Level != AccessibilityLevel.Default)) settings.Levels[rule.Id] = rule.Selected.Level;
         string? kept;
-        try { kept = await settings.SaveAsync(SettingsPath); }
+        try
+        {
+            kept = await settings.SaveAsync(SettingsPath);
+        }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             Error = "The settings could not be saved: " + exception.Message;
@@ -130,12 +151,22 @@ public sealed partial class XamlAccessibilityViewModel : ObservableObject
 
     // ------------------------------------------------------------------ The report
 
-    [ObservableProperty] public partial bool IsReportRunning { get; set; }
-    [ObservableProperty] public partial double ReportProgress { get; set; }
-    [ObservableProperty] public partial string ReportStatus { get; set; } = "";
+    [ObservableProperty]
+    public partial bool IsReportRunning { get; set; }
+
+    [ObservableProperty]
+    public partial double ReportProgress { get; set; }
+
+    [ObservableProperty]
+    public partial string ReportStatus { get; set; } = "";
+
     /// <summary>The Markdown of the newest report, which "Copy as Markdown" copies.</summary>
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(CopyReportCommand))] public partial string? ReportMarkdown { get; set; }
-    [ObservableProperty] public partial string? ReportPath { get; set; }
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CopyReportCommand))]
+    public partial string? ReportMarkdown { get; set; }
+
+    [ObservableProperty]
+    public partial string? ReportPath { get; set; }
 
     [RelayCommand(IncludeCancelCommand = true)]
     private async Task RunReportAsync(CancellationToken token)

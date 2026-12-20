@@ -8,7 +8,8 @@ namespace WpfStudio.App.Features.Snapshots;
 /// <summary>One row of the results list: a view in a scenario and what its comparison found.</summary>
 public sealed partial class ViewSnapshotItem(ViewSnapshotCheck check) : ObservableObject
 {
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Status), nameof(StatusText), nameof(Message), nameof(CanApprove), nameof(Order))]
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Status), nameof(StatusText), nameof(Message), nameof(CanApprove), nameof(Order))]
     public partial ViewSnapshotCheck Check { get; private set; } = check;
 
     public string Name => Path.GetFileNameWithoutExtension(Check.View);

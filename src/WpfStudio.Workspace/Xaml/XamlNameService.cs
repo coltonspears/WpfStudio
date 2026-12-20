@@ -141,7 +141,10 @@ public sealed partial class XamlNameService
                     return new(null, [], false, "XAML namescope analysis reached its element or depth budget.");
             }
         }
-        catch (XmlException) { wellFormed = false; }
+        catch (XmlException)
+        {
+            wellFormed = false;
+        }
         var elements = Read(text, token);
         // Only a syntactic exclusion fast path: every retained context must still
         // pass the compiler-backed index. Ordinary Binding.Path completion should
@@ -210,8 +213,10 @@ public sealed partial class XamlNameService
         var span = attribute.Value.Span(start, end - start);
         return new(attribute, value[start..end], span.Start, span.Length, start, complete);
     }
+
     private static Reference? SelectReference(Snapshot snapshot, int position)
         => snapshot.References.FirstOrDefault(reference => position >= reference.Start && position <= reference.Start + reference.Length);
+
     private static XamlNameScopeIndex.Declaration? SelectedDeclaration(Snapshot snapshot, int position)
     {
         if (snapshot.Index is not { IsComplete: true } index) return null;
@@ -220,9 +225,12 @@ public sealed partial class XamlNameService
         var declaration = index.Declarations.FirstOrDefault(item => position >= item.Start && position <= item.Start + item.Length);
         return declaration is not null && index.GetDeclaration(declaration.Element) == declaration.Attribute ? declaration : null;
     }
+
     private static string Description(XamlNameScopeIndex.Declaration declaration)
         => $"{Limit(declaration.Type?.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat) ?? declaration.Element.Name, 512)} {declaration.Name}";
+
     private static string Limit(string value, int maximum) => value.Length > maximum ? value[..maximum] + "…" : value;
+
     private static string? Suggest(XamlNameScopeIndex index, Reference reference, CancellationToken token, ref int remainingWork)
     {
         if (reference.Name.Length > 128 || remainingWork <= 0) return null;
@@ -235,15 +243,26 @@ public sealed partial class XamlNameService
             if (Math.Abs(reference.Name.Length - candidate.Name.Length) > best) continue;
             int work = Math.Max(1, reference.Name.Length) * Math.Max(1, candidate.Name.Length);
             // A partial scan cannot prove that another candidate would not tie.
-            if (work > remainingWork) { remainingWork = 0; return null; }
+            if (work > remainingWork)
+            {
+                remainingWork = 0;
+                return null;
+            }
             remainingWork -= work;
             int distance = Distance(reference.Name, candidate.Name);
             if (distance > best) continue;
-            if (result is not null && distance == best) { ambiguous = true; continue; }
-            best = distance; result = candidate.Name; ambiguous = false;
+            if (result is not null && distance == best)
+            {
+                ambiguous = true;
+                continue;
+            }
+            best = distance;
+            result = candidate.Name;
+            ambiguous = false;
         }
         return ambiguous ? null : result;
     }
+
     private static int Distance(string left, string right)
     {
         var previous = Enumerable.Range(0, right.Length + 1).ToArray();

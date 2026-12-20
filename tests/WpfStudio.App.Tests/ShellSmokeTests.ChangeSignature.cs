@@ -19,12 +19,16 @@ public sealed partial class ShellSmokeTests
         Assert.True(overlay.IsVisible);
         var list = Descendants<ListBox>(overlay).Single();
         Assert.Equal(2, list.Items.Count);
-        form.NewType = "bool"; form.NewName = "force"; form.NewDefault = "false";
-        form.AddParameterCommand.Execute(null); await Idle();
+        form.NewType = "bool";
+        form.NewName = "force";
+        form.NewDefault = "false";
+        form.AddParameterCommand.Execute(null);
+        await Idle();
         Assert.Equal(3, list.Items.Count);
         Assert.Equal("public void Save(int id, string name = \"\", bool force = false)", form.Preview);
         Screenshot((FrameworkElement)window.Content, Path.Combine(root, "artifacts/screenshots/change-signature.png"));
-        form.CancelCommand.Execute(null); await Idle();
+        form.CancelCommand.Execute(null);
+        await Idle();
         Assert.False(overlay.IsVisible);
     }
 }

@@ -26,17 +26,22 @@ public static partial class RelatedFileLocator
         if (path.EndsWith(".xaml.cs", IgnoreCase))
         {
             var view = Path.GetFileName(path)[..^8];
-            AddName(view + "Model.cs"); AddName(view + "ViewModel.cs"); AddName(view + ".xaml");
+            AddName(view + "Model.cs");
+            AddName(view + "ViewModel.cs");
+            AddName(view + ".xaml");
         }
         else if (path.EndsWith(".xaml", IgnoreCase))
         {
             var view = Path.GetFileNameWithoutExtension(path);
-            AddName(view + ".xaml.cs"); AddName(view + "Model.cs"); AddName(view + "ViewModel.cs");
+            AddName(view + ".xaml.cs");
+            AddName(view + "Model.cs");
+            AddName(view + "ViewModel.cs");
         }
         else if (path.EndsWith("ViewModel.cs", IgnoreCase))
         {
             var stem = Path.GetFileName(path)[..^12];
-            AddName(stem + ".xaml"); AddName(stem + "View.xaml");
+            AddName(stem + ".xaml");
+            AddName(stem + "View.xaml");
         }
         return candidates.Where(p => !p.Equals(path, IgnoreCase) && exists(p)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
@@ -97,7 +102,12 @@ public static partial class RelatedFileLocator
         return string.Join("  ›  ", parts);
     }
 
-    [GeneratedRegex(@"\b(?:class|record)\s+(\w+)")] private static partial Regex TypeDeclaration();
-    [GeneratedRegex(@"d:DataContext\s*=\s*[""']\{d:DesignInstance\s+(?:Type\s*=\s*)?(?:\w+:)?(?<type>\w+)")] private static partial Regex DesignInstance();
-    [GeneratedRegex(@"<\w+\.DataContext\s*>\s*<(?:\w+:)?(?<type>\w+)\b")] private static partial Regex ElementDataContext();
+    [GeneratedRegex(@"\b(?:class|record)\s+(\w+)")]
+    private static partial Regex TypeDeclaration();
+
+    [GeneratedRegex(@"d:DataContext\s*=\s*[""']\{d:DesignInstance\s+(?:Type\s*=\s*)?(?:\w+:)?(?<type>\w+)")]
+    private static partial Regex DesignInstance();
+
+    [GeneratedRegex(@"<\w+\.DataContext\s*>\s*<(?:\w+:)?(?<type>\w+)\b")]
+    private static partial Regex ElementDataContext();
 }

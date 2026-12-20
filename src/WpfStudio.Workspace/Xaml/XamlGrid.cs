@@ -21,6 +21,7 @@ internal static class XamlGrid
         public string Word => Noun.ToLowerInvariant();
         public string Count(int count) => count == 1 ? "1 " + Word : $"{count} {Word}s";
     }
+
     private static readonly Axis Rows = new("Row", "Height", "above", "below"), Columns = new("Column", "Width", "to the left", "to the right");
 
     /// <summary>
@@ -97,7 +98,11 @@ internal static class XamlGrid
             bool holds = element.LocalName == "Grid." + axis.Definitions, defines = element.LocalName == axis.Definition && element.Parent?.LocalName == "Grid." + axis.Definitions;
             if (!holds && !defines) continue;
             if ((holds ? element.Parent : element.Parent!.Parent) is not { IsClosed: true } grid || !IsGrid(grid) || ReadTrack(grid, axis) is not { } track) yield break;
-            if (holds) { yield return Create($"Add {axis.Word}", Append(grid, track, 1)); yield break; }
+            if (holds)
+            {
+                yield return Create($"Add {axis.Word}", Append(grid, track, 1));
+                yield break;
+            }
             int at = track.Definitions.ToList().FindIndex(definition => definition.Start == element.Start);
             if (at >= 0) foreach (var action in Around(grid, track, at)) yield return action;
             yield break;
@@ -110,7 +115,11 @@ internal static class XamlGrid
             if (!element.Attributes.Any(attribute => (IsAttached(attribute, axis.Index) || IsAttached(attribute, axis.Span)) && position >= attribute.NameStart && position <= attribute.ValueEnd + 1)) continue;
             if (ReadTrack(owner, axis) is not { } track || ReadCell(element, axis) is not { IsLiteral: true, At: >= 0 } cell) yield break;
             int count = track.Definitions.Count;
-            if (cell.At < count) { foreach (var action in Around(owner, track, cell.At)) yield return action; yield break; }
+            if (cell.At < count)
+            {
+                foreach (var action in Around(owner, track, cell.At)) yield return action;
+                yield break;
+            }
             if (cell.At == 0 || cell.Index is null) yield break;
             // Far outside is more likely a slip of the keyboard than a wish for a hundred rows.
             if (cell.At - count < 20)
@@ -229,7 +238,11 @@ internal static class XamlGrid
         var sizes = new List<(int, int)>();
         for (int i = 0; i < text.Length;)
         {
-            if (char.IsWhiteSpace(text[i]) || text[i] == ',') { i++; continue; }
+            if (char.IsWhiteSpace(text[i]) || text[i] == ',')
+            {
+                i++;
+                continue;
+            }
             int start = i;
             while (i < text.Length && !char.IsWhiteSpace(text[i]) && text[i] != ',') i++;
             sizes.Add((shorthand.ValueStart + start, shorthand.ValueStart + i));

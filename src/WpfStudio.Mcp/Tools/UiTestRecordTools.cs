@@ -64,6 +64,7 @@ public sealed class UiTestRecordToolProvider(IUiTestRecordToolHost host) : IMcpT
     public string Id => "uitest";
     public string Title => "UI test recorder";
     public string Summary => "Record clicks, typing, selections and shortcuts in the running WPF app, then get them as an xUnit, NUnit or MSTest test that drives the app through UI Automation.";
+
     public string Instructions =>
         """
         uitest_record_start starts recording in the app WpfStudio runs with inspection (Debug › Run with inspection, or wpf_tree's app). Then the user, or you through other tools, uses the app; uitest_record_stop ends it and lists the steps.
@@ -86,8 +87,14 @@ internal sealed class UiTestRecordTools(IUiTestRecordToolHost host)
         [Description("true to delete the steps recorded before and start from none; false, the default, keeps them.")] bool clear = false,
         CancellationToken cancellationToken = default)
     {
-        try { return new(await host.StartAsync(clear, cancellationToken).ConfigureAwait(false)); }
-        catch (InvalidOperationException ex) { throw new McpException(ToolInput.Clip(ex.Message, 2000)!); }
+        try
+        {
+            return new(await host.StartAsync(clear, cancellationToken).ConfigureAwait(false));
+        }
+        catch (InvalidOperationException ex)
+        {
+            throw new McpException(ToolInput.Clip(ex.Message, 2000)!);
+        }
     }
 
     [McpServerTool(Name = "uitest_record_stop", Title = "Stop recording the UI test", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
@@ -98,8 +105,14 @@ internal sealed class UiTestRecordTools(IUiTestRecordToolHost host)
         CancellationToken cancellationToken = default)
     {
         int most = Limit(limit);
-        try { return Rows(await host.StopAsync(cancellationToken).ConfigureAwait(false), 0, most); }
-        catch (InvalidOperationException ex) { throw new McpException(ToolInput.Clip(ex.Message, 2000)!); }
+        try
+        {
+            return Rows(await host.StopAsync(cancellationToken).ConfigureAwait(false), 0, most);
+        }
+        catch (InvalidOperationException ex)
+        {
+            throw new McpException(ToolInput.Clip(ex.Message, 2000)!);
+        }
     }
 
     [McpServerTool(Name = "uitest_steps", Title = "List the recorded UI test steps", ReadOnly = true, Idempotent = true, OpenWorld = false, UseStructuredContent = true)]
@@ -143,13 +156,25 @@ internal sealed class UiTestRecordTools(IUiTestRecordToolHost host)
         var snapshot = await host.StepsAsync(cancellationToken).ConfigureAwait(false);
         if (snapshot.Steps.Count == 0) throw new McpException("Nothing has been recorded. Start with uitest_record_start, use the app, then stop with uitest_record_stop.");
         UiTestRecordGenerateContext context;
-        try { context = await host.GenerateContextAsync(string.IsNullOrWhiteSpace(testProject) ? null : testProject.Trim(), cancellationToken).ConfigureAwait(false); }
-        catch (InvalidOperationException ex) { throw new McpException(ToolInput.Clip(ex.Message, 2000)!); }
+        try
+        {
+            context = await host.GenerateContextAsync(string.IsNullOrWhiteSpace(testProject) ? null : testProject.Trim(), cancellationToken).ConfigureAwait(false);
+        }
+        catch (InvalidOperationException ex)
+        {
+            throw new McpException(ToolInput.Clip(ex.Message, 2000)!);
+        }
         var options = new UiTestRecordCodeOptions(context.Namespace, className, methodName, context.AppPath, chosenDriver, chosenFramework ?? context.Framework,
             context.AppName, maxCharacters);
         UiTestRecordGeneratedCode code;
-        try { code = UiTestRecordCodeGenerator.Generate(snapshot.Steps, options); }
-        catch (ArgumentException ex) { throw new McpException(ToolInput.Clip(ex.Message, 2000)!); }
+        try
+        {
+            code = UiTestRecordCodeGenerator.Generate(snapshot.Steps, options);
+        }
+        catch (ArgumentException ex)
+        {
+            throw new McpException(ToolInput.Clip(ex.Message, 2000)!);
+        }
         var notes = new List<string>(code.Notes.Take(50));
         if (code.Notes.Count > 50) notes.Add($"{code.Notes.Count - 50} more notes are not shown.");
         if (snapshot.IsRecording) notes.Add("The recording is still running: steps recorded after this call are not in the code. Stop it with uitest_record_stop first.");

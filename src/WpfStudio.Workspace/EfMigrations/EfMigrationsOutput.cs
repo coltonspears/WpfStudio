@@ -169,8 +169,16 @@ public static partial class EfMigrationsOutput
     private static bool TryParse(string text, [NotNullWhen(true)] out JsonDocument? document)
     {
         var reader = new Utf8JsonReader(Encoding.UTF8.GetBytes(text), new JsonReaderOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
-        try { document = JsonDocument.ParseValue(ref reader); return true; }
-        catch (JsonException) { document = null; return false; }
+        try
+        {
+            document = JsonDocument.ParseValue(ref reader);
+            return true;
+        }
+        catch (JsonException)
+        {
+            document = null;
+            return false;
+        }
     }
 
     private static string? Text(JsonElement element, string name) =>

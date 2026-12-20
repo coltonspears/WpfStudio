@@ -41,7 +41,12 @@ public sealed partial class NativePreviewPaneTests
             await Idle();
             Assert.Single(site.Directions);
         }
-        finally { sink.KeyboardInputSite = originalSite; window.Close(); await Idle(); }
+        finally
+        {
+            sink.KeyboardInputSite = originalSite;
+            window.Close();
+            await Idle();
+        }
     });
 
     [Theory]
@@ -66,7 +71,12 @@ public sealed partial class NativePreviewPaneTests
             Assert.Empty(site.Directions);
             Assert.Equal(nint.Zero, GetProp(pane.Surface.BridgeHandle, FocusProperty(session.Requests.Single(IsFocus))));
         }
-        finally { sink.KeyboardInputSite = originalSite; window.Close(); await Idle(); }
+        finally
+        {
+            sink.KeyboardInputSite = originalSite;
+            window.Close();
+            await Idle();
+        }
     });
 
     [Theory]
@@ -105,8 +115,12 @@ public sealed partial class NativePreviewPaneTests
                         Environment.TickCount, pane.Surface, new TextBox())
                     { RoutedEvent = Keyboard.PreviewGotKeyboardFocusEvent, Source = pane });
                     break;
-                case "suppression": pane.IsSuppressed = true; break;
-                case "session": pane.Session = new FakeSession(); break;
+                case "suppression":
+                    pane.IsSuppressed = true;
+                    break;
+                case "session":
+                    pane.Session = new FakeSession();
+                    break;
             }
             Assert.Equal(nint.Zero, GetProp(bridge, FocusProperty(request)));
             response.SetResult(new(request, true, Focused: false));
@@ -114,7 +128,12 @@ public sealed partial class NativePreviewPaneTests
             Assert.Empty(site.Directions);
             Assert.Equal(0, session.Aborts);
         }
-        finally { sink.KeyboardInputSite = originalSite; window.Close(); await Idle(); }
+        finally
+        {
+            sink.KeyboardInputSite = originalSite;
+            window.Close();
+            await Idle();
+        }
     });
 
     [Fact]
@@ -124,7 +143,8 @@ public sealed partial class NativePreviewPaneTests
         var session = new FakeSession { OnFocus = _ =>
         {
             var response = new TaskCompletionSource<PreviewSurfaceResponse>(TaskCreationOptions.RunContinuationsAsynchronously);
-            replies.Add(response); return response.Task;
+            replies.Add(response);
+            return response.Task;
         } };
         var pane = new NativePreviewPane { Session = session, IsActive = true, ContentWidth = 300, ContentHeight = 200 };
         var window = Open(pane);
@@ -152,7 +172,12 @@ public sealed partial class NativePreviewPaneTests
             Assert.Equal(FocusNavigationDirection.Next, Assert.Single(site.Directions));
             Assert.Equal(nint.Zero, GetProp(pane.Surface.BridgeHandle, FocusProperty(second)));
         }
-        finally { sink.KeyboardInputSite = originalSite; window.Close(); await Idle(); }
+        finally
+        {
+            sink.KeyboardInputSite = originalSite;
+            window.Close();
+            await Idle();
+        }
     });
 
     [Fact]
@@ -179,7 +204,12 @@ public sealed partial class NativePreviewPaneTests
             await Idle();
             Assert.Empty(site.Directions);
         }
-        finally { sink.KeyboardInputSite = originalSite; window.Close(); await Idle(); }
+        finally
+        {
+            sink.KeyboardInputSite = originalSite;
+            window.Close();
+            await Idle();
+        }
     });
 
     [Theory]
@@ -199,7 +229,11 @@ public sealed partial class NativePreviewPaneTests
             await Idle();
             Assert.DoesNotContain(session.Requests, IsFocus);
         }
-        finally { window.Close(); await Idle(); }
+        finally
+        {
+            window.Close();
+            await Idle();
+        }
     });
 
     [Fact]
@@ -222,7 +256,12 @@ public sealed partial class NativePreviewPaneTests
             await Idle();
             Assert.Empty(site.Directions);
         }
-        finally { sink.KeyboardInputSite = originalSite; window.Close(); await Idle(); }
+        finally
+        {
+            sink.KeyboardInputSite = originalSite;
+            window.Close();
+            await Idle();
+        }
     });
 
     private static bool IsFocus(PreviewSurfaceRequest request) => request.Action is PreviewSurfaceAction.FocusFirst or PreviewSurfaceAction.FocusLast;
@@ -234,6 +273,11 @@ public sealed partial class NativePreviewPaneTests
         public List<FocusNavigationDirection> Directions { get; } = [];
         public Func<TraversalRequest, bool>? Navigate { get; set; }
         public void Unregister() { }
-        public bool OnNoMoreTabStops(TraversalRequest request) { Directions.Add(request.FocusNavigationDirection); return Navigate?.Invoke(request) ?? true; }
+
+        public bool OnNoMoreTabStops(TraversalRequest request)
+        {
+            Directions.Add(request.FocusNavigationDirection);
+            return Navigate?.Invoke(request) ?? true;
+        }
     }
 }

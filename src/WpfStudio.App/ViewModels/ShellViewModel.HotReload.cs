@@ -14,13 +14,15 @@ public sealed partial class ShellViewModel
     /// Debug > Run with Hot Reload (Alt+F10). Not tied to <see cref="CanRunWorkspaceOperation"/>: the gate refuses it while
     /// another operation runs and the status says so.
     /// </summary>
-    [RelayCommand(IncludeCancelCommand = true)] private Task RunWithHotReloadAsync(CancellationToken cancel) => BuildAndLaunch.RunWithHotReloadAsync(HotReload, cancel);
+    [RelayCommand(IncludeCancelCommand = true)]
+    private Task RunWithHotReloadAsync(CancellationToken cancel) => BuildAndLaunch.RunWithHotReloadAsync(HotReload, cancel);
 
     /// <summary>Ends dotnet watch and the app. Shift+F5 does this while Hot Reload runs and the debugger does not.</summary>
     [RelayCommand]
     private void StopHotReload()
     {
         if (!HotReload.IsRunning) return;
-        WorkspaceLifecycle.Cancel(); Status = "Stopping Hot Reload…";
+        WorkspaceLifecycle.Cancel();
+        Status = "Stopping Hot Reload…";
     }
 }

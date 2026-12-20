@@ -22,7 +22,8 @@ internal sealed class DependencyJsonStream : IDisposable
 
     public DependencyJsonStream(Stream stream, CancellationToken cancellationToken, int bufferSize = 64 * 1024)
     {
-        _stream = stream; _cancellationToken = cancellationToken;
+        _stream = stream;
+        _cancellationToken = cancellationToken;
         _buffer = ArrayPool<byte>.Shared.Rent(Math.Max(bufferSize, 16));
     }
 
@@ -42,7 +43,8 @@ internal sealed class DependencyJsonStream : IDisposable
             bool read = reader.Read();
             if (read)
             {
-                TokenType = reader.TokenType; Depth = reader.CurrentDepth;
+                TokenType = reader.TokenType;
+                Depth = reader.CurrentDepth;
                 Text = !decode ? null : reader.TokenType switch
                 {
                     JsonTokenType.PropertyName or JsonTokenType.String => reader.GetString(),
@@ -51,7 +53,8 @@ internal sealed class DependencyJsonStream : IDisposable
                 };
             }
             // A token cut off by the end of the buffer is not consumed; the reader says how far it got either way.
-            _start += (int)reader.BytesConsumed; _state = reader.CurrentState;
+            _start += (int)reader.BytesConsumed;
+            _state = reader.CurrentState;
             if (read) return true;
             if (_final) return false;
             Fill();
@@ -74,12 +77,20 @@ internal sealed class DependencyJsonStream : IDisposable
     /// Anything other than an object is skipped.</summary>
     public void Properties(Action<string> property)
     {
-        if (TokenType != JsonTokenType.StartObject) { Skip(); return; }
+        if (TokenType != JsonTokenType.StartObject)
+        {
+            Skip();
+            return;
+        }
         int depth = Depth;
         while (Read())
         {
             if (TokenType == JsonTokenType.EndObject && Depth == depth) return;
-            if (TokenType != JsonTokenType.PropertyName) { Skip(); continue; }
+            if (TokenType != JsonTokenType.PropertyName)
+            {
+                Skip();
+                continue;
+            }
             var name = Text ?? "";
             if (!Read(decode: true)) break;
             property(name);
@@ -91,7 +102,11 @@ internal sealed class DependencyJsonStream : IDisposable
     public List<string> Names()
     {
         var names = new List<string>();
-        Properties(name => { names.Add(name); Skip(); });
+        Properties(name =>
+        {
+            names.Add(name);
+            Skip();
+        });
         return names;
     }
 
@@ -99,14 +114,21 @@ internal sealed class DependencyJsonStream : IDisposable
     public List<string> Strings()
     {
         var items = new List<string>();
-        Elements(() => { if (TokenType == JsonTokenType.String && Text is { } text) items.Add(text); else Skip(); });
+        Elements(() =>
+        {
+            if (TokenType == JsonTokenType.String && Text is { } text) items.Add(text); else Skip();
+        });
         return items;
     }
 
     /// <summary>Calls <paramref name="element"/> for each item of the array the stream is on, positioned on the item.</summary>
     public void Elements(Action element)
     {
-        if (TokenType != JsonTokenType.StartArray) { Skip(); return; }
+        if (TokenType != JsonTokenType.StartArray)
+        {
+            Skip();
+            return;
+        }
         int depth = Depth;
         while (Read())
         {
@@ -127,7 +149,12 @@ internal sealed class DependencyJsonStream : IDisposable
     private void Fill()
     {
         int remaining = _end - _start;
-        if (_start > 0) { Buffer.BlockCopy(_buffer, _start, _buffer, 0, remaining); _start = 0; _end = remaining; }
+        if (_start > 0)
+        {
+            Buffer.BlockCopy(_buffer, _start, _buffer, 0, remaining);
+            _start = 0;
+            _end = remaining;
+        }
         if (_end == _buffer.Length)
         {
             // One token fills the whole buffer: make room for it rather than fail, up to a size no restore file reaches.
@@ -139,7 +166,11 @@ internal sealed class DependencyJsonStream : IDisposable
         }
         _cancellationToken.ThrowIfCancellationRequested();
         int read = _stream.Read(_buffer, _end, _buffer.Length - _end);
-        if (read == 0) { _final = true; return; }
+        if (read == 0)
+        {
+            _final = true;
+            return;
+        }
         _end += read;
         // A byte order mark is not JSON; a file written with one starts after it.
         if (!_started && _end >= 3 && _buffer[0] == 0xEF && _buffer[1] == 0xBB && _buffer[2] == 0xBF) _start = 3;

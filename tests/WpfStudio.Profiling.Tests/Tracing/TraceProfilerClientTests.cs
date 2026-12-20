@@ -11,7 +11,10 @@ public sealed class TraceProfilerClientTests : IDisposable
 
     public void Dispose()
     {
-        try { Directory.Delete(_directory, recursive: true); }
+        try
+        {
+            Directory.Delete(_directory, recursive: true);
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or DirectoryNotFoundException) { }
     }
 
@@ -21,7 +24,10 @@ public sealed class TraceProfilerClientTests : IDisposable
         using var fixture = await TraceWorkloadProcess.StartAsync();
         await using var client = new TraceProfilerClient(WorkerPath);
         var changes = new List<TraceChange>();
-        client.Changed += (_, change) => { lock (changes) changes.Add(change); };
+        client.Changed += (_, change) =>
+        {
+            lock (changes) changes.Add(change);
+        };
         Assert.Null(client.WorkerProcessId);
         var processes = await client.GetTraceableProcessesAsync();
         Assert.Contains(processes, p => p.Id == fixture.Process.Id);
@@ -91,10 +97,17 @@ public sealed class TraceProfilerClientTests : IDisposable
         using var fixture = await TraceWorkloadProcess.StartAsync();
         await using var client = new TraceProfilerClient(WorkerPath);
         var reset = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        client.Changed += (_, change) => { if (change.Kind == TraceChangeKind.Reset) reset.TrySetResult(); };
+        client.Changed += (_, change) =>
+        {
+            if (change.Kind == TraceChangeKind.Reset) reset.TrySetResult();
+        };
         var recording = await client.StartRecordingAsync(new(_directory, fixture.Process.Id));
         int first = Assert.NotNull(client.WorkerProcessId);
-        using (var worker = Process.GetProcessById(first)) { worker.Kill(); await worker.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(20)); }
+        using (var worker = Process.GetProcessById(first))
+        {
+            worker.Kill();
+            await worker.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(20));
+        }
         await reset.Task.WaitAsync(TimeSpan.FromSeconds(20));
 
         // The next call starts a new worker, which knows nothing of what the old one held.

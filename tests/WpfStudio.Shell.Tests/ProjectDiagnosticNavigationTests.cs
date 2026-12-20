@@ -19,7 +19,10 @@ public sealed class ProjectDiagnosticNavigationTests
             await File.WriteAllTextAsync(path, text, encoding);
             Assert.Equal(text, await ProjectXamlDiagnosticText.ReadAsync(path));
         }
-        finally { File.Delete(path); }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     [Fact]
@@ -33,7 +36,10 @@ public sealed class ProjectDiagnosticNavigationTests
             await File.AppendAllTextAsync(path, "x");
             Assert.Null(await ProjectXamlDiagnosticText.ReadAsync(path));
         }
-        finally { File.Delete(path); }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     [Fact]
@@ -51,7 +57,10 @@ public sealed class ProjectDiagnosticNavigationTests
             File.Delete(path);
             Assert.Null(await ProjectXamlDiagnosticText.ReadAsync(path));
         }
-        finally { if (File.Exists(path)) File.Delete(path); }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
     }
 
     [Fact]
@@ -62,9 +71,13 @@ public sealed class ProjectDiagnosticNavigationTests
         {
             await File.WriteAllBytesAsync(path, [0xc3, 0x28]);
             Assert.Null(await ProjectXamlDiagnosticText.ReadAsync(path));
-            using var cancellation = new CancellationTokenSource(); cancellation.Cancel();
+            using var cancellation = new CancellationTokenSource();
+            cancellation.Cancel();
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => ProjectXamlDiagnosticText.ReadAsync(path, cancellation.Token));
         }
-        finally { File.Delete(path); }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 }

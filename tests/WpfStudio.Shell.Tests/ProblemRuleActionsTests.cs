@@ -16,6 +16,7 @@ public sealed class ProblemRuleActionsTests
         var path = Path.GetFullPath(await test.CreateFileAsync(file, "class Orders { }\n"));
         return new WorkspaceDiagnostic(id, "Member 'Total' does not access instance data", "Info", path, 1, 7, 6, 6, HelpLink: "https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1822");
     }
+
     private static void Select(ShellTestContext test, WorkspaceDiagnostic problem)
     {
         test.Shell.Problems.Selected = problem;

@@ -34,7 +34,10 @@ public sealed partial class BuildService
             project = new(path, TestRunSetupRunner.VSTest, [], IsEvaluated: false);
         else
         {
-            try { project = await EvaluateTestProjectAsync(path, configuration, asks, cancellationToken).ConfigureAwait(false); }
+            try
+            {
+                project = await EvaluateTestProjectAsync(path, configuration, asks, cancellationToken).ConfigureAwait(false);
+            }
             catch (Exception exception) when (exception is InvalidOperationException or JsonException or IOException)
             {
                 // MSBuild says what is wrong when the run builds or starts it.
@@ -53,8 +56,14 @@ public sealed partial class BuildService
 
     private static async Task<string> ReadAllTextOrEmptyAsync(string path, CancellationToken cancellationToken)
     {
-        try { return await File.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false); }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return ""; }
+        try
+        {
+            return await File.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return "";
+        }
     }
 
     private static async Task<TestRunSetupProject> EvaluateTestProjectAsync(string path, string configuration, bool globalJsonAsks, CancellationToken cancellationToken)

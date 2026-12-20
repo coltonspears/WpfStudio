@@ -23,10 +23,17 @@ public static class PreviewReferenceResolver
         while (pending.TryDequeue(out var next))
         {
             if (!visited.Add(next.Project)) continue;
-            if (visited.Count > MaximumProjects) { warnings.Add($"Only the first {MaximumProjects} projects' references were resolved."); break; }
+            if (visited.Count > MaximumProjects)
+            {
+                warnings.Add($"Only the first {MaximumProjects} projects' references were resolved.");
+                break;
+            }
             Selection result;
             // Reading the answer is inside too: output that is not the expected JSON is this project's warning, not the failure of every project's references.
-            try { result = Select(await QueryAsync(next.Project, configuration, next.Framework, msbuildPath, cancellationToken).ConfigureAwait(false)); }
+            try
+            {
+                result = Select(await QueryAsync(next.Project, configuration, next.Framework, msbuildPath, cancellationToken).ConfigureAwait(false));
+            }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
                 warnings.Add($"References of {Path.GetFileName(next.Project)} could not be resolved: {exception.Message}");

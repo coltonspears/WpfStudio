@@ -32,7 +32,11 @@ public sealed partial class ShellViewModel : ILiveDataCaptureHost
             if (path is null) continue;
             var owners = workspace.Projects.Where(project => project.Files.Any(file => file.Path.Equals(path, StringComparison.OrdinalIgnoreCase)))
                 .DistinctBy(project => project.ProjectPath, StringComparer.OrdinalIgnoreCase).ToArray();
-            if (owners.Length != 1) { skipped.Add($"{Path.GetFileName(path)} belongs to {owners.Length} projects"); continue; }
+            if (owners.Length != 1)
+            {
+                skipped.Add($"{Path.GetFileName(path)} belongs to {owners.Length} projects");
+                continue;
+            }
             var project = owners[0];
             string text = _store.Find(path)?.Content ?? await File.ReadAllTextAsync(path, token);
             string? existing = XamlDesignDataEditService.DesignDataSource(text);
@@ -53,8 +57,14 @@ public sealed partial class ShellViewModel : ILiveDataCaptureHost
         {
             token.ThrowIfCancellationRequested();
             string text;
-            try { text = _store.Find(file)?.Content ?? await File.ReadAllTextAsync(file, token); }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { continue; }
+            try
+            {
+                text = _store.Find(file)?.Content ?? await File.ReadAllTextAsync(file, token);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                continue;
+            }
             if (pattern.IsMatch(text)) return file;
         }
         return null;
@@ -74,7 +84,11 @@ public sealed partial class ShellViewModel : ILiveDataCaptureHost
             var data = _store.Find(dataPath) ?? (File.Exists(dataPath) ? await _store.OpenAsync(dataPath, token) : null);
             token.ThrowIfCancellationRequested();
             var declaration = XamlDesignDataEditService.CreateFileEdit(new(view.Path, view.Content, view.Version, source));
-            if (!declaration.Success) { outcome = new(false, declaration.Error ?? declaration.Explanation); return; }
+            if (!declaration.Success)
+            {
+                outcome = new(false, declaration.Error ?? declaration.Explanation);
+                return;
+            }
             var changes = new List<FileChange>
             {
                 new(dataPath, data?.Content ?? "", file.Text, data is null ? "New design data file" : "Captured data replaces the file's values"),
@@ -91,10 +105,15 @@ public sealed partial class ShellViewModel : ILiveDataCaptureHost
                 + (file.Notes.Count > 0 ? Environment.NewLine + string.Join(Environment.NewLine, file.Notes.Take(12)) : "");
             switch (await _verifiedEdits.ReviewAsync("Save live data as preview data", changes, notes, Current))
             {
-                case VerifiedEditReview.Unchanged: outcome = new(true, "The view already reads this data; nothing changed."); return;
-                case VerifiedEditReview.Declined: outcome = new(false, "Nothing was saved."); return;
+                case VerifiedEditReview.Unchanged:
+                    outcome = new(true, "The view already reads this data; nothing changed.");
+                    return;
+                case VerifiedEditReview.Declined:
+                    outcome = new(false, "Nothing was saved.");
+                    return;
                 case VerifiedEditReview.StaleBeforeReview or VerifiedEditReview.StaleAfterReview:
-                    outcome = new(false, "A file changed while the change was prepared or reviewed. Capture again."); return;
+                    outcome = new(false, "A file changed while the change was prepared or reviewed. Capture again.");
+                    return;
             }
             await _edits.ApplyAsync(changes, _lifetime.Token, Current);
             // The data and project files are written at once: the designer reads design data from disk, and the project model reads

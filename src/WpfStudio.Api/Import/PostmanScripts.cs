@@ -32,11 +32,22 @@ public static partial class PostmanScripts
             var aliases = string.Join("\n", Alias().Matches(Comments().Replace(script, match => match.Value.StartsWith('/') ? " " : match.Value)).Select(match => match.Value + ";"));
             var off = new ApiRequest();
             ReadCore(aliases + "\n" + string.Join("\n", disabled), off);
-            foreach (var test in off.Tests.Where(test => !request.Tests.Exists(existing => Same(existing, test)))) { test.Enabled = false; request.Tests.Add(test); }
-            foreach (var capture in off.Captures.Where(capture => !request.Captures.Exists(existing => existing.Variable == capture.Variable))) { capture.Enabled = false; request.Captures.Add(capture); }
+            foreach (var test in off.Tests.Where(test => !request.Tests.Exists(existing => Same(existing, test))))
+            {
+                test.Enabled = false;
+                request.Tests.Add(test);
+            }
+            foreach (var capture in off.Captures.Where(capture => !request.Captures.Exists(existing => existing.Variable == capture.Variable)))
+            {
+                capture.Enabled = false;
+                request.Captures.Add(capture);
+            }
             return outcome;
         }
-        catch (RegexMatchTimeoutException) { return new Outcome(0, 1); }
+        catch (RegexMatchTimeoutException)
+        {
+            return new Outcome(0, 1);
+        }
     }
 
     private static Outcome ReadCore(string script, ApiRequest request)
@@ -160,8 +171,14 @@ public static partial class PostmanScripts
         if (text.Length < 2 || text[0] is not ('"' or '\'') || text[^1] != text[0]) return text;
         var inner = text[1..^1];
         if (text[0] == '\'') inner = inner.Replace("\\'", "'", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal);
-        try { return JsonSerializer.Deserialize<string>("\"" + inner + "\"") ?? inner; }
-        catch (JsonException) { return inner; }
+        try
+        {
+            return JsonSerializer.Deserialize<string>("\"" + inner + "\"") ?? inner;
+        }
+        catch (JsonException)
+        {
+            return inner;
+        }
     }
 
     // ------------------------------------------------------------------ writing

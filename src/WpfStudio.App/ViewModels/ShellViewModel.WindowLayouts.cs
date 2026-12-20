@@ -22,8 +22,14 @@ public sealed partial class ShellViewModel
     {
         var layouts = new WindowLayoutsViewModel(this, new WindowLayoutStore(Path.Combine(DataFolder, "window-layouts")));
         // The debugger and the test runner may report from another thread; the situation is read on the UI thread when the post runs.
-        Debugger.PropertyChanged += (_, args) => { if (args.PropertyName == nameof(DebuggerViewModel.IsActive)) _dispatcher.Post(UpdateWindowLayoutSituation); };
-        Tests.PropertyChanged += (_, args) => { if (args.PropertyName == nameof(TestsViewModel.IsRunning)) _dispatcher.Post(UpdateWindowLayoutSituation); };
+        Debugger.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(DebuggerViewModel.IsActive)) _dispatcher.Post(UpdateWindowLayoutSituation);
+        };
+        Tests.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(TestsViewModel.IsRunning)) _dispatcher.Post(UpdateWindowLayoutSituation);
+        };
         PropertyChanged += WindowLayoutShellChanged;
         // The window restores the saved layout after the session's tabs open: whatever a rule showed before that is gone.
         LayoutRestoreRequested += layouts.ArrangementReplaced;

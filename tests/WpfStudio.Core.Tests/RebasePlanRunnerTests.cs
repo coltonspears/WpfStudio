@@ -549,7 +549,10 @@ public sealed class RebasePlanRunnerTests
         using var cancel = new CancellationTokenSource();
         var run = StartAsync(repo, range, [.. range.Commits.Reverse().Select(commit => new RebasePlanStep(commit))], cancellationToken: cancel.Token);
         cancel.CancelAfter(TimeSpan.FromMilliseconds(150));
-        try { await run; }
+        try
+        {
+            await run;
+        }
         catch (OperationCanceledException) { /* The point of the test: what is left behind. */ }
         var stop = await _runner.ReadStopAsync(repo.Root);
         var finished = repo.Subjects() is var subjects && subjects.Count == 41 && subjects[1] == "Commit 39";
@@ -561,7 +564,13 @@ public sealed class RebasePlanRunnerTests
     private sealed class Repo : IDisposable
     {
         private readonly string _folder;
-        private Repo(string folder, string root) { _folder = folder; Root = root; }
+
+        private Repo(string folder, string root)
+        {
+            _folder = folder;
+            Root = root;
+        }
+
         public string Root { get; }
         public string Branch => Git("symbolic-ref", "--short", "HEAD").Trim();
         public string PathOf(string name) => System.IO.Path.Combine(Root, name);
@@ -635,7 +644,11 @@ public sealed class RebasePlanRunnerTests
 
         public void Dispose()
         {
-            try { ClearReadOnly(_folder); Directory.Delete(_folder, recursive: true); }
+            try
+            {
+                ClearReadOnly(_folder);
+                Directory.Delete(_folder, recursive: true);
+            }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* Left in the temp folder. */ }
         }
 

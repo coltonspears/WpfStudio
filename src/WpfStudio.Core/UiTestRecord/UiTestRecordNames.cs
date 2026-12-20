@@ -84,8 +84,14 @@ public static class UiTestRecordNames
     {
         if (string.IsNullOrEmpty(source) || string.IsNullOrEmpty(name) || source.IndexOf(name, StringComparison.Ordinal) < 0) return false;
         var pattern = @"(?<![\w@])(?:class|struct|interface|enum|record)\s+(?:(?:class|struct)\s+)?@?" + Regex.Escape(name) + @"(?![\w])";
-        try { return Regex.IsMatch(source, pattern, RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(500)); }
-        catch (RegexMatchTimeoutException) { return true; }
+        try
+        {
+            return Regex.IsMatch(source, pattern, RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(500));
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return true;
+        }
     }
 
     /// <summary>

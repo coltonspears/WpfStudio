@@ -35,7 +35,10 @@ public static class PublishCommandLine
         // With a runtime the SDK wants to be told which deployment is meant, so the choice is always said along with it.
         if (settings.SelfContained != baseline.SelfContained || (runtimeChanged && !settings.IsPortable))
             arguments.Add(settings.SelfContained ? "--self-contained" : "--no-self-contained");
-        void Flag(string name, bool value, bool was) { if (value != was) arguments.Add($"-p:{name}={(value ? "true" : "false")}"); }
+        void Flag(string name, bool value, bool was)
+        {
+            if (value != was) arguments.Add($"-p:{name}={(value ? "true" : "false")}");
+        }
         Flag("PublishSingleFile", settings.SingleFile, baseline.SingleFile);
         Flag("EnableCompressionInSingleFile", settings.CompressSingleFile, baseline.CompressSingleFile);
         Flag("IncludeNativeLibrariesForSelfExtract", settings.IncludeNativeLibraries, baseline.IncludeNativeLibraries);

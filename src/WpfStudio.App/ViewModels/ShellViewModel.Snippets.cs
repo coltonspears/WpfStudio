@@ -32,7 +32,10 @@ public sealed partial class ShellViewModel
 
     /// <summary>Nothing is read at start-up; the first open document starts the read, before anyone can type a shortcut.</summary>
     private void InitializeSnippets() =>
-        Documents.CollectionChanged += (_, _) => { if (Documents.Count > 0 && !Snippets.IsStarted) Snippets.EnsureStarted(); };
+        Documents.CollectionChanged += (_, _) =>
+        {
+            if (Documents.Count > 0 && !Snippets.IsStarted) Snippets.EnsureStarted();
+        };
 
     /// <summary>Reads your snippets again from the repository's <c>.wpfstudio/snippets</c> and your own snippets folder.</summary>
     [RelayCommand]
@@ -64,7 +67,10 @@ public sealed partial class ShellViewModel
     {
         _xamlSurround = null;
         if (ActiveDocument is not { IsReadOnly: false } editor || !(editor.IsCSharp || editor.IsXaml))
-        { Status = "Surround with works in C# and XAML editors"; return; }
+        {
+            Status = "Surround with works in C# and XAML editors";
+            return;
+        }
         Snippets.EnsureStarted();
         if (editor.IsXaml)
         {
@@ -109,7 +115,11 @@ public sealed partial class ShellViewModel
 
     private PaletteEntry SurroundEntry(EditorViewModel editor, CodeSnippet template) =>
         new("Surround with: " + template.Title, template.OriginLabel.Length > 0 ? SnippetDetail(template) : "Wraps the selected lines; Tab moves between the fields",
-            () => { Surround(editor, template); return Task.CompletedTask; }, "Snippets", Icon: "Braces");
+            () =>
+            {
+                Surround(editor, template);
+                return Task.CompletedTask;
+            }, "Snippets", Icon: "Braces");
 
     /// <summary>What the palette says under a snippet: its shortcut, whether it wraps the selection, and where a snippet of your own came from.</summary>
     private static string SnippetDetail(CodeSnippet snippet) => string.Join(" · ", new[]
@@ -131,7 +141,11 @@ public sealed partial class ShellViewModel
             int start = caret == 0 ? 0 : text.LastIndexOf('\n', caret - 1) + 1, end = text.IndexOf('\n', caret);
             if (end < 0) end = text.Length;
             if (end > start && text[end - 1] == '\r') end--;
-            if (string.IsNullOrWhiteSpace(text[start..end])) { Status = "Select the lines to surround"; return; }
+            if (string.IsNullOrWhiteSpace(text[start..end]))
+            {
+                Status = "Select the lines to surround";
+                return;
+            }
             editor.RestoreSelection(end, start, end - start);
         }
         editor.InsertSnippet(template);
@@ -142,11 +156,23 @@ public sealed partial class ShellViewModel
     {
         var editor = surround.Editor;
         const string stale = "The XAML changed. Choose Surround with again.";
-        if (!XamlRefactoringSourceCurrent(editor, surround.Request)) { Status = stale; return; }
+        if (!XamlRefactoringSourceCurrent(editor, surround.Request))
+        {
+            Status = stale;
+            return;
+        }
         var request = surround.Request with { Kind = XamlRefactoringKinds.Wrap, Choices = new XamlRefactoringChoices(Container: container) };
         var result = await _workspace.ApplyXamlRefactoringAsync(request, _lifetime.Token);
-        if (result.Error is { } error) { Status = error; return; }
-        if (!XamlRefactoringSourceCurrent(editor, surround.Request)) { Status = stale; return; }
+        if (result.Error is { } error)
+        {
+            Status = error;
+            return;
+        }
+        if (!XamlRefactoringSourceCurrent(editor, surround.Request))
+        {
+            Status = stale;
+            return;
+        }
         var title = "Wrap in " + container;
         if (result.Edit is not { Documents: [var only] } edit || !Path.GetFullPath(only.Path).Equals(editor.State.Path, StringComparison.OrdinalIgnoreCase)
             || editor.ApplyReplacements?.Invoke(only.Edits.Select(change => new TextReplacement(change.Start, change.Length, change.NewText)).ToArray()) != true)

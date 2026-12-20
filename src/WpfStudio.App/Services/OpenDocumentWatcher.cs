@@ -50,22 +50,36 @@ public sealed class OpenDocumentWatcher(Action changed) : IOpenDocumentWatcher
                         IncludeSubdirectories = false,
                         NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size
                     };
-                    watcher.Changed += OnChanged; watcher.Created += OnChanged; watcher.Deleted += OnChanged;
-                    watcher.Renamed += (_, args) => { if (IsOpen(args.FullPath) || IsOpen(args.OldFullPath)) Schedule(); };
+                    watcher.Changed += OnChanged;
+                    watcher.Created += OnChanged;
+                    watcher.Deleted += OnChanged;
+                    watcher.Renamed += (_, args) =>
+                    {
+                        if (IsOpen(args.FullPath) || IsOpen(args.OldFullPath)) Schedule();
+                    };
                     watcher.Error += (_, _) => Schedule();
                     watcher.EnableRaisingEvents = true;
                     _watchers[directory] = watcher;
                     watcher = null;
                 }
                 catch (Exception exception) when (exception is IOException or ArgumentException or UnauthorizedAccessException) { }
-                finally { watcher?.Dispose(); }
+                finally
+                {
+                    watcher?.Dispose();
+                }
             }
         }
     }
 
-    private void OnChanged(object sender, FileSystemEventArgs args) { if (IsOpen(args.FullPath)) Schedule(); }
+    private void OnChanged(object sender, FileSystemEventArgs args)
+    {
+        if (IsOpen(args.FullPath)) Schedule();
+    }
 
-    private bool IsOpen(string path) { lock (_gate) return _paths.Contains(path); }
+    private bool IsOpen(string path)
+    {
+        lock (_gate) return _paths.Contains(path);
+    }
 
     private void Schedule()
     {
@@ -75,7 +89,10 @@ public sealed class OpenDocumentWatcher(Action changed) : IOpenDocumentWatcher
             _timer ??= new Timer(_ =>
             {
                 if (Volatile.Read(ref _disposed)) return;
-                try { changed(); }
+                try
+                {
+                    changed();
+                }
                 catch (Exception exception) when (exception is not OutOfMemoryException) { }
             });
             _timer.Change(Quiet, Timeout.InfiniteTimeSpan);

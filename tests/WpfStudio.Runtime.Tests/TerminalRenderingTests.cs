@@ -19,13 +19,21 @@ public sealed class TerminalRenderingTests
     /// own data folder belongs to a running WpfStudio's browser, which refuses a test host: both tests failed while one had a terminal open.
     /// </summary>
     private static DirectoryInfo OwnDataFolder() => Directory.CreateTempSubdirectory("WpfStudio.Terminal.");
+
     /// <summary>The browser lets go of its profile a moment after its last view closes. A folder it still holds after ten seconds is left to the temporary folder's own clean-up.</summary>
     private static async Task RemoveAsync(DirectoryInfo data)
     {
         for (var attempt = 0; attempt < 40; attempt++)
         {
-            try { data.Delete(recursive: true); return; }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { await Task.Delay(250); }
+            try
+            {
+                data.Delete(recursive: true);
+                return;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                await Task.Delay(250);
+            }
         }
     }
 
@@ -48,7 +56,8 @@ public sealed class TerminalRenderingTests
                     long hostBefore = Process.GetCurrentProcess().WorkingSet64;
                     var startup = Stopwatch.StartNew();
                     session = new ConPtySession(Environment.GetEnvironmentVariable("COMSPEC")!, "/Q", Path.GetTempPath());
-                    var first = new TerminalSurface { Session = session }; window.Content = first;
+                    var first = new TerminalSurface { Session = session };
+                    window.Content = first;
                     // A guard against a hang, not a time budget: on a loaded CI runner the browser's cold start alone has taken 25 seconds.
                     using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(120));
                     WebView2? browser = null;
@@ -64,7 +73,11 @@ public sealed class TerminalRenderingTests
                     long browserWorkingSet = 0;
                     foreach (var information in processes)
                     {
-                        try { using var process = Process.GetProcessById(information.ProcessId); browserWorkingSet += process.WorkingSet64; }
+                        try
+                        {
+                            using var process = Process.GetProcessById(information.ProcessId);
+                            browserWorkingSet += process.WorkingSet64;
+                        }
                         catch (ArgumentException) { }
                     }
                     using var shellProcess = Process.GetProcessById(session.ProcessId);
@@ -91,17 +104,27 @@ public sealed class TerminalRenderingTests
                     await session.WriteAsync("echo RENDER_READY\r", timeout.Token);
                     const string transcript = "Array.from({length:terminal.buffer.active.length},(_,i)=>terminal.buffer.active.getLine(i).translateToString()).join('\\n')";
                     string rendered = "";
-                    while (!rendered.Contains("RENDER_READY")) { await Task.Delay(100, timeout.Token); rendered = await browser!.ExecuteScriptAsync(transcript); }
-                    var second = new TerminalSurface { Session = session }; window.Content = second;
+                    while (!rendered.Contains("RENDER_READY"))
+                    {
+                        await Task.Delay(100, timeout.Token);
+                        rendered = await browser!.ExecuteScriptAsync(transcript);
+                    }
+                    var second = new TerminalSurface { Session = session };
+                    window.Content = second;
                     await Task.Delay(150, timeout.Token);
                     Assert.Same(browser, second.Content);
                     Assert.Contains("RENDER_READY", await browser!.ExecuteScriptAsync(transcript));
                     var beforeColumns = int.Parse(await browser.ExecuteScriptAsync("terminal.cols"));
-                    window.Width = 1000; window.Height = 450;
+                    window.Width = 1000;
+                    window.Height = 450;
                     await Task.Delay(250, timeout.Token);
                     Assert.True(int.Parse(await browser.ExecuteScriptAsync("terminal.cols")) > beforeColumns);
                     await session.WriteAsync("for /L %i in (1,1,1000) do @echo FLOW_%i\r", timeout.Token);
-                    do { await Task.Delay(100, timeout.Token); rendered = await browser.ExecuteScriptAsync(transcript); } while (!rendered.Contains("FLOW_1000"));
+                    do
+                    {
+                        await Task.Delay(100, timeout.Token);
+                        rendered = await browser.ExecuteScriptAsync(transcript);
+                    } while (!rendered.Contains("FLOW_1000"));
                     Assert.Equal("true", await browser.ExecuteScriptAsync("search.findPrevious('RENDER_READY')"));
                     // Crash only this terminal's renderer, then verify controlled teardown rather than an ACK deadlock.
                     browser.CoreWebView2.CallDevToolsProtocolMethodAsync("Page.crash", "{}").Forget();
@@ -110,14 +133,30 @@ public sealed class TerminalRenderingTests
                     await shellProcess.WaitForExitAsync(timeout.Token);
                     completion.TrySetResult();
                 }
-                catch (Exception ex) { completion.TrySetException(ex); }
-                finally { if (session is not null) await session.DisposeAsync(); window.Close(); dispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
+                catch (Exception ex)
+                {
+                    completion.TrySetException(ex);
+                }
+                finally
+                {
+                    if (session is not null) await session.DisposeAsync();
+                    window.Close();
+                    dispatcher.BeginInvokeShutdown(DispatcherPriority.Background);
+                }
             };
-            window.Show(); Dispatcher.Run();
+            window.Show();
+            Dispatcher.Run();
         }) { IsBackground = true, Name = "Terminal renderer integration test" };
-        thread.SetApartmentState(ApartmentState.STA); thread.Start();
-        try { await completion.Task.WaitAsync(TimeSpan.FromSeconds(150)); }
-        finally { await RemoveAsync(data); }
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        try
+        {
+            await completion.Task.WaitAsync(TimeSpan.FromSeconds(150));
+        }
+        finally
+        {
+            await RemoveAsync(data);
+        }
     }
 
     [Fact]
@@ -141,13 +180,23 @@ public sealed class TerminalRenderingTests
                 Assert.Equal(Path.Combine(elsewhere, "WebView2"), surface.ProfileFolder);
                 completion.TrySetResult();
             }
-            catch (Exception ex) { completion.TrySetException(ex); }
+            catch (Exception ex)
+            {
+                completion.TrySetException(ex);
+            }
         }) { IsBackground = true, Name = "Terminal profile folder test" };
-        thread.SetApartmentState(ApartmentState.STA); thread.Start();
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
         // A guard against a hang, not a time budget: this thread sets up WPF from nothing while the run's other classes start
         // shells, browsers and builds, and on a loaded runner it was not done after 20 seconds. Should it hang, the failure names the step.
-        try { await completion.Task.WaitAsync(TimeSpan.FromSeconds(120)); }
-        catch (TimeoutException) { Assert.Fail($"The test's thread was still {Volatile.Read(ref step)} after two minutes."); }
+        try
+        {
+            await completion.Task.WaitAsync(TimeSpan.FromSeconds(120));
+        }
+        catch (TimeoutException)
+        {
+            Assert.Fail($"The test's thread was still {Volatile.Read(ref step)} after two minutes.");
+        }
     }
 
     // Shares this class with the other WebView2 test because the override is process-wide: xunit runs a class's tests one at a time.
@@ -172,7 +221,8 @@ public sealed class TerminalRenderingTests
                     session = new ConPtySession(Environment.GetEnvironmentVariable("COMSPEC")!, "/Q", Path.GetTempPath());
                     using var shell = Process.GetProcessById(session.ProcessId);
                     TerminalSurface.BrowserExecutableFolder = noBrowser.FullName;
-                    var surface = new TerminalSurface { Session = session }; window.Content = surface;
+                    var surface = new TerminalSurface { Session = session };
+                    window.Content = surface;
                     while (surface.Content is not StackPanel) await Task.Delay(50, timeout.Token);
                     var failure = (StackPanel)surface.Content;
                     Assert.Contains("still running", ((TextBlock)failure.Children[0]).Text);
@@ -188,22 +238,39 @@ public sealed class TerminalRenderingTests
                     }
                     const string transcript = "Array.from({length:terminal.buffer.active.length},(_,i)=>terminal.buffer.active.getLine(i).translateToString()).join('\\n')";
                     string rendered = "";
-                    while (!rendered.Contains("RETRY_READY")) { await Task.Delay(100, timeout.Token); rendered = await browser.ExecuteScriptAsync(transcript); }
+                    while (!rendered.Contains("RETRY_READY"))
+                    {
+                        await Task.Delay(100, timeout.Token);
+                        rendered = await browser.ExecuteScriptAsync(transcript);
+                    }
                     Assert.False(shell.HasExited);
                     completion.TrySetResult();
                 }
-                catch (Exception ex) { completion.TrySetException(ex); }
+                catch (Exception ex)
+                {
+                    completion.TrySetException(ex);
+                }
                 finally
                 {
                     TerminalSurface.BrowserExecutableFolder = null;
                     if (session is not null) await session.DisposeAsync();
-                    window.Close(); dispatcher.BeginInvokeShutdown(DispatcherPriority.Background);
+                    window.Close();
+                    dispatcher.BeginInvokeShutdown(DispatcherPriority.Background);
                 }
             };
-            window.Show(); Dispatcher.Run();
+            window.Show();
+            Dispatcher.Run();
         }) { IsBackground = true, Name = "Terminal renderer retry test" };
-        thread.SetApartmentState(ApartmentState.STA); thread.Start();
-        try { await completion.Task.WaitAsync(TimeSpan.FromSeconds(50)); }
-        finally { noBrowser.Delete(recursive: true); await RemoveAsync(data); }
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        try
+        {
+            await completion.Task.WaitAsync(TimeSpan.FromSeconds(50));
+        }
+        finally
+        {
+            noBrowser.Delete(recursive: true);
+            await RemoveAsync(data);
+        }
     }
 }

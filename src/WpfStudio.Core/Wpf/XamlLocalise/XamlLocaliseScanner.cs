@@ -59,8 +59,14 @@ public static class XamlLocaliseScanner
     public static XamlLocaliseFileScan Scan(string path, string text)
     {
         XamlPropertySourceDocument document;
-        try { document = XamlPropertySourceDocument.Parse(text); }
-        catch (XmlException exception) { return new(path, text, [], exception.Message); }
+        try
+        {
+            document = XamlPropertySourceDocument.Parse(text);
+        }
+        catch (XmlException exception)
+        {
+            return new(path, text, [], exception.Message);
+        }
         var scanner = new FileScanner(path, text);
         if (document.Elements.Count > 0) scanner.Visit(document.Elements[0]);
         // In reading order: an element's own text is visited before its children's.
@@ -109,7 +115,11 @@ public static class XamlLocaliseScanner
         bool space = false;
         foreach (var c in text)
         {
-            if (c is ' ' or '\t' or '\r' or '\n') { space = true; continue; }
+            if (c is ' ' or '\t' or '\r' or '\n')
+            {
+                space = true;
+                continue;
+            }
             if (space && builder.Length > 0) builder.Append(' ');
             space = false;
             builder.Append(c);
@@ -150,12 +160,14 @@ public static class XamlLocaliseScanner
                 if (setter)
                 {
                     if (xml.Name.LocalName != "Value" || SetterProperty(element) is not { } setterProperty) continue;
-                    property = setterProperty; shape = XamlLocaliseShape.SetterValue;
+                    property = setterProperty;
+                    shape = XamlLocaliseShape.SetterValue;
                 }
                 else
                 {
                     if (!IsTextProperty(xml.Name.LocalName, typeQualified: false)) continue;
-                    property = xml.Name.LocalName; shape = XamlLocaliseShape.Attribute;
+                    property = xml.Name.LocalName;
+                    shape = XamlLocaliseShape.Attribute;
                 }
                 var value = xml.Value;
                 if (value.StartsWith("{}", StringComparison.Ordinal)) value = value[2..];
@@ -202,7 +214,11 @@ public static class XamlLocaliseScanner
                 property = known;
                 if (element.Xml.Attribute(known) is not null) blocked = $"The element also sets {known}, which XAML does not allow.";
             }
-            if (blocked is not null) { Add(element, at, property, shown, XamlLocaliseShape.ElementText, null, blocked, default); return; }
+            if (blocked is not null)
+            {
+                Add(element, at, property, shown, XamlLocaliseShape.ElementText, null, blocked, default);
+                return;
+            }
             // <TextBlock Margin="2">Save</TextBlock> becomes <TextBlock Margin="2" Text="…" />: the attribute goes after the
             // others and everything from ">" to the end tag becomes "/>".
             var (insertAt, separator) = AttributeInsertion(element);
@@ -335,9 +351,16 @@ public static class XamlLocaliseScanner
                 char c = text[i];
                 if (c == '&' && text.IndexOf(';', i, Math.Min(end - i, 12)) is var semi && semi > i && ResxFile.ResolveEntity(text.AsSpan(i + 1, semi - i - 1)) is { } resolved)
                 {
-                    builder.Append(resolved); i = semi; continue;
+                    builder.Append(resolved);
+                    i = semi;
+                    continue;
                 }
-                if (c == '\r') { if (i + 1 < end && text[i + 1] == '\n') i++; builder.Append('\n'); continue; }
+                if (c == '\r')
+                {
+                    if (i + 1 < end && text[i + 1] == '\n') i++;
+                    builder.Append('\n');
+                    continue;
+                }
                 builder.Append(c);
             }
             return builder.ToString();
@@ -355,7 +378,11 @@ public static class XamlLocaliseScanner
             var starts = new List<int> { 0 };
             for (int i = 0; i < text.Length; i++)
             {
-                if (text[i] == '\r') { if (i + 1 < text.Length && text[i + 1] == '\n') i++; starts.Add(i + 1); }
+                if (text[i] == '\r')
+                {
+                    if (i + 1 < text.Length && text[i + 1] == '\n') i++;
+                    starts.Add(i + 1);
+                }
                 else if (text[i] == '\n') starts.Add(i + 1);
             }
             return starts;

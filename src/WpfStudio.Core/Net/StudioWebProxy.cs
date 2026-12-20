@@ -14,6 +14,7 @@ public sealed class StudioWebProxy : IWebProxy
     private volatile State _state;
 
     public StudioWebProxy() : this(ProxyConfiguration.SystemDefault) { }
+
     public StudioWebProxy(ProxyConfiguration configuration)
     {
         _state = State.For(configuration);
@@ -57,6 +58,7 @@ public sealed class StudioWebProxy : IWebProxy
     private sealed class LiveCredentials(StudioWebProxy owner) : ICredentials, ICredentialsByHost
     {
         public NetworkCredential? GetCredential(Uri uri, string authType) => owner._state.Proxy.Credentials?.GetCredential(uri, authType);
+
         public NetworkCredential? GetCredential(string host, int port, string authenticationType) =>
             owner._state.Proxy.Credentials switch
             {

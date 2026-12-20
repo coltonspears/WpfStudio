@@ -48,10 +48,13 @@ public sealed partial class QuickLookViewModel(IQuickLookHost host) : Observable
 
     [ObservableProperty]
     public partial bool IsOpen { get; set; }
+
     partial void OnIsOpenChanged(bool value) => host.QuickLookOpenChanged();
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(FileName), nameof(Folder), nameof(CanOpenInDefaultApp))]
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FileName), nameof(Folder), nameof(CanOpenInDefaultApp))]
     public partial string Path { get; set; } = "";
+
     public string FileName => System.IO.Path.GetFileName(Path);
     public string Folder => System.IO.Path.GetDirectoryName(Path) ?? "";
 
@@ -59,15 +62,18 @@ public sealed partial class QuickLookViewModel(IQuickLookHost host) : Observable
     public partial bool IsLoading { get; set; }
 
     /// <summary>True while a picture is shown; false for the hex view.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanOpenInDefaultApp))]
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanOpenInDefaultApp))]
     public partial bool IsPicture { get; set; }
 
     [ObservableProperty]
     public partial bool IsHex { get; set; }
 
     /// <summary>Why the picture is not shown: a decoding error, or a file too large to decode. Empty otherwise.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasMessage))]
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasMessage))]
     public partial string Message { get; set; } = "";
+
     public bool HasMessage => Message.Length > 0;
 
     /// <summary>"PNG image · 1.2 KB", then the picture's facts when it is decoded.</summary>
@@ -79,21 +85,34 @@ public sealed partial class QuickLookViewModel(IQuickLookHost host) : Observable
     public partial string PositionText { get; set; } = "";
 
     public ObservableCollection<QuickLookFrame> Frames { get; } = [];
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasFrames))]
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasFrames))]
     public partial int FrameCount { get; set; }
+
     /// <summary>The frame list shows only when there is more than one frame to choose.</summary>
     public bool HasFrames => FrameCount > 1;
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Image), nameof(DisplayWidth), nameof(DisplayHeight))]
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Image), nameof(DisplayWidth), nameof(DisplayHeight))]
     public partial QuickLookFrame? SelectedFrame { get; set; }
-    partial void OnSelectedFrameChanged(QuickLookFrame? value) { UpdateInfo(); if (IsFit) Refit(); }
+
+    partial void OnSelectedFrameChanged(QuickLookFrame? value)
+    {
+        UpdateInfo();
+        if (IsFit) Refit();
+    }
+
     public BitmapSource? Image => SelectedFrame?.Image;
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(DisplayWidth), nameof(DisplayHeight), nameof(ZoomText), nameof(IsMagnified))]
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DisplayWidth), nameof(DisplayHeight), nameof(ZoomText), nameof(IsMagnified))]
     public partial double Zoom { get; set; } = 1;
+
     /// <summary>The picture follows the window's size until the user zooms.</summary>
     [ObservableProperty]
     public partial bool IsFit { get; set; } = true;
+
     public string ZoomText => QuickLookZoom.Percent(Zoom);
     /// <summary>Above 100% pixels are shown as squares, not blurred, so a 16 × 16 icon can be inspected.</summary>
     public bool IsMagnified => Zoom > 1.0001;
@@ -101,30 +120,62 @@ public sealed partial class QuickLookViewModel(IQuickLookHost host) : Observable
     public double DisplayWidth => (SelectedFrame?.PixelWidth ?? 0) * Zoom;
     public double DisplayHeight => (SelectedFrame?.PixelHeight ?? 0) * Zoom;
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsCheckerboard), nameof(IsDark), nameof(IsLight))]
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsCheckerboard), nameof(IsDark), nameof(IsLight))]
     public partial QuickLookBackdrop Backdrop { get; set; }
-    public bool IsCheckerboard { get => Backdrop == QuickLookBackdrop.Checkerboard; set { if (value) Backdrop = QuickLookBackdrop.Checkerboard; } }
-    public bool IsDark { get => Backdrop == QuickLookBackdrop.Dark; set { if (value) Backdrop = QuickLookBackdrop.Dark; } }
-    public bool IsLight { get => Backdrop == QuickLookBackdrop.Light; set { if (value) Backdrop = QuickLookBackdrop.Light; } }
+
+    public bool IsCheckerboard
+    {
+        get => Backdrop == QuickLookBackdrop.Checkerboard;
+        set
+        {
+            if (value) Backdrop = QuickLookBackdrop.Checkerboard;
+        }
+    }
+
+    public bool IsDark
+    {
+        get => Backdrop == QuickLookBackdrop.Dark;
+        set
+        {
+            if (value) Backdrop = QuickLookBackdrop.Dark;
+        }
+    }
+
+    public bool IsLight
+    {
+        get => Backdrop == QuickLookBackdrop.Light;
+        set
+        {
+            if (value) Backdrop = QuickLookBackdrop.Light;
+        }
+    }
 
     /// <summary>"x 12, y 4" under the pointer, empty when the pointer is off the picture.</summary>
     [ObservableProperty]
     public partial string PointerText { get; set; } = "";
+
     /// <summary>The colour under the pointer as XAML writes it; a click copies it.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasPointerColor))]
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPointerColor))]
     public partial string PointerColor { get; set; } = "";
+
     [ObservableProperty]
     public partial Brush? PointerBrush { get; set; }
+
     public bool HasPointerColor => PointerColor.Length > 0;
 
     [ObservableProperty]
     public partial IReadOnlyList<QuickLookHexRow> HexRows { get; set; } = [];
+
     /// <summary>"Showing the first 64 KB of 3.4 MB", or empty when the whole file is shown.</summary>
     [ObservableProperty]
     public partial string HexNote { get; set; } = "";
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanOpenAsText))]
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanOpenAsText))]
     public partial bool IsSmallEnoughForText { get; set; }
+
     /// <summary>A binary file up to the editor's size limit can still be opened as text.</summary>
     public bool CanOpenAsText => IsHex && IsSmallEnoughForText;
     partial void OnIsHexChanged(bool value) => OnPropertyChanged(nameof(CanOpenAsText));
@@ -149,7 +200,10 @@ public sealed partial class QuickLookViewModel(IQuickLookHost host) : Observable
             Apply(content);
         }
         catch (OperationCanceledException) when (loading.IsCancellationRequested) { }
-        finally { if (ReferenceEquals(loading, _loading)) IsLoading = false; }
+        finally
+        {
+            if (ReferenceEquals(loading, _loading)) IsLoading = false;
+        }
     }
 
     private sealed record Content(long Length, QuickLookFileType Type, bool IsPicture, IReadOnlyList<QuickLookFrame> Frames, string Message,
@@ -162,7 +216,10 @@ public sealed partial class QuickLookViewModel(IQuickLookHost host) : Observable
         if (!file.Exists) return new(0, QuickLookFileType.Unknown, false, [], "The file no longer exists.", [], null, []);
         var picture = QuickLookFileTypes.IsImage(path);
         IReadOnlyList<string> siblings = [];
-        try { if (picture && file.DirectoryName is { } folder) siblings = QuickLookSiblings.Images(Directory.EnumerateFiles(folder)); }
+        try
+        {
+            if (picture && file.DirectoryName is { } folder) siblings = QuickLookSiblings.Images(Directory.EnumerateFiles(folder));
+        }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
         try
         {
@@ -250,11 +307,23 @@ public sealed partial class QuickLookViewModel(IQuickLookHost host) : Observable
 
     private void Clear()
     {
-        Frames.Clear(); FrameCount = 0; SelectedFrame = null;
-        HexRows = []; HexNote = ""; Message = ""; Info = ""; PositionText = "";
-        IsPicture = false; IsHex = false; IsSmallEnoughForText = false;
-        PointerText = ""; PointerColor = ""; PointerBrush = null;
-        _typeDescription = ""; _length = 0; _fileFrameCount = 0;
+        Frames.Clear();
+        FrameCount = 0;
+        SelectedFrame = null;
+        HexRows = [];
+        HexNote = "";
+        Message = "";
+        Info = "";
+        PositionText = "";
+        IsPicture = false;
+        IsHex = false;
+        IsSmallEnoughForText = false;
+        PointerText = "";
+        PointerColor = "";
+        PointerBrush = null;
+        _typeDescription = "";
+        _length = 0;
+        _fileFrameCount = 0;
     }
 
     // ------------------------------------------------------------------ Zoom and pointer (called by the view)
@@ -262,7 +331,8 @@ public sealed partial class QuickLookViewModel(IQuickLookHost host) : Observable
     /// <summary>The view's visible area changed; a fitted picture follows it.</summary>
     public void SetViewport(double width, double height)
     {
-        _viewportWidth = width; _viewportHeight = height;
+        _viewportWidth = width;
+        _viewportHeight = height;
         if (IsFit) Refit();
     }
 
@@ -271,10 +341,33 @@ public sealed partial class QuickLookViewModel(IQuickLookHost host) : Observable
         if (SelectedFrame is { } frame) Zoom = QuickLookZoom.Fit(frame.PixelWidth, frame.PixelHeight, _viewportWidth, _viewportHeight);
     }
 
-    [RelayCommand] private void ZoomIn() { IsFit = false; Zoom = QuickLookZoom.In(Zoom); }
-    [RelayCommand] private void ZoomOut() { IsFit = false; Zoom = QuickLookZoom.Out(Zoom); }
-    [RelayCommand] private void Fit() { IsFit = true; Refit(); }
-    [RelayCommand] private void ActualSize() { IsFit = false; Zoom = 1; }
+    [RelayCommand]
+    private void ZoomIn()
+    {
+        IsFit = false;
+        Zoom = QuickLookZoom.In(Zoom);
+    }
+
+    [RelayCommand]
+    private void ZoomOut()
+    {
+        IsFit = false;
+        Zoom = QuickLookZoom.Out(Zoom);
+    }
+
+    [RelayCommand]
+    private void Fit()
+    {
+        IsFit = true;
+        Refit();
+    }
+
+    [RelayCommand]
+    private void ActualSize()
+    {
+        IsFit = false;
+        Zoom = 1;
+    }
 
     /// <summary>The pointer is over pixel (<paramref name="x"/>, <paramref name="y"/>) of the file's picture, whose colour is <paramref name="color"/>.</summary>
     public void PointAt(int x, int y, Color? color)
@@ -287,10 +380,19 @@ public sealed partial class QuickLookViewModel(IQuickLookHost host) : Observable
             brush.Freeze();
             PointerBrush = brush;
         }
-        else { PointerColor = ""; PointerBrush = null; }
+        else
+        {
+            PointerColor = "";
+            PointerBrush = null;
+        }
     }
 
-    public void ClearPointer() { PointerText = ""; PointerColor = ""; PointerBrush = null; }
+    public void ClearPointer()
+    {
+        PointerText = "";
+        PointerColor = "";
+        PointerBrush = null;
+    }
 
     // ------------------------------------------------------------------ Commands
 
@@ -304,8 +406,11 @@ public sealed partial class QuickLookViewModel(IQuickLookHost host) : Observable
         _siblings = [];
     }
 
-    [RelayCommand] private Task NextAsync() => MoveAsync(1);
-    [RelayCommand] private Task PreviousAsync() => MoveAsync(-1);
+    [RelayCommand]
+    private Task NextAsync() => MoveAsync(1);
+
+    [RelayCommand]
+    private Task PreviousAsync() => MoveAsync(-1);
 
     private async Task MoveAsync(int step)
     {
@@ -321,14 +426,22 @@ public sealed partial class QuickLookViewModel(IQuickLookHost host) : Observable
     [RelayCommand]
     private void CopyPackUri()
     {
-        if (host.PackUri(Path, out var problem) is not { } uri) { host.ReportStatus(problem); return; }
+        if (host.PackUri(Path, out var problem) is not { } uri)
+        {
+            host.ReportStatus(problem);
+            return;
+        }
         Copy(uri, "Copied " + uri);
     }
 
     [RelayCommand]
     private void CopyXaml()
     {
-        if (host.PackUri(Path, out var problem) is not { } uri) { host.ReportStatus(problem); return; }
+        if (host.PackUri(Path, out var problem) is not { } uri)
+        {
+            host.ReportStatus(problem);
+            return;
+        }
         var xaml = $"<Image Source=\"{uri}\" />";
         Copy(xaml, "Copied " + xaml);
     }
@@ -336,7 +449,11 @@ public sealed partial class QuickLookViewModel(IQuickLookHost host) : Observable
     [RelayCommand]
     private void CopyImage()
     {
-        if (Image is not { } image) { host.ReportStatus("There is no picture to copy"); return; }
+        if (Image is not { } image)
+        {
+            host.ReportStatus("There is no picture to copy");
+            return;
+        }
         host.ReportStatus(Windows.TrySetImage(image) ? "Copied the picture" : "The clipboard is in use by another application. Try again.");
     }
 
@@ -356,10 +473,19 @@ public sealed partial class QuickLookViewModel(IQuickLookHost host) : Observable
     [RelayCommand]
     private void OpenInDefaultApp()
     {
-        if (!CanOpenInDefaultApp) { host.ReportStatus("Only pictures, PDF documents and fonts are opened in their own app from here"); return; }
-        try { Windows.OpenWithDefaultApp(Path); }
+        if (!CanOpenInDefaultApp)
+        {
+            host.ReportStatus("Only pictures, PDF documents and fonts are opened in their own app from here");
+            return;
+        }
+        try
+        {
+            Windows.OpenWithDefaultApp(Path);
+        }
         catch (Exception exception) when (exception is Win32Exception or InvalidOperationException or FileNotFoundException)
-        { host.ReportStatus("Windows could not open " + FileName + ": " + exception.Message); }
+        {
+            host.ReportStatus("Windows could not open " + FileName + ": " + exception.Message);
+        }
     }
 
     [RelayCommand]

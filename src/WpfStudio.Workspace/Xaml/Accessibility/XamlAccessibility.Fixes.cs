@@ -13,6 +13,7 @@ internal static partial class XamlAccessibility
     // Where an element sits in its panel, and whether it shows and can be used: the Button that wraps it takes these over.
     private static readonly string[] Layout = ["Grid.Row", "Grid.Column", "Grid.RowSpan", "Grid.ColumnSpan", "DockPanel.Dock", "Canvas.Left", "Canvas.Top", "Canvas.Right",
         "Canvas.Bottom", "Panel.ZIndex", "HorizontalAlignment", "VerticalAlignment", "Margin", "Visibility", "IsEnabled"];
+
     private static readonly string[] TypeWords = ["button", "btn", "box", "textbox", "image", "img", "icon", "label", "lbl", "txt", "tb", "cb", "cmb", "combo", "chk",
         "check", "checkbox", "rb", "radio", "toggle", "link", "hyperlink", "menu", "item", "tab", "progress", "bar", "slider", "picker", "list", "part"];
 
@@ -23,8 +24,14 @@ internal static partial class XamlAccessibility
     public static IReadOnlyList<XamlCodeAction> GetCodeActions(IReadOnlyList<Element> elements, string path, string text, int position, long version,
         XamlAccessibilityContext context, CancellationToken token)
     {
-        try { return [.. Actions(elements, path, text, position, version, context, token)]; }
-        finally { Forget(); }
+        try
+        {
+            return [.. Actions(elements, path, text, position, version, context, token)];
+        }
+        finally
+        {
+            Forget();
+        }
     }
 
     private static IEnumerable<XamlCodeAction> Actions(IReadOnlyList<Element> elements, string path, string text, int position, long version,
@@ -145,7 +152,11 @@ internal static partial class XamlAccessibility
         for (int i = 0; i < identifier.Length; i++)
         {
             var c = identifier[i];
-            if (!char.IsLetterOrDigit(c)) { Flush(); continue; }
+            if (!char.IsLetterOrDigit(c))
+            {
+                Flush();
+                continue;
+            }
             if (current.Length > 0 && char.IsUpper(c) && (char.IsLower(identifier[i - 1]) || i + 1 < identifier.Length && char.IsLower(identifier[i + 1]) && char.IsUpper(identifier[i - 1]))) Flush();
             current.Append(c);
         }
@@ -163,7 +174,14 @@ internal static partial class XamlAccessibility
         }
         return words;
 
-        void Flush() { if (current.Length > 0) { words.Add(current.ToString()); current.Clear(); } }
+        void Flush()
+        {
+            if (current.Length > 0)
+            {
+                words.Add(current.ToString());
+                current.Clear();
+            }
+        }
     }
 
     private static string Sentence(List<string> words) => words.Count == 0 ? ""
@@ -409,7 +427,10 @@ internal static partial class XamlAccessibility
                 Collect(ReadDictionaries.GetValue(text, value => Read(value, CancellationToken.None)), document);
         foreach (var key in candidates.Distinct(StringComparer.Ordinal))
         {
-            if (document.Context.Graph is { } graph) { if (graph.Lookup(element, key).Value is not null) return key; }
+            if (document.Context.Graph is { } graph)
+            {
+                if (graph.Lookup(element, key).Value is not null) return key;
+            }
             else if (document.Elements.Any(style => style.Attribute(Language, "Key")?.Value.Text == key && style.Parent is { } holder
                 && holder.LocalName.EndsWith(".Resources", StringComparison.Ordinal) && IsAncestor(holder.Parent, element))) return key;
         }

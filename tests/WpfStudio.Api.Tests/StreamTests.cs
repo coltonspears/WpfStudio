@@ -142,7 +142,10 @@ public sealed class StreamTests
         using var sender = new ApiSender(() => ProxyConfiguration.Direct);
         var messages = new List<WebSocketMessage>();
         var gate = new Lock();
-        void Report(WebSocketMessage message) { lock (gate) messages.Add(message); }
+        void Report(WebSocketMessage message)
+        {
+            lock (gate) messages.Add(message);
+        }
         var request = new ApiRequest
         {
             Url = "ws://127.0.0.1:" + server.Port + "/echo",
@@ -213,7 +216,10 @@ public sealed class StreamTests
     {
         var inbox = new StreamInbox<int>();
         var generation = inbox.Begin();
-        var posting = Task.Run(() => { for (var i = 0; i < 20_000; i++) inbox.Post(generation, i); });
+        var posting = Task.Run(() =>
+        {
+            for (var i = 0; i < 20_000; i++) inbox.Post(generation, i);
+        });
         var taken = new List<int>();
         while (!posting.IsCompleted) taken.AddRange(inbox.Take());
         await posting;
@@ -262,7 +268,11 @@ public sealed class StreamTests
                 var result = await socket.ReceiveAsync(buffer, CancellationToken.None);
                 if (result.MessageType == WebSocketMessageType.Close) break;
                 var text = Encoding.UTF8.GetString(buffer, 0, result.Count);
-                if (text == "bye") { await socket.CloseAsync(WebSocketCloseStatus.NormalClosure, "done", CancellationToken.None); break; }
+                if (text == "bye")
+                {
+                    await socket.CloseAsync(WebSocketCloseStatus.NormalClosure, "done", CancellationToken.None);
+                    break;
+                }
                 await socket.SendAsync(Encoding.UTF8.GetBytes("echo: " + text), WebSocketMessageType.Text, true, CancellationToken.None);
             }
         }
@@ -270,7 +280,10 @@ public sealed class StreamTests
         public async ValueTask DisposeAsync()
         {
             _listener.Stop();
-            try { await _serving.WaitAsync(TimeSpan.FromSeconds(10)); }
+            try
+            {
+                await _serving.WaitAsync(TimeSpan.FromSeconds(10));
+            }
             catch (Exception exception) when (exception is SocketException or ObjectDisposedException or WebSocketException or TimeoutException or IOException) { }
         }
     }

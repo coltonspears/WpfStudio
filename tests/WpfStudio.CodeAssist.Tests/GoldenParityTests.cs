@@ -86,7 +86,11 @@ public sealed class GoldenParityTests
         {
             var actual = generator.Generate(expected.GetProperty("code").GetString()!, CodeAssistEngine.MaxLineTokens);
             string wanted = expected.GetProperty("text").GetString()!;
-            if (string.IsNullOrWhiteSpace(wanted)) { Assert.True(string.IsNullOrWhiteSpace(actual.Text), actual.Text); continue; }
+            if (string.IsNullOrWhiteSpace(wanted))
+            {
+                Assert.True(string.IsNullOrWhiteSpace(actual.Text), actual.Text);
+                continue;
+            }
             Assert.Equal(wanted, actual.Text);
             Assert.Equal(expected.GetProperty("finished").GetBoolean(), actual.Finished);
         }

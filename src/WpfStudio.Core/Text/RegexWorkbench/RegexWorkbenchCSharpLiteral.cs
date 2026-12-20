@@ -27,13 +27,39 @@ public static partial class RegexWorkbenchCSharpLiteral
         for (var i = 0; i < text.Length && i <= offset;)
         {
             var c = text[i];
-            if (c == '\n') { lineStart = true; i++; continue; }
-            if (char.IsWhiteSpace(c)) { i++; continue; }
-            if (lineStart && c == '#') { i = LineEnd(text, i); continue; }
+            if (c == '\n')
+            {
+                lineStart = true;
+                i++;
+                continue;
+            }
+            if (char.IsWhiteSpace(c))
+            {
+                i++;
+                continue;
+            }
+            if (lineStart && c == '#')
+            {
+                i = LineEnd(text, i);
+                continue;
+            }
             lineStart = false;
-            if (c == '/' && Next(text, i) == '/') { i = LineEnd(text, i); continue; }
-            if (c == '/' && Next(text, i) == '*') { var close = text.IndexOf("*/", i + 2, StringComparison.Ordinal); i = close < 0 ? text.Length : close + 2; continue; }
-            if (c == '\'') { i = SkipCharacter(text, i); continue; }
+            if (c == '/' && Next(text, i) == '/')
+            {
+                i = LineEnd(text, i);
+                continue;
+            }
+            if (c == '/' && Next(text, i) == '*')
+            {
+                var close = text.IndexOf("*/", i + 2, StringComparison.Ordinal);
+                i = close < 0 ? text.Length : close + 2;
+                continue;
+            }
+            if (c == '\'')
+            {
+                i = SkipCharacter(text, i);
+                continue;
+            }
             if (StringAt(text, i) is { } kind)
             {
                 var end = ScanString(text, i, kind, out var closed);
@@ -50,13 +76,21 @@ public static partial class RegexWorkbenchCSharpLiteral
                         return null;
                     }
                     var value = Value(text, i, end, kind);
-                    if (value is null) { problem = "The string literal at the caret could not be read; check its escapes."; return null; }
+                    if (value is null)
+                    {
+                        problem = "The string literal at the caret could not be read; check its escapes.";
+                        return null;
+                    }
                     return new(value, OptionsAfter(text, end), i, end - i);
                 }
                 i = Math.Max(end, i + 1);
                 continue;
             }
-            if (char.IsLetterOrDigit(c) || c == '_') { while (i < text.Length && (char.IsLetterOrDigit(text[i]) || text[i] == '_')) i++; continue; }
+            if (char.IsLetterOrDigit(c) || c == '_')
+            {
+                while (i < text.Length && (char.IsLetterOrDigit(text[i]) || text[i] == '_')) i++;
+                continue;
+            }
             i++;
         }
         problem = "The caret is not in a string literal. Put it inside the pattern's quotes and try again.";
@@ -72,13 +106,22 @@ public static partial class RegexWorkbenchCSharpLiteral
     }
 
     private static char Next(string text, int i) => i + 1 < text.Length ? text[i + 1] : '\0';
-    private static int LineEnd(string text, int i) { var end = text.IndexOf('\n', i); return end < 0 ? text.Length : end; }
+
+    private static int LineEnd(string text, int i)
+    {
+        var end = text.IndexOf('\n', i);
+        return end < 0 ? text.Length : end;
+    }
 
     private static int SkipCharacter(string text, int i)
     {
         for (var j = i + 1; j < text.Length; j++)
         {
-            if (text[j] == '\\') { j++; continue; }
+            if (text[j] == '\\')
+            {
+                j++;
+                continue;
+            }
             if (text[j] == '\'' || text[j] == '\n') return j + 1;
         }
         return text.Length;
@@ -122,7 +165,11 @@ public static partial class RegexWorkbenchCSharpLiteral
         {
             var closing = new string('"', kind.Quotes);
             var at = text.IndexOf(closing, j, StringComparison.Ordinal);
-            if (at < 0) { closed = false; return text.Length; }
+            if (at < 0)
+            {
+                closed = false;
+                return text.Length;
+            }
             return Suffix(text, at + kind.Quotes);
         }
         while (j < text.Length)
@@ -130,19 +177,39 @@ public static partial class RegexWorkbenchCSharpLiteral
             var c = text[j];
             if (kind.Interpolated && c == '{')
             {
-                if (Next(text, j) == '{') { j += 2; continue; }
+                if (Next(text, j) == '{')
+                {
+                    j += 2;
+                    continue;
+                }
                 j = SkipHole(text, j + 1);
                 continue;
             }
             if (kind.Verbatim)
             {
-                if (c == '"') { if (Next(text, j) == '"') { j += 2; continue; } return Suffix(text, j + 1); }
+                if (c == '"')
+                {
+                    if (Next(text, j) == '"')
+                    {
+                        j += 2;
+                        continue;
+                    }
+                    return Suffix(text, j + 1);
+                }
                 j++;
                 continue;
             }
-            if (c == '\\') { j += 2; continue; }
+            if (c == '\\')
+            {
+                j += 2;
+                continue;
+            }
             if (c == '"') return Suffix(text, j + 1);
-            if (c == '\n') { closed = false; return j; } // unterminated: stops at the line's end
+            if (c == '\n')
+            {
+                closed = false;
+                return j;
+            } // unterminated: stops at the line's end
             j++;
         }
         closed = false;
@@ -159,11 +226,23 @@ public static partial class RegexWorkbenchCSharpLiteral
         while (j < text.Length)
         {
             var c = text[j];
-            if (StringAt(text, j) is { } inner) { j = Math.Max(ScanString(text, j, inner, out _), j + 1); continue; }
-            if (c == '\'') { j = SkipCharacter(text, j); continue; }
+            if (StringAt(text, j) is { } inner)
+            {
+                j = Math.Max(ScanString(text, j, inner, out _), j + 1);
+                continue;
+            }
+            if (c == '\'')
+            {
+                j = SkipCharacter(text, j);
+                continue;
+            }
             if (c is '{' or '(' or '[') depth++;
             else if (c is ')' or ']') depth--;
-            else if (c == '}') { if (depth == 0) return j + 1; depth--; }
+            else if (c == '}')
+            {
+                if (depth == 0) return j + 1;
+                depth--;
+            }
             j++;
         }
         return text.Length;
@@ -213,22 +292,50 @@ public static partial class RegexWorkbenchCSharpLiteral
         for (var i = 0; i < content.Length; i++)
         {
             var c = content[i];
-            if (c != '\\') { result.Append(c); continue; }
+            if (c != '\\')
+            {
+                result.Append(c);
+                continue;
+            }
             if (++i >= content.Length) return null;
             switch (content[i])
             {
-                case '\'': result.Append('\''); break;
-                case '"': result.Append('"'); break;
-                case '\\': result.Append('\\'); break;
-                case '0': result.Append('\0'); break;
-                case 'a': result.Append('\a'); break;
-                case 'b': result.Append('\b'); break;
-                case 'e': result.Append('\u001B'); break;
-                case 'f': result.Append('\f'); break;
-                case 'n': result.Append('\n'); break;
-                case 'r': result.Append('\r'); break;
-                case 't': result.Append('\t'); break;
-                case 'v': result.Append('\v'); break;
+                case '\'':
+                    result.Append('\'');
+                    break;
+                case '"':
+                    result.Append('"');
+                    break;
+                case '\\':
+                    result.Append('\\');
+                    break;
+                case '0':
+                    result.Append('\0');
+                    break;
+                case 'a':
+                    result.Append('\a');
+                    break;
+                case 'b':
+                    result.Append('\b');
+                    break;
+                case 'e':
+                    result.Append('\u001B');
+                    break;
+                case 'f':
+                    result.Append('\f');
+                    break;
+                case 'n':
+                    result.Append('\n');
+                    break;
+                case 'r':
+                    result.Append('\r');
+                    break;
+                case 't':
+                    result.Append('\t');
+                    break;
+                case 'v':
+                    result.Append('\v');
+                    break;
                 case 'x':
                     {
                         var digits = 0;
@@ -248,7 +355,8 @@ public static partial class RegexWorkbenchCSharpLiteral
                         i += digits;
                         break;
                     }
-                default: return null;
+                default:
+                    return null;
             }
         }
         return result.ToString();
@@ -267,12 +375,35 @@ public static partial class RegexWorkbenchCSharpLiteral
         for (var i = end; i < limit;)
         {
             var c = text[i];
-            if (c == '/' && Next(text, i) == '/') { i = LineEnd(text, i); continue; }
-            if (c == '/' && Next(text, i) == '*') { var close = text.IndexOf("*/", i + 2, StringComparison.Ordinal); i = close < 0 ? text.Length : close + 2; continue; }
-            if (c == '\'') { i = SkipCharacter(text, i); code.Append(' '); continue; }
-            if (StringAt(text, i) is { } kind) { i = Math.Max(ScanString(text, i, kind, out _), i + 1); code.Append(' '); continue; }
+            if (c == '/' && Next(text, i) == '/')
+            {
+                i = LineEnd(text, i);
+                continue;
+            }
+            if (c == '/' && Next(text, i) == '*')
+            {
+                var close = text.IndexOf("*/", i + 2, StringComparison.Ordinal);
+                i = close < 0 ? text.Length : close + 2;
+                continue;
+            }
+            if (c == '\'')
+            {
+                i = SkipCharacter(text, i);
+                code.Append(' ');
+                continue;
+            }
+            if (StringAt(text, i) is { } kind)
+            {
+                i = Math.Max(ScanString(text, i, kind, out _), i + 1);
+                code.Append(' ');
+                continue;
+            }
             if (c is '(' or '[' or '{') depth++;
-            else if (c is ')' or ']' or '}') { if (depth == 0) break; depth--; }
+            else if (c is ')' or ']' or '}')
+            {
+                if (depth == 0) break;
+                depth--;
+            }
             else if (c == ';' && depth == 0) break;
             code.Append(c);
             i++;

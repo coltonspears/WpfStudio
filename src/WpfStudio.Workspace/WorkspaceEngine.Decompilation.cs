@@ -144,7 +144,11 @@ public sealed partial class WorkspaceEngine
         var builder = new System.Text.StringBuilder(typeName.Length);
         for (int i = 0; i < typeName.Length; i++)
         {
-            if (typeName[i] == '`') { while (i + 1 < typeName.Length && char.IsDigit(typeName[i + 1])) i++; continue; }
+            if (typeName[i] == '`')
+            {
+                while (i + 1 < typeName.Length && char.IsDigit(typeName[i + 1])) i++;
+                continue;
+            }
             builder.Append(typeName[i] == '+' ? '.' : typeName[i]);
         }
         return builder.ToString();

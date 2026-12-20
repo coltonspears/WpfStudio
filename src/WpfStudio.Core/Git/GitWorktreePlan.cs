@@ -11,12 +11,14 @@ public sealed record GitWorktreeBranchChoice(GitWorktreeBranchKind Kind, string 
     public static GitWorktreeBranchChoice NewBranch { get; } = new(GitWorktreeBranchKind.New, "");
     /// <summary>The local branch the worktree ends up on: a remote branch's name on its remote (<c>feature/x</c> of <c>origin/feature/x</c>).</summary>
     public string LocalName => Kind == GitWorktreeBranchKind.Remote && Name.IndexOf('/', StringComparison.Ordinal) is var slash and > 0 ? Name[(slash + 1)..] : Name;
+
     public string Display => Kind switch
     {
         GitWorktreeBranchKind.Remote => $"{Name}  (creates {LocalName})",
         GitWorktreeBranchKind.New => "New branch…",
         _ => Name
     };
+
     public override string ToString() => Display;
 }
 
@@ -28,6 +30,7 @@ public static class GitWorktreePlan
 {
     /// <summary>What Windows does not allow in a file or folder name, refused on every system so a worktree made here can be used there.</summary>
     private const string WindowsInvalid = "<>:\"/\\|?*";
+
     private static readonly string[] ReservedNames = ["CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
         "COM\u00B9", "COM\u00B2", "COM\u00B3", "LPT\u00B9", "LPT\u00B2", "LPT\u00B3"];
 
@@ -76,8 +79,14 @@ public static class GitWorktreePlan
         folder = folder.Trim();
         if (!Path.IsPathFullyQualified(folder)) return "Enter a full path, such as the suggested one.";
         string full;
-        try { full = GitWorktreePaths.Normalize(folder); }
-        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException) { return "This is not a valid folder path."; }
+        try
+        {
+            full = GitWorktreePaths.Normalize(folder);
+        }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return "This is not a valid folder path.";
+        }
         // Checked as typed: Windows would quietly drop a trailing dot from the full path.
         var rootLength = (Path.GetPathRoot(folder) ?? "").Length;
         foreach (var part in folder[rootLength..].Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries))
@@ -97,7 +106,10 @@ public static class GitWorktreePlan
         {
             if (Directory.Exists(full) && Directory.EnumerateFileSystemEntries(full).Any()) return "This folder exists and is not empty. Choose a new or empty folder.";
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return "This folder cannot be read: " + exception.Message; }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return "This folder cannot be read: " + exception.Message;
+        }
         return null;
     }
 
@@ -195,8 +207,10 @@ public static class GitWorktreeArguments
     public static IReadOnlyList<string> AddNew(string folder, string name, string startPoint) => ["worktree", "add", "-b", name, "--", folder, startPoint];
     /// <summary>Without <paramref name="force"/> Git refuses a worktree with changes or untracked files.</summary>
     public static IReadOnlyList<string> Remove(string path, bool force) => force ? ["worktree", "remove", "--force", "--", path] : ["worktree", "remove", "--", path];
+
     public static IReadOnlyList<string> Lock(string path, string? reason) =>
         string.IsNullOrWhiteSpace(reason) ? ["worktree", "lock", "--", path] : ["worktree", "lock", "--reason", reason.Trim(), "--", path];
+
     public static IReadOnlyList<string> Unlock(string path) => ["worktree", "unlock", "--", path];
     /// <summary>With <paramref name="dryRun"/>, only says which missing worktrees would be forgotten.</summary>
     public static IReadOnlyList<string> Prune(bool dryRun) => dryRun ? ["worktree", "prune", "--dry-run", "--verbose"] : ["worktree", "prune", "--verbose"];

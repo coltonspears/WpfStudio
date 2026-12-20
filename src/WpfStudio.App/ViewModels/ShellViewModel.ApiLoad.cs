@@ -11,5 +11,6 @@ public sealed partial class ShellViewModel
 {
     public ApiLoadViewModel ApiLoad => field ??= new(Features.ApiClient, _clipboard, _files, System.IO.Path.Combine(_paths.DataDirectory, "api-load"), () => Workspace?.Path);
 
-    [RelayCommand] private Task OpenApiLoadRunAsync() => GuardAsync(ApiLoad.OpenAsync);
+    [RelayCommand]
+    private Task OpenApiLoadRunAsync() => GuardAsync(ApiLoad.OpenAsync);
 }

@@ -280,9 +280,16 @@ internal sealed class StubHost : IStudioHost
     public List<string> Calls { get; } = [];
     public StudioWorkspace Workspace { get; set; } = new("1.2.3", null, [], "traces", "Nothing is open.");
     public Task<StudioWorkspace> GetWorkspaceAsync(CancellationToken cancellationToken) => Task.FromResult(Workspace);
+
     public Task<IReadOnlyList<StudioSymbol>> FindSymbolsAsync(string query, int limit, CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<StudioSymbol>>(query == "Checkout" ? [new("Checkout", "Method", "Shop.Orders", "/src/Orders.cs", 42)] : []);
-    public Task OpenFileAsync(string path, int? line, CancellationToken cancellationToken) { Calls.Add($"open {Path.GetFileName(path)}:{line}"); return Task.CompletedTask; }
+
+    public Task OpenFileAsync(string path, int? line, CancellationToken cancellationToken)
+    {
+        Calls.Add($"open {Path.GetFileName(path)}:{line}");
+        return Task.CompletedTask;
+    }
+
     public Task ShowTraceAsync(StudioTraceFocus focus, CancellationToken cancellationToken)
     {
         if (focus.SessionId == "closed") throw new InvalidOperationException("That trace is not open in the profiler.");

@@ -40,15 +40,22 @@ public sealed partial class ShellViewModel
         OnPropertyChanged(nameof(HasCallChain));
     }
 
-    [RelayCommand] private Task FindCallersAsync() => CallsAtCaretAsync(outgoing: false);
-    [RelayCommand] private Task FindCallsFromHereAsync() => CallsAtCaretAsync(outgoing: true);
+    [RelayCommand]
+    private Task FindCallersAsync() => CallsAtCaretAsync(outgoing: false);
+
+    [RelayCommand]
+    private Task FindCallsFromHereAsync() => CallsAtCaretAsync(outgoing: true);
 
     /// <summary>Find callers of the member a row of the call list stands for: one level further up.</summary>
-    [RelayCommand] private Task FindCallersOfRowAsync(NavigationResult? row) => CallsOfRowAsync(row ?? SelectedSearchResult, outgoing: false);
-    [RelayCommand] private Task FindCallsFromRowAsync(NavigationResult? row) => CallsOfRowAsync(row ?? SelectedSearchResult, outgoing: true);
+    [RelayCommand]
+    private Task FindCallersOfRowAsync(NavigationResult? row) => CallsOfRowAsync(row ?? SelectedSearchResult, outgoing: false);
+
+    [RelayCommand]
+    private Task FindCallsFromRowAsync(NavigationResult? row) => CallsOfRowAsync(row ?? SelectedSearchResult, outgoing: true);
 
     /// <summary>Shows an earlier list of the walk again, and forgets the steps after it.</summary>
-    [RelayCommand] private void BackToCallStep(CallChainStep? step)
+    [RelayCommand]
+    private void BackToCallStep(CallChainStep? step)
     {
         var index = step is null ? -1 : CallChain.IndexOf(step);
         if (index < 0 || step!.IsCurrent) return;
@@ -59,9 +66,18 @@ public sealed partial class ShellViewModel
 
     private Task CallsAtCaretAsync(bool outgoing) => GuardAsync(async () =>
     {
-        if (ActiveDocument is not { IsCSharp: true } document) { Status = "Place the caret on a C# method, property, constructor or event to find its calls"; return; }
-        if (!_workspace.IsConnected) { Status = "Calls are unavailable while the language worker is disconnected."; return; }
-        await document.SyncAsync(_lifetime.Token); var state = document.State;
+        if (ActiveDocument is not { IsCSharp: true } document)
+        {
+            Status = "Place the caret on a C# method, property, constructor or event to find its calls";
+            return;
+        }
+        if (!_workspace.IsConnected)
+        {
+            Status = "Calls are unavailable while the language worker is disconnected.";
+            return;
+        }
+        await document.SyncAsync(_lifetime.Token);
+        var state = document.State;
         var request = new CallHierarchyRequest(state.Path, state.CaretOffset, state.Version);
         var result = outgoing ? await _workspace.FindCallsFromAsync(request, _lifetime.Token) : await _workspace.FindCallersAsync(request, _lifetime.Token);
         ShowCalls(result, outgoing, []);
@@ -70,8 +86,15 @@ public sealed partial class ShellViewModel
     private Task CallsOfRowAsync(NavigationResult? row, bool outgoing) => GuardAsync(async () =>
     {
         if (row is null || !_callIds.TryGetValue(CallKey(row), out var id))
-        { Status = "Pick a row of a callers list to follow it; for other rows, open the line and use Find callers there (Ctrl+Alt+H)"; return; }
-        if (!_workspace.IsConnected) { Status = "Calls are unavailable while the language worker is disconnected."; return; }
+        {
+            Status = "Pick a row of a callers list to follow it; for other rows, open the line and use Find callers there (Ctrl+Alt+H)";
+            return;
+        }
+        if (!_workspace.IsConnected)
+        {
+            Status = "Calls are unavailable while the language worker is disconnected.";
+            return;
+        }
         var request = new CallHierarchyRequest(row.Path, 0, 0, id);
         var result = outgoing ? await _workspace.FindCallsFromAsync(request, _lifetime.Token) : await _workspace.FindCallersAsync(request, _lifetime.Token);
         ShowCalls(result, outgoing, CallChain.Select(step => step with { IsCurrent = false }).ToArray());
@@ -79,7 +102,11 @@ public sealed partial class ShellViewModel
 
     private void ShowCalls(CallHierarchyResult result, bool outgoing, IReadOnlyList<CallChainStep> before)
     {
-        if (result.Member.Length == 0) { Status = result.Status ?? "There is no method, property, constructor or event here."; return; }
+        if (result.Member.Length == 0)
+        {
+            Status = result.Status ?? "There is no method, property, constructor or event here.";
+            return;
+        }
         var rows = new List<NavigationResult>(result.Calls.Count);
         var ids = new Dictionary<(string, int, int), string>();
         foreach (var call in result.Calls)
@@ -103,8 +130,14 @@ public sealed partial class ShellViewModel
     private void Show(CallChainStep step, IReadOnlyList<CallChainStep> before)
     {
         _showingCalls = true;
-        try { ShowResults(step.Title, step.Rows); }
-        finally { _showingCalls = false; }
+        try
+        {
+            ShowResults(step.Title, step.Rows);
+        }
+        finally
+        {
+            _showingCalls = false;
+        }
         _callIds = step.Ids;
         CallChain.Clear();
         foreach (var earlier in before) CallChain.Add(earlier with { IsCurrent = false });

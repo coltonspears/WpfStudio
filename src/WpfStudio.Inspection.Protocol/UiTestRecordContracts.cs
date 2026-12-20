@@ -28,11 +28,13 @@ public static class UiTestRecordProtocol
         UiTestRecordKinds.Click, UiTestRecordKinds.Type, UiTestRecordKinds.Secret, UiTestRecordKinds.Select, UiTestRecordKinds.Toggle,
         UiTestRecordKinds.Key, UiTestRecordKinds.WindowOpened, UiTestRecordKinds.WindowClosed, UiTestRecordKinds.Check,
     };
+
     private static readonly HashSet<string> LocatorKinds = new(StringComparer.Ordinal)
     {
         UiTestRecordLocatorKinds.AutomationId, UiTestRecordLocatorKinds.Name, UiTestRecordLocatorKinds.AutomationName,
         UiTestRecordLocatorKinds.Text, UiTestRecordLocatorKinds.Path, UiTestRecordLocatorKinds.None,
     };
+
     private static readonly HashSet<string> Checks = new(StringComparer.Ordinal)
     {
         UiTestRecordChecks.TextEquals, UiTestRecordChecks.IsEnabled, UiTestRecordChecks.IsVisible, UiTestRecordChecks.IsChecked, UiTestRecordChecks.ItemCount,

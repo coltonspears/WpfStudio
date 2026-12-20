@@ -25,7 +25,8 @@ public sealed partial class ShellViewModel : IClipboardHistoryHost
     internal IReadOnlyList<ClipboardHistoryEntry> ClipboardHistoryEntries => _clipboardHistory.Entries;
 
     /// <summary>Edit › Paste from history…: the picker over the active editor, or a word in the status bar when none can take a paste.</summary>
-    [RelayCommand] private void PasteFromHistory() => ClipboardHistory.Open();
+    [RelayCommand]
+    private void PasteFromHistory() => ClipboardHistory.Open();
 
     /// <summary>
     /// Edit › Paste as: the clipboard's text converted as <paramref name="kind"/> names (a <see cref="PasteAsKind"/>),
@@ -106,6 +107,7 @@ public sealed partial class ShellViewModel : IClipboardHistoryHost
 
     EditorViewModel? IClipboardHistoryHost.PasteTarget => ActiveDocument is { IsReadOnly: false } document ? document : null;
     void IClipboardHistoryHost.ReportStatus(string status) => Status = status;
+
     void IClipboardHistoryHost.ClipboardHistoryOpenChanged()
     {
         // The designer's native preview draws above WPF content, so it hides while the picker is open.

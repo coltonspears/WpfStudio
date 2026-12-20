@@ -32,7 +32,9 @@ public sealed class CodingAgentsViewModelTests
     private static async Task<AgentItemViewModel> AddFakeAgentAsync(ShellTestContext context, CodingAgentsViewModel agents, string name = "Fake agent")
     {
         var program = await context.CreateFileAsync(Path.Combine("bin", name.Replace(' ', '-') + ".exe"), "");
-        agents.NewAgentName = name; agents.NewAgentCommand = program; agents.NewAgentArguments = "--fast";
+        agents.NewAgentName = name;
+        agents.NewAgentCommand = program;
+        agents.NewAgentArguments = "--fast";
         agents.AddAgentCommand.Execute(null);
         var item = agents.Agents.Last();
         await WaitAsync(() => item.IsDetected);
@@ -121,11 +123,13 @@ public sealed class CodingAgentsViewModelTests
     {
         public Queue<string> Programs { get; } = new();
         public List<string?> Starts { get; } = [];
+
         public Task<string?> OpenFileAsync(string title, string filter, string? initialDirectory = null)
         {
             Starts.Add(initialDirectory);
             return Task.FromResult(Programs.TryDequeue(out var path) ? path : null);
         }
+
         public Task<string?> SaveFileAsync(string title, string filter, string? suggestedFileName = null) => Task.FromResult<string?>(null);
         public Task<string?> OpenFolderAsync(string title, string? initialDirectory = null) => Task.FromResult<string?>(null);
     }
@@ -237,7 +241,10 @@ public sealed class CodingAgentsViewModelTests
             await agents.HandOverAsync(_ => "Again").WaitAsync(TimeSpan.FromSeconds(30));
             Assert.Equal("Again", Assert.Single(starter.Started).Process.Typed[1]);
         }
-        finally { CodingAgentsViewModel.ReadyTimeout = previous; }
+        finally
+        {
+            CodingAgentsViewModel.ReadyTimeout = previous;
+        }
     }
 
     [Fact]
@@ -533,9 +540,26 @@ public sealed class CodingAgentsViewModelTests
         public bool Disposed { get; private set; }
         public ConPtySession? Terminal => null;
         public Task<int> Exited => _exited.Task;
-        public ValueTask WriteAsync(string text, CancellationToken cancellationToken = default) { Typed.Add(text); return ValueTask.CompletedTask; }
-        public void Terminate() { Terminated = true; _exited.TrySetResult(1); }
+
+        public ValueTask WriteAsync(string text, CancellationToken cancellationToken = default)
+        {
+            Typed.Add(text);
+            return ValueTask.CompletedTask;
+        }
+
+        public void Terminate()
+        {
+            Terminated = true;
+            _exited.TrySetResult(1);
+        }
+
         public void Exit(int code) => _exited.TrySetResult(code);
-        public ValueTask DisposeAsync() { Disposed = true; _exited.TrySetResult(-1); return ValueTask.CompletedTask; }
+
+        public ValueTask DisposeAsync()
+        {
+            Disposed = true;
+            _exited.TrySetResult(-1);
+            return ValueTask.CompletedTask;
+        }
     }
 }

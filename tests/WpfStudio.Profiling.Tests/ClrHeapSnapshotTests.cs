@@ -53,7 +53,8 @@ public sealed class ClrHeapSnapshotTests
         Assert.Equal(2, Assert.Single(grown.GetInstanceGroups(new(pageType.Key)).Groups).Count);
         var bytesKey = grown.Summary.Types.Single(t => t.Name == "System.Byte[]").Key;
         var payloads = Assert.Single(grown.GetInstanceGroups(new(bytesKey, "Value")).Groups, g => g.Kind == "Value" && g.Samples.All(s => s.ShallowBytes >= 65_536));
-        Assert.Equal(2, payloads.Count); Assert.True(payloads.WastedBytes >= 65_536);
+        Assert.Equal(2, payloads.Count);
+        Assert.True(payloads.WastedBytes >= 65_536);
         Assert.Equal("Unique", Assert.Single(grown.GetInstanceGroups(new(pageType.Key, "Value")).Groups).Kind);
         await Command(fixture, "clear");
         using var cleared = ClrHeapSnapshot.Open(request);
@@ -103,7 +104,10 @@ public sealed class ClrHeapSnapshotTests
                     $"A cut at {share:P0} held {partial.Summary.ObjectCount:N0} objects and {partial.ReferencesRead:N0} references, over {limited.MemoryBytes:N0} bytes.");
             }
         }
-        finally { if (!fixture.HasExited) fixture.Kill(); }
+        finally
+        {
+            if (!fixture.HasExited) fixture.Kill();
+        }
     }
 
     [Fact]
@@ -111,8 +115,14 @@ public sealed class ClrHeapSnapshotTests
     {
         using var lease = await StartFixture("net10.0");
         var fixture = lease.Process;
-        try { Assert.Throws<InvalidOperationException>(() => ClrHeapSnapshot.Open(new(ProcessId: fixture.Id, ProcessStartTimeUtcTicks: 1))); }
-        finally { if (!fixture.HasExited) fixture.Kill(); }
+        try
+        {
+            Assert.Throws<InvalidOperationException>(() => ClrHeapSnapshot.Open(new(ProcessId: fixture.Id, ProcessStartTimeUtcTicks: 1)));
+        }
+        finally
+        {
+            if (!fixture.HasExited) fixture.Kill();
+        }
     }
 
     private static async Task<FixtureLease> StartFixture(string framework)
@@ -127,24 +137,46 @@ public sealed class ClrHeapSnapshotTests
             { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true };
         if (framework != "net48") start.ArgumentList.Add(file);
         var process = Process.Start(start)!;
-        try { Assert.Equal("READY", await process.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(20))); return new(process); }
-        catch { if (!process.HasExited) process.Kill(); process.Dispose(); throw; }
+        try
+        {
+            Assert.Equal("READY", await process.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(20)));
+            return new(process);
+        }
+        catch
+        {
+            if (!process.HasExited) process.Kill();
+            process.Dispose();
+            throw;
+        }
     }
+
     private static async Task Command(Process process, string command)
-    { await process.StandardInput.WriteLineAsync(command); await process.StandardInput.FlushAsync(); Assert.Equal("DONE", await process.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(20))); }
+    {
+        await process.StandardInput.WriteLineAsync(command);
+        await process.StandardInput.FlushAsync();
+        Assert.Equal("DONE", await process.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(20)));
+    }
+
     private static void WriteDump(Process process, string path)
     {
         using var file = File.Create(path);
         if (!MiniDumpWriteDump(process.Handle, process.Id, file.SafeFileHandle, 0x2 | 0x4 | 0x800 | 0x1000, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero))
             throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
     }
+
     [DllImport("Dbghelp.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool MiniDumpWriteDump(IntPtr process, int processId, SafeFileHandle file, int type,
         IntPtr exception, IntPtr userStream, IntPtr callback);
+
     private sealed class FixtureLease(Process process) : IDisposable
     {
         public Process Process => process;
-        public void Dispose() { if (!process.HasExited) process.Kill(); process.Dispose(); }
+
+        public void Dispose()
+        {
+            if (!process.HasExited) process.Kill();
+            process.Dispose();
+        }
     }
 }

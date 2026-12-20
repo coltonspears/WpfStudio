@@ -38,7 +38,11 @@ public static class ResponseHistory
         else
         {
             var text = redact(response.Text);
-            if (text.Length > MaxBodyCharacters) { text = text[..MaxBodyCharacters]; record.BodyNote = $"Only the first {MaxBodyCharacters / 1024} KB of the body were kept."; }
+            if (text.Length > MaxBodyCharacters)
+            {
+                text = text[..MaxBodyCharacters];
+                record.BodyNote = $"Only the first {MaxBodyCharacters / 1024} KB of the body were kept.";
+            }
             else if (response.Truncated) record.BodyNote = "The body was longer than the client reads; only its start was received.";
             record.Body = text;
         }
@@ -60,7 +64,10 @@ public static class ResponseHistory
                 Body = text.Length > MaxBodyCharacters ? text[..MaxBodyCharacters] : text,
             };
         }
-        catch (ApiRequestException) { return new ResolvedRequest { Method = request.Method, Url = request.Url }; }
+        catch (ApiRequestException)
+        {
+            return new ResolvedRequest { Method = request.Method, Url = request.Url };
+        }
     }
 
     /// <summary>

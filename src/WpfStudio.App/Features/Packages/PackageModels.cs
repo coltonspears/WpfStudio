@@ -43,6 +43,7 @@ public interface INuGetPackageService
     Task<PackageInventory> ReadProjectAsync(string projectPath, CancellationToken cancellationToken);
     Task<IReadOnlyList<PackageSearchItem>> SearchAsync(PackageSource source, string query, bool prerelease, CancellationToken cancellationToken);
     Task<IReadOnlyList<string>> GetVersionsAsync(PackageSource source, string packageId, bool prerelease, CancellationToken cancellationToken);
+
     Task<PackageProcessResult> ChangeAsync(string projectPath, string packageId, string? version, bool remove,
         IProgress<string>? output, CancellationToken cancellationToken);
 
@@ -65,13 +66,16 @@ public interface INuGetPackageService
     /// </summary>
     async Task<PackageFeedAnswer> SearchFeedAsync(PackageSource source, string directory, string query, bool prerelease, CancellationToken cancellationToken) =>
         new(await SearchAsync(source, query, prerelease, cancellationToken).ConfigureAwait(false), null);
+
     /// <summary>Every version of a package on one source, the way <see cref="SearchFeedAsync"/> reaches it.</summary>
     Task<IReadOnlyList<string>> GetFeedVersionsAsync(PackageSource source, string directory, string packageId, bool prerelease, CancellationToken cancellationToken) =>
         GetVersionsAsync(source, packageId, prerelease, cancellationToken);
+
     /// <summary>Every configured source, enabled or not, with the file it comes from, the source mapping and the files a new source can be saved to.</summary>
     Task<PackageFeedSourceList> ListFeedSourcesAsync(string directory, string? solutionDirectory, CancellationToken cancellationToken) => Task.FromResult(PackageFeedSourceList.Empty);
     /// <summary>The nuget.config chain of a folder (source mapping included), read without running anything.</summary>
     Task<PackageFeedConfigChain> ReadFeedConfigAsync(string directory, CancellationToken cancellationToken) => Task.FromResult(PackageFeedConfigChain.Empty);
+
     /// <summary>
     /// Adds, enables, disables or removes a source with <c>dotnet nuget … source</c>. <paramref name="password"/> goes to that command and
     /// nowhere else: the command line reported to <paramref name="output"/> shows ***, and output that repeats it is scrubbed.
@@ -136,14 +140,21 @@ public sealed class PackageProcessRunner : IPackageProcessRunner
         {
             Kill(process);
             await process.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false);
-            try { await readers.ConfigureAwait(false); } catch (OperationCanceledException) { }
+            try
+            {
+                await readers.ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) { }
             throw;
         }
     }
 
     private static void Kill(Process process)
     {
-        try { if (!process.HasExited) process.Kill(true); }
+        try
+        {
+            if (!process.HasExited) process.Kill(true);
+        }
         catch (InvalidOperationException) { }
         catch (System.ComponentModel.Win32Exception) { }
     }

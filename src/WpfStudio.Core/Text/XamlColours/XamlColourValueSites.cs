@@ -13,6 +13,7 @@ public readonly record struct XamlValueSite(XamlValueSiteKind Kind, string Eleme
     /// <summary>The name after any prefix and owner type: <c>TextElement.Foreground</c> and <c>d:Background</c> read as Foreground and Background.</summary>
     public string LocalProperty => Local(Property);
     public string LocalElement => Local(Element);
+
     internal static string Local(string name)
     {
         int cut = Math.Max(name.LastIndexOf(':'), name.LastIndexOf('.'));
@@ -38,7 +39,11 @@ public static class XamlColourValueSites
             if ((++steps & 0x3FF) == 0) token.ThrowIfCancellationRequested();
             int open = text.IndexOf('<', position);
             if (open < 0 || open >= to) break;
-            if (Skip(text, open) is { } after) { position = after; continue; }
+            if (Skip(text, open) is { } after)
+            {
+                position = after;
+                continue;
+            }
             var tag = ReadTag(text, open);
             if (tag.End > from) AddTagSites(text, tag, sites, from, to);
             position = tag.End;
@@ -71,7 +76,14 @@ public static class XamlColourValueSites
         var result = new List<(string Name, int Start)[]>(offsets.Count);
         var stack = new List<(string Name, int Start)>();
         int position = 0, next = 0, steps = 0;
-        void Answer(int below) { while (next < offsets.Count && offsets[next] < below) { result.Add([.. stack]); next++; } }
+        void Answer(int below)
+        {
+            while (next < offsets.Count && offsets[next] < below)
+            {
+                result.Add([.. stack]);
+                next++;
+            }
+        }
         while (next < offsets.Count && position < text.Length)
         {
             if ((++steps & 0x3FF) == 0) token.ThrowIfCancellationRequested();
@@ -122,7 +134,11 @@ public static class XamlColourValueSites
             if (c == '<') return new(name, attributes, index, true); // An unfinished tag: the next one starts here.
             int attributeStart = index;
             while (index < n && !char.IsWhiteSpace(text[index]) && text[index] is not ('=' or '>' or '<' or '/')) index++;
-            if (index == attributeStart) { index++; continue; }
+            if (index == attributeStart)
+            {
+                index++;
+                continue;
+            }
             string attribute = text[attributeStart..index];
             while (index < n && char.IsWhiteSpace(text[index])) index++;
             if (index >= n || text[index] != '=') continue;
@@ -131,7 +147,11 @@ public static class XamlColourValueSites
             if (index >= n || text[index] is not ('"' or '\'')) continue;
             char quote = text[index];
             int valueStart = index + 1, close = text.IndexOf(quote, valueStart);
-            if (close < 0) { attributes.Add((attribute, valueStart, n - valueStart)); return new(name, attributes, n, true); }
+            if (close < 0)
+            {
+                attributes.Add((attribute, valueStart, n - valueStart));
+                return new(name, attributes, n, true);
+            }
             attributes.Add((attribute, valueStart, close - valueStart));
             index = close + 1;
         }
@@ -144,7 +164,11 @@ public static class XamlColourValueSites
         string? setterProperty = null;
         if (XamlValueSite.Local(tag.Name) == "Setter")
             foreach (var (name, start, length) in tag.Attributes)
-                if (name == "Property") { var (at, count) = Trimmed(text, start, start + length); setterProperty = text.Substring(at, count); }
+                if (name == "Property")
+                {
+                    var (at, count) = Trimmed(text, start, start + length);
+                    setterProperty = text.Substring(at, count);
+                }
         foreach (var (name, start, length) in tag.Attributes)
         {
             var (at, count) = Trimmed(text, start, start + length);
@@ -156,7 +180,11 @@ public static class XamlColourValueSites
 
     private static int? Skip(string text, int open)
     {
-        static int After(string text, int from, string end) { int at = text.IndexOf(end, from, StringComparison.Ordinal); return at < 0 ? text.Length : at + end.Length; }
+        static int After(string text, int from, string end)
+        {
+            int at = text.IndexOf(end, from, StringComparison.Ordinal);
+            return at < 0 ? text.Length : at + end.Length;
+        }
         if (string.CompareOrdinal(text, open, "<!--", 0, 4) == 0) return After(text, open + 4, "-->");
         if (string.CompareOrdinal(text, open, "<![CDATA[", 0, 9) == 0) return After(text, open + 9, "]]>");
         if (string.CompareOrdinal(text, open, "<?", 0, 2) == 0) return After(text, open + 2, "?>");

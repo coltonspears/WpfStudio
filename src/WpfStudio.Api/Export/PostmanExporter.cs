@@ -129,11 +129,16 @@ public static class PostmanExporter
         JsonObject Raw(string language) => new() { ["mode"] = "raw", ["raw"] = request.Body, ["options"] = new JsonObject { ["raw"] = new JsonObject { ["language"] = language } } };
         switch (request.BodyMode)
         {
-            case BodyMode.Json: return Raw("json");
-            case BodyMode.Xml: return Raw("xml");
-            case BodyMode.Text: return Raw("text");
-            case BodyMode.GraphQL: return new JsonObject { ["mode"] = "graphql", ["graphql"] = new JsonObject { ["query"] = request.Body, ["variables"] = request.GraphQLVariables } };
-            case BodyMode.FormUrlEncoded: return new JsonObject { ["mode"] = "urlencoded", ["urlencoded"] = Rows(request.Form) };
+            case BodyMode.Json:
+                return Raw("json");
+            case BodyMode.Xml:
+                return Raw("xml");
+            case BodyMode.Text:
+                return Raw("text");
+            case BodyMode.GraphQL:
+                return new JsonObject { ["mode"] = "graphql", ["graphql"] = new JsonObject { ["query"] = request.Body, ["variables"] = request.GraphQLVariables } };
+            case BodyMode.FormUrlEncoded:
+                return new JsonObject { ["mode"] = "urlencoded", ["urlencoded"] = Rows(request.Form) };
             case BodyMode.Multipart:
                 var rows = new JsonArray();
                 foreach (var row in request.Form.Where(row => row.Key.Length > 0))
@@ -144,8 +149,10 @@ public static class PostmanExporter
                     rows.Add(entry);
                 }
                 return new JsonObject { ["mode"] = "formdata", ["formdata"] = rows };
-            case BodyMode.File: return new JsonObject { ["mode"] = "file", ["file"] = new JsonObject { ["src"] = request.BodyFilePath } };
-            default: return null;
+            case BodyMode.File:
+                return new JsonObject { ["mode"] = "file", ["file"] = new JsonObject { ["src"] = request.BodyFilePath } };
+            default:
+                return null;
         }
     }
 

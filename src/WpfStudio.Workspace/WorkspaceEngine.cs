@@ -69,7 +69,11 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
             foreach (var project in solution.Projects)
                 await project.GetSourceGeneratedDocumentsAsync(cancellationToken).ConfigureAwait(false);
         }
-        catch { acquired.Workspace?.Dispose(); throw; }
+        catch
+        {
+            acquired.Workspace?.Dispose();
+            throw;
+        }
         _lifetime.ExchangePrepared(acquired)?.Workspace?.Dispose();
         return true;
     }
@@ -87,7 +91,12 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
         }
         finally
         {
-            lock (_gate) { _lifetime.EndLoad(); SemanticRevision++; CheckDueProjects(); }
+            lock (_gate)
+            {
+                _lifetime.EndLoad();
+                SemanticRevision++;
+                CheckDueProjects();
+            }
             SemanticStateChanged?.Invoke(this, EventArgs.Empty);
         }
     }
@@ -117,9 +126,19 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
         Task<ProjectDiscovery.EvaluatedProject?> Evaluate(string projectPath) => evaluations.GetOrAdd(projectPath, key => Task.Run<ProjectDiscovery.EvaluatedProject?>(async () =>
         {
             await evaluationSlots.WaitAsync(cancellationToken).ConfigureAwait(false);
-            try { return await ProjectDiscovery.EvaluateAsync(key, request.Configuration, request.TargetFramework, cancellationToken).ConfigureAwait(false); }
-            catch (Exception ex) when (ex is not OperationCanceledException) { issues.Enqueue(new WorkspaceIssue(ex.Message)); return null; }
-            finally { evaluationSlots.Release(); }
+            try
+            {
+                return await ProjectDiscovery.EvaluateAsync(key, request.Configuration, request.TargetFramework, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                issues.Enqueue(new WorkspaceIssue(ex.Message));
+                return null;
+            }
+            finally
+            {
+                evaluationSlots.Release();
+            }
         }, cancellationToken));
         foreach (var projectPath in paths) _ = Evaluate(projectPath);
         // In a whole solution the referenced projects are listed anyway. In part of one, reading the project files finds most of
@@ -154,13 +173,22 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
             }
             timings.Mark("projects");
         }
-        catch (OperationCanceledException) { workspace?.Dispose(); throw; }
+        catch (OperationCanceledException)
+        {
+            workspace?.Dispose();
+            throw;
+        }
         catch (Exception ex)
         {
             issues.Enqueue(new WorkspaceIssue($"Language workspace could not load: {ex.Message}. File navigation remains available.", "Error"));
-            workspace?.Dispose(); workspace = null; loaded = null;
+            workspace?.Dispose();
+            workspace = null;
+            loaded = null;
         }
-        finally { if (filter is not null) ProjectDiscovery.DeleteTemporary(filter); }
+        finally
+        {
+            if (filter is not null) ProjectDiscovery.DeleteTemporary(filter);
+        }
         return new(workspace, loaded, sdk, false, paths, issues, Evaluate, timings, new Dictionary<string, WorkspaceProject>(), layout);
     }
 
@@ -215,9 +243,19 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
         lock (_gate)
         {
             _lifetime.IsModelOutOfDate = acquired.OutOfDate;
-            if (acquired.Solution is { } loaded) { SetAuthoredSolution(loaded); _projectDiagnostics.Restore(loaded, checkedProjects); SemanticRevision++; }
+            if (acquired.Solution is { } loaded)
+            {
+                SetAuthoredSolution(loaded);
+                _projectDiagnostics.Restore(loaded, checkedProjects);
+                SemanticRevision++;
+            }
             else CurrentSolution = null;
-            _documents.Clear(); _completions.Clear(); OpenCompletions = null; _codeLensCounts.Clear(); _codeActions.Clear(); _ownership.Owners.Clear();
+            _documents.Clear();
+            _completions.Clear();
+            OpenCompletions = null;
+            _codeLensCounts.Clear();
+            _codeActions.Clear();
+            _ownership.Owners.Clear();
         }
         var configurations = new HashSet<string>(ProjectDiscovery.GetDeclaredConfigurations(path), StringComparer.OrdinalIgnoreCase);
         var loadedProjects = acquired.Solution?.Projects.ToArray() ?? [];
@@ -298,7 +336,11 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
             : acquired.Cached
                 ? $"Language services started from the saved project model in {timings}; MSBuild is refreshing it in the background."
                 : $"Language services loaded in {timings}.", "Info"));
-        if (configurations.Count == 0) { configurations.Add("Debug"); configurations.Add("Release"); }
+        if (configurations.Count == 0)
+        {
+            configurations.Add("Debug");
+            configurations.Add("Release");
+        }
         if (!acquired.Cached && acquired.Solution is { } fresh)
         {
             // Saved off the request path; a failure only means the next start loads from MSBuild again.
@@ -318,8 +360,14 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
 
     private async Task WarmPageProjectionAsync()
     {
-        try { await EnsurePageProjectionAsync(CancellationToken.None).ConfigureAwait(false); }
-        catch (Exception exception) { Console.Error.WriteLine("XAML page projection: " + exception.Message); }
+        try
+        {
+            await EnsurePageProjectionAsync(CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception exception)
+        {
+            Console.Error.WriteLine("XAML page projection: " + exception.Message);
+        }
     }
 
     public async Task<DocumentUpdateResult> UpdateDocumentAsync(UpdateDocumentRequest request, CancellationToken cancellationToken)
@@ -479,7 +527,11 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
             var newParts = newNode.ChildNodesAndTokens();
             int start = 0, oldEnd = oldParts.Count, newEnd = newParts.Count;
             while (start < oldEnd && start < newEnd && oldParts[start].IsIncrementallyIdenticalTo(newParts[start])) start++;
-            while (oldEnd > start && newEnd > start && oldParts[oldEnd - 1].IsIncrementallyIdenticalTo(newParts[newEnd - 1])) { oldEnd--; newEnd--; }
+            while (oldEnd > start && newEnd > start && oldParts[oldEnd - 1].IsIncrementallyIdenticalTo(newParts[newEnd - 1]))
+            {
+                oldEnd--;
+                newEnd--;
+            }
             if (oldEnd - start == newEnd - start)
                 for (int i = start; i < oldEnd; i++) Compare(oldParts[i], newParts[i]);
             else
@@ -496,7 +548,10 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
     {
         path = Path.GetFullPath(path);
         if (path.EndsWith(".xaml", StringComparison.OrdinalIgnoreCase))
-        { await CloseXamlProjectionDocumentAsync(path, cancellationToken).ConfigureAwait(false); return; }
+        {
+            await CloseXamlProjectionDocumentAsync(path, cancellationToken).ConfigureAwait(false);
+            return;
+        }
         if (IsGenerated(path)) return;
         long? version;
         string? synchronizedText;
@@ -532,8 +587,11 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
                 SemanticRevision++;
                 _batchCache.Clear();
             }
-            _documents.Remove(path); _projectDiagnostics.Reported.Remove(path);
-            _completions.Clear(); OpenCompletions = null; _codeActions.Clear();
+            _documents.Remove(path);
+            _projectDiagnostics.Reported.Remove(path);
+            _completions.Clear();
+            OpenCompletions = null;
+            _codeActions.Clear();
         }
         await EnsurePageProjectionAsync(cancellationToken).ConfigureAwait(false);
     }
@@ -647,7 +705,10 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
             var text = System.Xml.Linq.XElement.Parse(xml).Elements("param").FirstOrDefault(element => (string?)element.Attribute("name") == parameter)?.Value;
             return string.IsNullOrWhiteSpace(text) ? null : string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
         }
-        catch (System.Xml.XmlException) { return null; }
+        catch (System.Xml.XmlException)
+        {
+            return null;
+        }
     }
 
     public async Task<IReadOnlyList<SourceLocation>> FindReferencesAsync(DocumentPositionRequest request, CancellationToken cancellationToken)
@@ -742,7 +803,10 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
                 shown = text;
             }
             // Locked, unreadable or just deleted: the C# declaration below is still somewhere to go.
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { available = false; }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                available = false;
+            }
         }
         if (!available && location.SourceTree is { } tree)
         {
@@ -755,7 +819,9 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
         return new SourceLocation(path, start, location.SourceSpan.Length, line.StartLinePosition.Line + 1, line.StartLinePosition.Character + 1, display,
             LineText: shown is null ? null : LineOf(shown, line.StartLinePosition.Line));
     }
+
     private static string TextHash(string text) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
+
     private static async Task<string> CacheGeneratedAsync(string originalPath, SourceText text, CancellationToken cancellationToken)
     {
         var content = text.ToString();
@@ -776,20 +842,36 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
         catch (IOException) when (File.Exists(path)) { }
         finally
         {
-            try { File.Delete(temporary); }
+            try
+            {
+                File.Delete(temporary);
+            }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
         }
         return path;
     }
+
     private static TextEdit ToEdit(TextChange change) => new(change.Span.Start, change.Span.Length, change.NewText ?? "");
     private static bool IsGenerated(string path) => path.EndsWith(".g.cs", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".g.i.cs", StringComparison.OrdinalIgnoreCase) || GeneratedPaths.IsIntermediate(path);
-    private static void ValidatePosition(int position, int length) { if (position < 0 || position > length) throw new ArgumentOutOfRangeException(nameof(position)); }
+
+    private static void ValidatePosition(int position, int length)
+    {
+        if (position < 0 || position > length) throw new ArgumentOutOfRangeException(nameof(position));
+    }
+
     private static string? PlainDocumentation(string? xml)
     {
         if (string.IsNullOrWhiteSpace(xml)) return null;
-        try { return System.Xml.Linq.XElement.Parse(xml).Element("summary")?.Value.Trim(); }
-        catch (System.Xml.XmlException) { return null; }
+        try
+        {
+            return System.Xml.Linq.XElement.Parse(xml).Element("summary")?.Value.Trim();
+        }
+        catch (System.Xml.XmlException)
+        {
+            return null;
+        }
     }
+
     public void Dispose()
     {
         Microsoft.CodeAnalysis.Workspace? workspace;

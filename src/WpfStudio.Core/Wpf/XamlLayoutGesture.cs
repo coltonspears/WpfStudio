@@ -96,7 +96,11 @@ public static partial class XamlLayoutEditService
         if (matches.Length == 0) return bounds;
         var best = matches[0];
         if (move) start += best.Delta;
-        else if (leading) { start = best.Candidate.Position; size = fixedEdge - start; }
+        else if (leading)
+        {
+            start = best.Candidate.Position;
+            size = fixedEdge - start;
+        }
         else size = best.Candidate.Position - fixedEdge;
         var result = vertical ? bounds with { X = start, Width = size } : bounds with { Y = start, Height = size };
         if (!ValidBounds(result)) return bounds;
@@ -161,14 +165,22 @@ public static partial class XamlLayoutEditService
         }
         double? left = null, top = null, right = null, bottom = null;
         if (context.CanvasLeft is { } activeLeft)
-        { if (!Same(dx, 0)) left = activeLeft + dx; }
+        {
+            if (!Same(dx, 0)) left = activeLeft + dx;
+        }
         else if (context.CanvasRight is { } activeRight)
-        { if (!Same(dx + dw, 0)) right = activeRight - dx - dw; }
+        {
+            if (!Same(dx + dw, 0)) right = activeRight - dx - dw;
+        }
         else if (!Same(dx, 0)) left = dx;
         if (context.CanvasTop is { } activeTop)
-        { if (!Same(dy, 0)) top = activeTop + dy; }
+        {
+            if (!Same(dy, 0)) top = activeTop + dy;
+        }
         else if (context.CanvasBottom is { } activeBottom)
-        { if (!Same(dy + dh, 0)) bottom = activeBottom - dy - dh; }
+        {
+            if (!Same(dy + dh, 0)) bottom = activeBottom - dy - dh;
+        }
         else if (!Same(dy, 0)) top = dy;
         return new(width, height, CanvasLeft: left, CanvasTop: top, CanvasRight: right, CanvasBottom: bottom);
     }
@@ -179,9 +191,11 @@ public static partial class XamlLayoutEditService
     private static bool South(XamlLayoutHandle handle) => handle is XamlLayoutHandle.Bottom or XamlLayoutHandle.BottomLeft or XamlLayoutHandle.BottomRight;
     private static bool Same(double left, double right) => Math.Abs(left - right) <= Epsilon;
     private static bool Finite(double value) => double.IsFinite(value) && Math.Abs(value) <= MaximumCoordinate;
+
     private static bool ValidBounds(PreviewBounds bounds) => bounds is not null && Finite(bounds.X) && Finite(bounds.Y)
         && Finite(bounds.Width) && Finite(bounds.Height) && bounds.Width >= 0 && bounds.Height >= 0
         && Finite(bounds.X + bounds.Width) && Finite(bounds.Y + bounds.Height);
+
     private static bool ValidInsets(PreviewLayoutInsets margin) => Finite(margin.Left) && Finite(margin.Top) && Finite(margin.Right) && Finite(margin.Bottom);
     private static XamlLayoutGestureResult GestureFailure(string message) => new(false, null, [], message);
 }

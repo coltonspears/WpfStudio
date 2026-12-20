@@ -36,7 +36,8 @@ public sealed record BuildInsightTiming(string Name, TimeSpan Time, int Calls);
 /// </summary>
 public sealed record BuildInsightProject(string Path, TimeSpan Time, int Calls, int Warnings, int Errors, BuildInsightProjectState State, IReadOnlyList<string> References)
 {
-    [JsonIgnore] public string Name => BuildInsightFormat.ProjectName(Path);
+    [JsonIgnore]
+    public string Name => BuildInsightFormat.ProjectName(Path);
 }
 
 /// <summary>
@@ -55,11 +56,18 @@ public sealed record BuildInsightReport(
     IReadOnlyList<BuildInsightProject> Projects, IReadOnlyList<BuildInsightTiming> Targets, IReadOnlyList<BuildInsightTiming> Tasks,
     int Warnings, int Errors, string? ScopeKey = null, TimeSpan? TargetsCutAt = null, TimeSpan? TasksCutAt = null)
 {
-    [JsonIgnore] public int BuiltCount => Projects.Count(project => project.State == BuildInsightProjectState.Built);
-    [JsonIgnore] public int UpToDateCount => Projects.Count(project => project.State == BuildInsightProjectState.UpToDate);
-    [JsonIgnore] public int FailedCount => Projects.Count(project => project.State == BuildInsightProjectState.Failed);
+    [JsonIgnore]
+    public int BuiltCount => Projects.Count(project => project.State == BuildInsightProjectState.Built);
+
+    [JsonIgnore]
+    public int UpToDateCount => Projects.Count(project => project.State == BuildInsightProjectState.UpToDate);
+
+    [JsonIgnore]
+    public int FailedCount => Projects.Count(project => project.State == BuildInsightProjectState.Failed);
+
     /// <summary>MSBuild reached its closing summary, whether the build succeeded or failed.</summary>
-    [JsonIgnore] public bool Finished => Outcome is BuildInsightOutcome.Succeeded or BuildInsightOutcome.Failed;
+    [JsonIgnore]
+    public bool Finished => Outcome is BuildInsightOutcome.Succeeded or BuildInsightOutcome.Failed;
 
     /// <summary>The share of the build's wall time that <paramref name="time"/> is, from 0; more than 1 for work that ran side by side.</summary>
     public double ShareOf(TimeSpan time) => Total > TimeSpan.Zero ? time / Total : 0;

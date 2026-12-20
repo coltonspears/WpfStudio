@@ -21,8 +21,10 @@ public sealed class StructuralSearchViewModelTests : IDisposable
     {
         private readonly WorkspaceEngine _engine = new();
         private readonly WorkspaceStateStore<StructuralSearchSavedSearch> _store = new("structural-searches", Path.Combine(Folder, "state"));
+
         public WorkspaceSnapshot? Workspace { get; set; } = new(Path.Combine(Folder, "Shop.sln"), "10.0",
             [new("1", "App", App, "net10.0", null, true, [new(First, "First.cs", "Compile")]), new("2", "Lib", Lib, "net10.0", null, false, [new(Second, "Second.cs", "Compile")])], []);
+
         public CancellationToken Lifetime => CancellationToken.None;
         public bool IsLanguageServiceConnected { get; set; } = true;
         public string? ActiveCSharpPath { get; set; }
@@ -44,6 +46,7 @@ public sealed class StructuralSearchViewModelTests : IDisposable
 
         public StructuralSearchReplaceRequest? Replace;
         public StructuralSearchReplaceResult ReplaceResult = new(new([new(First, 0, [new(10, 9, "a is null")], "HASH")], []), 1);
+
         public Task<StructuralSearchReplaceResult> ReplaceStructuralAsync(StructuralSearchReplaceRequest request, CancellationToken token)
         {
             Replace = request;
@@ -51,16 +54,33 @@ public sealed class StructuralSearchViewModelTests : IDisposable
         }
 
         public int Synchronized;
-        public Task<string?> SynchronizeAsync(CancellationToken token) { Synchronized++; return Task.FromResult<string?>(null); }
+
+        public Task<string?> SynchronizeAsync(CancellationToken token)
+        {
+            Synchronized++;
+            return Task.FromResult<string?>(null);
+        }
 
         public (string Title, WorkspaceEditResult Edit)? Reviewed;
         public bool Accept;
         /// <summary>Whether anything was applied; a fake review applies nothing until it is accepted.</summary>
         public bool Applied;
-        public Task<bool> ReviewAndApplyAsync(string title, WorkspaceEditResult edit) { Reviewed = (title, edit); Applied = Accept; return Task.FromResult(Accept); }
+
+        public Task<bool> ReviewAndApplyAsync(string title, WorkspaceEditResult edit)
+        {
+            Reviewed = (title, edit);
+            Applied = Accept;
+            return Task.FromResult(Accept);
+        }
 
         public (string Path, int Line, int Column)? Navigated;
-        public Task NavigateAsync(string path, int line, int column) { Navigated = (path, line, column); return Task.CompletedTask; }
+
+        public Task NavigateAsync(string path, int line, int column)
+        {
+            Navigated = (path, line, column);
+            return Task.CompletedTask;
+        }
+
         public Task<IReadOnlyList<StructuralSearchSavedSearch>> LoadSearchesAsync(string workspacePath, CancellationToken token) => _store.LoadAsync(workspacePath, token);
         public Task SaveSearchesAsync(string workspacePath, IReadOnlyList<StructuralSearchSavedSearch> searches, CancellationToken token) => _store.SaveAsync(workspacePath, searches, token);
         public string Status = "";

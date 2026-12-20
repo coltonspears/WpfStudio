@@ -15,7 +15,10 @@ public sealed record AttachableProcess(int Id, string Name)
         {
             using (process)
             {
-                try { if (process.Id != own && process.Id != 0) list.Add(new(process.Id, process.ProcessName)); }
+                try
+                {
+                    if (process.Id != own && process.Id != 0) list.Add(new(process.Id, process.ProcessName));
+                }
                 catch (InvalidOperationException) { } // It exited while the list was being read.
             }
         }

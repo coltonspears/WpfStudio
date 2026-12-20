@@ -51,7 +51,11 @@ internal static class SchemaMembers
             var method = overloads[0];
             bool dependencyObject = false;
             for (var target = method.Parameters[0].Type as INamedTypeSymbol; target is not null; target = target.BaseType)
-                if (target.ToDisplayString() == "System.Windows.DependencyObject") { dependencyObject = true; break; }
+                if (target.ToDisplayString() == "System.Windows.DependencyObject")
+                {
+                    dependencyObject = true;
+                    break;
+                }
             var name = method.Name[3..^7];
             bool routedField = method.ContainingType.GetMembers(name + "Event").OfType<IFieldSymbol>()
                 .Any(field => field.IsStatic && field.DeclaredAccessibility == Accessibility.Public
@@ -122,7 +126,11 @@ internal static class SchemaMembers
         if (only is null) return null;
         bool dependencyObject = false;
         for (var target = only.Parameters[0].Type as INamedTypeSymbol; target is not null; target = target.BaseType)
-            if (target.ToDisplayString() == "System.Windows.DependencyObject") { dependencyObject = true; break; }
+            if (target.ToDisplayString() == "System.Windows.DependencyObject")
+            {
+                dependencyObject = true;
+                break;
+            }
         bool routedField = only.ContainingType.GetMembers(name + "Event").OfType<IFieldSymbol>()
             .Any(field => field.IsStatic && field.DeclaredAccessibility == Accessibility.Public
                 && field.Type.ToDisplayString() == "System.Windows.RoutedEvent");

@@ -29,7 +29,10 @@ public sealed partial class XamlEventService
             using var reader = XmlReader.Create(new StringReader(text), new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null });
             while (reader.Read()) token.ThrowIfCancellationRequested();
         }
-        catch (XmlException) { return new([], true); }
+        catch (XmlException)
+        {
+            return new([], true);
+        }
         var targets = Targets(text, compilation, token, out var status);
         if (targets.Count == 0) return new([], status is null, status);
         var resolutions = Resolve(compilation, targets, token, out bool complete);
@@ -58,7 +61,11 @@ public sealed partial class XamlEventService
             var before = text.AsSpan(0, target.Start);
             diagnostics.Add(new(id, Limit(message!, 2048), "Error", path, before.Count('\n') + 1,
                 target.Start - before.LastIndexOf('\n'), target.Start, target.Length));
-            if (diagnostics.Count >= maximumDiagnostics) { complete = false; break; }
+            if (diagnostics.Count >= maximumDiagnostics)
+            {
+                complete = false;
+                break;
+            }
         }
         return new(diagnostics, complete && status is null, status ?? (!complete ? "Event-handler coverage is incomplete because a C# declaration could not be verified or an analysis budget was reached." : null));
     }
@@ -127,12 +134,18 @@ public sealed partial class XamlEventService
         var root = elements.FirstOrDefault(element => element.Parent is null);
         if (root is null) return [];
         if (root.Attribute(Language, "Subclass") is not null || elements.Any(element => element.Namespace == Language && element.LocalName == "Code"))
-        { status = "Event-handler analysis is unavailable for x:Subclass or inline x:Code."; return []; }
+        {
+            status = "Event-handler analysis is unavailable for x:Subclass or inline x:Code.";
+            return [];
+        }
         var className = root.Attribute(Language, "Class")?.Value.Text.Trim();
         if (string.IsNullOrEmpty(className)) return [];
         var rootClass = compilation.Assembly.GetTypeByMetadataName(className);
         if (rootClass is null || rootClass.TypeKind != TypeKind.Class || rootClass.Arity != 0 || rootClass.ContainingType is not null || !SchemaMembers.IsComplete(rootClass))
-        { status = "Event-handler analysis is unavailable because the root x:Class or its base types could not be resolved completely."; return []; }
+        {
+            status = "Event-handler analysis is unavailable because the root x:Class or its base types could not be resolved completely.";
+            return [];
+        }
         var resolver = new SchemaTypeResolver(compilation, token);
         var targets = new List<XamlEventTarget>();
         foreach (var element in elements)
@@ -148,7 +161,10 @@ public sealed partial class XamlEventService
                     ? EventSetterMember(element, resolver) : XamlSchemaService.Member(element, attribute.Name, type, resolver);
                 if (member?.IsEvent != true || member.ValueType is not INamedTypeSymbol { TypeKind: TypeKind.Delegate, DelegateInvokeMethod: { } invoke } delegateType) continue;
                 if (!SignatureComplete(invoke))
-                { status = "Event-handler coverage is incomplete because an event delegate signature contains unresolved type information."; continue; }
+                {
+                    status = "Event-handler coverage is incomplete because an event delegate signature contains unresolved type information.";
+                    continue;
+                }
                 if (type.ToDisplayString() != "System.Windows.EventSetter" && member.IsAttached && member.Symbol is IMethodSymbol adder
                     && !((CSharpCompilation)compilation).ClassifyConversion(type, adder.Parameters[0].Type).IsImplicit) continue;
                 string handler = attribute.Value.Text.Trim();
@@ -159,7 +175,11 @@ public sealed partial class XamlEventService
                     : attribute.Value.Span(leading, handler.Length);
                 targets.Add(new(rootClass, delegateType, invoke, member.Symbol, member.Name, handler, span.Start, span.Length,
                     attribute.NameStart, attribute.NameLength));
-                if (targets.Count >= MaximumTargets) { status = "Event-handler analysis reached its authored-event budget; coverage is incomplete."; return targets; }
+                if (targets.Count >= MaximumTargets)
+                {
+                    status = "Event-handler analysis reached its authored-event budget; coverage is incomplete.";
+                    return targets;
+                }
             }
         }
         return targets;
@@ -174,7 +194,10 @@ public sealed partial class XamlEventService
         if (dot < 0)
             for (var ancestor = element.Parent; ancestor is not null; ancestor = ancestor.Parent)
                 if (resolver.Resolve(ancestor, ancestor.Name)?.ToDisplayString() == "System.Windows.Style")
-                { owner = resolver.ResolveTypeValue(ancestor, ancestor.Attribute("TargetType")?.Value.Text ?? ""); break; }
+                {
+                    owner = resolver.ResolveTypeValue(ancestor, ancestor.Attribute("TargetType")?.Value.Text ?? "");
+                    break;
+                }
         if (owner is null || !SchemaMembers.IsComplete(owner)) return null;
         var member = SchemaMembers.Find(owner, dot >= 0 ? name[(dot + 1)..] : name, attached: true);
         // EventSetter.Event requires a registered RoutedEvent, not an arbitrary CLR event.
@@ -193,7 +216,9 @@ public sealed partial class XamlEventService
         foreach (var method in current.GetMembers().OfType<IMethodSymbol>())
             if (method.MethodKind == MethodKind.Ordinary && method.ExplicitInterfaceImplementations.Length == 0) yield return method;
     }
+
     private static string Key(XamlEventTarget target) => target.DelegateType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat) + "\n" + target.HandlerName;
+
     private static bool SimpleName(string value)
     {
         if (value.Length is not (> 0 and <= 512) || value.Contains('@') || value.Contains('\\')) return false;
@@ -202,5 +227,6 @@ public sealed partial class XamlEventService
         return identifier.IsKind(SyntaxKind.IdentifierToken) && !identifier.ContainsDiagnostics
             && identifier.Text == escaped && identifier.ValueText == value;
     }
+
     private static string Limit(string value, int maximum) => value.Length <= maximum ? value : value[..maximum] + "…";
 }

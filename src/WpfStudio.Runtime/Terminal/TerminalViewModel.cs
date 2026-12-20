@@ -14,6 +14,7 @@ public sealed partial class TerminalSessionViewModel(string title, ConPtySession
 {
     [ObservableProperty]
     public partial string Title { get; set; } = title;
+
     public ConPtySession Session { get; } = session;
     /// <summary>The task this tab runs; null for a shell.</summary>
     public string? TaskLabel { get; } = taskLabel;
@@ -32,6 +33,7 @@ public sealed partial class TerminalViewModel : ObservableObject, IAsyncDisposab
     private readonly Lock errorHandlersGate = new();
     private int sequence;
     private int disposed;
+
     /// <param name="sharedEnvironment">
     /// Variables every tab gets, such as the proxy in Settings › Network. Read off the UI thread as each program starts, so a
     /// change applies to the next one; a task's own variables win over them.
@@ -47,6 +49,7 @@ public sealed partial class TerminalViewModel : ObservableObject, IAsyncDisposab
         Shells.Add(new TerminalShell("Command Prompt", Environment.GetEnvironmentVariable("COMSPEC") ?? Path.Combine(Environment.SystemDirectory, "cmd.exe"), ""));
         SelectedShell = Shells[0];
     }
+
     public ObservableCollection<TerminalShell> Shells { get; } = [];
     public ObservableCollection<TerminalSessionViewModel> Sessions { get; } = [];
 
@@ -100,8 +103,12 @@ public sealed partial class TerminalViewModel : ObservableObject, IAsyncDisposab
                 await session.DisposeAsync();
             }
         }
-        catch (Exception ex) { await dispatcher.InvokeAsync(() => Error = ex.Message); }
+        catch (Exception ex)
+        {
+            await dispatcher.InvokeAsync(() => Error = ex.Message);
+        }
     }
+
     /// <summary>
     /// Starts a task's program in a new tab and selects it. Output keeps flowing while the tab has never been shown, so a
     /// task in the background is not held up by a renderer that does not exist yet. Null when the terminal was disposed.
@@ -144,6 +151,7 @@ public sealed partial class TerminalViewModel : ObservableObject, IAsyncDisposab
         }
         return accepted;
     }
+
     /// <summary>Closes a tab, ending its program.</summary>
     public async Task CloseAsync(TerminalSessionViewModel tab)
     {
@@ -191,6 +199,7 @@ public sealed partial class TerminalViewModel : ObservableObject, IAsyncDisposab
             Error = ex.Message;
         }
     }
+
     public async ValueTask DisposeAsync()
     {
         if (Interlocked.Exchange(ref disposed, 1) != 0) return;
@@ -211,12 +220,14 @@ public sealed partial class TerminalViewModel : ObservableObject, IAsyncDisposab
             await session.Session.DisposeAsync();
         }
     }
+
     private void AttachSession(ConPtySession session)
     {
         Action<string> handler = value => dispatcher.Post(() => Error = value);
         lock (errorHandlersGate) errorHandlers[session] = handler;
         session.Error += handler;
     }
+
     private void DetachSession(ConPtySession session)
     {
         Action<string>? handler;
@@ -226,12 +237,20 @@ public sealed partial class TerminalViewModel : ObservableObject, IAsyncDisposab
         }
         session.Error -= handler;
     }
+
     /// <summary>The shared variables for a program starting now. One that cannot be read leaves the program WpfStudio's own environment rather than keep it from starting.</summary>
     private IReadOnlyDictionary<string, string>? SharedEnvironment()
     {
-        try { return sharedEnvironment?.Invoke(); }
-        catch (Exception exception) when (exception is not OutOfMemoryException) { return null; }
+        try
+        {
+            return sharedEnvironment?.Invoke();
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            return null;
+        }
     }
+
     private static string? FindExecutable(string name) => FindExecutableInPath(name, Environment.GetEnvironmentVariable("PATH"));
 
     internal static string? FindExecutableInPath(string name, string? pathValue)
@@ -241,8 +260,14 @@ public sealed partial class TerminalViewModel : ObservableObject, IAsyncDisposab
             var directory = segment.Trim('"').Trim();
             if (directory.Length == 0) continue;
             string candidate;
-            try { candidate = Path.Combine(directory, name); }
-            catch (ArgumentException) { continue; }
+            try
+            {
+                candidate = Path.Combine(directory, name);
+            }
+            catch (ArgumentException)
+            {
+                continue;
+            }
             if (File.Exists(candidate)) return candidate;
         }
         return null;

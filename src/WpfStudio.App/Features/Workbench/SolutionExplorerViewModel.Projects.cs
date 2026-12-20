@@ -13,9 +13,14 @@ public sealed partial class SolutionExplorerViewModel
 {
     // ------------------------------------------------------------------ Project references
     /// <summary>Shows the solution's other projects as a checklist, the referenced ones ticked and those that would close a circle turned off with the reason.</summary>
-    [RelayCommand] private Task AddProjectReferenceAsync() => _host.GuardAsync(() =>
+    [RelayCommand]
+    private Task AddProjectReferenceAsync() => _host.GuardAsync(() =>
     {
-        if (SelectedNode is not { CanReferenceProjects: true } node || ProjectOf(node) is not { } project) { _host.ReportStatus("Select a project to change its project references"); return Task.CompletedTask; }
+        if (SelectedNode is not { CanReferenceProjects: true } node || ProjectOf(node) is not { } project)
+        {
+            _host.ReportStatus("Select a project to change its project references");
+            return Task.CompletedTask;
+        }
         var graph = new ProjectReferenceGraph(_projects.Select(item => new KeyValuePair<string, IEnumerable<string>>(item.ProjectPath, ReferencedProjects(item))));
         var current = graph.ReferencesOf(project.ProjectPath);
         var choices = _projects.Where(other => other.ProjectPath != project.ProjectPath).OrderBy(other => other.Name, StringComparer.OrdinalIgnoreCase)
@@ -36,7 +41,11 @@ public sealed partial class SolutionExplorerViewModel
         var host = FileHost;
         var added = form.Choices.Where(choice => choice.IsChecked && !choice.WasReferenced).Select(choice => choice.Path).ToArray();
         var removed = form.Choices.Where(choice => !choice.IsChecked && choice.WasReferenced).Select(choice => choice.Path).ToArray();
-        if (added.Length == 0 && removed.Length == 0) { Form = null; return; }
+        if (added.Length == 0 && removed.Length == 0)
+        {
+            Form = null;
+            return;
+        }
         var directory = Path.GetDirectoryName(project.ProjectPath)!;
         if (project.IsSdkStyle)
         {
@@ -52,7 +61,10 @@ public sealed partial class SolutionExplorerViewModel
             foreach (var reference in added)
             {
                 string? guid = null;
-                try { guid = new ProjectFileEditor(reference, await File.ReadAllTextAsync(reference)).DeclaredProjectGuid; }
+                try
+                {
+                    guid = new ProjectFileEditor(reference, await File.ReadAllTextAsync(reference)).DeclaredProjectGuid;
+                }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Xml.XmlException) { }
                 change = editor.AddProjectReference(reference, guid) ?? change;
             }
@@ -66,7 +78,8 @@ public sealed partial class SolutionExplorerViewModel
 
     // ------------------------------------------------------------------ Projects in the solution
     /// <summary>Add › New project: a template from <c>dotnet new</c>, created in a folder of the solution and added to it.</summary>
-    [RelayCommand] private Task AddNewProjectAsync() => _host.GuardAsync(async () =>
+    [RelayCommand]
+    private Task AddNewProjectAsync() => _host.GuardAsync(async () =>
     {
         var host = FileHost;
         var solution = RequireSolution();
@@ -99,8 +112,14 @@ public sealed partial class SolutionExplorerViewModel
         var host = FileHost;
         if (_templates is { } cached && cached.Sdk == host.SdkVersion) return cached.Templates;
         IReadOnlyList<ProjectTemplate> templates;
-        try { templates = DotNetTemplates.ParseList(await host.RunDotNetAsync("List project templates", ["new", "list", "--type", "project", "--language", "C#"], directory, showOutput: false)); }
-        catch (Exception exception) when (exception is IOException or InvalidOperationException or System.ComponentModel.Win32Exception) { templates = []; }
+        try
+        {
+            templates = DotNetTemplates.ParseList(await host.RunDotNetAsync("List project templates", ["new", "list", "--type", "project", "--language", "C#"], directory, showOutput: false));
+        }
+        catch (Exception exception) when (exception is IOException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            templates = [];
+        }
         // An SDK whose list cannot be read still has the templates every WPF developer reaches for.
         if (templates.Count == 0) templates = DotNetTemplates.BuiltIn;
         _templates = (host.SdkVersion, templates);
@@ -127,14 +146,19 @@ public sealed partial class SolutionExplorerViewModel
     }
 
     /// <summary>Add › Existing project: a project file anywhere, added to the solution as it is.</summary>
-    [RelayCommand] private Task AddExistingProjectAsync() => _host.GuardAsync(async () =>
+    [RelayCommand]
+    private Task AddExistingProjectAsync() => _host.GuardAsync(async () =>
     {
         var host = FileHost;
         var solution = RequireSolution();
         RequireSavedBeforeDotNet(solution);
         var projectPath = await host.Files.OpenFileAsync("Add existing project", "C# projects|*.csproj", Path.GetDirectoryName(solution));
         if (projectPath is null) return;
-        if (_projects.Any(project => project.ProjectPath.Equals(projectPath, StringComparison.OrdinalIgnoreCase))) { _host.ReportStatus($"{Path.GetFileName(projectPath)} is in the solution already"); return; }
+        if (_projects.Any(project => project.ProjectPath.Equals(projectPath, StringComparison.OrdinalIgnoreCase)))
+        {
+            _host.ReportStatus($"{Path.GetFileName(projectPath)} is in the solution already");
+            return;
+        }
         await host.RunDotNetAsync($"Add {Path.GetFileNameWithoutExtension(projectPath)} to the solution", DotNetCommands.AddToSolution(solution, projectPath), Path.GetDirectoryName(solution)!);
         await host.ReloadWorkspaceAsync();
         SelectProject(projectPath);
@@ -142,11 +166,16 @@ public sealed partial class SolutionExplorerViewModel
     });
 
     /// <summary>Takes the project out of the solution after asking. Its files stay where they are.</summary>
-    [RelayCommand] private Task RemoveProjectFromSolutionAsync() => _host.GuardAsync(async () =>
+    [RelayCommand]
+    private Task RemoveProjectFromSolutionAsync() => _host.GuardAsync(async () =>
     {
         var host = FileHost;
         var solution = RequireSolution();
-        if (SelectedNode is not { IsProjectNode: true } node || ProjectOf(node) is not { } project) { _host.ReportStatus("Select a project to remove from the solution"); return; }
+        if (SelectedNode is not { IsProjectNode: true } node || ProjectOf(node) is not { } project)
+        {
+            _host.ReportStatus("Select a project to remove from the solution");
+            return;
+        }
         RequireSavedBeforeDotNet(solution);
         if (!await _host.Dialogs.ConfirmAsync("Remove from solution", $"Remove {project.Name} from {Path.GetFileName(solution)}? Its folder and files stay on disk, and projects that reference it keep their references.")) return;
         await host.RunDotNetAsync($"Remove {project.Name} from the solution", DotNetCommands.RemoveFromSolution(solution, project.ProjectPath), Path.GetDirectoryName(solution)!);
@@ -169,6 +198,10 @@ public sealed partial class SolutionExplorerViewModel
     private void SelectProject(string projectPath)
     {
         foreach (var node in Nodes.SelectMany(root => root.Kind == ExplorerNodeKind.Solution ? root.Children.AsEnumerable() : [root]))
-            if (node.Kind == ExplorerNodeKind.Project && node.ProjectPath is { } path && path.Equals(projectPath, StringComparison.OrdinalIgnoreCase)) { node.IsSelected = true; return; }
+            if (node.Kind == ExplorerNodeKind.Project && node.ProjectPath is { } path && path.Equals(projectPath, StringComparison.OrdinalIgnoreCase))
+            {
+                node.IsSelected = true;
+                return;
+            }
     }
 }

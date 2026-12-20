@@ -16,6 +16,7 @@ public static class DebugVisualiserClassifier
         "IEnumerable", "ICollection", "IList", "IDictionary", "IReadOnlyCollection", "IReadOnlyList", "IReadOnlyDictionary", "ISet", "IReadOnlySet",
         "ArrayList", "Hashtable", "BitArray"
     };
+
     private static readonly string[] CollectionSuffixes = ["Collection", "List", "Set", "Dictionary", "Array", "Queue", "Stack", "Map"];
 
     /// <summary>netcoredbg prints <c>string</c>; other debuggers print <c>System.String</c> or <c>string {System.String}</c>.</summary>

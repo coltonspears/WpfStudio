@@ -76,6 +76,7 @@ internal static class DebugJson
     public static string? OptionalText(JsonElement value, string property) => Member(value, property) is { ValueKind: not JsonValueKind.Null } member ? member.ToString() : null;
     public static int Int(JsonElement value, string property) => Member(value, property) is { } member ? AsInt(member) ?? 0 : 0;
     public static int? AsInt(JsonElement value) => value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var number) ? number : null;
+
     public static IEnumerable<JsonElement> Objects(JsonElement body, string property) =>
         Member(body, property) is { ValueKind: JsonValueKind.Array } items ? items.EnumerateArray().Where(item => item.ValueKind == JsonValueKind.Object) : [];
 }

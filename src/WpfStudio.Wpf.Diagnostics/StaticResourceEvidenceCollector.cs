@@ -10,8 +10,10 @@ namespace WpfStudio.Wpf.Diagnostics;
 public sealed class StaticResourceEvidenceCollector : IDisposable
 {
     private const int MaximumEvents = 1024;
+
     private sealed record Entry(WeakReference<object> Target, WeakReference<object>? Member,
         string? MemberOwner, string MemberName, AppearanceResourceEvidence Evidence);
+
     private readonly object _gate = new();
     private readonly Queue<Entry> _events = new();
     private long _sequence;
@@ -21,7 +23,11 @@ public sealed class StaticResourceEvidenceCollector : IDisposable
 
     public void Clear()
     {
-        lock (_gate) { _events.Clear(); _dropped = false; }
+        lock (_gate)
+        {
+            _events.Clear();
+            _dropped = false;
+        }
     }
 
     private void Resolved(object? sender, StaticResourceResolvedEventArgs args)
@@ -47,7 +53,11 @@ public sealed class StaticResourceEvidenceCollector : IDisposable
             lock (_gate)
             {
                 if (_disposed) return;
-                if (_events.Count == MaximumEvents) { _events.Dequeue(); _dropped = true; }
+                if (_events.Count == MaximumEvents)
+                {
+                    _events.Dequeue();
+                    _dropped = true;
+                }
                 _events.Enqueue(new(new(target), member is null ? null : new(member), owner, name,
                     captured with { Id = ++_sequence }));
             }
@@ -96,7 +106,12 @@ public sealed class StaticResourceEvidenceCollector : IDisposable
 
     public void Dispose()
     {
-        lock (_gate) { if (_disposed) return; _disposed = true; _events.Clear(); }
+        lock (_gate)
+        {
+            if (_disposed) return;
+            _disposed = true;
+            _events.Clear();
+        }
         ResourceDictionaryDiagnostics.StaticResourceResolved -= Resolved;
     }
 }

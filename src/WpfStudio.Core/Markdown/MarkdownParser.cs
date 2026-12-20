@@ -31,7 +31,12 @@ internal sealed partial class MarkdownParser
     private readonly string[] _source;
     private readonly CancellationToken _cancel;
 
-    private MarkdownParser(string[] source, CancellationToken cancel) { _source = source; _cancel = cancel; _inlines = new(_references, cancel); }
+    private MarkdownParser(string[] source, CancellationToken cancel)
+    {
+        _source = source;
+        _cancel = cancel;
+        _inlines = new(_references, cancel);
+    }
 
     public static MarkdownDocument Parse(string text, CancellationToken cancel)
     {
@@ -103,8 +108,17 @@ internal sealed partial class MarkdownParser
             if (line.IsBlank) index++;
             else if (line.Indent >= 4) index = IndentedCode(lines, index, found);
             else if (Fence(line) is { } fence) index = FencedCode(lines, index, fence, found);
-            else if (Heading(line) is { } heading) { var (level, text) = heading; AddHeading(found, level, text, line.Number); index++; }
-            else if (IsRule(line)) { found.Add(() => new MarkdownRule(line.Number)); index++; }
+            else if (Heading(line) is { } heading)
+            {
+                var (level, text) = heading;
+                AddHeading(found, level, text, line.Number);
+                index++;
+            }
+            else if (IsRule(line))
+            {
+                found.Add(() => new MarkdownRule(line.Number));
+                index++;
+            }
             else if (line.Text[line.Indent] == '>' && depth < MaximumDepth) index = Quote(lines, index, found, depth);
             else if (Marker(line) is { } marker && depth < MaximumDepth) index = List(lines, index, marker, found, depth);
             else if (line.Text.AsSpan(line.Indent).StartsWith("<!--")) index = Comment(lines, index, found);
@@ -219,7 +233,11 @@ internal sealed partial class MarkdownParser
             else break;
         }
         var alert = "";
-        if (inside.Count > 1 && AlertMark().Match(inside[0].Text) is { Success: true } mark) { alert = mark.Groups[1].Value.ToLowerInvariant(); inside.RemoveAt(0); }
+        if (inside.Count > 1 && AlertMark().Match(inside[0].Text) is { Success: true } mark)
+        {
+            alert = mark.Groups[1].Value.ToLowerInvariant();
+            inside.RemoveAt(0);
+        }
         var children = new List<Func<MarkdownBlock?>>();
         Blocks(inside, 0, children, depth + 1);
         found.Add(() => new MarkdownQuote(alert, Finish(children), first.Number));
@@ -281,12 +299,20 @@ internal sealed partial class MarkdownParser
                     inside.Add(new("", line.Number));
                 }
                 else if (line.Indent >= marker.ContentColumn) inside.Add(new(line.Text[marker.ContentColumn..], line.Number));
-                else if (fence is null && ContinuesParagraph(inside[^1]) && !Interrupts(line) && Marker(line) is null) { inside.Add(new(line.Text.TrimStart(), line.Number)); continue; }
+                else if (fence is null && ContinuesParagraph(inside[^1]) && !Interrupts(line) && Marker(line) is null)
+                {
+                    inside.Add(new(line.Text.TrimStart(), line.Number));
+                    continue;
+                }
                 else break;
                 fence = Follow(fence, inside[^1]);
             }
             blankBefore = false;
-            while (inside.Count > 1 && inside[^1].IsBlank) { inside.RemoveAt(inside.Count - 1); blankBefore = true; }
+            while (inside.Count > 1 && inside[^1].IsBlank)
+            {
+                inside.RemoveAt(inside.Count - 1);
+                blankBefore = true;
+            }
 
             bool? done = null;
             if (TaskMark().Match(inside[0].Text) is { Success: true } task)
@@ -345,8 +371,16 @@ internal sealed partial class MarkdownParser
         var cell = new StringBuilder();
         for (var index = 0; index < text.Length; index++)
         {
-            if (text[index] == '\\' && index + 1 < text.Length && text[index + 1] == '|') { cell.Append('|'); index++; }
-            else if (text[index] == '|') { cells.Add(cell.ToString().Trim()); cell.Clear(); }
+            if (text[index] == '\\' && index + 1 < text.Length && text[index + 1] == '|')
+            {
+                cell.Append('|');
+                index++;
+            }
+            else if (text[index] == '|')
+            {
+                cells.Add(cell.ToString().Trim());
+                cell.Clear();
+            }
             else cell.Append(text[index]);
         }
         cells.Add(cell.ToString().Trim());
@@ -404,10 +438,21 @@ internal sealed partial class MarkdownParser
 
     private static MarkdownBlock[] Finish(List<Func<MarkdownBlock?>> blocks) => [.. blocks.Select(finish => finish()).OfType<MarkdownBlock>()];
 
-    [GeneratedRegex(@"^[\w-]+\s*:", RegexOptions.CultureInvariant)] private static partial Regex FrontMatterEntry();
-    [GeneratedRegex(@"^\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex AlertMark();
-    [GeneratedRegex(@"^\[([ xX])\] +", RegexOptions.CultureInvariant)] private static partial Regex TaskMark();
-    [GeneratedRegex(@"^ *\|?( *:?-+:? *\|)+( *:?-+:? *)?$", RegexOptions.CultureInvariant)] private static partial Regex TableRule();
-    [GeneratedRegex(@"^ {0,3}(=+|-+) *$", RegexOptions.CultureInvariant)] private static partial Regex Underline();
-    [GeneratedRegex("""^ {0,3}\[(?<label>[^\[\]]{1,999})\]: *(?<target><[^<>]*>|[^\s<][^\s]*)(?: +(?:"(?<title>[^"]*)"|'(?<title>[^']*)'|\((?<title>[^()]*)\)))? *$""", RegexOptions.CultureInvariant)] private static partial Regex DefinitionLine();
+    [GeneratedRegex(@"^[\w-]+\s*:", RegexOptions.CultureInvariant)]
+    private static partial Regex FrontMatterEntry();
+
+    [GeneratedRegex(@"^\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex AlertMark();
+
+    [GeneratedRegex(@"^\[([ xX])\] +", RegexOptions.CultureInvariant)]
+    private static partial Regex TaskMark();
+
+    [GeneratedRegex(@"^ *\|?( *:?-+:? *\|)+( *:?-+:? *)?$", RegexOptions.CultureInvariant)]
+    private static partial Regex TableRule();
+
+    [GeneratedRegex(@"^ {0,3}(=+|-+) *$", RegexOptions.CultureInvariant)]
+    private static partial Regex Underline();
+
+    [GeneratedRegex("""^ {0,3}\[(?<label>[^\[\]]{1,999})\]: *(?<target><[^<>]*>|[^\s<][^\s]*)(?: +(?:"(?<title>[^"]*)"|'(?<title>[^']*)'|\((?<title>[^()]*)\)))? *$""", RegexOptions.CultureInvariant)]
+    private static partial Regex DefinitionLine();
 }

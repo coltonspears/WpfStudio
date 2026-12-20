@@ -14,9 +14,12 @@ public sealed class DesignDataPreviewTests(PreviewFixture fixture)
 {
     private const string Namespaces = "xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' xmlns:d='http://schemas.microsoft.com/expression/blend/2008' xmlns:mc='http://schemas.openxmlformats.org/markup-compatibility/2006' mc:Ignorable='d' xmlns:sample='clr-namespace:WpfStudio.Preview.Tests;assembly=WpfStudio.Preview.Tests'";
     private const string Path = "C:/preview/DesignData.xaml";
+
     private Task<PreviewSnapshot> Render(string markup, bool useDesignValues = true) => fixture.Engine.RenderAsync(
         new(Path, markup, 1, 480, 360, UseDesignTimeValues: useDesignValues), default);
+
     private static string Messages(PreviewSnapshot snapshot) => string.Join("\n", snapshot.Diagnostics.Select(diagnostic => diagnostic.Severity + ": " + diagnostic.Message));
+
     private async Task<string> Value(PreviewSnapshot snapshot, string name, string property = "Text")
     {
         Assert.True(snapshot.Success, Messages(snapshot));
@@ -24,6 +27,7 @@ public sealed class DesignDataPreviewTests(PreviewFixture fixture)
         var inspection = await fixture.Engine.InspectAsync(new(snapshot.Version, node.Id), default);
         return Assert.Single(inspection.Properties, candidate => candidate.Name == property).Value;
     }
+
     private static void AssertNoBindingFailures(PreviewSnapshot snapshot) =>
         Assert.DoesNotContain(snapshot.Diagnostics, diagnostic => diagnostic.BindingId is not null || diagnostic.Message.Contains("binding trace", StringComparison.OrdinalIgnoreCase));
 
@@ -277,7 +281,10 @@ public sealed class DesignDataPreviewTests(PreviewFixture fixture)
             var data = Assert.Single(snapshot.DesignData!);
             Assert.Equal((PreviewDesignDataKinds.File, typeof(DesignCustomer).FullName), (data.Kind, data.TypeName));
         }
-        finally { Directory.Delete(directory, recursive: true); }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
     }
 
     [Fact]
@@ -359,7 +366,11 @@ public sealed class DesignDataPreviewTests(PreviewFixture fixture)
     public void MarkupIsReadIntoItsNameAndArguments(string text, string? prefix, string? name, string? positional, string? named)
     {
         var markup = DesignMarkup.Parse(text);
-        if (name is null) { Assert.Null(markup); return; }
+        if (name is null)
+        {
+            Assert.Null(markup);
+            return;
+        }
         Assert.NotNull(markup);
         Assert.Equal((prefix, name), (markup.Prefix, markup.Name));
         Assert.Equal(positional, markup.Positional.SingleOrDefault());
@@ -461,7 +472,10 @@ public sealed class DesignDataPreviewTests(PreviewFixture fixture)
     }
 }
 
-public interface IDesignService { string Load(); }
+public interface IDesignService
+{
+    string Load();
+}
 
 public enum DesignOrderStatus { None, Shipped, Delivered }
 
@@ -495,8 +509,27 @@ public sealed class DesignOrdersViewModel : INotifyPropertyChanged
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
-    public string Title { get => _title; set { _title = value; PropertyChanged?.Invoke(this, new(nameof(Title))); } }
-    public bool IsBusy { get => _isBusy; set { _isBusy = value; PropertyChanged?.Invoke(this, new(nameof(IsBusy))); } }
+
+    public string Title
+    {
+        get => _title;
+        set
+        {
+            _title = value;
+            PropertyChanged?.Invoke(this, new(nameof(Title)));
+        }
+    }
+
+    public bool IsBusy
+    {
+        get => _isBusy;
+        set
+        {
+            _isBusy = value;
+            PropertyChanged?.Invoke(this, new(nameof(IsBusy)));
+        }
+    }
+
     public DesignCustomer? Customer { get; set; }
     public ObservableCollection<DesignOrder> Orders { get; }
     public DesignOrderStatus Status { get; set; }
@@ -578,6 +611,16 @@ public sealed class DesignCatalog
     public object? Anything { get; set; }
     public byte[]? Blob { get; set; }
     public DesignNode? Root { get; set; }
-    public string? StoredElsewhere { get => _kept; set => _kept = value; }
-    public string? ThrowsOnSet { get => null; set => throw new InvalidOperationException("Never settable."); }
+
+    public string? StoredElsewhere
+    {
+        get => _kept;
+        set => _kept = value;
+    }
+
+    public string? ThrowsOnSet
+    {
+        get => null;
+        set => throw new InvalidOperationException("Never settable.");
+    }
 }

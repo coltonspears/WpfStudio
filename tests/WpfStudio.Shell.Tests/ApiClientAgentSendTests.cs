@@ -60,8 +60,14 @@ public sealed class ApiClientAgentSendTests : IAsyncLifetime
             while (!_stop.IsCancellationRequested)
             {
                 TcpClient client;
-                try { client = await _listener.AcceptTcpClientAsync(_stop.Token); }
-                catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException or SocketException) { return; }
+                try
+                {
+                    client = await _listener.AcceptTcpClientAsync(_stop.Token);
+                }
+                catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException or SocketException)
+                {
+                    return;
+                }
                 using (client)
                 {
                     var stream = client.GetStream();
@@ -83,7 +89,10 @@ public sealed class ApiClientAgentSendTests : IAsyncLifetime
         {
             await _stop.CancelAsync();
             _listener.Stop();
-            try { await _loop; }
+            try
+            {
+                await _loop;
+            }
             catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException or SocketException or IOException) { }
             _stop.Dispose();
         }
@@ -94,7 +103,10 @@ public sealed class ApiClientAgentSendTests : IAsyncLifetime
     public async Task DisposeAsync()
     {
         foreach (var client in _clients) await client.DisposeAsync();
-        try { if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true); }
+        try
+        {
+            if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true);
+        }
         catch (IOException) { }
     }
 }

@@ -30,8 +30,14 @@ public sealed partial class ApiSender
         if (!method.CanCall) throw new ApiRequestException(method.CannotCallReason);
         var variables = new VariableResolver(collection?.Variables, environment?.Variables);
         byte[] message;
-        try { message = GrpcCodec.Encode(method.Input, variables.Resolve(request.Body), descriptors); }
-        catch (GrpcCodecException exception) { throw new ApiRequestException("The message cannot be sent: " + exception.Message, exception); }
+        try
+        {
+            message = GrpcCodec.Encode(method.Input, variables.Resolve(request.Body), descriptors);
+        }
+        catch (GrpcCodecException exception)
+        {
+            throw new ApiRequestException("The message cannot be sent: " + exception.Message, exception);
+        }
 
         var messages = new List<GrpcDecodedMessage>();
         var unknown = 0;
@@ -39,7 +45,10 @@ public sealed partial class ApiSender
         var (result, address, proxy) = await CallGrpcAsync(request, collection, environment, method.Path, message, !method.ServerStreaming, async bytes =>
         {
             GrpcDecodedMessage decoded;
-            try { decoded = GrpcCodec.Decode(method.Output, bytes, descriptors); }
+            try
+            {
+                decoded = GrpcCodec.Decode(method.Output, bytes, descriptors);
+            }
             catch (GrpcCodecException exception)
             {
                 if (warnings.Count < 5) warnings.Add($"A reply message could not be read as {method.Output.FullName}: {exception.Message} Its bytes are shown in base64.");
@@ -69,7 +78,11 @@ public sealed partial class ApiSender
         return GrpcReflectionClient.LoadAsync(async (path, message, token) =>
         {
             var replies = new List<byte[]>();
-            var (result, _, _) = await CallGrpcAsync(request, collection, environment, path, message, unary: true, bytes => { replies.Add(bytes); return Task.CompletedTask; }, token).ConfigureAwait(false);
+            var (result, _, _) = await CallGrpcAsync(request, collection, environment, path, message, unary: true, bytes =>
+            {
+                replies.Add(bytes);
+                return Task.CompletedTask;
+            }, token).ConfigureAwait(false);
             return (result.Status, replies);
         }, cancellationToken);
     }
@@ -91,8 +104,14 @@ public sealed partial class ApiSender
     private async Task<ApiResponse> SendGrpcAsResponseAsync(ApiRequest request, ApiCollection? collection, ApiEnvironment? environment, CancellationToken cancellationToken)
     {
         GrpcProtoSet descriptors;
-        try { descriptors = await LoadGrpcDescriptorsAsync(request, collection, environment, cancellationToken).ConfigureAwait(false); }
-        catch (GrpcDescriptorException exception) { throw new ApiRequestException(exception.Message, exception); }
+        try
+        {
+            descriptors = await LoadGrpcDescriptorsAsync(request, collection, environment, cancellationToken).ConfigureAwait(false);
+        }
+        catch (GrpcDescriptorException exception)
+        {
+            throw new ApiRequestException(exception.Message, exception);
+        }
         var reply = await SendGrpcAsync(request, collection, environment, descriptors, null, cancellationToken).ConfigureAwait(false);
         return reply.ToApiResponse();
     }
@@ -120,13 +139,27 @@ public sealed partial class ApiSender
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             var timed = unary && transport.Deadline is null && request.Settings.TimeoutSeconds > 0;
             if (timed) timeout.CancelAfter(TimeSpan.FromSeconds(request.Settings.TimeoutSeconds));
-            try { return (await GrpcTransport.CallAsync(lease.Client, transport, onMessage, timeout.Token).ConfigureAwait(false), address, proxy.Describe()); }
+            try
+            {
+                return (await GrpcTransport.CallAsync(lease.Client, transport, onMessage, timeout.Token).ConfigureAwait(false), address, proxy.Describe());
+            }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && timed)
-            { throw new ApiRequestException($"No reply within {request.Settings.TimeoutSeconds} seconds. Set a deadline, raise the timeout under Settings, or check the address and proxy ({proxy.Describe()})."); }
-            catch (HttpRequestException exception) { throw new ApiRequestException(ExplainGrpc(exception, address, proxy), exception); }
-            catch (ArgumentException exception) { throw new ApiRequestException(exception.Message, exception); }
+            {
+                throw new ApiRequestException($"No reply within {request.Settings.TimeoutSeconds} seconds. Set a deadline, raise the timeout under Settings, or check the address and proxy ({proxy.Describe()}).");
+            }
+            catch (HttpRequestException exception)
+            {
+                throw new ApiRequestException(ExplainGrpc(exception, address, proxy), exception);
+            }
+            catch (ArgumentException exception)
+            {
+                throw new ApiRequestException(exception.Message, exception);
+            }
         }
-        finally { ReleaseClient(lease); }
+        finally
+        {
+            ReleaseClient(lease);
+        }
     }
 
     private static string ExplainGrpc(HttpRequestException exception, Uri address, EffectiveProxy proxy)

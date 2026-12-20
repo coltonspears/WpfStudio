@@ -165,7 +165,10 @@ public sealed class UserSnippetTests
             Assert.Contains(merged, snippet => snippet.Shortcut == "obsprop");
             Assert.Same(SnippetCatalog.All, UserSnippets.Merge(SnippetCatalog.All, []));
         }
-        finally { Directory.Delete(root, recursive: true); }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
     }
 
     [Fact]
@@ -185,7 +188,10 @@ public sealed class UserSnippetTests
             Assert.Equal("Wrap", Assert.Single(SnippetCatalog.SurroundsFor(".cs")).Title);
             Assert.NotNull(SnippetCatalog.Find("obsprop", ".cs"));
         }
-        finally { SnippetCatalog.User = previous; }
+        finally
+        {
+            SnippetCatalog.User = previous;
+        }
     }
 
     [Theory]

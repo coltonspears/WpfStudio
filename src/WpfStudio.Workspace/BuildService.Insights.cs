@@ -54,8 +54,14 @@ public sealed partial class BuildService
     private static async Task<BuildResult> RunSubstituteAsync(Func<ProcessStartInfo, Action<string, bool>, CancellationToken, Task<int>> run, ProcessStartInfo start, BuildOutput output, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        try { return new BuildResult(await run(start, output.Report, cancellationToken).ConfigureAwait(false), false, output.Diagnostics); }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { return new BuildResult(-1, true, output.Diagnostics); }
+        try
+        {
+            return new BuildResult(await run(start, output.Report, cancellationToken).ConfigureAwait(false), false, output.Diagnostics);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return new BuildResult(-1, true, output.Diagnostics);
+        }
     }
 
     /// <summary>Gives the flow back the capture it had before <paramref name="capture"/>.</summary>
@@ -81,7 +87,11 @@ public sealed class BuildInsightCapture : IDisposable
     private CancellationToken _cancellation;
     private int _started, _closed;
 
-    internal BuildInsightCapture(string logPath, BuildInsightCapture? outer) { LogPath = logPath; _outer = outer; }
+    internal BuildInsightCapture(string logPath, BuildInsightCapture? outer)
+    {
+        LogPath = logPath;
+        _outer = outer;
+    }
 
     public string LogPath { get; }
     /// <summary>The build's MSBuild process was started with the timing logger.</summary>

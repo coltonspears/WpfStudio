@@ -21,6 +21,7 @@ public sealed partial class CommitHistoryViewModel
     public IReadOnlyList<GitChoice<GitHistorySearchKind>> SearchKinds { get; } =
         [.. new[] { GitHistorySearchKind.Loaded, GitHistorySearchKind.Message, GitHistorySearchKind.Author, GitHistorySearchKind.Path, GitHistorySearchKind.Text }
             .Select(kind => new GitChoice<GitHistorySearchKind>(kind, GitWorkflow.HistorySearchText(kind)))];
+
     /// <summary>What the filter box searches: the loaded commits as you type, or all history when Enter is pressed.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SearchPlaceholder))]
@@ -221,7 +222,10 @@ public sealed partial class CommitHistoryViewModel
     }
 
     [RelayCommand]
-    private void ShowCommitFileHistory(GitCommitFile? file) { if (file is not null) ShowFileHistory(file.Path); }
+    private void ShowCommitFileHistory(GitCommitFile? file)
+    {
+        if (file is not null) ShowFileHistory(file.Path);
+    }
 
     // ------------------------------------------------------------------ Branch or tag here
 
@@ -254,6 +258,7 @@ public sealed partial class CommitHistoryViewModel
     public bool IsRefFormOpen => RefKind is not null;
     public bool IsTagForm => RefKind == "tag";
     public string RefFormTitle => RefCommit is null ? "" : $"New {RefKind} at {RefCommit.ShortId} \"{RefCommit.Subject}\"";
+
     /// <summary>Why the name cannot be used, shown as it is typed; null when it can.</summary>
     public string? RefProblem => RefKind is null || RefName.Length == 0 ? null
         : GitRefNameRules.Problem(RefName, host.Refs.Where(r => IsTagForm ? r.IsTag : r.IsLocal).Select(r => r.Name), RefKind);

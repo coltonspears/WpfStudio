@@ -7,6 +7,7 @@ namespace WpfStudio.Shell.Tests;
 public sealed partial class InspectionViewModelTests
 {
     private static InspectionNode Node(string id) => new(id, null, null, 1, "System.Windows.Controls.TextBlock", id, null, true);
+
     private static InspectionElement Element(InspectionNodeRequest request, string value) => new(request.Revision, request.NodeId,
         [new("Text", "System.Windows.Controls.TextBlock", "PresentationFramework", "System.String", value, "Local", true, false, false,
             new("Name", "Active", "Resolved", "The binding is active.", "Demo.RuntimeViewModel"))], "Demo.RuntimeViewModel", true);
@@ -249,8 +250,16 @@ public sealed partial class InspectionViewModelTests
         int picks = 0, highlights = 0;
         var session = new FakeSession
         {
-            Pick = request => { picks++; return Task.FromResult(new InspectionPickState(true, 1)); },
-            Highlight = request => { highlights++; return Task.FromResult(new InspectionHighlightResult(true)); }
+            Pick = request =>
+            {
+                picks++;
+                return Task.FromResult(new InspectionPickState(true, 1));
+            },
+            Highlight = request =>
+            {
+                highlights++;
+                return Task.FromResult(new InspectionHighlightResult(true));
+            }
         };
         await using var model = new InspectionViewModel(new InlineDispatcher()) { AutoRefresh = false };
         await model.AttachAsync(session, debugging: true);
@@ -276,10 +285,13 @@ public sealed partial class InspectionViewModelTests
         public int ModuleReads { get; private set; }
         public List<AppearanceRequest> AppearanceRequests { get; } = [];
         public List<BindingSourceRequest> BindingSourceRequests { get; } = [];
+
         public Func<BindingSourceRequest, Task<BindingSourceResponse>> BindingSource { get; set; } = request =>
             Task.FromResult(new BindingSourceResponse(request, false, Status: "Binding source is not configured in this test."));
+
         public Func<AppearanceRequest, Task<AppearanceResponse>> Appearance { get; set; } = request =>
             Task.FromResult(new AppearanceResponse(request, AppearanceSnapshot.Unavailable("Appearance is not configured in this test.")));
+
         public IReadOnlyList<InspectionNode> Nodes { get; set; } = [Node("first"), Node("second")];
         public Func<InspectionNodeRequest, Task<InspectionElement>> Inspect { get; set; } = r => Task.FromResult(Element(r, "Hello"));
         public Func<CancellationToken, Task<InspectionHello>>? Wait { get; set; }
@@ -288,29 +300,59 @@ public sealed partial class InspectionViewModelTests
         public Func<InspectionPickRequest, Task<InspectionPickState>> Pick { get; set; } = request => Task.FromResult(new InspectionPickState(request.Enabled, 1));
         public Func<InspectionHighlightRequest, Task<InspectionHighlightResult>> Highlight { get; set; } = request => Task.FromResult(new InspectionHighlightResult(true));
         public Func<InspectionPropertyEdit, Task<InspectionPropertyValidation>> Validate { get; set; } = request => Task.FromResult(new InspectionPropertyValidation(true));
+
         public Func<InspectionSourcePropertyRequest, CancellationToken, Task<InspectionSourcePropertyResult>> ValidateSource { get; set; } =
             (request, _) => Task.FromResult(new InspectionSourcePropertyResult(false, request.Revision, request.NodeId, request.PropertyId, request.SourceEditToken,
                 Error: "Source validation is not configured in this test."));
+
         public Func<InspectionPropertyEdit, Task<InspectionPropertyEditResult>> Edit { get; set; } = request => Task.FromResult(new InspectionPropertyEditResult(request.OperationId, "Rejected"));
         public Func<InspectionEditStatusRequest, Task<InspectionPropertyEditResult>> EditStatus { get; set; } = request => Task.FromResult(new InspectionPropertyEditResult(request.OperationId, "Unknown"));
         public event Action? StateChanged;
         public Task<InspectionHello> WaitForConnectionAsync(CancellationToken cancellationToken = default) => Wait?.Invoke(cancellationToken) ?? Task.FromResult(Hello);
+
         public Task<InspectionTree> SnapshotAsync(InspectionTreeRequest? request = null, CancellationToken cancellationToken = default) =>
             Task.FromResult(Snapshot?.Invoke() ?? new InspectionTree(++Reads, Nodes, []));
+
         public Task<InspectionElement> InspectAsync(InspectionNodeRequest request, CancellationToken cancellationToken = default) => Inspect(request);
+
         public Task<AppearanceResponse> GetAppearanceAsync(AppearanceRequest request, CancellationToken cancellationToken = default)
-        { AppearanceRequests.Add(request); return Appearance(request); }
+        {
+            AppearanceRequests.Add(request);
+            return Appearance(request);
+        }
+
         public Task<BindingSourceResponse> GetBindingSourceAsync(BindingSourceRequest request, CancellationToken cancellationToken = default)
-        { BindingSourceRequests.Add(request); return BindingSource(request); }
-        public Task<InspectionModuleCatalog> GetModulesAsync(CancellationToken cancellationToken = default) { ModuleReads++; return Modules(cancellationToken); }
+        {
+            BindingSourceRequests.Add(request);
+            return BindingSource(request);
+        }
+
+        public Task<InspectionModuleCatalog> GetModulesAsync(CancellationToken cancellationToken = default)
+        {
+            ModuleReads++;
+            return Modules(cancellationToken);
+        }
+
         public Task<InspectionPickState> SetPickingAsync(InspectionPickRequest request, CancellationToken cancellationToken = default) => Pick(request);
         public Task<InspectionHighlightResult> HighlightAsync(InspectionHighlightRequest request, CancellationToken cancellationToken = default) => Highlight(request);
         public Task<InspectionPropertyValidation> ValidatePropertyAsync(InspectionPropertyEdit request, CancellationToken cancellationToken = default) => Validate(request);
         public Task<InspectionSourcePropertyResult> ValidateSourcePropertyAsync(InspectionSourcePropertyRequest request, CancellationToken cancellationToken = default) => ValidateSource(request, cancellationToken);
         public Task<InspectionPropertyEditResult> SetPropertyAsync(InspectionPropertyEdit request, CancellationToken cancellationToken = default) => Edit(request);
         public Task<InspectionPropertyEditResult> GetEditStatusAsync(InspectionEditStatusRequest request, CancellationToken cancellationToken = default) => EditStatus(request);
-        public void SetDebuggerPaused(bool paused) { IsDebuggerPaused = paused; StateChanged?.Invoke(); }
-        public Task DisconnectAsync(CancellationToken cancellationToken = default) { Disposed = true; StateChanged?.Invoke(); return Task.CompletedTask; }
+
+        public void SetDebuggerPaused(bool paused)
+        {
+            IsDebuggerPaused = paused;
+            StateChanged?.Invoke();
+        }
+
+        public Task DisconnectAsync(CancellationToken cancellationToken = default)
+        {
+            Disposed = true;
+            StateChanged?.Invoke();
+            return Task.CompletedTask;
+        }
+
         public async ValueTask DisposeAsync() => await DisconnectAsync();
     }
 }

@@ -64,7 +64,9 @@ internal sealed class CoverageMargin : AbstractMargin
     private void Apply()
     {
         if (_document is not null) _document.Changed -= Edited;
-        _document = null; _marks = null; _isEdited = false;
+        _document = null;
+        _marks = null;
+        _isEdited = false;
         _coverage = _model?.Coverage;
         if (_coverage is { } coverage && Document is { } document)
         {
@@ -144,5 +146,8 @@ internal sealed class CoverageMargin : AbstractMargin
     }
 
     // Scrolling and edits build new visual lines; a file without coverage has nothing to draw again.
-    private void Refresh(object? sender, EventArgs e) { if (_coverage is not null) InvalidateVisual(); }
+    private void Refresh(object? sender, EventArgs e)
+    {
+        if (_coverage is not null) InvalidateVisual();
+    }
 }

@@ -158,7 +158,8 @@ public sealed class XamlGeneratedNameBridgeTests
     public async Task CancellationAndByteBoundsDoNotReturnPartialProof()
     {
         await using var fixture = await Fixture.CreateAsync();
-        using var cancellation = new CancellationTokenSource(); cancellation.Cancel();
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => XamlGeneratedNameBridge.FromFieldAsync(fixture.Project,
             fixture.Compilation, fixture.Field, [fixture.Source], cancellation.Token));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => XamlGeneratedNameBridge.FromDeclarationAsync(fixture.Project,
@@ -185,8 +186,16 @@ public sealed class XamlGeneratedNameBridgeTests
         internal IFieldSymbol Field { get; }
         internal XamlGeneratedNameSource Source { get; }
         internal int DeclarationStart => Source.Text.LastIndexOf("Input", StringComparison.Ordinal);
+
         private Fixture(AdhocWorkspace workspace, string directory, Project project, Compilation compilation, IFieldSymbol field, XamlGeneratedNameSource source)
-        { _workspace = workspace; _directory = directory; Project = project; Compilation = compilation; Field = field; Source = source; }
+        {
+            _workspace = workspace;
+            _directory = directory;
+            Project = project;
+            Compilation = compilation;
+            Field = field;
+            Source = source;
+        }
 
         internal Task<XamlGeneratedNameBridgeResult> FromFieldAsync() => XamlGeneratedNameBridge.FromFieldAsync(Project, Compilation, Field, [Source]);
         internal Task<XamlGeneratedNameBridgeResult> FromDeclarationAsync() => XamlGeneratedNameBridge.FromDeclarationAsync(Project, Compilation, Source, DeclarationStart);
@@ -257,10 +266,20 @@ public sealed class XamlGeneratedNameBridgeTests
                 var field = Assert.IsAssignableFrom<IFieldSymbol>(Assert.Single(owner.GetMembers("Input")));
                 return new(workspace, directory, project, compilation, field, new(sourcePath, text));
             }
-            catch { workspace.Dispose(); Directory.Delete(directory, true); throw; }
+            catch
+            {
+                workspace.Dispose();
+                Directory.Delete(directory, true);
+                throw;
+            }
         }
 
-        public ValueTask DisposeAsync() { _workspace.Dispose(); Directory.Delete(_directory, true); return ValueTask.CompletedTask; }
+        public ValueTask DisposeAsync()
+        {
+            _workspace.Dispose();
+            Directory.Delete(_directory, true);
+            return ValueTask.CompletedTask;
+        }
     }
 
     private static MetadataReference[] CreateReferences()

@@ -22,11 +22,13 @@ public sealed class ProjectReferenceGraph
     /// </summary>
     public IReadOnlyList<string>? CycleThrough(string project, string candidate)
     {
-        project = Path.GetFullPath(project); candidate = Path.GetFullPath(candidate);
+        project = Path.GetFullPath(project);
+        candidate = Path.GetFullPath(candidate);
         if (project.Equals(candidate, StringComparison.OrdinalIgnoreCase)) return [project];
         // Breadth first, so the chain shown is the shortest one.
         var cameFrom = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase) { [candidate] = null };
-        var pending = new Queue<string>(); pending.Enqueue(candidate);
+        var pending = new Queue<string>();
+        pending.Enqueue(candidate);
         while (pending.TryDequeue(out var current))
         {
             if (current.Equals(project, StringComparison.OrdinalIgnoreCase))

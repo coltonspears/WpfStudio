@@ -45,7 +45,11 @@ public static class OpenApiImporter
         foreach (var (path, pathNode) in root.Object("paths") ?? [])
         {
             if (pathNode is not JsonObject pathItem) continue;
-            if (pathItem.Text("$ref") is not null) { warnings.Add($"{path} refers to a path item in another file, which is not followed."); continue; }
+            if (pathItem.Text("$ref") is not null)
+            {
+                warnings.Add($"{path} refers to a path item in another file, which is not followed.");
+                continue;
+            }
             var shared = pathItem.Array("parameters");
             foreach (var method in OperationMethods)
             {
@@ -53,7 +57,11 @@ public static class OpenApiImporter
                 operations++;
                 var request = Request(root, isSwagger2, path, method, operation, shared, schemes, collection, warnings);
                 var tag = operation.Array("tags") is [JsonValue first, ..] ? first.ToString() : null;
-                if (tag is null) { collection.Requests.Add(request); continue; }
+                if (tag is null)
+                {
+                    collection.Requests.Add(request);
+                    continue;
+                }
                 if (!folders.TryGetValue(tag, out var folder)) folders[tag] = folder = new ApiFolder { Name = tag };
                 folder.Requests.Add(request);
             }
@@ -79,7 +87,11 @@ public static class OpenApiImporter
         foreach (var node in (shared ?? []).Concat(operation.Array("parameters") ?? []))
         {
             var parameter = Resolve(root, node);
-            if (parameter is null) { warnings.Add($"{method.ToUpperInvariant()} {path}: a parameter refers to something outside this document."); continue; }
+            if (parameter is null)
+            {
+                warnings.Add($"{method.ToUpperInvariant()} {path}: a parameter refers to something outside this document.");
+                continue;
+            }
             if (parameter.Text("name") is { } name && parameter.Text("in") is { } location) parameters[(location, name)] = parameter;
         }
         var cookies = new List<string>();
@@ -91,12 +103,24 @@ public static class OpenApiImporter
             var description = parameter.Text("description") ?? "";
             switch (location)
             {
-                case "path": request.PathParameters.Add(new KeyValue(name, value) { Description = description }); break;
-                case "query": request.Query.Add(new KeyValue(name, value, parameter.Flag("required")) { Description = description }); break;
-                case "header": request.Headers.Add(new KeyValue(name, value, parameter.Flag("required")) { Description = description }); break;
-                case "cookie": cookies.Add(name + "=" + value); break;
-                case "body": swaggerBody = parameter; break;
-                case "formData": swaggerForm.Add(parameter); break;
+                case "path":
+                    request.PathParameters.Add(new KeyValue(name, value) { Description = description });
+                    break;
+                case "query":
+                    request.Query.Add(new KeyValue(name, value, parameter.Flag("required")) { Description = description });
+                    break;
+                case "header":
+                    request.Headers.Add(new KeyValue(name, value, parameter.Flag("required")) { Description = description });
+                    break;
+                case "cookie":
+                    cookies.Add(name + "=" + value);
+                    break;
+                case "body":
+                    swaggerBody = parameter;
+                    break;
+                case "formData":
+                    swaggerForm.Add(parameter);
+                    break;
             }
         }
         if (cookies.Count > 0) request.Headers.Add(new KeyValue("Cookie", string.Join("; ", cookies)));
@@ -146,9 +170,21 @@ public static class OpenApiImporter
             request.Body = example?.ToJsonString(ApiJson.Readable) ?? "{}";
             if (!mediaType.Equals("application/json", StringComparison.OrdinalIgnoreCase)) request.Headers.Add(new KeyValue("Content-Type", mediaType));
         }
-        else if (mediaType.Contains("xml", StringComparison.OrdinalIgnoreCase)) { request.BodyMode = BodyMode.Xml; request.Body = example.AsParameterText(); }
-        else if (mediaType.StartsWith("text/", StringComparison.OrdinalIgnoreCase)) { request.BodyMode = BodyMode.Text; request.Body = example.AsParameterText(); }
-        else { request.BodyMode = BodyMode.File; request.Headers.Add(new KeyValue("Content-Type", mediaType)); }
+        else if (mediaType.Contains("xml", StringComparison.OrdinalIgnoreCase))
+        {
+            request.BodyMode = BodyMode.Xml;
+            request.Body = example.AsParameterText();
+        }
+        else if (mediaType.StartsWith("text/", StringComparison.OrdinalIgnoreCase))
+        {
+            request.BodyMode = BodyMode.Text;
+            request.Body = example.AsParameterText();
+        }
+        else
+        {
+            request.BodyMode = BodyMode.File;
+            request.Headers.Add(new KeyValue("Content-Type", mediaType));
+        }
     }
 
     private static void SwaggerBody(JsonObject root, JsonObject operation, JsonObject? body, List<JsonObject> form, ApiRequest request)
@@ -219,7 +255,11 @@ public static class OpenApiImporter
         {
             var host = root.Text("host") ?? (fromWeb ? source!.Authority : null);
             var scheme = root.Array("schemes") is { Count: > 0 } schemes ? schemes.Select(entry => entry?.ToString()).OrderBy(entry => entry == "https" ? 0 : 1).First() : fromWeb ? source!.Scheme : "https";
-            if (host is null) { warnings.Add("The document names no host. Set baseUrl in the collection's variables."); host = "localhost"; }
+            if (host is null)
+            {
+                warnings.Add("The document names no host. Set baseUrl in the collection's variables.");
+                host = "localhost";
+            }
             return scheme + "://" + host + (root.Text("basePath") ?? "").TrimEnd('/');
         }
         if (root.Array("servers") is not [JsonObject server, ..] || server.Text("url") is not { } url)

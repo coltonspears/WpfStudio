@@ -71,6 +71,9 @@ public sealed class PackageAssetsGraphTests
             await System.IO.File.WriteAllTextAsync(Path.Combine(directory, "packages.json"), "{ damaged");
             Assert.False((await store.LoadAsync()).CheckVulnerabilitiesOnOpen);
         }
-        finally { if (Directory.Exists(directory)) Directory.Delete(directory, true); }
+        finally
+        {
+            if (Directory.Exists(directory)) Directory.Delete(directory, true);
+        }
     }
 }

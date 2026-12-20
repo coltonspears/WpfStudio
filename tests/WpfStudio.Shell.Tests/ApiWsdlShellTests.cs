@@ -129,7 +129,13 @@ public sealed class ApiWsdlShellTests : IAsyncLifetime
     private sealed class PickingFileDialog(string path) : IFileDialogService
     {
         public List<string> Filters { get; } = [];
-        public Task<string?> OpenFileAsync(string title, string filter, string? initialDirectory = null) { Filters.Add(filter); return Task.FromResult<string?>(path); }
+
+        public Task<string?> OpenFileAsync(string title, string filter, string? initialDirectory = null)
+        {
+            Filters.Add(filter);
+            return Task.FromResult<string?>(path);
+        }
+
         public Task<string?> SaveFileAsync(string title, string filter, string? suggestedFileName = null) => Task.FromResult<string?>(null);
         public Task<string?> OpenFolderAsync(string title, string? initialDirectory = null) => Task.FromResult<string?>(null);
     }
@@ -161,8 +167,14 @@ public sealed class ApiWsdlShellTests : IAsyncLifetime
             while (!_stop.IsCancellationRequested)
             {
                 TcpClient client;
-                try { client = await _listener.AcceptTcpClientAsync(_stop.Token); }
-                catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException or SocketException) { return; }
+                try
+                {
+                    client = await _listener.AcceptTcpClientAsync(_stop.Token);
+                }
+                catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException or SocketException)
+                {
+                    return;
+                }
                 using (client)
                 {
                     var stream = client.GetStream();
@@ -189,7 +201,10 @@ public sealed class ApiWsdlShellTests : IAsyncLifetime
         {
             await _stop.CancelAsync();
             _listener.Stop();
-            try { await _loop; }
+            try
+            {
+                await _loop;
+            }
             catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException or SocketException or IOException) { }
             _stop.Dispose();
         }
@@ -200,7 +215,10 @@ public sealed class ApiWsdlShellTests : IAsyncLifetime
     public async Task DisposeAsync()
     {
         foreach (var client in _clients) await client.DisposeAsync();
-        try { if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true); }
+        try
+        {
+            if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true);
+        }
         catch (IOException) { }
     }
 }

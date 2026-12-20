@@ -47,6 +47,9 @@ internal static class XamlNamespaceLibraryReader
             string name = metadata.GetString(metadata.GetAssemblyDefinition().Name);
             return new(path, name, namespaces.Distinct(StringComparer.Ordinal).ToArray(), compatible);
         }
-        catch (Exception exception) when (exception is BadImageFormatException or System.IO.IOException or UnauthorizedAccessException) { return null; }
+        catch (Exception exception) when (exception is BadImageFormatException or System.IO.IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 }

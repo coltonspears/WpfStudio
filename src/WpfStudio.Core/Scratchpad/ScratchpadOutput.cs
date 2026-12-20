@@ -11,6 +11,7 @@ public sealed record ScratchpadDiagnostic(string Path, int Line, int Column, str
 {
     public bool IsError => Severity == "error";
     public bool HasLocation => Line > 0;
+
     public override string ToString() => HasLocation
         ? $"{System.IO.Path.GetFileName(Path)}({Line},{Column}): {Severity} {Code}: {Message}"
         : $"{System.IO.Path.GetFileName(Path)}: {Severity} {Code}: {Message}";
@@ -95,8 +96,14 @@ public static partial class ScratchpadOutput
 
     public static bool SamePath(string left, string right)
     {
-        try { return string.Equals(System.IO.Path.GetFullPath(left), System.IO.Path.GetFullPath(right), StringComparison.OrdinalIgnoreCase); }
-        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException) { return false; }
+        try
+        {
+            return string.Equals(System.IO.Path.GetFullPath(left), System.IO.Path.GetFullPath(right), StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return false;
+        }
     }
 
     /// <summary>"3 errors; first at line 12", "1 warning", or "" when there are none.</summary>

@@ -23,15 +23,31 @@ public sealed partial class ShellViewModel
     [RelayCommand]
     private Task ExtractUserControlAsync() => GuardAsync(async () =>
     {
-        if (ActiveDocument is not { IsXaml: true } editor) { Status = "Open a XAML view and put the caret on the element to extract to a UserControl."; return; }
-        if (editor.IsReadOnly) { Status = "This XAML document is read-only, so nothing can be extracted from it."; return; }
+        if (ActiveDocument is not { IsXaml: true } editor)
+        {
+            Status = "Open a XAML view and put the caret on the element to extract to a UserControl.";
+            return;
+        }
+        if (editor.IsReadOnly)
+        {
+            Status = "This XAML document is read-only, so nothing can be extracted from it.";
+            return;
+        }
         var state = editor.State;
         var document = new XamlCompletionRequest(state.Path, state.Content, Math.Clamp(state.CaretOffset, 0, state.Content.Length), state.Version, editor.XamlProjectPath);
         var request = new XamlExtractRequest(document, editor.SelectionLength > 0 ? editor.SelectionStart : 0, Math.Max(0, editor.SelectionLength));
         Status = "Reading the element to extract…";
         var plan = await _workspace.PlanXamlExtractAsync(request, _lifetime.Token);
-        if (plan.Error is { } error) { Status = error; return; }
-        if (!XamlExtractSourceCurrent(editor, document)) { Status = XamlExtractStale; return; }
+        if (plan.Error is { } error)
+        {
+            Status = error;
+            return;
+        }
+        if (!XamlExtractSourceCurrent(editor, document))
+        {
+            Status = XamlExtractStale;
+            return;
+        }
         Status = "";
         XamlExtract.Open(editor, request, plan);
     });
@@ -40,14 +56,26 @@ public sealed partial class ShellViewModel
     private async Task<string?> SubmitXamlExtractAsync(XamlExtractViewModel form)
     {
         if (form is not { Editor: { } editor, Request: { } request }) return null;
-        if (!XamlExtractSourceCurrent(editor, request.Document)) { form.Close(); Status = XamlExtractStale; return null; }
+        if (!XamlExtractSourceCurrent(editor, request.Document))
+        {
+            form.Close();
+            Status = XamlExtractStale;
+            return null;
+        }
         XamlRefactoringResult result;
         try
         {
             result = await _workspace.ExtractXamlAsync(request with { Name = form.Name.Trim(), Folder = form.Folder?.Path, CopyResources = form.CopyResources && form.HasResources }, _lifetime.Token);
         }
-        catch (OperationCanceledException) { form.Close(); return null; }
-        catch (Exception ex) { return ex.Message; }
+        catch (OperationCanceledException)
+        {
+            form.Close();
+            return null;
+        }
+        catch (Exception ex)
+        {
+            return ex.Message;
+        }
         if (result.Error is { } error) return error;
         form.Close();
         await GuardAsync(() => ReviewXamlExtractAsync(editor, request, form.Title, result));
@@ -69,7 +97,11 @@ public sealed partial class ShellViewModel
     /// </summary>
     private async Task ReviewXamlExtractAsync(EditorViewModel editor, XamlExtractRequest request, string title, XamlRefactoringResult result)
     {
-        if (result.Edit is not { Documents.Count: > 0 } edit) { Status = "Extracting would change nothing here."; return; }
+        if (result.Edit is not { Documents.Count: > 0 } edit)
+        {
+            Status = "Extracting would change nothing here.";
+            return;
+        }
         VerifiedEditPipeline.RequireVerifiedTargets(edit.Documents, "The extraction", "Extract to UserControl again.");
         var existing = edit.Documents.Where(target => !target.Create).ToArray();
         var created = edit.Documents.Where(target => target.Create).Select(target => Path.GetFullPath(target.Path)).ToArray();
@@ -83,9 +115,14 @@ public sealed partial class ShellViewModel
                 && created.All(path => _store.Find(path) is null && !File.Exists(path));
             switch (await _verifiedEdits.ReviewAsync(title, changes, string.Join(Environment.NewLine, edit.Warnings), Current))
             {
-                case VerifiedEditReview.Unchanged: Status = "Extracting would change nothing here."; return;
-                case VerifiedEditReview.Declined: Status = title + ": cancelled"; return;
-                case VerifiedEditReview.StaleBeforeReview or VerifiedEditReview.StaleAfterReview: throw new InvalidOperationException(XamlExtractStale);
+                case VerifiedEditReview.Unchanged:
+                    Status = "Extracting would change nothing here.";
+                    return;
+                case VerifiedEditReview.Declined:
+                    Status = title + ": cancelled";
+                    return;
+                case VerifiedEditReview.StaleBeforeReview or VerifiedEditReview.StaleAfterReview:
+                    throw new InvalidOperationException(XamlExtractStale);
             }
             await _verifiedEdits.ApplyAsync(changes, Current, _lifetime.Token);
             applied = true;

@@ -36,18 +36,31 @@ public sealed partial class ShellViewModel : ICodeMetricHost
     WorkspaceSnapshot? ICodeMetricHost.Workspace => Workspace;
     string? ICodeMetricHost.ActiveCSharpFile => ActiveDocument is { IsCSharp: true } editor ? editor.State.Path : null;
     CancellationToken ICodeMetricHost.Lifetime => _lifetime.Token;
-    async Task ICodeMetricHost.SyncEditorsAsync(CancellationToken token) { foreach (var document in Documents.Where(document => document.IsCSharp).ToArray()) await document.SyncAsync(token); }
+
+    async Task ICodeMetricHost.SyncEditorsAsync(CancellationToken token)
+    {
+        foreach (var document in Documents.Where(document => document.IsCSharp).ToArray()) await document.SyncAsync(token);
+    }
+
     Task<CodeMetricsResult> ICodeMetricHost.GetCodeMetricsAsync(CodeMetricsRequest request, CancellationToken token) => _workspace.GetCodeMetricsAsync(request, token);
     Task<CodeMetricHistoryRead> ICodeMetricHost.ReadChangeHistoryAsync(string workspacePath, DateTimeOffset? since, CancellationToken token) => Features.GitService.ReadChangeHistoryAsync(workspacePath, since, token);
     Task ICodeMetricHost.NavigateAsync(string path, int line, int column) => NavigateAsync(path, line, column);
     bool ICodeMetricHost.CopyText(string text) => _clipboard.TrySetText(text);
     Task<string?> ICodeMetricHost.PickCsvPathAsync(string suggestedFileName) => _files.SaveFileAsync("Save code metrics as CSV", "CSV (*.csv)|*.csv", suggestedFileName);
+
     async Task<CodeMetricThresholds?> ICodeMetricHost.LoadThresholdsAsync(string workspacePath, CancellationToken token) =>
         (await CodeMetricThresholdStore.LoadAsync(workspacePath, token)).FirstOrDefault();
+
     void ICodeMetricHost.SaveThresholds(string workspacePath, CodeMetricThresholds thresholds) =>
         CodeMetricThresholdStore.SaveAsync(workspacePath, [thresholds], _lifetime.Token).Forget(ReportBackgroundFault);
+
     void ICodeMetricHost.ReportStatus(string status) => Status = status;
-    void ICodeMetricHost.OverlayChanged(bool open) { if (open) Designer.IsOverlayOpen = true; else UpdateDesignerOverlay(); }
+
+    void ICodeMetricHost.OverlayChanged(bool open)
+    {
+        if (open) Designer.IsOverlayOpen = true; else UpdateDesignerOverlay();
+    }
+
     DateTimeOffset ICodeMetricHost.Now => DateTimeOffset.Now;
     TimeZoneInfo ICodeMetricHost.TimeZone => TimeZoneInfo.Local;
 }

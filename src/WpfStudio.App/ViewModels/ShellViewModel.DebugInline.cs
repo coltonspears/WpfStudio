@@ -91,7 +91,11 @@ public sealed partial class ShellViewModel
         var frame = Debugger.SelectedFrame;
         if (ReferenceEquals(frame, _debugInlineRanFrom)) frame = null;
         var document = toggles.ShowValues && Debugger.IsStopped && frame is { Path.Length: > 0, Line: > 0 } ? DebugInlineDocumentFor(frame.Path) : null;
-        if (frame is null || document is null) { ClearDebugInline(); return; }
+        if (frame is null || document is null)
+        {
+            ClearDebugInline();
+            return;
+        }
         // Each stop makes new frames, so the same frame object is the same stop.
         if (ReferenceEquals(frame, _debugInlineFrame) && ReferenceEquals(document, _debugInlineDocument)) return;
         ClearDebugInline();
@@ -104,8 +108,14 @@ public sealed partial class ShellViewModel
     private EditorViewModel? DebugInlineDocumentFor(string path)
     {
         string full;
-        try { full = Path.GetFullPath(path); }
-        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { return null; }
+        try
+        {
+            full = Path.GetFullPath(path);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return null;
+        }
         return Documents.FirstOrDefault(document => document.IsCSharp && string.Equals(document.State.Path, full, StringComparison.OrdinalIgnoreCase));
     }
 
@@ -166,8 +176,14 @@ public sealed partial class ShellViewModel
             else
             {
                 DebugInlineFrameValues? read;
-                try { read = await (DebugInlineReader ?? ReadDebugInlineValuesAsync)(frame, token); }
-                catch (Exception ex) when (ex is not OperationCanceledException) { read = null; } // The Debugger pane says what went wrong; the editor just shows no values.
+                try
+                {
+                    read = await (DebugInlineReader ?? ReadDebugInlineValuesAsync)(frame, token);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    read = null;
+                } // The Debugger pane says what went wrong; the editor just shows no values.
                 if (read is null || token.IsCancellationRequested) return;
                 values = read;
                 _debugInlineRead = (frame, values);

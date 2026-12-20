@@ -14,10 +14,13 @@ internal sealed class InspectionHostStub : IInspectionRequestHost
     public Func<InspectionBindingSourceNavigation, CancellationToken, Task<string>>? BindingSource { get; set; }
     public Func<InspectionSourceEditRequest, CancellationToken, Task<InspectionSourceEditOutcome>>? SourceEdit { get; set; }
     public Task LaunchAsync(bool debug) => (Launch ?? throw new InvalidOperationException("Unexpected launch request."))(debug);
+
     public Task<string> NavigateSourceAsync(InspectionSourceRequest request, CancellationToken cancellationToken) =>
         (Source ?? throw new InvalidOperationException("Unexpected source request."))(request, cancellationToken);
+
     public Task<string> NavigateBindingSourceAsync(InspectionBindingSourceNavigation navigation, CancellationToken cancellationToken) =>
         (BindingSource ?? throw new InvalidOperationException("Unexpected binding source request."))(navigation, cancellationToken);
+
     public Task<InspectionSourceEditOutcome> EditSourceAsync(InspectionSourceEditRequest request, CancellationToken cancellationToken) =>
         (SourceEdit ?? throw new InvalidOperationException("Unexpected source edit request."))(request, cancellationToken);
 }
@@ -30,12 +33,16 @@ internal sealed class DesignerHostStub : IDesignerSourceHost
     public Func<PreviewBindingSourceNavigation, CancellationToken, Task<string>>? BindingSource { get; set; }
     public Action<SourceLocation>? Revealed { get; set; }
     public void RevealSelection(SourceLocation source) => Revealed?.Invoke(source);
+
     public Task<bool> ReviewPropertyEditAsync(XamlPropertyEditResult proposal) =>
         (PropertyEdit ?? throw new InvalidOperationException("Unexpected property edit."))(proposal);
+
     public Task<bool> ReviewLayoutEditAsync(DesignerLayoutSourceEdit edit) =>
         (LayoutEdit ?? throw new InvalidOperationException("Unexpected layout edit."))(edit);
+
     public Task<bool> ReviewDesignDataEditAsync(XamlPropertyEditResult proposal, Func<bool> isCurrent) =>
         (DesignDataEdit ?? throw new InvalidOperationException("Unexpected design data edit."))(proposal, isCurrent);
+
     public Task<string> NavigateBindingSourceAsync(PreviewBindingSourceNavigation navigation, CancellationToken cancellationToken) =>
         (BindingSource ?? throw new InvalidOperationException("Unexpected binding source request."))(navigation, cancellationToken);
 }
@@ -44,8 +51,20 @@ internal static class HostStubs
 {
     private static readonly ConditionalWeakTable<InspectionViewModel, InspectionHostStub> InspectionHosts = new();
     private static readonly ConditionalWeakTable<DesignerViewModel, DesignerHostStub> DesignerHosts = new();
+
     public static InspectionHostStub StubHost(this InspectionViewModel model) =>
-        InspectionHosts.GetValue(model, owner => { var stub = new InspectionHostStub(); owner.AttachHost(stub); return stub; });
+        InspectionHosts.GetValue(model, owner =>
+        {
+            var stub = new InspectionHostStub();
+            owner.AttachHost(stub);
+            return stub;
+        });
+
     public static DesignerHostStub StubHost(this DesignerViewModel model) =>
-        DesignerHosts.GetValue(model, owner => { var stub = new DesignerHostStub(); owner.AttachSourceHost(stub); return stub; });
+        DesignerHosts.GetValue(model, owner =>
+        {
+            var stub = new DesignerHostStub();
+            owner.AttachSourceHost(stub);
+            return stub;
+        });
 }

@@ -18,6 +18,7 @@ public sealed class XamlNameProjectionIntegrationTests
           </StackPanel>
         </Window>
         """;
+
     private const string Code = """
         using System.Windows;
         namespace ProjectionFixture;
@@ -236,7 +237,10 @@ public sealed class XamlNameProjectionIntegrationTests
             Assert.Equal(Markup, await File.ReadAllTextAsync(fixture.XamlPath));
             Assert.Equal(Code, await File.ReadAllTextAsync(fixture.CodePath));
         }
-        finally { await File.WriteAllBytesAsync(generated, before); }
+        finally
+        {
+            await File.WriteAllBytesAsync(generated, before);
+        }
         await fixture.AssertGeneratedUnchangedAsync();
     }
 
@@ -388,23 +392,39 @@ public sealed class XamlNameProjectionIntegrationTests
     }
 
     private static bool MissingField(WorkspaceDiagnostic diagnostic) => diagnostic.Severity == "Error" && diagnostic.Id is "CS0103" or "CS1061";
+
     private static bool IsGenerated(string path) => path.Replace('\\', '/').Contains("/obj/", StringComparison.OrdinalIgnoreCase)
         || path.EndsWith(".g.cs", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".g.i.cs", StringComparison.OrdinalIgnoreCase);
+
     private static string Hash(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));
+
     private static string ApplyText(string text, IEnumerable<TextEdit> edits)
-    { foreach (var edit in edits.OrderByDescending(edit => edit.Start)) text = text.Remove(edit.Start, edit.Length).Insert(edit.Start, edit.NewText); return text; }
+    {
+        foreach (var edit in edits.OrderByDescending(edit => edit.Start)) text = text.Remove(edit.Start, edit.Length).Insert(edit.Start, edit.NewText);
+        return text;
+    }
 
     private sealed class Fixture : IAsyncDisposable
     {
         private readonly Dictionary<string, string> _generatedHashes;
+
         private Fixture(string root, string project, string xaml, string[] codePaths, WorkspaceClient client, Dictionary<string, string> generatedHashes)
-        { Root = root; Project = project; XamlPath = xaml; CodePaths = codePaths; Client = client; _generatedHashes = generatedHashes; }
+        {
+            Root = root;
+            Project = project;
+            XamlPath = xaml;
+            CodePaths = codePaths;
+            Client = client;
+            _generatedHashes = generatedHashes;
+        }
+
         public string Root { get; }
         public string Project { get; }
         public string XamlPath { get; }
         public string[] CodePaths { get; }
         public string CodePath => CodePaths[0];
         public WorkspaceClient Client { get; }
+
         public Dictionary<string, string> Initial => CodePaths.ToDictionary(path => path, _ => Code, StringComparer.OrdinalIgnoreCase)
             .Append(new KeyValuePair<string, string>(XamlPath, Markup)).ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.OrdinalIgnoreCase);
 
@@ -518,12 +538,16 @@ public sealed class XamlNameProjectionIntegrationTests
             Directory.CreateDirectory(root);
             string xaml = Path.Combine(root, "View.xaml");
             await File.WriteAllTextAsync(xaml, Markup);
-            var projects = new List<string>(); var codePaths = new List<string>();
+            var projects = new List<string>();
+            var codePaths = new List<string>();
             foreach (string name in linked ? new[] { "First", "Second" } : ["First"])
             {
-                string directory = Path.Combine(root, name); Directory.CreateDirectory(directory);
-                string project = Path.Combine(directory, name + ".csproj"); projects.Add(project);
-                string code = Path.Combine(directory, "View.xaml.cs"); codePaths.Add(code);
+                string directory = Path.Combine(root, name);
+                Directory.CreateDirectory(directory);
+                string project = Path.Combine(directory, name + ".csproj");
+                projects.Add(project);
+                string code = Path.Combine(directory, "View.xaml.cs");
+                codePaths.Add(code);
                 await File.WriteAllTextAsync(project, $"<Project Sdk='Microsoft.NET.Sdk'><PropertyGroup><TargetFramework>{framework}</TargetFramework><UseWPF>true</UseWPF></PropertyGroup><ItemGroup><Page Include='../View.xaml' Link='View.xaml'/></ItemGroup></Project>");
                 await File.WriteAllTextAsync(code, Code);
                 // A build restores first, so a separate restore would only start another process.
@@ -549,10 +573,17 @@ public sealed class XamlNameProjectionIntegrationTests
                 Assert.NotEmpty(hashes);
                 return new(root, projects[0], xaml, codePaths.ToArray(), client, hashes);
             }
-            catch { await client.DisposeAsync(); throw; }
+            catch
+            {
+                await client.DisposeAsync();
+                throw;
+            }
         }
 
         public async ValueTask DisposeAsync()
-        { await Client.DisposeAsync(); Directory.Delete(Root, recursive: true); }
+        {
+            await Client.DisposeAsync();
+            Directory.Delete(Root, recursive: true);
+        }
     }
 }

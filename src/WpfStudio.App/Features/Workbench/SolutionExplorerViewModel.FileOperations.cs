@@ -27,7 +27,10 @@ public sealed partial class SolutionExplorerViewModel
     private (string? Sdk, IReadOnlyList<ProjectTemplate> Templates)? _templates;
 
     /// <summary>The form shown over the window: the name of a new or renamed item, the reference checklist, or a new project.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsFormOpen))] public partial ExplorerForm? Form { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsFormOpen))]
+    public partial ExplorerForm? Form { get; set; }
+
     public bool IsFormOpen => Form is not null;
     /// <summary>Something was cut or copied and can be pasted.</summary>
     public bool HasFileClipboard => _fileClipboard is not null;
@@ -52,11 +55,13 @@ public sealed partial class SolutionExplorerViewModel
         if (e.PropertyName == nameof(SelectedNode)) OnPropertyChanged(nameof(CanRemoveSelectedProject));
     }
 
-    [RelayCommand] private void CancelForm() => Form = null;
+    [RelayCommand]
+    private void CancelForm() => Form = null;
 
     // ------------------------------------------------------------------ Add
     /// <summary>Asks for the name of a new class, interface, record, enum, struct, folder or file in the selected project or folder.</summary>
-    [RelayCommand] private Task AddItemAsync(string? kindLabel) => _host.GuardAsync(() =>
+    [RelayCommand]
+    private Task AddItemAsync(string? kindLabel) => _host.GuardAsync(() =>
     {
         var (project, directory) = TargetFolder();
         var kind = ExplorerItemKind.All.FirstOrDefault(kind => kind.Label == kindLabel) ?? ExplorerItemKind.All[0];
@@ -96,12 +101,14 @@ public sealed partial class SolutionExplorerViewModel
             var folder = Path.Combine(directory, name);
             FileTransfers.CreateFolder(folder, boundary);
             Form = null;
-            Patch.Added(folder, true, project.ProjectPath); Patch.Select(folder, project.ProjectPath);
+            Patch.Added(folder, true, project.ProjectPath);
+            Patch.Select(folder, project.ProjectPath);
             _host.ReportStatus($"Added the folder {name}");
             return;
         }
         var path = Path.Combine(directory, kind.IsCode ? name + ".cs" : name);
-        var text = ""; var caret = 0;
+        var text = "";
+        var caret = 0;
         if (kind.Code is { } code)
         {
             var context = await ContextAsync(project);
@@ -123,15 +130,20 @@ public sealed partial class SolutionExplorerViewModel
             }
         }
         // The filter deletes the new file and returns false, so the exception goes on unchanged with its stack.
-        catch when (DeleteQuietly(path)) { throw; }
+        catch when (DeleteQuietly(path))
+        {
+            throw;
+        }
         Form = null;
-        Patch.Added(path, false, project.ProjectPath); Patch.Select(path, project.ProjectPath);
+        Patch.Added(path, false, project.ProjectPath);
+        Patch.Select(path, project.ProjectPath);
         host.ProjectFilesChanged($"Added {Path.GetFileName(path)}");
         await host.OpenAtAsync(path, caret);
     }
 
     /// <summary>Copies a file from anywhere into the selected folder; a legacy project lists it too.</summary>
-    [RelayCommand] private Task AddExistingFileAsync() => _host.GuardAsync(async () =>
+    [RelayCommand]
+    private Task AddExistingFileAsync() => _host.GuardAsync(async () =>
     {
         var (project, directory) = TargetFolder();
         var source = await FileHost.Files.OpenFileAsync("Add existing file", "All files|*.*", directory);
@@ -140,10 +152,19 @@ public sealed partial class SolutionExplorerViewModel
     });
 
     // ------------------------------------------------------------------ Rename
-    [RelayCommand] private Task RenameAsync() => _host.GuardAsync(async () =>
+    [RelayCommand]
+    private Task RenameAsync() => _host.GuardAsync(async () =>
     {
-        if (SelectedNode is { IsLinkedItem: true } linked) { RequireOwnItems([(linked.Path, linked.ProjectPath)], "renamed"); return; }
-        if (SelectedNode is not { IsProjectItem: true } node) { _host.ReportStatus("Select a file or folder to rename"); return; }
+        if (SelectedNode is { IsLinkedItem: true } linked)
+        {
+            RequireOwnItems([(linked.Path, linked.ProjectPath)], "renamed");
+            return;
+        }
+        if (SelectedNode is not { IsProjectItem: true } node)
+        {
+            _host.ReportStatus("Select a file or folder to rename");
+            return;
+        }
         RequireOwnItems([(node.Path, node.ProjectPath)], "renamed");
         var isFolder = node.Kind == ExplorerNodeKind.Folder;
         var project = ProjectOf(node);
@@ -181,8 +202,14 @@ public sealed partial class SolutionExplorerViewModel
 
     private static async Task<string?> ReadSmallTextAsync(string path)
     {
-        try { return new FileInfo(path).Length > 2_000_000 ? null : await File.ReadAllTextAsync(path); }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return null; }
+        try
+        {
+            return new FileInfo(path).Length > 2_000_000 ? null : await File.ReadAllTextAsync(path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     private async Task RenameItemAsync(ExplorerNode node, WorkspaceProject? project, bool isFolder, string newName, (string? File, string? Type) type)
@@ -196,7 +223,8 @@ public sealed partial class SolutionExplorerViewModel
         // that cannot be changed, or a change the user declines, stops the rename with nothing changed.
         (FileChange? Change, string Notes)? projectChange = project is null ? null : await PrepareProjectRenameAsync(project, plan.Moves);
         Form = null;
-        var started = false; var typeRenamed = false;
+        var started = false;
+        var typeRenamed = false;
         IReadOnlyList<FileMove>? done = null;
         async Task<bool> RenameOnDisk()
         {
@@ -219,7 +247,11 @@ public sealed partial class SolutionExplorerViewModel
                 ? await host.ReviewAndApplyAsync($"Update {Path.GetFileName(project!.ProjectPath)}", [change], projectChange.Value.Notes, save: true, RenameOnDisk)
                 : await RenameOnDisk();
             // Declined before anything changed: the project file review, or renaming the file without its type.
-            if (!completed) { _host.ReportStatus(started ? "Nothing was renamed." : "Nothing was renamed: the project file change was declined."); return; }
+            if (!completed)
+            {
+                _host.ReportStatus(started ? "Nothing was renamed." : "Nothing was renamed: the project file change was declined.");
+                return;
+            }
         }
         catch (Exception failure) when (failure is not OperationCanceledException)
         {
@@ -231,10 +263,19 @@ public sealed partial class SolutionExplorerViewModel
     }
 
     // ------------------------------------------------------------------ Delete
-    [RelayCommand] private Task DeleteAsync() => _host.GuardAsync(async () =>
+    [RelayCommand]
+    private Task DeleteAsync() => _host.GuardAsync(async () =>
     {
-        if (SelectedNode is { IsLinkedItem: true } linked) { RequireOwnItems([(linked.Path, linked.ProjectPath)], "deleted"); return; }
-        if (SelectedNode is not { IsProjectItem: true } node) { _host.ReportStatus("Select a file or folder to delete"); return; }
+        if (SelectedNode is { IsLinkedItem: true } linked)
+        {
+            RequireOwnItems([(linked.Path, linked.ProjectPath)], "deleted");
+            return;
+        }
+        if (SelectedNode is not { IsProjectItem: true } node)
+        {
+            _host.ReportStatus("Select a file or folder to delete");
+            return;
+        }
         var host = FileHost;
         var boundary = Boundary();
         var plan = FileMoves.Deletion([node.Path], FileProbe.Disk);
@@ -252,15 +293,24 @@ public sealed partial class SolutionExplorerViewModel
         // The project file is read first, changed only once the items are in the Recycle Bin, and the tabs are closed last:
         // when Windows refuses or the user cancels its warning, the project file and the unsaved edits are as they were.
         var projectChange = project is null ? null : RemoveFromProject(project, await FileHost.ReadProjectFileAsync(project.ProjectPath), plan.Paths);
-        bool attempted = false, recycled = false; string? error = null;
-        bool Recycle() { attempted = true; return recycled = host.RecycleBin.TryRecycle(plan.Paths, out error); }
+        bool attempted = false, recycled = false;
+        string? error = null;
+        bool Recycle()
+        {
+            attempted = true;
+            return recycled = host.RecycleBin.TryRecycle(plan.Paths, out error);
+        }
         var projectNote = "";
         if (projectChange is { } change)
         {
             try
             {
                 await host.ReviewAndApplyAsync($"Update {Path.GetFileName(project!.ProjectPath)}", [change.Change], change.Notes, save: true, () => Task.FromResult(Recycle()));
-                if (!attempted) { _host.ReportStatus("Nothing was deleted: the project file change was declined."); return; }
+                if (!attempted)
+                {
+                    _host.ReportStatus("Nothing was deleted: the project file change was declined.");
+                    return;
+                }
             }
             catch (Exception failure) when (recycled && failure is not OperationCanceledException)
             {
@@ -289,9 +339,14 @@ public sealed partial class SolutionExplorerViewModel
     });
 
     /// <summary>Takes a linked file out of the project, after review. The file itself stays where it is, for the projects that share it.</summary>
-    [RelayCommand] private Task RemoveLinkFromProjectAsync() => _host.GuardAsync(async () =>
+    [RelayCommand]
+    private Task RemoveLinkFromProjectAsync() => _host.GuardAsync(async () =>
     {
-        if (SelectedNode is not { IsLinkedItem: true } node || ProjectOf(node) is not { } project) { _host.ReportStatus("Select a linked file to remove from its project"); return; }
+        if (SelectedNode is not { IsLinkedItem: true } node || ProjectOf(node) is not { } project)
+        {
+            _host.ReportStatus("Select a linked file to remove from its project");
+            return;
+        }
         var host = FileHost;
         var editor = new ProjectFileEditor(project.ProjectPath, await host.ReadProjectFileAsync(project.ProjectPath));
         if (editor.RemoveItems([node.Path]) is not { } change)
@@ -299,43 +354,66 @@ public sealed partial class SolutionExplorerViewModel
             _host.ReportStatus($"{Path.GetFileName(project.ProjectPath)} does not name {node.Name} directly. Edit the project file to remove it.");
             return;
         }
-        if (!await host.ReviewAndApplyAsync($"Update {Path.GetFileName(project.ProjectPath)}", [change], Notes(editor), save: true)) { _host.ReportStatus("Nothing was removed: the project file change was declined."); return; }
+        if (!await host.ReviewAndApplyAsync($"Update {Path.GetFileName(project.ProjectPath)}", [change], Notes(editor), save: true))
+        {
+            _host.ReportStatus("Nothing was removed: the project file change was declined.");
+            return;
+        }
         host.ProjectFilesChanged($"Removed {node.Name} from {project.Name}. The file itself was not changed.");
     });
 
     // ------------------------------------------------------------------ Cut, copy, paste, duplicate, drag
-    [RelayCommand] private void CutItem() => Remember(cut: true);
-    [RelayCommand] private void CopyItem() => Remember(cut: false);
+    [RelayCommand]
+    private void CutItem() => Remember(cut: true);
+
+    [RelayCommand]
+    private void CopyItem() => Remember(cut: false);
 
     private void Remember(bool cut)
     {
-        if (SelectedNode is not { IsProjectItem: true } node) { _host.ReportStatus($"Select a file or folder to {(cut ? "cut" : "copy")}"); return; }
+        if (SelectedNode is not { IsProjectItem: true } node)
+        {
+            _host.ReportStatus($"Select a file or folder to {(cut ? "cut" : "copy")}");
+            return;
+        }
         _fileClipboard = ([node.Path], cut, node.ProjectPath);
         OnPropertyChanged(nameof(HasFileClipboard));
         _host.ReportStatus($"{(cut ? "Cut" : "Copied")} {node.Name}. Select a folder and paste (Ctrl+V).");
     }
 
-    [RelayCommand] private Task PasteAsync() => _host.GuardAsync(async () =>
+    [RelayCommand]
+    private Task PasteAsync() => _host.GuardAsync(async () =>
     {
-        if (_fileClipboard is not { } clipboard) { _host.ReportStatus("Cut or copy a file or folder first"); return; }
+        if (_fileClipboard is not { } clipboard)
+        {
+            _host.ReportStatus("Cut or copy a file or folder first");
+            return;
+        }
         var (project, directory) = TargetFolder();
         if (clipboard.Cut) RequireOwnItems(clipboard.Paths.Select(path => (path, clipboard.ProjectPath)), "moved");
         if (await TransferAsync(clipboard.Paths, project, directory, copy: !clipboard.Cut, clipboard.Cut ? "Moved" : "Pasted") && clipboard.Cut)
         {
             // What was cut is now somewhere else; pasting it again would find nothing.
-            _fileClipboard = null; OnPropertyChanged(nameof(HasFileClipboard));
+            _fileClipboard = null;
+            OnPropertyChanged(nameof(HasFileClipboard));
         }
     });
 
-    [RelayCommand] private Task DuplicateAsync() => _host.GuardAsync(async () =>
+    [RelayCommand]
+    private Task DuplicateAsync() => _host.GuardAsync(async () =>
     {
-        if (SelectedNode is not { IsProjectItem: true } node || ProjectOf(node) is not { } project) { _host.ReportStatus("Select a file or folder to duplicate"); return; }
+        if (SelectedNode is not { IsProjectItem: true } node || ProjectOf(node) is not { } project)
+        {
+            _host.ReportStatus("Select a file or folder to duplicate");
+            return;
+        }
         var plan = FileMoves.Duplicate(node.Path, FileProbe.Disk);
         await ApplyTransferAsync(plan, project, copy: true, "Duplicated");
     });
 
     /// <summary>Drag and drop: the items move into the target's folder, or are copied with Ctrl.</summary>
-    [RelayCommand] private Task DropAsync(ExplorerDrop? drop) => _host.GuardAsync(async () =>
+    [RelayCommand]
+    private Task DropAsync(ExplorerDrop? drop) => _host.GuardAsync(async () =>
     {
         if (drop is null || drop.Items.Count == 0) return;
         RequireOwnItems(drop.Items.Select(item => (item.Path, item.ProjectPath)), drop.Copy ? "copied" : "moved");
@@ -416,7 +494,10 @@ public sealed partial class SolutionExplorerViewModel
         async Task<ProjectFileEditor> EditorFor(WorkspaceProject owner) => editors.TryGetValue(owner.ProjectPath, out var known) ? known
             : editors[owner.ProjectPath] = new ProjectFileEditor(owner.ProjectPath, await FileHost.ReadProjectFileAsync(owner.ProjectPath));
         // Each edit of one project file builds on the ones before it, so its last change holds them all.
-        void Keep(FileChange? change) { if (change is not null) latest[change.Path] = change; }
+        void Keep(FileChange? change)
+        {
+            if (change is not null) latest[change.Path] = change;
+        }
         var joins = copy || sourceProjects.Any(source => source.ProjectPath != project.ProjectPath);
         if (!copy)
         {
@@ -440,7 +521,11 @@ public sealed partial class SolutionExplorerViewModel
             var left = FileTransfers.Revert(done, copy: true);
             return left.Count == 0 ? "The copies were removed." : $"These copies could not be removed: {string.Join(", ", left.Select(move => Relative(move.Destination)))}.";
         }
-        try { await MoveBackAsync(done); return "The files were moved back."; }
+        try
+        {
+            await MoveBackAsync(done);
+            return "The files were moved back.";
+        }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
             return $"Moving them back failed too ({exception.Message}): they are in {Relative(Path.GetDirectoryName(done[0].Destination)!)}.";
@@ -477,13 +562,19 @@ public sealed partial class SolutionExplorerViewModel
     }
 
     // ------------------------------------------------------------------ Terminal and paths
-    [RelayCommand] private Task OpenInTerminalAsync() => _host.GuardAsync(async () =>
+    [RelayCommand]
+    private Task OpenInTerminalAsync() => _host.GuardAsync(async () =>
     {
-        if (SelectedNode?.Directory is not { } directory || !Directory.Exists(directory)) { _host.ReportStatus("Select a file, folder or project to open a terminal in its folder"); return; }
+        if (SelectedNode?.Directory is not { } directory || !Directory.Exists(directory))
+        {
+            _host.ReportStatus("Select a file, folder or project to open a terminal in its folder");
+            return;
+        }
         await FileHost.OpenTerminalAsync(directory);
     });
 
-    [RelayCommand] private void CopyRelativePath()
+    [RelayCommand]
+    private void CopyRelativePath()
     {
         if (SelectedNode is not { HasLocation: true } node) return;
         var root = _host.WorkspacePath is { } workspace ? Path.GetDirectoryName(workspace)! : Path.GetDirectoryName(node.Path)!;
@@ -538,7 +629,10 @@ public sealed partial class SolutionExplorerViewModel
 
     private static bool DeleteQuietly(string path)
     {
-        try { File.Delete(path); }
+        try
+        {
+            File.Delete(path);
+        }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
         return false;
     }
@@ -552,8 +646,14 @@ public sealed partial class SolutionExplorerViewModel
 
     private async Task<string?> DeclaredRootNamespaceAsync(WorkspaceProject project)
     {
-        try { return new ProjectFileEditor(project.ProjectPath, await FileHost.ReadProjectFileAsync(project.ProjectPath)).DeclaredRootNamespace is { Length: > 0 } declared ? declared : null; }
-        catch (Exception exception) when (exception is IOException or System.Xml.XmlException or InvalidOperationException) { return null; }
+        try
+        {
+            return new ProjectFileEditor(project.ProjectPath, await FileHost.ReadProjectFileAsync(project.ProjectPath)).DeclaredRootNamespace is { Length: > 0 } declared ? declared : null;
+        }
+        catch (Exception exception) when (exception is IOException or System.Xml.XmlException or InvalidOperationException)
+        {
+            return null;
+        }
     }
 
     /// <summary>Lists new files in the project file where it needs them listed, after review. True when nothing was needed or the change was accepted.</summary>
@@ -588,9 +688,15 @@ public sealed partial class SolutionExplorerViewModel
         if (done is not null)
         {
             // The project file still names the old paths, so the files go back to them.
-            try { await MoveBackAsync(done); parts.Add("The files keep their old names."); }
+            try
+            {
+                await MoveBackAsync(done);
+                parts.Add("The files keep their old names.");
+            }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException)
-            { parts.Add($"Moving the files back failed too ({exception.Message}): they have their new names, and the project file still names the old ones."); }
+            {
+                parts.Add($"Moving the files back failed too ({exception.Message}): they have their new names, and the project file still names the old ones.");
+            }
         }
         if (typeRenamed)
             parts.Add(await FileHost.UndoTypeRenameAsync() is { } problem

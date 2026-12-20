@@ -11,22 +11,35 @@ public sealed class WorkspaceStateStore<T>(string folder, string directory)
 {
     private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
     private readonly string _directory = Path.Combine(directory, folder);
+
     private string PathFor(string workspacePath)
     {
         var hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Path.GetFullPath(workspacePath).ToUpperInvariant())))[..20];
         return Path.Combine(_directory, hash + ".json");
     }
+
     public async Task<IReadOnlyList<T>> LoadAsync(string workspacePath, CancellationToken token = default)
     {
         var path = PathFor(workspacePath);
-        try { return File.Exists(path) ? JsonSerializer.Deserialize<List<T>>(await File.ReadAllTextAsync(path, token)) ?? [] : []; }
-        catch (JsonException) { return []; }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return []; }
+        try
+        {
+            return File.Exists(path) ? JsonSerializer.Deserialize<List<T>>(await File.ReadAllTextAsync(path, token)) ?? [] : [];
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
     }
+
     private readonly object _snapshotGate = new();
     private readonly SemaphoreSlim _writeGate = new(1, 1);
     private readonly Dictionary<string, long> _written = new(StringComparer.OrdinalIgnoreCase);
     private long _sequence;
+
     /// <summary>
     /// Writes a snapshot of <paramref name="items"/> taken when this is called. Overlapping saves are written one at a time,
     /// and a snapshot older than one already written is skipped, so the file always ends with the latest call's items.
@@ -49,7 +62,10 @@ public sealed class WorkspaceStateStore<T>(string folder, string directory)
             await AtomicFile.WriteAsync(path, bytes, token).ConfigureAwait(false);
             _written[path] = sequence;
         }
-        finally { _writeGate.Release(); }
+        finally
+        {
+            _writeGate.Release();
+        }
     }
 }
 

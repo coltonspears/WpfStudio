@@ -28,21 +28,29 @@ internal static class ChartPalette
 
     public static SolidColorBrush Frozen(Color color)
     {
-        var brush = new SolidColorBrush(color); brush.Freeze(); return brush;
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        return brush;
     }
 
     public static Pen Pen(Color color, double thickness)
     {
         var pen = new Pen(Frozen(color), thickness) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round };
-        pen.Freeze(); return pen;
+        pen.Freeze();
+        return pen;
     }
 
     /// <summary>White or near-black text, whichever contrasts more with the fill.</summary>
     public static Color ReadableText(Color fill)
     {
-        static double Channel(byte c) { var v = c / 255d; return v <= 0.03928 ? v / 12.92 : Math.Pow((v + 0.055) / 1.055, 2.4); }
+        static double Channel(byte c)
+        {
+            var v = c / 255d;
+            return v <= 0.03928 ? v / 12.92 : Math.Pow((v + 0.055) / 1.055, 2.4);
+        }
         var luminance = 0.2126 * Channel(fill.R) + 0.7152 * Channel(fill.G) + 0.0722 * Channel(fill.B);
-        var white = 1.05 / (luminance + 0.05); var black = (luminance + 0.05) / (0.012 + 0.05);
+        var white = 1.05 / (luminance + 0.05);
+        var black = (luminance + 0.05) / (0.012 + 0.05);
         return white >= black ? Color.FromRgb(0xFF, 0xFF, 0xFF) : Color.FromRgb(0x16, 0x17, 0x1A);
     }
 

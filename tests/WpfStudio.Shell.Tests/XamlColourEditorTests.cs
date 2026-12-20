@@ -40,7 +40,10 @@ public sealed class XamlColourEditorTests
             Assert.NotNull(adorner);
             await test(editor, model, adorner);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     });
 
     /// <summary>Waits, with a deadline, for the scan that runs after the editor shows the text.</summary>
@@ -159,9 +162,19 @@ public sealed class XamlColourEditorTests
             SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(dispatcher));
             dispatcher.BeginInvoke(async () =>
             {
-                try { await action(); completion.SetResult(); }
-                catch (Exception exception) { completion.SetException(exception); }
-                finally { dispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
+                try
+                {
+                    await action();
+                    completion.SetResult();
+                }
+                catch (Exception exception)
+                {
+                    completion.SetException(exception);
+                }
+                finally
+                {
+                    dispatcher.BeginInvokeShutdown(DispatcherPriority.Background);
+                }
             });
             Dispatcher.Run();
         });

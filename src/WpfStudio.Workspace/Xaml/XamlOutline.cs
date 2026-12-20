@@ -12,7 +12,10 @@ public static class XamlOutline
     {
         int end = start + length;
         var ranges = new List<SourceRange>();
-        void Add(int first, int last) { if (first <= start && last >= end && last - first > length) ranges.Add(new(first, last - first)); }
+        void Add(int first, int last)
+        {
+            if (first <= start && last >= end && last - first > length) ranges.Add(new(first, last - first));
+        }
         void AddTrimmed(int first, int last)
         {
             while (first < last && char.IsWhiteSpace(text[first])) first++;
@@ -67,14 +70,23 @@ public static class XamlOutline
             for (int i = open + 1; i < last; i++)
             {
                 if (text[i] == '{') depth++;
-                else if (text[i] == '}' && depth-- == 0) { close = i; break; }
-                else if (text[i] == ',' && depth == 0) { addTrimmed(argument, i); argument = i + 1; }
+                else if (text[i] == '}' && depth-- == 0)
+                {
+                    close = i;
+                    break;
+                }
+                else if (text[i] == ',' && depth == 0)
+                {
+                    addTrimmed(argument, i);
+                    argument = i + 1;
+                }
             }
             if (close < 0) return;
             addTrimmed(argument, close);
             addTrimmed(open + 1, close);
             add(open, close + 1);
-            open--; depth = 0;
+            open--;
+            depth = 0;
         }
     }
 

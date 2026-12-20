@@ -12,11 +12,13 @@ namespace WpfStudio.App.ViewModels;
 public sealed partial class EditorViewModel
 {
     /// <summary>The cascaded <c>.editorconfig</c> properties for this file; empty when no file applies.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Indentation), nameof(IndentationLabel), nameof(IndentationToolTip), nameof(ColumnGuide))]
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Indentation), nameof(IndentationLabel), nameof(IndentationToolTip), nameof(ColumnGuide))]
     public partial EditorConfigProperties EditorConfig { get; set; } = EditorConfigProperties.Empty;
 
     /// <summary>Chosen from the status bar for this file while it stays open; wins over the <c>.editorconfig</c> and the settings.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Indentation), nameof(IndentationLabel), nameof(IndentationToolTip))]
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Indentation), nameof(IndentationLabel), nameof(IndentationToolTip))]
     public partial EditorIndentation? IndentationOverride { get; set; }
 
     /// <summary>How this file is indented: the status-bar choice, else the <c>.editorconfig</c>, else the editor settings.</summary>
@@ -79,6 +81,8 @@ public sealed partial class EditorViewModel
     }
 
     /// <summary>Asks the shell to run the code cleanup profile on this document (Ctrl+K, Ctrl+E).</summary>
-    [RelayCommand] private void Cleanup() => CleanupRequested?.Invoke();
+    [RelayCommand]
+    private void Cleanup() => CleanupRequested?.Invoke();
+
     public event Action? CleanupRequested;
 }

@@ -9,43 +9,91 @@ public sealed class EditorConfigTests
 
     [Theory]
     // * does not cross folders; a name without a slash matches the file name at any depth.
-    [InlineData("a*e.c", "ace.c", true), InlineData("a*e.c", "abcde.c", true), InlineData("a*e.c", "a/e.c", false)]
-    [InlineData("*.cs", "Program.cs", true), InlineData("*.cs", "src/deep/Program.cs", true), InlineData("*.cs", "Program.csx", false)]
+    [InlineData("a*e.c", "ace.c", true)]
+    [InlineData("a*e.c", "abcde.c", true)]
+    [InlineData("a*e.c", "a/e.c", false)]
+    [InlineData("*.cs", "Program.cs", true)]
+    [InlineData("*.cs", "src/deep/Program.cs", true)]
+    [InlineData("*.cs", "Program.csx", false)]
     [InlineData("*", "any/file.txt", true)]
-    [InlineData("Bar/*", "Bar/foo.txt", true), InlineData("Bar/*", "Bar/sub/foo.txt", false), InlineData("Bar/*", "x/Bar/foo.txt", false)]
+    [InlineData("Bar/*", "Bar/foo.txt", true)]
+    [InlineData("Bar/*", "Bar/sub/foo.txt", false)]
+    [InlineData("Bar/*", "x/Bar/foo.txt", false)]
     [InlineData("/Bar/*.txt", "Bar/foo.txt", true)]
     // ? is one character.
-    [InlineData("som?.c", "some.c", true), InlineData("som?.c", "som.c", false), InlineData("som?.c", "someo.c", false), InlineData("som?.c", "som/.c", false)]
+    [InlineData("som?.c", "some.c", true)]
+    [InlineData("som?.c", "som.c", false)]
+    [InlineData("som?.c", "someo.c", false)]
+    [InlineData("som?.c", "som/.c", false)]
     // Sets, negated sets and ranges in sets.
-    [InlineData("[ab].a", "a.a", true), InlineData("[ab].a", "b.a", true), InlineData("[ab].a", "c.a", false)]
-    [InlineData("[!ab].b", "c.b", true), InlineData("[!ab].b", "a.b", false)]
-    [InlineData("[d-g].c", "f.c", true), InlineData("[d-g].c", "h.c", false)]
-    [InlineData("[!d-g].d", "h.d", true), InlineData("[!d-g].d", "e.d", false)]
-    [InlineData("[abd-g].e", "b.e", true), InlineData("[abd-g].e", "e.e", true), InlineData("[abd-g].e", "c.e", false)]
-    [InlineData("[-ab].f", "-.f", true), InlineData("[-ab].f", "c.f", false)]
-    [InlineData(@"[\]ab].g", "].g", true), InlineData(@"[\]ab].g", "a.g", true)]
+    [InlineData("[ab].a", "a.a", true)]
+    [InlineData("[ab].a", "b.a", true)]
+    [InlineData("[ab].a", "c.a", false)]
+    [InlineData("[!ab].b", "c.b", true)]
+    [InlineData("[!ab].b", "a.b", false)]
+    [InlineData("[d-g].c", "f.c", true)]
+    [InlineData("[d-g].c", "h.c", false)]
+    [InlineData("[!d-g].d", "h.d", true)]
+    [InlineData("[!d-g].d", "e.d", false)]
+    [InlineData("[abd-g].e", "b.e", true)]
+    [InlineData("[abd-g].e", "e.e", true)]
+    [InlineData("[abd-g].e", "c.e", false)]
+    [InlineData("[-ab].f", "-.f", true)]
+    [InlineData("[-ab].f", "c.f", false)]
+    [InlineData(@"[\]ab].g", "].g", true)]
+    [InlineData(@"[\]ab].g", "a.g", true)]
     // A set with a slash in it is literal text.
-    [InlineData("ab[e/]cd.i", "ab[e/]cd.i", true), InlineData("ab[e/]cd.i", "abecd.i", false)]
+    [InlineData("ab[e/]cd.i", "ab[e/]cd.i", true)]
+    [InlineData("ab[e/]cd.i", "abecd.i", false)]
     // Alternatives, nested alternatives, and braces that are literal text.
-    [InlineData("*.{py,js}", "test.py", true), InlineData("*.{py,js}", "test.js", true), InlineData("*.{py,js}", "test.cs", false)]
-    [InlineData("*.{cs,{xaml,xml}}", "a.xml", true), InlineData("*.{cs,{xaml,xml}}", "a.cs", true), InlineData("*.{cs,{xaml,xml}}", "a.json", false)]
-    [InlineData("*.{js}", "test.{js}", true), InlineData("*.{js}", "test.js", false)]
-    [InlineData("{single}.b", "{single}.b", true), InlineData("{single}.b", "single.b", false)]
+    [InlineData("*.{py,js}", "test.py", true)]
+    [InlineData("*.{py,js}", "test.js", true)]
+    [InlineData("*.{py,js}", "test.cs", false)]
+    [InlineData("*.{cs,{xaml,xml}}", "a.xml", true)]
+    [InlineData("*.{cs,{xaml,xml}}", "a.cs", true)]
+    [InlineData("*.{cs,{xaml,xml}}", "a.json", false)]
+    [InlineData("*.{js}", "test.{js}", true)]
+    [InlineData("*.{js}", "test.js", false)]
+    [InlineData("{single}.b", "{single}.b", true)]
+    [InlineData("{single}.b", "single.b", false)]
     [InlineData("{.f", "{.f", true)]
-    [InlineData("{word,{also},this}.g", "word.g", true), InlineData("{word,{also},this}.g", "{also}.g", true), InlineData("{word,{also},this}.g", "this.g", true), InlineData("{word,{also},this}.g", "also.g", false)]
-    [InlineData("{a,b}{c,d}.k", "bc.k", true), InlineData("{a,b}{c,d}.k", "ab.k", false)]
+    [InlineData("{word,{also},this}.g", "word.g", true)]
+    [InlineData("{word,{also},this}.g", "{also}.g", true)]
+    [InlineData("{word,{also},this}.g", "this.g", true)]
+    [InlineData("{word,{also},this}.g", "also.g", false)]
+    [InlineData("{a,b}{c,d}.k", "bc.k", true)]
+    [InlineData("{a,b}{c,d}.k", "ab.k", false)]
     // Number ranges: whole numbers between the bounds, without leading zeros.
-    [InlineData("{3..120}", "3", true), InlineData("{3..120}", "15", true), InlineData("{3..120}", "120", true)]
-    [InlineData("{3..120}", "1", false), InlineData("{3..120}", "121", false), InlineData("{3..120}", "060", false), InlineData("{3..120}", "x", false)]
-    [InlineData("file{-3..3}.txt", "file-2.txt", true), InlineData("file{-3..3}.txt", "file4.txt", false)]
-    [InlineData("{aardvark..antelope}", "{aardvark..antelope}", true), InlineData("{aardvark..antelope}", "anteater", false)]
+    [InlineData("{3..120}", "3", true)]
+    [InlineData("{3..120}", "15", true)]
+    [InlineData("{3..120}", "120", true)]
+    [InlineData("{3..120}", "1", false)]
+    [InlineData("{3..120}", "121", false)]
+    [InlineData("{3..120}", "060", false)]
+    [InlineData("{3..120}", "x", false)]
+    [InlineData("file{-3..3}.txt", "file-2.txt", true)]
+    [InlineData("file{-3..3}.txt", "file4.txt", false)]
+    [InlineData("{aardvark..antelope}", "{aardvark..antelope}", true)]
+    [InlineData("{aardvark..antelope}", "anteater", false)]
     // ** crosses folders, and /**/ also matches a single slash.
-    [InlineData("a**z.c", "a/z.c", true), InlineData("a**z.c", "amnz.c", true), InlineData("a**z.c", "am/nz.c", true), InlineData("a**z.c", "a/mn/z.c", true)]
-    [InlineData("b/**z.c", "b/z.c", true), InlineData("b/**z.c", "b/mnz.c", true), InlineData("b/**z.c", "b/mn/z.c", true), InlineData("b/**z.c", "bmnz.c", false)]
-    [InlineData("d/**/z.c", "d/z.c", true), InlineData("d/**/z.c", "d/mn/z.c", true), InlineData("d/**/z.c", "d/mn/op/z.c", true), InlineData("d/**/z.c", "dz.c", false)]
-    [InlineData("**/Views/*.xaml", "Views/A.xaml", true), InlineData("**/Views/*.xaml", "src/App/Views/A.xaml", true), InlineData("**/Views/*.xaml", "src/App/Views/Sub/A.xaml", false)]
+    [InlineData("a**z.c", "a/z.c", true)]
+    [InlineData("a**z.c", "amnz.c", true)]
+    [InlineData("a**z.c", "am/nz.c", true)]
+    [InlineData("a**z.c", "a/mn/z.c", true)]
+    [InlineData("b/**z.c", "b/z.c", true)]
+    [InlineData("b/**z.c", "b/mnz.c", true)]
+    [InlineData("b/**z.c", "b/mn/z.c", true)]
+    [InlineData("b/**z.c", "bmnz.c", false)]
+    [InlineData("d/**/z.c", "d/z.c", true)]
+    [InlineData("d/**/z.c", "d/mn/z.c", true)]
+    [InlineData("d/**/z.c", "d/mn/op/z.c", true)]
+    [InlineData("d/**/z.c", "dz.c", false)]
+    [InlineData("**/Views/*.xaml", "Views/A.xaml", true)]
+    [InlineData("**/Views/*.xaml", "src/App/Views/A.xaml", true)]
+    [InlineData("**/Views/*.xaml", "src/App/Views/Sub/A.xaml", false)]
     // Regular-expression characters are literal text.
-    [InlineData("a+b(c).txt", "a+b(c).txt", true), InlineData("a.b", "axb", false)]
+    [InlineData("a+b(c).txt", "a+b(c).txt", true)]
+    [InlineData("a.b", "axb", false)]
     public void GlobsMatchAsTheSpecificationSays(string section, string path, bool expected) => Assert.Equal(expected, Matches(section, path));
 
     [Fact]
@@ -186,12 +234,21 @@ public sealed class EditorConfigTests
         private readonly string _root = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "WpfStudio.EditorConfig", Guid.NewGuid().ToString("N"));
         public TempFolder() => Directory.CreateDirectory(_root);
         public string Path(string relative) => System.IO.Path.GetFullPath(System.IO.Path.Combine(_root, relative));
+
         public void Write(string relative, string text)
         {
             var path = Path(relative);
             Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
             File.WriteAllText(path, text);
         }
-        public void Dispose() { try { Directory.Delete(_root, recursive: true); } catch (IOException) { } }
+
+        public void Dispose()
+        {
+            try
+            {
+                Directory.Delete(_root, recursive: true);
+            }
+            catch (IOException) { }
+        }
     }
 }

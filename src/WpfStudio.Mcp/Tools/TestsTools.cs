@@ -51,6 +51,7 @@ public interface ITestsHost
     /// <exception cref="InvalidOperationException">Another operation holds the workspace, or nothing can run; the message says which.</exception>
     /// <param name="saveDocuments">The user lets tools save open documents; without it the run is refused while one has unsaved edits.</param>
     Task<StudioTestRun> RunAsync(IReadOnlyList<StudioTestChoice> choices, bool failedOnly, bool saveDocuments, IProgress<StudioProgress> progress, CancellationToken cancellationToken);
+
     /// <summary>
     /// Builds once and runs the chosen tests <paramref name="repeat"/> times through the Tests pane, stopping after the first run in which a
     /// test failed when <paramref name="stopOnFailure"/>; returns when the runs ended, with each test's pass count in <see cref="StudioTestRun.Repeat"/>.
@@ -58,6 +59,7 @@ public interface ITestsHost
     /// <exception cref="InvalidOperationException">As for <see cref="RunAsync"/>.</exception>
     Task<StudioTestRun> RunRepeatedAsync(IReadOnlyList<StudioTestChoice> choices, bool failedOnly, int repeat, bool stopOnFailure, bool saveDocuments, IProgress<StudioProgress> progress,
         CancellationToken cancellationToken);
+
     /// <summary>Stops the test run. False when none was running.</summary>
     Task<bool> CancelAsync(CancellationToken cancellationToken);
 }
@@ -104,6 +106,7 @@ public sealed class TestsToolProvider(ITestsHost host) : IMcpToolProvider
     public string Id => "tests";
     public string Title => "Tests";
     public string Summary => "List the solution's xUnit, NUnit and MSTest tests, run all or some of them, and read what failed and why.";
+
     public string Instructions =>
         """
         tests_list knows the tests from the source, without a build, so a test you just wrote is there. tests_run builds what the chosen tests need, runs them with dotnet test and returns the failures; the user watches the same run in the Tests pane. After fixing, tests_run with failedOnly runs just what failed.
@@ -258,7 +261,9 @@ internal sealed class TestsTools(ITestsHost host, StudioMcpOptions options)
     /// <summary>What to run, from the names a model gave. Every name must match something, so that a typo is not a run of nothing.</summary>
     private static IReadOnlyList<StudioTestChoice> Choices(StudioTestCatalog catalog, string[]? projects, string[]? classes, string[]? methods)
     {
-        projects = Given(projects); classes = Given(classes); methods = Given(methods);
+        projects = Given(projects);
+        classes = Given(classes);
+        methods = Given(methods);
         if (projects.Length + classes.Length + methods.Length == 0) return [new()];
         if (catalog.Tests.Count == 0) throw new McpException($"The tests are not known, so none can be chosen by name: {catalog.Status} Call tests_run without projects, classes and methods to run them all.");
         var inProjects = projects.Select(project => ProjectOf(catalog, project)).ToArray();

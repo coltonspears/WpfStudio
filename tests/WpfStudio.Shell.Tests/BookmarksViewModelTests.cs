@@ -19,7 +19,15 @@ public sealed class BookmarksViewModelTests : IDisposable
     private readonly string _root = Path.Combine(Path.GetTempPath(), "wpfstudio-bookmarks-" + Guid.NewGuid().ToString("N"));
 
     public BookmarksViewModelTests() => Directory.CreateDirectory(_root);
-    public void Dispose() { try { Directory.Delete(_root, recursive: true); } catch (IOException) { } }
+
+    public void Dispose()
+    {
+        try
+        {
+            Directory.Delete(_root, recursive: true);
+        }
+        catch (IOException) { }
+    }
 
     private string File(string name, string text = "one\ntwo\nthree\nfour\n")
     {
@@ -64,7 +72,8 @@ public sealed class BookmarksViewModelTests : IDisposable
         var path = File("A.cs");
         using var bookmarks = new BookmarksViewModel(new Host(_root), new WorkspaceStateStore<BookmarkItem>("bookmarks", _root), new WeakReferenceMessenger());
         await bookmarks.LoadAsync();
-        bookmarks.Toggle(path, 3, "three"); bookmarks.Toggle(path, 4, "four");
+        bookmarks.Toggle(path, 3, "three");
+        bookmarks.Toggle(path, 4, "four");
         bookmarks.Follow(path, "one\ntwo\nthree\nfour\n", "zero\none\ntwo\nthree\nfour\n");
         Assert.Equal([4, 5], bookmarks.LinesFor(path));
         Assert.Equal("three", bookmarks.Items[0].LineText);
@@ -82,7 +91,8 @@ public sealed class BookmarksViewModelTests : IDisposable
         using (var first = new BookmarksViewModel(new Host(_root), store, new WeakReferenceMessenger()))
         {
             await first.LoadAsync();
-            first.Toggle(kept, 2, "two"); first.Toggle(deleted, 1, "one");
+            first.Toggle(kept, 2, "two");
+            first.Toggle(deleted, 1, "one");
             first.Find(kept, 2)!.Label = "Remember this";
             // Saving waits for a pause in changes, and closing drops a save that has not been written. How long the pause and
             // the write take is the machine's business, so wait for the file itself.
@@ -131,9 +141,19 @@ public sealed class BookmarksViewModelTests : IDisposable
             SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(dispatcher));
             dispatcher.BeginInvoke(async () =>
             {
-                try { await action(); completion.SetResult(); }
-                catch (Exception exception) { completion.SetException(exception); }
-                finally { dispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
+                try
+                {
+                    await action();
+                    completion.SetResult();
+                }
+                catch (Exception exception)
+                {
+                    completion.SetException(exception);
+                }
+                finally
+                {
+                    dispatcher.BeginInvokeShutdown(DispatcherPriority.Background);
+                }
             });
             Dispatcher.Run();
         });
@@ -148,7 +168,13 @@ public sealed class BookmarksViewModelTests : IDisposable
         public string? WorkspacePath => Path.Combine(root, "App.sln");
         public IReadOnlyList<string> WorkspaceFiles => [];
         public IReadOnlyList<string> OpenDocumentPaths => [];
-        public event Action? DocumentsChanged { add { } remove { } }
+
+        public event Action? DocumentsChanged
+        {
+            add { }
+            remove { }
+        }
+
         public IReadOnlyDictionary<string, string> OpenDocumentTexts() => new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         public (string Path, int Line)? ActiveLocation => null;
         public string? SelectedExplorerFile => null;
@@ -156,7 +182,13 @@ public sealed class BookmarksViewModelTests : IDisposable
         public CancellationToken Lifetime => CancellationToken.None;
         public Task GuardAsync(Func<Task> action) => action();
         public void ReportStatus(string status) { }
-        public Task NavigateAsync(string path, int line, int column) { Navigations.Add((path, line, column)); return Task.CompletedTask; }
+
+        public Task NavigateAsync(string path, int line, int column)
+        {
+            Navigations.Add((path, line, column));
+            return Task.CompletedTask;
+        }
+
         public Task OpenDocumentAsync(string path) => Task.CompletedTask;
         public Task<bool> CloseDocumentAsync(string path) => Task.FromResult(true);
     }

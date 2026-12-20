@@ -18,7 +18,11 @@ public partial class DesignerPane : UserControl
     {
         InitializeComponent();
         DataContextChanged += (_, _) => Attach(DataContext as DesignerViewModel);
-        Loaded += (_, _) => { Attach(DataContext as DesignerViewModel); PushViewport(); };
+        Loaded += (_, _) =>
+        {
+            Attach(DataContext as DesignerViewModel);
+            PushViewport();
+        };
         Unloaded += (_, _) => Attach(null);
         CanvasScroller.SizeChanged += (_, _) => PushViewport();
         CanvasScroller.PreviewMouseWheel += CanvasWheel;
@@ -77,7 +81,11 @@ public partial class DesignerPane : UserControl
         if (args.ChangedButton != MouseButton.Middle) return;
         _panOrigin = args.GetPosition(CanvasScroller);
         _panStart = new Vector(CanvasScroller.HorizontalOffset, CanvasScroller.VerticalOffset);
-        if (!CanvasScroller.CaptureMouse()) { _panOrigin = null; return; }
+        if (!CanvasScroller.CaptureMouse())
+        {
+            _panOrigin = null;
+            return;
+        }
         CanvasScroller.Cursor = Cursors.ScrollAll;
         args.Handled = true;
     }

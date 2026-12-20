@@ -48,10 +48,12 @@ public sealed partial class ShellViewModel : IProjectPropertiesHost
     }
 
     /// <summary>Properties of the project the active document belongs to, else the startup project.</summary>
-    [RelayCommand] private Task OpenProjectPropertiesAsync() => GuardAsync(() => ProjectProperties.OpenAsync(ActiveDocumentProject() ?? StartupProject?.ProjectPath));
+    [RelayCommand]
+    private Task OpenProjectPropertiesAsync() => GuardAsync(() => ProjectProperties.OpenAsync(ActiveDocumentProject() ?? StartupProject?.ProjectPath));
 
     /// <summary>Properties of the project selected in Solution Explorer, or of anything selected inside it; else as <see cref="OpenProjectPropertiesAsync"/>.</summary>
-    [RelayCommand] private Task OpenSelectedProjectPropertiesAsync() => GuardAsync(() => ProjectProperties.OpenAsync(Explorer.SelectedNode?.ProjectPath ?? ActiveDocumentProject() ?? StartupProject?.ProjectPath));
+    [RelayCommand]
+    private Task OpenSelectedProjectPropertiesAsync() => GuardAsync(() => ProjectProperties.OpenAsync(Explorer.SelectedNode?.ProjectPath ?? ActiveDocumentProject() ?? StartupProject?.ProjectPath));
 
     private string? ActiveDocumentProject() => ActiveDocument?.State.Path is { } path
         ? Projects.FirstOrDefault(project => project.Files.Any(file => file.Path.Equals(path, StringComparison.OrdinalIgnoreCase)))?.ProjectPath : null;

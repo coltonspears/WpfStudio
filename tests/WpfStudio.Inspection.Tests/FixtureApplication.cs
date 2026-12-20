@@ -10,6 +10,7 @@ internal sealed class FixtureApplication : IAsyncDisposable
     private Process? _process;
     private Task<string>? _output;
     private Task<string>? _error;
+
     public FixtureApplication(string framework, bool appHost = false)
     {
         Program = Path.Combine(AppContext.BaseDirectory, "Fixtures", framework,
@@ -18,10 +19,12 @@ internal sealed class FixtureApplication : IAsyncDisposable
         DirectoryPath = Path.Combine(Path.GetTempPath(), "WpfStudio-InspectionTests", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(DirectoryPath);
     }
+
     public string Program { get; }
     public string DirectoryPath { get; }
     public int ProcessId => _process!.Id;
     public bool HasExited => _process!.HasExited;
+
     public ResolvedLaunch Launch(IReadOnlyDictionary<string, string>? environment = null) =>
         new(Program, Path.GetDirectoryName(Program)!, [DirectoryPath], environment ?? new Dictionary<string, string>());
 
@@ -80,8 +83,14 @@ internal sealed class FixtureApplication : IAsyncDisposable
         }
         while (true)
         {
-            try { return await File.ReadAllTextAsync(path, token); }
-            catch (IOException) { await Task.Delay(10, token); }
+            try
+            {
+                return await File.ReadAllTextAsync(path, token);
+            }
+            catch (IOException)
+            {
+                await Task.Delay(10, token);
+            }
         }
     }
 
@@ -94,14 +103,25 @@ internal sealed class FixtureApplication : IAsyncDisposable
             if (!process.HasExited)
             {
                 using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
-                try { await SendAsync("shutdown", timeout.Token); await process.WaitForExitAsync(timeout.Token); }
-                catch (Exception) { if (!process.HasExited) process.Kill(entireProcessTree: true); }
+                try
+                {
+                    await SendAsync("shutdown", timeout.Token);
+                    await process.WaitForExitAsync(timeout.Token);
+                }
+                catch (Exception)
+                {
+                    if (!process.HasExited) process.Kill(entireProcessTree: true);
+                }
             }
             await process.WaitForExitAsync();
             process.Dispose();
         }
         // This exact random directory is created and owned by this fixture instance.
-        try { Directory.Delete(DirectoryPath, recursive: true); } catch (IOException) { }
+        try
+        {
+            Directory.Delete(DirectoryPath, recursive: true);
+        }
+        catch (IOException) { }
     }
 }
 

@@ -48,7 +48,8 @@ public sealed class GitFeatureTests
         Assert.Equal(("aaa", "a", "Ada", "First"), (history[0].Id, history[0].ShortId, history[0].Author, history[0].Subject));
         Assert.True(history[0].IsMerge);
         Assert.Equal(["main", "v1"], history[0].RefList.Select(reference => reference.Name));
-        Assert.True(history[0].RefList[0].IsHead); Assert.True(history[0].RefList[1].IsTag);
+        Assert.True(history[0].RefList[0].IsHead);
+        Assert.True(history[0].RefList[1].IsTag);
         Assert.Equal("bbb", history[1].Id);
         Assert.Equal(0, history[1].ParentCount);
         Assert.Empty(GitOutput.ParseHistory(""));
@@ -133,7 +134,8 @@ public sealed class GitFeatureTests
     [Fact]
     public void BlamePorcelainReusesCommitDetailsForLaterLines()
     {
-        var a = new string('a', 40); var zero = new string('0', 40);
+        var a = new string('a', 40);
+        var zero = new string('0', 40);
         var porcelain = $"""
             {a} 1 1 2
             author Ada Lovelace

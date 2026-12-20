@@ -22,31 +22,65 @@ public sealed partial class XamlLocaliseRowViewModel(XamlLocaliseFinding finding
     internal bool KeyEdited { get; set; }
     internal bool Updating { get; set; }
 
-    [ObservableProperty] public partial bool IsTicked { get; set; }
-    [ObservableProperty] public partial string Key { get; set; } = "";
-    [ObservableProperty] public partial string KeyError { get; private set; } = "";
-    /// <summary>The target already holds this exact text under <see cref="Key"/>, so nothing is added for it.</summary>
-    [ObservableProperty] public partial bool UsesExisting { get; private set; }
+    [ObservableProperty]
+    public partial bool IsTicked { get; set; }
 
-    partial void OnIsTickedChanged(bool value) { if (!Updating) changed(this, nameof(IsTicked)); }
-    partial void OnKeyChanged(string value) { if (!Updating) { KeyEdited = true; changed(this, nameof(Key)); } }
+    [ObservableProperty]
+    public partial string Key { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string KeyError { get; private set; } = "";
+
+    /// <summary>The target already holds this exact text under <see cref="Key"/>, so nothing is added for it.</summary>
+    [ObservableProperty]
+    public partial bool UsesExisting { get; private set; }
+
+    partial void OnIsTickedChanged(bool value)
+    {
+        if (!Updating) changed(this, nameof(IsTicked));
+    }
+
+    partial void OnKeyChanged(string value)
+    {
+        if (!Updating)
+        {
+            KeyEdited = true;
+            changed(this, nameof(Key));
+        }
+    }
 
     /// <summary>Sets the name without counting it as typed.</summary>
     internal void Suggest(string key)
     {
         Updating = true;
-        try { Key = key; }
-        finally { Updating = false; }
+        try
+        {
+            Key = key;
+        }
+        finally
+        {
+            Updating = false;
+        }
     }
 
     internal void SetTicked(bool ticked)
     {
         Updating = true;
-        try { IsTicked = ticked && CanMove; }
-        finally { Updating = false; }
+        try
+        {
+            IsTicked = ticked && CanMove;
+        }
+        finally
+        {
+            Updating = false;
+        }
     }
 
-    internal void SetCheck(string error, bool usesExisting) { KeyError = error; UsesExisting = usesExisting; }
+    internal void SetCheck(string error, bool usesExisting)
+    {
+        KeyError = error;
+        UsesExisting = usesExisting;
+    }
 
     internal bool Matches(string filter) =>
         Finding.Text.Contains(filter, StringComparison.OrdinalIgnoreCase) || Key.Contains(filter, StringComparison.OrdinalIgnoreCase)

@@ -45,7 +45,10 @@ public sealed partial class DebuggerViewModel
     }
 
     /// <summary>Forgets a line Run to cursor was to start a session at. A session that is running keeps it.</summary>
-    public void CancelRunToCursor() { if (!IsActive) runToCursor.Finish(); }
+    public void CancelRunToCursor()
+    {
+        if (!IsActive) runToCursor.Finish();
+    }
 
     private SourceBreakpoint[] StartingBreakpoints()
     {

@@ -39,7 +39,12 @@ public sealed class StudioDockTheme(Palette palette) : DictionaryTheme(Build(pal
         return dictionary;
     }
 
-    private static SolidColorBrush Freeze(Color color) { var brush = new SolidColorBrush(color); brush.Freeze(); return brush; }
+    private static SolidColorBrush Freeze(Color color)
+    {
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        return brush;
+    }
 
     private static Color? Resolve(string name, Palette t)
     {

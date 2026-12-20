@@ -26,9 +26,24 @@ public sealed class BindingPathStateReaderTests(PreviewFixture fixture)
         Assert.Equal("PathError", snapshot.Status);
         Assert.Equal(1, snapshot.FirstUnresolvedLevel);
         Assert.Collection(snapshot.Segments,
-            segment => { Assert.Equal("Child", segment.Name); Assert.Equal("Resolved", segment.State); Assert.EndsWith(nameof(Root), segment.OwnerType!); },
-            segment => { Assert.Equal("Value", segment.Name); Assert.Equal("Unresolved", segment.State); Assert.Null(segment.OwnerType); },
-            segment => { Assert.Equal("Tail", segment.Name); Assert.Equal("NotObserved", segment.State); Assert.Null(segment.OwnerType); });
+            segment =>
+            {
+                Assert.Equal("Child", segment.Name);
+                Assert.Equal("Resolved", segment.State);
+                Assert.EndsWith(nameof(Root), segment.OwnerType!);
+            },
+            segment =>
+            {
+                Assert.Equal("Value", segment.Name);
+                Assert.Equal("Unresolved", segment.State);
+                Assert.Null(segment.OwnerType);
+            },
+            segment =>
+            {
+                Assert.Equal("Tail", segment.Name);
+                Assert.Equal("NotObserved", segment.State);
+                Assert.Null(segment.OwnerType);
+            });
         Assert.Contains("do not distinguish", snapshot.UnavailableReason!);
         Assert.Equal(before, source.Reads);
         Assert.Equal("PathError", BindingReader.Read(expression).Category);
@@ -138,7 +153,11 @@ public sealed class BindingPathStateReaderTests(PreviewFixture fixture)
             Assert.Null(snapshot.FirstUnresolvedLevel);
             Assert.Equal(reads, source.Reads);
         }
-        finally { flags.SetValue(expression, original); BindingOperations.ClearAllBindings(target); }
+        finally
+        {
+            flags.SetValue(expression, original);
+            BindingOperations.ClearAllBindings(target);
+        }
         return true;
     });
 
@@ -157,7 +176,11 @@ public sealed class BindingPathStateReaderTests(PreviewFixture fixture)
             Assert.Contains("shape", snapshot.UnavailableReason!);
             Assert.Empty(snapshot.Segments);
         }
-        finally { states.SetValue(worker, original); BindingOperations.ClearAllBindings(target); }
+        finally
+        {
+            states.SetValue(worker, original);
+            BindingOperations.ClearAllBindings(target);
+        }
         return true;
     });
 
@@ -180,7 +203,11 @@ public sealed class BindingPathStateReaderTests(PreviewFixture fixture)
             Assert.Contains("custom type metadata omitted", Assert.Single(snapshot.Segments).ValueType!);
             Assert.Equal(0, custom.Reads);
         }
-        finally { states.SetValue(original, 0); BindingOperations.ClearAllBindings(target); }
+        finally
+        {
+            states.SetValue(original, 0);
+            BindingOperations.ClearAllBindings(target);
+        }
         return true;
     });
 
@@ -288,7 +315,11 @@ public sealed class BindingPathStateReaderTests(PreviewFixture fixture)
             Assert.Equal(0, opaque.Formats);
             Assert.Equal(reads, source.Reads);
         }
-        finally { Validation.ClearInvalid(child); BindingOperations.ClearAllBindings(target); }
+        finally
+        {
+            Validation.ClearInvalid(child);
+            BindingOperations.ClearAllBindings(target);
+        }
         return true;
     });
 
@@ -310,7 +341,11 @@ public sealed class BindingPathStateReaderTests(PreviewFixture fixture)
             Assert.True(observed.Details!.ValidationTruncated);
             Assert.Empty(observed.Details.ValidationErrors);
         }
-        finally { Validation.ClearInvalid(tail); BindingOperations.ClearAllBindings(target); }
+        finally
+        {
+            Validation.ClearInvalid(tail);
+            BindingOperations.ClearAllBindings(target);
+        }
         return true;
     });
 
@@ -343,7 +378,12 @@ public sealed class BindingPathStateReaderTests(PreviewFixture fixture)
             Assert.Equal(0, descriptor.Reads);
             Assert.Equal(reads, source.Reads);
         }
-        finally { stateField.SetValue(worker, states); states.SetValue(original, 0); BindingOperations.ClearAllBindings(target); }
+        finally
+        {
+            stateField.SetValue(worker, states);
+            states.SetValue(original, 0);
+            BindingOperations.ClearAllBindings(target);
+        }
         return true;
     });
 
@@ -365,6 +405,7 @@ public sealed class BindingPathStateReaderTests(PreviewFixture fixture)
     });
 
     private const BindingFlags Private = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static;
+
     private static (object Worker, FieldInfo States) StateField(BindingExpression expression)
     {
         object worker = typeof(BindingExpression).GetField("_worker", Private)!.GetValue(expression)!;
@@ -377,35 +418,117 @@ public sealed class BindingPathStateReaderTests(PreviewFixture fixture)
         private object? _child = child;
         public int Reads;
         public event PropertyChangedEventHandler? PropertyChanged;
-        public object? Child { get { Reads++; return _child; } set { _child = value; PropertyChanged?.Invoke(this, new(nameof(Child))); } }
+
+        public object? Child
+        {
+            get
+            {
+                Reads++;
+                return _child;
+            }
+            set
+            {
+                _child = value;
+                PropertyChanged?.Invoke(this, new(nameof(Child)));
+            }
+        }
     }
-    public sealed class Child { public int Reads; public string Value { get { Reads++; return "Value"; } } }
-    public sealed class Link { public int Reads; public Link Next { get { Reads++; return this; } } public string Value => "Value"; }
+
+    public sealed class Child
+    {
+        public int Reads;
+
+        public string Value
+        {
+            get
+            {
+                Reads++;
+                return "Value";
+            }
+        }
+    }
+
+    public sealed class Link
+    {
+        public int Reads;
+
+        public Link Next
+        {
+            get
+            {
+                Reads++;
+                return this;
+            }
+        }
+
+        public string Value => "Value";
+    }
+
     private sealed class RejectingConverter : IValueConverter
     {
         public int Calls;
-        public object Convert(object value, Type targetType, object parameter, CultureInfo culture) { Calls++; return DependencyProperty.UnsetValue; }
+
+        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            Calls++;
+            return DependencyProperty.UnsetValue;
+        }
+
         public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => throw new NotSupportedException();
     }
+
     private sealed class GuardedType() : TypeDelegator(typeof(string))
     {
         public int Reads;
-        public override string? FullName { get { Reads++; throw new InvalidOperationException("Do not inspect custom Type metadata."); } }
-        public override string Name { get { Reads++; throw new InvalidOperationException("Do not inspect custom Type metadata."); } }
+
+        public override string? FullName
+        {
+            get
+            {
+                Reads++;
+                throw new InvalidOperationException("Do not inspect custom Type metadata.");
+            }
+        }
+
+        public override string Name
+        {
+            get
+            {
+                Reads++;
+                throw new InvalidOperationException("Do not inspect custom Type metadata.");
+            }
+        }
     }
+
     private sealed class RejectingRule : ValidationRule
     {
         public override ValidationResult Validate(object value, CultureInfo cultureInfo) => throw new InvalidOperationException("Observation must not execute validation.");
     }
+
     private sealed class OpaqueValidationContent
     {
         public int Formats;
-        public override string ToString() { Formats++; throw new InvalidOperationException("Observation must not format opaque validation content."); }
+
+        public override string ToString()
+        {
+            Formats++;
+            throw new InvalidOperationException("Observation must not format opaque validation content.");
+        }
     }
+
     private sealed class GuardedDescriptor() : PropertyDescriptor("Value", null)
     {
         public int Reads;
-        public override string Name { get { Reads++; throw new InvalidOperationException("Descriptor metadata must not be evaluated."); } }
+
+        public override string Name
+        {
+            get
+            {
+                Reads++;
+                throw new InvalidOperationException("Descriptor metadata must not be evaluated.");
+            }
+        }
+
         public override Type ComponentType => typeof(Child);
         public override Type PropertyType => typeof(string);
         public override bool IsReadOnly => true;

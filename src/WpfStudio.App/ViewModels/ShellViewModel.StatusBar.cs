@@ -16,7 +16,11 @@ public sealed partial class ShellViewModel
     {
         if (choice is null || ActiveDocument is not { } editor) return;
         var state = editor.State;
-        if (state.DiskHash is null || !File.Exists(state.Path)) { Status = $"{state.Name} is not saved yet, so there is nothing to read again. Use Save with encoding instead."; return; }
+        if (state.DiskHash is null || !File.Exists(state.Path))
+        {
+            Status = $"{state.Name} is not saved yet, so there is nothing to read again. Use Save with encoding instead.";
+            return;
+        }
         if (state.IsDirty && !await _dialogs.ConfirmAsync("Reopen with encoding", $"Discard the unsaved changes to {state.Name} and read it again as {choice.Label}?")) return;
         var fits = await _store.ReopenAsync(state, choice.Encoding);
         ExternalChanges.Forget(editor);
@@ -37,8 +41,18 @@ public sealed partial class ShellViewModel
         // The save keeps the encoding it was given when it does not write, so a save that did not happen is undone here: one
         // that was declined, and one that threw (overwriting an outside change can still fail to write).
         var written = false;
-        try { written = await SaveDocumentAsync(editor) || (state.DiskHash is not null && state.DiskHash != hashBefore); }
-        finally { if (!written) { state.Encoding = encodingBefore; state.EncodingChosen = chosenBefore; } }
+        try
+        {
+            written = await SaveDocumentAsync(editor) || (state.DiskHash is not null && state.DiskHash != hashBefore);
+        }
+        finally
+        {
+            if (!written)
+            {
+                state.Encoding = encodingBefore;
+                state.EncodingChosen = chosenBefore;
+            }
+        }
         if (!written) return;
         // A code page that cannot hold the text gives way to UTF-8 with BOM rather than write "?" for those characters.
         Status = TextEncodings.Same(state.Encoding, choice.Encoding) ? $"Saved {state.Name} as {choice.Label}"
@@ -49,8 +63,16 @@ public sealed partial class ShellViewModel
     [RelayCommand]
     private void ConvertActiveLineEndings(string? newLine)
     {
-        if (ActiveDocument is not { } editor) { Status = "Open a file to convert its line endings."; return; }
-        if (editor.IsReadOnly) { Status = $"{editor.State.Name} is read-only."; return; }
+        if (ActiveDocument is not { } editor)
+        {
+            Status = "Open a file to convert its line endings.";
+            return;
+        }
+        if (editor.IsReadOnly)
+        {
+            Status = $"{editor.State.Name} is read-only.";
+            return;
+        }
         editor.ConvertLineEndingsCommand.Execute(newLine);
         Status = $"Line endings in {editor.State.Name} are now {(newLine == "\n" ? "LF" : "CRLF")}";
     }

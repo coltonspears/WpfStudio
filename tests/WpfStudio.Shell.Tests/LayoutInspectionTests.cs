@@ -97,7 +97,11 @@ public sealed partial class InspectionViewModelTests
     {
         var session = LayoutSession(supportsLayout, supportsOverlay);
         var requests = new List<InspectionHighlightRequest>();
-        session.Highlight = request => { requests.Add(request); return Task.FromResult(new InspectionHighlightResult(true)); };
+        session.Highlight = request =>
+        {
+            requests.Add(request);
+            return Task.FromResult(new InspectionHighlightResult(true));
+        };
         await using var model = new InspectionViewModel(new InlineDispatcher()) { AutoRefresh = false };
         await model.AttachAsync(session);
         model.SelectedNode = model.Tree[0];
@@ -116,7 +120,11 @@ public sealed partial class InspectionViewModelTests
     {
         var session = LayoutSession();
         var requests = new List<InspectionHighlightRequest>();
-        session.Highlight = request => { requests.Add(request); return Task.FromResult(new InspectionHighlightResult(true)); };
+        session.Highlight = request =>
+        {
+            requests.Add(request);
+            return Task.FromResult(new InspectionHighlightResult(true));
+        };
         await using var model = new InspectionViewModel(new InlineDispatcher()) { AutoRefresh = false, HighlightSelection = false };
         await model.AttachAsync(session);
         model.SelectedNode = model.Tree[0];
@@ -126,7 +134,11 @@ public sealed partial class InspectionViewModelTests
 
         var pending = new TaskCompletionSource<InspectionElement>();
         InspectionNodeRequest? observed = null;
-        session.Inspect = request => { observed = request; return pending.Task; };
+        session.Inspect = request =>
+        {
+            observed = request;
+            return pending.Task;
+        };
         var refresh = model.RefreshCommand.ExecuteAsync(null);
         Assert.Null(model.LayoutDetails.Snapshot);
         Assert.False(model.LayoutDetails.CanShowOverlay);
@@ -145,7 +157,11 @@ public sealed partial class InspectionViewModelTests
         var first = new TaskCompletionSource<InspectionElement>();
         var session = LayoutSession();
         var highlights = new List<InspectionHighlightRequest>();
-        session.Highlight = request => { highlights.Add(request); return Task.FromResult(new InspectionHighlightResult(true)); };
+        session.Highlight = request =>
+        {
+            highlights.Add(request);
+            return Task.FromResult(new InspectionHighlightResult(true));
+        };
         session.Inspect = request => request.NodeId == "first" ? first.Task : Task.FromResult(Element(request, "Hello") with { Layout = LayoutTestData.Snapshot("Second") });
         await using var model = new InspectionViewModel(new InlineDispatcher()) { AutoRefresh = false };
         await model.AttachAsync(session, debugging: true);
@@ -159,7 +175,11 @@ public sealed partial class InspectionViewModelTests
 
         var delayed = new TaskCompletionSource<InspectionElement>();
         InspectionNodeRequest? observed = null;
-        session.Inspect = request => { observed = request; return delayed.Task; };
+        session.Inspect = request =>
+        {
+            observed = request;
+            return delayed.Task;
+        };
         var refresh = model.RefreshCommand.ExecuteAsync(null);
         model.SetDebuggerState(true);
         var pausedRequests = highlights.Count;
@@ -189,7 +209,8 @@ public sealed partial class InspectionViewModelTests
     public async Task ReplacedSessionAndUnavailableElementNeverRetainLayout()
     {
         var pending = new TaskCompletionSource<InspectionElement>();
-        var first = LayoutSession(); first.Inspect = _ => pending.Task;
+        var first = LayoutSession();
+        first.Inspect = _ => pending.Task;
         await using var model = new InspectionViewModel(new InlineDispatcher()) { AutoRefresh = false };
         await model.AttachAsync(first);
         model.SelectedNode = model.Tree[0];

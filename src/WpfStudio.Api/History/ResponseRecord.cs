@@ -11,7 +11,9 @@ namespace WpfStudio.Api.History;
 public sealed class ResponseRecord
 {
     /// <summary>Fields this build does not know, such as a newer build's, kept so that saving does not drop them.</summary>
-    [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; set; }
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? Extra { get; set; }
+
     public string Id { get; set; } = ApiRequest.NewId();
     public DateTimeOffset ReceivedAt { get; set; } = DateTimeOffset.Now;
     public int StatusCode { get; set; }
@@ -34,7 +36,9 @@ public sealed class ResponseRecord
 /// <summary>The request as it went out, with variables filled in and credentials and secret variables left as placeholders.</summary>
 public sealed class ResolvedRequest
 {
-    [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; set; }
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? Extra { get; set; }
+
     public string Method { get; set; } = "GET";
     public string Url { get; set; } = "";
     public List<KeyValue> Headers { get; set; } = [];
@@ -44,7 +48,9 @@ public sealed class ResolvedRequest
 /// <summary>The responses one request received, newest first.</summary>
 public sealed class ResponseHistoryFile
 {
-    [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; set; }
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? Extra { get; set; }
+
     public string RequestId { get; set; } = "";
     public List<ResponseRecord> Entries { get; set; } = [];
 }

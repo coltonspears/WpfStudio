@@ -15,6 +15,7 @@ namespace WpfStudio.App.Features.Performance;
 public sealed partial class PerformanceProfilerViewModel
 {
     private const int ViewCount = 6, AllThreads = -1;
+
     private static readonly TraceChoice<TraceMetric>[] MetricChoices =
     [
         new("Time", TraceMetric.Time, "Sampled time, by what the threads were doing"),
@@ -22,6 +23,7 @@ public sealed partial class PerformanceProfilerViewModel
         new("Lock waits", TraceMetric.Contention, "Time spent waiting for contended locks"),
         new("Exceptions", TraceMetric.Exceptions, "Exceptions thrown, by the code that threw them"),
     ];
+
     private static readonly TraceChoice<TraceStates>[] ScopeChoices =
     [
         new("CPU", TraceStates.Cpu, "Running managed code"),
@@ -29,12 +31,14 @@ public sealed partial class PerformanceProfilerViewModel
         new("Blocked", TraceStates.Wall & ~TraceStates.Active, "Locks, sleeps, I/O, waits and blocking on tasks"),
         new("Wall clock", TraceStates.Wall, "Work and every wait, but not idling"),
     ];
+
     private static readonly TraceChoice<TraceEventKind?>[] EventKindChoices =
     [
         new("All events", null), new("Spans", TraceEventKind.Span), new("Garbage collections", TraceEventKind.GarbageCollection), new("Exceptions", TraceEventKind.Exception),
         new("Lock waits", TraceEventKind.Contention), new("UI freezes", TraceEventKind.UiFreeze), new("JIT compilation", TraceEventKind.Jit), new("Allocation samples", TraceEventKind.Allocation),
         new("Thread pool", TraceEventKind.ThreadPool), new("Custom events", TraceEventKind.Custom),
     ];
+
     private static readonly TraceChoice<string>[] EventSortChoices = [new("In order", "time"), new("Longest first", "duration"), new("Largest first", "value")];
 
     private readonly bool[] _loaded = new bool[ViewCount];
@@ -135,6 +139,7 @@ public sealed partial class PerformanceProfilerViewModel
     /// <summary>The views that count stacks, where the metric, the thread states and "my code" apply.</summary>
     public bool IsStackView => SelectedView is FlameView or CallTreeView or HotSpotsView or CompareView;
     public bool ShowFilterBar => IsStackView || HasRange || HasThread;
+
     /// <summary>Said next to the selection where it does not change what is shown.</summary>
     public string SelectionNote => !(HasRange || HasThread) ? "" : SelectedView switch
     {
@@ -142,6 +147,7 @@ public sealed partial class PerformanceProfilerViewModel
         CompareView => "A comparison is always of whole recordings.",
         _ => "",
     };
+
     public bool IsInspectorVisible => ShowInspector && SelectedView is FlameView or CallTreeView or HotSpotsView or CompareView;
     public bool HasRange => RangeEndMs > RangeStartMs;
     public bool HasThread => SelectedThreadId != AllThreads;
@@ -161,12 +167,15 @@ public sealed partial class PerformanceProfilerViewModel
         FlameRoot = 0;
         ScheduleReload();
     }
+
     partial void OnScopeChanged(TraceChoice<TraceStates> value) => ScheduleReload();
+
     partial void OnUserCodeOnlyChanged(bool value)
     {
         FlameRoot = 0;
         ScheduleReload();
     }
+
     partial void OnRangeStartMsChanged(double value) => ScheduleReload();
     partial void OnRangeEndMsChanged(double value) => ScheduleReload();
     partial void OnSelectedThreadIdChanged(int value) => ScheduleReload();
@@ -175,7 +184,10 @@ public sealed partial class PerformanceProfilerViewModel
     partial void OnSelectedViewChanged(int value) => LoadSelectedView();
 
     [RelayCommand]
-    private void ShowView(string? view) { if (int.TryParse(view, out int index) && index is >= 0 and < ViewCount) SelectedView = index; }
+    private void ShowView(string? view)
+    {
+        if (int.TryParse(view, out int index) && index is >= 0 and < ViewCount) SelectedView = index;
+    }
 
     [RelayCommand(CanExecute = nameof(HasRange))]
     private void ZoomToRange()
@@ -206,7 +218,10 @@ public sealed partial class PerformanceProfilerViewModel
 
     /// <summary>Limits the stack views to one thread; choosing the selected thread again shows every thread.</summary>
     [RelayCommand]
-    private void SelectThread(ThreadRow? thread) { if (thread is not null) SelectedThreadId = SelectedThreadId == thread.ThreadId ? AllThreads : thread.ThreadId; }
+    private void SelectThread(ThreadRow? thread)
+    {
+        if (thread is not null) SelectedThreadId = SelectedThreadId == thread.ThreadId ? AllThreads : thread.ThreadId;
+    }
 
     // ------------------------------------------------------------------ Showing a trace
     private void ShowTrace(TraceTab? trace)
@@ -252,7 +267,10 @@ public sealed partial class PerformanceProfilerViewModel
             CompareSummary = "";
             if (Baseline is { } baseline && baseline.SessionId == _session) Baseline = null;
         }
-        finally { _resetting = false; }
+        finally
+        {
+            _resetting = false;
+        }
         OnPropertyChanged(nameof(BaselineChoices));
         OnPropertyChanged(nameof(HasMethod));
         if (trace is null) return;
@@ -275,7 +293,10 @@ public sealed partial class PerformanceProfilerViewModel
             LoadSelectedView();
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) when (IsExpected(ex)) { if (_session == session) Status = ex.Message; }
+        catch (Exception ex) when (IsExpected(ex))
+        {
+            if (_session == session) Status = ex.Message;
+        }
     }
 
     private CancellationToken NewLoad()
@@ -303,6 +324,7 @@ public sealed partial class PerformanceProfilerViewModel
     }
 
     private bool _timelinePending;
+
     private void ScheduleTimeline()
     {
         if (_resetting || _session is null || _timelinePending) return;
@@ -338,21 +360,35 @@ public sealed partial class PerformanceProfilerViewModel
         {
             switch (view)
             {
-                case FlameView: await LoadFlameAsync(session, token);
+                case FlameView:
+                    await LoadFlameAsync(session, token);
                 break;
-                case CallTreeView: await LoadCallTreeAsync(session, token);
+                case CallTreeView:
+                    await LoadCallTreeAsync(session, token);
                 break;
-                case HotSpotsView: await LoadHotSpotsAsync(session, token);
+                case HotSpotsView:
+                    await LoadHotSpotsAsync(session, token);
                 break;
-                case EventsView: await LoadEventsAsync(session, token);
+                case EventsView:
+                    await LoadEventsAsync(session, token);
                 break;
-                case CompareView: await LoadComparisonAsync(session, token);
+                case CompareView:
+                    await LoadComparisonAsync(session, token);
                 break;
             }
         }
-        catch (OperationCanceledException) { _loaded[view] = false; }
-        catch (Exception ex) when (IsExpected(ex)) { if (_session == session) Status = ex.Message; }
-        finally { IsLoadingView = false; }
+        catch (OperationCanceledException)
+        {
+            _loaded[view] = false;
+        }
+        catch (Exception ex) when (IsExpected(ex))
+        {
+            if (_session == session) Status = ex.Message;
+        }
+        finally
+        {
+            IsLoadingView = false;
+        }
     }
 
     private void Report(Exception ex)
@@ -381,6 +417,7 @@ public sealed partial class PerformanceProfilerViewModel
 
     [ObservableProperty]
     public partial IReadOnlyList<HotPathRow> HotPath { get; set; } = [];
+
     public bool HasFindings => Findings.Count > 0;
 
     private void BuildOverview(TraceSummary summary)
@@ -448,7 +485,10 @@ public sealed partial class PerformanceProfilerViewModel
     }
 
     [RelayCommand]
-    private void ShowHotPathStep(HotPathRow? step) { if (step is not null) SelectFrame(step.FrameId); }
+    private void ShowHotPathStep(HotPathRow? step)
+    {
+        if (step is not null) SelectFrame(step.FrameId);
+    }
 
     // ------------------------------------------------------------------ Flame graph
 
@@ -463,10 +503,12 @@ public sealed partial class PerformanceProfilerViewModel
 
     [ObservableProperty]
     public partial string FlameSearch { get; set; } = "";
+
     public bool IsFlameZoomed => FlameRoot != 0;
 
     [ObservableProperty]
     public partial string FlameNote { get; set; } = "";
+
     private string _flameRootName = "";
 
     partial void OnFlameRootChanged(int value) => ReloadView(FlameView);
@@ -494,14 +536,21 @@ public sealed partial class PerformanceProfilerViewModel
     private void ResetFlame() => FlameRoot = 0;
 
     [RelayCommand]
-    private void SelectFlameFrame(TraceFlameNode? node) { if (node is not null) SelectFrame(node.FrameId); }
+    private void SelectFlameFrame(TraceFlameNode? node)
+    {
+        if (node is not null) SelectFrame(node.FrameId);
+    }
 
     // ------------------------------------------------------------------ Call tree
     public ObservableCollection<CallTreeRow> CallTree { get; } = [];
 
     [ObservableProperty]
     public partial CallTreeRow? SelectedCallTreeRow { get; set; }
-    partial void OnSelectedCallTreeRowChanged(CallTreeRow? value) { if (value is { FrameId: >= 0 }) SelectFrame(value.FrameId); }
+
+    partial void OnSelectedCallTreeRowChanged(CallTreeRow? value)
+    {
+        if (value is { FrameId: >= 0 }) SelectFrame(value.FrameId);
+    }
 
     private async Task LoadCallTreeAsync(string session, CancellationToken token)
     {
@@ -541,9 +590,15 @@ public sealed partial class PerformanceProfilerViewModel
 
     private async Task ExpandGuardedAsync(CallTreeRow row, string session)
     {
-        try { await ExpandAsync(row, session, Filter, _viewLoad?.Token ?? _lifetime.Token); }
+        try
+        {
+            await ExpandAsync(row, session, Filter, _viewLoad?.Token ?? _lifetime.Token);
+        }
         catch (OperationCanceledException) { }
-        catch (Exception ex) when (IsExpected(ex)) { Status = ex.Message; }
+        catch (Exception ex) when (IsExpected(ex))
+        {
+            Status = ex.Message;
+        }
     }
 
     private async Task ExpandAsync(CallTreeRow row, string session, TraceQueryFilter filter, CancellationToken token)
@@ -558,7 +613,10 @@ public sealed partial class PerformanceProfilerViewModel
             foreach (var node in children.Nodes) CallTree.Insert(++index, new(node, row.Depth + 1, children.Unit));
             row.IsExpanded = true;
         }
-        finally { row.IsLoading = false; }
+        finally
+        {
+            row.IsLoading = false;
+        }
     }
 
     // ------------------------------------------------------------------ Hot spots
@@ -578,7 +636,12 @@ public sealed partial class PerformanceProfilerViewModel
 
     [ObservableProperty]
     public partial string HotSpotSummary { get; set; } = "";
-    partial void OnSelectedHotSpotChanged(MethodRow? value) { if (value is not null) SelectFrame(value.FrameId); }
+
+    partial void OnSelectedHotSpotChanged(MethodRow? value)
+    {
+        if (value is not null) SelectFrame(value.FrameId);
+    }
+
     partial void OnHotSpotSearchChanged(string value) => ReloadView(HotSpotsView);
     partial void OnSortByTotalChanged(bool value) => ReloadView(HotSpotsView);
 
@@ -633,6 +696,7 @@ public sealed partial class PerformanceProfilerViewModel
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsInspectorVisible))]
     public partial bool ShowInspector { get; set; } = true;
+
     public bool HasMethod => Method is not null;
     public string MethodName => Method is { } m ? TraceFormat.Name(m.Frame.Method).Short : "";
     public string MethodDetail => Method is { } m ? m.Frame.Method + Environment.NewLine + m.Frame.Module : "";
@@ -662,14 +726,26 @@ public sealed partial class PerformanceProfilerViewModel
         }
         catch (OperationCanceledException) { }
         // The frame has no samples under this filter: an empty inspector says that better than an error.
-        catch (Exception ex) when (IsExpected(ex)) { if (_session == session && SelectedFrameId == frameId) { Method = null; Callers = []; Callees = []; MethodThreads = ""; } }
+        catch (Exception ex) when (IsExpected(ex))
+        {
+            if (_session == session && SelectedFrameId == frameId)
+            {
+                Method = null;
+                Callers = [];
+                Callees = [];
+                MethodThreads = "";
+            }
+        }
     }
 
     private static MethodRow Edge(TraceMethodEdge edge, TraceMethodDetails details) =>
         new(edge.FrameId, edge.Method, edge.Module, 0, edge.Value, 0, edge.Share, edge.IsUserCode, details.Unit);
 
     [RelayCommand]
-    private void InspectMethod(MethodRow? row) { if (row is { FrameId: >= 0 }) SelectFrame(row.FrameId); }
+    private void InspectMethod(MethodRow? row)
+    {
+        if (row is { FrameId: >= 0 }) SelectFrame(row.FrameId);
+    }
 
     [RelayCommand]
     private void ToggleInspector() => ShowInspector = !ShowInspector;
@@ -678,7 +754,10 @@ public sealed partial class PerformanceProfilerViewModel
     private Task GoToSourceAsync() => Method is { } method && _host is { } host ? host.GoToMethodAsync(method.Frame.Method) : Task.CompletedTask;
 
     [RelayCommand(CanExecute = nameof(HasMethod))]
-    private void CopyMethod() { if (Method is { } method) Status = _clipboard.TrySetText(method.Frame.Method) ? "Method name copied" : "Another application is using the clipboard. Try again."; }
+    private void CopyMethod()
+    {
+        if (Method is { } method) Status = _clipboard.TrySetText(method.Frame.Method) ? "Method name copied" : "Another application is using the clipboard. Try again.";
+    }
 
     // ------------------------------------------------------------------ Events
 
@@ -722,6 +801,7 @@ public sealed partial class PerformanceProfilerViewModel
 
     [ObservableProperty]
     public partial IReadOnlyList<TracePropertyRow> EventProperties { get; set; } = [];
+
     public bool HasEventDetails => EventDetails is not null;
     public string EventTitle => EventDetails?.Event.Title ?? "";
     public string EventSubtitle => EventDetails is { } d ? $"{TraceFormat.Kind(d.Event.Kind)} at {TraceFormat.Time(d.Event.TimeMs)}" + (d.Event.DurationMs > 0 ? " for " + TraceFormat.Ms(d.Event.DurationMs) : "") + " on " + _threadNames.GetValueOrDefault(d.Event.ThreadId, "thread " + d.Event.ThreadId) : "";
@@ -730,8 +810,16 @@ public sealed partial class PerformanceProfilerViewModel
     partial void OnEventSortChanged(TraceChoice<string> value) => ReloadView(EventsView);
     partial void OnEventSearchChanged(string value) => ReloadView(EventsView);
     partial void OnGroupEventsChanged(bool value) => ReloadView(EventsView);
-    partial void OnSelectedEventChanged(TraceEventItem? value) { if (value is not null) LoadEventDetailsAsync(value.EventId).Forget(Report); }
-    partial void OnSelectedEventGroupChanged(TraceEventGroupItem? value) { if (value is not null) LoadEventDetailsAsync(value.Group.LongestEventId).Forget(Report); }
+
+    partial void OnSelectedEventChanged(TraceEventItem? value)
+    {
+        if (value is not null) LoadEventDetailsAsync(value.EventId).Forget(Report);
+    }
+
+    partial void OnSelectedEventGroupChanged(TraceEventGroupItem? value)
+    {
+        if (value is not null) LoadEventDetailsAsync(value.Group.LongestEventId).Forget(Report);
+    }
 
     private async Task LoadEventsAsync(string session, CancellationToken token)
     {
@@ -765,7 +853,10 @@ public sealed partial class PerformanceProfilerViewModel
             EventProperties = [.. details.Properties.Select(property => new TracePropertyRow(property.Name, property.Value))];
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) when (IsExpected(ex)) { if (_session == session) Status = ex.Message; }
+        catch (Exception ex) when (IsExpected(ex))
+        {
+            if (_session == session) Status = ex.Message;
+        }
     }
 
     /// <summary>Opens an event chosen on the timeline.</summary>
@@ -803,13 +894,20 @@ public sealed partial class PerformanceProfilerViewModel
 
     [ObservableProperty]
     public partial string CompareSummary { get; set; } = "";
+
     public bool HasBaseline => Baseline is not null;
     public IReadOnlyList<TraceTab> BaselineChoices => [.. Traces.Where(trace => trace.SessionId != _session)];
     partial void OnBaselineChanged(TraceTab? value) => ReloadView(CompareView);
 
     private async Task LoadComparisonAsync(string session, CancellationToken token)
     {
-        if (Baseline is not { } baseline) { Comparison = null; Deltas = []; CompareSummary = ""; return; }
+        if (Baseline is not { } baseline)
+        {
+            Comparison = null;
+            Deltas = [];
+            CompareSummary = "";
+            return;
+        }
         var comparison = await _profiler.CompareAsync(new(baseline.SessionId, session, Filter with { StartMs = 0, EndMs = 0, ThreadIds = null }, Take: 200), token);
         if (_session != session) return;
         Comparison = comparison;
@@ -819,7 +917,10 @@ public sealed partial class PerformanceProfilerViewModel
     }
 
     [RelayCommand]
-    private void InspectDelta(TraceDeltaRow? row) { if (row?.Delta.FrameId is int frame) SelectFrame(frame); }
+    private void InspectDelta(TraceDeltaRow? row)
+    {
+        if (row?.Delta.FrameId is int frame) SelectFrame(frame);
+    }
 
     // ------------------------------------------------------------------ Asked for from outside
     /// <summary>

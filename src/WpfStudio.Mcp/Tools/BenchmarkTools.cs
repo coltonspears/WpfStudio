@@ -87,6 +87,7 @@ public sealed class BenchmarkToolProvider(IBenchmarkToolHost host) : IMcpToolPro
     public string Id => "benchmarks";
     public string Title => "Benchmarks";
     public string Summary => "List the solution's BenchmarkDotNet benchmarks, run them in Release, and read their results against earlier runs, with regressions flagged.";
+
     public string Instructions =>
         """
         benchmarks_list finds the [Benchmark] methods in the source, without a build, with their parameters and baselines. benchmarks_run runs a project's benchmarks, or the classes and methods named, with dotnet run -c Release and BenchmarkDotNet's switches; the user watches the output and the results in the IDE. It waits up to waitSeconds and otherwise returns the run's id: benchmarks_results with that runId says whether it still runs and, once it ended, what it measured.
@@ -276,11 +277,19 @@ internal sealed class BenchmarkTools(IBenchmarkToolHost host, StudioMcpOptions o
         var patterns = new List<string>();
         foreach (var name in given)
         {
-            if (name.IndexOfAny(['*', '?']) >= 0) { patterns.Add(name); continue; }
+            if (name.IndexOfAny(['*', '?']) >= 0)
+            {
+                patterns.Add(name);
+                continue;
+            }
             var classes = catalog.Classes.Where(entry => (projectPath is null || ToolInput.SamePath(entry.ProjectPath, projectPath)) && IsClass(entry, name)).ToArray();
             if (classes.Length > 0)
             {
-                foreach (var entry in classes) { filters.AddRange(BenchmarkCatalogQuery.ClassFilters(catalog, entry)); projects.Add(entry.ProjectPath); }
+                foreach (var entry in classes)
+                {
+                    filters.AddRange(BenchmarkCatalogQuery.ClassFilters(catalog, entry));
+                    projects.Add(entry.ProjectPath);
+                }
                 continue;
             }
             var dot = name.LastIndexOf('.');
@@ -288,7 +297,11 @@ internal sealed class BenchmarkTools(IBenchmarkToolHost host, StudioMcpOptions o
             var methods = catalog.Classes.Where(entry => (projectPath is null || ToolInput.SamePath(entry.ProjectPath, projectPath)) && (type.Length == 0 || IsClass(entry, type)))
                 .SelectMany(entry => entry.Methods.Where(candidate => candidate.Name == method).Select(candidate => (Class: entry, Method: candidate))).ToArray();
             if (methods.Length == 0) throw new McpException($"No benchmark class or method is named '{name}'. benchmarks_list shows the names; a --filter pattern needs * or ?.");
-            foreach (var (entry, candidate) in methods) { filters.Add(BenchmarkCatalogQuery.MethodFilter(entry, candidate)); projects.Add(entry.ProjectPath); }
+            foreach (var (entry, candidate) in methods)
+            {
+                filters.Add(BenchmarkCatalogQuery.MethodFilter(entry, candidate));
+                projects.Add(entry.ProjectPath);
+            }
         }
         if (projects.Count > 1)
             throw new McpException($"These benchmarks are in more than one project ({string.Join(", ", projects.Select(ProjectName).Order(StringComparer.OrdinalIgnoreCase))}). Run one project at a time: say which with project.");

@@ -19,7 +19,11 @@ public sealed class OutputBuffer(IUiDispatcher dispatcher, Action<string> publis
         lock (gate)
         {
             if (closed) return;
-            if (value.Length >= Limit) { pending.Clear(); pending.Append(value.AsSpan(value.Length - Limit)); }
+            if (value.Length >= Limit)
+            {
+                pending.Clear();
+                pending.Append(value.AsSpan(value.Length - Limit));
+            }
             else
             {
                 int excess = pending.Length + value.Length - Limit;
@@ -40,12 +44,22 @@ public sealed class OutputBuffer(IUiDispatcher dispatcher, Action<string> publis
         publish(text);
     }
 
-    public void Close() { lock (gate) { closed = true; pending.Clear(); } }
+    public void Close()
+    {
+        lock (gate)
+        {
+            closed = true;
+            pending.Clear();
+        }
+    }
 
     private async Task ScheduleAsync()
     {
         await Task.Delay(50).ConfigureAwait(false);
-        lock (gate) { if (closed) return; }
+        lock (gate)
+        {
+            if (closed) return;
+        }
         dispatcher.Post(() =>
         {
             string batch;
@@ -53,7 +67,8 @@ public sealed class OutputBuffer(IUiDispatcher dispatcher, Action<string> publis
             {
                 scheduled = false;
                 if (closed) return;
-                batch = pending.ToString(); pending.Clear();
+                batch = pending.ToString();
+                pending.Clear();
             }
             if (batch.Length == 0) return;
             var next = text + batch;

@@ -32,9 +32,13 @@ public sealed class EngineCallCancellation : MarshalByRefObject
 {
     internal CancellationTokenSource Source { get; } = new();
     public override object? InitializeLifetimeService() => null;
+
     public void Cancel()
     {
-        try { Source.Cancel(); }
+        try
+        {
+            Source.Cancel();
+        }
         catch (ObjectDisposedException) { }
     }
 }
@@ -46,6 +50,7 @@ public sealed class EngineCallCancellation : MarshalByRefObject
 public sealed class FrameworkEngineServer : MarshalByRefObject
 {
     private static FrameworkHostServices? _services;
+
     // Created here rather than through JsonConvert: project code can change the library's process-wide defaults.
     private static readonly JsonSerializer Serializer = JsonSerializer.Create(new JsonSerializerSettings
     {
@@ -54,6 +59,7 @@ public sealed class FrameworkEngineServer : MarshalByRefObject
         DateParseHandling = DateParseHandling.None,
         Culture = CultureInfo.InvariantCulture,
     });
+
     private Application? _application;
     private PreviewEngine? _engine;
     private Thread? _thread;
@@ -121,8 +127,14 @@ public sealed class FrameworkEngineServer : MarshalByRefObject
             await call.ConfigureAwait(false);
             result = Serialize(call.GetType().GetProperty(nameof(Task<>.Result))!.GetValue(call));
         }
-        catch (TargetInvocationException exception) { failure = exception.GetBaseException(); }
-        catch (Exception exception) { failure = exception; }
+        catch (TargetInvocationException exception)
+        {
+            failure = exception.GetBaseException();
+        }
+        catch (Exception exception)
+        {
+            failure = exception;
+        }
         try
         {
             if (failure is OperationCanceledException) completion.Cancel();

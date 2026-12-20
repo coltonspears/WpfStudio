@@ -108,6 +108,7 @@ public sealed partial class ApiStreamViewModel
     /// <summary>"All targets", then every method the hub called or answered for, in the order first seen.</summary>
     public ObservableCollection<string> HubTargets { get; } = [AllTargets];
     public IReadOnlyList<Choice<bool>> StreamKinds { get; } = [new(false, "WebSocket or event stream"), new(true, "SignalR hub")];
+
     public IReadOnlyList<Choice<SignalRInvokeMode>> InvokeModes { get; } =
         [new(SignalRInvokeMode.WaitForResult, "Wait for the result"), new(SignalRInvokeMode.SendWithoutWaiting, "Send without waiting"), new(SignalRInvokeMode.Stream, "Stream results")];
 
@@ -290,8 +291,14 @@ public sealed partial class ApiStreamViewModel
             Remember(HubMethod.Trim(), HubArguments);
             if (invocation.Mode == SignalRInvokeMode.Stream) TrackStreamAsync(invocation).Forget(fault => _owner.Report("The stream could not be followed: " + fault.Message));
         }
-        catch (ApiRequestException exception) { _owner.Report(exception.Message); }
-        catch (ObjectDisposedException) { _owner.Report("The connection is closed. Connect again to invoke the hub."); }
+        catch (ApiRequestException exception)
+        {
+            _owner.Report(exception.Message);
+        }
+        catch (ObjectDisposedException)
+        {
+            _owner.Report("The connection is closed. Connect again to invoke the hub.");
+        }
         catch (OperationCanceledException) { }
     }
 
@@ -310,9 +317,18 @@ public sealed partial class ApiStreamViewModel
     private async Task CancelStreamAsync()
     {
         if (_hub is not { } hub || _streams.LastOrDefault(stream => stream.IsRunning) is not { Id: { } id }) return;
-        try { await hub.CancelStreamAsync(id, _owner.Lifetime); }
-        catch (ApiRequestException exception) { _owner.Report(exception.Message); }
-        catch (ObjectDisposedException) { _owner.Report("The connection is closed."); }
+        try
+        {
+            await hub.CancelStreamAsync(id, _owner.Lifetime);
+        }
+        catch (ApiRequestException exception)
+        {
+            _owner.Report(exception.Message);
+        }
+        catch (ObjectDisposedException)
+        {
+            _owner.Report("The connection is closed.");
+        }
         catch (OperationCanceledException) { }
     }
 
@@ -387,7 +403,10 @@ public sealed partial class ApiStreamViewModel
             HubMethod = _remembered.FirstOrDefault()?.Name ?? "";
             HubArguments = _remembered.FirstOrDefault()?.Arguments ?? "[]";
         }
-        finally { _loadingHub = false; }
+        finally
+        {
+            _loadingHub = false;
+        }
     }
 
     private SavedMessage? HubModel()

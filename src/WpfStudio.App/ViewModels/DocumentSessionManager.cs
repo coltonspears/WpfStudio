@@ -94,7 +94,9 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
     {
         switch (FileTypes.For(path).Opening)
         {
-            case FileOpening.Image: await host.Images.OpenAsync(path); return;
+            case FileOpening.Image:
+                await host.Images.OpenAsync(path);
+                return;
             // Quick look shows what the editor does not open. A file that is gone has nothing to show, and the status says where such files are managed.
             case FileOpening.Binary:
                 if (!await host.QuickLookAsync(path)) host.Status = "Manage binary assets through WPF Explorer; this file is not editable source text";
@@ -107,16 +109,28 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
     public void AddDocument(DocumentState state)
     {
         var existing = host.Documents.FirstOrDefault(d => d.State.Path.Equals(state.Path, StringComparison.OrdinalIgnoreCase));
-        if (existing != null) { host.ActiveDocument = existing; return; }
+        if (existing != null)
+        {
+            host.ActiveDocument = existing;
+            return;
+        }
         var vm = new EditorViewModel(state, host.WorkspaceClient, host.XamlCompletion, host.Dispatcher, host.AppendOutput, host.XamlResources)
         {
             Preferences = host.Editor,
-            Preview = DocumentPreviewViewModel.For(state, host.Editor, host.Dispatcher, message => { host.Status = message; host.AppendOutput(message); }),
+            Preview = DocumentPreviewViewModel.For(state, host.Editor, host.Dispatcher, message =>
+            {
+                host.Status = message;
+                host.AppendOutput(message);
+            }),
             Performance = host.Performance.Monitor,
             CodeAssist = host.CodeAssist.Engine,
             DataTipEvaluator = (expression, token) => host.Debugger.IsStopped ? host.Debugger.EvaluateDataTipAsync(expression, token) : Task.FromResult<string?>(null),
             DataTipValueEvaluator = (expression, token) => host.Debugger.IsStopped ? host.Debugger.EvaluateDataTipValueAsync(expression, token) : Task.FromResult<DebugVariableViewModel?>(null),
-            DataTipWatch = expression => host.GuardAsync(async () => { await host.Debugger.AddWatchAsync(expression); host.Debugger.SelectedTab = 1; }),
+            DataTipWatch = expression => host.GuardAsync(async () =>
+            {
+                await host.Debugger.AddWatchAsync(expression);
+                host.Debugger.SelectedTab = 1;
+            }),
             XamlCodeActionApplier = host.ApplyXamlCodeActionAsync,
             XamlRefactoringApplier = (editor, item) => host.GuardAsync(() => host.ApplyXamlRefactoringAsync(editor, item)),
             CSharpCodeActionApplier = (editor, action) => host.GuardAsync(() => host.ApplyCSharpCodeActionAsync(editor, action)),
@@ -136,7 +150,11 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
         vm.TestOutcomes = host.OutcomeOfTest;
         vm.TestRequested += (entry, debug) => _ = host.GuardAsync(() => host.RunTestOfLensAsync(entry, debug));
         vm.RefreshGitAsync(host.Features.GitService, host.Lifetime).Forget(vm.ReportFault);
-        vm.BlameCommitRequested += line => _ = host.GuardAsync(async () => { await host.OpenGitCommand.ExecuteAsync(null); host.Features.Git.ShowCommit(line, vm.GitBase?.RelativePath); });
+        vm.BlameCommitRequested += line => _ = host.GuardAsync(async () =>
+        {
+            await host.OpenGitCommand.ExecuteAsync(null);
+            host.Features.Git.ShowCommit(line, vm.GitBase?.RelativePath);
+        });
         host.ConfigureXamlContext(vm);
         vm.BreakpointRequested += line => _ = host.GuardAsync(() => host.Debugger.ToggleBreakpointAsync(state.Path, line));
         vm.ActionRequested += action => _ = host.GuardAsync(() => host.HandleEditorActionAsync(vm, action));
@@ -155,10 +173,16 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
         if (vm.Preview is { } preview)
         {
             preview.FileRequested += path => _ = host.GuardAsync(() => OpenDocumentAsync(path));
-            preview.AddressRequested += address => _ = host.GuardAsync(() => { host.OpenUrl(address); return Task.CompletedTask; });
+            preview.AddressRequested += address => _ = host.GuardAsync(() =>
+            {
+                host.OpenUrl(address);
+                return Task.CompletedTask;
+            });
         }
         host.RefreshRelated(vm);
-        host.Documents.Add(vm); host.ActiveDocument = vm; host.Breakpoints.RefreshMarkers();
+        host.Documents.Add(vm);
+        host.ActiveDocument = vm;
+        host.Breakpoints.RefreshMarkers();
         host.DocumentOpened(vm);
         host.XamlAnalysis.TrackDocument(state);
         host.NotifyWelcomeVisibleChanged();
@@ -180,7 +204,9 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
         if (host.Designer.SourcePath == document.State.Path) await host.Designer.CloseAsync();
         DetachDocumentHandlers(document);
         host.TabClosing(document);
-        document.Dispose(); host.Documents.Remove(document); host.Store.Close(document.State);
+        document.Dispose();
+        host.Documents.Remove(document);
+        host.Store.Close(document.State);
         // Update ActiveDocument immediately before awaiting worker close / WPF refresh so no disposed document remains active.
         if (ReferenceEquals(host.ActiveDocument, document))
         {
@@ -195,7 +221,14 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
         // Queue the worker close before awaiting index refresh. A reopened
         // editor must synchronize after this old buffer has been retired.
         if (document.IsCSharp || document.IsXaml)
-            try { await host.WorkspaceClient.CloseDocumentAsync(document.State.Path); } catch (Exception ex) { host.AppendOutput("Language document close: " + ex.Message); }
+            try
+            {
+                await host.WorkspaceClient.CloseDocumentAsync(document.State.Path);
+            }
+            catch (Exception ex)
+            {
+                host.AppendOutput("Language document close: " + ex.Message);
+            }
         if (indexIsBehind) await host.RefreshWpfAsync();
         else host.RefreshEditorDiagnostics();
         return true;
@@ -207,7 +240,11 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
     /// </summary>
     public async Task<bool> CloseAllDocumentsForWorkspaceAsync()
     {
-        if (host.Documents.Count == 0) { CloseImages(); return true; }
+        if (host.Documents.Count == 0)
+        {
+            CloseImages();
+            return true;
+        }
         // Until every tab is closed, automatic saving must not write edits that are about to be discarded.
         using var holdAutoSave = await host.AutoSave.SuspendAsync();
         var closing = host.Documents.ToArray();
@@ -225,15 +262,27 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
             if (discard.Contains(doc)) await host.Store.DeleteRecoveryAsync(doc.State.Path);
             if (host.Designer.SourcePath == doc.State.Path) await host.Designer.CloseAsync();
             DetachDocumentHandlers(doc);
-            doc.Dispose(); host.Documents.Remove(doc); host.Store.Close(doc.State); host.XamlAnalysis.UntrackDocument(doc.State);
+            doc.Dispose();
+            host.Documents.Remove(doc);
+            host.Store.Close(doc.State);
+            host.XamlAnalysis.UntrackDocument(doc.State);
         }
         CloseImages();
-        host.ActiveDocument = null; host.NotifyWelcomeVisibleChanged();
+        host.ActiveDocument = null;
+        host.NotifyWelcomeVisibleChanged();
         return true;
     }
 
-    public void CloseImage(ImageDocumentViewModel image) { host.TabClosing(image); host.Images.Close(image); }
-    private void CloseImages() { foreach (var image in host.Images.Items.ToArray()) host.Images.Close(image); }
+    public void CloseImage(ImageDocumentViewModel image)
+    {
+        host.TabClosing(image);
+        host.Images.Close(image);
+    }
+
+    private void CloseImages()
+    {
+        foreach (var image in host.Images.Items.ToArray()) host.Images.Close(image);
+    }
 
     /// <summary>Closes tabs one at a time; Cancel on a save prompt keeps that tab and the ones after it open.</summary>
     public async Task CloseTabsAsync(IReadOnlyList<IDocumentTab> tabs)
@@ -244,7 +293,11 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
         // Images are never unsaved, so nothing about them can be cancelled, and whatever becomes of the rest they are closed.
         var images = tabs.OfType<ImageDocumentViewModel>().Where(host.Images.Items.Contains).ToArray();
         var closesActiveImage = images.Contains(host.Images.Active);
-        foreach (var image in images) { CloseImage(image); closed++; }
+        foreach (var image in images)
+        {
+            CloseImage(image);
+            closed++;
+        }
         foreach (var document in tabs.OfType<EditorViewModel>())
         {
             if (!host.Documents.Contains(document)) continue;
@@ -260,12 +313,18 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
     {
         if (host.Designer.SourcePath == document.State.Path) await host.Designer.CloseAsync();
         DetachDocumentHandlers(document);
-        document.Dispose(); host.Documents.Remove(document); host.XamlAnalysis.UntrackDocument(document.State);
+        document.Dispose();
+        host.Documents.Remove(document);
+        host.XamlAnalysis.UntrackDocument(document.State);
     }
 
     public async Task<bool> SaveDocumentAsync(EditorViewModel doc)
     {
-        if (doc.IsReadOnly) { host.Status = "Generated source snapshots are read-only"; return !doc.State.IsDirty; }
+        if (doc.IsReadOnly)
+        {
+            host.Status = "Generated source snapshots are read-only";
+            return !doc.State.IsDirty;
+        }
         // Preparing may switch the encoding to the .editorconfig charset; it only sticks once the file is written in it.
         var encoding = doc.State.Encoding;
         var written = false;
@@ -289,15 +348,26 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
             if (doc.State.IsDirty) host.Status = "The document changed while saving. Save again to include the latest edits.";
             return !doc.State.IsDirty;
         }
-        catch (Exception ex) { await host.Dialogs.ShowErrorAsync("Save failed", ex.Message); return false; }
-        finally { if (!written) doc.State.Encoding = encoding; }
+        catch (Exception ex)
+        {
+            await host.Dialogs.ShowErrorAsync("Save failed", ex.Message);
+            return false;
+        }
+        finally
+        {
+            if (!written) doc.State.Encoding = encoding;
+        }
     }
 
     public async Task<bool> SaveAllDocumentsAsync()
     {
         foreach (var doc in host.Documents.Where(d => d.State.IsDirty || d.State.DiskHash == null).ToArray())
             if (!await SaveDocumentAsync(doc)) return false;
-        if (host.Documents.Any(d => d.State.IsDirty)) { host.Status = "Documents changed while saving. Save again before building or debugging."; return false; }
+        if (host.Documents.Any(d => d.State.IsDirty))
+        {
+            host.Status = "Documents changed while saving. Save again before building or debugging.";
+            return false;
+        }
         return true;
     }
 
@@ -313,8 +383,14 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
     {
         if (FileTypes.For(path).Opening != FileOpening.Text) return null;
         // Failures are reported when the tab itself is opened.
-        try { return await Task.Run(() => host.Store.OpenAsync(path, token)); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException) { return null; }
+        try
+        {
+            return await Task.Run(() => host.Store.OpenAsync(path, token));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or OperationCanceledException)
+        {
+            return null;
+        }
     }
 
     public async Task RecoverPreviousSessionAsync()
@@ -369,7 +445,11 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
         {
             while (await timer.WaitForNextTickAsync(token))
             {
-                try { await host.Store.WriteRecoveryAsync(token); failing = false; }
+                try
+                {
+                    await host.Store.WriteRecoveryAsync(token);
+                    failing = false;
+                }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     if (failing) continue;

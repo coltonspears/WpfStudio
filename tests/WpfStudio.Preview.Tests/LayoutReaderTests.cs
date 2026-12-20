@@ -233,6 +233,7 @@ public sealed class LayoutReaderTests(PreviewFixture fixture)
     private static string Fact(LayoutSnapshot snapshot, string name) => Assert.Single(snapshot.Facts, fact => fact.Name == name).Value;
     private static LayoutOverlay Overlay(LayoutSnapshot snapshot, string kind) => Assert.Single(snapshot.Overlays, overlay => overlay.Kind == kind);
     private static void AssertRectangle(LayoutOverlay overlay, Rect rect) => AssertPoints(overlay.Points, [rect.TopLeft, rect.TopRight, rect.BottomRight, rect.BottomLeft]);
+
     private static void AssertPoints(IReadOnlyList<LayoutPoint> actual, IReadOnlyList<Point> expected)
     {
         Assert.Equal(expected.Count, actual.Count);
@@ -246,9 +247,32 @@ public sealed class LayoutReaderTests(PreviewFixture fixture)
     private sealed class LayoutProbe : FrameworkElement
     {
         public int Measures, Arranges, ClipCalls, ApplicationGetterCalls;
-        public new double Width { get { ApplicationGetterCalls++; throw new InvalidOperationException("Application getter must not run."); } }
-        protected override Size MeasureOverride(Size availableSize) { Measures++; return new Size(20, 10); }
-        protected override Size ArrangeOverride(Size finalSize) { Arranges++; return finalSize; }
-        protected override Geometry GetLayoutClip(Size layoutSlotSize) { ClipCalls++; return new RectangleGeometry(new Rect(0, 0, 12, 8)); }
+
+        public new double Width
+        {
+            get
+            {
+                ApplicationGetterCalls++;
+                throw new InvalidOperationException("Application getter must not run.");
+            }
+        }
+
+        protected override Size MeasureOverride(Size availableSize)
+        {
+            Measures++;
+            return new Size(20, 10);
+        }
+
+        protected override Size ArrangeOverride(Size finalSize)
+        {
+            Arranges++;
+            return finalSize;
+        }
+
+        protected override Geometry GetLayoutClip(Size layoutSlotSize)
+        {
+            ClipCalls++;
+            return new RectangleGeometry(new Rect(0, 0, 12, 8));
+        }
     }
 }

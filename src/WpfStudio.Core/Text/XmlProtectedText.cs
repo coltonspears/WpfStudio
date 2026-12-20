@@ -17,10 +17,26 @@ public static class XmlProtectedText
         while (i < text.Length)
         {
             if ((i & 0xFFF) == 0) token.ThrowIfCancellationRequested();
-            if (text[i] != '<') { i++; continue; }
-            if (Enclosed(text, i, "<!--", "-->", verbatim, ref i) is { } comment) { if (!comment) return null; continue; }
-            if (Enclosed(text, i, "<![CDATA[", "]]>", verbatim, ref i) is { } cdata) { if (!cdata) return null; continue; }
-            if (Enclosed(text, i, "<?", "?>", verbatim, ref i) is { } instruction) { if (!instruction) return null; continue; }
+            if (text[i] != '<')
+            {
+                i++;
+                continue;
+            }
+            if (Enclosed(text, i, "<!--", "-->", verbatim, ref i) is { } comment)
+            {
+                if (!comment) return null;
+                continue;
+            }
+            if (Enclosed(text, i, "<![CDATA[", "]]>", verbatim, ref i) is { } cdata)
+            {
+                if (!cdata) return null;
+                continue;
+            }
+            if (Enclosed(text, i, "<?", "?>", verbatim, ref i) is { } instruction)
+            {
+                if (!instruction) return null;
+                continue;
+            }
             if (At(text, i, "<!"))
             {
                 // A document type declaration; an internal subset can hold '>' and is not read.
@@ -67,7 +83,10 @@ public static class XmlProtectedText
     // Reads "<name attr='value' ...>" or "/>", adding each quoted value to the spans; tagEnd is just after the '>'.
     private static bool StartTag(string text, int index, List<TextSpan> spans, out string name, out string? space, out bool selfClosing, out int tagEnd)
     {
-        name = ""; space = null; selfClosing = false; tagEnd = index;
+        name = "";
+        space = null;
+        selfClosing = false;
+        tagEnd = index;
         var i = index + 1;
         var nameStart = i;
         while (i < text.Length && !char.IsWhiteSpace(text[i]) && text[i] is not ('/' or '>' or '<' or '=' or '"' or '\'')) i++;
@@ -77,11 +96,17 @@ public static class XmlProtectedText
         {
             while (i < text.Length && char.IsWhiteSpace(text[i])) i++;
             if (i >= text.Length) return false;
-            if (text[i] == '>') { tagEnd = i + 1; return true; }
+            if (text[i] == '>')
+            {
+                tagEnd = i + 1;
+                return true;
+            }
             if (text[i] == '/')
             {
                 if (i + 1 >= text.Length || text[i + 1] != '>') return false;
-                selfClosing = true; tagEnd = i + 2; return true;
+                selfClosing = true;
+                tagEnd = i + 2;
+                return true;
             }
             var attributeStart = i;
             while (i < text.Length && !char.IsWhiteSpace(text[i]) && text[i] is not ('=' or '>' or '/' or '<' or '"' or '\'')) i++;

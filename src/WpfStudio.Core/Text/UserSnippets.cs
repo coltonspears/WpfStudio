@@ -44,8 +44,15 @@ public static class UserSnippets
                     .OrderBy(path => path, StringComparer.OrdinalIgnoreCase).ToArray();
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            { problems.Add($"Snippets: could not read {folder.Path}: {exception.Message}"); continue; }
-            if (paths.Length > MaximumFiles) { problems.Add($"Snippets: {folder.Path} holds more than {MaximumFiles} snippet files; only the first {MaximumFiles} are read."); paths = paths[..MaximumFiles]; }
+            {
+                problems.Add($"Snippets: could not read {folder.Path}: {exception.Message}");
+                continue;
+            }
+            if (paths.Length > MaximumFiles)
+            {
+                problems.Add($"Snippets: {folder.Path} holds more than {MaximumFiles} snippet files; only the first {MaximumFiles} are read.");
+                paths = paths[..MaximumFiles];
+            }
             foreach (var path in paths)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -55,12 +62,23 @@ public static class UserSnippets
                 try
                 {
                     var info = new FileInfo(path);
-                    if (info.Length > MaximumFileSize) { problems.Add($"Snippets: skipped {path}: larger than {MaximumFileSize / 1024} KB"); continue; }
+                    if (info.Length > MaximumFileSize)
+                    {
+                        problems.Add($"Snippets: skipped {path}: larger than {MaximumFileSize / 1024} KB");
+                        continue;
+                    }
                     result = Read(File.ReadAllText(path), folder.Source, relative);
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-                { problems.Add($"Snippets: skipped {path}: {exception.Message}"); continue; }
-                if (result.Snippets.Count == 0 && result.Problems.Count > 0) { problems.Add($"Snippets: skipped {path}: {string.Join("; ", result.Problems)}"); continue; }
+                {
+                    problems.Add($"Snippets: skipped {path}: {exception.Message}");
+                    continue;
+                }
+                if (result.Snippets.Count == 0 && result.Problems.Count > 0)
+                {
+                    problems.Add($"Snippets: skipped {path}: {string.Join("; ", result.Problems)}");
+                    continue;
+                }
                 problems.AddRange(result.Problems.Select(problem => $"Snippets: in {path}, skipped {problem}"));
                 foreach (var snippet in result.Snippets)
                 {
@@ -97,8 +115,14 @@ public static class UserSnippets
     public static SnippetFileResult ReadJson(string json, SnippetSource source, string file)
     {
         JsonDocument document;
-        try { document = JsonDocument.Parse(json, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip, MaxDepth = 16 }); }
-        catch (JsonException exception) { return new([], [$"not valid JSON ({exception.Message})"]); }
+        try
+        {
+            document = JsonDocument.Parse(json, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip, MaxDepth = 16 });
+        }
+        catch (JsonException exception)
+        {
+            return new([], [$"not valid JSON ({exception.Message})"]);
+        }
         using (document)
         {
             var root = document.RootElement;
@@ -110,26 +134,46 @@ public static class UserSnippets
             foreach (var item in root.EnumerateArray())
             {
                 index++;
-                if (item.ValueKind != JsonValueKind.Object) { problems.Add($"snippet {index}: not an object"); continue; }
+                if (item.ValueKind != JsonValueKind.Object)
+                {
+                    problems.Add($"snippet {index}: not an object");
+                    continue;
+                }
                 var shortcut = String(item, "shortcut")?.Trim() ?? "";
                 var name = shortcut.Length > 0 ? shortcut : String(item, "title") ?? "untitled";
                 var language = String(item, "language") ?? "";
-                if (VsSnippetReader.ExtensionFor(language.Trim()) is not { } extension) { problems.Add($"snippet {index} ({name}): the language '{language}' is not supported; use csharp or xaml"); continue; }
+                if (VsSnippetReader.ExtensionFor(language.Trim()) is not { } extension)
+                {
+                    problems.Add($"snippet {index} ({name}): the language '{language}' is not supported; use csharp or xaml");
+                    continue;
+                }
                 string? body = item.TryGetProperty("body", out var value) ? value.ValueKind switch
                 {
                     JsonValueKind.String => value.GetString(),
                     JsonValueKind.Array when value.EnumerateArray().All(line => line.ValueKind == JsonValueKind.String) => string.Join("\n", value.EnumerateArray().Select(line => line.GetString())),
                     _ => null
                 } : null;
-                if (string.IsNullOrEmpty(body)) { problems.Add($"snippet {index} ({name}): it has no body; give a string or an array of lines"); continue; }
+                if (string.IsNullOrEmpty(body))
+                {
+                    problems.Add($"snippet {index} ({name}): it has no body; give a string or an array of lines");
+                    continue;
+                }
                 body = body.ReplaceLineEndings("\n");
                 bool expansion = Bool(item, "expansion") ?? true, surround = Bool(item, "surroundsWith") ?? false;
                 if (surround && !body.Contains("$selected$", StringComparison.Ordinal))
                 {
-                    if (!expansion) { problems.Add($"snippet {index} ({name}): surroundsWith needs $selected$ in the body"); continue; }
+                    if (!expansion)
+                    {
+                        problems.Add($"snippet {index} ({name}): surroundsWith needs $selected$ in the body");
+                        continue;
+                    }
                     surround = false;
                 }
-                if (!expansion && !surround) { problems.Add($"snippet {index} ({name}): it is offered nowhere; set expansion or surroundsWith"); continue; }
+                if (!expansion && !surround)
+                {
+                    problems.Add($"snippet {index} ({name}): it is offered nowhere; set expansion or surroundsWith");
+                    continue;
+                }
                 var title = String(item, "title")?.Trim() is { Length: > 0 } given ? given : name;
                 snippets.Add(new CodeSnippet(shortcut, title, extension, body)
                 {

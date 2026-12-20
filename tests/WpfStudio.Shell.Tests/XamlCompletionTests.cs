@@ -17,6 +17,7 @@ public sealed class XamlCompletionTests
             ["Customer.cs"] = "namespace Demo; public class Customer { public string Name { get; set; } }"
         })
     };
+
     [Fact]
     public void NamespaceValuesComeFromCSharpFilesAndAreReadWhenTheIndexIsBuilt()
     {
@@ -31,6 +32,7 @@ public sealed class XamlCompletionTests
         var result = new XamlCompletionService { Index = index }.Complete("Window.xaml", source, source.Length, 1);
         Assert.Equal(["clr-namespace:Commented", "clr-namespace:Demo.Models", "clr-namespace:Demo.Views"], result.Items.Select(item => item.DisplayText));
     }
+
     [Fact]
     public void MappedPrefixesOfferTypesDeclaredInThatNamespaceOrBelowIt()
     {
@@ -50,6 +52,7 @@ public sealed class XamlCompletionTests
         var result = service.Complete("Window.xaml", source, source.Length, 1);
         Assert.Equal(["vm:Direct", "vm:Nested", "vm:Qualified"], result.Items.Select(item => item.DisplayText));
     }
+
     [Fact]
     public void OfflineDesignDataContextDoesNotInferMembersFromCSharpText()
     {
@@ -58,6 +61,7 @@ public sealed class XamlCompletionTests
         Assert.Empty(result.Items);
         Assert.Equal(3, result.Version);
     }
+
     [Fact]
     public void OfflineNestedBindingRetainsTheFinalMemberSpanWithoutGuessing()
     {
@@ -67,6 +71,7 @@ public sealed class XamlCompletionTests
         Assert.Equal(source.Length - 2, result.Start);
         Assert.Equal(2, result.Length);
     }
+
     [Fact]
     public void UnknownRuntimeDataContextDoesNotInventBindings()
     {
@@ -157,6 +162,9 @@ public sealed class XamlCompletionTests
             state.Content = "<But";
             Assert.Contains((await editor.CompleteAsync(state.Content.Length)).Items, item => item.DisplayText == "Button");
         }
-        finally { Directory.Delete(directory, true); }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
     }
 }

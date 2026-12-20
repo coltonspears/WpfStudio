@@ -139,5 +139,6 @@ public sealed class LiveAppearanceTests
         await app.SendAsync("appearance-state", token);
         return JsonSerializer.Deserialize<AppearanceState>(await File.ReadAllTextAsync(Path.Combine(app.DirectoryPath, "appearance-state.json"), token))!;
     }
+
     private sealed record AppearanceState(int Constructors, int Formattings, bool RemovedAlive);
 }

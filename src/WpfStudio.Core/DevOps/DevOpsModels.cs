@@ -11,6 +11,7 @@ public sealed record DevOpsIdentity(string Id, string DisplayName, string? Uniqu
     public static DevOpsIdentity Unknown { get; } = new("", "Unknown");
     public string Initials => GitText.Initials(DisplayName);
     public int AvatarIndex => GitText.AvatarIndex(DisplayName);
+
     /// <summary>True when <paramref name="other"/> is the same account, compared by id and then by sign-in name.</summary>
     public bool IsSame(DevOpsIdentity? other) => other is not null && (Id.Length > 0 && string.Equals(Id, other.Id, StringComparison.OrdinalIgnoreCase)
         || UniqueName is { Length: > 0 } name && string.Equals(name, other.UniqueName, StringComparison.OrdinalIgnoreCase));
@@ -43,6 +44,7 @@ public sealed record DevOpsPullRequest(
 {
     public IReadOnlyList<string> LabelList => Labels ?? [];
     public bool IsActive => Status == PullRequestStatus.Active;
+
     /// <summary>Active, Draft, Completed (Merged on GitHub), or Abandoned (Closed on GitHub).</summary>
     public string StatusText => Status switch
     {
@@ -50,11 +52,13 @@ public sealed record DevOpsPullRequest(
         PullRequestStatus.Completed => IsMerged ? "Merged" : "Completed",
         _ => IsMerged ? "Merged" : RepositoryId is null ? "Closed" : "Abandoned"
     };
+
     public string BranchText => $"{SourceBranch} → {TargetBranch}";
     public string CreatedText => DevOpsText.Relative(Created);
     public string Summary => $"!{Number} · {Author.DisplayName} · {CreatedText}";
     public int Approvals => Reviewers.Count(r => r.Vote is ReviewVote.Approved or ReviewVote.ApprovedWithSuggestions);
     public bool HasRejection => Reviewers.Any(r => r.Vote is ReviewVote.Rejected or ReviewVote.ChangesRequested or ReviewVote.WaitingForAuthor);
+
     public string ReviewText => Reviewers.Count == 0 ? "No reviewers" :
         HasRejection ? "Changes requested" : Approvals > 0 ? $"{Approvals} approval{(Approvals == 1 ? "" : "s")}" : "Awaiting review";
 }
@@ -101,6 +105,7 @@ public sealed record DevOpsCheck(string Name, CheckState State, string? Descript
         CheckState.Pending => "Pending", CheckState.Running => "Running", CheckState.Succeeded => "Succeeded",
         CheckState.Failed => "Failed", CheckState.Neutral => "Not applicable", _ => "Unknown"
     };
+
     /// <summary>The state in the vocabulary of <see cref="DevOpsText.StatusKind"/>, for one status style across runs, steps and checks.</summary>
     public string StatusKind => State switch
     {
@@ -136,8 +141,10 @@ public sealed record DevOpsWorkItem(int Id, string Title, string Type, string St
 {
     public string Summary => $"#{Id} · {State}" + (string.IsNullOrEmpty(AssignedTo) ? "" : " · " + AssignedTo);
     public string TypeLetter => Type.Length == 0 ? "?" : Type[..1].ToUpperInvariant();
+
     public IReadOnlyList<string> TagList => string.IsNullOrWhiteSpace(Tags) ? [] :
         Tags.Split([';', ','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
     public string ChangedText => Changed is { } changed ? DevOpsText.Relative(changed) : "";
 }
 
@@ -171,8 +178,10 @@ public sealed record DevOpsRun(string Id, string PipelineId, string PipelineName
     public string StatusKind => DevOpsText.StatusKind(Status, Result);
     public string Title => $"{PipelineName} #{Number}";
     public string DurationText => DevOpsText.Duration(Started, Finished);
+
     public string WhenText => Finished is { } finished ? DevOpsText.Relative(finished) : Started is { } started ? "started " + DevOpsText.Relative(started) :
         Queued is { } queued ? "queued " + DevOpsText.Relative(queued) : "";
+
     public string Summary => string.Join(" · ", new[] { Branch, RequestedFor, WhenText }.Where(part => !string.IsNullOrEmpty(part)));
 }
 
@@ -192,6 +201,7 @@ public sealed record DevOpsTimelineRecord(string Id, string? ParentId, string Ty
     public bool HasLog => LogId is not null;
     public string StatusText => DevOpsText.RunStatusText(State, Result);
     public string StatusKind => DevOpsText.StatusKind(State, Result);
+
     public string Detail => string.Join(" · ", new[]
     {
         State == RunStatus.Queued ? "pending" : DevOpsText.Duration(Started, Finished),

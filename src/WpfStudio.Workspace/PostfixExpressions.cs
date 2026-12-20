@@ -18,8 +18,14 @@ internal static class PostfixExpressions
 
     public static async Task<PostfixTemplates?> FindAsync(Document document, int start, int caret, CancellationToken cancellationToken)
     {
-        try { return await LookUpAsync(document, start, caret, cancellationToken).WaitAsync(Budget, cancellationToken).ConfigureAwait(false); }
-        catch (TimeoutException) { return null; }
+        try
+        {
+            return await LookUpAsync(document, start, caret, cancellationToken).WaitAsync(Budget, cancellationToken).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            return null;
+        }
     }
 
     internal static async Task<PostfixTemplates?> LookUpAsync(Document document, int start, int caret, CancellationToken cancellationToken)
@@ -39,9 +45,12 @@ internal static class PostfixExpressions
         foreach (var node in receiver.Ancestors())
             switch (node)
             {
-                case ConditionalAccessExpressionSyntax access when access.Span.Contains(receiver.Span) && !access.Expression.Span.Contains(receiver.Span): return false;
-                case UsingDirectiveSyntax or AttributeSyntax or CrefSyntax: return false;
-                case BaseNamespaceDeclarationSyntax ns when ns.Name.Span.Contains(receiver.Span): return false;
+                case ConditionalAccessExpressionSyntax access when access.Span.Contains(receiver.Span) && !access.Expression.Span.Contains(receiver.Span):
+                    return false;
+                case UsingDirectiveSyntax or AttributeSyntax or CrefSyntax:
+                    return false;
+                case BaseNamespaceDeclarationSyntax ns when ns.Name.Span.Contains(receiver.Span):
+                    return false;
             }
         return true;
     }
@@ -112,7 +121,9 @@ internal static class PostfixExpressions
 
         public Subject(SemanticModel model, ExpressionSyntax receiver, SourceText text, int caret, CancellationToken token)
         {
-            _model = model; _receiver = receiver; _position = receiver.SpanStart;
+            _model = model;
+            _receiver = receiver;
+            _position = receiver.SpanStart;
             // "order." with a declaration on the next line parses as the start of a type name, so it is bound again as the expression it is.
             if (receiver.Parent is QualifiedNameSyntax)
             {
@@ -156,8 +167,10 @@ internal static class PostfixExpressions
         public bool TakesBlock => StartsStatement && !HasSemicolon;
 
         public bool IsBoolean => Type!.SpecialType == SpecialType.System_Boolean;
+
         public bool CanBeNull => _receiver is not (ThisExpressionSyntax or BaseExpressionSyntax or LiteralExpressionSyntax or BaseObjectCreationExpressionSyntax)
             && (Type!.IsReferenceType || Type.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T || Type is ITypeParameterSymbol { HasValueTypeConstraint: false });
+
         public bool IsException => Inherits("System.Exception");
         public bool IsLock => Type!.SpecialType == SpecialType.System_Object || FullName(Type) == "System.Threading.Lock";
         public bool IsSwitchable => Type!.TypeKind == TypeKind.Enum || Type.SpecialType is SpecialType.System_String or SpecialType.System_Char || IsInteger;
@@ -281,9 +294,15 @@ internal static class PostfixExpressions
         // ------------------------------------------------------------------ Types
 
         private static string FullName(ITypeSymbol type) => type.ContainingNamespace is { IsGlobalNamespace: false } ns ? ns.ToDisplayString() + "." + type.Name : type.Name;
-        private static IEnumerable<ITypeSymbol> WithBases(ITypeSymbol type) { for (ITypeSymbol? current = type; current is not null; current = current.BaseType) yield return current; }
+
+        private static IEnumerable<ITypeSymbol> WithBases(ITypeSymbol type)
+        {
+            for (ITypeSymbol? current = type; current is not null; current = current.BaseType) yield return current;
+        }
+
         private bool Inherits(string name) => WithBases(Type!).Any(type => FullName(type) == name);
         private bool Implements(string name) => Type!.AllInterfaces.Cast<ITypeSymbol>().Append(Type).Any(type => type.TypeKind == TypeKind.Interface && FullName(type) == name);
+
         private bool HasMember<T>(string name, Func<T, bool> fits) where T : class, ISymbol =>
             WithBases(Type!).Concat(Type!.TypeKind == TypeKind.Interface ? Type.AllInterfaces : []).SelectMany(type => type.GetMembers(name)).OfType<T>()
                 .Any(member => !member.IsStatic && member.DeclaredAccessibility == Accessibility.Public && fits(member));

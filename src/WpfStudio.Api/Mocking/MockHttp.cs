@@ -124,7 +124,11 @@ internal sealed class MockHttpReader(Stream stream, MockServerOptions options)
             var stop = newline < 0 ? _end : newline;
             if (line.Length + stop - _start > maxLength + 1) throw new MockHttpException(tooLong, "A line of the request is too long.");
             line.Append(Encoding.Latin1.GetString(_buffer, _start, stop - _start));
-            if (newline < 0) { _start = _end; continue; }
+            if (newline < 0)
+            {
+                _start = _end;
+                continue;
+            }
             _start = newline + 1;
             if (line.Length > 0 && line[^1] == '\r') line.Length--;
             return line.ToString();
@@ -139,7 +143,8 @@ internal sealed class MockHttpReader(Stream stream, MockServerOptions options)
             if (_start == _end && !await FillAsync(cancellationToken).ConfigureAwait(false)) throw new MockHttpException(400, "The connection closed before the whole body arrived.");
             var count = Math.Min(_end - _start, target.Length - filled);
             Buffer.BlockCopy(_buffer, _start, target, filled, count);
-            _start += count; filled += count;
+            _start += count;
+            filled += count;
         }
     }
 

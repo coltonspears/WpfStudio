@@ -12,13 +12,16 @@ namespace WpfStudio.Preview.Tests;
 public sealed class PreviewClientTests
 {
     private static string HostPath => PreviewHostUnderTest.ExecutablePath;
+
     private static PreviewRequest Request(long version = 1) => new("C:/preview/Client.xaml",
         "<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><Button Name='Subject' Width='100'>Client</Button></Grid>", version, 400, 300);
+
     private static PreviewRequest WithAssembly(PreviewRequest request) => request with
     {
         AssemblyPath = typeof(HangingPreviewControl).Assembly.Location,
         ProjectDirectory = AppContext.BaseDirectory
     };
+
     private static PreviewRequest HangingRequest(long version = 2) => WithAssembly(Request(version)) with
     {
         Text = "<probe:HangingPreviewControl xmlns:probe='clr-namespace:WpfStudio.Preview.Tests;assembly=WpfStudio.Preview.Tests'/>"
@@ -61,7 +64,10 @@ public sealed class PreviewClientTests
             Assert.Equal(3, staleEdit.Snapshot.Version);
             Assert.True((await otherClient.RenderAsync(Request(2))).Success);
         }
-        finally { Directory.Delete(directory, recursive: true); }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
     }
 
     [Fact]
@@ -129,7 +135,10 @@ public sealed class PreviewClientTests
             await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));
             Assert.Null(client.ProcessId);
         }
-        finally { await client.DisposeAsync(); }
+        finally
+        {
+            await client.DisposeAsync();
+        }
     }
 
     [Theory]
@@ -216,7 +225,10 @@ public sealed class PreviewClientTests
                 Assert.Equal(long.Parse(identity[1], CultureInfo.InvariantCulture), candidate.StartTime.ToUniversalTime().Ticks);
                 child = candidate;
             }
-            finally { if (child is null) candidate.Dispose(); }
+            finally
+            {
+                if (child is null) candidate.Dispose();
+            }
             Assert.False(child.HasExited);
             await client.StopAsync().WaitAsync(TimeSpan.FromSeconds(10));
             Assert.Null(client.ProcessId);
@@ -233,7 +245,10 @@ public sealed class PreviewClientTests
                     if (!child.HasExited) child.Kill();
                     await child.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));
                 }
-                finally { child.Dispose(); }
+                finally
+                {
+                    child.Dispose();
+                }
             }
             await client.StopAsync();
             Directory.Delete(directory, recursive: true);
@@ -263,7 +278,11 @@ public sealed class PreviewClientTests
         finally
         {
             await client.DisposeAsync();
-            if (current is not null) { await current.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10)); current.Dispose(); }
+            if (current is not null)
+            {
+                await current.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));
+                current.Dispose();
+            }
             Directory.Delete(directory, recursive: true);
         }
     }
@@ -297,7 +316,10 @@ public sealed class PreviewClientTests
             Assert.True(clock.Elapsed < TimeSpan.FromSeconds(12), clock.Elapsed.ToString());
             Assert.Null(client.ProcessId);
         }
-        finally { Directory.Delete(directory, true); }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
     }
 
     [Fact]
@@ -373,7 +395,11 @@ public sealed class PreviewClientTests
         finally
         {
             await client.DisposeAsync();
-            if (process is not null) { await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10)); process.Dispose(); }
+            if (process is not null)
+            {
+                await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));
+                process.Dispose();
+            }
             Assert.Equal(Path.GetFullPath(Path.GetTempPath()).TrimEnd(Path.DirectorySeparatorChar), Path.GetDirectoryName(project), ignoreCase: true);
             Directory.Delete(project, recursive: true);
         }
@@ -414,7 +440,12 @@ public sealed class SignaledHangingPreviewControl : FrameworkElement
             File.WriteAllText(marker, "entered");
             Thread.Sleep(Timeout.Infinite);
         }));
-    public string? MarkerPath { get => (string?)GetValue(MarkerPathProperty); set => SetValue(MarkerPathProperty, value); }
+
+    public string? MarkerPath
+    {
+        get => (string?)GetValue(MarkerPathProperty);
+        set => SetValue(MarkerPathProperty, value);
+    }
 }
 
 public sealed class ChildProcessPreviewControl : FrameworkElement
@@ -436,7 +467,12 @@ public sealed class ChildProcessPreviewControl : FrameworkElement
             File.WriteAllLines(args.NewValue as string ?? throw new InvalidOperationException("MarkerPath must be a path."), [child.Id.ToString(CultureInfo.InvariantCulture),
                 child.StartTime.ToUniversalTime().Ticks.ToString(CultureInfo.InvariantCulture)]);
         }));
-    public string? MarkerPath { get => (string?)GetValue(MarkerPathProperty); set => SetValue(MarkerPathProperty, value); }
+
+    public string? MarkerPath
+    {
+        get => (string?)GetValue(MarkerPathProperty);
+        set => SetValue(MarkerPathProperty, value);
+    }
 }
 
 public sealed class DesignAwareControl : System.Windows.Controls.TextBlock

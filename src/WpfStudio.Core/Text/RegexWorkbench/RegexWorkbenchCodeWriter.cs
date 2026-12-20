@@ -97,13 +97,25 @@ public static class RegexWorkbenchCodeWriter
     {
         var longest = 0;
         var run = 0;
-        foreach (var c in pattern) { run = c == '"' ? run + 1 : 0; longest = Math.Max(longest, run); }
+        foreach (var c in pattern)
+        {
+            run = c == '"' ? run + 1 : 0;
+            longest = Math.Max(longest, run);
+        }
         return new string('"', Math.Max(3, longest + 1));
     }
 
-    private static string SingleLineRaw(string pattern) { var quotes = Delimiter(pattern); return quotes + pattern + quotes; }
+    private static string SingleLineRaw(string pattern)
+    {
+        var quotes = Delimiter(pattern);
+        return quotes + pattern + quotes;
+    }
 
-    private static string MultiLineRaw(string pattern) { var quotes = Delimiter(pattern); return quotes + "\n" + pattern + "\n" + quotes; }
+    private static string MultiLineRaw(string pattern)
+    {
+        var quotes = Delimiter(pattern);
+        return quotes + "\n" + pattern + "\n" + quotes;
+    }
 
     private static string Regular(string pattern)
     {

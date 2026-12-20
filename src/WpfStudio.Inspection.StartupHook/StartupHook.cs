@@ -60,8 +60,14 @@ internal static class StartupHook
         var remaining = configured.Split(Path.PathSeparator).Where(value =>
         {
             if (string.Equals(value, ownName, StringComparison.OrdinalIgnoreCase)) return false;
-            try { return !Path.IsPathFullyQualified(value) || !string.Equals(Path.GetFullPath(value), ownPath, StringComparison.OrdinalIgnoreCase); }
-            catch (Exception) { return true; }
+            try
+            {
+                return !Path.IsPathFullyQualified(value) || !string.Equals(Path.GetFullPath(value), ownPath, StringComparison.OrdinalIgnoreCase);
+            }
+            catch (Exception)
+            {
+                return true;
+            }
         });
         string result = string.Join(Path.PathSeparator, remaining);
         Environment.SetEnvironmentVariable("DOTNET_STARTUP_HOOKS", result.Length == 0 ? null : result);

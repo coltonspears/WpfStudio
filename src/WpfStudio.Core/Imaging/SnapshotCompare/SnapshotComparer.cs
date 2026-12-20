@@ -40,8 +40,15 @@ public sealed class SnapshotComparison
     internal SnapshotComparison(SnapshotDifference difference, int approvedWidth, int approvedHeight, int currentWidth, int currentHeight,
         long changedPixels, long totalPixels, IReadOnlyList<SnapshotRegion> regions, byte[]? mask)
     {
-        Difference = difference; ApprovedWidth = approvedWidth; ApprovedHeight = approvedHeight; CurrentWidth = currentWidth; CurrentHeight = currentHeight;
-        ChangedPixels = changedPixels; TotalPixels = totalPixels; Regions = regions; Mask = mask;
+        Difference = difference;
+        ApprovedWidth = approvedWidth;
+        ApprovedHeight = approvedHeight;
+        CurrentWidth = currentWidth;
+        CurrentHeight = currentHeight;
+        ChangedPixels = changedPixels;
+        TotalPixels = totalPixels;
+        Regions = regions;
+        Mask = mask;
     }
 
     public SnapshotDifference Difference { get; }
@@ -176,9 +183,13 @@ public static class SnapshotComparer
         public TileBoxes(int width, int height, int size)
         {
             _size = size;
-            _columns = (width + size - 1) / size; _rows = (height + size - 1) / size;
+            _columns = (width + size - 1) / size;
+            _rows = (height + size - 1) / size;
             int count = _columns * _rows;
-            _left = new int[count]; _top = new int[count]; _right = new int[count]; _bottom = new int[count];
+            _left = new int[count];
+            _top = new int[count];
+            _right = new int[count];
+            _bottom = new int[count];
             Array.Fill(_left, int.MaxValue);
         }
 
@@ -186,7 +197,14 @@ public static class SnapshotComparer
         public void Add(int x, int y)
         {
             int tile = y / _size * _columns + x / _size;
-            if (_left[tile] == int.MaxValue) { _left[tile] = x; _top[tile] = y; _right[tile] = x + 1; _bottom[tile] = y + 1; return; }
+            if (_left[tile] == int.MaxValue)
+            {
+                _left[tile] = x;
+                _top[tile] = y;
+                _right[tile] = x + 1;
+                _bottom[tile] = y + 1;
+                return;
+            }
             if (x < _left[tile]) _left[tile] = x;
             if (y < _top[tile]) _top[tile] = y;
             if (x + 1 > _right[tile]) _right[tile] = x + 1;
@@ -202,12 +220,15 @@ public static class SnapshotComparer
             {
                 if (seen[start] || _left[start] == int.MaxValue) continue;
                 int left = int.MaxValue, top = int.MaxValue, right = 0, bottom = 0;
-                seen[start] = true; stack.Push(start);
+                seen[start] = true;
+                stack.Push(start);
                 while (stack.Count > 0)
                 {
                     int tile = stack.Pop();
-                    left = Math.Min(left, _left[tile]); top = Math.Min(top, _top[tile]);
-                    right = Math.Max(right, _right[tile]); bottom = Math.Max(bottom, _bottom[tile]);
+                    left = Math.Min(left, _left[tile]);
+                    top = Math.Min(top, _top[tile]);
+                    right = Math.Max(right, _right[tile]);
+                    bottom = Math.Max(bottom, _bottom[tile]);
                     int column = tile % _columns, row = tile / _columns;
                     for (int dy = -1; dy <= 1; dy++)
                         for (int dx = -1; dx <= 1; dx++)
@@ -216,7 +237,8 @@ public static class SnapshotComparer
                             if (nc < 0 || nr < 0 || nc >= _columns || nr >= _rows) continue;
                             int next = nr * _columns + nc;
                             if (seen[next] || _left[next] == int.MaxValue) continue;
-                            seen[next] = true; stack.Push(next);
+                            seen[next] = true;
+                            stack.Push(next);
                         }
                 }
                 regions.Add(new(left, top, right - left, bottom - top));
@@ -235,7 +257,8 @@ public static class SnapshotComparer
             for (int i = 0; i < regions.Count && !merged; i++)
                 for (int j = i + 1; j < regions.Count; j++)
                 {
-                    var first = regions[i]; var second = regions[j];
+                    var first = regions[i];
+                    var second = regions[j];
                     if (first.X - distance > second.Right || second.X - distance > first.Right
                         || first.Y - distance > second.Bottom || second.Y - distance > first.Bottom) continue;
                     int left = Math.Min(first.X, second.X), top = Math.Min(first.Y, second.Y);

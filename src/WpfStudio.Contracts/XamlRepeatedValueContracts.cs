@@ -75,6 +75,7 @@ public static class XamlRepeatedValueKinds
 {
     public const string Color = "Color", Thickness = "Thickness", CornerRadius = "CornerRadius", FontSize = "FontSize", FontFamily = "FontFamily",
         Duration = "Duration", Size = "Size", Style = "Style";
+
     /// <summary>"Use resource 'Key'" at the caret is offered as this prefix and the key; the worker applies it.</summary>
     public const string UseResourcePrefix = "UseResource:";
     /// <summary>"Use resource 'Key' everywhere (n)" is offered as this prefix, the group's kind and value, and the key; the shell applies it from a fresh search.</summary>

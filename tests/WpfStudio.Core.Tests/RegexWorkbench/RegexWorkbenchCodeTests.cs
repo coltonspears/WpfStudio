@@ -235,7 +235,10 @@ public sealed class RegexWorkbenchCodeTests
             Assert.Equal(("Year", @"\d{4}", RegexOptions.Multiline, "x"), (loaded.Saved[0].Name, loaded.Saved[0].Pattern, loaded.Saved[0].Options, loaded.Saved[0].Replacement));
             Assert.Empty(await store.LoadAsync(Path.Combine(directory, "Other.sln")));
         }
-        finally { if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true); }
+        finally
+        {
+            if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
+        }
     }
 
     [Fact]

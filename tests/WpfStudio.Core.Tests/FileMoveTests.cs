@@ -175,8 +175,14 @@ public sealed class FileMoveTests
             Directory.CreateDirectory(Path.Combine(solution, "Real"));
             Directory.CreateDirectory(elsewhere);
             var link = Path.Combine(solution, "Linked");
-            try { Directory.CreateSymbolicLink(link, elsewhere); }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return; } // Windows without the privilege to create links.
+            try
+            {
+                Directory.CreateSymbolicLink(link, elsewhere);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                return;
+            } // Windows without the privilege to create links.
             var boundary = new WorkspaceBoundary([solution]);
 
             Assert.Null(boundary.Problem(Path.Combine(solution, "Real", "a.cs")));

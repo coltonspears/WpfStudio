@@ -274,6 +274,10 @@ public sealed class SolutionCacheTests : IDisposable
     public void Dispose()
     {
         Environment.SetEnvironmentVariable("WPFSTUDIO_WORKSPACE_CACHE", _previousCache);
-        try { Directory.Delete(_root, true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        try
+        {
+            Directory.Delete(_root, true);
+        }
+        catch (IOException) { } catch (UnauthorizedAccessException) { }
     }
 }

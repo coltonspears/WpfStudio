@@ -55,7 +55,11 @@ public sealed class EventTraceModelTests
         int sleep = Native(builder, Managed(builder, run, "System.Threading.Thread.Sleep(int32)"), "clr.dll", "KernelBase.dll", "ntdll.dll", "ntoskrnl.exe");
         // A call the runtime makes for the program, to a COM object in another process: no managed frame says what the wait is.
         int save = Native(builder, Managed(builder, run, "Desk.Importer.Save()"), "clr.dll", "rpcrt4.dll", "ntdll.dll", "ntoskrnl.exe");
-        for (int t = 0; t < 50; t++) { time.Ran(Worker); builder.AddSample(t, Worker, run, TraceThreadState.Running, 1); }
+        for (int t = 0; t < 50; t++)
+        {
+            time.Ran(Worker);
+            builder.AddSample(t, Worker, run, TraceThreadState.Running, 1);
+        }
         time.SwitchedOut(Worker, 50, waiting: true, EtwThreadTime.DelayExecution);
         time.SwitchedIn(Worker, 150, sleep, true);
         time.SwitchedOut(Worker, 150, waiting: true, UserRequest);
@@ -66,7 +70,11 @@ public sealed class EventTraceModelTests
 
         int draw = Native(builder, 0, "ntdll.dll", "kernel32.dll", "wpfgfx_v0400.dll", "d3d9.dll");
         int parked = Native(builder, 0, "ntdll.dll", "kernel32.dll", "wpfgfx_v0400.dll", "ntdll.dll", "ntoskrnl.exe");
-        for (int t = 0; t < 20; t++) { time.Ran(Render); builder.AddSample(t, Render, draw, TraceThreadState.Native, 1); }
+        for (int t = 0; t < 20; t++)
+        {
+            time.Ran(Render);
+            builder.AddSample(t, Render, draw, TraceThreadState.Native, 1);
+        }
         time.SwitchedOut(Render, 20, waiting: true, UserRequest);
         time.SwitchedIn(Render, 300, parked, false);
         time.Complete();

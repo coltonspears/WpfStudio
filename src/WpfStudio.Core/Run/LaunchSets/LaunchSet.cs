@@ -39,7 +39,8 @@ public sealed record LaunchSetDocument(IReadOnlyList<LaunchSet> Sets, string? Ch
     public static LaunchSetDocument Empty { get; } = new([]);
 
     /// <summary>The chosen set, or null when Run and Debug start the single startup project.</summary>
-    [JsonIgnore] public LaunchSet? ChosenSet => Chosen is null ? null : Find(Chosen);
+    [JsonIgnore]
+    public LaunchSet? ChosenSet => Chosen is null ? null : Find(Chosen);
 
     public LaunchSet? Find(string name) => Sets.FirstOrDefault(set => set.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
 

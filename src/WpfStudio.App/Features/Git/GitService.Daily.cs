@@ -19,7 +19,9 @@ public sealed partial class GitService
             allowFailure: true, readOnly: true, literalPathspecs: false);
         var modeTask = RunAsync(root, ["config", "--local", "--get", GitWorkflow.PullModeKey], cancellationToken, allowFailure: true, readOnly: true);
         await Task.WhenAll(refsTask, stashTask, modeTask);
-        var refs = await refsTask; var stashes = await stashTask; var mode = await modeTask;
+        var refs = await refsTask;
+        var stashes = await stashTask;
+        var mode = await modeTask;
         return new(refs.ExitCode == 0 ? GitRefList.Parse(refs.Output) : [], stashes.ExitCode == 0 ? GitStashes.Parse(stashes.Output) : [],
             GitWorkflow.ParsePullMode(mode.ExitCode == 0 ? mode.Output : null));
     }
@@ -450,9 +452,17 @@ public sealed partial class GitService
         try
         {
             if (file.Status != 'A') before = await ReadBlobAsync(root, $"{commit}:{file.OriginalPath ?? file.Path}", cancellationToken);
-            if (file.Status != 'D') { var working = await ReadWorkingFileAsync(path, cancellationToken); after = working.Text; message = working.Message; }
+            if (file.Status != 'D')
+            {
+                var working = await ReadWorkingFileAsync(path, cancellationToken);
+                after = working.Text;
+                message = working.Message;
+            }
         }
-        catch (GitOutputLimitException) { message = TooLargeMessage; }
+        catch (GitOutputLimitException)
+        {
+            message = TooLargeMessage;
+        }
         if (message is null && (IsBinary(before) || IsBinary(after))) message = BinaryMessage;
         if (message is not null) before = after = null;
         return new($"{label} · {file.Path}", path, "", before, after, label, "Working tree", message);

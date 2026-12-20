@@ -56,8 +56,13 @@ public sealed class BracketedPasteTracker
         {
             switch (_state)
             {
-                case 1 when value == (byte)'[': _state = 2; continue;
-                case 2 when value == (byte)'?': _state = 3; _parameters.Clear(); continue;
+                case 1 when value == (byte)'[':
+                    _state = 2;
+                    continue;
+                case 2 when value == (byte)'?':
+                    _state = 3;
+                    _parameters.Clear();
+                    continue;
                 case 3 when value is (byte)';' or (>= (byte)'0' and <= (byte)'9') && _parameters.Length < MaximumParameters:
                     _parameters.Append((char)value);
                     continue;

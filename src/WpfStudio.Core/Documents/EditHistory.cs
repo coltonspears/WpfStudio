@@ -33,7 +33,11 @@ public sealed class EditHistory(int capacity = 50)
     }
 
     /// <summary>Forgets the edits in a file that is gone.</summary>
-    public void Forget(string path) { _edits.RemoveAll(edit => edit.Path.Equals(path, StringComparison.OrdinalIgnoreCase)); _returned = -1; }
+    public void Forget(string path)
+    {
+        _edits.RemoveAll(edit => edit.Path.Equals(path, StringComparison.OrdinalIgnoreCase));
+        _returned = -1;
+    }
 
     private static bool IsNear(NavigationLocation first, NavigationLocation second) =>
         first.Path.Equals(second.Path, StringComparison.OrdinalIgnoreCase) && Math.Abs(first.Line - second.Line) <= SamePlaceLines;

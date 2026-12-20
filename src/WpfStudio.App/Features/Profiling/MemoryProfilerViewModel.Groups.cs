@@ -28,7 +28,9 @@ public sealed partial class MemoryProfilerViewModel
 
     [ObservableProperty]
     public partial string GroupDescription { get; set; } = "";
+
     public bool IsGrouped => InstanceGrouping != "None";
+
     public string GroupingHint => InstanceGrouping switch
     {
         "Retention" => "Instances that reach a GC root the same way. A path holding thousands of instances is where a leak accumulates.",
@@ -83,15 +85,27 @@ public sealed partial class MemoryProfilerViewModel
             GroupDescription = groups.Description + "." + (groups.OtherCount > 0 ? $" {groups.OtherCount:N0} instances in smaller groups are not listed." : "");
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) { if (!_disposed && groupsRevision == _groupsRevision) GroupDescription = "Grouping failed: " + ex.Message; }
-        finally { if (groupsRevision == _groupsRevision) IsLoadingGroups = false; }
+        catch (Exception ex)
+        {
+            if (!_disposed && groupsRevision == _groupsRevision) GroupDescription = "Grouping failed: " + ex.Message;
+        }
+        finally
+        {
+            if (groupsRevision == _groupsRevision) IsLoadingGroups = false;
+        }
     }
 
     [RelayCommand]
-    private void SetInstanceGrouping(string? by) { if (by is not null && InstanceGroupings.Contains(by)) InstanceGrouping = by; }
+    private void SetInstanceGrouping(string? by)
+    {
+        if (by is not null && InstanceGroupings.Contains(by)) InstanceGrouping = by;
+    }
 
     [RelayCommand]
-    private void OpenGroupSample(MemoryObjectInfo? sample) { if (sample is not null) ShowObject(sample.Id); }
+    private void OpenGroupSample(MemoryObjectInfo? sample)
+    {
+        if (sample is not null) ShowObject(sample.Id);
+    }
 
     [RelayCommand]
     private void InspectGroup(InstanceGroupViewModel? group)
@@ -129,11 +143,13 @@ public sealed partial class InstanceGroupViewModel(MemoryInstanceGroup group, do
     public string SamplesText => group.Samples.Count < group.Count ? $"Largest {group.Samples.Count:N0} of {group.Count:N0}" : "";
     public bool IsRoot => group.Kind is "Static" or "Root";
     public bool IsCollectible => group.Kind == "Unrooted";
+
     public string KindText => group.Kind switch
     {
         "Static" => "Static field", "Root" => "GC root", "Unrooted" => "Collectible", "Hidden" => "Hidden roots", "Owner" => "Owner",
         "Generation" => "Generation", "Value" => "Duplicate", "Unique" => "Unique", _ => group.Kind
     };
+
     public string ToolTipText => group.Title + (group.Steps.Count > 1 ? "\n" + string.Join("\n  → ", group.Steps) : group.Detail.Length > 0 ? "\n" + group.Detail : "") +
         $"\n{CountText} · retain {RetainedText}" + (HasWaste ? " · " + WastedText : "");
 

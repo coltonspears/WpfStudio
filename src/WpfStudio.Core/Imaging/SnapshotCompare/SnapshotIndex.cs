@@ -131,7 +131,10 @@ public sealed class SnapshotIndex
             }
             return Sorted(entries);
         }
-        catch (JsonException exception) { throw Invalid("It is not valid JSON: " + exception.Message); }
+        catch (JsonException exception)
+        {
+            throw Invalid("It is not valid JSON: " + exception.Message);
+        }
     }
 
     /// <summary>Whether <paramref name="file"/> stays inside the folder it is relative to, on any system.</summary>
@@ -143,10 +146,13 @@ public sealed class SnapshotIndex
 
     private static string Required(JsonElement item, string name) =>
         Text(item, name) is { Length: > 0 } value ? value : throw Invalid($"Each snapshot needs \"{name}\".");
+
     private static string? Text(JsonElement item, string name) =>
         item.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+
     private static bool Flag(JsonElement item, string name, bool fallback) =>
         item.TryGetProperty(name, out var value) && value.ValueKind is JsonValueKind.True or JsonValueKind.False ? value.GetBoolean() : fallback;
+
     private static double Number(JsonElement item, string name) =>
         item.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out double number) && double.IsFinite(number) && number > 0
             ? number : throw Invalid($"Each snapshot needs a positive \"{name}\".");

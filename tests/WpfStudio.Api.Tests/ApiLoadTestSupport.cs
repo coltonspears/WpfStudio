@@ -26,10 +26,19 @@ internal sealed class ManualTime : TimeProvider
     public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
 
     /// <summary>Timers that will fire if the clock moves far enough.</summary>
-    public int Waiting { get { lock (_gate) return _timers.Count(timer => timer.Due >= 0); } }
+    public int Waiting
+    {
+        get
+        {
+            lock (_gate) return _timers.Count(timer => timer.Due >= 0);
+        }
+    }
 
     /// <summary>Timers due exactly <paramref name="span"/> from now: the users waiting on a pause or a response of that length.</summary>
-    public int CountDueIn(TimeSpan span) { lock (_gate) return _timers.Count(timer => timer.Due == _ticks + span.Ticks); }
+    public int CountDueIn(TimeSpan span)
+    {
+        lock (_gate) return _timers.Count(timer => timer.Due == _ticks + span.Ticks);
+    }
 
     public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
     {
@@ -47,7 +56,11 @@ internal sealed class ManualTime : TimeProvider
             lock (_gate)
             {
                 next = _timers.Where(timer => timer.Due >= 0 && timer.Due <= target).OrderBy(timer => timer.Due).ThenBy(timer => timer.Sequence).FirstOrDefault();
-                if (next is null) { Volatile.Write(ref _ticks, target); return; }
+                if (next is null)
+                {
+                    Volatile.Write(ref _ticks, target);
+                    return;
+                }
                 Volatile.Write(ref _ticks, Math.Max(Volatile.Read(ref _ticks), next.Due));
                 next.Due = next.Period > 0 ? next.Due + next.Period : -1;
             }
@@ -75,8 +88,16 @@ internal sealed class ManualTime : TimeProvider
             return true;
         }
 
-        public void Dispose() { lock (owner._gate) owner._timers.Remove(this); }
-        public ValueTask DisposeAsync() { Dispose(); return ValueTask.CompletedTask; }
+        public void Dispose()
+        {
+            lock (owner._gate) owner._timers.Remove(this);
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            Dispose();
+            return ValueTask.CompletedTask;
+        }
     }
 }
 
@@ -135,8 +156,14 @@ internal sealed class KeepAliveServer : IAsyncDisposable
         while (!_stop.IsCancellationRequested)
         {
             TcpClient client;
-            try { client = await _listener.AcceptTcpClientAsync(_stop.Token); }
-            catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException or SocketException) { return; }
+            try
+            {
+                client = await _listener.AcceptTcpClientAsync(_stop.Token);
+            }
+            catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException or SocketException)
+            {
+                return;
+            }
             Interlocked.Increment(ref _connectionCount);
             _connections.Add(Task.Run(() => ServeAsync(client)));
         }
@@ -161,7 +188,11 @@ internal sealed class KeepAliveServer : IAsyncDisposable
                         if (header.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase)) length = int.Parse(header[15..].Trim(), System.Globalization.CultureInfo.InvariantCulture);
                         if (header.StartsWith("Authorization:", StringComparison.OrdinalIgnoreCase)) Authorizations.Enqueue(header[14..].Trim());
                     }
-                    if (length > 0) { var body = new char[length]; await reader.ReadBlockAsync(body, _stop.Token); }
+                    if (length > 0)
+                    {
+                        var body = new char[length];
+                        await reader.ReadBlockAsync(body, _stop.Token);
+                    }
                     Lines.Enqueue(line);
                     var (status, text) = _respond(line, Interlocked.Increment(ref _requests));
                     var bytes = Encoding.UTF8.GetBytes(text);
@@ -211,8 +242,14 @@ internal sealed class MisbehavingServer : IAsyncDisposable
         while (!_stop.IsCancellationRequested)
         {
             Socket socket;
-            try { socket = await _listener.AcceptSocketAsync(_stop.Token); }
-            catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException or SocketException) { return; }
+            try
+            {
+                socket = await _listener.AcceptSocketAsync(_stop.Token);
+            }
+            catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException or SocketException)
+            {
+                return;
+            }
             Interlocked.Increment(ref _accepted);
             _connections.Add(Task.Run(() => ServeAsync(socket)));
         }
@@ -240,7 +277,10 @@ internal sealed class MisbehavingServer : IAsyncDisposable
             }
         }
         catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException or SocketException) { }
-        finally { socket.Dispose(); }
+        finally
+        {
+            socket.Dispose();
+        }
     }
 
     public async ValueTask DisposeAsync()

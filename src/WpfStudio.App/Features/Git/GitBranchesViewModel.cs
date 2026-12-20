@@ -111,8 +111,10 @@ public sealed partial class GitBranchesViewModel(GitService service, IGitOperati
 
     private bool NameIsValid() => NewName.Trim().Length > 0 && NameProblem is null;
     private bool CanSwitch() => host.CanOperate && SelectedRef is { IsLocal: true, IsHead: false };
+
     private bool CanCheckoutTracking() => host.CanOperate && SelectedRef is { IsRemote: true } remote && !_all.Any(r => r.IsLocal && r.Name == remote.RemoteBranch)
         && GitRefNameRules.Problem(remote.RemoteBranch) is null;
+
     private bool CanMerge() => host.CanOperate && SelectedRef is { IsHead: false } && SelectedRef.Name != host.Branch;
     private bool CanDelete() => host.CanOperate && SelectedRef is { IsLocal: true, IsHead: false };
     private bool CanRename() => host.CanOperate && SelectedRef is { IsLocal: true } && NameIsValid();

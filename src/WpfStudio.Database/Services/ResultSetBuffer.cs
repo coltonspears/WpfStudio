@@ -36,16 +36,22 @@ public sealed class ResultSetBuffer
             _bytes += columnBytes;
         }
     }
+
     public bool TryAdd(IReadOnlyList<string?> values, bool cellTruncated = false)
     {
         if (values.Count != _table.Columns.Count) throw new ArgumentException("Result value count does not match the schema.", nameof(values));
         long bytes = RowOverheadBytes + values.Sum(value => value is null ? 0L : (long)value.Length * sizeof(char));
-        if (_table.Rows.Count >= MaximumRows || bytes > RemainingBytes) { IsTruncated = true; return false; }
+        if (_table.Rows.Count >= MaximumRows || bytes > RemainingBytes)
+        {
+            IsTruncated = true;
+            return false;
+        }
         _table.Rows.Add(values.Select(value => value is null ? DBNull.Value : (object)value).ToArray());
         _bytes += bytes;
         IsTruncated |= cellTruncated;
         return true;
     }
+
     public void MarkTruncated() => IsTruncated = true;
     public QueryResultSet Build(string name) => new(name, _table, IsTruncated, _bytes);
 }
@@ -62,5 +68,6 @@ public static class CsvExporter
             await stream.WriteLineAsync(string.Join(",", row.ItemArray.Select(value => Escape(Convert.ToString(value, CultureInfo.InvariantCulture) ?? ""))).AsMemory(), cancellationToken);
         }
     }
+
     public static string Escape(string value) => "\"" + value.Replace("\"", "\"\"", StringComparison.Ordinal) + "\"";
 }

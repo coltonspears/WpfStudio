@@ -18,19 +18,36 @@ public sealed partial class ProblemsViewModel : ObservableObject
     /// <param name="all">Every current diagnostic; the owner calls <see cref="Refresh"/> after rebuilding it.</param>
     public ProblemsViewModel(IWorkbenchHost host, ObservableCollection<WorkspaceDiagnostic> all)
     {
-        _host = host; _all = all;
-        host.DocumentsChanged += () => { if (Scope != AllFilesScope) Refresh(); };
+        _host = host;
+        _all = all;
+        host.DocumentsChanged += () =>
+        {
+            if (Scope != AllFilesScope) Refresh();
+        };
     }
 
     /// <summary>The rows the pane shows.</summary>
     public BulkObservableCollection<WorkspaceDiagnostic> Visible { get; } = [];
     public IReadOnlyList<string> Scopes { get; } = [AllFilesScope, OpenFilesScope, CurrentFileScope];
-    [ObservableProperty] public partial string Filter { get; set; } = "";
-    [ObservableProperty] public partial string Scope { get; set; } = AllFilesScope;
-    [ObservableProperty] public partial bool ShowErrors { get; set; } = true;
-    [ObservableProperty] public partial bool ShowWarnings { get; set; } = true;
-    [ObservableProperty] public partial bool ShowMessages { get; set; } = true;
-    [ObservableProperty] public partial WorkspaceDiagnostic? Selected { get; set; }
+
+    [ObservableProperty]
+    public partial string Filter { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string Scope { get; set; } = AllFilesScope;
+
+    [ObservableProperty]
+    public partial bool ShowErrors { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool ShowWarnings { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool ShowMessages { get; set; } = true;
+
+    [ObservableProperty]
+    public partial WorkspaceDiagnostic? Selected { get; set; }
+
     partial void OnFilterChanged(string value) => Refresh();
     partial void OnScopeChanged(string value) => Refresh();
     partial void OnShowErrorsChanged(bool value) => Refresh();
@@ -43,7 +60,14 @@ public sealed partial class ProblemsViewModel : ObservableObject
     public bool IsFilterActive => Filter.Trim().Length > 0 || Scope != AllFilesScope || !ShowErrors || !ShowWarnings || !ShowMessages;
     /// <summary>"12 of 40 shown" while a filter hides rows; empty otherwise.</summary>
     public string FilterSummary => IsFilterActive && _all.Count > 0 ? $"{Visible.Count} of {_all.Count} shown" : "";
-    [RelayCommand] private void ClearFilter() { Filter = ""; Scope = AllFilesScope; ShowErrors = ShowWarnings = ShowMessages = true; }
+
+    [RelayCommand]
+    private void ClearFilter()
+    {
+        Filter = "";
+        Scope = AllFilesScope;
+        ShowErrors = ShowWarnings = ShowMessages = true;
+    }
 
     /// <summary>Rebuilds <see cref="Visible"/> and the counts from the current diagnostics.</summary>
     public void Refresh()
@@ -64,11 +88,16 @@ public sealed partial class ProblemsViewModel : ObservableObject
         // One notification for the bound list instead of one per row; this runs on every diagnostics change.
         Visible.ReplaceAll(visible);
         if (selected != null && !Visible.Contains(selected)) Selected = null;
-        OnPropertyChanged(nameof(ErrorCount)); OnPropertyChanged(nameof(WarningCount)); OnPropertyChanged(nameof(MessageCount));
-        OnPropertyChanged(nameof(IsFilterActive)); OnPropertyChanged(nameof(FilterSummary));
+        OnPropertyChanged(nameof(ErrorCount));
+        OnPropertyChanged(nameof(WarningCount));
+        OnPropertyChanged(nameof(MessageCount));
+        OnPropertyChanged(nameof(IsFilterActive));
+        OnPropertyChanged(nameof(FilterSummary));
     }
+
     private bool SeverityShown(string severity) =>
         severity.Equals("Error", IgnoreCase) ? ShowErrors : severity.Equals("Warning", IgnoreCase) ? ShowWarnings : ShowMessages;
+
     /// <summary>A term matches the code, message, file name or project; <c>-term</c> excludes rows that match it.</summary>
     internal static bool Matches(WorkspaceDiagnostic diagnostic, string term)
     {

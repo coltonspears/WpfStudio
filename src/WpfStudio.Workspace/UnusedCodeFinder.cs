@@ -279,7 +279,11 @@ internal static partial class UnusedCodeFinder
             foreach (var candidate in Candidates.Where(candidate => candidate.Followed).ToArray())
             {
                 var generated = ToolkitMembers.Related(candidate.Symbol).Skip(1).ToArray();
-                if (generated.Length == 0) { Drop(candidate); continue; }
+                if (generated.Length == 0)
+                {
+                    Drop(candidate);
+                    continue;
+                }
                 foreach (var member in generated)
                 {
                     foreach (var location in member.Locations.Where(location => location.IsInSource)) Index(LocationKey(location), candidate, Role.Generated);
@@ -376,10 +380,17 @@ internal static partial class UnusedCodeFinder
             await Task.Yield();
             if (Solution.GetProject(id) is not { Language: LanguageNames.CSharp } project) return;
             var documents = project.Documents.Select(document => (Document: document, Generated: false)).ToList();
-            try { documents.AddRange((await project.GetSourceGeneratedDocumentsAsync(token).ConfigureAwait(false)).Select(document => ((Document)document, true))); }
+            try
+            {
+                documents.AddRange((await project.GetSourceGeneratedDocumentsAsync(token).ConfigureAwait(false)).Select(document => ((Document)document, true)));
+            }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
-                lock (Limits) { Limits.Add($"The source generators of {Trimmed(project.Name)} failed, so what they generate was not searched"); _incomplete[id] = true; }
+                lock (Limits)
+                {
+                    Limits.Add($"The source generators of {Trimmed(project.Name)} failed, so what they generate was not searched");
+                    _incomplete[id] = true;
+                }
             }
             var lookup = _byName.GetAlternateLookup<ReadOnlySpan<char>>();
             // Requests scan projects side by side; one throttle keeps the documents read at once to the parallelism asked for.
@@ -388,12 +399,22 @@ internal static partial class UnusedCodeFinder
                 async (item, cancel) =>
                 {
                     await _throttle.WaitAsync(cancel).ConfigureAwait(false);
-                    try { await ScanDocumentAsync(item.Document, item.Generated || await CSharpCodeCleanup.IsGeneratedAsync(item.Document, cancel).ConfigureAwait(false), lookup, cancel).ConfigureAwait(false); }
+                    try
+                    {
+                        await ScanDocumentAsync(item.Document, item.Generated || await CSharpCodeCleanup.IsGeneratedAsync(item.Document, cancel).ConfigureAwait(false), lookup, cancel).ConfigureAwait(false);
+                    }
                     catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
                     {
-                        lock (Limits) { Limits.Add($"{item.Document.Name} could not be read"); _incomplete[id] = true; }
+                        lock (Limits)
+                        {
+                            Limits.Add($"{item.Document.Name} could not be read");
+                            _incomplete[id] = true;
+                        }
                     }
-                    finally { _throttle.Release(); }
+                    finally
+                    {
+                        _throttle.Release();
+                    }
                 }).ConfigureAwait(false);
             // A project missing a reference or a generated part binds what uses it to nothing: its uses cannot be trusted to be seen.
             if (await project.GetCompilationAsync(token).ConfigureAwait(false) is { } compilation
@@ -552,14 +573,27 @@ internal static partial class UnusedCodeFinder
             lock (candidate)
             {
                 if (use != UseKind.Xaml && candidate.Contains(path, position))
-                { candidate.SelfUse = true; return; }
+                {
+                    candidate.SelfUse = true;
+                    return;
+                }
                 switch (use)
                 {
-                    case UseKind.Documentation: candidate.DocUse = true; break;
-                    case UseKind.Xaml: candidate.Read = true; break;
-                    case UseKind.Write when !(test && !candidate.InTestProject): candidate.Written = true; break;
+                    case UseKind.Documentation:
+                        candidate.DocUse = true;
+                        break;
+                    case UseKind.Xaml:
+                        candidate.Read = true;
+                        break;
+                    case UseKind.Write when !(test && !candidate.InTestProject):
+                        candidate.Written = true;
+                        break;
                     default:
-                        if (test && !candidate.InTestProject) { candidate.TestUse = true; candidate.TestWhere ??= Path.GetFileName(path); }
+                        if (test && !candidate.InTestProject)
+                        {
+                            candidate.TestUse = true;
+                            candidate.TestWhere ??= Path.GetFileName(path);
+                        }
                         else candidate.Read = true;
                         break;
                 }
@@ -572,7 +606,11 @@ internal static partial class UnusedCodeFinder
             var span = text.AsSpan();
             for (int i = 0; i < span.Length;)
             {
-                if (!(char.IsLetter(span[i]) || span[i] == '_')) { i++; continue; }
+                if (!(char.IsLetter(span[i]) || span[i] == '_'))
+                {
+                    i++;
+                    continue;
+                }
                 int start = i;
                 while (i < span.Length && (char.IsLetterOrDigit(span[i]) || span[i] == '_')) i++;
                 if (lookup.TryGetValue(span[start..i], out var named))
@@ -664,9 +702,15 @@ internal static partial class UnusedCodeFinder
             string? hint = hinted.Hint, where = hinted.Where;
             if (hint is null && reflection is not null && candidate.Symbol is INamedTypeSymbol { TypeKind: TypeKind.Class, IsAbstract: false, IsStatic: false } created
                 && (created.BaseType?.SpecialType != SpecialType.System_Object || !created.Interfaces.IsEmpty))
-            { hint = "The solution creates types by reflection, which could create this one"; where = reflection; }
+            {
+                hint = "The solution creates types by reflection, which could create this one";
+                where = reflection;
+            }
             if (hint is null && _dataGrid is not null && candidate.Symbol is IPropertySymbol { IsStatic: false, DeclaredAccessibility: Accessibility.Public })
-            { hint = "A DataGrid that makes its own columns shows every public property"; where = _dataGrid; }
+            {
+                hint = "A DataGrid that makes its own columns shows every public property";
+                where = _dataGrid;
+            }
             if (hint is not null) return (UnusedCodeGroups.Probably, hint + (test ? ". Tests refer to it too" : ""), where, !test && !written);
             if (BrokenFor(candidate) is { } broken) return (UnusedCodeGroups.Probably, broken + ", so a use there may not have been recognized", null, !test && !written);
             if (test)

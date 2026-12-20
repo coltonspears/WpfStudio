@@ -20,7 +20,11 @@ public sealed partial class ProjectFileEditor
             var kept = parts.Where(part => !part.Equals(packageId, StringComparison.OrdinalIgnoreCase)).ToArray();
             if (kept.Length == parts.Length) continue;
             changed = true;
-            if (kept.Length > 0) { include.Value = string.Join(';', kept); continue; }
+            if (kept.Length > 0)
+            {
+                include.Value = string.Join(';', kept);
+                continue;
+            }
             var group = item.Parent!;
             RemoveWithIndent(item);
             if (!group.HasElements) RemoveWithIndent(group);

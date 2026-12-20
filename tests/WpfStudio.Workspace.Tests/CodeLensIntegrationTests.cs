@@ -18,6 +18,7 @@ public sealed class CodeLensIntegrationTests
             private int Unused() => 0;
         }
         """;
+
     private const string Markup = """
         <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                 xmlns:d="http://schemas.microsoft.com/expression/blend/2008" xmlns:vm="clr-namespace:Fixture"
@@ -31,6 +32,7 @@ public sealed class CodeLensIntegrationTests
           </StackPanel>
         </Window>
         """;
+
     private const string CodeBehind = "using System.Windows; namespace Fixture; public partial class View : Window { public View() { InitializeComponent(); } private void OnHelp(object sender, RoutedEventArgs e) { } }";
 
     [Fact]
@@ -43,8 +45,12 @@ public sealed class CodeLensIntegrationTests
             var project = Path.Combine(directory, "Fixture.csproj");
             await File.WriteAllTextAsync(project, "<Project Sdk='Microsoft.NET.Sdk'><PropertyGroup><TargetFramework>net10.0-windows</TargetFramework><UseWPF>true</UseWPF><Nullable>enable</Nullable></PropertyGroup>"
                 + "<ItemGroup><PackageReference Include='CommunityToolkit.Mvvm' Version='8.4.2'/></ItemGroup></Project>");
-            var model = Path.Combine(directory, "ViewModel.cs"); var view = Path.Combine(directory, "View.xaml"); var code = view + ".cs";
-            await File.WriteAllTextAsync(model, Model); await File.WriteAllTextAsync(view, Markup); await File.WriteAllTextAsync(code, CodeBehind);
+            var model = Path.Combine(directory, "ViewModel.cs");
+            var view = Path.Combine(directory, "View.xaml");
+            var code = view + ".cs";
+            await File.WriteAllTextAsync(model, Model);
+            await File.WriteAllTextAsync(view, Markup);
+            await File.WriteAllTextAsync(code, CodeBehind);
             Assert.Equal(0, (await new BuildService().RunAsync(new(project, BuildOperation.Restore))).ExitCode);
             await using var client = new WorkspaceClient();
             await client.LoadAsync(new(project));
@@ -71,6 +77,13 @@ public sealed class CodeLensIntegrationTests
             var handler = Assert.Single((await client.GetCodeLensAsync(new(code, 1))).Entries, entry => entry.Name == "OnHelp");
             Assert.Equal(1, handler.XamlReferences);
         }
-        finally { try { Directory.Delete(directory, true); } catch (IOException) { } }
+        finally
+        {
+            try
+            {
+                Directory.Delete(directory, true);
+            }
+            catch (IOException) { }
+        }
     }
 }

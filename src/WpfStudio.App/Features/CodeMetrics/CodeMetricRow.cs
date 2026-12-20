@@ -15,7 +15,9 @@ public sealed partial class CodeMetricRow : ObservableObject
 
     internal CodeMetricRow(CodeMetricNode node, CodeMetricRow? parent, Action<CodeMetricRow> expandedChanged)
     {
-        Node = node; Parent = parent; _expandedChanged = expandedChanged;
+        Node = node;
+        Parent = parent;
+        _expandedChanged = expandedChanged;
         Children = [.. node.Children.Select(child => new CodeMetricRow(child, this, expandedChanged))];
         // Projects and namespaces start open, so Calculate shows the types at once.
         IsExpanded = node.Level is CodeMetricLevel.Project or CodeMetricLevel.Namespace;
@@ -26,12 +28,22 @@ public sealed partial class CodeMetricRow : ObservableObject
     public CodeMetricRow? Parent { get; }
     public IReadOnlyList<CodeMetricRow> Children { get; }
     public bool HasChildren => Children.Count > 0;
-    [ObservableProperty] public partial bool IsExpanded { get; set; }
-    partial void OnIsExpandedChanged(bool value) { OnPropertyChanged(nameof(ShowsChildren)); if (_ready && !_quiet) _expandedChanged(this); }
+
+    [ObservableProperty]
+    public partial bool IsExpanded { get; set; }
+
+    partial void OnIsExpandedChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ShowsChildren));
+        if (_ready && !_quiet) _expandedChanged(this);
+    }
+
     private bool _quiet;
 
     /// <summary>Shown while a filter is on because a row below it matches; the row is then listed open whatever <see cref="IsExpanded"/> says.</summary>
-    [ObservableProperty] public partial bool IsOpenedByFilter { get; set; }
+    [ObservableProperty]
+    public partial bool IsOpenedByFilter { get; set; }
+
     partial void OnIsOpenedByFilterChanged(bool value) => OnPropertyChanged(nameof(ShowsChildren));
 
     /// <summary>Whether the rows below are listed: what the expander shows and sets. Closing a row a filter opened keeps it closed.</summary>
@@ -42,8 +54,15 @@ public sealed partial class CodeMetricRow : ObservableObject
         {
             if (value == ShowsChildren) return;
             _quiet = true;
-            try { IsOpenedByFilter = false; IsExpanded = value; }
-            finally { _quiet = false; }
+            try
+            {
+                IsOpenedByFilter = false;
+                IsExpanded = value;
+            }
+            finally
+            {
+                _quiet = false;
+            }
             OnPropertyChanged();
             _expandedChanged(this);
         }
@@ -61,6 +80,7 @@ public sealed partial class CodeMetricRow : ObservableObject
     public CodeMetricBand Band => Node.Band;
     /// <summary>The band in words, for the tooltip and screen readers: the colour is never the only sign.</summary>
     public string BandText => Band switch { CodeMetricBand.Good => "Good (20 to 100)", CodeMetricBand.Moderate => "Moderate (10 to 19)", _ => "Poor (below 10)" };
+
     public string Icon => Node.Level switch
     {
         CodeMetricLevel.Project => "Package",
@@ -70,7 +90,10 @@ public sealed partial class CodeMetricRow : ObservableObject
     };
 
     /// <summary>Why the row is marked, or null; set by the overlay from its thresholds.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(NeedsAttention))] public partial string? AttentionReason { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NeedsAttention))]
+    public partial string? AttentionReason { get; set; }
+
     public bool NeedsAttention => AttentionReason is not null;
 
     /// <summary>What a screen reader reads for the row.</summary>

@@ -56,7 +56,8 @@ public sealed partial class ApiContractViewModel : ObservableObject
 
     internal ApiContractViewModel(IApiContractHost host, ApiContractService service, string dataDirectory)
     {
-        _host = host; _service = service;
+        _host = host;
+        _service = service;
         _store = new WorkspaceStateStore<ApiContractChoice>("api-contract", dataDirectory);
         _noSolutionKey = Path.Combine(dataDirectory, "api-contract", "no-solution");
         SelectedSource = SourceChoices[0];
@@ -68,16 +69,31 @@ public sealed partial class ApiContractViewModel : ObservableObject
         [new("Latest responses from history (sends nothing)", false), new("Send each request now", true)];
 
     public ObservableCollection<ApiCollection> Collections { get; } = [];
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(CheckCommand))] public partial ApiCollection? SelectedCollection { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CheckCommand))]
+    public partial ApiCollection? SelectedCollection { get; set; }
+
     /// <summary>The collection's imported description first, then the descriptions found under the solution's folder, then files chosen with Browse.</summary>
     public ObservableCollection<ApiContractDescriptionChoice> Descriptions { get; } = [];
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(CheckCommand))] public partial ApiContractDescriptionChoice? SelectedDescription { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CheckCommand))]
+    public partial ApiContractDescriptionChoice? SelectedDescription { get; set; }
+
     /// <summary>The API client's environments, "No environment" first.</summary>
     public ObservableCollection<ApiEnvironment> Environments => _service.Client.Environments;
-    [ObservableProperty] public partial ApiEnvironment? SelectedEnvironment { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsSending))] public partial ApiContractSourceChoice SelectedSource { get; set; }
+
+    [ObservableProperty]
+    public partial ApiEnvironment? SelectedEnvironment { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsSending))]
+    public partial ApiContractSourceChoice SelectedSource { get; set; }
+
     /// <summary>Also send requests whose method can change data. Off each time the overlay opens.</summary>
-    [ObservableProperty] public partial bool IncludeUnsafe { get; set; }
+    [ObservableProperty]
+    public partial bool IncludeUnsafe { get; set; }
 
     public bool IsSending => SelectedSource.Send;
     public bool HasCollections => Collections.Count > 0;
@@ -98,7 +114,11 @@ public sealed partial class ApiContractViewModel : ObservableObject
             SelectedDescription = Descriptions.FirstOrDefault(candidate => candidate.Kind == ApiContractDescriptionKind.ImportedCopy) ?? SelectedDescription;
         else if (choice.DescriptionPath is { } path)
         {
-            if (FindDescription(path) is null && File.Exists(path)) { _browsed.Add(path); RefreshDescriptions(SelectedDescription); }
+            if (FindDescription(path) is null && File.Exists(path))
+            {
+                _browsed.Add(path);
+                RefreshDescriptions(SelectedDescription);
+            }
             SelectedDescription = FindDescription(path) ?? SelectedDescription;
         }
         if (choice.EnvironmentId is { } environmentId && Environments.FirstOrDefault(environment => environment.Id == environmentId) is { } environment) SelectedEnvironment = environment;
@@ -131,17 +151,28 @@ public sealed partial class ApiContractViewModel : ObservableObject
 
     // ------------------------------------------------------------------ The overlay
 
-    [ObservableProperty] public partial bool IsOpen { get; set; }
+    [ObservableProperty]
+    public partial bool IsOpen { get; set; }
+
     partial void OnIsOpenChanged(bool value) => _host.OverlayChanged(value);
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanEdit)), NotifyCanExecuteChangedFor(nameof(CheckCommand), nameof(CancelCommand), nameof(BrowseCommand), nameof(ExportMarkdownCommand), nameof(ExportJsonCommand))]
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanEdit))]
+    [NotifyCanExecuteChangedFor(nameof(CheckCommand), nameof(CancelCommand), nameof(BrowseCommand), nameof(ExportMarkdownCommand), nameof(ExportJsonCommand))]
     public partial bool IsChecking { get; set; }
+
     public bool CanEdit => !IsChecking;
+
     /// <summary>Why the check could not run, or what went wrong saving it.</summary>
-    [ObservableProperty] public partial string? Error { get; set; }
-    [ObservableProperty] public partial string Status { get; set; } = "";
+    [ObservableProperty]
+    public partial string? Error { get; set; }
+
+    [ObservableProperty]
+    public partial string Status { get; set; } = "";
+
     /// <summary>"Checking 3 of 12: Get pet" while a check goes on.</summary>
-    [ObservableProperty] public partial string Progress { get; set; } = "";
+    [ObservableProperty]
+    public partial string Progress { get; set; } = "";
 
     /// <summary>Opens the overlay with the API client's collections and environments as they are now, and the solution's descriptions.</summary>
     [RelayCommand]
@@ -158,8 +189,14 @@ public sealed partial class ApiContractViewModel : ObservableObject
             _choices.AddRange(await _store.LoadAsync(key, _host.Lifetime));
             _loadedFor = key;
         }
-        try { _found = await ApiContractService.FindDescriptionsAsync(SolutionFolder, _host.Lifetime); }
-        catch (OperationCanceledException) { _found = []; }
+        try
+        {
+            _found = await ApiContractService.FindDescriptionsAsync(SolutionFolder, _host.Lifetime);
+        }
+        catch (OperationCanceledException)
+        {
+            _found = [];
+        }
         if (!IsChecking) RefreshChoices();
     }
 
@@ -194,9 +231,17 @@ public sealed partial class ApiContractViewModel : ObservableObject
     {
         var path = await _host.PickDescriptionAsync(SolutionFolder);
         if (path is null) return;
-        if (!ApiContractDiscovery.HasDescriptionExtension(path)) { Error = $"{Path.GetFileName(path)} is not a .json, .yaml or .yml file. An OpenAPI description is one of those."; return; }
+        if (!ApiContractDiscovery.HasDescriptionExtension(path))
+        {
+            Error = $"{Path.GetFileName(path)} is not a .json, .yaml or .yml file. An OpenAPI description is one of those.";
+            return;
+        }
         Error = null;
-        if (FindDescription(path) is null) { _browsed.Add(path); RefreshDescriptions(SelectedDescription); }
+        if (FindDescription(path) is null)
+        {
+            _browsed.Add(path);
+            RefreshDescriptions(SelectedDescription);
+        }
         SelectedDescription = FindDescription(path);
     }
 
@@ -208,7 +253,8 @@ public sealed partial class ApiContractViewModel : ObservableObject
     private async Task CheckAsync()
     {
         if (IsChecking || SelectedCollection is not { } collection || SelectedDescription is not { } description) return;
-        Error = null; Status = "";
+        Error = null;
+        Status = "";
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(_host.Lifetime);
         _stop = stop;
         IsChecking = true;
@@ -223,8 +269,14 @@ public sealed partial class ApiContractViewModel : ObservableObject
             _host.ReportStatus("API contract check: " + report.Summary);
             await RememberAsync(new ApiContractChoice(collection.Id, description.Kind, description.Path, SelectedEnvironment?.Id, IsSending));
         }
-        catch (InvalidOperationException exception) { Error = exception.Message; }
-        catch (OperationCanceledException) { Status = "The check was cancelled."; }
+        catch (InvalidOperationException exception)
+        {
+            Error = exception.Message;
+        }
+        catch (OperationCanceledException)
+        {
+            Status = "The check was cancelled.";
+        }
         finally
         {
             _stop = null;
@@ -244,21 +296,31 @@ public sealed partial class ApiContractViewModel : ObservableObject
         _choices.Insert(0, choice);
         if (_choices.Count > MaxRememberedChoices) _choices.RemoveRange(MaxRememberedChoices, _choices.Count - MaxRememberedChoices);
         // Not being able to remember the choices does not spoil the check.
-        try { await _store.SaveAsync(_loadedFor ?? _noSolutionKey, _choices, _host.Lifetime); }
+        try
+        {
+            await _store.SaveAsync(_loadedFor ?? _noSolutionKey, _choices, _host.Lifetime);
+        }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or OperationCanceledException) { }
     }
 
     // ------------------------------------------------------------------ Results
 
     /// <summary>The last check; null until one has run.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasReport)), NotifyCanExecuteChangedFor(nameof(ExportMarkdownCommand), nameof(ExportJsonCommand))]
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasReport))]
+    [NotifyCanExecuteChangedFor(nameof(ExportMarkdownCommand), nameof(ExportJsonCommand))]
     public partial ApiContractReport? Report { get; set; }
+
     public bool HasReport => Report is not null;
     /// <summary>Every request of the last check, whatever the filters show.</summary>
     public IReadOnlyList<ApiContractResultRow> AllRows { get; private set; } = [];
     /// <summary>The requests the filter chips let through.</summary>
     public ObservableCollection<ApiContractResultRow> Rows { get; } = [];
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasSelectedRow))] public partial ApiContractResultRow? SelectedRow { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSelectedRow))]
+    public partial ApiContractResultRow? SelectedRow { get; set; }
+
     public bool HasSelectedRow => SelectedRow is not null;
     public IReadOnlyList<ApiContractOperationInfo> NotCalled => Report?.NotCalled ?? [];
     /// <summary>A check ran and every documented operation is called by some request.</summary>
@@ -266,10 +328,18 @@ public sealed partial class ApiContractViewModel : ObservableObject
     public IReadOnlyList<string> Problems => Report?.Problems ?? [];
     public bool HasProblems => Problems.Count > 0;
 
-    [ObservableProperty] public partial bool ShowErrors { get; set; } = true;
-    [ObservableProperty] public partial bool ShowWarnings { get; set; } = true;
-    [ObservableProperty] public partial bool ShowPassed { get; set; } = true;
-    [ObservableProperty] public partial bool ShowNotCalled { get; set; } = true;
+    [ObservableProperty]
+    public partial bool ShowErrors { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool ShowWarnings { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool ShowPassed { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool ShowNotCalled { get; set; } = true;
+
     partial void OnShowErrorsChanged(bool value) => Filter();
     partial void OnShowWarningsChanged(bool value) => Filter();
     partial void OnShowPassedChanged(bool value) => Filter();
@@ -333,7 +403,10 @@ public sealed partial class ApiContractViewModel : ObservableObject
             await AtomicFile.WriteAsync(path, Encoding.UTF8.GetBytes(write(report)));
             Status = "Saved the check to " + path;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { Error = "The check could not be saved: " + exception.Message; }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Error = "The check could not be saved: " + exception.Message;
+        }
     }
 }
 
@@ -348,6 +421,7 @@ public sealed class ApiContractResultRow(ApiContractRequestResult result)
     public string Status { get; } = result.StatusCode is { } status ? status.ToString(System.Globalization.CultureInfo.InvariantCulture) : "–";
     public ApiContractOutcome Outcome => result.Outcome;
     public string OutcomeText => ApiContractExport.OutcomeText(result.Outcome);
+
     /// <summary>The icon beside the request: a check, a warning, an error, or information for one not checked.</summary>
     public string Glyph => result.Outcome switch
     {
@@ -356,6 +430,7 @@ public sealed class ApiContractResultRow(ApiContractRequestResult result)
         ApiContractOutcome.Failed => "Error",
         _ => "Info",
     };
+
     public string FindingCount => result.FindingCount == 0 ? "" : result.FindingCount.ToString(System.Globalization.CultureInfo.InvariantCulture);
     public IReadOnlyList<ApiContractFindingLine> Findings { get; } = [.. result.Findings.Select(finding => new ApiContractFindingLine(finding))];
     public bool HasFindings => Findings.Count > 0;

@@ -66,32 +66,38 @@ public sealed class DebugVisualiserCollectionReader(IDebugVisualiserSource sourc
             var children = await source.ReadChildrenAsync(reference, 0, PageSize, cancellationToken);
             if (children.Any(IsIndexed))
             {
-                layout = Layout.Direct; store = reference;
+                layout = Layout.Direct;
+                store = reference;
                 Count = depth == 0 ? ArrayLength(collection.Value) ?? IntOf(children, "Count") : IntOf(children, "Count") ?? outerCount;
                 limit = Count ?? -1;
-                opened = true; finished = Count == 0;
+                opened = true;
+                finished = Count == 0;
                 return;
             }
             var count = IntOf(children, "Count") ?? outerCount;
             if (Find(children, EntryStores, array: true) is { } entries)
             {
-                layout = Layout.Entries; store = entries.Reference;
+                layout = Layout.Entries;
+                store = entries.Reference;
                 limit = IntOf(children, "_count", "count") ?? ArrayLength(entries.Value) ?? -1;
                 Count = count ?? (limit >= 0 ? limit - (IntOf(children, "_freeCount", "freeCount") ?? 0) : null);
                 // Known before any page is read: the table fixes its columns from the first page, which may be all removed slots.
                 IsDictionary = await HasKeysAsync(entries, cancellationToken);
-                opened = true; finished = limit == 0 || Count == 0;
+                opened = true;
+                finished = limit == 0 || Count == 0;
                 return;
             }
             if (Find(children, ArrayStores, array: true) is { } items)
             {
-                layout = Layout.Array; store = items.Reference;
+                layout = Layout.Array;
+                store = items.Reference;
                 capacity = ArrayLength(items.Value) ?? -1;
                 limit = IntOf(children, Sizes) ?? count ?? capacity;
                 head = IntOf(children, "_head", "head") ?? 0;
                 if (limit < 0 || (head > 0 && capacity < 0)) break;
                 Count = limit;
-                opened = true; finished = limit == 0;
+                opened = true;
+                finished = limit == 0;
                 return;
             }
             if (Find(children, Wrapped, array: false) is not { } inner) break;
@@ -142,7 +148,11 @@ public sealed class DebugVisualiserCollectionReader(IDebugVisualiserSource sourc
         {
             var values = await source.ReadChildrenAsync(store, start, length, cancellationToken);
             foreach (var value in values.Where(IsIndexed)) read.Add((position + read.Count, value));
-            if (values.Count < length) { finished = true; break; }
+            if (values.Count < length)
+            {
+                finished = true;
+                break;
+            }
         }
         position += count;
         if (position >= limit) finished = true;

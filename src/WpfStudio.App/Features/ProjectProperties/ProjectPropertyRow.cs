@@ -9,7 +9,10 @@ namespace WpfStudio.App.Features.ProjectProperties;
 public sealed partial class FrameworkOption(string name, ProjectPropertyRow owner) : ObservableObject
 {
     public string Name { get; } = name;
-    [ObservableProperty] public partial bool IsChecked { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsChecked { get; set; }
+
     partial void OnIsCheckedChanged(bool value) => owner.FrameworkToggled(this);
 }
 
@@ -28,7 +31,9 @@ public sealed partial class ProjectPropertyRow : ObservableObject
     /// <param name="required">The project cannot build without a value, so clearing it is an error rather than a return to a default.</param>
     public ProjectPropertyRow(ProjectPropertyDescriptor descriptor, ProjectPropertyValue value, Func<ProjectPropertyRow, Task>? browse = null, bool required = false)
     {
-        Descriptor = descriptor; _browse = browse; _required = required;
+        Descriptor = descriptor;
+        _browse = browse;
+        _required = required;
         Source = value.Source;
         OriginalValue = value.Value ?? "";
         _toggleFallback = bool.TryParse(value.InheritedValue?.Trim(), out var inherited) ? inherited : descriptor.ToggleDefault;
@@ -71,10 +76,17 @@ public sealed partial class ProjectPropertyRow : ObservableObject
     public ObservableCollection<string> Suggestions { get; } = [];
     public ObservableCollection<FrameworkOption> FrameworkOptions { get; } = [];
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsChanged), nameof(IsOn), nameof(HasError))] public partial string Value { get; set; } = "";
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasError))] public partial string Error { get; private set; } = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsChanged), nameof(IsOn), nameof(HasError))]
+    public partial string Value { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasError))]
+    public partial string Error { get; private set; } = "";
+
     /// <summary>False for rows that only apply to Windows target frameworks while none is chosen.</summary>
-    [ObservableProperty] public partial bool IsVisible { get; set; } = true;
+    [ObservableProperty]
+    public partial bool IsVisible { get; set; } = true;
 
     public bool HasError => Error.Length > 0;
     public bool IsChanged => !IsReadOnly && Value.Trim() != OriginalValue;
@@ -164,9 +176,15 @@ public sealed partial class ProjectPropertyRow : ObservableObject
             var chosen = TargetFrameworkCatalog.Split(Value);
             foreach (var option in FrameworkOptions) option.IsChecked = chosen.Contains(option.Name, StringComparer.OrdinalIgnoreCase);
         }
-        finally { _syncingFrameworks = false; }
+        finally
+        {
+            _syncingFrameworks = false;
+        }
     }
 
-    [RelayCommand] private void Reset() => Value = OriginalValue;
-    [RelayCommand] private Task BrowseAsync() => _browse?.Invoke(this) ?? Task.CompletedTask;
+    [RelayCommand]
+    private void Reset() => Value = OriginalValue;
+
+    [RelayCommand]
+    private Task BrowseAsync() => _browse?.Invoke(this) ?? Task.CompletedTask;
 }

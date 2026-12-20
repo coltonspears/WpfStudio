@@ -23,6 +23,7 @@ public sealed class EditorLensRowTests
 
     private static CodeLensEntry Entry(string source, string name, int line, bool counted = true, int references = 2) =>
         new(line, source.IndexOf(name, StringComparison.Ordinal), name, references, 0, StartLine: line, EndLine: line, Counted: counted);
+
     private static CodeLensResult Counts(EditorViewModel model, bool counted = true) => new(model.State.Version,
         [Entry(model.State.Content, "Thing\n", 4), Entry(model.State.Content, "Size", 7, counted), Entry(model.State.Content, "Run", 9, counted)], counted);
 
@@ -92,11 +93,16 @@ public sealed class EditorLensRowTests
         }
         void Type(int offset, string text)
         {
-            foreach (var character in text) { editor.Document.Insert(offset++, character.ToString()); Same(); }
+            foreach (var character in text)
+            {
+                editor.Document.Insert(offset++, character.ToString());
+                Same();
+            }
         }
         // Typed over a selection, the first character replaces the old text.
         int size = Source.IndexOf("Size", StringComparison.Ordinal);
-        editor.Document.Replace(size, "Size".Length, "L"); Same();
+        editor.Document.Replace(size, "Size".Length, "L");
+        Same();
         Type(size + 1, "ength");
         int asked = -1;
         model.CodeLensRequested += (_, position) => asked = position;
@@ -104,14 +110,19 @@ public sealed class EditorLensRowTests
         Assert.Equal(size, asked);
 
         // Deleted from its end, and typed anew.
-        for (int end = size + "Length".Length; end > size; end--) { editor.Document.Remove(end - 1, 1); Same(); }
+        for (int end = size + "Length".Length; end > size; end--)
+        {
+            editor.Document.Remove(end - 1, 1);
+            Same();
+        }
         Type(size, "Width");
 
         // What the declarations start with: an attribute and a modifier.
         foreach (var (old, text) in new[] { ("[Serializable]", "[Obsolete]"), ("public int", "internal int") })
         {
             int start = editor.Text.IndexOf(old, StringComparison.Ordinal);
-            editor.Document.Replace(start, old.Length, text[..1]); Same();
+            editor.Document.Replace(start, old.Length, text[..1]);
+            Same();
             Type(start + 1, text[1..]);
         }
     });
@@ -244,25 +255,43 @@ public sealed class EditorLensRowTests
         await model.RefreshAnalysisAsync();
         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle); // Its outcome is posted.
     }
-    private static void Draw(EditorSurface editor) { editor.UpdateLayout(); editor.TextArea.TextView.EnsureVisualLines(); }
+
+    private static void Draw(EditorSurface editor)
+    {
+        editor.UpdateLayout();
+        editor.TextArea.TextView.EnsureVisualLines();
+    }
+
     private static double[] Tops(EditorSurface editor)
     {
         Draw(editor);
         return editor.TextArea.TextView.VisualLines.Select(line => line.GetTextLineVisualYPosition(line.TextLines[0], VisualYPosition.TextTop)).ToArray();
     }
+
     private static IEnumerable<int> LinesWithRoom(EditorSurface editor)
     {
         Draw(editor);
         var view = editor.TextArea.TextView;
         return view.VisualLines.Where(line => line.Height > view.DefaultLineHeight * 1.5).Select(line => line.FirstDocumentLine.LineNumber).ToArray();
     }
-    private static IEnumerable<string> Texts(EditorSurface editor) { Draw(editor); return Descendants<TextBlock>(editor.TextArea.TextView).Select(block => block.Text).ToArray(); }
+
+    private static IEnumerable<string> Texts(EditorSurface editor)
+    {
+        Draw(editor);
+        return Descendants<TextBlock>(editor.TextArea.TextView).Select(block => block.Text).ToArray();
+    }
+
     private static void Click(UIElement element)
     {
         foreach (var released in new[] { false, true })
             element.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = released ? UIElement.MouseLeftButtonUpEvent : UIElement.MouseLeftButtonDownEvent });
     }
-    private static int Bars(EditorSurface editor) { Draw(editor); return Descendants<Border>(editor.TextArea.TextView).Count(bar => bar.Width > 0); }
+
+    private static int Bars(EditorSurface editor)
+    {
+        Draw(editor);
+        return Descendants<Border>(editor.TextArea.TextView).Count(bar => bar.Width > 0);
+    }
 
     private static IEnumerable<T> Descendants<T>(DependencyObject owner) where T : DependencyObject
     {
@@ -275,7 +304,11 @@ public sealed class EditorLensRowTests
     }
 
     private static Task WithEditorAsync(string source, Func<bool> inWorkspace, Action<EditorSurface, EditorViewModel> test) =>
-        WithEditorAsync(source, inWorkspace, (editor, model) => { test(editor, model); return Task.CompletedTask; });
+        WithEditorAsync(source, inWorkspace, (editor, model) =>
+        {
+            test(editor, model);
+            return Task.CompletedTask;
+        });
 
     private static Task WithEditorAsync(string source, Func<bool> inWorkspace, Func<EditorSurface, EditorViewModel, Task> test, string? path = null)
     {
@@ -294,12 +327,24 @@ public sealed class EditorLensRowTests
                     var editor = new EditorSurface { ViewModel = model };
                     var window = new Window { Content = editor, Width = 600, Height = 500, ShowInTaskbar = false, ShowActivated = false, WindowStyle = WindowStyle.None, Left = -4000, Top = -4000 };
                     window.Show();
-                    try { await test(editor, model); }
-                    finally { window.Close(); }
+                    try
+                    {
+                        await test(editor, model);
+                    }
+                    finally
+                    {
+                        window.Close();
+                    }
                     completion.SetResult();
                 }
-                catch (Exception exception) { completion.SetException(exception); }
-                finally { dispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
+                catch (Exception exception)
+                {
+                    completion.SetException(exception);
+                }
+                finally
+                {
+                    dispatcher.BeginInvokeShutdown(DispatcherPriority.Background);
+                }
             });
             Dispatcher.Run();
         });

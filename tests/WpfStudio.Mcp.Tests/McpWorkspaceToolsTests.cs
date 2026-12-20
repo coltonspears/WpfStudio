@@ -389,7 +389,10 @@ internal sealed class FakeWorkspaceHosts(FakeIde ide) : ICodeActionsHost, ICover
         new TaskRunnerToolProvider(this), new PackageToolProvider(this, ide), new GitToolProvider(this, ide), new ApiClientToolProvider(this),
     ];
 
-    private void Note(string call) { lock (Calls) Calls.Add(call); }
+    private void Note(string call)
+    {
+        lock (Calls) Calls.Add(call);
+    }
 
     // ------------------------------------------------------------------ Quick actions
 

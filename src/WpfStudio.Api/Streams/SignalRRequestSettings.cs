@@ -42,8 +42,14 @@ public sealed class SignalRRequestSettings
     public static SignalRRequestSettings? From(SavedMessage message)
     {
         if (message.Extra?.TryGetValue(Marker, out var value) != true || value.ValueKind != JsonValueKind.Object) return null;
-        try { return value.Deserialize<SignalRRequestSettings>(ApiJson.Options) ?? new SignalRRequestSettings(); }
-        catch (JsonException) { return new SignalRRequestSettings(); }
+        try
+        {
+            return value.Deserialize<SignalRRequestSettings>(ApiJson.Options) ?? new SignalRRequestSettings();
+        }
+        catch (JsonException)
+        {
+            return new SignalRRequestSettings();
+        }
     }
 
     /// <summary>Splits a request's saved messages into its WebSocket messages and its hub settings, if it has any.</summary>

@@ -105,7 +105,10 @@ public sealed class StudioMcpServer : IAsyncDisposable
         var guard = new McpAccessGuard(options);
         app.Use(guard.InvokeAsync);
         app.MapMcp(StudioMcpOptions.EndpointPath);
-        try { await app.StartAsync(cancellationToken).ConfigureAwait(false); }
+        try
+        {
+            await app.StartAsync(cancellationToken).ConfigureAwait(false);
+        }
         catch (Exception ex) when (ex is AddressInUseException || ex is IOException { InnerException: AddressInUseException or SocketException })
         {
             await app.DisposeAsync().ConfigureAwait(false);
@@ -123,7 +126,10 @@ public sealed class StudioMcpServer : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         using var grace = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-        try { await _app.StopAsync(grace.Token).ConfigureAwait(false); }
+        try
+        {
+            await _app.StopAsync(grace.Token).ConfigureAwait(false);
+        }
         catch (OperationCanceledException) { }
         await _app.DisposeAsync().ConfigureAwait(false);
     }

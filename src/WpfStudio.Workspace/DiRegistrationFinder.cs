@@ -53,7 +53,11 @@ public static class DiRegistrationFinder
         await Parallel.ForEachAsync(documents, new ParallelOptions { MaxDegreeOfParallelism = ParallelDocuments, CancellationToken = cancellationToken }, async (item, token) =>
         {
             var text = (await item.Document.GetTextAsync(token).ConfigureAwait(false)).ToString();
-            if (!text.Contains("ervice", StringComparison.OrdinalIgnoreCase)) { later.Add(item); return; }
+            if (!text.Contains("ervice", StringComparison.OrdinalIgnoreCase))
+            {
+                later.Add(item);
+                return;
+            }
             await ReadRegistrationsAsync(item.Project, item.Document, collectHelpers: true, token).ConfigureAwait(false);
         }).ConfigureAwait(false);
         var stems = RegistrationStems.Concat(helpers.Keys).ToArray();
@@ -172,7 +176,11 @@ public static class DiRegistrationFinder
             {
                 var service = call.Service is null ? null : Substitute(call.Service, arguments);
                 var implementation = call.Implementation is null ? null : Substitute(call.Implementation, arguments);
-                if (ContainsTypeParameter(service) || ContainsTypeParameter(implementation)) { unresolved++; continue; }
+                if (ContainsTypeParameter(service) || ContainsTypeParameter(implementation))
+                {
+                    unresolved++;
+                    continue;
+                }
                 sequence.Add(new() { Call = call, Service = service, Implementation = implementation, Through = through, Root = root });
             }
             else if (item is DiRegistrationFollow follow && units.TryGetValue((follow.TargetPath, follow.TargetStart), out var target) && !stack.Contains(target.Id))
@@ -197,7 +205,11 @@ public static class DiRegistrationFinder
         {
             var entry = sequence[i];
             entry.Order = i + 1;
-            if (entry.Service is null || entry.Call.Kind is DiRegistrationKinds.Scanning or DiRegistrationKinds.Helper) { entry.Role = DiRegistrationRoles.Unknown; continue; }
+            if (entry.Service is null || entry.Call.Kind is DiRegistrationKinds.Scanning or DiRegistrationKinds.Helper)
+            {
+                entry.Role = DiRegistrationRoles.Unknown;
+                continue;
+            }
             var id = (entry.ServiceKey, entry.KeyGroup);
             if (!active.TryGetValue(id, out var list)) active[id] = list = [];
             switch (entry.Call.Mode)

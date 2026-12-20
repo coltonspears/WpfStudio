@@ -22,13 +22,24 @@ public sealed class StickyScrollStripTests
             SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
             Dispatcher.CurrentDispatcher.BeginInvoke(async () =>
             {
-                try { await VerifyAsync(); completion.TrySetResult(); }
-                catch (Exception exception) { completion.TrySetException(exception); }
-                finally { Dispatcher.CurrentDispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
+                try
+                {
+                    await VerifyAsync();
+                    completion.TrySetResult();
+                }
+                catch (Exception exception)
+                {
+                    completion.TrySetException(exception);
+                }
+                finally
+                {
+                    Dispatcher.CurrentDispatcher.BeginInvokeShutdown(DispatcherPriority.Background);
+                }
             });
             Dispatcher.Run();
         }) { IsBackground = true, Name = "Sticky scroll test" };
-        thread.SetApartmentState(ApartmentState.STA); thread.Start();
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
         await completion.Task.WaitAsync(TimeSpan.FromMinutes(1));
     }
 
@@ -62,7 +73,10 @@ public sealed class StickyScrollStripTests
             // The wheel over a pinned line scrolls the text, as the input system sends it: the preview down to the strip, then the
             // wheel up from it, sharing whether it was handled. The preview passes the editor, where Ctrl+wheel zooms.
             int previews = 0;
-            MouseWheelEventHandler seen = (_, e) => { if (ReferenceEquals(e.OriginalSource, strip)) previews++; };
+            MouseWheelEventHandler seen = (_, e) =>
+            {
+                if (ReferenceEquals(e.OriginalSource, strip)) previews++;
+            };
             editor.PreviewMouseWheel += seen;
             double before = view.VerticalOffset;
             var preview = new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, -120) { RoutedEvent = UIElement.PreviewMouseWheelEvent };
@@ -95,7 +109,10 @@ public sealed class StickyScrollStripTests
             await UntilAsync(() => strip.PinnedCount == 0, "the strip to empty");
             Assert.Equal(Visibility.Collapsed, strip.Visibility);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     }
 
     private static async Task UntilAsync(Func<bool> condition, string what)

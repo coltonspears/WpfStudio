@@ -77,11 +77,13 @@ public static class XamlAbbreviationNames
         writtenName == "sph" ? [("Orientation", "Horizontal")] : [];
 
     private static readonly HashSet<string> TextOwners = new(StringComparer.Ordinal) { "TextBlock", "TextBox", "Run", "AccessText" };
+
     private static readonly HashSet<string> HeaderOwners = new(StringComparer.Ordinal)
     {
         "TabItem", "GroupBox", "Expander", "MenuItem", "TreeViewItem", "HeaderedContentControl", "HeaderedItemsControl",
         "DataGridTextColumn", "DataGridCheckBoxColumn", "DataGridTemplateColumn", "DataGridComboBoxColumn", "GridViewColumn",
     };
+
     private static readonly HashSet<string> ContentOwners = new(StringComparer.Ordinal)
     {
         "Button", "ToggleButton", "RepeatButton", "Label", "CheckBox", "RadioButton", "ContentControl", "ContentPresenter",

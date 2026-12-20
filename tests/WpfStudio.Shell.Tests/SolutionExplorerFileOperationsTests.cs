@@ -240,7 +240,11 @@ public sealed partial class SolutionExplorerFileOperationsTests : IDisposable
         // The folders the tree shows on the way to the linked file are neither items nor places to put things.
         var above = All(explorer.Nodes).Where(node => node.Kind == ExplorerNodeKind.Folder && !Path.GetFullPath(node.Path).StartsWith(At("Shop") + Path.DirectorySeparatorChar, StringComparison.Ordinal)).ToArray();
         Assert.NotEmpty(above);
-        Assert.All(above, folder => { Assert.False(folder.IsProjectItem); Assert.False(folder.IsContainer); });
+        Assert.All(above, folder =>
+        {
+            Assert.False(folder.IsProjectItem);
+            Assert.False(folder.IsContainer);
+        });
 
         explorer.SelectedNode = link;
         host.Dialogs.Confirmations.Enqueue(true);
@@ -450,7 +454,13 @@ public sealed partial class SolutionExplorerFileOperationsTests : IDisposable
 
         public string? StartupProjectPath => null;
         public void SetStartupProject(WorkspaceProject project) { }
-        public event Action? DocumentsChanged { add { } remove { } }
+
+        public event Action? DocumentsChanged
+        {
+            add { }
+            remove { }
+        }
+
         public IReadOnlyList<string> WorkspaceFiles => [];
         public IReadOnlyList<string> OpenDocumentPaths => [.. Modified];
         public IReadOnlyDictionary<string, string> OpenDocumentTexts() => new Dictionary<string, string>();
@@ -469,24 +479,62 @@ public sealed partial class SolutionExplorerFileOperationsTests : IDisposable
         public string? SdkVersion => "10.0.100";
         public bool IsDocumentModified(string path) => Modified.Contains(path);
         public Task<string> ReadProjectFileAsync(string projectPath) => ProjectFileProblem is { } problem ? throw new InvalidOperationException(problem) : File.ReadAllTextAsync(projectPath);
+
         public async Task<bool> ReviewAndApplyAsync(string title, IReadOnlyList<FileChange> changes, string notes, bool save, Func<Task<bool>>? beforeApply = null)
         {
             Reviewed.AddRange(changes);
             if (!Accept) return false;
             if (beforeApply is not null && !await beforeApply()) return false;
             if (ApplyProblem is { } problem) throw new IOException(problem);
-            if (save) { Saved = true; foreach (var change in changes) await File.WriteAllTextAsync(change.Path, change.After); }
+            if (save)
+            {
+                Saved = true;
+                foreach (var change in changes) await File.WriteAllTextAsync(change.Path, change.After);
+            }
             return true;
         }
-        public Task<bool> RenameTypeAsync(string path, string typeName, string newName) { TypeRenames.Add((path, typeName, newName)); return Task.FromResult(true); }
+
+        public Task<bool> RenameTypeAsync(string path, string typeName, string newName)
+        {
+            TypeRenames.Add((path, typeName, newName));
+            return Task.FromResult(true);
+        }
+
         public int TypeRenamesUndone { get; private set; }
-        public Task<string?> UndoTypeRenameAsync() { TypeRenamesUndone++; return Task.FromResult<string?>(null); }
-        public Task FollowMovesAsync(IReadOnlyList<FileMove> moves) { Followed.AddRange(moves); return Task.CompletedTask; }
-        public Task CloseDocumentsAsync(IReadOnlyList<string> paths) { Closed.AddRange(paths); return Task.CompletedTask; }
-        public Task OpenAtAsync(string path, int offset) { OpenedAt.Add((path, offset)); return Task.CompletedTask; }
+
+        public Task<string?> UndoTypeRenameAsync()
+        {
+            TypeRenamesUndone++;
+            return Task.FromResult<string?>(null);
+        }
+
+        public Task FollowMovesAsync(IReadOnlyList<FileMove> moves)
+        {
+            Followed.AddRange(moves);
+            return Task.CompletedTask;
+        }
+
+        public Task CloseDocumentsAsync(IReadOnlyList<string> paths)
+        {
+            Closed.AddRange(paths);
+            return Task.CompletedTask;
+        }
+
+        public Task OpenAtAsync(string path, int offset)
+        {
+            OpenedAt.Add((path, offset));
+            return Task.CompletedTask;
+        }
+
         public void ProjectFilesChanged(string status) => Changed.Add(status);
         public List<IReadOnlyList<string>> DotNetRuns { get; } = [];
-        public Task<string> RunDotNetAsync(string title, IReadOnlyList<string> arguments, string workingDirectory, bool showOutput = true) { DotNetRuns.Add(arguments); return Task.FromResult(""); }
+
+        public Task<string> RunDotNetAsync(string title, IReadOnlyList<string> arguments, string workingDirectory, bool showOutput = true)
+        {
+            DotNetRuns.Add(arguments);
+            return Task.FromResult("");
+        }
+
         public Task ReloadWorkspaceAsync() => Task.CompletedTask;
         public Task<(IReadOnlyList<string> Sdks, IReadOnlyList<string> Runtimes)> ReadInventoryAsync(string directory) => Task.FromResult<(IReadOnlyList<string>, IReadOnlyList<string>)>((["10.0.100"], []));
         public Task OpenTerminalAsync(string directory) => Task.CompletedTask;
@@ -498,10 +546,17 @@ public sealed partial class SolutionExplorerFileOperationsTests : IDisposable
             {
                 error = host.RecycleProblem;
                 // Windows stopping part way: the first item went, then it gave up.
-                if (error is not null && host.RecyclePartly) { host.Recycled.Add(paths[0]); File.Delete(paths[0]); }
+                if (error is not null && host.RecyclePartly)
+                {
+                    host.Recycled.Add(paths[0]);
+                    File.Delete(paths[0]);
+                }
                 if (error is not null) return false;
                 host.Recycled.AddRange(paths);
-                foreach (var path in paths) { if (Directory.Exists(path)) Directory.Delete(path, true); else File.Delete(path); }
+                foreach (var path in paths)
+                {
+                    if (Directory.Exists(path)) Directory.Delete(path, true); else File.Delete(path);
+                }
                 return true;
             }
         }

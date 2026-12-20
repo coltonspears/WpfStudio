@@ -15,8 +15,14 @@ public static class TaskFileReader
 
     public static async Task<TaskFile> ReadFileAsync(string path, TaskSource source, CancellationToken token = default)
     {
-        try { return File.Exists(path) ? Read(path, await File.ReadAllTextAsync(path, token).ConfigureAwait(false), source) : TaskFile.Empty(path, source); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return new(path, source, [], [new(path, "The file could not be read: " + ex.Message)]); }
+        try
+        {
+            return File.Exists(path) ? Read(path, await File.ReadAllTextAsync(path, token).ConfigureAwait(false), source) : TaskFile.Empty(path, source);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return new(path, source, [], [new(path, "The file could not be read: " + ex.Message)]);
+        }
     }
 
     public static TaskFile Read(string path, string text, TaskSource source)
@@ -25,8 +31,14 @@ public static class TaskFileReader
         var problems = new List<TaskFileProblem>();
         var bytes = Encoding.UTF8.GetBytes(text.TrimStart('﻿'));
         JsonDocument document;
-        try { document = JsonDocument.Parse(bytes, DocumentOptions); }
-        catch (JsonException ex) { return new(path, source, [], [new(path, "The file is not valid JSON: " + FirstSentence(ex.Message), (int)(ex.LineNumber ?? -1) + 1)]); }
+        try
+        {
+            document = JsonDocument.Parse(bytes, DocumentOptions);
+        }
+        catch (JsonException ex)
+        {
+            return new(path, source, [], [new(path, "The file is not valid JSON: " + FirstSentence(ex.Message), (int)(ex.LineNumber ?? -1) + 1)]);
+        }
         using (document)
         {
             var root = document.RootElement;
@@ -37,22 +49,35 @@ public static class TaskFileReader
             // The file's own options apply to every task, so none of its tasks is offered without them. The fault stays a problem of this
             // file: thrown from here, it would stop the tasks of every other file from loading too.
             FileDefaults defaults;
-            try { defaults = ReadDefaults(root); }
-            catch (TaskConfigurationException exception) { return new(path, source, [], [new(path, exception.Message, 1)]); }
+            try
+            {
+                defaults = ReadDefaults(root);
+            }
+            catch (TaskConfigurationException exception)
+            {
+                return new(path, source, [], [new(path, exception.Message, 1)]);
+            }
             var tasks = new List<StudioTask>();
             var index = 0;
             foreach (var element in list.EnumerateArray())
             {
                 var line = index < lines.Count ? lines[index] : 0;
                 index++;
-                if (element.ValueKind != JsonValueKind.Object) { problems.Add(new(path, "Each entry of \"tasks\" must be an object.", line)); continue; }
+                if (element.ValueKind != JsonValueKind.Object)
+                {
+                    problems.Add(new(path, "Each entry of \"tasks\" must be an object.", line));
+                    continue;
+                }
                 try
                 {
                     var task = ReadTask(element, defaults) with { Source = source, SourcePath = path, Line = line };
                     if (tasks.Any(existing => existing.Label == task.Label)) problems.Add(new(path, $"Two tasks are labelled '{task.Label}'. The first one is used.", line));
                     else tasks.Add(task);
                 }
-                catch (TaskConfigurationException ex) { problems.Add(new(path, ex.Message, line)); }
+                catch (TaskConfigurationException ex)
+                {
+                    problems.Add(new(path, ex.Message, line));
+                }
             }
             return new(path, source, tasks, problems);
         }
@@ -195,8 +220,10 @@ public static class TaskFileReader
         JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False => value.GetRawText(),
         _ => throw new TaskConfigurationException(where + " must hold text.")
     };
+
     private static string StringOrList(JsonElement value, string property, string where) => value.TryGetProperty(property, out var inner) && inner.ValueKind == JsonValueKind.Array
         ? string.Join(' ', inner.EnumerateArray().Select(part => StringValue(part, where))) : inner.ValueKind == JsonValueKind.Undefined ? throw new TaskConfigurationException(where + " needs a \"value\".") : StringValue(inner, where);
+
     private static JsonElement? Object(JsonElement value, string property) => value.ValueKind == JsonValueKind.Object && value.TryGetProperty(property, out var member) && member.ValueKind == JsonValueKind.Object ? member : null;
     private static string? Text(JsonElement value, string property) => value.ValueKind == JsonValueKind.Object && value.TryGetProperty(property, out var member) && member.ValueKind == JsonValueKind.String ? member.GetString() : null;
     private static string FirstSentence(string message) => message.Split(". ", 2)[0].TrimEnd('.') + ".";
@@ -213,7 +240,11 @@ public static class TaskFileReader
             if (!inTasks)
             {
                 if (reader.TokenType == JsonTokenType.PropertyName && reader.CurrentDepth == 1 && reader.ValueTextEquals("tasks"u8)
-                    && reader.Read() && reader.TokenType == JsonTokenType.StartArray) { inTasks = true; tasksDepth = reader.CurrentDepth; }
+                    && reader.Read() && reader.TokenType == JsonTokenType.StartArray)
+                    {
+                        inTasks = true;
+                        tasksDepth = reader.CurrentDepth;
+                    }
                 continue;
             }
             if (reader.TokenType == JsonTokenType.EndArray && reader.CurrentDepth == tasksDepth) break;
@@ -225,6 +256,7 @@ public static class TaskFileReader
         }
         return starts;
     }
+
     private static int LineAt(byte[] bytes, int offset)
     {
         var line = 1;

@@ -70,7 +70,11 @@ public static partial class ResourceReferenceRewriter
             int lineEnd = text.IndexOf('\n', position);
             var line = (lineEnd < 0 ? text[position..] : text[position..lineEnd]).Trim();
             if (line.Length != 0 && !line.StartsWith("//", StringComparison.Ordinal) && !line.StartsWith('#')) break;
-            if (lineEnd < 0) { position = text.Length; break; }
+            if (lineEnd < 0)
+            {
+                position = text.Length;
+                break;
+            }
             position = lineEnd + 1;
         }
         return text.Insert(position, $"using {ns};{newLine}{newLine}");
@@ -94,8 +98,17 @@ public static partial class ResourceReferenceRewriter
         string? xPrefix = declarations.FirstOrDefault(pair => !elsewhere.Contains(pair.Key) && pair.Value == XamlNamespace).Key;
         var taken = new HashSet<string>(declarations.Keys.Concat(elsewhere), StringComparer.Ordinal);
         var additions = new List<string>();
-        if (xPrefix is null) { xPrefix = taken.Contains("x") ? FreePrefix("xaml", taken) : "x"; additions.Add($"xmlns:{xPrefix}=\"{XamlNamespace}\""); taken.Add(xPrefix); }
-        if (prefix is null) { prefix = FreePrefix("p", taken); additions.Add($"xmlns:{prefix}=\"{clr}\""); }
+        if (xPrefix is null)
+        {
+            xPrefix = taken.Contains("x") ? FreePrefix("xaml", taken) : "x";
+            additions.Add($"xmlns:{xPrefix}=\"{XamlNamespace}\"");
+            taken.Add(xPrefix);
+        }
+        if (prefix is null)
+        {
+            prefix = FreePrefix("p", taken);
+            additions.Add($"xmlns:{prefix}=\"{clr}\"");
+        }
         var replacement = $"{{{xPrefix}:Static {prefix}:{target.ClassName}.{property}}}";
         var result = string.Concat(text.AsSpan(0, value.Start), replacement, text.AsSpan(value.End));
         if (additions.Count == 0) return result;
@@ -149,13 +162,27 @@ public static partial class ResourceReferenceRewriter
         {
             int lt = text.IndexOf('<', i);
             if (lt < 0) return null;
-            if (string.CompareOrdinal(text, lt, "<!--", 0, 4) == 0) { int end = text.IndexOf("-->", lt, StringComparison.Ordinal); i = end < 0 ? text.Length : end + 3; continue; }
-            if (lt + 1 < text.Length && text[lt + 1] is '?' or '!') { int end = text.IndexOf('>', lt); i = end < 0 ? text.Length : end + 1; continue; }
+            if (string.CompareOrdinal(text, lt, "<!--", 0, 4) == 0)
+            {
+                int end = text.IndexOf("-->", lt, StringComparison.Ordinal);
+                i = end < 0 ? text.Length : end + 3;
+                continue;
+            }
+            if (lt + 1 < text.Length && text[lt + 1] is '?' or '!')
+            {
+                int end = text.IndexOf('>', lt);
+                i = end < 0 ? text.Length : end + 1;
+                continue;
+            }
             // The tag ends at the first ">" outside quotes.
             char quote = '\0';
             for (int j = lt + 1; j < text.Length; j++)
             {
-                if (quote != '\0') { if (text[j] == quote) quote = '\0'; continue; }
+                if (quote != '\0')
+                {
+                    if (text[j] == quote) quote = '\0';
+                    continue;
+                }
                 if (text[j] is '"' or '\'') quote = text[j];
                 else if (text[j] == '>') return (lt, j + 1, text[j - 1] == '/');
             }
@@ -166,10 +193,13 @@ public static partial class ResourceReferenceRewriter
 
     [GeneratedRegex(@"^\s*namespace\s+([\w.]+)", RegexOptions.Multiline)]
     private static partial Regex NamespacePattern();
+
     [GeneratedRegex(@"^[ \t]*(?:global[ \t]+)?using[ \t]+(?:static[ \t]+)?[\w.= \t]+;[ \t]*\r?$", RegexOptions.Multiline)]
     private static partial Regex UsingPattern();
+
     [GeneratedRegex(@"^[ \t]*(?:\[|namespace\b|(?:(?:public|internal|private|protected|sealed|static|abstract|partial|file|readonly|unsafe)\s+)*(?:class|struct|record|interface|enum|delegate)\b)", RegexOptions.Multiline)]
     private static partial Regex DeclarationPattern();
+
     [GeneratedRegex("xmlns:([\\w.-]+)\\s*=\\s*[\"']([^\"']*)[\"']")]
     private static partial Regex XmlnsPattern();
 }

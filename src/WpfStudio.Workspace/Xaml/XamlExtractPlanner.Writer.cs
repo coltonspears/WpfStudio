@@ -51,7 +51,10 @@ internal static partial class XamlExtractPlanner
                 var context = project.EveryFile ? null : new ScaffoldProjectContext("", false, false, false, project.DefaultCompileItems, project.DefaultPageItems, true);
                 if (editor.AddItems([xamlPath, codePath], project.EveryFile, context) is { } change) documents.Add(Edit(project.Path, project.Text, 0, change.After));
             }
-            catch (XmlException exception) { return new(null, $"{System.IO.Path.GetFileName(project.Path)} could not be read: {exception.Message}"); }
+            catch (XmlException exception)
+            {
+                return new(null, $"{System.IO.Path.GetFileName(project.Path)} could not be read: {exception.Message}");
+            }
         }
         var warnings = analysis.Problems.Select(item => !copyResources && item.MessageWithoutCopy is { } other ? other : item.Message).Distinct().ToArray();
         return new(new WorkspaceEditResult(documents, warnings), null, Place(xamlPath, "", 0, 0, name));
@@ -123,7 +126,8 @@ internal static partial class XamlExtractPlanner
                 case "StaticResource" or "StaticResourceExtension" or "DynamicResource" or "DynamicResourceExtension":
                     if (inside.Contains(Unquote((extension.Positional ?? extension.Argument("ResourceKey"))?.Value ?? ""))) return false;
                     break;
-                case "TemplateBinding" or "TemplateBindingExtension": return false;
+                case "TemplateBinding" or "TemplateBindingExtension":
+                    return false;
                 case "Reference" or "ReferenceExtension":
                     if (Named(analysis, Unquote((extension.Positional ?? extension.Argument("Name"))?.Value ?? ""))) return false;
                     break;

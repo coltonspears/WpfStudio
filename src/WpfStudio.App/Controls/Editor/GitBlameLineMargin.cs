@@ -29,7 +29,8 @@ internal sealed class GitBlameLineMargin : AbstractMargin
 
     public GitBlameLineMargin(EditorSurface owner, GitBlameLineView view)
     {
-        _owner = owner; _view = view;
+        _owner = owner;
+        _view = view;
         Loaded += (_, _) => _view.Bind(_owner.ViewModel);
         Unloaded += (_, _) => _view.Bind(null);
     }
@@ -65,7 +66,12 @@ internal sealed class GitBlameLineMargin : AbstractMargin
         if (!_view.ShowsMargin || TextView is not { VisualLinesValid: true } view || _view.Model is not { } model || model.Blame.Count == 0) return;
         context.DrawRectangle(Brushes.Transparent, null, new Rect(RenderSize)); // Hit-testable for the card and clicks.
         var blame = model.Blame;
-        if (!ReferenceEquals(_layoutOf, blame)) { _ages = GitBlameLineText.AgeBuckets(blame); _texts.Clear(); _layoutOf = blame; }
+        if (!ReferenceEquals(_layoutOf, blame))
+        {
+            _ages = GitBlameLineText.AgeBuckets(blame);
+            _texts.Clear();
+            _layoutOf = blame;
+        }
         var shades = Shades();
         var textBrush = _owner.TryFindResource("MutedBrush") as SolidColorBrush ?? Brushes.Gray;
         var stale = model.BlameVersion != model.State.Version;
@@ -115,10 +121,15 @@ internal sealed class GitBlameLineMargin : AbstractMargin
         _view.MarginHovered(line);
     }
 
-    protected override void OnMouseLeave(MouseEventArgs e) { base.OnMouseLeave(e); _view.MarginLeft(); }
+    protected override void OnMouseLeave(MouseEventArgs e)
+    {
+        base.OnMouseLeave(e);
+        _view.MarginLeft();
+    }
 
     // The line under the press. The commit opens on the release, on the same line.
     private int _pressed = -1;
+
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
     {
         _pressed = _view.ShowsMargin ? LineAt(e) : -1;
@@ -142,7 +153,10 @@ internal sealed class GitBlameLineMargin : AbstractMargin
     }
 
     // Scrolling and edits build new visual lines; with the margin off there is nothing to draw again.
-    private void Redraw(object? sender, EventArgs e) { if (_view.ShowsMargin) InvalidateVisual(); }
+    private void Redraw(object? sender, EventArgs e)
+    {
+        if (_view.ShowsMargin) InvalidateVisual();
+    }
 
     /// <summary>Six shades from the accent colour (newest) to the subtle one (oldest), made again when the theme changes.</summary>
     private Brush[] Shades()
@@ -166,7 +180,11 @@ internal sealed class GitBlameLineMargin : AbstractMargin
     private FormattedText TextFor(BlameLine line, SolidColorBrush brush)
     {
         var key = (Math.Max(8, _owner.FontSize - 1), _owner.FontFamily, brush.Color, VisualTreeHelper.GetDpi(this).PixelsPerDip);
-        if (!Equals(_textKey, key)) { _texts.Clear(); _textKey = key; }
+        if (!Equals(_textKey, key))
+        {
+            _texts.Clear();
+            _textKey = key;
+        }
         if (_texts.TryGetValue(line.Commit, out var known)) return known;
         var text = Format(GitBlameLineText.MarginText(line, TimeZoneInfo.Local), (Brush)brush.GetCurrentValueAsFrozen());
         _texts[line.Commit] = text;

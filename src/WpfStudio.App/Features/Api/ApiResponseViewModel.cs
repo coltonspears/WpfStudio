@@ -30,6 +30,7 @@ public sealed partial class ApiResponseViewModel : ObservableObject
     public partial bool ShowRaw { get; set; }
 
     public string StatusText => GrpcStatusText ?? (Response is null ? "Error" : $"{Response.StatusCode} {Response.ReasonPhrase}");
+
     /// <summary>Success, Redirect, ClientError, ServerError or Error, for the status chip's colour.</summary>
     public string Tone => GrpcTone ?? Response?.StatusCode switch
     {
@@ -39,6 +40,7 @@ public sealed partial class ApiResponseViewModel : ObservableObject
         >= 500 => "ServerError",
         _ => "Error",
     };
+
     public string TimeText => Response is null ? "" : Response.ElapsedMilliseconds.ToString("N0", CultureInfo.CurrentCulture) + " ms";
     public string TimeDetail => Response is null ? "" : $"Headers after {Response.HeadersMilliseconds.ToString("N0", CultureInfo.CurrentCulture)} ms, body complete after {Response.ElapsedMilliseconds.ToString("N0", CultureInfo.CurrentCulture)} ms";
     public string SizeText => Response is null ? "" : FormatSize(Response.Body.LongLength) + (Response.Truncated ? " (truncated)" : "");
@@ -53,6 +55,7 @@ public sealed partial class ApiResponseViewModel : ObservableObject
     public string Warnings => Response is null ? "" : string.Join(Environment.NewLine, Response.Warnings);
     public bool HasWarnings => Response?.Warnings.Count > 0;
     public string Details => Response is null ? "" : $"{Response.HttpVersion} · {Response.Address} · {Response.Proxy}";
+
     public string SuggestedFileName => (Response?.MediaType ?? "") switch
     {
         var type when type.Contains("json", StringComparison.OrdinalIgnoreCase) => "response.json",
@@ -69,10 +72,13 @@ public sealed partial class ApiResponseViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(ChecksTone))]
     [NotifyPropertyChangedFor(nameof(ChecksLabel))]
     public partial ChecksOutcome Checks { get; set; } = ChecksOutcome.Empty;
+
     public bool HasChecks => Checks.Tests.Count > 0 || Checks.Captures.Count > 0;
+
     /// <summary>"4 of 5 tests passed", or what was captured when there are no tests.</summary>
     public string ChecksSummary => Checks.Tests.Count > 0 ? Checks.Summary
         : Checks.Captures.Count(capture => capture.Captured) is var captured && captured == 1 ? "1 value captured" : captured + " values captured";
+
     public string ChecksTone => Checks.Tests.Count == 0 ? "Redirect" : Checks.AllPassed ? "Success" : "ServerError";
     /// <summary>"4/5" beside the Tests section of the response.</summary>
     public string ChecksLabel => Checks.Tests.Count == 0 ? "" : $"{Checks.Passed}/{Checks.Tests.Count}";

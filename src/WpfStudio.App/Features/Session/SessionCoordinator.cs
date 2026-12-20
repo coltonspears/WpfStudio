@@ -101,11 +101,18 @@ public sealed partial class SessionCoordinator : ObservableObject
     }
 
     /// <summary>Settings › Files and saving › Tabs: reopen a workspace's tabs when it opens.</summary>
-    [ObservableProperty] public partial bool ReopenTabsOnOpen { get; set; } = true;
+    [ObservableProperty]
+    public partial bool ReopenTabsOnOpen { get; set; } = true;
+
     /// <summary>Settings › Files and saving › Tabs: keep a set of tabs for each Git branch and offer it after a switch.</summary>
-    [ObservableProperty] public partial bool KeepTabsPerBranch { get; set; } = true;
+    [ObservableProperty]
+    public partial bool KeepTabsPerBranch { get; set; } = true;
+
     /// <summary>The question asked after a branch switch, while it stands; empty otherwise.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasOffer))] public partial string OfferText { get; private set; } = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasOffer))]
+    public partial string OfferText { get; private set; } = "";
+
     public bool HasOffer => OfferText.Length > 0;
     /// <summary>The restore under way, or the last one; complete when there is none. For tests and for commands that wait for it.</summary>
     public Task Restoring { get; private set; } = Task.CompletedTask;
@@ -135,8 +142,15 @@ public sealed partial class SessionCoordinator : ObservableObject
             // A choice made in Settings before the file was read is the newer one.
             if (_settingsTouched) return;
             _applyingSettings = true;
-            try { ReopenTabsOnOpen = settings.ReopenTabs; KeepTabsPerBranch = settings.PerBranch; }
-            finally { _applyingSettings = false; }
+            try
+            {
+                ReopenTabsOnOpen = settings.ReopenTabs;
+                KeepTabsPerBranch = settings.PerBranch;
+            }
+            finally
+            {
+                _applyingSettings = false;
+            }
         });
     }
 
@@ -166,7 +180,10 @@ public sealed partial class SessionCoordinator : ObservableObject
         if (!_openAfterStartup) return;
         _openAfterStartup = false;
         // After the layout's own handlers: the dock must hold its restored layout before tabs are added to it.
-        _host.Dispatcher.Post(() => { if (_workspace is { } workspace && !_host.IsDisposed) Restoring = Observed(OpenAsync(workspace, startup: true)); });
+        _host.Dispatcher.Post(() =>
+        {
+            if (_workspace is { } workspace && !_host.IsDisposed) Restoring = Observed(OpenAsync(workspace, startup: true));
+        });
     }
 
     internal void TabsChanged(NotifyCollectionChangedEventArgs change)
@@ -176,7 +193,9 @@ public sealed partial class SessionCoordinator : ObservableObject
             // The workspace is closing its tabs before the restore finished: no more of its tabs may open, and what was saved stays.
             _restore?.Cancel();
             _generation++;
-            _restoring = false; _tracking = true; _frozen = true;
+            _restoring = false;
+            _tracking = true;
+            _frozen = true;
             return;
         }
         if (!_tracking || _restoring) return;
@@ -201,7 +220,8 @@ public sealed partial class SessionCoordinator : ObservableObject
             if (change.Action != NotifyCollectionChangedAction.Add) return;
             _frozen = false;
         }
-        _changedSinceOpen = true; _forgotten = false;
+        _changedSinceOpen = true;
+        _forgotten = false;
         ScheduleSave();
     }
 
@@ -210,7 +230,8 @@ public sealed partial class SessionCoordinator : ObservableObject
         if (_restoring || _host.ActiveTab is not { } active) return;
         _lastActive[active.ContentId] = ++_clock;
         if (!_tracking || _frozen) return;
-        _changedSinceOpen = true; _forgotten = false;
+        _changedSinceOpen = true;
+        _forgotten = false;
         ScheduleSave();
     }
 
@@ -221,7 +242,10 @@ public sealed partial class SessionCoordinator : ObservableObject
         // A workspace opened with nothing restored and nothing opened keeps what it had saved.
         if (_host.Tabs.Count == 0 && !_changedSinceOpen) return;
         CancelPendingSave();
-        try { _store.Save(Record(_workspace, KeyBranch, Snapshot(_host.Tabs, _host.ActiveTab))); }
+        try
+        {
+            _store.Save(Record(_workspace, KeyBranch, Snapshot(_host.Tabs, _host.ActiveTab)));
+        }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
     }
 
@@ -236,8 +260,14 @@ public sealed partial class SessionCoordinator : ObservableObject
 
     private async Task CheckBranchLaterAsync(CancellationToken token)
     {
-        try { await Task.Delay(HeadSettleDelay, token); }
-        catch (OperationCanceledException) { return; }
+        try
+        {
+            await Task.Delay(HeadSettleDelay, token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
         await CheckBranchAsync();
     }
 
@@ -247,7 +277,11 @@ public sealed partial class SessionCoordinator : ObservableObject
     {
         _openPending = false;
         // At start-up the shell reopens the files that were open after loading the workspace; the session follows them.
-        if (_host.IsInitialized && !_startupDone) { _openAfterStartup = true; return; }
+        if (_host.IsInitialized && !_startupDone)
+        {
+            _openAfterStartup = true;
+            return;
+        }
         if (_workspace is { } workspace) Restoring = Observed(OpenAsync(workspace, startup: false));
     }
 
@@ -260,7 +294,8 @@ public sealed partial class SessionCoordinator : ObservableObject
         var headFile = await Task.Run(() => SessionGitHead.FindHeadFile(workspace), token);
         var branch = headFile is null ? null : await Task.Run(() => SessionGitHead.ReadBranch(headFile), token);
         if (generation != _generation) return;
-        _headFile = headFile; _branch = branch;
+        _headFile = headFile;
+        _branch = branch;
         if (headFile is not null) _watcher = SessionHeadWatcher.Watch(headFile, HeadMayHaveChanged);
         _lastSession = await LoadAsync(workspace, KeyBranch, token);
         if (generation != _generation) return;
@@ -268,7 +303,9 @@ public sealed partial class SessionCoordinator : ObservableObject
         bool reopen = ReopenTabsOnOpen && !(startup && SessionPlanner.AsksForMoreThanWorkspace(Environment.GetCommandLineArgs().Skip(1).ToArray(), ProjectDiscovery.IsWorkspaceFile));
         if (reopen && _lastSession is { } record) await RestoreAsync(record, replace: false, reportNothing: false, generation, token, openedMeanwhile: () => ReferenceEquals(_host.ActiveTab, frontAtOpen) ? null : _host.ActiveTab);
         if (generation != _generation) return;
-        _tracking = true; _frozen = false; _changedSinceOpen = false;
+        _tracking = true;
+        _frozen = false;
+        _changedSinceOpen = false;
     }
 
     /// <summary>The session of the workspace on a branch, or, for a branch never seen, the one of the workspace alone.</summary>
@@ -282,11 +319,21 @@ public sealed partial class SessionCoordinator : ObservableObject
             SaveAsync(workspace, KeyBranch, Snapshot(_host.Tabs, _host.ActiveTab)).Forget(_host.ReportBackgroundFault);
         _generation++;
         CancelPendingSave();
-        _restore?.Cancel(); _restore = null;
-        _headCheck?.Cancel(); _headCheck = null;
-        _watcher?.Dispose(); _watcher = null;
-        _headFile = null; _branch = null; _lastSession = null;
-        _tracking = false; _frozen = false; _restoring = false; _openPending = false; _openAfterStartup = false; _forgotten = false;
+        _restore?.Cancel();
+        _restore = null;
+        _headCheck?.Cancel();
+        _headCheck = null;
+        _watcher?.Dispose();
+        _watcher = null;
+        _headFile = null;
+        _branch = null;
+        _lastSession = null;
+        _tracking = false;
+        _frozen = false;
+        _restoring = false;
+        _openPending = false;
+        _openAfterStartup = false;
+        _forgotten = false;
         _lastActive.Clear();
         ClearOffer();
     }
@@ -323,26 +370,46 @@ public sealed partial class SessionCoordinator : ObservableObject
             int split = plan.ActiveIndex + 1;
             var first = plan.Tabs.Take(split).ToList();
             var states = await Task.WhenAll(first.Select(tab => Find(tab.Path) is null ? _host.PrefetchAsync(tab.Path, token) : Task.FromResult<DocumentState?>(null)));
-            if (generation != _generation || token.IsCancellationRequested) { Release(states); return; }
+            if (generation != _generation || token.IsCancellationRequested)
+            {
+                Release(states);
+                return;
+            }
             // Read before the saved tabs are added, because adding one brings it to the front.
             var opened = openedMeanwhile?.Invoke();
             IDocumentTab? front = null;
             for (int i = 0; i < first.Count; i++)
             {
                 var shown = Show(first[i], states[i]);
-                if (shown is null) { missing++; continue; }
+                if (shown is null)
+                {
+                    missing++;
+                    continue;
+                }
                 if (ReferenceEquals(first[i], plan.Active)) front = shown;
             }
             front = opened ?? front;
-            if (front is not null) { _host.Activate(front); _lastActive[front.ContentId] = ++_clock; }
+            if (front is not null)
+            {
+                _host.Activate(front);
+                _lastActive[front.ContentId] = ++_clock;
+            }
 
             foreach (var tab in plan.Tabs.Skip(split))
             {
                 var open = Find(tab.Path);
                 var state = open is null ? await _host.PrefetchAsync(tab.Path, token) : null;
-                if (generation != _generation || token.IsCancellationRequested) { Release([state]); return; }
+                if (generation != _generation || token.IsCancellationRequested)
+                {
+                    Release([state]);
+                    return;
+                }
                 var keep = _host.ActiveTab;
-                if (Show(tab, state) is null) { missing++; continue; }
+                if (Show(tab, state) is null)
+                {
+                    missing++;
+                    continue;
+                }
                 if (keep is not null && !ReferenceEquals(keep, _host.ActiveTab) && _host.Tabs.Contains(keep)) _host.Activate(keep);
             }
 
@@ -350,7 +417,10 @@ public sealed partial class SessionCoordinator : ObservableObject
             if (reportNothing || reopened > 0 || missing > 0) _host.Status = SessionPlanner.Message(reopened, missing);
         }
         catch (OperationCanceledException) when (generation != _generation || token.IsCancellationRequested) { }
-        finally { if (generation == _generation) _restoring = false; }
+        finally
+        {
+            if (generation == _generation) _restoring = false;
+        }
     }
 
     /// <summary>The tab of a saved tab: the open one, or a new one for its document or its picture. Null when its file could not be read.</summary>
@@ -416,7 +486,10 @@ public sealed partial class SessionCoordinator : ObservableObject
         {
             await RestoreAsync(record, replace, reportNothing: true, generation, token);
             if (generation != _generation) return;
-            _tracking = true; _frozen = false; _changedSinceOpen = true; _forgotten = false;
+            _tracking = true;
+            _frozen = false;
+            _changedSinceOpen = true;
+            _forgotten = false;
             ScheduleSave();
         }
     }
@@ -432,7 +505,10 @@ public sealed partial class SessionCoordinator : ObservableObject
     /// <summary>One check at a time: a check from the file watcher and one asked for meanwhile must not both act on the same switch.</summary>
     private async Task CheckAfterAsync(Task previous)
     {
-        try { await previous; }
+        try
+        {
+            await previous;
+        }
         catch (Exception exception) when (exception is not OutOfMemoryException) { }
         await CheckBranchNowAsync();
     }
@@ -449,7 +525,12 @@ public sealed partial class SessionCoordinator : ObservableObject
         if (!KeepTabsPerBranch) return;
         // A restore of the branch left must not go on filling the tabs of this one.
         _restore?.Cancel();
-        if (_restoring) { _restoring = false; _generation++; generation = _generation; }
+        if (_restoring)
+        {
+            _restoring = false;
+            _generation++;
+            generation = _generation;
+        }
         else if (_tracking && !_frozen && !HasOffer && !_forgotten) SaveAsync(workspace, left, Snapshot(_host.Tabs, _host.ActiveTab)).Forget(_host.ReportBackgroundFault);
         CancelPendingSave();
         ClearOffer();
@@ -458,16 +539,26 @@ public sealed partial class SessionCoordinator : ObservableObject
         _lastSession = record;
         var plan = await Task.Run(() => SessionPlanner.Plan(record, File.Exists));
         if (generation != _generation || branch != _branch) return;
-        _tracking = true; _frozen = false;
+        _tracking = true;
+        _frozen = false;
         bool differs = plan.Tabs.Count > 0 && !SessionPlanner.SameFiles(plan.Tabs.Select(tab => tab.Path), _host.Tabs.Select(tab => tab.ContentId));
         // Unsaved changes belong to the tabs open now; the question would only be about closing them, so it is not asked.
-        if (!differs || _host.Tabs.Any(IsDirty)) { _changedSinceOpen = true; ScheduleSave(); return; }
+        if (!differs || _host.Tabs.Any(IsDirty))
+        {
+            _changedSinceOpen = true;
+            ScheduleSave();
+            return;
+        }
         _offer = record;
         OfferText = SessionPlanner.Offer(branch, plan.Tabs.Count);
         _host.Status = OfferText + " Press Ctrl+Shift+P and choose Reopen this branch's tabs or Keep current tabs.";
     }
 
-    private void ClearOffer() { _offer = null; OfferText = ""; }
+    private void ClearOffer()
+    {
+        _offer = null;
+        OfferText = "";
+    }
 
     // ------------------------------------------------------------------ Commands
 
@@ -475,7 +566,11 @@ public sealed partial class SessionCoordinator : ObservableObject
     [RelayCommand]
     private Task ReopenLastSessionAsync()
     {
-        if (_workspace is not { } workspace) { _host.Status = "Open a solution to reopen its tabs"; return Task.CompletedTask; }
+        if (_workspace is not { } workspace)
+        {
+            _host.Status = "Open a solution to reopen its tabs";
+            return Task.CompletedTask;
+        }
         return ReopenAsync();
 
         async Task ReopenAsync()
@@ -484,7 +579,11 @@ public sealed partial class SessionCoordinator : ObservableObject
             await Restoring;
             var record = _lastSession ?? await LoadAsync(workspace, KeyBranch, _host.Lifetime);
             if (generation != _generation) return;
-            if (record is null || record.Tabs.Count == 0) { _host.Status = "No saved tabs for this solution"; return; }
+            if (record is null || record.Tabs.Count == 0)
+            {
+                _host.Status = "No saved tabs for this solution";
+                return;
+            }
             ClearOffer();
             await RestoreOnRequestAsync(record, replace: false);
         }
@@ -494,7 +593,11 @@ public sealed partial class SessionCoordinator : ObservableObject
     [RelayCommand]
     private Task ReopenBranchTabsAsync()
     {
-        if (_offer is not { } record) { _host.Status = "No other tabs are saved for this branch"; return Task.CompletedTask; }
+        if (_offer is not { } record)
+        {
+            _host.Status = "No other tabs are saved for this branch";
+            return Task.CompletedTask;
+        }
         ClearOffer();
         return RestoreOnRequestAsync(record, replace: true);
     }
@@ -517,7 +620,11 @@ public sealed partial class SessionCoordinator : ObservableObject
     [RelayCommand]
     private async Task ForgetSavedTabsAsync()
     {
-        if (_workspace is not { } workspace) { _host.Status = "Open a solution first"; return; }
+        if (_workspace is not { } workspace)
+        {
+            _host.Status = "Open a solution first";
+            return;
+        }
         CancelPendingSave();
         _forgotten = true;
         ClearOffer();
@@ -536,12 +643,22 @@ public sealed partial class SessionCoordinator : ObservableObject
         SaveLaterAsync(_saveDelay.Token).Forget(_host.ReportBackgroundFault);
     }
 
-    private void CancelPendingSave() { _saveDelay?.Cancel(); _saveDelay = null; }
+    private void CancelPendingSave()
+    {
+        _saveDelay?.Cancel();
+        _saveDelay = null;
+    }
 
     private async Task SaveLaterAsync(CancellationToken token)
     {
-        try { await Task.Delay(SaveDelay, token); }
-        catch (OperationCanceledException) { return; }
+        try
+        {
+            await Task.Delay(SaveDelay, token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
         await SaveNowAsync();
     }
 
@@ -587,8 +704,14 @@ public sealed partial class SessionCoordinator : ObservableObject
     /// <summary>A restore nobody awaits but tests: a cancellation is its normal end, and a fault is reported like any background fault.</summary>
     private async Task Observed(Task work)
     {
-        try { await work; }
+        try
+        {
+            await work;
+        }
         catch (OperationCanceledException) { }
-        catch (Exception exception) { _host.ReportBackgroundFault(exception); }
+        catch (Exception exception)
+        {
+            _host.ReportBackgroundFault(exception);
+        }
     }
 }

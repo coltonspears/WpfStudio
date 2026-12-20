@@ -72,6 +72,9 @@ public sealed class SymbolDirectoryTests
             Assert.Equal("Light", older.Theme);
             Assert.Empty(older.Symbols.Directories);
         }
-        finally { Directory.Delete(directory, true); }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
     }
 }

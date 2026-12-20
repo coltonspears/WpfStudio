@@ -46,7 +46,9 @@ internal sealed class EditorLineSuggestion(EditorSurface owner, Func<bool> compl
 
     public void Cancel()
     {
-        _request?.Cancel(); _request?.Dispose(); _request = null;
+        _request?.Cancel();
+        _request?.Dispose();
+        _request = null;
         Hide();
     }
 
@@ -75,7 +77,8 @@ internal sealed class EditorLineSuggestion(EditorSurface owner, Func<bool> compl
 
     public void Show(string text, int offset)
     {
-        _text = text; _offset = offset;
+        _text = text;
+        _offset = offset;
         owner.TextArea.TextView.Redraw(offset, 0);
     }
 
@@ -83,11 +86,16 @@ internal sealed class EditorLineSuggestion(EditorSurface owner, Func<bool> compl
     {
         if (_text is null) return;
         int offset = Math.Min(_offset, owner.Document.TextLength);
-        _text = null; _offset = -1;
+        _text = null;
+        _offset = -1;
         owner.TextArea.TextView.Redraw(offset, 0);
     }
 
-    public override void StartGeneration(ITextRunConstructionContext context) { base.StartGeneration(context); _emittedAt = -1; }
+    public override void StartGeneration(ITextRunConstructionContext context)
+    {
+        base.StartGeneration(context);
+        _emittedAt = -1;
+    }
 
     public override int GetFirstInterestedOffset(int startOffset) =>
         _text is null || _offset < startOffset || _offset == _emittedAt || _offset > CurrentContext.VisualLine.LastDocumentLine.EndOffset ? -1 : _offset;

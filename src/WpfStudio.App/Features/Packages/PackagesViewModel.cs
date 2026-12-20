@@ -158,6 +158,7 @@ public partial class PackagesViewModel : ObservableObject, IDisposable
     [NotifyCanExecuteChangedFor(nameof(InspectInstalledCommand))]
     [NotifyCanExecuteChangedFor(nameof(RemovePackageCommand))]
     public partial bool IsBusy { get; set; }
+
     public bool IsNotBusy => !IsBusy;
     public bool HasProject => SelectedProject is not null && !IsSolutionScope;
     public string InstallLabel => Installed.Any(x => !x.IsTransitive && x.Id.Equals(PackageId.Trim(), StringComparison.OrdinalIgnoreCase)) ? "Update version" : "Install package";
@@ -193,7 +194,10 @@ public partial class PackagesViewModel : ObservableObject, IDisposable
                 MappingNote = null;
             }
         }
-        finally { _settingWorkspace = false; }
+        finally
+        {
+            _settingWorkspace = false;
+        }
         if (changed || !string.Equals(selected, SelectedProject?.ProjectPath, StringComparison.OrdinalIgnoreCase)) Feeds.Invalidate();
         var targetChanged = !string.Equals(selected, SelectedProject?.ProjectPath, StringComparison.OrdinalIgnoreCase);
         if (IsBusy && (changed || targetChanged))
@@ -239,13 +243,18 @@ public partial class PackagesViewModel : ObservableObject, IDisposable
         if (value?.Id == SolutionScopeId) Status = SolutionScopeStatus;
         else if (value is not null && _active && !IsBusy) RefreshCommand.Execute(null);
     }
+
     partial void OnSelectedSourceChanged(PackageSource? value)
     {
         if (!_applyingInventory) _operation?.Cancel();
-        SearchResults.Clear(); Versions.Clear();
-        ResetSearch(); RememberSource(value);
+        SearchResults.Clear();
+        Versions.Clear();
+        ResetSearch();
+        RememberSource(value);
     }
+
     partial void OnSelectedInstalledChanged(InstalledPackage? value) => ShowInstalled(value);
+
     private void ShowInstalled(InstalledPackage? value)
     {
         if (value is null) return;
@@ -295,6 +304,7 @@ public partial class PackagesViewModel : ObservableObject, IDisposable
             || e.NewItems?.OfType<string>().Any(added => PackageVersions.AreEqual(added, version)) == true)
             VersionNote = ChoiceInputPackages.UnlistedNote(version, Versions);
     }
+
     private bool CanRemove() => CanRefresh() && Installed.Any(x => !x.IsTransitive && x.Id.Equals(PackageId.Trim(), StringComparison.OrdinalIgnoreCase));
     private bool CanLoadVersions() => CanSearch() && !string.IsNullOrWhiteSpace(PackageId);
     private bool CanCancel() => IsBusy;
@@ -396,7 +406,10 @@ public partial class PackagesViewModel : ObservableObject, IDisposable
                 // Always invalidate the language workspace after an attempted mutation.
                 if (!_disposed)
                 {
-                    try { await _workspaceChanged(); }
+                    try
+                    {
+                        await _workspaceChanged();
+                    }
                     catch (Exception ex)
                     {
                         AppendOutput("Workspace refresh failed: " + ex.Message);

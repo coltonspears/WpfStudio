@@ -126,21 +126,52 @@ public sealed class XamlSymbolRefactoringTests
         var targetState = test.Store.Find(code)!;
         switch (change)
         {
-            case "source-version": editor.State.Content += " "; editor.State.Content = Markup; break;
-            case "target-version": test.Store.Find(code)!.Content += " "; test.Store.Find(code)!.Content = Code; break;
-            case "other-buffer": test.Store.Find(unrelated)!.Content += "new"; break;
-            case "buffer-identity": test.Store.Close(test.Store.Find(code)!); await test.Store.OpenAsync(code); break;
-            case "caret": editor.State.CaretOffset = 1; editor.State.CaretOffset = 0; break;
-            case "selection": editor.UpdateSelection(1, 2); editor.UpdateSelection(0, 0); break;
-            case "project-context": editor.SetXamlContextUnavailable("reload"); editor.SetXamlContextUnavailable(null); break;
-            case "configuration": test.Shell.Configuration = "Release"; break;
+            case "source-version":
+                editor.State.Content += " ";
+                editor.State.Content = Markup;
+                break;
+            case "target-version":
+                test.Store.Find(code)!.Content += " ";
+                test.Store.Find(code)!.Content = Code;
+                break;
+            case "other-buffer":
+                test.Store.Find(unrelated)!.Content += "new";
+                break;
+            case "buffer-identity":
+                test.Store.Close(test.Store.Find(code)!);
+                await test.Store.OpenAsync(code);
+                break;
+            case "caret":
+                editor.State.CaretOffset = 1;
+                editor.State.CaretOffset = 0;
+                break;
+            case "selection":
+                editor.UpdateSelection(1, 2);
+                editor.UpdateSelection(0, 0);
+                break;
+            case "project-context":
+                editor.SetXamlContextUnavailable("reload");
+                editor.SetXamlContextUnavailable(null);
+                break;
+            case "configuration":
+                test.Shell.Configuration = "Release";
+                break;
             case "workspace":
                 string project = await test.CreateFileAsync("Changed.csproj", "<Project />");
-                test.Shell.Workspace = new(project, "Test", [], []); break;
-            case "source-disk": await File.WriteAllTextAsync(view, Markup + "<!-- external -->"); break;
-            case "target-disk": await File.WriteAllTextAsync(code, Code + "// external"); break;
-            case "prerequisite-disk": await File.WriteAllTextAsync(prerequisite, OtherMarkup + "<!-- external -->"); break;
-            case "read-only": File.SetAttributes(code, File.GetAttributes(code) | FileAttributes.ReadOnly); break;
+                test.Shell.Workspace = new(project, "Test", [], []);
+                break;
+            case "source-disk":
+                await File.WriteAllTextAsync(view, Markup + "<!-- external -->");
+                break;
+            case "target-disk":
+                await File.WriteAllTextAsync(code, Code + "// external");
+                break;
+            case "prerequisite-disk":
+                await File.WriteAllTextAsync(prerequisite, OtherMarkup + "<!-- external -->");
+                break;
+            case "read-only":
+                File.SetAttributes(code, File.GetAttributes(code) | FileAttributes.ReadOnly);
+                break;
         }
         try
         {
@@ -151,7 +182,10 @@ public sealed class XamlSymbolRefactoringTests
             await test.Shell.UndoWorkspaceEditCommand.ExecuteAsync(null);
             Assert.Equal(Code, targetState.Content);
         }
-        finally { if (change == "read-only") File.SetAttributes(code, File.GetAttributes(code) & ~FileAttributes.ReadOnly); }
+        finally
+        {
+            if (change == "read-only") File.SetAttributes(code, File.GetAttributes(code) & ~FileAttributes.ReadOnly);
+        }
     }
 
     [Fact]
@@ -232,7 +266,10 @@ public sealed class XamlSymbolRefactoringTests
             Assert.False(test.Shell.IsPreviewOpen);
             Assert.Equal(Markup, test.Store.Find(view)!.Content);
         }
-        finally { if (readOnly) File.SetAttributes(code, File.GetAttributes(code) & ~FileAttributes.ReadOnly); }
+        finally
+        {
+            if (readOnly) File.SetAttributes(code, File.GetAttributes(code) & ~FileAttributes.ReadOnly);
+        }
     }
 
     [Fact]

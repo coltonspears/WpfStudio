@@ -17,9 +17,14 @@ public static class SqlServerChoices
     {
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var servers = new List<string>();
-        void Add(string? server) { if (server?.Trim() is { Length: > 0 } name && seen.Add(name)) servers.Add(name); }
+        void Add(string? server)
+        {
+            if (server?.Trim() is { Length: > 0 } name && seen.Add(name)) servers.Add(name);
+        }
         foreach (string? server in savedServers) Add(server);
-        Add("localhost"); Add(@".\SQLEXPRESS"); Add(DefaultLocalDb);
+        Add("localhost");
+        Add(@".\SQLEXPRESS");
+        Add(DefaultLocalDb);
         foreach (string instance in localDbInstances) Add(@"(localdb)\" + instance);
         return servers;
     }

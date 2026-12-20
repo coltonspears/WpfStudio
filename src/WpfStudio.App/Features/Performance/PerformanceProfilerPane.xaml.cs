@@ -57,9 +57,17 @@ public partial class PerformanceProfilerPane : UserControl
         if (_model is null) return;
         bool show = _model.IsInspectorVisible;
         if (show && InspectorColumn.Width.Value == 0) InspectorColumn.Width = _inspectorWidth;
-        else if (!show && InspectorColumn.Width.Value > 0) { _inspectorWidth = InspectorColumn.Width; InspectorColumn.Width = new GridLength(0); }
+        else if (!show && InspectorColumn.Width.Value > 0)
+        {
+            _inspectorWidth = InspectorColumn.Width;
+            InspectorColumn.Width = new GridLength(0);
+        }
     }
 
     // A choice made in a toolbar drop-down closes it.
-    private void CloseMenus(object sender, RoutedEventArgs e) { LaunchButton.IsChecked = false; ExportButton.IsChecked = false; }
+    private void CloseMenus(object sender, RoutedEventArgs e)
+    {
+        LaunchButton.IsChecked = false;
+        ExportButton.IsChecked = false;
+    }
 }

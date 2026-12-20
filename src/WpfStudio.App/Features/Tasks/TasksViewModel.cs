@@ -53,19 +53,33 @@ public sealed partial class TasksViewModel : ObservableObject, IDisposable
 
     public TasksViewModel(ITaskHost host, TerminalViewModel terminal, IUiDispatcher dispatcher, IMessenger messenger)
     {
-        _host = host; _terminal = terminal; _dispatcher = dispatcher; _messenger = messenger;
+        _host = host;
+        _terminal = terminal;
+        _dispatcher = dispatcher;
+        _messenger = messenger;
         messenger.Register<TasksViewModel, WorkspaceChangedMessage>(this, static (tasks, _) => tasks.ReloadInBackground());
-        messenger.Register<TasksViewModel, DocumentSavedMessage>(this, static (tasks, message) => { if (tasks.IsTasksFile(message.Document.Path)) tasks.ReloadInBackground(); });
+        messenger.Register<TasksViewModel, DocumentSavedMessage>(this, static (tasks, message) =>
+        {
+            if (tasks.IsTasksFile(message.Document.Path)) tasks.ReloadInBackground();
+        });
     }
 
     /// <summary>The tasks matching <see cref="Filter"/>, in file order. Hidden tasks only run as dependencies.</summary>
     public ObservableCollection<TaskItemViewModel> Items { get; } = [];
     public ObservableCollection<TaskFileProblem> FileProblems { get; } = [];
     public TaskEditorViewModel Editor { get; } = new();
-    [ObservableProperty] public partial string Filter { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string Filter { get; set; } = "";
+
     partial void OnFilterChanged(string value) => RefreshVisible();
-    [ObservableProperty] public partial string Status { get; set; } = "";
-    [ObservableProperty] public partial TaskItemViewModel? SelectedItem { get; set; }
+
+    [ObservableProperty]
+    public partial string Status { get; set; } = "";
+
+    [ObservableProperty]
+    public partial TaskItemViewModel? SelectedItem { get; set; }
+
     public bool HasProblems => FileProblems.Count > 0;
     /// <summary>Every task, hidden ones included, for the command palette and dependencies.</summary>
     public IReadOnlyList<TaskItemViewModel> All => _all;
@@ -82,7 +96,9 @@ public sealed partial class TasksViewModel : ObservableObject, IDisposable
     // ------------------------------------------------------------------ Loading
 
     private void ReloadInBackground() => _host.GuardAsync(ReloadAsync).Forget();
-    [RelayCommand] private Task RefreshAsync() => _host.GuardAsync(ReloadAsync);
+
+    [RelayCommand]
+    private Task RefreshAsync() => _host.GuardAsync(ReloadAsync);
 
     /// <summary>Reads the three files, preferring an open editor's text to the disk, and merges them. Rows of running tasks are kept.</summary>
     public async Task ReloadAsync()
@@ -109,10 +125,12 @@ public sealed partial class TasksViewModel : ObservableObject, IDisposable
         }
         // A task removed from its file while running stays listed until it ends.
         kept.AddRange(_all.Where(item => item.IsRunning && !kept.Contains(item)));
-        _all.Clear(); _all.AddRange(kept);
+        _all.Clear();
+        _all.AddRange(kept);
         FileProblems.Clear();
         foreach (var problem in files.SelectMany(file => file.Problems)) FileProblems.Add(problem);
-        OnPropertyChanged(nameof(HasProblems)); OnPropertyChanged(nameof(HasWorkspace));
+        OnPropertyChanged(nameof(HasProblems));
+        OnPropertyChanged(nameof(HasWorkspace));
         RefreshVisible();
         var count = _all.Count(item => !item.Definition.IsHidden);
         Status = count == 0
@@ -136,11 +154,16 @@ public sealed partial class TasksViewModel : ObservableObject, IDisposable
     // ------------------------------------------------------------------ Running
 
     // Runs can last minutes and overlap, so none of these commands waits for another to finish.
-    [RelayCommand(AllowConcurrentExecutions = true)] private Task RunAsync(TaskItemViewModel? item) => item is null ? Task.CompletedTask : _host.GuardAsync(async () =>
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task RunAsync(TaskItemViewModel? item) => item is null ? Task.CompletedTask : _host.GuardAsync(async () =>
     {
         if (item.IsRunning)
         {
-            if (item.Terminal is { } tab) { _host.ShowTerminal(); _terminal.SelectedSession = tab; }
+            if (item.Terminal is { } tab)
+            {
+                _host.ShowTerminal();
+                _terminal.SelectedSession = tab;
+            }
             _host.ReportStatus($"Task '{item.Label}' is already running. Restart it to run it again.");
             return;
         }
@@ -150,14 +173,22 @@ public sealed partial class TasksViewModel : ObservableObject, IDisposable
     /// <summary>Runs the task with this label, as the command palette does.</summary>
     public Task RunByLabelAsync(string label) => Find(label) is { } item ? RunCommand.ExecuteAsync(item) : _host.GuardAsync(() => throw new TaskConfigurationException($"There is no task labelled '{label}'."));
 
-    [RelayCommand(AllowConcurrentExecutions = true)] private Task RunBuildTaskAsync() => RunGroupAsync(TaskGroup.Build);
-    [RelayCommand(AllowConcurrentExecutions = true)] private Task RunTestTaskAsync() => RunGroupAsync(TaskGroup.Test);
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task RunBuildTaskAsync() => RunGroupAsync(TaskGroup.Build);
+
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task RunTestTaskAsync() => RunGroupAsync(TaskGroup.Test);
+
     /// <summary>Runs the group's default task. Without a clear default, the Tasks pane is shown to pick one.</summary>
     private Task RunGroupAsync(TaskGroup group) => _host.GuardAsync(async () =>
     {
         if (_all.Count == 0) await ReloadAsync();
         var candidates = _all.Where(item => !item.Definition.IsHidden).Select(item => item.Definition);
-        if (TaskCatalog.DefaultFor(candidates, group) is { } task) { await RunCommand.ExecuteAsync(Find(task.Label)); return; }
+        if (TaskCatalog.DefaultFor(candidates, group) is { } task)
+        {
+            await RunCommand.ExecuteAsync(Find(task.Label));
+            return;
+        }
         var name = group == TaskGroup.Build ? "build" : "test";
         _host.ReportStatus(_all.Any(item => item.Definition.Group == group)
             ? $"Several {name} tasks and none is the default. Mark one with \"isDefault\": true, or pick one from Tasks."
@@ -192,7 +223,10 @@ public sealed partial class TasksViewModel : ObservableObject, IDisposable
 
     private async Task<bool> RunCoreAsync(TaskItemViewModel item, IReadOnlyList<string> chain)
     {
-        try { return await RunStepsAsync(item, chain); }
+        try
+        {
+            return await RunStepsAsync(item, chain);
+        }
         catch
         {
             // A run that could not start, such as one in a dependency loop, leaves no program behind and is not running any more.
@@ -204,7 +238,8 @@ public sealed partial class TasksViewModel : ObservableObject, IDisposable
     private async Task<bool> RunStepsAsync(TaskItemViewModel item, IReadOnlyList<string> chain)
     {
         var task = item.Definition;
-        item.StopRequested = false; item.ExitCode = null;
+        item.StopRequested = false;
+        item.ExitCode = null;
         var dependencies = task.DependsOn.Select(label => Find(label) ?? throw new TaskConfigurationException($"Task '{task.Label}' depends on '{label}', which no tasks file defines.")).ToArray();
         if (dependencies.Length > 0)
         {
@@ -214,12 +249,24 @@ public sealed partial class TasksViewModel : ObservableObject, IDisposable
             {
                 ready = true;
                 foreach (var dependency in dependencies)
-                    if (!await RunTaskAsync(dependency, chain) || item.StopRequested) { ready = false; break; }
+                    if (!await RunTaskAsync(dependency, chain) || item.StopRequested)
+                    {
+                        ready = false;
+                        break;
+                    }
             }
             else ready = (await Task.WhenAll(dependencies.Select(dependency => RunTaskAsync(dependency, chain)))).All(result => result);
-            if (!ready || item.StopRequested) { item.State = item.StopRequested ? TaskRunState.Stopped : TaskRunState.Failed; return false; }
+            if (!ready || item.StopRequested)
+            {
+                item.State = item.StopRequested ? TaskRunState.Stopped : TaskRunState.Failed;
+                return false;
+            }
         }
-        if (!task.HasCommand) { item.State = TaskRunState.Succeeded; return true; }
+        if (!task.HasCommand)
+        {
+            item.State = TaskRunState.Succeeded;
+            return true;
+        }
 
         item.State = TaskRunState.Running;
         var launch = TaskCommandLine.Create(task, _host.VariableContext(), TaskCommandLine.DefaultShell(TaskCommandLine.FindOnPath), TaskCommandLine.FindOnPath, _host.FallbackDirectory);
@@ -242,7 +289,8 @@ public sealed partial class TasksViewModel : ObservableObject, IDisposable
                     // The host rebuilds the whole Problems list when told, so a burst of rows tells it once, with its last row,
                     // or every 100 ms while output keeps coming, instead of once per row.
                     if (!_diagnosticsChanged || (!last && Environment.TickCount64 - _diagnosticsReported < 100)) return;
-                    _diagnosticsChanged = false; _diagnosticsReported = Environment.TickCount64;
+                    _diagnosticsChanged = false;
+                    _diagnosticsReported = Environment.TickCount64;
                     _host.TaskDiagnosticsChanged();
                 });
             });
@@ -251,10 +299,18 @@ public sealed partial class TasksViewModel : ObservableObject, IDisposable
         _host.ShowTerminal();
         var previous = item.Terminal is { } old && old.Session.Exited.IsCompleted ? old : null;
         var tab = await _terminal.StartTaskAsync(new(task.Label, "Task: " + task.Label, launch.Executable, launch.Arguments, launch.WorkingDirectory, launch.Environment, WithOutputTail(item, observe), previous));
-        if (tab is null) { item.State = TaskRunState.Stopped; return false; }
+        if (tab is null)
+        {
+            item.State = TaskRunState.Stopped;
+            return false;
+        }
         item.Terminal = tab;
         FlushOutputTailAtEnd(item, tab);
-        if (task.IsBackground) { WatchAsync(item, tab).Forget(); return true; }
+        if (task.IsBackground)
+        {
+            WatchAsync(item, tab).Forget();
+            return true;
+        }
         return Finish(item, tab, await tab.Session.Exited);
     }
 
@@ -279,7 +335,13 @@ public sealed partial class TasksViewModel : ObservableObject, IDisposable
         return item.State == TaskRunState.Succeeded;
     }
 
-    [RelayCommand(AllowConcurrentExecutions = true)] private Task StopAsync(TaskItemViewModel? item) => item is null ? Task.CompletedTask : _host.GuardAsync(() => { Stop(item, []); return Task.CompletedTask; });
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task StopAsync(TaskItemViewModel? item) => item is null ? Task.CompletedTask : _host.GuardAsync(() =>
+    {
+        Stop(item, []);
+        return Task.CompletedTask;
+    });
+
     /// <summary>Ends the task's program, or the dependencies a task without one is waiting for.</summary>
     private void Stop(TaskItemViewModel item, HashSet<string> seen)
     {
@@ -289,10 +351,18 @@ public sealed partial class TasksViewModel : ObservableObject, IDisposable
         foreach (var dependency in item.Definition.DependsOn.Select(Find).OfType<TaskItemViewModel>()) Stop(dependency, seen);
         // A task still waiting for its dependencies has no program; it ends when they do.
     }
-    [RelayCommand] private Task StopAllAsync() => _host.GuardAsync(() => { foreach (var item in _all.Where(item => item.IsRunning).ToArray()) Stop(item, []); return Task.CompletedTask; });
+
+    [RelayCommand]
+    private Task StopAllAsync() => _host.GuardAsync(() =>
+    {
+        foreach (var item in _all.Where(item => item.IsRunning).ToArray()) Stop(item, []);
+        return Task.CompletedTask;
+    });
+
     public bool AnyRunning => _all.Any(item => item.IsRunning);
 
-    [RelayCommand(AllowConcurrentExecutions = true)] private Task RestartAsync(TaskItemViewModel? item) => item is null ? Task.CompletedTask : _host.GuardAsync(async () =>
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task RestartAsync(TaskItemViewModel? item) => item is null ? Task.CompletedTask : _host.GuardAsync(async () =>
     {
         if (item.IsRunning)
         {
@@ -305,18 +375,30 @@ public sealed partial class TasksViewModel : ObservableObject, IDisposable
 
     // ------------------------------------------------------------------ Editing
 
-    [RelayCommand] private Task EditSharedAsync() => _host.GuardAsync(async () =>
+    [RelayCommand]
+    private Task EditSharedAsync() => _host.GuardAsync(async () =>
     {
-        if (SharedFile is not { } path) { _host.ReportStatus("Open a solution to keep tasks in its repository"); return; }
+        if (SharedFile is not { } path)
+        {
+            _host.ReportStatus("Open a solution to keep tasks in its repository");
+            return;
+        }
         await _host.OpenTasksFileAsync(path, TaskFileWriter.Template(TaskSource.Shared), 1);
     });
-    [RelayCommand] private Task EditPersonalAsync() => _host.GuardAsync(() => _host.OpenTasksFileAsync(PersonalFile, TaskFileWriter.Template(TaskSource.Personal), 1));
-    [RelayCommand] private Task EditTaskAsync(TaskItemViewModel? item) => item is not { CanEdit: true } ? Task.CompletedTask
+
+    [RelayCommand]
+    private Task EditPersonalAsync() => _host.GuardAsync(() => _host.OpenTasksFileAsync(PersonalFile, TaskFileWriter.Template(TaskSource.Personal), 1));
+
+    [RelayCommand]
+    private Task EditTaskAsync(TaskItemViewModel? item) => item is not { CanEdit: true } ? Task.CompletedTask
         : _host.GuardAsync(() => _host.OpenTasksFileAsync(item.Definition.SourcePath, "", Math.Max(1, item.Definition.Line)));
-    [RelayCommand] private Task NavigateProblemAsync(TaskFileProblem? problem) => problem is null || problem.Path.Length == 0 ? Task.CompletedTask
+
+    [RelayCommand]
+    private Task NavigateProblemAsync(TaskFileProblem? problem) => problem is null || problem.Path.Length == 0 ? Task.CompletedTask
         : _host.GuardAsync(() => _host.OpenTasksFileAsync(problem.Path, "", Math.Max(1, problem.Line)));
 
-    [RelayCommand] private void NewTask()
+    [RelayCommand]
+    private void NewTask()
     {
         Editor.Reset(personal: !HasWorkspace);
         Editor.WorkingDirectories = TaskWorkingDirectories.Choices(_host.VariableContext().WorkspaceFolder, _host.ProjectDirectories);
@@ -325,16 +407,30 @@ public sealed partial class TasksViewModel : ObservableObject, IDisposable
         Editor.IsOpen = true;
         _messenger.Send(new ShowToolMessage(Workbenches.Tasks));
     }
-    [RelayCommand] private void CancelNewTask() => Editor.IsOpen = false;
+
+    [RelayCommand]
+    private void CancelNewTask() => Editor.IsOpen = false;
 
     /// <summary>Runs the form's task as it stands, before saving it.</summary>
-    [RelayCommand(AllowConcurrentExecutions = true)] private Task TestNewTaskAsync() => _host.GuardAsync(async () =>
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task TestNewTaskAsync() => _host.GuardAsync(async () =>
     {
         Editor.Error = "";
         TaskDraft draft;
-        try { draft = Editor.ToDraft(); }
-        catch (TaskConfigurationException ex) { Editor.Error = ex.Message; return; }
-        if (Editor.TestRun is { IsRunning: true }) { Editor.Error = "The test run is still going. Stop it in the terminal first."; return; }
+        try
+        {
+            draft = Editor.ToDraft();
+        }
+        catch (TaskConfigurationException ex)
+        {
+            Editor.Error = ex.Message;
+            return;
+        }
+        if (Editor.TestRun is { IsRunning: true })
+        {
+            Editor.Error = "The test run is still going. Stop it in the terminal first.";
+            return;
+        }
         var previous = Editor.TestRun;
         var item = Editor.TestRun = new TaskItemViewModel(TaskEditorViewModel.ToTask(draft, draft.Label + " (test run)")) { Terminal = previous?.Terminal };
         Editor.TestStatus = "Running…";
@@ -343,23 +439,46 @@ public sealed partial class TasksViewModel : ObservableObject, IDisposable
             var succeeded = await RunTaskAsync(item, []);
             Editor.TestStatus = succeeded ? "The test run succeeded." : item.State == TaskRunState.Stopped ? "The test run was stopped." : "The test run failed" + (item.ExitCode is { } code ? $" with exit code {code}." : ".");
         }
-        catch (TaskConfigurationException ex) { Editor.TestStatus = ""; Editor.Error = ex.Message; }
+        catch (TaskConfigurationException ex)
+        {
+            Editor.TestStatus = "";
+            Editor.Error = ex.Message;
+        }
     });
 
-    [RelayCommand] private Task SaveNewTaskAsync() => _host.GuardAsync(async () =>
+    [RelayCommand]
+    private Task SaveNewTaskAsync() => _host.GuardAsync(async () =>
     {
         Editor.Error = "";
         TaskDraft draft;
-        try { draft = Editor.ToDraft(); }
-        catch (TaskConfigurationException ex) { Editor.Error = ex.Message; return; }
+        try
+        {
+            draft = Editor.ToDraft();
+        }
+        catch (TaskConfigurationException ex)
+        {
+            Editor.Error = ex.Message;
+            return;
+        }
         var personal = Editor.SaveToPersonal || SharedFile is null;
         var path = personal ? PersonalFile : SharedFile!;
         var source = personal ? TaskSource.Personal : TaskSource.Shared;
         var before = _host.OpenDocumentTexts().TryGetValue(path, out var open) ? open : File.Exists(path) ? await File.ReadAllTextAsync(path, _host.Lifetime) : "";
-        if (TaskFileReader.Read(path, before, source).Tasks.Any(task => task.Label == draft.Label)) { Editor.Error = $"{Path.GetFileName(Path.GetDirectoryName(path))}/{Path.GetFileName(path)} already has a task labelled '{draft.Label}'."; return; }
+        if (TaskFileReader.Read(path, before, source).Tasks.Any(task => task.Label == draft.Label))
+        {
+            Editor.Error = $"{Path.GetFileName(Path.GetDirectoryName(path))}/{Path.GetFileName(path)} already has a task labelled '{draft.Label}'.";
+            return;
+        }
         string after;
-        try { after = TaskFileWriter.AddTask(before, draft, source); }
-        catch (InvalidOperationException ex) { Editor.Error = ex.Message + " Fix the file, or add the task to it by hand."; return; }
+        try
+        {
+            after = TaskFileWriter.AddTask(before, draft, source);
+        }
+        catch (InvalidOperationException ex)
+        {
+            Editor.Error = ex.Message + " Fix the file, or add the task to it by hand.";
+            return;
+        }
         if (!await _host.ReviewAndSaveAsync(path, before, after, $"Add task '{draft.Label}'")) return;
         Editor.IsOpen = false;
         await ReloadAsync();

@@ -13,6 +13,7 @@ public sealed partial class WorkspaceEngine
     private const int ResourceSnapshotCharacters = 8_000_000;
     private sealed record ResourceInventory(IReadOnlyList<ProjectDiscovery.EvaluatedXamlResource> Items, bool IsExecutable);
     private sealed record ResourceText(DiskText Read, long? Version, string? Hash);
+
     private sealed record ResourceProject(Project Project, string Assembly, IReadOnlyList<ProjectDiscovery.EvaluatedXamlResource> Items,
         IReadOnlySet<ProjectId> Reachable, string? ApplicationPath, bool Complete, string? Status);
 
@@ -70,7 +71,11 @@ public sealed partial class WorkspaceEngine
             var text = new StringBuilder();
             foreach (var id in source.Reachable.OrderBy(id => id.ToString(), StringComparer.Ordinal))
             {
-                if (!projects.TryGetValue(id, out var owner)) { text.Append(id).Append(":missing;"); continue; }
+                if (!projects.TryGetValue(id, out var owner))
+                {
+                    text.Append(id).Append(":missing;");
+                    continue;
+                }
                 text.Append(owner.Assembly).Append('|').Append(owner.Complete).Append('|').Append(owner.ApplicationPath).Append('\n');
                 foreach (var item in owner.Items)
                 {
@@ -120,7 +125,10 @@ public sealed partial class WorkspaceEngine
         var rootIds = roots.Distinct().ToArray();
         var wanted = new HashSet<ProjectId>();
         foreach (var root in rootIds)
-        { wanted.Add(root); wanted.UnionWith(graph.GetProjectsThatThisProjectTransitivelyDependsOn(root)); }
+        {
+            wanted.Add(root);
+            wanted.UnionWith(graph.GetProjectsThatThisProjectTransitivelyDependsOn(root));
+        }
         Dictionary<ProjectId, ResourceInventory> inventories;
         Dictionary<ProjectId, string[]> xaml;
         HashSet<ProjectId> unavailable;
@@ -149,7 +157,10 @@ public sealed partial class WorkspaceEngine
             known &= compilation is not null;
             var items = inventory?.Items ?? [];
             if (items.Any(item => item.ResourcePath is null))
-            { known = false; reason = "Some evaluated XAML resources have no proven output path."; }
+            {
+                known = false;
+                reason = "Some evaluated XAML resources have no proven output path.";
+            }
             var applications = items.Where(item => item.Kind == "ApplicationDefinition").ToArray();
             string? application = inventory?.IsExecutable == true && applications.Length == 1 ? applications[0].Path : null;
             if (inventory?.IsExecutable == true && applications.Length > 1) known = false;
@@ -163,19 +174,31 @@ public sealed partial class WorkspaceEngine
         foreach (var root in rootIds)
         {
             token.ThrowIfCancellationRequested();
-            if (!projects.TryGetValue(root, out var source)) { complete = false; continue; }
+            if (!projects.TryGetValue(root, out var source))
+            {
+                complete = false;
+                continue;
+            }
             var identities = new List<XamlResourceDocument>();
             bool known = true;
             var notices = new HashSet<string>(StringComparer.Ordinal);
             foreach (var id in source.Reachable)
             {
-                if (!projects.TryGetValue(id, out var owner)) { known = false; continue; }
+                if (!projects.TryGetValue(id, out var owner))
+                {
+                    known = false;
+                    continue;
+                }
                 known &= owner.Complete;
                 if (owner.Status is not null) notices.Add(owner.Status);
                 foreach (var item in owner.Items)
                 {
                     token.ThrowIfCancellationRequested();
-                    if (item.ResourcePath is null) { known = false; continue; }
+                    if (item.ResourcePath is null)
+                    {
+                        known = false;
+                        continue;
+                    }
                     identities.Add(new(item.Path, null, owner.Assembly, item.ResourcePath, item.Kind, item.Status));
                     // One excess identity lets the shared index report truncation
                     // without constructing an unbounded metadata snapshot here.
@@ -208,7 +231,11 @@ public sealed partial class WorkspaceEngine
                 token.ThrowIfCancellationRequested();
                 var document = next.Document;
                 if (next.Depth >= 64)
-                { complete = false; captureStatus ??= "The resource dependency closure exceeds the file or import-depth budget."; break; }
+                {
+                    complete = false;
+                    captureStatus ??= "The resource dependency closure exceeds the file or import-depth budget.";
+                    break;
+                }
                 var content = await ReadAsync(document.Path).ConfigureAwait(false);
                 if (content.Read.Text is not { } text || compilations[rootIds[0]] is not { } compilation) continue;
                 var discovered = XamlResourceDependencies.Discover(text, document, sourceProject.Assembly, compilation, sourceIndex, token,
@@ -226,7 +253,11 @@ public sealed partial class WorkspaceEngine
                 var identity = (document.Path.ToUpperInvariant(), document.AssemblyName.ToUpperInvariant(), document.ResourcePath.ToUpperInvariant(), document.Kind);
                 if (scheduled.Contains(identity)) return;
                 if (scheduled.Count >= ResourceSnapshotFiles)
-                { complete = false; captureStatus ??= "The resource dependency closure exceeds the file budget."; return; }
+                {
+                    complete = false;
+                    captureStatus ??= "The resource dependency closure exceeds the file budget.";
+                    return;
+                }
                 scheduled.Add(identity);
                 pending.Enqueue((document, depth, current));
             }
@@ -240,7 +271,11 @@ public sealed partial class WorkspaceEngine
             foreach (var path in xaml.GetValueOrDefault(project.Project.Id, []).OrderBy(path => path, StringComparer.OrdinalIgnoreCase))
             {
                 token.ThrowIfCancellationRequested();
-                if (++files > ResourceSnapshotFiles) { complete = false; continue; }
+                if (++files > ResourceSnapshotFiles)
+                {
+                    complete = false;
+                    continue;
+                }
                 await ReadAsync(path).ConfigureAwait(false);
             }
         }

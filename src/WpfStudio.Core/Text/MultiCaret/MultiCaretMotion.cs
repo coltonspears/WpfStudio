@@ -45,10 +45,14 @@ public static class MultiCaretMotion
     {
         switch (move)
         {
-            case MultiCaretMove.CharLeft: return PreviousBoundary(text, caret);
-            case MultiCaretMove.CharRight: return NextBoundary(text, caret);
-            case MultiCaretMove.WordLeft: return PreviousWord(text, caret);
-            case MultiCaretMove.WordRight: return NextWord(text, caret);
+            case MultiCaretMove.CharLeft:
+                return PreviousBoundary(text, caret);
+            case MultiCaretMove.CharRight:
+                return NextBoundary(text, caret);
+            case MultiCaretMove.WordLeft:
+                return PreviousWord(text, caret);
+            case MultiCaretMove.WordRight:
+                return NextWord(text, caret);
             case MultiCaretMove.LineStart:
             {
                 // First to the code, then to the very start, and back.
@@ -57,7 +61,8 @@ public static class MultiCaretMotion
                 while (code < line.End && text[code] is ' ' or '\t') code++;
                 return caret == code ? line.Start : code;
             }
-            case MultiCaretMove.LineEnd: return text.LineAt(caret).End;
+            case MultiCaretMove.LineEnd:
+                return text.LineAt(caret).End;
             default:
             {
                 bool up = move == MultiCaretMove.LineUp;

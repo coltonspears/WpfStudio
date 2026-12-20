@@ -36,7 +36,10 @@ public sealed class LaunchSetStore(string directory)
             else workspaces[Key(workspacePath)] = Clean(document);
             await AtomicFile.WriteAsync(FilePath, JsonSerializer.SerializeToUtf8Bytes(new LaunchSetFile(1, workspaces), Options), cancellationToken).ConfigureAwait(false);
         }
-        finally { _writeGate.Release(); }
+        finally
+        {
+            _writeGate.Release();
+        }
     }
 
     private static string Key(string workspacePath) => Path.GetFullPath(workspacePath);
@@ -50,8 +53,14 @@ public sealed class LaunchSetStore(string directory)
             var file = await JsonSerializer.DeserializeAsync<LaunchSetFile>(stream, Options, cancellationToken).ConfigureAwait(false);
             return file?.Workspaces is null ? LaunchSetFile.Empty : new(file.Version, new(file.Workspaces.Where(pair => pair.Value is not null), StringComparer.OrdinalIgnoreCase));
         }
-        catch (JsonException) { return LaunchSetFile.Empty; }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return LaunchSetFile.Empty; }
+        catch (JsonException)
+        {
+            return LaunchSetFile.Empty;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return LaunchSetFile.Empty;
+        }
     }
 
     /// <summary>Drops what a hand edit can leave behind: sets without a name, null lists, a chosen name that no set has.</summary>

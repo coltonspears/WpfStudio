@@ -21,6 +21,10 @@ public partial class XamlPropertyGridOverlay : UserControl
     {
         var auto = sender is FrameworkElement { DataContext: XamlPropertyGridRowViewModel { AllowsAuto: true } };
         foreach (var c in e.Text)
-            if (!(char.IsAsciiDigit(c) || c is '.' or '-' or '+' or 'e' or 'E' || auto && "AaUuTtOo".Contains(c, StringComparison.Ordinal))) { e.Handled = true; return; }
+            if (!(char.IsAsciiDigit(c) || c is '.' or '-' or '+' or 'e' or 'E' || auto && "AaUuTtOo".Contains(c, StringComparison.Ordinal)))
+            {
+                e.Handled = true;
+                return;
+            }
     }
 }

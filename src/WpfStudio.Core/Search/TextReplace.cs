@@ -56,8 +56,14 @@ public static class TextReplace
             if (line.LineStart < 0 || line.LineStart + line.Text.Length > text.Length
                 || string.CompareOrdinal(text, line.LineStart, line.Text, 0, line.Text.Length) != 0) continue;
             Match match;
-            try { match = request.Pattern.Match(line.Text); }
-            catch (RegexMatchTimeoutException) { continue; }
+            try
+            {
+                match = request.Pattern.Match(line.Text);
+            }
+            catch (RegexMatchTimeoutException)
+            {
+                continue;
+            }
             for (; match.Success; match = match.NextMatch())
                 if (match.Length > 0) edits.Add(new TextEdit(line.LineStart + match.Index, match.Length, Expand(match, request)));
         }

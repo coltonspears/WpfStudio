@@ -21,7 +21,10 @@ public sealed class ViewSnapshotCompareTests(ITestOutputHelper output)
             for (int x = left; x < left + width; x++)
             {
                 int offset = (y * image.Width + x) * 4;
-                image.Pixels[offset] = blue; image.Pixels[offset + 1] = green; image.Pixels[offset + 2] = red; image.Pixels[offset + 3] = alpha;
+                image.Pixels[offset] = blue;
+                image.Pixels[offset + 1] = green;
+                image.Pixels[offset + 2] = red;
+                image.Pixels[offset + 3] = alpha;
             }
     }
 
@@ -57,9 +60,12 @@ public sealed class ViewSnapshotCompareTests(ITestOutputHelper output)
     public void AnEdgeDrawnOnePixelOverIsAllowedAsAntiAliasingButCountedWithoutTheAllowance()
     {
         // A grey anti-aliased edge between black and white lands one column later.
-        var approved = White(32, 16); var current = White(32, 16);
-        Paint(approved, 0, 0, 10, 16, 0, 0, 0); Paint(approved, 10, 0, 1, 16, 128, 128, 128);
-        Paint(current, 0, 0, 11, 16, 0, 0, 0); Paint(current, 11, 0, 1, 16, 128, 128, 128);
+        var approved = White(32, 16);
+        var current = White(32, 16);
+        Paint(approved, 0, 0, 10, 16, 0, 0, 0);
+        Paint(approved, 10, 0, 1, 16, 128, 128, 128);
+        Paint(current, 0, 0, 11, 16, 0, 0, 0);
+        Paint(current, 11, 0, 1, 16, 128, 128, 128);
         Assert.True(SnapshotComparer.Compare(approved, current).IsUnchanged);
         var strict = SnapshotComparer.Compare(approved, current, new() { AntiAliasingAllowance = false });
         Assert.Equal(SnapshotDifference.Changed, strict.Difference);
@@ -70,7 +76,8 @@ public sealed class ViewSnapshotCompareTests(ITestOutputHelper output)
     [Fact]
     public void ANewColourIsNotAllowedAsAntiAliasingEvenBesideAnEdge()
     {
-        var approved = White(32, 16); var current = White(32, 16);
+        var approved = White(32, 16);
+        var current = White(32, 16);
         Paint(approved, 4, 4, 8, 8, 0, 0, 0);
         Paint(current, 4, 4, 8, 8, 0, 0, 200);
         var result = SnapshotComparer.Compare(approved, current);
@@ -82,7 +89,8 @@ public sealed class ViewSnapshotCompareTests(ITestOutputHelper output)
     [Fact]
     public void AChangedRectangleIsOneRegionWithItsPixelsInTheMask()
     {
-        var approved = White(); var current = White();
+        var approved = White();
+        var current = White();
         Paint(current, 20, 5, 7, 3, 0, 0, 255);
         var result = SnapshotComparer.Compare(approved, current);
         Assert.Equal(21, result.ChangedPixels);
@@ -90,7 +98,10 @@ public sealed class ViewSnapshotCompareTests(ITestOutputHelper output)
         Assert.Equal([new SnapshotRegion(20, 5, 7, 3)], result.Regions);
         var mask = Assert.IsType<byte[]>(result.Mask);
         Assert.Equal(21, mask.Count(value => value == 1));
-        Assert.Equal(1, mask[5 * 64 + 20]); Assert.Equal(0, mask[5 * 64 + 19]); Assert.Equal(1, mask[7 * 64 + 26]); Assert.Equal(0, mask[8 * 64 + 26]);
+        Assert.Equal(1, mask[5 * 64 + 20]);
+        Assert.Equal(0, mask[5 * 64 + 19]);
+        Assert.Equal(1, mask[7 * 64 + 26]);
+        Assert.Equal(0, mask[8 * 64 + 26]);
         Assert.Null(SnapshotComparer.Compare(approved, current, keepMask: false).Mask);
         Assert.Equal("Changed: 0.68% of pixels in 1 region", result.Describe(CultureInfo.InvariantCulture));
     }
@@ -98,7 +109,8 @@ public sealed class ViewSnapshotCompareTests(ITestOutputHelper output)
     [Fact]
     public void CloseRegionsMergeAndDistantOnesStaySeparateInReadingOrder()
     {
-        var approved = White(200, 100); var current = White(200, 100);
+        var approved = White(200, 100);
+        var current = White(200, 100);
         Paint(current, 150, 60, 4, 4, 0, 0, 0);   // far away, lower
         Paint(current, 10, 10, 4, 4, 0, 0, 0);
         Paint(current, 19, 10, 4, 4, 0, 0, 0);    // a 5-pixel gap: one region with the one before
@@ -138,7 +150,11 @@ public sealed class ViewSnapshotCompareTests(ITestOutputHelper output)
         var unchanged = Copy(approved);
         var changed = Copy(approved);
         Paint(changed, 300, 200, 400, 120, 0, 0, 255);
-        for (int i = 0; i < 3; i++) { SnapshotComparer.Compare(approved, unchanged); SnapshotComparer.Compare(approved, changed); }
+        for (int i = 0; i < 3; i++)
+        {
+            SnapshotComparer.Compare(approved, unchanged);
+            SnapshotComparer.Compare(approved, changed);
+        }
 
         var watch = Stopwatch.StartNew();
         const int rounds = 20;
@@ -231,16 +247,22 @@ public sealed class ViewSnapshotCompareTests(ITestOutputHelper output)
         using var png = new MemoryStream();
         png.Write([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
         var header = new byte[13];
-        BinaryPrimitives.WriteInt32BigEndian(header, width); BinaryPrimitives.WriteInt32BigEndian(header.AsSpan(4), height);
-        header[8] = 8; header[9] = (byte)colorType;
-        Chunk(png, "IHDR", header); Chunk(png, "IDAT", deflated.ToArray()); Chunk(png, "IEND", []);
+        BinaryPrimitives.WriteInt32BigEndian(header, width);
+        BinaryPrimitives.WriteInt32BigEndian(header.AsSpan(4), height);
+        header[8] = 8;
+        header[9] = (byte)colorType;
+        Chunk(png, "IHDR", header);
+        Chunk(png, "IDAT", deflated.ToArray());
+        Chunk(png, "IEND", []);
         return png.ToArray();
 
         static void Chunk(Stream stream, string type, byte[] data)
         {
             var number = new byte[4];
             BinaryPrimitives.WriteInt32BigEndian(number, data.Length);
-            stream.Write(number); stream.Write(Encoding.ASCII.GetBytes(type)); stream.Write(data);
+            stream.Write(number);
+            stream.Write(Encoding.ASCII.GetBytes(type));
+            stream.Write(data);
             stream.Write(new byte[4]); // The reader does not need the checksum; zlib checks the data.
         }
     }
@@ -322,7 +344,11 @@ public sealed class ViewSnapshotIndexTests
     public void ScenarioNamesBecomeSafeFileNamesOnEverySystem(string scenario, string expectedStart)
     {
         string stem = SnapshotNaming.ScenarioStem(scenario);
-        if (expectedStart.EndsWith('-')) { Assert.StartsWith(expectedStart, stem); Assert.Equal(expectedStart.Length + 8, stem.Length); }
+        if (expectedStart.EndsWith('-'))
+        {
+            Assert.StartsWith(expectedStart, stem);
+            Assert.Equal(expectedStart.Length + 8, stem.Length);
+        }
         else Assert.Equal(expectedStart, stem);
         Assert.Equal(stem, SnapshotNaming.ScenarioStem(scenario));
         Assert.DoesNotContain(stem, character => character < 32 || "<>:\"/\\|?*".Contains(character));

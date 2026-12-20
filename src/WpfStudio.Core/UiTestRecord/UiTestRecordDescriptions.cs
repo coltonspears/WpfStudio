@@ -81,7 +81,11 @@ public static class UiTestRecordDescriptions
         builder.Append('\'');
         foreach (char c in text)
         {
-            if (builder.Length > MaximumQuoted) { builder.Append('…'); break; }
+            if (builder.Length > MaximumQuoted)
+            {
+                builder.Append('…');
+                break;
+            }
             builder.Append(char.IsControl(c) || c is '\u2028' or '\u2029' or '\u0085' ? ' ' : c);
         }
         return builder.Append('\'').ToString();

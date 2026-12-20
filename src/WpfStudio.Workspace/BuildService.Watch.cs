@@ -34,7 +34,11 @@ public sealed partial class BuildService
         var args = new List<string> { "watch", "run", "--non-interactive", "--project", request.Path, "--configuration", request.Configuration };
         if (!string.IsNullOrWhiteSpace(request.TargetFramework)) args.AddRange(["--framework", request.TargetFramework]);
         if (!string.IsNullOrWhiteSpace(request.LaunchProfile)) args.AddRange(["--launch-profile", request.LaunchProfile]);
-        if (!string.IsNullOrWhiteSpace(request.Arguments)) { args.Add("--"); args.AddRange(SplitArguments(request.Arguments)); }
+        if (!string.IsNullOrWhiteSpace(request.Arguments))
+        {
+            args.Add("--");
+            args.AddRange(SplitArguments(request.Arguments));
+        }
         return args;
     }
 }

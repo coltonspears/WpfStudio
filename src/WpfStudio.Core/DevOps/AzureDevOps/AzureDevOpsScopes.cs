@@ -21,6 +21,7 @@ public sealed record ScopeProbe(string Scope, HttpMethod Method, string Url, str
 public static class AzureDevOpsScopes
 {
     public const string ZeroGuid = "00000000-0000-0000-0000-000000000000";
+
     public const string Project = "vso.project", Work = "vso.work", WorkWrite = "vso.work_write", Code = "vso.code", CodeWrite = "vso.code_write",
         Build = "vso.build", BuildExecute = "vso.build_execute", Release = "vso.release", Identity = "vso.identity";
 

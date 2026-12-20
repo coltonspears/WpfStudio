@@ -59,14 +59,22 @@ public static partial class SqlBatchParser
             char c = line[i], next = i + 1 < line.Length ? line[i + 1] : '\0';
             if (state == LexState.BlockComment)
             {
-                if (c == '/' && next == '*') { depth++; i++; }
+                if (c == '/' && next == '*')
+                {
+                    depth++;
+                    i++;
+                }
                 else if (c == '*' && next == '/')
                 {
                     i++;
                     if (--depth == 0)
                     {
                         state = LexState.Normal;
-                        if (startedInBlockComment) { priorCommentEnd = i + 1; startedInBlockComment = false; }
+                        if (startedInBlockComment)
+                        {
+                            priorCommentEnd = i + 1;
+                            startedInBlockComment = false;
+                        }
                     }
                 }
                 continue;
@@ -84,7 +92,14 @@ public static partial class SqlBatchParser
                 continue;
             }
             if (c == '-' && next == '-') break;
-            if (c == '/' && next == '*') { state = LexState.BlockComment; depth = 1; i++; code.Append(' '); continue; }
+            if (c == '/' && next == '*')
+            {
+                state = LexState.BlockComment;
+                depth = 1;
+                i++;
+                code.Append(' ');
+                continue;
+            }
             if (c == '\'') state = LexState.String;
             else if (c == '[') state = LexState.Identifier;
             else if (c == '"') state = LexState.QuotedIdentifier;
@@ -93,6 +108,9 @@ public static partial class SqlBatchParser
         return code.ToString();
     }
 
-    [GeneratedRegex(@"^GO(?:\s|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)] private static partial Regex GoPrefix();
-    [GeneratedRegex(@"\$\([^)]+\)", RegexOptions.CultureInvariant)] private static partial Regex SqlCmdVariable();
+    [GeneratedRegex(@"^GO(?:\s|$)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex GoPrefix();
+
+    [GeneratedRegex(@"\$\([^)]+\)", RegexOptions.CultureInvariant)]
+    private static partial Regex SqlCmdVariable();
 }

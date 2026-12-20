@@ -31,7 +31,13 @@ public sealed class WindowLayoutShellTests
         public int Applied { get; private set; }
         public string? DefaultLayout => WindowLayoutShellTests.DefaultLayout;
         public string? CaptureLayout() => Current;
-        public bool ApplyLayout(string layout) { Current = layout; Applied++; return true; }
+
+        public bool ApplyLayout(string layout)
+        {
+            Current = layout;
+            Applied++;
+            return true;
+        }
     }
 
     private static string WithDocuments(string layout, params string[] paths) =>
@@ -294,9 +300,19 @@ public sealed class WindowLayoutShellTests
         var saves = 0;
         var reports = 0;
         const string Damaged = "That layout's file is damaged. Save the layout again, or delete it under Manage layouts.";
-        layouts.Layouts.CollectionChanged += (_, args) => { if (args.Action == System.Collections.Specialized.NotifyCollectionChangedAction.Reset) saves++; };
+        layouts.Layouts.CollectionChanged += (_, args) =>
+        {
+            if (args.Action == System.Collections.Specialized.NotifyCollectionChangedAction.Reset) saves++;
+        };
         // Cleared after each, so that a report repeated with the same words counts again.
-        shell.PropertyChanged += (_, args) => { if (args.PropertyName == nameof(shell.Status) && shell.Status == Damaged) { reports++; shell.Status = ""; } };
+        shell.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(shell.Status) && shell.Status == Damaged)
+            {
+                reports++;
+                shell.Status = "";
+            }
+        };
         var applied = window.Applied;
         layouts.DebuggingLayout = "Wide";
         await UntilAsync(() => reports > 0 && !layouts.IsSwitching, "the switch to end");

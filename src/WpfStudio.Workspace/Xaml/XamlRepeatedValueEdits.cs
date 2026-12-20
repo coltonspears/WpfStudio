@@ -78,7 +78,10 @@ internal static partial class XamlRefactorings
                 if (document.Root.LookupNamespace("") is not (null or Presentation)) edits.Warnings.Add($"{Path.GetFileName(document.Path)}'s default namespace is not WPF's; check the references written there.");
             return edits.Result();
         }
-        catch (RefactoringException exception) { return Failed(exception.Message); }
+        catch (RefactoringException exception)
+        {
+            return Failed(exception.Message);
+        }
     }
 
     private static string Plural(int count, string noun) => count == 1 ? $"1 {noun}" : $"{count} {noun}s";
@@ -125,7 +128,11 @@ internal static partial class XamlRefactorings
         int forced = 0, noDynamic = 0, colors = 0;
         void Refer(Document document, XamlSyntax.Attribute attribute, string key, bool dynamic, bool wanted)
         {
-            if (dynamic && duration) { noDynamic++; return; }
+            if (dynamic && duration)
+            {
+                noDynamic++;
+                return;
+            }
             if (dynamic && !wanted) forced++;
             edits.Add(document.Path, document.Text, document.Input.Version,
                 new TextEdit(attribute.ValueStart, attribute.ValueEnd - attribute.ValueStart, $"{{{(dynamic ? "DynamicResource" : "StaticResource")} {key}}}"));

@@ -8,6 +8,7 @@ public sealed class InspectionBindingSourceTransportTests
 {
     private static BindingSourceRequest Selection => new(7, "node", "Text", "root-expression", "child-expression",
         "declaration", "System.Windows.Controls.TextBlock", "PresentationFramework", "observed-property");
+
     private static BindingSourceDeclaration Declaration => new("child-expression", "declaration", "root-expression", 1,
         "Binding", "Name", null, "Active", new("pack://application:,,,/App;component/View.xaml", 9, 12));
 
@@ -113,6 +114,10 @@ public sealed class InspectionBindingSourceTransportTests
             await session.WaitForConnectionAsync(token);
             return pipe;
         }
-        catch { pipe.Dispose(); throw; }
+        catch
+        {
+            pipe.Dispose();
+            throw;
+        }
     }
 }

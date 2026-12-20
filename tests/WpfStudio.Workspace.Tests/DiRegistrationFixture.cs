@@ -16,6 +16,7 @@ internal sealed class DiRegistrationFixture : IDisposable
 {
     private static readonly IReadOnlyList<MetadataReference> PlatformReferences = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
         .Split(Path.PathSeparator).Select(path => MetadataReference.CreateFromFile(path)).ToArray();
+
     private static readonly Lazy<MetadataReference> Framework = new(CompileFramework);
     private static readonly string Root = Path.Combine(Path.GetTempPath(), "WpfStudio.DiFixture");
 

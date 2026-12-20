@@ -294,8 +294,15 @@ public sealed class MemoryLeakAndSamplerTests
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _ = SharedDispatcher.Value.BeginInvoke(async () =>
         {
-            try { await action(); completion.SetResult(); }
-            catch (Exception exception) { completion.SetException(exception); }
+            try
+            {
+                await action();
+                completion.SetResult();
+            }
+            catch (Exception exception)
+            {
+                completion.SetException(exception);
+            }
         });
         return completion.Task;
     }
@@ -338,7 +345,13 @@ public sealed class MemoryLeakAndSamplerTests
         public void ReportStatus(string status) { }
         public void ReportFault(Exception fault) { }
         public void ShowObject(int objectId) { }
-        public void Dispose() { IsDisposed = true; _lifetime.Cancel(); _lifetime.Dispose(); }
+
+        public void Dispose()
+        {
+            IsDisposed = true;
+            _lifetime.Cancel();
+            _lifetime.Dispose();
+        }
     }
 
     private sealed class TrackingPreviewSession : IPreviewInteractionSession
@@ -348,9 +361,14 @@ public sealed class MemoryLeakAndSamplerTests
         public PreviewSurfaceIdentity Surface { get; } = new("session-1", 1, "test");
         public bool IsAvailable => true;
         public bool IsAttached => false;
+
         public event EventHandler<PreviewInteractionEvent>? Changed
         {
-            add { _changed += value; SubscriberCount++; }
+            add
+            {
+                _changed += value;
+                SubscriberCount++;
+            }
             remove
             {
                 if (_changed is null) return;
@@ -360,6 +378,7 @@ public sealed class MemoryLeakAndSamplerTests
                 SubscriberCount -= before - after;
             }
         }
+
         public Task<PreviewSurfaceResponse> UpdateAsync(PreviewSurfaceRequest request, CancellationToken cancellationToken = default) => Task.FromResult(new PreviewSurfaceResponse(request, false, "stub"));
         public Task DeactivateAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
         public void Abort(string reason) { }
@@ -370,9 +389,14 @@ public sealed class MemoryLeakAndSamplerTests
         private event Action? _documentsChanged;
         public int DocumentsChangedSubscriberCount { get; private set; }
         public IReadOnlyList<EditorViewModel> Documents { get; } = documents;
+
         public event Action? DocumentsChanged
         {
-            add { _documentsChanged += value; DocumentsChangedSubscriberCount++; }
+            add
+            {
+                _documentsChanged += value;
+                DocumentsChangedSubscriberCount++;
+            }
             remove
             {
                 if (_documentsChanged is null) return;
@@ -382,6 +406,7 @@ public sealed class MemoryLeakAndSamplerTests
                 DocumentsChangedSubscriberCount -= before - after;
             }
         }
+
         public CancellationToken Lifetime => CancellationToken.None;
         public Task GuardAsync(Func<Task> action) => action();
         public void ReportStatus(string status) { }
@@ -401,6 +426,7 @@ public sealed class MemoryLeakAndSamplerTests
     private sealed class TrackingDisposable(bool throwOnDispose = false) : IDisposable
     {
         public bool Disposed { get; private set; }
+
         public void Dispose()
         {
             Disposed = true;
@@ -425,6 +451,11 @@ public sealed class MemoryLeakAndSamplerTests
         public Task StartAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
         public Task StopAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
         public void Dispose() => SyncDisposed = true;
-        public ValueTask DisposeAsync() { AsyncDisposed = true; return ValueTask.CompletedTask; }
+
+        public ValueTask DisposeAsync()
+        {
+            AsyncDisposed = true;
+            return ValueTask.CompletedTask;
+        }
     }
 }

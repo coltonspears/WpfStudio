@@ -18,10 +18,14 @@ public static class AppLogTextRules
     {
         switch (format)
         {
-            case AppLogFormat.SerilogText: return TrySerilog(line, out head);
-            case AppLogFormat.MelSimple: return TryMelSimple(line, out head);
-            case AppLogFormat.Pipe: return TryPipe(line, out head);
-            case AppLogFormat.GenericText: return TryGeneric(line, out head);
+            case AppLogFormat.SerilogText:
+                return TrySerilog(line, out head);
+            case AppLogFormat.MelSimple:
+                return TryMelSimple(line, out head);
+            case AppLogFormat.Pipe:
+                return TryPipe(line, out head);
+            case AppLogFormat.GenericText:
+                return TryGeneric(line, out head);
             default:
                 head = Plain(line);
                 return true;
@@ -63,8 +67,14 @@ public static class AppLogTextRules
     public static bool TryMelSimple(ReadOnlySpan<char> line, out AppLogHead head)
     {
         head = default;
-        DateTimeOffset? time = null; int at = 0;
-        if (TryTimestamp(line, out var stamp, out bool hasOffset, out int stampEnd)) { time = stamp; at = stampEnd; while (at < line.Length && line[at] == ' ') at++; }
+        DateTimeOffset? time = null;
+        int at = 0;
+        if (TryTimestamp(line, out var stamp, out bool hasOffset, out int stampEnd))
+        {
+            time = stamp;
+            at = stampEnd;
+            while (at < line.Length && line[at] == ' ') at++;
+        }
         if (at + 6 > line.Length || line[at + 4] != ':' || line[at + 5] != ' ') return false;
         AppLogLevel? level = line.Slice(at, 4) switch
         {
@@ -85,7 +95,12 @@ public static class AppLogTextRules
             if (line[index] != '[') continue;
             int digits = index + 1;
             while (digits < line.Length && char.IsAsciiDigit(line[digits])) digits++;
-            if (digits > index + 1 && digits < line.Length && line[digits] == ']') { open = index; close = digits; break; }
+            if (digits > index + 1 && digits < line.Length && line[digits] == ']')
+            {
+                open = index;
+                close = digits;
+                break;
+            }
         }
         if (open < 0) return false;
         string category = line[categoryStart..open].Trim().ToString();
@@ -111,10 +126,18 @@ public static class AppLogTextRules
             int end = next < 0 ? line.Length : column + next;
             if (AppLogLevels.Parse(line[column..end]) is { } level)
             {
-                if (next < 0) { head = new(time, hasOffset, level, null, null, line.Length); return true; }
+                if (next < 0)
+                {
+                    head = new(time, hasOffset, level, null, null, line.Length);
+                    return true;
+                }
                 int loggerStart = end + 1;
                 int loggerEnd = line[loggerStart..].IndexOf('|');
-                if (loggerEnd < 0) { head = new(time, hasOffset, level, null, null, loggerStart); return true; }
+                if (loggerEnd < 0)
+                {
+                    head = new(time, hasOffset, level, null, null, loggerStart);
+                    return true;
+                }
                 var logger = line.Slice(loggerStart, loggerEnd).Trim();
                 head = new(time, hasOffset, level, logger.Length == 0 ? null : logger.ToString(), null, loggerStart + loggerEnd + 1);
                 return true;
@@ -144,7 +167,9 @@ public static class AppLogTextRules
     /// </summary>
     public static bool TryTimestamp(ReadOnlySpan<char> line, out DateTimeOffset time, out bool hasOffset, out int length)
     {
-        time = default; hasOffset = false; length = 0;
+        time = default;
+        hasOffset = false;
+        length = 0;
         int at = 0;
         bool bracket = line.Length > 0 && line[0] == '[';
         if (bracket) at = 1;
@@ -162,7 +187,11 @@ public static class AppLogTextRules
             int digits = 0;
             while (at < line.Length && char.IsAsciiDigit(line[at]))
             {
-                if (digits < 7) { ticks = ticks * 10 + (line[at] - '0'); digits++; }
+                if (digits < 7)
+                {
+                    ticks = ticks * 10 + (line[at] - '0');
+                    digits++;
+                }
                 at++;
             }
             for (; digits < 7; digits++) ticks *= 10;
@@ -171,12 +200,24 @@ public static class AppLogTextRules
         // A zone right after the time, or after one space.
         int zone = at < line.Length && line[at] == ' ' ? at + 1 : at;
         TimeSpan? offset = null;
-        if (zone < line.Length && line[zone] is 'Z' or 'z' && (zone + 1 == line.Length || !char.IsLetterOrDigit(line[zone + 1]))) { offset = TimeSpan.Zero; at = zone + 1; }
+        if (zone < line.Length && line[zone] is 'Z' or 'z' && (zone + 1 == line.Length || !char.IsLetterOrDigit(line[zone + 1])))
+        {
+            offset = TimeSpan.Zero;
+            at = zone + 1;
+        }
         else if (zone + 3 <= line.Length && line[zone] is '+' or '-' && Digits(line, zone + 1, 2, out int offsetHours))
         {
             int end = zone + 3, offsetMinutes = 0;
-            if (end < line.Length && line[end] == ':' && Digits(line, end + 1, 2, out int withColon)) { end += 3; offsetMinutes = withColon; }
-            else if (Digits(line, end, 2, out int withoutColon)) { end += 2; offsetMinutes = withoutColon; }
+            if (end < line.Length && line[end] == ':' && Digits(line, end + 1, 2, out int withColon))
+            {
+                end += 3;
+                offsetMinutes = withColon;
+            }
+            else if (Digits(line, end, 2, out int withoutColon))
+            {
+                end += 2;
+                offsetMinutes = withoutColon;
+            }
             if (offsetHours <= 14 && offsetMinutes < 60 && (end == line.Length || !char.IsAsciiDigit(line[end])))
             {
                 var span = new TimeSpan(offsetHours, offsetMinutes, 0);
@@ -193,7 +234,10 @@ public static class AppLogTextRules
         {
             time = offset is { } known ? new DateTimeOffset(clock, known) : new DateTimeOffset(DateTime.SpecifyKind(clock, DateTimeKind.Local));
         }
-        catch (ArgumentException) { return false; }
+        catch (ArgumentException)
+        {
+            return false;
+        }
         hasOffset = offset is not null;
         length = at;
         return true;

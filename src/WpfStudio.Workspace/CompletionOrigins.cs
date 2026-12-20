@@ -19,8 +19,14 @@ internal sealed class CompletionOrigins
 
     public static async Task<CompletionOrigins> FindAsync(Document document, int position, CancellationToken cancellationToken)
     {
-        try { return await LookUpAsync(document, position, cancellationToken).WaitAsync(Budget, cancellationToken).ConfigureAwait(false); }
-        catch (TimeoutException) { return None; }
+        try
+        {
+            return await LookUpAsync(document, position, cancellationToken).WaitAsync(Budget, cancellationToken).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            return None;
+        }
     }
 
     /// <summary>The namespace of a type or the type of a member; null where the name alone says enough, as for a local.</summary>

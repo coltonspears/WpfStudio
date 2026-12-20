@@ -10,7 +10,15 @@ public sealed class WorkspaceSearchTests : IDisposable
     private readonly string _root = Path.Combine(Path.GetTempPath(), "wpfstudio-search-" + Guid.NewGuid().ToString("N"));
 
     public WorkspaceSearchTests() => Directory.CreateDirectory(_root);
-    public void Dispose() { try { Directory.Delete(_root, recursive: true); } catch (IOException) { } }
+
+    public void Dispose()
+    {
+        try
+        {
+            Directory.Delete(_root, recursive: true);
+        }
+        catch (IOException) { }
+    }
 
     [Theory]
     [InlineData("*.cs", "", "App/ViewModels/MainViewModel.cs", true)]
@@ -116,7 +124,10 @@ public sealed class WorkspaceSearchTests : IDisposable
     private static Task<TextSearchSummary> SearchAsync(IEnumerable<string> files, string text, int limit, List<IReadOnlyList<FileMatches>> batches,
         IReadOnlyDictionary<string, string>? buffers = null, string? literal = null) =>
         TextSearch.SearchAsync(files, buffers ?? new Dictionary<string, string>(), new Regex(Regex.Escape(text), RegexOptions.IgnoreCase), limit,
-            batch => { lock (batches) batches.Add(batch); }, CancellationToken.None, literal);
+            batch =>
+            {
+                lock (batches) batches.Add(batch);
+            }, CancellationToken.None, literal);
 
     private string Write(string name, string text)
     {

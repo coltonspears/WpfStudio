@@ -48,8 +48,14 @@ public static class TemplateCopyTarget
     {
         if (string.IsNullOrEmpty(text) || offset < 0 || offset > text.Length) return null;
         XamlPropertySourceDocument document;
-        try { document = XamlPropertySourceDocument.Parse(text); }
-        catch (XmlException) { return null; }
+        try
+        {
+            document = XamlPropertySourceDocument.Parse(text);
+        }
+        catch (XmlException)
+        {
+            return null;
+        }
         // Start tags do not nest, so at most one holds the caret.
         var element = document.Elements.FirstOrDefault(candidate => offset >= candidate.Start && offset <= candidate.StartTagEnd);
         if (element is null || element.Xml.Name.LocalName.Contains('.', StringComparison.Ordinal)) return null;

@@ -32,9 +32,19 @@ public sealed partial class EditorViewModel
     /// </summary>
     private async Task<IReadOnlyList<XamlRefactoringOffer>> FetchXamlRefactoringsAsync(XamlRefactoringRequest request, CancellationToken token)
     {
-        try { return [.. await _workspace.GetXamlRefactoringsAsync(request, token), .. await TemplateCopyOffersAsync(request, token), .. await GridEditorOffersAsync(request, token)]; }
-        catch (OperationCanceledException) { throw; }
-        catch (Exception ex) { _report("XAML refactorings: " + ex.Message); return []; }
+        try
+        {
+            return [.. await _workspace.GetXamlRefactoringsAsync(request, token), .. await TemplateCopyOffersAsync(request, token), .. await GridEditorOffersAsync(request, token)];
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _report("XAML refactorings: " + ex.Message);
+            return [];
+        }
     }
 
     private void ShowXamlRefactorings(XamlRefactoringRequest request, IReadOnlyList<XamlRefactoringOffer> offers)
@@ -52,8 +62,18 @@ public sealed partial class EditorViewModel
             LanguageStatus = "The document changed. Press Ctrl+. again.";
             return;
         }
-        try { if (XamlRefactoringApplier is { } apply) await apply(this, item); }
-        catch (Exception ex) { LanguageStatus = ex.Message; _report(ex.Message); }
-        finally { ClearQuickFixes(); }
+        try
+        {
+            if (XamlRefactoringApplier is { } apply) await apply(this, item);
+        }
+        catch (Exception ex)
+        {
+            LanguageStatus = ex.Message;
+            _report(ex.Message);
+        }
+        finally
+        {
+            ClearQuickFixes();
+        }
     }
 }

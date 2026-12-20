@@ -64,7 +64,11 @@ public static class CSharpNames
             var c = text[i];
             if (!char.IsLetterOrDigit(c))
             {
-                if (current.Length > 0) { yield return current.ToString(); current.Clear(); }
+                if (current.Length > 0)
+                {
+                    yield return current.ToString();
+                    current.Clear();
+                }
                 continue;
             }
             if (current.Length > 0)
@@ -74,7 +78,11 @@ public static class CSharpNames
                 // userName → user|Name; HTTPServer → HTTP|Server.
                 var boundary = (char.IsLower(previous) || char.IsDigit(previous)) && char.IsUpper(c)
                     || char.IsUpper(previous) && char.IsUpper(c) && char.IsLower(next);
-                if (boundary) { yield return current.ToString(); current.Clear(); }
+                if (boundary)
+                {
+                    yield return current.ToString();
+                    current.Clear();
+                }
             }
             current.Append(c);
         }
@@ -89,12 +97,24 @@ public static class CSharpNames
         {
             switch (c)
             {
-                case '"': builder.Append("\\\""); break;
-                case '\\': builder.Append("\\\\"); break;
-                case '\n': builder.Append("\\n"); break;
-                case '\r': builder.Append("\\r"); break;
-                case '\t': builder.Append("\\t"); break;
-                case '\0': builder.Append("\\0"); break;
+                case '"':
+                    builder.Append("\\\"");
+                    break;
+                case '\\':
+                    builder.Append("\\\\");
+                    break;
+                case '\n':
+                    builder.Append("\\n");
+                    break;
+                case '\r':
+                    builder.Append("\\r");
+                    break;
+                case '\t':
+                    builder.Append("\\t");
+                    break;
+                case '\0':
+                    builder.Append("\\0");
+                    break;
                 default:
                     if (char.IsControl(c) || c is '\u2028' or '\u2029') builder.Append("\\u").Append(((int)c).ToString("X4", CultureInfo.InvariantCulture));
                     else builder.Append(c);

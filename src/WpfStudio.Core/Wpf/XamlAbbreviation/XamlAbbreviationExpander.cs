@@ -39,7 +39,11 @@ public sealed class XamlAbbreviationExpansion(IReadOnlyList<XamlAbbreviationLine
             var line = Lines[i];
             if (i > 0) text.Append(format.NewLine);
             if (line.IsBlank) continue;
-            if (i > 0) { text.Append(format.BaseIndentation); for (int level = 0; level < line.Depth; level++) text.Append(format.IndentUnit); }
+            if (i > 0)
+            {
+                text.Append(format.BaseIndentation);
+                for (int level = 0; level < line.Depth; level++) text.Append(format.IndentUnit);
+            }
             foreach (var segment in line.Segments)
                 if (segment.IsField) fields.Add(text.Length); else text.Append(segment.Text);
         }
@@ -136,15 +140,33 @@ public static partial class XamlAbbreviationExpander
         var result = new StringBuilder(value.Length + 4);
         for (int i = 0; i < value.Length; i++)
         {
-            if (value[i] == '\\' && i + 1 < value.Length && value[i + 1] == '$') { result.Append('$'); i++; continue; }
-            if (value[i] != '$') { result.Append(value[i]); continue; }
+            if (value[i] == '\\' && i + 1 < value.Length && value[i + 1] == '$')
+            {
+                result.Append('$');
+                i++;
+                continue;
+            }
+            if (value[i] != '$')
+            {
+                result.Append(value[i]);
+                continue;
+            }
             int width = 0;
-            while (i < value.Length && value[i] == '$') { width++; i++; }
-            bool down = false; int start = 1;
+            while (i < value.Length && value[i] == '$')
+            {
+                width++;
+                i++;
+            }
+            bool down = false;
+            int start = 1;
             if (i + 1 < value.Length && value[i] == '@' && (value[i + 1] == '-' || char.IsAsciiDigit(value[i + 1])))
             {
                 i++;
-                if (value[i] == '-') { down = true; i++; }
+                if (value[i] == '-')
+                {
+                    down = true;
+                    i++;
+                }
                 int digits = i;
                 while (i < value.Length && char.IsAsciiDigit(value[i])) i++;
                 if (i > digits) start = int.Parse(value.AsSpan(digits, Math.Min(i - digits, 9)), NumberStyles.None, CultureInfo.InvariantCulture);
@@ -169,11 +191,21 @@ public static partial class XamlAbbreviationExpander
         {
             switch (value[i])
             {
-                case '&' when !Entity().IsMatch(value.AsSpan(i)): result.Append("&amp;"); break;
-                case '<': result.Append("&lt;"); break;
-                case '>' when !attribute: result.Append("&gt;"); break;
-                case '"' when attribute: result.Append("&quot;"); break;
-                default: result.Append(value[i]); break;
+                case '&' when !Entity().IsMatch(value.AsSpan(i)):
+                    result.Append("&amp;");
+                    break;
+                case '<':
+                    result.Append("&lt;");
+                    break;
+                case '>' when !attribute:
+                    result.Append("&gt;");
+                    break;
+                case '"' when attribute:
+                    result.Append("&quot;");
+                    break;
+                default:
+                    result.Append(value[i]);
+                    break;
             }
         }
         return result.ToString();
@@ -214,15 +246,23 @@ public static partial class XamlAbbreviationExpander
             {
                 switch (part.Kind)
                 {
-                    case XamlAbbreviationPartKind.Name: break;
-                    case XamlAbbreviationPartKind.Style: Attribute("Style", "{StaticResource " + Numbered(part.Value) + "}"); break;
-                    case XamlAbbreviationPartKind.Binding: Attribute(part.Name, "{Binding " + Numbered(part.Value) + "}"); break;
+                    case XamlAbbreviationPartKind.Name:
+                        break;
+                    case XamlAbbreviationPartKind.Style:
+                        Attribute("Style", "{StaticResource " + Numbered(part.Value) + "}");
+                        break;
+                    case XamlAbbreviationPartKind.Binding:
+                        Attribute(part.Name, "{Binding " + Numbered(part.Value) + "}");
+                        break;
                     case XamlAbbreviationPartKind.EmptyAttribute:
                         start.Append(' ').Append(part.Name).Append("=\"");
-                        tag.Add(new(start.ToString(), false)); tag.Add(new("", true));
+                        tag.Add(new(start.ToString(), false));
+                        tag.Add(new("", true));
                         start.Clear().Append('"');
                         break;
-                    default: Attribute(part.Name, Numbered(part.Value)); break;
+                    default:
+                        Attribute(part.Name, Numbered(part.Value));
+                        break;
                 }
             }
             string? text = null;

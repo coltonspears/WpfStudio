@@ -375,7 +375,10 @@ public sealed class PreviewFixture : IDisposable
                 started.SetResult((engine, app.Dispatcher));
                 app.Run();
             }
-            catch (Exception exception) { started.TrySetException(exception); }
+            catch (Exception exception)
+            {
+                started.TrySetException(exception);
+            }
         }) { IsBackground = true, Name = "WPF preview test dispatcher" };
         _thread.SetApartmentState(ApartmentState.STA);
         _thread.Start();
@@ -384,7 +387,11 @@ public sealed class PreviewFixture : IDisposable
 
     public void Dispose()
     {
-        _dispatcher.Invoke(() => { Engine.Dispose(); Application.Current.Shutdown(); });
+        _dispatcher.Invoke(() =>
+        {
+            Engine.Dispose();
+            Application.Current.Shutdown();
+        });
         _thread.Join(TimeSpan.FromSeconds(10));
     }
 }

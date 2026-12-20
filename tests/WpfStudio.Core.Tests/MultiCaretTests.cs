@@ -23,12 +23,26 @@ public sealed class MultiCaretTests
             int at = plain.Length;
             switch (c)
             {
-                case '|': ranges.Add(MultiCaretRange.At(at, ranges.Count)); break;
-                case '[' when anchor is null: anchor = at; break;
-                case ']' when anchor is null: anchor = -at - 1; break; // A caret first: the anchor follows.
-                case '[': ranges.Add(new(at, -anchor!.Value - 1, ranges.Count)); anchor = null; break;
-                case ']': ranges.Add(new(anchor!.Value, at, ranges.Count)); anchor = null; break;
-                default: plain.Append(c); break;
+                case '|':
+                    ranges.Add(MultiCaretRange.At(at, ranges.Count));
+                    break;
+                case '[' when anchor is null:
+                    anchor = at;
+                    break;
+                case ']' when anchor is null:
+                    anchor = -at - 1;
+                    break; // A caret first: the anchor follows.
+                case '[':
+                    ranges.Add(new(at, -anchor!.Value - 1, ranges.Count));
+                    anchor = null;
+                    break;
+                case ']':
+                    ranges.Add(new(anchor!.Value, at, ranges.Count));
+                    anchor = null;
+                    break;
+                default:
+                    plain.Append(c);
+                    break;
             }
         }
         var text = plain.ToString();
@@ -40,7 +54,11 @@ public sealed class MultiCaretTests
         var marks = new List<(int At, int Rank, char Mark)>();
         foreach (var range in set.Ranges)
         {
-            if (range.IsEmpty) { marks.Add((range.Caret, 1, '|')); continue; }
+            if (range.IsEmpty)
+            {
+                marks.Add((range.Caret, 1, '|'));
+                continue;
+            }
             marks.Add((range.Anchor, range.Anchor < range.Caret ? 2 : 0, '['));
             marks.Add((range.Caret, range.Anchor < range.Caret ? 0 : 2, ']'));
         }

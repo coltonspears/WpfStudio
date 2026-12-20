@@ -36,7 +36,11 @@ internal sealed partial class XamlCleanupAnalyzer
     private bool _unresolvedSourceAnywhere;
     private string? _incomplete;
 
-    private XamlCleanupAnalyzer(XamlCleanupInput input, CancellationToken token) { _input = input; _token = token; }
+    private XamlCleanupAnalyzer(XamlCleanupInput input, CancellationToken token)
+    {
+        _input = input;
+        _token = token;
+    }
 
     public static (IReadOnlyList<XamlCleanupFinding> Findings, bool Truncated) Analyze(XamlCleanupInput input, CancellationToken token)
     {
@@ -111,7 +115,11 @@ internal sealed partial class XamlCleanupAnalyzer
             }
             else if (IsDictionaryElement(element))
             {
-                if (element == document.Root) { document.RootDictionary = Create(document, element, element); continue; }
+                if (element == document.Root)
+                {
+                    document.RootDictionary = Create(document, element, element);
+                    continue;
+                }
                 if (element.Parent is { } parent && IsMergedProperty(parent) && !XamlSchemaService.IgnoredElement(element))
                     Create(document, element, element).IsMergedChild = true;
             }
@@ -180,7 +188,11 @@ internal sealed partial class XamlCleanupAnalyzer
                         break;
                     }
                 }
-                if (dictionary.SourceDocument is null) { dictionary.Uncertain = true; _unresolvedSourceAnywhere = true; }
+                if (dictionary.SourceDocument is null)
+                {
+                    dictionary.Uncertain = true;
+                    _unresolvedSourceAnywhere = true;
+                }
                 else _sourceTargets.Add(dictionary.SourceDocument);
             }
     }
@@ -200,7 +212,12 @@ internal sealed partial class XamlCleanupAnalyzer
             if (!document.WellFormed)
             {
                 // Markup that does not parse cleanly could refer to anything in it.
-                foreach (var word in Words(document.Text)) { everywhere.Add(word); names.Add(word); files.Add(word); }
+                foreach (var word in Words(document.Text))
+                {
+                    everywhere.Add(word);
+                    names.Add(word);
+                    files.Add(word);
+                }
             }
             foreach (var element in document.Elements)
             {
@@ -310,7 +327,11 @@ internal sealed partial class XamlCleanupAnalyzer
                 bool sameFile = ReferenceEquals(declaration.Document, file);
                 // A resource cannot use itself: <Style x:Key="A" BasedOn="{StaticResource A}"> finds an outer A.
                 if (sameFile && declaration.Element.Start <= position && position < declaration.Element.End) continue;
-                if (forward || sameFile && declaration.Element.Start > position) { search.Forward.Add(declaration); continue; }
+                if (forward || sameFile && declaration.Element.Start > position)
+                {
+                    search.Forward.Add(declaration);
+                    continue;
+                }
                 search.Found = declaration;
                 return true;
             }
@@ -358,6 +379,7 @@ internal sealed partial class XamlCleanupAnalyzer
 
     private XamlCleanupDocument[]? _applications;
     private readonly Dictionary<(string, string), bool> _dependencies = [];
+
     private bool DependsOn(string project, string dependency)
     {
         if (_dependencies.TryGetValue((project, dependency), out var known)) return known;
@@ -369,7 +391,11 @@ internal sealed partial class XamlCleanupAnalyzer
             if (!seen.Add(next) || !_projects.TryGetValue(next, out var model)) continue;
             foreach (var reference in model.References)
             {
-                if (reference.Equals(dependency, StringComparison.OrdinalIgnoreCase)) { found = true; break; }
+                if (reference.Equals(dependency, StringComparison.OrdinalIgnoreCase))
+                {
+                    found = true;
+                    break;
+                }
                 pending.Push(reference);
             }
         }
@@ -382,16 +408,28 @@ internal sealed partial class XamlCleanupAnalyzer
         foreach (var reference in _references)
         {
             _token.ThrowIfCancellationRequested();
-            if (reference.IsDynamic) { _usedEverywhere.Add(reference.Key); continue; }
+            if (reference.IsDynamic)
+            {
+                _usedEverywhere.Add(reference.Key);
+                continue;
+            }
             var local = FindInFile(reference);
             _used.UnionWith(local.Forward);
-            if (local.Found is { } found) { _used.Add(found); continue; }
+            if (local.Found is { } found)
+            {
+                _used.Add(found);
+                continue;
+            }
             if (!applications.TryGetValue(reference.Document, out var hosts)) applications[reference.Document] = hosts = ApplicationsFor(reference.Document);
             bool foundInApplication = false, uncertain = local.Uncertain || hosts.Unknown;
             foreach (var application in hosts.Applications)
             {
                 var search = new Search();
-                if (Find(application, reference.Key, null, 0, search) && search.Found is { } declaration) { _used.Add(declaration); foundInApplication = true; }
+                if (Find(application, reference.Key, null, 0, search) && search.Found is { } declaration)
+                {
+                    _used.Add(declaration);
+                    foundInApplication = true;
+                }
                 uncertain |= search.Uncertain;
             }
             // From a dictionary file, or from content loaded later, the lookup continues wherever that markup ends up at run time.
@@ -420,8 +458,10 @@ internal sealed partial class XamlCleanupAnalyzer
     private static bool IsResourcesProperty(Element element) => element.LocalName.EndsWith(".Resources", StringComparison.Ordinal) && element.LocalName.IndexOf('.') > 0;
     private static bool IsMergedProperty(Element element) => element.LocalName == "ResourceDictionary.MergedDictionaries";
     private static bool IsDictionaryElement(Element element) => element.LocalName == "ResourceDictionary";
+
     private static bool IsKeyAttribute(XamlSyntax.Attribute attribute) => SplitName(attribute.Name) is { Local: "Key", Prefix.Length: > 0 } name
         && attribute.Owner.LookupNamespace(name.Prefix) == Language;
+
     private static bool IsNameAttribute(XamlSyntax.Attribute attribute)
     {
         var name = SplitName(attribute.Name);
@@ -429,6 +469,7 @@ internal sealed partial class XamlCleanupAnalyzer
         if (name.Prefix.Length > 0) return attribute.Owner.LookupNamespace(name.Prefix) == Language;
         return attribute.Owner.Namespace == Presentation && !attribute.Owner.LocalName.Contains('.');
     }
+
     private static string Unquote(string value) => value.Length >= 2 && value[0] is '\'' or '"' && value[^1] == value[0] ? value[1..^1] : value;
 
     /// <summary>Identifier-like words: what a name or a key written in some other value would look like.</summary>
@@ -438,8 +479,16 @@ internal sealed partial class XamlCleanupAnalyzer
         for (int i = 0; i <= text.Length; i++)
         {
             bool word = i < text.Length && (char.IsLetterOrDigit(text[i]) || text[i] == '_');
-            if (word) { if (start < 0) start = i; continue; }
-            if (start >= 0) { yield return text[start..i]; start = -1; }
+            if (word)
+            {
+                if (start < 0) start = i;
+                continue;
+            }
+            if (start >= 0)
+            {
+                yield return text[start..i];
+                start = -1;
+            }
         }
     }
 
@@ -451,8 +500,16 @@ internal sealed partial class XamlCleanupAnalyzer
         for (int i = 0; i <= text.Length; i++)
         {
             bool word = i < text.Length && (char.IsLetterOrDigit(text[i]) || text[i] is '_' or '.' or '-');
-            if (word) { if (start < 0) start = i; continue; }
-            if (start >= 0) { yield return text[start..i]; start = -1; }
+            if (word)
+            {
+                if (start < 0) start = i;
+                continue;
+            }
+            if (start >= 0)
+            {
+                yield return text[start..i];
+                start = -1;
+            }
         }
     }
 }

@@ -168,7 +168,10 @@ public sealed partial class AzureDevOpsProvider : IDevOpsProvider
             return response.Status == 200 && !response.ContentType.Contains("html", StringComparison.OrdinalIgnoreCase);
         }
         // Network trouble is not evidence that the token is dead.
-        catch (HttpRequestException) { return true; }
+        catch (HttpRequestException)
+        {
+            return true;
+        }
     }
 
     private DevOpsAuthenticationException TokenRefused(int status) => new(

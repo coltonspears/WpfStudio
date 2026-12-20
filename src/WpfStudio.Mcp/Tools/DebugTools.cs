@@ -123,6 +123,7 @@ public sealed class DebugToolProvider(IDebugHost host, IStudioHost studio) : IMc
     public string Id => "debug";
     public string Title => "Debugger";
     public string Summary => "Set breakpoints, start the startup project under the debugger, step, and read the call stack, variables and expressions where it stops.";
+
     public string Instructions =>
         """
         The debugger is the IDE's own, for .NET 5 and later programs: what you set and step, the user sees in the editor and the Debugger pane.
@@ -242,7 +243,11 @@ internal sealed class DebugTools(IDebugHost host, IStudioHost studio, StudioMcpO
         CancellationToken cancellationToken = default)
     {
         Wait(waitMs);
-        await ToolInput.WithProgressAsync(async narration => { await host.StartAsync(options.AllowSaveDocuments, narration, cancellationToken).ConfigureAwait(false); return true; }, progress, "Debug", cancellationToken).ConfigureAwait(false);
+        await ToolInput.WithProgressAsync(async narration =>
+        {
+            await host.StartAsync(options.AllowSaveDocuments, narration, cancellationToken).ConfigureAwait(false);
+            return true;
+        }, progress, "Debug", cancellationToken).ConfigureAwait(false);
         return await AfterAsync(waitMs, cancellationToken).ConfigureAwait(false);
     }
 

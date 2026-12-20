@@ -52,7 +52,10 @@ public static class TemplateCopyPlanner
             var owner = destination == TemplateCopyDestinationKind.Element ? document.Elements.FirstOrDefault(element => element.Start == elementStart) : document.Elements[0];
             return owner is null || Dictionary(owner) is not { } dictionary ? [] : KeysOf(dictionary);
         }
-        catch (XmlException) { return []; }
+        catch (XmlException)
+        {
+            return [];
+        }
     }
 
     /// <summary>
@@ -80,8 +83,14 @@ public static class TemplateCopyPlanner
     public static TemplateCopyPlan Plan(TemplateCopyPlanRequest request)
     {
         XamlPropertySourceDocument source, destination;
-        try { source = XamlPropertySourceDocument.Parse(request.Source.Text); }
-        catch (XmlException exception) { return Fail("This file is not well-formed XAML: " + exception.Message); }
+        try
+        {
+            source = XamlPropertySourceDocument.Parse(request.Source.Text);
+        }
+        catch (XmlException exception)
+        {
+            return Fail("This file is not well-formed XAML: " + exception.Message);
+        }
         if (source.Elements.FirstOrDefault(element => element.Start == request.ElementStart) is not { } element
             || TemplateCopyTarget.Find(request.Source.Text, request.ElementStart) is not { } target || target.Start != element.Start)
             return Fail("The element is no longer where it was. Put the caret on it and try again.");
@@ -91,8 +100,14 @@ public static class TemplateCopyPlanner
         bool sameFile = ReferenceEquals(destinationFile, request.Source);
         var destinationKind = sameFile && request.Destination == TemplateCopyDestinationKind.File ? TemplateCopyDestinationKind.Root : request.Destination;
         if (destinationFile.Text.Contains(Marker, StringComparison.Ordinal)) return Fail("The destination file holds characters XAML does not allow.");
-        try { destination = sameFile ? source : XamlPropertySourceDocument.Parse(destinationFile.Text); }
-        catch (XmlException exception) { return Fail($"{Path.GetFileName(destinationFile.Path)} is not well-formed XAML: " + exception.Message); }
+        try
+        {
+            destination = sameFile ? source : XamlPropertySourceDocument.Parse(destinationFile.Text);
+        }
+        catch (XmlException exception)
+        {
+            return Fail($"{Path.GetFileName(destinationFile.Path)} is not well-formed XAML: " + exception.Message);
+        }
         var owner = destinationKind == TemplateCopyDestinationKind.Element ? element : destination.Elements[0];
         bool implicitStyle = request.Kind == TemplateCopyKind.Style && string.IsNullOrWhiteSpace(request.Key);
         if (implicitStyle && destinationKind == TemplateCopyDestinationKind.Element) return Fail("A style for every control of a type belongs in the file's or the application's resources.");
@@ -155,7 +170,11 @@ public static class TemplateCopyPlanner
             foreach (var part in owner.Parts)
             {
                 if (part.Kind == PartKind.Comment || part.Kind == PartKind.Text && string.IsNullOrWhiteSpace(text[part.Start..part.End])) continue;
-                if (part.Child is { } child && child.Xml.Name.LocalName.Contains('.', StringComparison.Ordinal)) { leadingProperty = child; continue; }
+                if (part.Child is { } child && child.Xml.Name.LocalName.Contains('.', StringComparison.Ordinal))
+                {
+                    leadingProperty = child;
+                    continue;
+                }
                 break;
             }
             bool empty = owner.Parts.All(part => part.Kind == PartKind.Text && string.IsNullOrWhiteSpace(text[part.Start..part.End]));
@@ -303,7 +322,11 @@ public static class TemplateCopyPlanner
     {
         int start = child.Start;
         while (start > 0 && text[start - 1] is ' ' or '\t') start--;
-        if (start > 0 && text[start - 1] == '\n') { start--; if (start > 0 && text[start - 1] == '\r') start--; }
+        if (start > 0 && text[start - 1] == '\n')
+        {
+            start--;
+            if (start > 0 && text[start - 1] == '\r') start--;
+        }
         else start = child.Start;
         return new(start, child.End - start, "");
     }

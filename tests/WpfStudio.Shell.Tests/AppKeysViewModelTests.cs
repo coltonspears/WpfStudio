@@ -57,7 +57,10 @@ public sealed class AppKeysViewModelTests : IDisposable
 
     public void Dispose()
     {
-        try { Directory.Delete(_root, recursive: true); }
+        try
+        {
+            Directory.Delete(_root, recursive: true);
+        }
         catch (IOException) { }
     }
 
@@ -257,7 +260,13 @@ public sealed class AppKeysViewModelTests : IDisposable
         public string? WorkspacePath => workspaceRoot is null ? null : Path.Combine(workspaceRoot, "Shop.sln");
         public IReadOnlyList<string> WorkspaceFiles => [];
         public IReadOnlyList<string> OpenDocumentPaths => [.. Buffers.Keys];
-        public event Action? DocumentsChanged { add { } remove { } }
+
+        public event Action? DocumentsChanged
+        {
+            add { }
+            remove { }
+        }
+
         public IReadOnlyDictionary<string, string> OpenDocumentTexts() => Buffers;
         public (string Path, int Line)? ActiveLocation => null;
         public string? SelectedExplorerFile => null;
@@ -265,12 +274,19 @@ public sealed class AppKeysViewModelTests : IDisposable
         public CancellationToken Lifetime => CancellationToken.None;
         public Task GuardAsync(Func<Task> action) => action();
         public void ReportStatus(string status) => Status = status;
-        public Task NavigateAsync(string path, int line, int column) { Navigations.Add((path, line, column)); return Task.CompletedTask; }
+
+        public Task NavigateAsync(string path, int line, int column)
+        {
+            Navigations.Add((path, line, column));
+            return Task.CompletedTask;
+        }
+
         public Task OpenDocumentAsync(string path) => Task.CompletedTask;
         public Task<bool> CloseDocumentAsync(string path) => Task.FromResult(true);
 
         public IUiDispatcher UiDispatcher { get; } = new InlineDispatcher();
         public IReadOnlyList<WorkspaceProject> LoadedProjects => Loaded;
+
         public bool CopyText(string text)
         {
             if (ClipboardBusy) return false;

@@ -70,15 +70,24 @@ public sealed partial class ShellViewModel
     internal EditorConfigProperties EditorConfigFor(string path) => _editorConfig.Resolve(path);
 
     /// <summary>Opens an <c>.editorconfig</c> named by the status bar's indentation menu.</summary>
-    [RelayCommand] private Task OpenEditorConfigAsync(string? path) => GuardAsync(async () => { if (path is not null && File.Exists(path)) await OpenDocumentAsync(path); });
+    [RelayCommand]
+    private Task OpenEditorConfigAsync(string? path) => GuardAsync(async () =>
+    {
+        if (path is not null && File.Exists(path)) await OpenDocumentAsync(path);
+    });
 
     /// <summary>
     /// Writes a first <c>.editorconfig</c> at the solution's folder from the editor settings and the way most of its files
     /// are already laid out, through the change review. An existing file is never replaced.
     /// </summary>
-    [RelayCommand] private Task AddEditorConfigAsync() => GuardAsync(async () =>
+    [RelayCommand]
+    private Task AddEditorConfigAsync() => GuardAsync(async () =>
     {
-        if (Workspace is null || Path.GetDirectoryName(Workspace.Path) is not { } root) { Status = "Open a solution or project first: the .editorconfig goes in its folder."; return; }
+        if (Workspace is null || Path.GetDirectoryName(Workspace.Path) is not { } root)
+        {
+            Status = "Open a solution or project first: the .editorconfig goes in its folder.";
+            return;
+        }
         var path = Path.Combine(root, EditorConfigResolver.FileName);
         if (File.Exists(path) || _store.Find(path) is not null)
         {
@@ -87,11 +96,20 @@ public sealed partial class ShellViewModel
             return;
         }
         Status = "Reading how the solution's files are laid out…";
-        int size = Editor.TabSize; bool spaces = Editor.InsertSpaces, trim = Editor.TrimTrailingWhitespace, final = Editor.EnsureFinalNewline;
+        int size = Editor.TabSize;
+        bool spaces = Editor.InsertSpaces, trim = Editor.TrimTrailingWhitespace, final = Editor.EnsureFinalNewline;
         var text = await Task.Run(() => EditorConfigTemplate.Create(EditorConfigTemplate.Sample(root, _lifetime.Token), size, spaces, trim, final), _lifetime.Token);
-        if (File.Exists(path) || _store.Find(path) is not null) { Status = "An .editorconfig appeared in the solution folder meanwhile; it was left as it is."; return; }
+        if (File.Exists(path) || _store.Find(path) is not null)
+        {
+            Status = "An .editorconfig appeared in the solution folder meanwhile; it was left as it is.";
+            return;
+        }
         var change = new FileChange(path, "", text, "New file");
-        if (!await PreviewAsync("Add .editorconfig", [change], "Indentation and line endings follow what most of the solution's files already do; the editor settings fill in the rest.")) { Status = "No .editorconfig was added."; return; }
+        if (!await PreviewAsync("Add .editorconfig", [change], "Indentation and line endings follow what most of the solution's files already do; the editor settings fill in the rest."))
+        {
+            Status = "No .editorconfig was added.";
+            return;
+        }
         await ApplyChangesAsync([change]);
         if (Documents.FirstOrDefault(document => document.State.Path.Equals(Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase)) is { } editor && await SaveDocumentAsync(editor))
         {

@@ -72,10 +72,12 @@ internal sealed partial class BuildAndLaunchCoordinator(
         var generation = ++_launchChoicesGeneration;
         var targets = await host.Build.DiscoverLaunchTargetsAsync(path, configuration: configuration);
         if (generation != _launchChoicesGeneration || host.StartupProject?.ProjectPath != path || host.Configuration != configuration) return;
-        var previousFramework = host.TargetFramework; var previousProfile = host.LaunchProfile;
+        var previousFramework = host.TargetFramework;
+        var previousProfile = host.LaunchProfile;
         using (lifecycle.BeginUpdatingChoices())
         {
-            host.TargetFrameworks.Clear(); host.LaunchProfiles.Clear();
+            host.TargetFrameworks.Clear();
+            host.LaunchProfiles.Clear();
             var target = targets.FirstOrDefault();
             if (target != null)
             {
@@ -115,7 +117,8 @@ internal sealed partial class BuildAndLaunchCoordinator(
     public Task RunBuildAsync(BuildOperation operation, CancellationToken cancel, string? target = null, bool noDependencies = false) => host.GuardAsync(async () =>
     {
         if (host.Workspace == null || lifecycle.TryEnter(cancel) is not { } lease) return;
-        host.RequestTool(Workbenches.Output); host.Output = "";
+        host.RequestTool(Workbenches.Output);
+        host.Output = "";
         var refreshModel = false;
         try
         {
@@ -138,11 +141,16 @@ internal sealed partial class BuildAndLaunchCoordinator(
             using var progress = CreateBuildProgress();
             BuildResult result;
             if (operation == BuildOperation.Run) host.AppRunStarting(path);
-            try { result = await host.Build.RunAsync(request, progress, lease.Token); }
+            try
+            {
+                result = await host.Build.RunAsync(request, progress, lease.Token);
+            }
             catch (FileNotFoundException exception) when (request.NoBuild)
             {
                 // "Nothing (run the last build)" with no build yet.
-                progress.Flush(); host.AppendOutput(exception.Message); host.Status = exception.Message;
+                progress.Flush();
+                host.AppendOutput(exception.Message);
+                host.Status = exception.Message;
                 return;
             }
             progress.Flush();
@@ -150,11 +158,15 @@ internal sealed partial class BuildAndLaunchCoordinator(
             if (request.NoDependencies && ProjectBuilds.FailedForUnbuiltReference(result))
             {
                 var hint = $"{label} failed because a project {name} references has not been built yet. Build its references once first: Build {name} builds it with them.";
-                host.AppendOutput(hint); host.Status = hint;
+                host.AppendOutput(hint);
+                host.Status = hint;
             }
             refreshModel = result.ExitCode == 0 && operation is BuildOperation.Build or BuildOperation.Rebuild or BuildOperation.Restore;
         }
-        finally { lifecycle.EndOperation(lease); }
+        finally
+        {
+            lifecycle.EndOperation(lease);
+        }
         // Restore and build write the assets and generated sources the project model reads. The model refreshes in place, as for
         // an edited project file: the language service keeps answering, the gate is free at once, and the build's result stays shown.
         // Reloading inside the gate restarted the worker and kept the whole shell busy for a full MSBuild load after every build.
@@ -181,7 +193,11 @@ internal sealed partial class BuildAndLaunchCoordinator(
                     host.Status = $"Building {Path.GetFileNameWithoutExtension(path)} to test it…";
                     var result = await host.Build.RunAsync(RequestFor(path, BuildOperation.Build) with { Configuration = configuration }, progress, lease.Token);
                     progress.Flush();
-                    if (result.Cancelled) { host.Status = "Cancelled"; return; }
+                    if (result.Cancelled)
+                    {
+                        host.Status = "Cancelled";
+                        return;
+                    }
                     if (result.ExitCode == 0) continue;
                     host.Status = "No test was run: the build failed";
                     host.RequestTool(Workbenches.Output);
@@ -189,14 +205,28 @@ internal sealed partial class BuildAndLaunchCoordinator(
                 }
             host.Status = await run(configuration, lease.Token);
         }
-        catch (OperationCanceledException) when (lease.Token.IsCancellationRequested) { host.Status = "Cancelled"; }
-        finally { lifecycle.EndOperation(lease); }
+        catch (OperationCanceledException) when (lease.Token.IsCancellationRequested)
+        {
+            host.Status = "Cancelled";
+        }
+        finally
+        {
+            lifecycle.EndOperation(lease);
+        }
     });
 
     public Task DebugAsync(CancellationToken cancel) => host.GuardAsync(async () =>
     {
-        if (host.Debugger.IsStopped) { await host.Debugger.ContinueCommand.ExecuteAsync(null); return; }
-        if (host.Debugger.IsActive) { host.Status = "The debugger is already running"; return; }
+        if (host.Debugger.IsStopped)
+        {
+            await host.Debugger.ContinueCommand.ExecuteAsync(null);
+            return;
+        }
+        if (host.Debugger.IsActive)
+        {
+            host.Status = "The debugger is already running";
+            return;
+        }
         if (lifecycle.IsBusy || host.StartupProject == null) return;
         if (ProjectDiscovery.TargetsNetFramework(host.StartupProject, host.TargetFramework))
         {
@@ -209,7 +239,11 @@ internal sealed partial class BuildAndLaunchCoordinator(
         if (!await EnsureDebuggerAsync()) return;
         if (host.StartupProject == null) return;
         // The install prompt keeps the dispatcher running, so a build may have started behind it.
-        if (lifecycle.TryEnter(cancel) is not { } lease) { host.Status = "Wait for the current workspace operation to finish"; return; }
+        if (lifecycle.TryEnter(cancel) is not { } lease)
+        {
+            host.Status = "Wait for the current workspace operation to finish";
+            return;
+        }
         host.RequestTool(Workbenches.Debugger);
         try
         {
@@ -233,7 +267,10 @@ internal sealed partial class BuildAndLaunchCoordinator(
                 }
             }
             ResolvedLaunch launch;
-            try { launch = await host.Build.ResolveLaunchAsync(project.ProjectPath, configuration, framework, profile, lease.Token); }
+            try
+            {
+                launch = await host.Build.ResolveLaunchAsync(project.ProjectPath, configuration, framework, profile, lease.Token);
+            }
             catch (FileNotFoundException exception) when (host.BuildBeforeRun == BuildBeforeRun.Nothing && exception.FileName is { Length: > 0 } program)
             {
                 host.Status = ProjectBuilds.NoBuildToRun(project.ProjectPath, configuration, program);
@@ -248,7 +285,10 @@ internal sealed partial class BuildAndLaunchCoordinator(
                 _ => "",
             };
         }
-        finally { lifecycle.EndOperation(lease); }
+        finally
+        {
+            lifecycle.EndOperation(lease);
+        }
     });
 
     /// <summary>Offers to install the debug adapter when it is missing; false when debugging cannot start.</summary>
@@ -266,22 +306,39 @@ internal sealed partial class BuildAndLaunchCoordinator(
     public Task LaunchWithInspectionAsync(bool debug, CancellationToken cancel) => host.GuardAsync(async () =>
     {
         if (lifecycle.IsBusy) return;
-        if (host.StartupProject is not { } project) { host.Status = "Select a startup project before launching with inspection."; return; }
-        if (debug && host.Debugger.IsActive) { host.Status = "Stop the current debugger before launching another application."; return; }
+        if (host.StartupProject is not { } project)
+        {
+            host.Status = "Select a startup project before launching with inspection.";
+            return;
+        }
+        if (debug && host.Debugger.IsActive)
+        {
+            host.Status = "Stop the current debugger before launching another application.";
+            return;
+        }
         if (debug && !await EnsureDebuggerAsync()) return;
         var framework = host.TargetFramework ?? project.TargetFramework;
         if (framework == null || !new[] { "net8.0", "net9.0", "net10.0" }.Any(prefix => framework == prefix || framework.StartsWith(prefix + "-", StringComparison.OrdinalIgnoreCase)))
-        { host.Status = "Running-app inspection currently requires an untrimmed .NET 8, 9 or 10 WPF project."; return; }
+        {
+            host.Status = "Running-app inspection currently requires an untrimmed .NET 8, 9 or 10 WPF project.";
+            return;
+        }
         string hook = InspectionLaunch.FindStartupHook();
         // The install prompt above keeps the dispatcher running, so a build may have started behind it.
-        if (lifecycle.TryEnter(cancel) is not { } operation) { host.Status = "Wait for the current workspace operation to finish"; return; }
+        if (lifecycle.TryEnter(cancel) is not { } operation)
+        {
+            host.Status = "Wait for the current workspace operation to finish";
+            return;
+        }
         InspectionSession? session = null, attached = null;
         try
         {
             if (!await documents.SaveAllDocumentsAsync()) return;
-            var configuration = host.Configuration; var profile = host.LaunchProfile;
+            var configuration = host.Configuration;
+            var profile = host.LaunchProfile;
             var sourceWorkspace = host.Workspace;
-            host.RequestTool(Workbenches.Output); host.Status = "Building with XAML source information for inspection…";
+            host.RequestTool(Workbenches.Output);
+            host.Status = "Building with XAML source information for inspection…";
             using var progress = CreateBuildProgress();
             BuildResult result;
             IReadOnlyList<XamlBuildSource> buildSources;
@@ -326,7 +383,8 @@ internal sealed partial class BuildAndLaunchCoordinator(
                 var start = InspectionLaunch.CreateStartInfo(launch, environment);
                 // The debugger owns output capture for debug launches. A standalone
                 // application must not block on redirected streams nobody drains.
-                start.RedirectStandardOutput = false; start.RedirectStandardError = false;
+                start.RedirectStandardOutput = false;
+                start.RedirectStandardError = false;
                 using var target = Process.Start(start)
                     ?? throw new InvalidOperationException("The target application could not be launched.");
                 attached.ExpectProcess(target.Id);
@@ -348,7 +406,8 @@ internal sealed partial class BuildAndLaunchCoordinator(
 
     public BufferedBuildProgress CreateBuildProgress()
     {
-        _buildDiagnostics.Clear(); host.RefreshEditorDiagnostics();
+        _buildDiagnostics.Clear();
+        host.RefreshEditorDiagnostics();
         return new(host.Dispatcher, batch =>
         {
             host.AppendOutput(string.Join(Environment.NewLine, batch.Select(e => e.Text)));

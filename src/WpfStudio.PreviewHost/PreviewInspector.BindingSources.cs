@@ -38,7 +38,9 @@ internal sealed partial class PreviewInspector
             return response;
         }
         catch (Exception exception) when (exception is not OperationCanceledException and not OutOfMemoryException)
-        { return Reject(exception.GetBaseException().Message); }
+        {
+            return Reject(exception.GetBaseException().Message);
+        }
 
         BindingSourceResponse Reject(string message) => new(request, false, Status: message);
     }

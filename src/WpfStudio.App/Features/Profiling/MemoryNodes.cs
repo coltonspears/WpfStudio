@@ -20,7 +20,11 @@ public sealed partial class ObjectNodeViewModel : ObservableObject
         if (item.HasChildren && load is not null) Children.Add(Placeholder);
     }
 
-    private ObjectNodeViewModel(string text) { Item = new(text, "", "", "Loading"); }
+    private ObjectNodeViewModel(string text)
+    {
+        Item = new(text, "", "", "Loading");
+    }
+
     private static ObjectNodeViewModel Placeholder => new("Loading…");
 
     public MemoryChildItem Item { get; }
@@ -51,20 +55,29 @@ public sealed partial class ObjectNodeViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsLoading { get; set; }
 
-    partial void OnIsExpandedChanged(bool value) { if (value) LoadChildrenAsync().Forget(); }
+    partial void OnIsExpandedChanged(bool value)
+    {
+        if (value) LoadChildrenAsync().Forget();
+    }
 
     private async Task LoadChildrenAsync()
     {
         if (_loaded || _load is null) return;
         _loaded = true;
         IsLoading = true;
-        try { await _load(this); }
+        try
+        {
+            await _load(this);
+        }
         catch
         {
             Children.Clear();
             _loaded = false;
         }
-        finally { IsLoading = false; }
+        finally
+        {
+            IsLoading = false;
+        }
     }
 
     internal void ReplaceChildren(IEnumerable<ObjectNodeViewModel> children)
@@ -114,8 +127,10 @@ public sealed partial class DominatorNodeViewModel : ObservableObject
     public string RetainedText => MemorySize.Format(Node.RetainedBytes);
     public double Ratio => HeapBytes <= 0 ? 0 : (double)Node.RetainedBytes / HeapBytes;
     public string PercentText => HeapBytes <= 0 ? "" : (Ratio >= 0.001 ? Ratio.ToString("P1", System.Globalization.CultureInfo.CurrentCulture) : "<0.1%");
+
     public string Detail => IsMoreRow ? MemorySize.Format(Node.RetainedBytes) : IsGroup ? $"{Node.Count:N0} objects · own {MemorySize.Format(Node.ShallowBytes)}"
         : Node.Object is { } obj ? $"{obj.Address} · own {MemorySize.Format(obj.ShallowBytes)}" + (Node.ChildCount > 0 ? $" · dominates {Node.ChildCount:N0}" : "") : "";
+
     public ObservableCollection<DominatorNodeViewModel> Children { get; } = [];
     public bool IsLoaded { get; private set; }
 
@@ -125,7 +140,10 @@ public sealed partial class DominatorNodeViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsSelected { get; set; }
 
-    partial void OnIsExpandedChanged(bool value) { if (value) EnsureLoadedAsync().Forget(); }
+    partial void OnIsExpandedChanged(bool value)
+    {
+        if (value) EnsureLoadedAsync().Forget();
+    }
 
     public async Task EnsureLoadedAsync()
     {

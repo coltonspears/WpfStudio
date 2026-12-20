@@ -48,9 +48,11 @@ internal sealed class XamlNameScopeIndex
 
     internal XamlNameScopeIndex(IReadOnlyList<Element> elements, Compilation compilation, CancellationToken token = default, string? declaringAssembly = null)
     {
-        _token = token; _assembly = declaringAssembly;
+        _token = token;
+        _assembly = declaringAssembly;
         _hasFramework = compilation.SourceModule.ReferencedAssemblySymbols.Any(assembly => assembly.Identity.Name == "PresentationFramework");
-        _types = new(compilation, token); _framework = new(compilation, token);
+        _types = new(compilation, token);
+        _framework = new(compilation, token);
         var dependencyObjects = compilation.SourceModule.ReferencedAssemblySymbols
             .Where(assembly => assembly.Identity.Name == "WindowsBase")
             .Select(assembly => assembly.GetTypeByMetadataName("System.Windows.DependencyObject"))
@@ -80,7 +82,11 @@ internal sealed class XamlNameScopeIndex
         }
         Elements = elements;
         token.ThrowIfCancellationRequested();
-        if (elements.Count > MaximumElements) { Limit(); return; }
+        if (elements.Count > MaximumElements)
+        {
+            Limit();
+            return;
+        }
         var depths = new Dictionary<Element, int>();
         int attributes = 0;
         // Check depth before any recursive lexical namespace/ignored lookup.
@@ -88,7 +94,11 @@ internal sealed class XamlNameScopeIndex
         {
             token.ThrowIfCancellationRequested();
             int depth = element.Parent is null ? 0 : depths.GetValueOrDefault(element.Parent, 256) + 1;
-            if (depth > 256 || (attributes += element.Attributes.Count) > 65536) { Limit(); return; }
+            if (depth > 256 || (attributes += element.Attributes.Count) > 65536)
+            {
+                Limit();
+                return;
+            }
             depths[element] = depth;
         }
         foreach (var element in elements)
@@ -160,13 +170,26 @@ internal sealed class XamlNameScopeIndex
             {
                 string name = attribute.Value.Text;
                 // A runtime-name markup extension is unresolved, not a literal identifier.
-                if (!IsDirective(attribute, "Name") && name.TrimStart().StartsWith('{')) { scope.UnknownNames = true; continue; }
+                if (!IsDirective(attribute, "Name") && name.TrimStart().StartsWith('{'))
+                {
+                    scope.UnknownNames = true;
+                    continue;
+                }
                 if (name.Length == 0) continue; // An empty field is normal while typing; Name also defaults to empty.
-                if (name.Length > 512) { Limit(); return; }
-                if (_names.Count >= MaximumNames) { Limit(); return; }
+                if (name.Length > 512)
+                {
+                    Limit();
+                    return;
+                }
+                if (_names.Count >= MaximumNames)
+                {
+                    Limit();
+                    return;
+                }
                 var span = attribute.Value.Span(0, name.Length);
                 var declaration = new Declaration(element, attribute, name, span.Start, span.Length, type, scope, ValidName(name), conflict);
-                rows.Add(declaration); _names.Add(declaration);
+                rows.Add(declaration);
+                _names.Add(declaration);
                 if (declaration.Valid)
                 {
                     if (!scope.Names.TryGetValue(name, out var matches)) scope.Names[name] = matches = [];
@@ -178,6 +201,7 @@ internal sealed class XamlNameScopeIndex
     }
 
     internal Element? Resolve(Element owner, string name) => ResolveDeclaration(owner, name)?.Element;
+
     internal Declaration? ResolveDeclaration(Element owner, string name)
     {
         _token.ThrowIfCancellationRequested();
@@ -185,22 +209,28 @@ internal sealed class XamlNameScopeIndex
         if (!IsComplete || !ValidName(name) || !_scopes.TryGetValue(owner, out var scope) || !scope.CanResolve || scope.UnknownNames) return null;
         return scope.Names.TryGetValue(name, out var matches) && matches.Count == 1 && !matches[0].Conflict ? matches[0] : null;
     }
+
     internal XamlSyntax.Attribute? GetDeclaration(Element element) => IsComplete && _declarations.TryGetValue(element, out var values)
         && values is [var value] && value.Valid && !value.Conflict && value.Scope.CanResolve && !value.Scope.UnknownNames
         && value.Scope.Names[value.Name].Count == 1 ? value.Attribute : null;
+
     internal IReadOnlyList<Declaration> Candidates(Element owner)
     {
         if (!IsComplete || !_scopes.TryGetValue(owner, out var scope) || !scope.CanResolve || scope.UnknownNames) return [];
         return scope.Names.Values.Where(values => values.Count == 1 && !values[0].Conflict).Select(values => values[0]).ToArray();
     }
+
     internal bool MayReportMissing(Element owner, string name) => IsComplete && ValidName(name)
         && _scopes.TryGetValue(owner, out var scope) && scope.CanReportMissing && !scope.UnknownNames && !scope.Names.ContainsKey(name);
+
     internal string ScopeDescription(Element owner) => _scopes.TryGetValue(owner, out var scope) ? scope.Kind : "unavailable namescope";
     internal Scope? GetScope(Element owner) => _scopes.GetValueOrDefault(owner);
     internal INamedTypeSymbol? GetElementType(Element element) => _elementTypes.GetValueOrDefault(element);
     internal string? GetRuntimeNameProperty(Element element) => GetElementType(element) is { } type ? RuntimeName(type) : null;
+
     internal bool IsRuntimeNamePropertyElement(Element element) => element.Parent is { } parent
         && GetElementType(parent) is { } type && RuntimeName(type) is { } name && RuntimeNameProperty(element, type, name);
+
     internal bool IsQualifiedRuntimeNameAttribute(XamlSyntax.Attribute attribute)
     {
         int dot = attribute.Name.LastIndexOf('.');
@@ -212,19 +242,23 @@ internal sealed class XamlNameScopeIndex
         return owner is not null && SchemaMembers.DerivesFrom(type, owner) && declared is not null && actual is not null
             && SymbolEqualityComparer.Default.Equals(declared.Symbol, actual.Symbol);
     }
+
     internal bool IsFrameworkType(INamedTypeSymbol? type, string metadataName) => IsType(type, metadataName);
+
     internal bool IsBinding(Element element)
     {
         var type = _elementTypes.GetValueOrDefault(element);
         return IsType(type, "System.Windows.Data.Binding") || !_hasFramework && type is null
             && element.LocalName == "Binding" && element.Namespace is null or Presentation && MissingBindingMapping(element, element.Name);
     }
+
     internal bool IsBindingExtension(Element owner, Extension extension)
     {
         var type = _types.Resolve(owner, extension.Name, _assembly);
         return IsType(type, "System.Windows.Data.Binding") || !_hasFramework && type is null && IsExtension(owner, extension, Presentation, "Binding")
             && MissingBindingMapping(owner, extension.Name);
     }
+
     private bool MissingBindingMapping(Element owner, string name)
     {
         string? uri = owner.LookupNamespace(SplitName(name).Prefix);
@@ -265,6 +299,7 @@ internal sealed class XamlNameScopeIndex
         }
         return _runtimeNames[type] = result;
     }
+
     private bool IsType(INamedTypeSymbol? type, string metadataName, bool derived = false)
     {
         int depth = 0;
@@ -272,6 +307,7 @@ internal sealed class XamlNameScopeIndex
             if (_framework.IsFrameworkType(current, metadataName)) return true;
         return false;
     }
+
     private bool CustomScope(INamedTypeSymbol? type)
     {
         if (type is null) return false;
@@ -282,6 +318,7 @@ internal sealed class XamlNameScopeIndex
                 && !StandardNameScopeCarrier(current, attribute))) return true;
         return false;
     }
+
     private bool StandardNameScopeCarrier(INamedTypeSymbol type, AttributeData attribute) =>
         // WPF declares its ordinary attached NameScope carrier on DependencyObject.
         // That metadata makes a scope possible; an actual NameScope assignment is
@@ -290,11 +327,14 @@ internal sealed class XamlNameScopeIndex
         _dependencyObject is not null && SymbolEqualityComparer.Default.Equals(type, _dependencyObject)
         && attribute.ConstructorArguments is [{ Value: "NameScope" }, { Value: INamedTypeSymbol owner }]
         && IsNameScope(owner);
+
     private bool IsNameScope(INamedTypeSymbol? type) => type is not null && _nameScope is not null
         && SymbolEqualityComparer.Default.Equals(type, _nameScope);
+
     private bool Metadata(INamedTypeSymbol? type, string name) => type is not null
         && _metadata.TryGetValue("System.Windows.Markup." + name, out var expected) && expected is not null
         && SymbolEqualityComparer.Default.Equals(type, expected);
+
     private bool RuntimeNameProperty(Element property, INamedTypeSymbol type, string name)
     {
         int dot = property.Name.LastIndexOf('.');
@@ -302,6 +342,7 @@ internal sealed class XamlNameScopeIndex
         var owner = _types.Resolve(property, property.Name[..dot], _assembly);
         return owner is not null && SchemaMembers.DerivesFrom(type, owner) && RuntimeName(owner) == name;
     }
+
     private bool ExplicitScope(Element element)
     {
         bool NamedScope(Element owner, string name)
@@ -313,6 +354,7 @@ internal sealed class XamlNameScopeIndex
         return element.Attributes.Any(attribute => NamedScope(element, attribute.Name))
             || element.Children.Any(child => NamedScope(child, child.Name));
     }
+
     private bool ResourceProperty(Element element)
     {
         int dot = element.Name.LastIndexOf('.');
@@ -321,17 +363,20 @@ internal sealed class XamlNameScopeIndex
         return owner is not null && SchemaMembers.Find(owner, "Resources")?.ValueType is INamedTypeSymbol type
             && IsType(type, "System.Windows.ResourceDictionary", true);
     }
+
     private static bool InRawData(Element element)
     {
         for (Element? current = element; current is not null; current = current.Parent)
             if (current.Namespace == Language && current.LocalName is "XData" or "Code") return true;
         return false;
     }
+
     internal static bool IsDirective(XamlSyntax.Attribute attribute, string name)
     {
         var qualified = SplitName(attribute.Name);
         return qualified.Prefix.Length > 0 && qualified.Local == name && attribute.Owner.LookupNamespace(qualified.Prefix) == Language;
     }
+
     internal static bool ValidName(string name)
     {
         if (name.Length is < 1 or > 512) return false;
@@ -345,14 +390,22 @@ internal sealed class XamlNameScopeIndex
         }
         return true;
     }
-    private void Limit() { IsComplete = false; Status = "XAML namescope analysis reached its element, depth, attribute, or name budget; name resolution was withheld."; }
+
+    private void Limit()
+    {
+        IsComplete = false;
+        Status = "XAML namescope analysis reached its element, depth, attribute, or name budget; name resolution was withheld.";
+    }
+
     private static IReadOnlyList<Element> Collect(Element root, CancellationToken token)
     {
         var result = new List<Element>();
-        var pending = new Stack<Element>(); pending.Push(root);
+        var pending = new Stack<Element>();
+        pending.Push(root);
         while (pending.TryPop(out var element))
         {
-            token.ThrowIfCancellationRequested(); result.Add(element);
+            token.ThrowIfCancellationRequested();
+            result.Add(element);
             if (result.Count > MaximumElements) break;
             for (int index = element.Children.Count - 1; index >= 0; index--) pending.Push(element.Children[index]);
         }

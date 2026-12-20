@@ -5,7 +5,13 @@ public enum GraphQLTypeKind { Scalar, Object, Interface, Union, Enum, InputObjec
 /// <summary>A reference to a type with its list and non-null wrappers, as in <c>[User!]!</c>.</summary>
 public sealed class GraphQLTypeRef : IEquatable<GraphQLTypeRef>
 {
-    private GraphQLTypeRef(string? name, GraphQLTypeRef? ofType, bool isList, bool isNonNull) { Name = name; OfType = ofType; IsList = isList; IsNonNull = isNonNull; }
+    private GraphQLTypeRef(string? name, GraphQLTypeRef? ofType, bool isList, bool isNonNull)
+    {
+        Name = name;
+        OfType = ofType;
+        IsList = isList;
+        IsNonNull = isNonNull;
+    }
 
     /// <summary>The type's name; null for a list or non-null wrapper.</summary>
     public string? Name { get; }
@@ -53,6 +59,7 @@ public sealed class GraphQLFieldDefinition
     public string? DeprecationReason { get; init; }
     public GraphQLInputValue? Argument(string name) => (_arguments ??= Index(Arguments)).GetValueOrDefault(name);
     internal void Freeze() => _arguments ??= Index(Arguments);
+
     internal static Dictionary<string, GraphQLInputValue> Index(IReadOnlyList<GraphQLInputValue> values)
     {
         var index = new Dictionary<string, GraphQLInputValue>(values.Count, StringComparer.Ordinal);
@@ -106,7 +113,11 @@ public sealed class GraphQLNamedType
     internal void Freeze()
     {
         _fields = new Dictionary<string, GraphQLFieldDefinition>(Fields.Count, StringComparer.Ordinal);
-        foreach (var field in Fields) { field.Freeze(); _fields.TryAdd(field.Name, field); }
+        foreach (var field in Fields)
+        {
+            field.Freeze();
+            _fields.TryAdd(field.Name, field);
+        }
         _inputFields = GraphQLFieldDefinition.Index(InputFields);
         _enumValues = new HashSet<string>(EnumValues.Select(value => value.Name), StringComparer.Ordinal);
     }
@@ -204,6 +215,7 @@ public sealed class GraphQLSchema
 
     private static readonly GraphQLFieldDefinition TypeNameField = new() { Name = "__typename", Type = GraphQLTypeRef.NonNullOf(GraphQLTypeRef.Named("String")), Description = "The name of the object's type." };
     private static readonly GraphQLFieldDefinition SchemaField = new() { Name = "__schema", Type = GraphQLTypeRef.NonNullOf(GraphQLTypeRef.Named("__Schema")), Description = "The schema itself, for introspection." };
+
     private static readonly GraphQLFieldDefinition TypeField = new()
     {
         Name = "__type", Type = GraphQLTypeRef.Named("__Type"), Description = "A type of the schema by name, for introspection.",

@@ -25,12 +25,17 @@ public sealed class TerminalDisposalTests
                     model.SelectedShell = model.Shells.Single(shell => shell.Name == "Command Prompt");
                     var collectionView = CollectionViewSource.GetDefaultView(model.Sessions);
                     collectionView.CollectionChanged += (_, _) => Assert.True(dispatcher.CheckAccess());
-                    model.PropertyChanged += (_, args) => { if (args.PropertyName == nameof(TerminalViewModel.SelectedSession)) Assert.True(dispatcher.CheckAccess()); };
+                    model.PropertyChanged += (_, args) =>
+                    {
+                        if (args.PropertyName == nameof(TerminalViewModel.SelectedSession)) Assert.True(dispatcher.CheckAccess());
+                    };
                     await model.NewSessionCommand.ExecuteAsync(null);
                     Assert.Single(model.Sessions);
                     using var shellProcess = Process.GetProcessById(model.Sessions[0].Session.ProcessId);
                     await Task.Run(async () => await model.DisposeAsync());
-                    Assert.Empty(model.Sessions); Assert.Null(model.SelectedSession); Assert.True(collectionView.IsEmpty);
+                    Assert.Empty(model.Sessions);
+                    Assert.Null(model.SelectedSession);
+                    Assert.True(collectionView.IsEmpty);
                     await shellProcess.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
                     await model.DisposeAsync(); // Repeated disposal does not require a second dispatcher operation.
                     await model.NewSessionCommand.ExecuteAsync(null);
@@ -42,10 +47,14 @@ public sealed class TerminalDisposalTests
                     var creation = racing.NewSessionCommand.ExecuteAsync(null);
                     await Task.Run(async () => await racing.DisposeAsync());
                     await creation;
-                    Assert.Empty(racing.Sessions); Assert.Null(racing.SelectedSession);
+                    Assert.Empty(racing.Sessions);
+                    Assert.Null(racing.SelectedSession);
                     result.TrySetResult();
                 }
-                catch (Exception exception) { result.TrySetException(exception); }
+                catch (Exception exception)
+                {
+                    result.TrySetException(exception);
+                }
                 finally
                 {
                     if (model is not null) await model.DisposeAsync();
@@ -54,9 +63,11 @@ public sealed class TerminalDisposalTests
             });
             Dispatcher.Run();
         }) { IsBackground = true, Name = "Terminal disposal regression" };
-        thread.SetApartmentState(ApartmentState.STA); thread.Start();
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
         await result.Task.WaitAsync(TimeSpan.FromSeconds(20));
     }
+
     private sealed class TestDispatcher(Dispatcher dispatcher) : IUiDispatcher
     {
         public void Post(Action action) => dispatcher.BeginInvoke(action);

@@ -15,9 +15,14 @@ public sealed partial class MemberChoiceRow(MemberChoice choice, Action changed)
     public string Kind => choice.Kind;
     /// <summary>The glyph of the member's kind, as completion and the outline show it.</summary>
     public string Glyph => choice.Kind switch { "Field" => "SymbolField", "Method" => "SymbolMethod", "Event" => "SymbolEvent", _ => "SymbolProperty" };
-    [ObservableProperty] public partial bool IsChecked { get; set; } = choice.IsChecked;
+
+    [ObservableProperty]
+    public partial bool IsChecked { get; set; } = choice.IsChecked;
+
     /// <summary>Asks the view to focus this row's check box; the view clears it once done.</summary>
-    [ObservableProperty] public partial bool FocusRequested { get; set; }
+    [ObservableProperty]
+    public partial bool FocusRequested { get; set; }
+
     partial void OnIsCheckedChanged(bool value) => changed();
 }
 
@@ -27,7 +32,9 @@ public sealed partial class MemberOptionRow(MemberOption option) : ObservableObj
     public string Id => option.Id;
     public string Label => option.Label;
     public string? ToolTip => option.ToolTip;
-    [ObservableProperty] public partial bool IsChecked { get; set; } = option.IsChecked;
+
+    [ObservableProperty]
+    public partial bool IsChecked { get; set; } = option.IsChecked;
 }
 
 /// <summary>
@@ -37,12 +44,19 @@ public sealed partial class MemberOptionRow(MemberOption option) : ObservableObj
 /// </summary>
 public sealed partial class MemberChoiceFormViewModel(Func<MemberChoiceFormViewModel, Task<string?>> submit) : ObservableObject
 {
-    [ObservableProperty] public partial bool IsOpen { get; private set; }
-    [ObservableProperty] public partial bool IsBusy { get; private set; }
+    [ObservableProperty]
+    public partial bool IsOpen { get; private set; }
+
+    [ObservableProperty]
+    public partial bool IsBusy { get; private set; }
+
     /// <summary>Why the worker refused the last attempt. The form stays open so the choice can be changed.</summary>
-    [ObservableProperty] public partial string Error { get; set; } = "";
+    [ObservableProperty]
+    public partial string Error { get; set; } = "";
+
     /// <summary>Asks the view to focus the name box; the view clears it once done.</summary>
-    [ObservableProperty] public partial bool FocusName { get; set; }
+    [ObservableProperty]
+    public partial bool FocusName { get; set; }
 
     public EditorViewModel? Editor { get; private set; }
     public string Path { get; private set; } = "";
@@ -50,13 +64,23 @@ public sealed partial class MemberChoiceFormViewModel(Func<MemberChoiceFormViewM
     public long Version { get; private set; }
 
     /// <summary>Every member refactoring that applies at the caret; the form can switch between them.</summary>
-    [ObservableProperty] public partial IReadOnlyList<MemberRefactoringOffer> Offers { get; private set; } = [];
-    [ObservableProperty] public partial MemberRefactoringOffer? Offer { get; set; }
+    [ObservableProperty]
+    public partial IReadOnlyList<MemberRefactoringOffer> Offers { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial MemberRefactoringOffer? Offer { get; set; }
+
     public ObservableCollection<MemberChoiceRow> Members { get; } = [];
     public ObservableCollection<MemberOptionRow> Options { get; } = [];
-    [ObservableProperty] public partial string Name { get; set; } = "";
-    [ObservableProperty] public partial IReadOnlyList<MemberDestination> Destinations { get; private set; } = [];
-    [ObservableProperty] public partial MemberDestination? Destination { get; set; }
+
+    [ObservableProperty]
+    public partial string Name { get; set; } = "";
+
+    [ObservableProperty]
+    public partial IReadOnlyList<MemberDestination> Destinations { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial MemberDestination? Destination { get; set; }
 
     public string Title => Offer is { } offer ? offer.Title.TrimEnd('…') + " · " + offer.TypeName : "";
     public string? Note => Offer?.Note;
@@ -78,7 +102,10 @@ public sealed partial class MemberChoiceFormViewModel(Func<MemberChoiceFormViewM
     /// <summary>Shows the form for <paramref name="offers"/> at a caret of <paramref name="editor"/>, with <paramref name="kind"/> chosen.</summary>
     public void Open(EditorViewModel? editor, string path, int position, long version, IReadOnlyList<MemberRefactoringOffer> offers, string? kind)
     {
-        Editor = editor; Path = path; Position = position; Version = version;
+        Editor = editor;
+        Path = path;
+        Position = position;
+        Version = version;
         Error = "";
         Offers = offers;
         var chosen = offers.FirstOrDefault(offer => offer.Kind == kind) ?? offers.FirstOrDefault();
@@ -114,8 +141,17 @@ public sealed partial class MemberChoiceFormViewModel(Func<MemberChoiceFormViewM
     /// <summary>Closes the form once the worker has computed the edit, before the change review opens.</summary>
     public void Close() => IsOpen = false;
 
-    [RelayCommand] private void SelectAll() { foreach (var member in Members) member.IsChecked = true; }
-    [RelayCommand] private void SelectNone() { foreach (var member in Members) member.IsChecked = false; }
+    [RelayCommand]
+    private void SelectAll()
+    {
+        foreach (var member in Members) member.IsChecked = true;
+    }
+
+    [RelayCommand]
+    private void SelectNone()
+    {
+        foreach (var member in Members) member.IsChecked = false;
+    }
 
     [RelayCommand(CanExecute = nameof(CanApply))]
     private async Task ApplyAsync()
@@ -123,14 +159,31 @@ public sealed partial class MemberChoiceFormViewModel(Func<MemberChoiceFormViewM
         if (!CanApply) return;
         IsBusy = true;
         Error = "";
-        try { if (await submit(this) is { } error) Error = error; }
-        finally { IsBusy = false; }
+        try
+        {
+            if (await submit(this) is { } error) Error = error;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
     }
 
-    [RelayCommand] private void Cancel() => IsOpen = false;
+    [RelayCommand]
+    private void Cancel() => IsOpen = false;
 
-    partial void OnNameChanged(string value) { Error = ""; Refresh(); }
-    partial void OnDestinationChanged(MemberDestination? value) { Error = ""; Refresh(); }
+    partial void OnNameChanged(string value)
+    {
+        Error = "";
+        Refresh();
+    }
+
+    partial void OnDestinationChanged(MemberDestination? value)
+    {
+        Error = "";
+        Refresh();
+    }
+
     partial void OnIsBusyChanged(bool value) => Refresh();
     partial void OnIsOpenChanged(bool value) => Refresh();
     partial void OnOffersChanged(IReadOnlyList<MemberRefactoringOffer> value) => Refresh();
@@ -138,9 +191,15 @@ public sealed partial class MemberChoiceFormViewModel(Func<MemberChoiceFormViewM
 
     private void Refresh()
     {
-        OnPropertyChanged(nameof(Title)); OnPropertyChanged(nameof(Note)); OnPropertyChanged(nameof(HasChoiceOfRefactoring));
-        OnPropertyChanged(nameof(HasName)); OnPropertyChanged(nameof(HasDestinations)); OnPropertyChanged(nameof(HasOptions));
-        OnPropertyChanged(nameof(CheckedCount)); OnPropertyChanged(nameof(Summary)); OnPropertyChanged(nameof(NameProblem));
+        OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(Note));
+        OnPropertyChanged(nameof(HasChoiceOfRefactoring));
+        OnPropertyChanged(nameof(HasName));
+        OnPropertyChanged(nameof(HasDestinations));
+        OnPropertyChanged(nameof(HasOptions));
+        OnPropertyChanged(nameof(CheckedCount));
+        OnPropertyChanged(nameof(Summary));
+        OnPropertyChanged(nameof(NameProblem));
         OnPropertyChanged(nameof(CanApply));
         ApplyCommand.NotifyCanExecuteChanged();
     }

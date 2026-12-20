@@ -72,8 +72,16 @@ public static class CSharpCodeGenerator
             AssignNames();
             var types = new List<(string Name, string Body, HashSet<string> Usings)>();
             // The document's own type first, then what it uses, the way the types read top to bottom.
-            foreach (var model in _graph.Classes) { var usings = new HashSet<string>(StringComparer.Ordinal); types.Add((model.Name, RenderClass(model, usings), usings)); }
-            foreach (var model in _graph.Enums) { var usings = new HashSet<string>(StringComparer.Ordinal); types.Add((model.Name, RenderEnum(model, usings), usings)); }
+            foreach (var model in _graph.Classes)
+            {
+                var usings = new HashSet<string>(StringComparer.Ordinal);
+                types.Add((model.Name, RenderClass(model, usings), usings));
+            }
+            foreach (var model in _graph.Enums)
+            {
+                var usings = new HashSet<string>(StringComparer.Ordinal);
+                types.Add((model.Name, RenderEnum(model, usings), usings));
+            }
             var helperUsings = new HashSet<string>(StringComparer.Ordinal);
             var helpers = RenderHelpers(helperUsings);
             var files = new List<GeneratedFile>();
@@ -171,14 +179,27 @@ public static class CSharpCodeGenerator
             Documentation(builder, model.Description, "");
             if (_attributes)
             {
-                if (_stj) { usings.Add("System.Text.Json.Serialization"); builder.Append("[JsonConverter(typeof(").Append(_enumConverters[model.Key]).AppendLine("))]"); }
-                else { usings.Add("Newtonsoft.Json"); usings.Add("Newtonsoft.Json.Converters"); builder.AppendLine("[JsonConverter(typeof(StringEnumConverter))]"); }
+                if (_stj)
+                {
+                    usings.Add("System.Text.Json.Serialization");
+                    builder.Append("[JsonConverter(typeof(").Append(_enumConverters[model.Key]).AppendLine("))]");
+                }
+                else
+                {
+                    usings.Add("Newtonsoft.Json");
+                    usings.Add("Newtonsoft.Json.Converters");
+                    builder.AppendLine("[JsonConverter(typeof(StringEnumConverter))]");
+                }
             }
             builder.Append("public enum ").AppendLine(model.Name).AppendLine("{");
             for (var i = 0; i < model.Members.Count; i++)
             {
                 var member = model.Members[i];
-                if (_attributes && !_stj) { usings.Add("System.Runtime.Serialization"); builder.Append("    [EnumMember(Value = ").Append(CSharpNames.Literal(member.Value)).AppendLine(")]"); }
+                if (_attributes && !_stj)
+                {
+                    usings.Add("System.Runtime.Serialization");
+                    builder.Append("    [EnumMember(Value = ").Append(CSharpNames.Literal(member.Value)).AppendLine(")]");
+                }
                 builder.Append("    ").Append(member.Name).AppendLine(i < model.Members.Count - 1 ? "," : "");
             }
             builder.AppendLine("}");
@@ -188,7 +209,8 @@ public static class CSharpCodeGenerator
 
         private string RenderEnumConverter(EnumModel model, HashSet<string> usings)
         {
-            usings.Add("System.Text.Json"); usings.Add("System.Text.Json.Serialization");
+            usings.Add("System.Text.Json");
+            usings.Add("System.Text.Json.Serialization");
             var name = _enumConverters[model.Key];
             var builder = new StringBuilder();
             builder.Append("internal sealed class ").Append(name).Append(" : JsonConverter<").Append(model.Name).AppendLine(">").AppendLine("{");
@@ -259,7 +281,11 @@ public static class CSharpCodeGenerator
                     if (_options.CheckRequired && property.Required) arguments.Add(property.Nullable ? "Required = Required.AllowNull" : "Required = Required.Always");
                     else if (!property.Required) arguments.Add("NullValueHandling = NullValueHandling.Ignore");
                     attributes.Add("[JsonProperty(" + string.Join(", ", arguments) + ")]");
-                    if (kind == PrimitiveKind.IntegerString) { _usesParseString = true; attributes.Add("[JsonConverter(typeof(" + _parseStringConverter + "))]"); }
+                    if (kind == PrimitiveKind.IntegerString)
+                    {
+                        _usesParseString = true;
+                        attributes.Add("[JsonConverter(typeof(" + _parseStringConverter + "))]");
+                    }
                 }
                 if (kind == PrimitiveKind.BooleanString)
                 {
@@ -315,7 +341,8 @@ public static class CSharpCodeGenerator
                 if (_stj) builder.AppendLine("    public static readonly JsonSerializerOptions Settings = new JsonSerializerOptions(JsonSerializerDefaults.General);");
                 else
                 {
-                    usings.Add("Newtonsoft.Json.Converters"); usings.Add("System.Globalization");
+                    usings.Add("Newtonsoft.Json.Converters");
+                    usings.Add("System.Globalization");
                     builder.AppendLine("    public static readonly JsonSerializerSettings Settings = new JsonSerializerSettings")
                         .AppendLine("    {")
                         .AppendLine("        MetadataPropertyHandling = MetadataPropertyHandling.Ignore,")
@@ -344,7 +371,8 @@ public static class CSharpCodeGenerator
 
         private string ParseStringConverterSource(HashSet<string> usings)
         {
-            usings.Add("Newtonsoft.Json"); usings.Add("System.Globalization");
+            usings.Add("Newtonsoft.Json");
+            usings.Add("System.Globalization");
             var q = _nullable ? "?" : "";
             return $$"""
                 internal sealed class {{_parseStringConverter}} : JsonConverter
@@ -375,7 +403,8 @@ public static class CSharpCodeGenerator
             var q = _nullable ? "?" : "";
             if (_stj)
             {
-                usings.Add("System.Text.Json"); usings.Add("System.Text.Json.Serialization");
+                usings.Add("System.Text.Json");
+                usings.Add("System.Text.Json.Serialization");
                 var type = nullable ? "bool?" : "bool";
                 var name = nullable ? _nullableBooleanStringConverter : _booleanStringConverter;
                 var nullRead = nullable ? "\n        if (reader.TokenType == JsonTokenType.Null) return null;" : "";
@@ -448,7 +477,11 @@ public static class CSharpCodeGenerator
 
         private string Primitive(PrimitiveKind kind, HashSet<string> usings)
         {
-            string WithSystem(string name) { usings.Add("System"); return name; }
+            string WithSystem(string name)
+            {
+                usings.Add("System");
+                return name;
+            }
             return kind switch
             {
                 PrimitiveKind.String => "string",
@@ -484,10 +517,16 @@ public static class CSharpCodeGenerator
         {
             switch (_options.Any)
             {
-                case AnyStyle.Dynamic: return "dynamic";
-                case AnyStyle.JsonDom when _stj: usings.Add("System.Text.Json"); return "JsonElement";
-                case AnyStyle.JsonDom: usings.Add("Newtonsoft.Json.Linq"); return "JToken";
-                default: return "object";
+                case AnyStyle.Dynamic:
+                    return "dynamic";
+                case AnyStyle.JsonDom when _stj:
+                    usings.Add("System.Text.Json");
+                    return "JsonElement";
+                case AnyStyle.JsonDom:
+                    usings.Add("Newtonsoft.Json.Linq");
+                    return "JToken";
+                default:
+                    return "object";
             }
         }
 
@@ -555,7 +594,11 @@ public static class CSharpCodeGenerator
             var model = root switch { NamedRef named => _graph.Class(named.Key), ArrayRef { Item: NamedRef item } => _graph.Class(item.Key), _ => null };
             builder.AppendLine("// Generated by WpfStudio's API client.");
             if (!_stj) builder.AppendLine("// Requires the Newtonsoft.Json package.");
-            if (model is null) { builder.AppendLine(); return; }
+            if (model is null)
+            {
+                builder.AppendLine();
+                return;
+            }
             var variable = char.ToLowerInvariant(model.Name[0]) + model.Name[1..];
             if (CSharpNames.IsKeyword(variable)) variable = "@" + variable;
             builder.AppendLine("//").AppendLine("// To read JSON with these types:").AppendLine("//");

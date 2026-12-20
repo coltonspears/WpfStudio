@@ -11,18 +11,38 @@ public abstract partial class ExplorerForm(string title, string intro, Func<Task
 {
     public string Title { get; } = title;
     public string Intro { get; } = intro;
+
     /// <summary>Why the form cannot be accepted yet, shown under it; empty when it can.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasProblem)), NotifyCanExecuteChangedFor(nameof(AcceptCommand))] public partial string Problem { get; protected set; } = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasProblem))]
+    [NotifyCanExecuteChangedFor(nameof(AcceptCommand))]
+    public partial string Problem { get; protected set; } = "";
+
     public bool HasProblem => Problem.Length > 0;
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(AcceptCommand))] public partial bool IsWorking { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(AcceptCommand))]
+    public partial bool IsWorking { get; set; }
+
     protected virtual bool CanAccept() => !HasProblem && !IsWorking;
-    [RelayCommand(CanExecute = nameof(CanAccept))] private async Task AcceptAsync()
+
+    [RelayCommand(CanExecute = nameof(CanAccept))]
+    private async Task AcceptAsync()
     {
         IsWorking = true;
-        try { await accept(); }
-        finally { IsWorking = false; }
+        try
+        {
+            await accept();
+        }
+        finally
+        {
+            IsWorking = false;
+        }
     }
-    [RelayCommand] private void Cancel() => cancel();
+
+    [RelayCommand]
+    private void Cancel() => cancel();
+
     protected void Recheck() => Problem = Validate() ?? "";
     protected abstract string? Validate();
 }
@@ -56,20 +76,34 @@ public sealed partial class ExplorerNameForm : ExplorerForm
     public ExplorerNameForm(string title, string intro, string acceptLabel, IReadOnlyList<ExplorerItemKind> kinds, ExplorerItemKind? kind, string name,
         Func<ExplorerItemKind?, string, string?> validate, Func<Task> accept, Action cancel) : base(title, intro, accept, cancel)
     {
-        AcceptLabel = acceptLabel; Kinds = kinds; _validate = validate;
-        SelectedKind = kind; Name = name;
+        AcceptLabel = acceptLabel;
+        Kinds = kinds;
+        _validate = validate;
+        SelectedKind = kind;
+        Name = name;
         Recheck();
     }
 
     public string AcceptLabel { get; }
     public IReadOnlyList<ExplorerItemKind> Kinds { get; }
     public bool ShowKinds => Kinds.Count > 1;
-    [ObservableProperty] public partial ExplorerItemKind? SelectedKind { get; set; }
-    [ObservableProperty] public partial string Name { get; set; } = "";
+
+    [ObservableProperty]
+    public partial ExplorerItemKind? SelectedKind { get; set; }
+
+    [ObservableProperty]
+    public partial string Name { get; set; } = "";
+
     /// <summary>Offered when a renamed file declares a type of the same name: rename the type and its uses as well.</summary>
-    [ObservableProperty] public partial bool OfferTypeRename { get; set; }
-    [ObservableProperty] public partial bool RenameType { get; set; } = true;
-    [ObservableProperty] public partial string TypeRenameLabel { get; set; } = "";
+    [ObservableProperty]
+    public partial bool OfferTypeRename { get; set; }
+
+    [ObservableProperty]
+    public partial bool RenameType { get; set; } = true;
+
+    [ObservableProperty]
+    public partial string TypeRenameLabel { get; set; } = "";
+
     partial void OnSelectedKindChanged(ExplorerItemKind? value) => Recheck();
     partial void OnNameChanged(string value) => Recheck();
     protected override string? Validate() => _validate is null ? null : _validate(SelectedKind, Name);
@@ -81,7 +115,10 @@ public sealed partial class ProjectReferenceChoice(string name, string path, boo
     public string Name { get; } = name;
     public string Path { get; } = path;
     public bool WasReferenced { get; } = isReferenced;
-    [ObservableProperty] public partial bool IsChecked { get; set; } = isReferenced;
+
+    [ObservableProperty]
+    public partial bool IsChecked { get; set; } = isReferenced;
+
     public bool IsEnabled => Reason.Length == 0 || WasReferenced;
     public string Reason { get; } = blockedReason ?? "";
     public bool HasReason => Reason.Length > 0 && !WasReferenced;
@@ -105,24 +142,43 @@ public sealed partial class NewProjectForm : ExplorerForm
     public NewProjectForm(string title, string intro, IReadOnlyList<ProjectTemplate> templates, IReadOnlyList<string> frameworks, string location,
         Func<string, string, string?> validate, Func<string?, Task<string?>> browse, Func<Task> accept, Action cancel) : base(title, intro, accept, cancel)
     {
-        _validate = validate; _browse = browse;
-        Templates = templates; Frameworks = ["Template default", .. frameworks];
-        SelectedTemplate = templates.FirstOrDefault(); SelectedFramework = Frameworks.Count > 1 ? Frameworks[1] : Frameworks[0];
-        Location = location; Name = "";
+        _validate = validate;
+        _browse = browse;
+        Templates = templates;
+        Frameworks = ["Template default", .. frameworks];
+        SelectedTemplate = templates.FirstOrDefault();
+        SelectedFramework = Frameworks.Count > 1 ? Frameworks[1] : Frameworks[0];
+        Location = location;
+        Name = "";
         Recheck();
     }
 
     public IReadOnlyList<ProjectTemplate> Templates { get; }
     public IReadOnlyList<string> Frameworks { get; }
-    [ObservableProperty] public partial ProjectTemplate? SelectedTemplate { get; set; }
-    [ObservableProperty] public partial string SelectedFramework { get; set; } = "";
-    [ObservableProperty] public partial string Name { get; set; } = "";
-    [ObservableProperty] public partial string Location { get; set; } = "";
+
+    [ObservableProperty]
+    public partial ProjectTemplate? SelectedTemplate { get; set; }
+
+    [ObservableProperty]
+    public partial string SelectedFramework { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string Name { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string Location { get; set; } = "";
+
     /// <summary>The framework to pass to <c>dotnet new</c>; null leaves it to the template.</summary>
     public string? Framework => SelectedFramework.StartsWith("net", StringComparison.Ordinal) ? SelectedFramework : null;
     partial void OnNameChanged(string value) => Recheck();
     partial void OnLocationChanged(string value) => Recheck();
     partial void OnSelectedTemplateChanged(ProjectTemplate? value) => Recheck();
-    [RelayCommand] private async Task BrowseAsync() { if (await _browse(Location) is { Length: > 0 } folder) Location = folder; }
+
+    [RelayCommand]
+    private async Task BrowseAsync()
+    {
+        if (await _browse(Location) is { Length: > 0 } folder) Location = folder;
+    }
+
     protected override string? Validate() => SelectedTemplate is null ? "Choose a template." : _validate is null ? null : _validate(Name, Location);
 }

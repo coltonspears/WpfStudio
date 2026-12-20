@@ -20,9 +20,11 @@ public sealed record GitGraphRow(int Lane, int Color, IReadOnlyList<GitGraphEdge
     /// <summary>Lanes this row touches: one more than the highest position it uses.</summary>
     public int Width => Math.Max(Lane, Math.Max(Above.Select(e => Math.Max(e.From, e.To)).DefaultIfEmpty(0).Max(), Below.Select(e => Math.Max(e.From, e.To)).DefaultIfEmpty(0).Max())) + 1;
     public bool IsMerge => Below.Any(edge => edge.From == Lane && edge.To != Lane);
+
     /// <summary>How many lanes at <paramref name="maximum"/> or beyond are open at this row: they collapse into a "+n" marker.</summary>
     public int Overflow(int maximum) => Above.Select(edge => edge.From).Concat(Below.Select(edge => edge.To)).Append(Lane)
         .Where(lane => lane >= maximum).Distinct().Count();
+
     public override string ToString() =>
         $"{Lane}:{Color} [{string.Join(" ", Above.Select(e => $"{e.From}>{e.To}:{e.Color}"))}] [{string.Join(" ", Below.Select(e => $"{e.From}>{e.To}:{e.Color}"))}]";
 }
@@ -57,7 +59,11 @@ public sealed class GitGraphLanes
         // Lines that end in this commit: every lane that waited for it but the one it takes.
         for (var index = 0; index < _lanes.Count; index++)
             if (index != lane && _lanes[index]?.Id == commit.Id) _lanes[index] = null;
-        if (lane < 0) { lane = FreeLane(0); _lanes[lane] = (commit.Id, _nextColor++); }
+        if (lane < 0)
+        {
+            lane = FreeLane(0);
+            _lanes[lane] = (commit.Id, _nextColor++);
+        }
         var color = _lanes[lane]!.Value.Color;
         var below = new List<GitGraphEdge>();
         var targets = new List<int>();
@@ -69,7 +75,11 @@ public sealed class GitGraphLanes
             {
                 if (string.Equals(parent, commit.Parents[0], StringComparison.Ordinal)) continue;
                 var target = _lanes.FindIndex(open => open?.Id == parent);
-                if (target < 0) { target = FreeLane(lane + 1); _lanes[target] = (parent, _nextColor++); }
+                if (target < 0)
+                {
+                    target = FreeLane(lane + 1);
+                    _lanes[target] = (parent, _nextColor++);
+                }
                 targets.Add(target);
             }
         }
@@ -110,7 +120,10 @@ public sealed class GitGraphLayout
 
     private GitGraphLayout(GitGraphLanes lanes, string[] ids, Dictionary<string, GitGraphRow> rows, int width)
     {
-        _lanes = lanes; _ids = ids; _rows = rows; Width = width;
+        _lanes = lanes;
+        _ids = ids;
+        _rows = rows;
+        Width = width;
     }
 
     /// <summary>The widest row, in lanes.</summary>

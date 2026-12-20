@@ -19,7 +19,11 @@ public sealed class WindowLayoutMenu : MenuItem
         SubmenuOpened += (_, _) => Layouts?.EnsureLoaded();
     }
 
-    public WindowLayoutsViewModel? Layouts { get => (WindowLayoutsViewModel?)GetValue(LayoutsProperty); set => SetValue(LayoutsProperty, value); }
+    public WindowLayoutsViewModel? Layouts
+    {
+        get => (WindowLayoutsViewModel?)GetValue(LayoutsProperty);
+        set => SetValue(LayoutsProperty, value);
+    }
 
     private static void LayoutsChanged(DependencyObject target, DependencyPropertyChangedEventArgs args) =>
         ((WindowLayoutMenu)target).ItemsSource = (args.NewValue as WindowLayoutsViewModel)?.Layouts;

@@ -42,6 +42,7 @@ public static class GrpcTransport
 {
     public const int DefaultMaxMessageBytes = 16 * 1024 * 1024;
     public const string UserAgent = "grpc-wpfstudio/1.0";
+
     private static readonly HashSet<string> Reserved = new(StringComparer.OrdinalIgnoreCase)
     {
         "content-type", "te", "host", "connection", "content-length", "transfer-encoding", "grpc-timeout", "grpc-encoding", "grpc-accept-encoding", "grpc-status", "grpc-message",
@@ -65,8 +66,14 @@ public static class GrpcTransport
         if (request.Deadline is { } limit) deadline.CancelAfter(limit);
         using var message = Build(request);
         HttpResponseMessage response;
-        try { response = await client.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, deadline.Token).ConfigureAwait(false); }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && request.Deadline is { } passed) { return DeadlineExceeded(passed, time, startedAt, 0, 0); }
+        try
+        {
+            response = await client.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, deadline.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && request.Deadline is { } passed)
+        {
+            return DeadlineExceeded(passed, time, startedAt, 0, 0);
+        }
         using (response)
         {
             var headersAt = ElapsedMillisecondsSince(time, startedAt);
@@ -115,8 +122,14 @@ public static class GrpcTransport
                         if (encoding is not ("gzip" or "deflate"))
                             return Result(new GrpcStatus(GrpcStatusCode.Internal, $"A reply message is compressed with \"{encoding}\", which this client cannot read."), [], count, received);
                         byte[]? expanded;
-                        try { expanded = Decompress(payload, encoding, request.MaxMessageBytes); }
-                        catch (InvalidDataException exception) { return Result(new GrpcStatus(GrpcStatusCode.Internal, "A compressed reply message could not be expanded: " + exception.Message), [], count, received); }
+                        try
+                        {
+                            expanded = Decompress(payload, encoding, request.MaxMessageBytes);
+                        }
+                        catch (InvalidDataException exception)
+                        {
+                            return Result(new GrpcStatus(GrpcStatusCode.Internal, "A compressed reply message could not be expanded: " + exception.Message), [], count, received);
+                        }
                         if (expanded is null)
                             return Result(new GrpcStatus(GrpcStatusCode.ResourceExhausted, $"A reply message expands to more than the limit of {Size(request.MaxMessageBytes)}, so the call was stopped."), [], count, received);
                         payload = expanded;
@@ -125,7 +138,10 @@ public static class GrpcTransport
                     if (onMessage is not null) await onMessage(payload).ConfigureAwait(false);
                 }
             }
-            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && request.Deadline is { } passed) { return DeadlineExceeded(passed, time, startedAt, count, received); }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && request.Deadline is { } passed)
+            {
+                return DeadlineExceeded(passed, time, startedAt, count, received);
+            }
             catch (Exception exception) when (exception is HttpRequestException or IOException && !cancellationToken.IsCancellationRequested)
             {
                 if (deadline.IsCancellationRequested && request.Deadline is { } passed) return DeadlineExceeded(passed, time, startedAt, count, received);
@@ -163,7 +179,10 @@ public static class GrpcTransport
         var target = new UriBuilder(request.Address) { Path = path, Query = "", Fragment = "" }.Uri;
         var framed = new byte[request.Message.Length + 5];
         var length = (uint)request.Message.Length;
-        framed[1] = (byte)(length >> 24); framed[2] = (byte)(length >> 16); framed[3] = (byte)(length >> 8); framed[4] = (byte)length;
+        framed[1] = (byte)(length >> 24);
+        framed[2] = (byte)(length >> 16);
+        framed[3] = (byte)(length >> 8);
+        framed[4] = (byte)length;
         request.Message.CopyTo(framed, 5);
         var content = new ByteArrayContent(framed);
         content.Headers.ContentType = new MediaTypeHeaderValue("application/grpc");

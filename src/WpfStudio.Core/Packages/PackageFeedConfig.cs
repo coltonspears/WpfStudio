@@ -61,8 +61,15 @@ public static class PackageFeedConfig
         foreach (var file in closestFirst.Reverse())
         {
             XElement root;
-            try { root = XDocument.Parse(file.Text).Root ?? throw new XmlException("No root element."); }
-            catch (XmlException) { unreadable.Add(file.Path); continue; }
+            try
+            {
+                root = XDocument.Parse(file.Text).Root ?? throw new XmlException("No root element.");
+            }
+            catch (XmlException)
+            {
+                unreadable.Add(file.Path);
+                continue;
+            }
             foreach (var section in Children(root, "packageSources"))
                 foreach (var entry in section.Elements())
                 {
@@ -75,7 +82,11 @@ public static class PackageFeedConfig
             foreach (var section in Children(root, "packageSourceMapping"))
                 foreach (var entry in section.Elements())
                 {
-                    if (Is(entry, "clear")) { mapping.Clear(); continue; }
+                    if (Is(entry, "clear"))
+                    {
+                        mapping.Clear();
+                        continue;
+                    }
                     if (!Is(entry, "packageSource") || (string?)entry.Attribute("key") is not { Length: > 0 } key) continue;
                     if (!mapping.TryGetValue(key, out var patterns)) mapping[key] = patterns = [];
                     foreach (var package in entry.Elements().Where(element => Is(element, "package")))
@@ -91,7 +102,10 @@ public static class PackageFeedConfig
         var files = new List<PackageFeedConfigFile>();
         foreach (var path in Discover(directory, userConfig))
         {
-            try { files.Add(new(path, File.ReadAllText(path))); }
+            try
+            {
+                files.Add(new(path, File.ReadAllText(path)));
+            }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         }
         return Read(files);
@@ -116,13 +130,20 @@ public sealed record PackageFeedMapping(IReadOnlyDictionary<string, IReadOnlyLis
     {
         var id = packageId.Trim();
         if (IsEmpty || id.Length == 0) return null;
-        var best = -1; string? pattern = null; var sources = new List<string>();
+        var best = -1;
+        string? pattern = null;
+        var sources = new List<string>();
         foreach (var (source, patterns) in PatternsBySource)
             foreach (var candidate in patterns)
             {
                 var score = Score(candidate, id);
                 if (score < 0 || score < best) continue;
-                if (score > best) { best = score; pattern = candidate; sources.Clear(); }
+                if (score > best)
+                {
+                    best = score;
+                    pattern = candidate;
+                    sources.Clear();
+                }
                 if (!sources.Contains(source, StringComparer.OrdinalIgnoreCase)) sources.Add(source);
             }
         return pattern is null ? null : new(pattern, sources);

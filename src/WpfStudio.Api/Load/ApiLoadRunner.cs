@@ -175,7 +175,10 @@ public sealed class ApiLoadRunner
                 problem = null;
                 break;
             }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ApiRequestException) { problem ??= exception; }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ApiRequestException)
+            {
+                problem ??= exception;
+            }
         }
         if (problem is not null) throw new ApiRequestException($"{step.Name}: {problem.Message}", problem);
         return new ApiLoadConnection(proxy.Configuration, request.Settings.VerifyCertificates, request.Settings.FollowRedirects, request.Settings.UseCookies);
@@ -221,7 +224,10 @@ public sealed class ApiLoadRunner
                     }
                 }
             }
-            finally { Interlocked.Decrement(ref _active); }
+            finally
+            {
+                Interlocked.Decrement(ref _active);
+            }
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
     }
@@ -230,7 +236,10 @@ public sealed class ApiLoadRunner
     {
         var step = _steps[index];
         PreparedRequest prepared;
-        try { prepared = ApiRequestBuilder.Build(step.Request, _collection, variables.Resolver); }
+        try
+        {
+            prepared = ApiRequestBuilder.Build(step.Request, _collection, variables.Resolver);
+        }
         catch (Exception exception) when (exception is ApiRequestException or IOException or UnauthorizedAccessException)
         {
             // Such as a body file deleted during the run. Nothing went out; yield so a user that fails at once does not hold a thread.
@@ -254,8 +263,14 @@ public sealed class ApiLoadRunner
                 var milliseconds = _time.GetElapsedTime(started).TotalMilliseconds;
                 Record(index, status, Judge(step, response, body, bytes, milliseconds, variables), milliseconds, bytes);
             }
-            catch (OperationCanceledException) when (stop.IsCancellationRequested) { Record(index, status, ApiLoadFailure.Cancelled, null, bytes); }
-            catch (OperationCanceledException) when (timeout.IsCancellationRequested) { Record(index, status, ApiLoadFailure.TimedOut, null, bytes); }
+            catch (OperationCanceledException) when (stop.IsCancellationRequested)
+            {
+                Record(index, status, ApiLoadFailure.Cancelled, null, bytes);
+            }
+            catch (OperationCanceledException) when (timeout.IsCancellationRequested)
+            {
+                Record(index, status, ApiLoadFailure.TimedOut, null, bytes);
+            }
             catch (Exception exception) when (exception is HttpRequestException or IOException or System.Security.Authentication.AuthenticationException or System.Net.Sockets.SocketException or InvalidOperationException or NotSupportedException)
             {
                 Record(index, status, ApiLoadFailures.Classify(exception), null, bytes);
@@ -286,7 +301,10 @@ public sealed class ApiLoadRunner
                 }
                 return (total, kept?.ToArray());
             }
-            finally { ArrayPool<byte>.Shared.Return(buffer); }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(buffer);
+            }
         }
     }
 
@@ -352,6 +370,7 @@ public sealed class ApiLoadRunner
         public bool BodyTests { get; } = request.Tests.Exists(ReadsBody);
         /// <summary>The request with only the tests that do not read the body, for a response whose body was too long to keep whole.</summary>
         public ApiRequest WithoutBodyTests => field ??= WithoutBody(Request);
+
         /// <summary>Tests or captures that read the body.</summary>
         public bool NeedsBody { get; } = request.Tests.Exists(ReadsBody)
             || request.Captures.Exists(capture => capture.Enabled && capture.Source is CaptureSource.JsonValue or CaptureSource.Regex or CaptureSource.Body);

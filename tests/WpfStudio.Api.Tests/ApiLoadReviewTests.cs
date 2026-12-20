@@ -243,7 +243,11 @@ public sealed class ApiLoadUntimedRunTests : IDisposable
             new ApiLoadRecord { Id = "b", CollectionId = "c1", RequestId = "r1", Plan = plan, Completed = 100, Errors = 100 },
         };
         var old = System.Text.Json.Nodes.JsonNode.Parse(System.Text.Json.JsonSerializer.Serialize(written, ApiJson.Options))!.AsArray();
-        foreach (var record in old) { record!.AsObject().Remove("timed"); record.AsObject().Remove("unchecked"); }
+        foreach (var record in old)
+        {
+            record!.AsObject().Remove("timed");
+            record.AsObject().Remove("unchecked");
+        }
         Assert.DoesNotContain("timed", old.ToJsonString(), StringComparison.OrdinalIgnoreCase);
         await File.WriteAllTextAsync(history.FileFor(null), old.ToJsonString());
 

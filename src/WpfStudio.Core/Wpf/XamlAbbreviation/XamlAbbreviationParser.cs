@@ -24,7 +24,10 @@ public static class XamlAbbreviationParser
             if (!reader.AtEnd) throw reader.Unexpected();
             return (root.ChildList, null);
         }
-        catch (XamlAbbreviationParseException exception) { return (null, exception.Error); }
+        catch (XamlAbbreviationParseException exception)
+        {
+            return (null, exception.Error);
+        }
     }
 
     private sealed class XamlAbbreviationParseException(XamlAbbreviationError error) : Exception(error.Message)
@@ -63,14 +66,22 @@ public static class XamlAbbreviationParser
                 {
                     case '>':
                         if (node is XamlAbbreviationGroupNode) throw Fail("A group has no children of its own: put them inside its parentheses", _index);
-                        path.Add(node); _index++;
+                        path.Add(node);
+                        _index++;
                         break;
-                    case '+': _index++; break;
+                    case '+':
+                        _index++;
+                        break;
                     case '^':
                         // Climbing past the top stays at the top, as typing one ^ too many should not lose the rest.
-                        while (Current == '^') { if (path.Count > 1) path.RemoveAt(path.Count - 1); _index++; }
+                        while (Current == '^')
+                        {
+                            if (path.Count > 1) path.RemoveAt(path.Count - 1);
+                            _index++;
+                        }
                         break;
-                    default: throw Unexpected();
+                    default:
+                        throw Unexpected();
                 }
             }
         }
@@ -107,7 +118,10 @@ public static class XamlAbbreviationParser
             var written = text[start.._index];
             var element = new XamlAbbreviationElementNode(start + 1, written, XamlAbbreviationNames.ShortNames.GetValueOrDefault(written) ?? written);
             var set = new HashSet<string>(StringComparer.Ordinal);
-            void Claim(string name, int at) { if (!set.Add(name)) throw Fail($"{name} is set twice", at); }
+            void Claim(string name, int at)
+            {
+                if (!set.Add(name)) throw Fail($"{name} is set twice", at);
+            }
             bool repeated = false;
             while (true)
             {
@@ -128,23 +142,33 @@ public static class XamlAbbreviationParser
                         Claim("Style", at);
                         element.PartList.Add(new(XamlAbbreviationPartKind.Style, "Style", key, at + 1));
                         break;
-                    case '[': Attributes(element, Claim); break;
+                    case '[':
+                        Attributes(element, Claim);
+                        break;
                     case '{':
                         _index++;
                         int depth = 0, textStart = _index;
-                        while (!AtEnd && (Current != '}' || depth > 0)) { if (Current == '{') depth++; else if (Current == '}') depth--; _index++; }
+                        while (!AtEnd && (Current != '}' || depth > 0))
+                        {
+                            if (Current == '{') depth++; else if (Current == '}') depth--;
+                            _index++;
+                        }
                         if (AtEnd) throw FailAbout($"Expected }} to close the text opened at {at + 1}", text.Length);
                         if (element.Text is not null) throw Fail("The text is set twice", at);
                         if (XamlAbbreviationNames.ContentProperty(element.TypeName) is { } property) Claim(property, at);
                         element.Text = text[textStart.._index];
                         _index++;
                         break;
-                    case '@': Attached(element, Claim); break;
+                    case '@':
+                        Attached(element, Claim);
+                        break;
                     case '*':
                         if (repeated) throw Fail("The repeat is set twice", at);
-                        element.Repeat = Repeat(); repeated = true;
+                        element.Repeat = Repeat();
+                        repeated = true;
                         break;
-                    default: return element;
+                    default:
+                        return element;
                 }
             }
         }
@@ -190,10 +214,26 @@ public static class XamlAbbreviationParser
         {
             int at = _index++;
             string property;
-            if (Current == 'r' && Peek(1) == 's') { property = "Grid.RowSpan"; _index += 2; }
-            else if (Current == 'c' && Peek(1) == 's') { property = "Grid.ColumnSpan"; _index += 2; }
-            else if (Current == 'r') { property = "Grid.Row"; _index++; }
-            else if (Current == 'c') { property = "Grid.Column"; _index++; }
+            if (Current == 'r' && Peek(1) == 's')
+            {
+                property = "Grid.RowSpan";
+                _index += 2;
+            }
+            else if (Current == 'c' && Peek(1) == 's')
+            {
+                property = "Grid.ColumnSpan";
+                _index += 2;
+            }
+            else if (Current == 'r')
+            {
+                property = "Grid.Row";
+                _index++;
+            }
+            else if (Current == 'c')
+            {
+                property = "Grid.Column";
+                _index++;
+            }
             else if (Current == 'd')
             {
                 _index++;
@@ -209,7 +249,10 @@ public static class XamlAbbreviationParser
             }
             else throw Fail("Expected r, c, rs, cs or d after @", _index);
             int valueStart = _index;
-            while (char.IsAsciiDigit(Current) || Current == '$') { if (Current == '$') SkipNumbering(); else _index++; }
+            while (char.IsAsciiDigit(Current) || Current == '$')
+            {
+                if (Current == '$') SkipNumbering(); else _index++;
+            }
             if (_index == valueStart) throw Fail($"Expected a number after {text[at.._index]}", _index);
             claim(property, at);
             element.PartList.Add(new(XamlAbbreviationPartKind.Attached, property, text[valueStart.._index], at + 1));
@@ -223,7 +266,11 @@ public static class XamlAbbreviationParser
             {
                 while (Current is ' ' or '\t') _index++;
                 if (AtEnd) throw FailAbout($"Expected ] to close the attributes opened at {open + 1}", text.Length);
-                if (Current == ']') { _index++; return; }
+                if (Current == ']')
+                {
+                    _index++;
+                    return;
+                }
                 int nameStart = _index;
                 if (IsNameStart(Current)) while (IsNamePart(Current) || Current is '.' or '-') _index++;
                 if (_index == nameStart) throw Fail("Expected an attribute name", _index);

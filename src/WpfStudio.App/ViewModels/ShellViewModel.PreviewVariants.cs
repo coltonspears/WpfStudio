@@ -35,7 +35,11 @@ public sealed partial class ShellViewModel : IPreviewVariantHost
         if (PreviewVariants is null)
         {
             // Nothing is built for a request that cannot open.
-            if (((IPreviewVariantHost)this).ActiveView(out string? problem) is null) { Status = problem!; return Task.CompletedTask; }
+            if (((IPreviewVariantHost)this).ActiveView(out string? problem) is null)
+            {
+                Status = problem!;
+                return Task.CompletedTask;
+            }
             var variants = PreviewVariants = new(this, () => PreviewVariantClients());
             OnPropertyChanged(nameof(PreviewVariants));
             Messenger.Register<PreviewVariantsViewModel, WorkspaceChangedMessage>(variants, static (overlay, message) => overlay.WorkspaceChanged(message.Workspace?.Path));

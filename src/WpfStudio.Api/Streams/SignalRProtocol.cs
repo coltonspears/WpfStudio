@@ -58,7 +58,10 @@ public static class SignalRProtocol
             if (document.RootElement.ValueKind != JsonValueKind.Object) return "The hub's reply to the handshake is not a JSON object.";
             return document.RootElement.TryGetProperty("error", out var error) && error.ValueKind == JsonValueKind.String ? error.GetString() : null;
         }
-        catch (JsonException exception) { return "The hub's reply to the handshake is not JSON: " + exception.Message; }
+        catch (JsonException exception)
+        {
+            return "The hub's reply to the handshake is not JSON: " + exception.Message;
+        }
     }
 
     /// <summary>Reads one message. Throws <see cref="JsonException"/> when it is not JSON or not a hub message.</summary>
@@ -94,11 +97,19 @@ public static class SignalRProtocol
         try
         {
             using var document = JsonDocument.Parse(text, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
-            if (document.RootElement.ValueKind != JsonValueKind.Array) { error = "Arguments are a JSON array, such as [\"hello\", 3]."; return false; }
+            if (document.RootElement.ValueKind != JsonValueKind.Array)
+            {
+                error = "Arguments are a JSON array, such as [\"hello\", 3].";
+                return false;
+            }
             arguments = document.RootElement.Clone();
             return true;
         }
-        catch (JsonException exception) { error = "Not valid JSON: " + exception.Message; return false; }
+        catch (JsonException exception)
+        {
+            error = "Not valid JSON: " + exception.Message;
+            return false;
+        }
     }
 
     /// <summary>Calls a hub method; without an invocation id the hub sends no completion.</summary>

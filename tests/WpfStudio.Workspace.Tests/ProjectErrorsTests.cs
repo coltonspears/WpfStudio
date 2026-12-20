@@ -31,7 +31,15 @@ public sealed class ProjectErrorsTests : IAsyncLifetime
         Assert.Equal(0, restore.ExitCode);
     }
 
-    public Task DisposeAsync() { try { Directory.Delete(_directory, true); } catch (IOException) { } return Task.CompletedTask; }
+    public Task DisposeAsync()
+    {
+        try
+        {
+            Directory.Delete(_directory, true);
+        }
+        catch (IOException) { }
+        return Task.CompletedTask;
+    }
 
     private async Task WriteAsync(string path, string text)
     {

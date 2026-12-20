@@ -77,7 +77,10 @@ internal static partial class XamlExtractPlanner
             var owner = (prefix.Length > 0 ? prefix + ":" : "") + local[..dot];
             return types.Resolve(element, owner) is { } ownerType ? SchemaMembers.Find(ownerType, local[(dot + 1)..], attached: true) : null;
         }
-        catch (ArgumentException) { return null; }
+        catch (ArgumentException)
+        {
+            return null;
+        }
     }
 
     /// <summary>
@@ -92,9 +95,12 @@ internal static partial class XamlExtractPlanner
             if (node.Identifier.ValueText != name) continue;
             switch (node.Parent)
             {
-                case MemberAccessExpressionSyntax access when access.Name == node && access.Expression is not ThisExpressionSyntax: continue;
-                case MemberBindingExpressionSyntax or NameColonSyntax or NameEqualsSyntax or QualifiedNameSyntax or AliasQualifiedNameSyntax: continue;
-                case AssignmentExpressionSyntax assignment when assignment.Left == node && assignment.Parent is InitializerExpressionSyntax: continue;
+                case MemberAccessExpressionSyntax access when access.Name == node && access.Expression is not ThisExpressionSyntax:
+                    continue;
+                case MemberBindingExpressionSyntax or NameColonSyntax or NameEqualsSyntax or QualifiedNameSyntax or AliasQualifiedNameSyntax:
+                    continue;
+                case AssignmentExpressionSyntax assignment when assignment.Left == node && assignment.Parent is InitializerExpressionSyntax:
+                    continue;
             }
             if (DeclaresLocal(node, name)) continue;
             uses.Add(Place(path, text, node.SpanStart, name.Length));
@@ -275,7 +281,11 @@ internal static partial class XamlExtractPlanner
         foreach (var reference in SelfAndDescendants(target).SelectMany(References).Where(reference => reference.Kind == "StaticResource"))
         {
             if (FoundInPart(analysis, reference) || !definitions.ContainsKey(reference.Value)) continue;
-            if (!uses.TryGetValue(reference.Value, out var places)) { uses[reference.Value] = places = []; queue.Enqueue(reference.Value); }
+            if (!uses.TryGetValue(reference.Value, out var places))
+            {
+                uses[reference.Value] = places = [];
+                queue.Enqueue(reference.Value);
+            }
             places.Add(analysis.Place(reference.Attribute));
         }
         var needed = new Dictionary<string, Element>(StringComparer.Ordinal);

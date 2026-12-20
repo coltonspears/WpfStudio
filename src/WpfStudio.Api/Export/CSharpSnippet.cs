@@ -30,13 +30,21 @@ internal static class CSharpSnippet
                 // The three-argument constructor takes a bare media type; one with parameters is parsed onto the content instead.
                 var simple = !mediaType.Contains(';', StringComparison.Ordinal) && mediaType.Contains('/', StringComparison.Ordinal);
                 body.Append("    request.Content = new StringContent(").Append(TextLiteral(request.Text, "        ")).Append(", Encoding.UTF8").Append(simple ? ", " + Literal(mediaType) : "").Append(");\n");
-                if (!simple) { body.Append("    request.Content.Headers.ContentType = MediaTypeHeaderValue.Parse(").Append(Literal(mediaType)).Append(");\n"); needsHeadersNamespace = true; }
+                if (!simple)
+                {
+                    body.Append("    request.Content.Headers.ContentType = MediaTypeHeaderValue.Parse(").Append(Literal(mediaType)).Append(");\n");
+                    needsHeadersNamespace = true;
+                }
                 break;
             case BodyMode.FormUrlEncoded:
                 body.Append("    request.Content = new FormUrlEncodedContent(\n    [\n");
                 foreach (var row in request.Form) body.Append("        new(").Append(Literal(row.Key)).Append(", ").Append(Literal(row.Value)).Append("),\n");
                 body.Append("    ]);\n");
-                if (typedContentType is not null) { body.Append("    request.Content.Headers.ContentType = MediaTypeHeaderValue.Parse(").Append(Literal(typedContentType)).Append(");\n"); needsHeadersNamespace = true; }
+                if (typedContentType is not null)
+                {
+                    body.Append("    request.Content.Headers.ContentType = MediaTypeHeaderValue.Parse(").Append(Literal(typedContentType)).Append(");\n");
+                    needsHeadersNamespace = true;
+                }
                 break;
             case BodyMode.Multipart:
                 body.Append("    var form = new MultipartFormDataContent();\n");
@@ -54,8 +62,16 @@ internal static class CSharpSnippet
                 break;
             default:
                 hasContent = false;
-                if (contentHeaders.Count > 0 || typedContentType is not null) { body.Append("    request.Content = new ByteArrayContent([]);\n"); hasContent = true; }
-                if (typedContentType is not null) { body.Append("    request.Content.Headers.ContentType = MediaTypeHeaderValue.Parse(").Append(Literal(typedContentType)).Append(");\n"); needsHeadersNamespace = true; }
+                if (contentHeaders.Count > 0 || typedContentType is not null)
+                {
+                    body.Append("    request.Content = new ByteArrayContent([]);\n");
+                    hasContent = true;
+                }
+                if (typedContentType is not null)
+                {
+                    body.Append("    request.Content.Headers.ContentType = MediaTypeHeaderValue.Parse(").Append(Literal(typedContentType)).Append(");\n");
+                    needsHeadersNamespace = true;
+                }
                 break;
         }
         if (hasContent)
@@ -86,12 +102,24 @@ internal static class CSharpSnippet
         {
             switch (c)
             {
-                case '"': builder.Append("\\\""); break;
-                case '\\': builder.Append("\\\\"); break;
-                case '\n': builder.Append("\\n"); break;
-                case '\r': builder.Append("\\r"); break;
-                case '\t': builder.Append("\\t"); break;
-                case '\0': builder.Append("\\0"); break;
+                case '"':
+                    builder.Append("\\\"");
+                    break;
+                case '\\':
+                    builder.Append("\\\\");
+                    break;
+                case '\n':
+                    builder.Append("\\n");
+                    break;
+                case '\r':
+                    builder.Append("\\r");
+                    break;
+                case '\t':
+                    builder.Append("\\t");
+                    break;
+                case '\0':
+                    builder.Append("\\0");
+                    break;
                 default:
                     // Control characters, and the line and paragraph separators a compiler would read as a line break.
                     if (char.IsControl(c) || c is '\u2028' or '\u2029' or '\u0085') builder.Append("\\u").Append(((int)c).ToString("X4", CultureInfo.InvariantCulture));
@@ -114,7 +142,11 @@ internal static class CSharpSnippet
         if (!plain || !value.Contains('"', StringComparison.Ordinal) && !value.Contains('\n', StringComparison.Ordinal) && !value.Contains('\\', StringComparison.Ordinal)) return Literal(value);
         var longest = 0;
         var run = 0;
-        foreach (var c in value) { run = c == '"' ? run + 1 : 0; longest = Math.Max(longest, run); }
+        foreach (var c in value)
+        {
+            run = c == '"' ? run + 1 : 0;
+            longest = Math.Max(longest, run);
+        }
         var quotes = new string('"', Math.Max(3, longest + 1));
         if (!value.Contains('\n', StringComparison.Ordinal))
             // On one line the text may not touch the delimiters with a quote of its own.

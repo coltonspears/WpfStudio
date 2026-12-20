@@ -93,7 +93,11 @@ public sealed class PackageEditPlanner(Func<string, string?> readText)
     {
         foreach (var addition in additions)
         {
-            if (Read(addition.ProjectPath) is not { } project) { _skipped.Add($"{Path.GetFileName(addition.ProjectPath)} could not be read."); continue; }
+            if (Read(addition.ProjectPath) is not { } project)
+            {
+                _skipped.Add($"{Path.GetFileName(addition.ProjectPath)} could not be read.");
+                continue;
+            }
             var central = CentralPackageManagement.Detect(addition.ProjectPath, Read);
             if (central is { IsEnabled: true, PropsPath: { } props })
             {
@@ -145,7 +149,8 @@ public sealed class PackageEditPlanner(Func<string, string?> readText)
             foreach (var package in PackageReferenceText.ReadReferences(text).Where(p => p.Version is not null && p.Condition is null && !p.HasVersionElement && PackageVersions.IsExact(p.Version)))
             {
                 if (!versions.TryGetValue(package.Id, out var entry)) versions[package.Id] = entry = (package.Id, new(StringComparer.OrdinalIgnoreCase), []);
-                entry.Versions.Add(package.Version!); entry.Projects.Add(Path.GetFileNameWithoutExtension(project));
+                entry.Versions.Add(package.Version!);
+                entry.Projects.Add(Path.GetFileNameWithoutExtension(project));
             }
         }
         var conflicts = versions.Values.Where(entry => entry.Versions.Count > 1).ToArray();
@@ -167,9 +172,17 @@ public sealed class PackageEditPlanner(Func<string, string?> readText)
     private void SetVersion(PackageVersionChange change)
     {
         var projectName = Path.GetFileName(change.ProjectPath);
-        if (Read(change.ProjectPath) is not { } project) { _skipped.Add($"{projectName} could not be read."); return; }
+        if (Read(change.ProjectPath) is not { } project)
+        {
+            _skipped.Add($"{projectName} could not be read.");
+            return;
+        }
         var edit = PackageReferenceText.SetReferenceVersion(project, projectName, change.PackageId, change.Version);
-        if (edit.Found > 0) { Apply(change.ProjectPath, edit, change); return; }
+        if (edit.Found > 0)
+        {
+            Apply(change.ProjectPath, edit, change);
+            return;
+        }
         var central = CentralPackageManagement.Detect(change.ProjectPath, Read);
         if (central.IsEnabled)
             foreach (var props in CentralPackageManagement.ImportedAbove(Path.GetDirectoryName(central.PropsPath!)!, CentralPackageManagement.PropsFileName, Read))
@@ -189,7 +202,11 @@ public sealed class PackageEditPlanner(Func<string, string?> readText)
         foreach (var build in CentralPackageManagement.ImportedAbove(Path.GetDirectoryName(Path.GetFullPath(change.ProjectPath))!, "Directory.Build.props", Read))
         {
             var buildEdit = PackageReferenceText.SetReferenceVersion(Read(build)!, Path.GetFileName(build), change.PackageId, change.Version);
-            if (buildEdit.Found > 0) { Apply(build, buildEdit, change); return; }
+            if (buildEdit.Found > 0)
+            {
+                Apply(build, buildEdit, change);
+                return;
+            }
         }
         _skipped.Add($"{change.PackageId} in {projectName}: no version was found to change. It may be set in an imported file; change it there.");
     }
@@ -217,11 +234,19 @@ public sealed class PackageEditPlanner(Func<string, string?> readText)
     private void Write(string path, string text, string line)
     {
         path = Path.GetFullPath(path);
-        if (_files.TryGetValue(path, out var file)) { file.Lines.Add(line); _files[path] = (file.Before, text, file.Lines); }
+        if (_files.TryGetValue(path, out var file))
+        {
+            file.Lines.Add(line);
+            _files[path] = (file.Before, text, file.Lines);
+        }
         else _files[path] = (Original(path) ?? "", text, [line]);
     }
 
-    private PackageEditPlan Refuse(params string[] reasons) { _skipped.AddRange(reasons); return new([], _skipped.ToArray()); }
+    private PackageEditPlan Refuse(params string[] reasons)
+    {
+        _skipped.AddRange(reasons);
+        return new([], _skipped.ToArray());
+    }
 
     private PackageEditPlan Plan() => new(_files.Where(pair => pair.Value.Before != pair.Value.Text)
         .Select(pair => new PlannedFileEdit(pair.Key, pair.Value.Before, pair.Value.Text, string.Join("; ", pair.Value.Lines.Distinct()))).ToArray(), _skipped.ToArray());

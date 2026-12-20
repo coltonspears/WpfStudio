@@ -26,10 +26,20 @@ public sealed class TemplateCopyTests
         Thread? reader = null;
         var apartment = ApartmentState.Unknown;
         // Read on the thread itself while it runs: a thread that has ended throws when asked for its apartment.
-        TemplateCopyExtractor.ThreadStarted = thread => { reader = thread; apartment = thread.GetApartmentState(); };
+        TemplateCopyExtractor.ThreadStarted = thread =>
+        {
+            reader = thread;
+            apartment = thread.GetApartmentState();
+        };
         TemplateCopyExtraction extraction;
-        try { extraction = await TemplateCopyExtractor.ExtractAsync(typeof(Button), TemplateCopyThemes.Default, TemplateCopyKind.Template); }
-        finally { TemplateCopyExtractor.ThreadStarted = null; }
+        try
+        {
+            extraction = await TemplateCopyExtractor.ExtractAsync(typeof(Button), TemplateCopyThemes.Default, TemplateCopyKind.Template);
+        }
+        finally
+        {
+            TemplateCopyExtractor.ThreadStarted = null;
+        }
         Assert.NotNull(reader);
         Assert.NotSame(caller, reader);
         Assert.Equal(ApartmentState.STA, apartment);

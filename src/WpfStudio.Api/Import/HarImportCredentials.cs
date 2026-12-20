@@ -77,11 +77,22 @@ internal sealed class HarImportCredentials
             {
                 switch (reader.TokenType)
                 {
-                    case JsonTokenType.StartObject: writer.WriteStartObject(); break;
-                    case JsonTokenType.EndObject: writer.WriteEndObject(); break;
-                    case JsonTokenType.StartArray: writer.WriteStartArray(); break;
-                    case JsonTokenType.EndArray: writer.WriteEndArray(); break;
-                    case JsonTokenType.PropertyName: property = reader.GetString(); writer.WritePropertyName(property!); continue;
+                    case JsonTokenType.StartObject:
+                        writer.WriteStartObject();
+                        break;
+                    case JsonTokenType.EndObject:
+                        writer.WriteEndObject();
+                        break;
+                    case JsonTokenType.StartArray:
+                        writer.WriteStartArray();
+                        break;
+                    case JsonTokenType.EndArray:
+                        writer.WriteEndArray();
+                        break;
+                    case JsonTokenType.PropertyName:
+                        property = reader.GetString();
+                        writer.WritePropertyName(property!);
+                        continue;
                     case JsonTokenType.String:
                         var value = reader.GetString()!;
                         var kept = property is not null && IsCredentialName(property) ? Value(property, value) : value;
@@ -89,13 +100,18 @@ internal sealed class HarImportCredentials
                         writer.WriteStringValue(kept);
                         break;
                     // Numbers, true, false and null exactly as written: a large number keeps every digit.
-                    default: writer.WriteRawValue(reader.ValueSpan, skipInputValidation: true); break;
+                    default:
+                        writer.WriteRawValue(reader.ValueSpan, skipInputValidation: true);
+                        break;
                 }
                 property = null;
             }
         }
         // Not JSON after all: there are no properties to recognise.
-        catch (JsonException) { return text; }
+        catch (JsonException)
+        {
+            return text;
+        }
         return changed ? Encoding.UTF8.GetString(output.WrittenSpan) : text;
     }
 
@@ -128,7 +144,11 @@ internal sealed class HarImportCredentials
         var upper = false;
         foreach (var c in name.Trim())
         {
-            if (!char.IsAsciiLetterOrDigit(c)) { upper = builder.Length > 0; continue; }
+            if (!char.IsAsciiLetterOrDigit(c))
+            {
+                upper = builder.Length > 0;
+                continue;
+            }
             builder.Append(builder.Length == 0 ? char.ToLowerInvariant(c) : upper ? char.ToUpperInvariant(c) : c);
             upper = false;
         }

@@ -13,7 +13,11 @@ public static class CompletionMatch
         if (query.Length == 0) return [];
         int whole = text.IndexOf(query, StringComparison.OrdinalIgnoreCase);
         for (int at = whole; at > 0; at = text.IndexOf(query, at + 1, StringComparison.OrdinalIgnoreCase))
-            if (char.IsUpper(text[at]) && !char.IsUpper(text[at - 1]) || !char.IsLetterOrDigit(text[at - 1])) { whole = at; break; }
+            if (char.IsUpper(text[at]) && !char.IsUpper(text[at - 1]) || !char.IsLetterOrDigit(text[at - 1]))
+            {
+                whole = at;
+                break;
+            }
         if (whole >= 0) return [(whole, query.Length)];
         var ranges = new List<(int Start, int Length)>();
         int next = 0;

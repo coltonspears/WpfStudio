@@ -55,8 +55,14 @@ internal static class XamlEventHandlerGenerator
             classDeclaration.OpenBraceToken.IsMissing || classDeclaration.CloseBraceToken.IsMissing) return null;
         var root = await source.GetSyntaxRootAsync(token).ConfigureAwait(false);
         if (root is null) return null;
-        try { if ((File.GetAttributes(sourcePath) & FileAttributes.ReadOnly) != 0) return null; }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return null; }
+        try
+        {
+            if ((File.GetAttributes(sourcePath) & FileAttributes.ReadOnly) != 0) return null;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
 
         var parameters = new List<string>();
         var names = new HashSet<string>(StringComparer.Ordinal);

@@ -34,7 +34,11 @@ public static class XamlColourFormat
         if (value.Length == 0 || value.Length > 128) return false;
         if (value[0] == '#') return TryParseHex(value[1..], out literal);
         if (value.Length > 3 && value[..3].Equals("sc#", StringComparison.OrdinalIgnoreCase)) return TryParseScRgb(value[3..], out literal);
-        if (XamlColourNames.TryGet(value.ToString(), out var named)) { literal = new(named, XamlColourForm.Named); return true; }
+        if (XamlColourNames.TryGet(value.ToString(), out var named))
+        {
+            literal = new(named, XamlColourForm.Named);
+            return true;
+        }
         return false;
     }
 
@@ -125,6 +129,7 @@ public static class XamlColourFormat
     }
 
     private static bool Doubled(byte value) => (value >> 4) == (value & 0xF);
+
     private static string Nibbles(params ReadOnlySpan<byte> values)
     {
         var text = new char[values.Length];

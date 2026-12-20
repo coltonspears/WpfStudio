@@ -22,7 +22,12 @@ public sealed class HeapGraph
     public HeapGraph(HeapObject[] objects, HeapType[] types, HeapEdge[] edges, string[] labels,
         HeapRoot[] roots, bool isComplete = true)
     {
-        Objects = objects; Types = types; Edges = edges; Labels = labels; Roots = roots; IsComplete = isComplete;
+        Objects = objects;
+        Types = types;
+        Edges = edges;
+        Labels = labels;
+        Roots = roots;
+        IsComplete = isComplete;
         foreach (var obj in objects)
             if ((uint)obj.TypeId >= types.Length || obj.Size < 0) throw new ArgumentException("Invalid heap object.");
         foreach (var edge in edges)

@@ -30,8 +30,10 @@ public sealed record ExceptionBreakSettings
 
     /// <summary>Stop where an exception is thrown, before any handler runs.</summary>
     public bool BreakWhenThrown { get; init; }
+
     [JsonConverter(typeof(JsonStringEnumConverter<ThrownExceptionScope>))]
     public ThrownExceptionScope ThrownScope { get; init; }
+
     /// <summary>Full type names, such as <c>System.InvalidOperationException</c>. The adapter compares them exactly: a derived type is another type.</summary>
     public IReadOnlyList<string> Types { get; init; } = [];
     /// <summary>Stop where an exception leaves the solution's own code without being handled there.</summary>

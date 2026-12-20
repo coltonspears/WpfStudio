@@ -31,8 +31,14 @@ internal sealed class HoverCard(TextEditor editor)
     public StackPanel Build(HoverParts parts)
     {
         var card = new StackPanel { MaxWidth = 640 };
-        void Separate() { if (card.Children.Count > 0) card.Children.Add(new Border { Height = 1, Margin = new Thickness(-10, 8, -10, 8) }.WithResource(Border.BackgroundProperty, "BorderBrush")); }
-        if (parts.QuickInfo is { } info) { AddQuickInfo(card, info); }
+        void Separate()
+        {
+            if (card.Children.Count > 0) card.Children.Add(new Border { Height = 1, Margin = new Thickness(-10, 8, -10, 8) }.WithResource(Border.BackgroundProperty, "BorderBrush"));
+        }
+        if (parts.QuickInfo is { } info)
+        {
+            AddQuickInfo(card, info);
+        }
         if (parts.DataTipValue is { } value)
         {
             Separate();
@@ -45,8 +51,16 @@ internal sealed class HoverCard(TextEditor editor)
             card.Children.Add(Caption("Value while paused"));
             card.Children.Add(Code(parts.DataTip!));
         }
-        if (parts.Geometry is { } shape) { Separate(); card.Children.Add(WpfStudio.App.Features.XamlColours.XamlGeometryPreview.Build(shape)); }
-        if (!string.IsNullOrWhiteSpace(parts.Xaml)) { Separate(); card.Children.Add(Prose(parts.Xaml!)); }
+        if (parts.Geometry is { } shape)
+        {
+            Separate();
+            card.Children.Add(WpfStudio.App.Features.XamlColours.XamlGeometryPreview.Build(shape));
+        }
+        if (!string.IsNullOrWhiteSpace(parts.Xaml))
+        {
+            Separate();
+            card.Children.Add(Prose(parts.Xaml!));
+        }
         if (parts.Diagnostics.Count > 0)
         {
             Separate();
@@ -76,10 +90,18 @@ internal sealed class HoverCard(TextEditor editor)
                 case "DocumentationComments":
                     card.Children.Add(Spaced(Classified(section.Runs, code: false), 6));
                     break;
-                case "ReturnsDocumentationComments": card.Children.Add(Labelled("Returns", section)); break;
-                case "ValueDocumentationComments": card.Children.Add(Labelled("Value", section)); break;
-                case "RemarksDocumentationComments": card.Children.Add(Labelled("Remarks", section)); break;
-                case "Exception": card.Children.Add(Spaced(Muted(Classified(section.Runs, code: false)), 6)); break;
+                case "ReturnsDocumentationComments":
+                    card.Children.Add(Labelled("Returns", section));
+                    break;
+                case "ValueDocumentationComments":
+                    card.Children.Add(Labelled("Value", section));
+                    break;
+                case "RemarksDocumentationComments":
+                    card.Children.Add(Labelled("Remarks", section));
+                    break;
+                case "Exception":
+                    card.Children.Add(Spaced(Muted(Classified(section.Runs, code: false)), 6));
+                    break;
                 default: // Type parameters, anonymous types, usage, captures and nullability notes.
                     card.Children.Add(Spaced(Muted(Classified(section.Runs, code: section.Kind is "TypeParameters" or "AnonymousTypes" or "Captures")), 4));
                     break;
@@ -98,12 +120,20 @@ internal sealed class HoverCard(TextEditor editor)
     private TextBlock Classified(IReadOnlyList<QuickInfoRun> runs, bool code)
     {
         var block = new TextBlock { TextWrapping = TextWrapping.Wrap };
-        if (code) { block.FontFamily = editor.FontFamily; block.FontSize = Math.Max(11, editor.FontSize - 0.5); }
+        if (code)
+        {
+            block.FontFamily = editor.FontFamily;
+            block.FontSize = Math.Max(11, editor.FontSize - 0.5);
+        }
         else block.FontSize = Math.Max(11, editor.FontSize - 0.5);
         block.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
         foreach (var run in runs)
         {
-            if (run.Tag == "LineBreak") { block.Inlines.Add(new LineBreak()); continue; }
+            if (run.Tag == "LineBreak")
+            {
+                block.Inlines.Add(new LineBreak());
+                continue;
+            }
             var inline = new Run(run.Text);
             if (TagBrush(run.Tag) is { } key) inline.SetResourceReference(TextElement.ForegroundProperty, key);
             block.Inlines.Add(inline);
@@ -200,7 +230,11 @@ internal sealed class HoverCard(TextEditor editor)
         AutomationProperties.SetName(tree, "Value of " + value.Name);
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
         if (addWatch is not null) actions.Children.Add(ActionButton("Add to watch", "Watch this expression in the Debugger pane", () => addWatch(value.Name)));
-        actions.Children.Add(ActionButton("Copy value", "Copy the value as shown", () => { ClipboardService.Shared.TrySetText(value.Value); return Task.CompletedTask; }));
+        actions.Children.Add(ActionButton("Copy value", "Copy the value as shown", () =>
+        {
+            ClipboardService.Shared.TrySetText(value.Value);
+            return Task.CompletedTask;
+        }));
         var panel = new StackPanel();
         panel.Children.Add(tree);
         panel.Children.Add(actions);
@@ -235,7 +269,11 @@ internal sealed class HoverCard(TextEditor editor)
     private TextBlock Prose(string text) =>
         new TextBlock { Text = text, FontSize = Math.Max(11, editor.FontSize - 0.5), TextWrapping = TextWrapping.Wrap }.WithResource(TextBlock.ForegroundProperty, "TextBrush");
 
-    private static T Spaced<T>(T element, double top) where T : FrameworkElement { element.Margin = new Thickness(0, top, 0, 0); return element; }
+    private static T Spaced<T>(T element, double top) where T : FrameworkElement
+    {
+        element.Margin = new Thickness(0, top, 0, 0);
+        return element;
+    }
 
     private static TextBlock Muted(TextBlock block)
     {

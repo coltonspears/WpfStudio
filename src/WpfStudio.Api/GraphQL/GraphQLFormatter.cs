@@ -28,7 +28,11 @@ public static class GraphQLFormatter
         }
         void Write(string value)
         {
-            if (lineStart) { for (int i = 0; i < depth; i++) output.Append(Indent); lineStart = false; }
+            if (lineStart)
+            {
+                for (int i = 0; i < depth; i++) output.Append(Indent);
+                lineStart = false;
+            }
             output.Append(value);
         }
         foreach (var token in tokens)
@@ -55,7 +59,11 @@ public static class GraphQLFormatter
             }
             if (!lineStart && previous is { } prior)
             {
-                if (brackets.Count == 0 && prior.Is("}") && StartsDefinition(token)) { Break(); output.Append('\n'); }
+                if (brackets.Count == 0 && prior.Is("}") && StartsDefinition(token))
+                {
+                    Break();
+                    output.Append('\n');
+                }
                 else if (StartsSelection(token, prior, brackets)) Break();
                 else if (inline && EndsValue(prior) && StartsValue(token)) output.Append(", ");
                 else if (NeedsSpace(prior, token)) output.Append(' ');
@@ -65,7 +73,11 @@ public static class GraphQLFormatter
             {
                 var selection = !inline && !(previous is { } p && (p.Is(":") || p.Is("[") || p.Is("=")));
                 brackets.Push(selection);
-                if (selection) { depth++; Break(); }
+                if (selection)
+                {
+                    depth++;
+                    Break();
+                }
             }
             else if (token.Is("(") || token.Is("[")) brackets.Push(false);
             else if ((token.Is(")") || token.Is("]") || token.Is("}")) && brackets.Count > 0 && !brackets.Peek()) brackets.Pop();

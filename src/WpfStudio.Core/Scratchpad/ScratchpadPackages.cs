@@ -19,6 +19,7 @@ public static partial class ScratchpadPackages
     /// <summary>NuGet's own rule for a package id (NuGet.Packaging's PackageIdValidator): word characters in runs joined by single dots or dashes, at most 100.</summary>
     [GeneratedRegex(@"^\w+([.-]\w+)*$", RegexOptions.CultureInvariant | RegexOptions.ExplicitCapture)]
     private static partial Regex IdPattern();
+
     public const int MaxIdLength = 100;
 
     /// <summary>Why <paramref name="id"/> is not a valid package id, or null when it is. Empty text is not an error yet.</summary>
@@ -59,7 +60,10 @@ public static partial class ScratchpadPackages
                 }
             return new(packages, string.Join(" ", problems.Distinct()));
         }
-        catch (JsonException) { return new([], FirstLine(json)); }
+        catch (JsonException)
+        {
+            return new([], FirstLine(json));
+        }
     }
 
     /// <summary>The versions of the search result, newest first, without duplicates; prereleases after every stable version when asked for.</summary>
@@ -89,7 +93,10 @@ public static partial class ScratchpadPackages
             var search = ReadSearch(output);
             return search.Packages.Count == 0 && search.Problem.Length == 0 && error.Trim().Length > 0 ? search with { Problem = FirstLine(error) } : search;
         }
-        catch (System.ComponentModel.Win32Exception exception) { return new([], "Could not start dotnet: " + exception.Message); }
+        catch (System.ComponentModel.Win32Exception exception)
+        {
+            return new([], "Could not start dotnet: " + exception.Message);
+        }
     }
 
     private static void Problems(JsonElement element, List<string> problems)

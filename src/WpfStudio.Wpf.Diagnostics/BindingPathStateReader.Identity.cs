@@ -36,7 +36,10 @@ public static partial class BindingPathStateReader
             int status = Convert.ToInt32(shape.Status.GetValue(pathWorker));
             var identities = new List<WeakReference<object>?>();
             void Add(object? value) => identities.Add(value is null ? null : new(value));
-            Add(pathWorker); Add(path); Add(states); Add(infos);
+            Add(pathWorker);
+            Add(path);
+            Add(states);
+            Add(infos);
             int argumentCount = 0;
             for (int index = 0; index < states.Length; index++)
             {
@@ -48,8 +51,12 @@ public static partial class BindingPathStateReader
                     if (weak.GetType() != typeof(WeakReference)) return null;
                     owner = weak.Target;
                 }
-                Add(owner); Add(shape.StateInfo.GetValue(state)); Add(shape.StateType.GetValue(state));
-                Add(shape.StateView.GetValue(state)); Add(shape.InfoName.GetValue(info)); Add(shape.InfoPropertyName.GetValue(info));
+                Add(owner);
+                Add(shape.StateInfo.GetValue(state));
+                Add(shape.StateType.GetValue(state));
+                Add(shape.StateView.GetValue(state));
+                Add(shape.InfoName.GetValue(info));
+                Add(shape.InfoPropertyName.GetValue(info));
                 object? rawArgs = shape.StateArgs.GetValue(state);
                 if (rawArgs is not null and not object[]) return null;
                 var args = rawArgs as object[];
@@ -65,7 +72,10 @@ public static partial class BindingPathStateReader
                 !ReferenceEquals(states, shape.States.GetValue(pathWorker))) return null;
             return new(flags, status, identities.ToArray());
         }
-        catch (Exception exception) when (exception is not OutOfMemoryException) { return null; }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            return null;
+        }
     }
 
     /// <summary>Weak, non-serializable cached identities; no application metadata or value equality is invoked.</summary>
@@ -74,6 +84,7 @@ public static partial class BindingPathStateReader
         private readonly uint _flags;
         private readonly int _status;
         private readonly WeakReference<object>?[] _identities;
+
         internal CachedIdentity(uint flags, int status, WeakReference<object>?[] identities)
             => (_flags, _status, _identities) = (flags, status, identities);
 
@@ -84,7 +95,10 @@ public static partial class BindingPathStateReader
             {
                 var left = _identities[index];
                 var right = other._identities[index];
-                if (left is null || right is null) { if (left is not null || right is not null) return false; }
+                if (left is null || right is null)
+                {
+                    if (left is not null || right is not null) return false;
+                }
                 else if (!left.TryGetTarget(out var first) || !right.TryGetTarget(out var second) || !ReferenceEquals(first, second)) return false;
             }
             return true;

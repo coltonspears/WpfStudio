@@ -22,7 +22,11 @@ public static class WindowLayoutNames
     public static string Clean(string? name)
     {
         var builder = new StringBuilder();
-        foreach (var part in (name ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)) { if (builder.Length > 0) builder.Append(' '); builder.Append(part); }
+        foreach (var part in (name ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (builder.Length > 0) builder.Append(' ');
+            builder.Append(part);
+        }
         return builder.ToString();
     }
 

@@ -98,7 +98,10 @@ namespace WpfStudio.Core.Tests
                 Assert.Equal("01:30:00", Member(root, nameof(OrdersViewModel.Wait)).Text);
                 Assert.Equal(LiveDataKinds.Null, Member(root, nameof(OrdersViewModel.Note)).Kind);
             }
-            finally { CultureInfo.CurrentCulture = previous; }
+            finally
+            {
+                CultureInfo.CurrentCulture = previous;
+            }
         }
 
         [Fact]
@@ -152,7 +155,8 @@ namespace WpfStudio.Core.Tests
             var model = new SimpleViewModel { Title = "Inbox", Count = 2, Owner = new Customer { Name = "Ada" } };
             model.Items.Add(new Order { Id = 1, Total = 9.5m, Note = "{first}" });
             model.Items.Add(new Order { Id = 2 });
-            model.Tags.Add("red"); model.Tags.Add(" two  spaces ");
+            model.Tags.Add("red");
+            model.Tags.Add(" two  spaces ");
             var result = LiveDataSnapshotWriter.Write(new(Walk(model), ProjectAssembly, new HashSet<string>()));
             Assert.True(result.Success, result.Error);
             Assert.True(result.Creatable, string.Join(" ", result.Notes));
@@ -261,7 +265,10 @@ namespace WpfStudio.Core.Tests
                 Assert.Contains(problems, problem => problem.Contains("Summary", StringComparison.Ordinal));
                 Assert.Equal("Orders · \"current\"\nsecond line (2)", read.Summary);
             }
-            finally { CultureInfo.CurrentCulture = previous; }
+            finally
+            {
+                CultureInfo.CurrentCulture = previous;
+            }
         }
 
         [Fact]
@@ -420,7 +427,8 @@ namespace WpfStudio.Core.Tests
 namespace WpfStudio.Core.Tests.LiveDataFixtures
 {
     public enum OrderStatus { Open, Shipped }
-    [Flags] public enum Access { None = 0, Read = 1, Write = 2 }
+    [Flags]
+    public enum Access { None = 0, Read = 1, Write = 2 }
 
     public sealed class Node
     {
@@ -450,7 +458,10 @@ namespace WpfStudio.Core.Tests.LiveDataFixtures
 
     public sealed class Holder
     {
-        public sealed class Inner { public int Value { get; set; } }
+        public sealed class Inner
+        {
+            public int Value { get; set; }
+        }
     }
 
     /// <summary>A view model XAML can build: a parameterless constructor, setters, and lists it creates itself.</summary>
@@ -483,14 +494,41 @@ namespace WpfStudio.Core.Tests.LiveDataFixtures
         public ObservableCollection<Order> Orders { get; } = [];
         public IReadOnlyList<int>? Numbers { get; set; }
         public string Summary => Title + " (" + Orders.Count.ToString(CultureInfo.InvariantCulture) + ")";
-        public string Password { get => throw new InvalidOperationException("The password must not be read."); set => _password = value; }
+
+        public string Password
+        {
+            get => throw new InvalidOperationException("The password must not be read.");
+            set => _password = value;
+        }
+
         public string StoredSecret() => _password;
         public string ConnectionString => throw new InvalidOperationException("Must not be read.");
         public byte[] ApiKeyBytes => throw new InvalidOperationException("Must not be read.");
         public int CommandReads { get; private set; }
-        public ICommand SaveCommand { get { CommandReads++; return null!; } }
+
+        public ICommand SaveCommand
+        {
+            get
+            {
+                CommandReads++;
+                return null!;
+            }
+        }
+
         public int LazyRuns { get; private set; }
-        public IEnumerable<int> Lazy { get { foreach (int value in new[] { 1, 2 }) { LazyRuns++; yield return value; } } }
+
+        public IEnumerable<int> Lazy
+        {
+            get
+            {
+                foreach (int value in new[] { 1, 2 })
+                {
+                    LazyRuns++;
+                    yield return value;
+                }
+            }
+        }
+
         public Dictionary<string, int> Lookup { get; } = new() { ["a"] = 1 };
         public Task Loading { get; } = Task.CompletedTask;
         public CultureInfo Culture { get; } = CultureInfo.InvariantCulture;

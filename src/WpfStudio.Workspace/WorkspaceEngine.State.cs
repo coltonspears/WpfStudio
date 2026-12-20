@@ -42,10 +42,48 @@ public sealed partial class WorkspaceEngine
     }
 
     // What requests answer from, and the generation every snapshot of it is checked against.
-    private Solution? CurrentSolution { get { AssertGateHeld(); return field; } set { AssertGateHeld(); field = value; } }
-    private long SemanticRevision { get { AssertGateHeld(); return field; } set { AssertGateHeld(); field = value; } }
+    private Solution? CurrentSolution
+    {
+        get
+        {
+            AssertGateHeld();
+            return field;
+        }
+        set
+        {
+            AssertGateHeld();
+            field = value;
+        }
+    }
+
+    private long SemanticRevision
+    {
+        get
+        {
+            AssertGateHeld();
+            return field;
+        }
+        set
+        {
+            AssertGateHeld();
+            field = value;
+        }
+    }
+
     // Typing filters the open popup without asking for a new list, so what describes its entries has to outlive the edits that clear _completions.
-    private OpenCompletionList? OpenCompletions { get { AssertGateHeld(); return field; } set { AssertGateHeld(); field = value; } }
+    private OpenCompletionList? OpenCompletions
+    {
+        get
+        {
+            AssertGateHeld();
+            return field;
+        }
+        set
+        {
+            AssertGateHeld();
+            field = value;
+        }
+    }
 
     private void AssertGateHeld() => Debug.Assert(Monitor.IsEntered(_gate));
 
@@ -73,15 +111,51 @@ public sealed partial class WorkspaceEngine
     {
         private readonly Dictionary<string, (long Version, string Text)> _open = new(StringComparer.OrdinalIgnoreCase);
 
-        public bool IsOpen(string path) { Held(); return _open.ContainsKey(path); }
-        public long? OpenVersion(string path) { Held(); return _open.TryGetValue(path, out var document) ? document.Version : null; }
+        public bool IsOpen(string path)
+        {
+            Held();
+            return _open.ContainsKey(path);
+        }
+
+        public long? OpenVersion(string path)
+        {
+            Held();
+            return _open.TryGetValue(path, out var document) ? document.Version : null;
+        }
+
         /// <summary>A document the client has not opened is at version 0.</summary>
         public long Version(string path) => OpenVersion(path) ?? 0;
-        public string? Text(string path) { Held(); return _open.TryGetValue(path, out var document) ? document.Text : null; }
-        public void Set(string path, long version, string text) { Held(); _open[path] = (version, text); }
-        public void Remove(string path) { Held(); _open.Remove(path); }
-        public void Clear() { Held(); _open.Clear(); }
-        public Dictionary<string, long> Versions() { Held(); return _open.ToDictionary(pair => pair.Key, pair => pair.Value.Version, StringComparer.OrdinalIgnoreCase); }
+
+        public string? Text(string path)
+        {
+            Held();
+            return _open.TryGetValue(path, out var document) ? document.Text : null;
+        }
+
+        public void Set(string path, long version, string text)
+        {
+            Held();
+            _open[path] = (version, text);
+        }
+
+        public void Remove(string path)
+        {
+            Held();
+            _open.Remove(path);
+        }
+
+        public void Clear()
+        {
+            Held();
+            _open.Clear();
+        }
+
+        public Dictionary<string, long> Versions()
+        {
+            Held();
+            return _open.ToDictionary(pair => pair.Key, pair => pair.Value.Version, StringComparer.OrdinalIgnoreCase);
+        }
+
         public XamlDocumentOverlay[] XamlOverlays()
         {
             Held();
@@ -100,16 +174,74 @@ public sealed partial class WorkspaceEngine
         private bool _loadAttempted;
         private bool _inventoryReady;
 
-        public bool IsLoading { get { Held(); return _loadsInProgress != 0; } }
+        public bool IsLoading
+        {
+            get
+            {
+                Held();
+                return _loadsInProgress != 0;
+            }
+        }
+
         /// <summary>The published solution is a saved one, and project files changed after it was saved.</summary>
-        public bool IsModelOutOfDate { get { Held(); return field; } set { Held(); field = value; } }
-        public bool IsInventoryMissing { get { Held(); return _loadsInProgress != 0 || _loadAttempted && !_inventoryReady; } }
-        public void BeginLoad() { Held(); _loadAttempted = true; BeginRefresh(); }
-        public void BeginRefresh() { Held(); _inventoryReady = false; _loadsInProgress++; }
-        public void InventoryPublished(bool ready) { Held(); _inventoryReady = ready; }
-        public void EndLoad() { Held(); _loadsInProgress--; }
+        public bool IsModelOutOfDate
+        {
+            get
+            {
+                Held();
+                return field;
+            }
+            set
+            {
+                Held();
+                field = value;
+            }
+        }
+
+        public bool IsInventoryMissing
+        {
+            get
+            {
+                Held();
+                return _loadsInProgress != 0 || _loadAttempted && !_inventoryReady;
+            }
+        }
+
+        public void BeginLoad()
+        {
+            Held();
+            _loadAttempted = true;
+            BeginRefresh();
+        }
+
+        public void BeginRefresh()
+        {
+            Held();
+            _inventoryReady = false;
+            _loadsInProgress++;
+        }
+
+        public void InventoryPublished(bool ready)
+        {
+            Held();
+            _inventoryReady = ready;
+        }
+
+        public void EndLoad()
+        {
+            Held();
+            _loadsInProgress--;
+        }
+
         // Returned for the caller to dispose: closing a workspace does not belong under the lock.
-        public Microsoft.CodeAnalysis.Workspace? ReplaceWorkspace(Microsoft.CodeAnalysis.Workspace? next) { Held(); var previous = _current; _current = next; return previous; }
+        public Microsoft.CodeAnalysis.Workspace? ReplaceWorkspace(Microsoft.CodeAnalysis.Workspace? next)
+        {
+            Held();
+            var previous = _current;
+            _current = next;
+            return previous;
+        }
+
         public Acquired? ExchangePrepared(Acquired? next) => Interlocked.Exchange(ref _prepared, next);
     }
 
@@ -117,20 +249,126 @@ public sealed partial class WorkspaceEngine
     {
         // Serializes builds; it is awaited, so never while the gate is held.
         public SemaphoreSlim BuildGate { get; } = new(1, 1);
+
         // Authored buffers and actual MSBuild documents are the inputs. Editor-derived page
         // partials exist only in CurrentSolution, never in the workspace or on disk.
-        public Solution? Authored { get { Held(); return field; } set { Held(); field = value; } }
-        public XamlPageSemanticProjectionResult? Result { get { Held(); return field; } private set { Held(); field = value; } }
-        // The authored solution Result was built from. While it is still the authored solution, only page texts can have changed.
-        public Solution? ResultAuthored { get { Held(); return field; } private set { Held(); field = value; } }
-        public bool Pending { get { Held(); return field; } private set { Held(); field = value; } }
-        public long Epoch { get { Held(); return field; } private set { Held(); field = value; } }
-        public long LoadEpoch { get { Held(); return field; } private set { Held(); field = value; } }
-        public Dictionary<string, string> Texts { get { Held(); return field; } } = new(StringComparer.OrdinalIgnoreCase);
-        public Dictionary<string, string> ReadStatuses { get { Held(); return field; } } = new(StringComparer.OrdinalIgnoreCase);
-        public Dictionary<string, string> NameStatuses { get { Held(); return field; } } = new(StringComparer.OrdinalIgnoreCase);
+        public Solution? Authored
+        {
+            get
+            {
+                Held();
+                return field;
+            }
+            set
+            {
+                Held();
+                field = value;
+            }
+        }
 
-        public void Invalidate() { Pending = true; Epoch++; }
+        public XamlPageSemanticProjectionResult? Result
+        {
+            get
+            {
+                Held();
+                return field;
+            }
+            private set
+            {
+                Held();
+                field = value;
+            }
+        }
+
+        // The authored solution Result was built from. While it is still the authored solution, only page texts can have changed.
+        public Solution? ResultAuthored
+        {
+            get
+            {
+                Held();
+                return field;
+            }
+            private set
+            {
+                Held();
+                field = value;
+            }
+        }
+
+        public bool Pending
+        {
+            get
+            {
+                Held();
+                return field;
+            }
+            private set
+            {
+                Held();
+                field = value;
+            }
+        }
+
+        public long Epoch
+        {
+            get
+            {
+                Held();
+                return field;
+            }
+            private set
+            {
+                Held();
+                field = value;
+            }
+        }
+
+        public long LoadEpoch
+        {
+            get
+            {
+                Held();
+                return field;
+            }
+            private set
+            {
+                Held();
+                field = value;
+            }
+        }
+
+        public Dictionary<string, string> Texts
+        {
+            get
+            {
+                Held();
+                return field;
+            }
+        } = new(StringComparer.OrdinalIgnoreCase);
+
+        public Dictionary<string, string> ReadStatuses
+        {
+            get
+            {
+                Held();
+                return field;
+            }
+        } = new(StringComparer.OrdinalIgnoreCase);
+
+        public Dictionary<string, string> NameStatuses
+        {
+            get
+            {
+                Held();
+                return field;
+            }
+        } = new(StringComparer.OrdinalIgnoreCase);
+
+        public void Invalidate()
+        {
+            Pending = true;
+            Epoch++;
+        }
 
         public void Published(XamlPageSemanticProjectionResult result, Solution authored)
         {
@@ -159,17 +397,80 @@ public sealed partial class WorkspaceEngine
     {
         // Serializes sweeps; it is awaited, so never while the gate is held.
         public SemaphoreSlim RefreshGate { get; } = new(1, 1);
-        public Dictionary<string, DocumentId[]> Documents { get { Held(); return field; } } = new(StringComparer.OrdinalIgnoreCase);
-        public Dictionary<string, string> Unavailable { get { Held(); return field; } } = new(StringComparer.OrdinalIgnoreCase);
-        /// <summary>Files something says changed. Their projects' XAML contexts are withheld until these are read.</summary>
-        public HashSet<string> Pending { get { Held(); return field; } } = new(StringComparer.OrdinalIgnoreCase);
-        /// <summary>Files a verification has not reached yet. Nothing says these changed, so they withhold nothing.</summary>
-        public HashSet<string> Verifying { get { Held(); return field; } } = new(StringComparer.OrdinalIgnoreCase);
-        public string? Cursor { get { Held(); return field; } set { Held(); field = value; } }
-        /// <summary>When a verification last reached every known file.</summary>
-        public long LastVerified { get { Held(); return field; } set { Held(); field = value; } }
 
-        public void Settled(string path) { Unavailable.Remove(path); Pending.Remove(path); Verifying.Remove(path); }
+        public Dictionary<string, DocumentId[]> Documents
+        {
+            get
+            {
+                Held();
+                return field;
+            }
+        } = new(StringComparer.OrdinalIgnoreCase);
+
+        public Dictionary<string, string> Unavailable
+        {
+            get
+            {
+                Held();
+                return field;
+            }
+        } = new(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>Files something says changed. Their projects' XAML contexts are withheld until these are read.</summary>
+        public HashSet<string> Pending
+        {
+            get
+            {
+                Held();
+                return field;
+            }
+        } = new(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>Files a verification has not reached yet. Nothing says these changed, so they withhold nothing.</summary>
+        public HashSet<string> Verifying
+        {
+            get
+            {
+                Held();
+                return field;
+            }
+        } = new(StringComparer.OrdinalIgnoreCase);
+
+        public string? Cursor
+        {
+            get
+            {
+                Held();
+                return field;
+            }
+            set
+            {
+                Held();
+                field = value;
+            }
+        }
+
+        /// <summary>When a verification last reached every known file.</summary>
+        public long LastVerified
+        {
+            get
+            {
+                Held();
+                return field;
+            }
+            set
+            {
+                Held();
+                field = value;
+            }
+        }
+
+        public void Settled(string path)
+        {
+            Unavailable.Remove(path);
+            Pending.Remove(path);
+            Verifying.Remove(path);
+        }
 
         public void Reset()
         {
@@ -186,10 +487,41 @@ public sealed partial class WorkspaceEngine
     // project ownership: these inventories come from the evaluated workspace only.
     private sealed class XamlOwnership(object gate) : GatedState(gate)
     {
-        public Dictionary<ProjectId, string[]> Files { get { Held(); return field; } } = [];
-        public Dictionary<ProjectId, ResourceInventory> Resources { get { Held(); return field; } } = [];
-        public HashSet<ProjectId> Unavailable { get { Held(); return field; } } = [];
-        public Dictionary<string, HashSet<ProjectId>> Owners { get { Held(); return field; } } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<ProjectId, string[]> Files
+        {
+            get
+            {
+                Held();
+                return field;
+            }
+        } = [];
+
+        public Dictionary<ProjectId, ResourceInventory> Resources
+        {
+            get
+            {
+                Held();
+                return field;
+            }
+        } = [];
+
+        public HashSet<ProjectId> Unavailable
+        {
+            get
+            {
+                Held();
+                return field;
+            }
+        } = [];
+
+        public Dictionary<string, HashSet<ProjectId>> Owners
+        {
+            get
+            {
+                Held();
+                return field;
+            }
+        } = new(StringComparer.OrdinalIgnoreCase);
 
         public bool IsEvaluated(ProjectId project) => !Unavailable.Contains(project) && Files.ContainsKey(project);
 
@@ -214,7 +546,14 @@ public sealed partial class WorkspaceEngine
         private readonly LinkedList<(BatchCacheKey Key, BatchAnalysis Analysis)> _order = new();
         private int _diagnostics;
 
-        public int Count { get { Held(); return _entries.Count; } }
+        public int Count
+        {
+            get
+            {
+                Held();
+                return _entries.Count;
+            }
+        }
 
         public BatchAnalysis? Find(BatchCacheKey key)
         {
@@ -225,12 +564,22 @@ public sealed partial class WorkspaceEngine
             return node.Value.Analysis;
         }
 
-        public void Clear() { Held(); _entries.Clear(); _order.Clear(); _diagnostics = 0; }
+        public void Clear()
+        {
+            Held();
+            _entries.Clear();
+            _order.Clear();
+            _diagnostics = 0;
+        }
 
         public void Add(BatchCacheKey key, BatchAnalysis analysis)
         {
             Held();
-            if (_entries.Remove(key, out var replaced)) { _order.Remove(replaced); _diagnostics -= replaced.Value.Analysis.Diagnostics.Length; }
+            if (_entries.Remove(key, out var replaced))
+            {
+                _order.Remove(replaced);
+                _diagnostics -= replaced.Value.Analysis.Diagnostics.Length;
+            }
             while (_order.First is { } oldest && (_entries.Count >= Capacity || _diagnostics + analysis.Diagnostics.Length > 8192))
             {
                 _order.RemoveFirst();
@@ -244,25 +593,114 @@ public sealed partial class WorkspaceEngine
 
     private sealed class ProjectDiagnosticsState(object gate) : GatedState(gate)
     {
-        public Dictionary<ProjectId, ProjectDiagnosticsPass> Passes { get { Held(); return field; } } = [];
-        public Dictionary<string, ReportedDiagnostics> Reported { get { Held(); return field; } } = new(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<ProjectId, ProjectDiagnosticsPass> Passes
+        {
+            get
+            {
+                Held();
+                return field;
+            }
+        } = [];
+
+        public Dictionary<string, ReportedDiagnostics> Reported
+        {
+            get
+            {
+                Held();
+                return field;
+            }
+        } = new(StringComparer.OrdinalIgnoreCase);
+
         /// <summary>The errors of every project compiled so far, from the last pass that finished.</summary>
-        public Dictionary<ProjectId, WorkspaceDiagnostic[]> Errors { get { Held(); return field; } } = [];
+        public Dictionary<ProjectId, WorkspaceDiagnostic[]> Errors
+        {
+            get
+            {
+                Held();
+                return field;
+            }
+        } = [];
+
         /// <summary>Projects whose errors may have changed since, and which change that was, so that a check knows when another came after it.</summary>
-        public Dictionary<ProjectId, long> Due { get { Held(); return field; } } = [];
+        public Dictionary<ProjectId, long> Due
+        {
+            get
+            {
+                Held();
+                return field;
+            }
+        } = [];
+
         /// <summary>What each page last declared to C#. Null until the first projection, which is what the projects were loaded with.</summary>
-        public Dictionary<(ProjectId Project, string Path), string>? PageDeclarations { get { Held(); return field; } set { Held(); field = value; } }
+        public Dictionary<(ProjectId Project, string Path), string>? PageDeclarations
+        {
+            get
+            {
+                Held();
+                return field;
+            }
+            set
+            {
+                Held();
+                field = value;
+            }
+        }
+
         /// <summary>Requests somebody is waiting for that need the processors more than a check does.</summary>
-        public int Urgent { get { Held(); return field; } set { Held(); field = value; } }
-        public bool IsChecking { get { Held(); return field; } set { Held(); field = value; } }
-        public CancellationTokenSource Checks { get { Held(); return field; } private set { Held(); field = value; } } = new();
+        public int Urgent
+        {
+            get
+            {
+                Held();
+                return field;
+            }
+            set
+            {
+                Held();
+                field = value;
+            }
+        }
+
+        public bool IsChecking
+        {
+            get
+            {
+                Held();
+                return field;
+            }
+            set
+            {
+                Held();
+                field = value;
+            }
+        }
+
+        public CancellationTokenSource Checks
+        {
+            get
+            {
+                Held();
+                return field;
+            }
+            private set
+            {
+                Held();
+                field = value;
+            }
+        } = new();
+
         private long _mark;
         private long _lastChange;
         private long _roundStarted;
         private long _roundEnded;
         private TimeSpan _rest;
 
-        public void RoundStarted() { Held(); if (_roundStarted == 0) _roundStarted = Stopwatch.GetTimestamp(); }
+        public void RoundStarted()
+        {
+            Held();
+            if (_roundStarted == 0) _roundStarted = Stopwatch.GetTimestamp();
+        }
+
         public void RoundEnded()
         {
             Held();
@@ -295,7 +733,10 @@ public sealed partial class WorkspaceEngine
             {
                 Due[project] = ++_mark;
                 if (!Passes.TryGetValue(project, out var pass) || pass.Diagnostics is not null) continue;
-                try { pass.Cancellation.Cancel(); }
+                try
+                {
+                    pass.Cancellation.Cancel();
+                }
                 catch (ObjectDisposedException) { }
                 pass.Cancellation.Dispose();
                 Passes.Remove(project);
@@ -321,7 +762,11 @@ public sealed partial class WorkspaceEngine
             Held();
             var due = new List<ProjectId>();
             foreach (var project in solution.Projects)
-                if (known.TryGetValue(Key(project), out var errors)) { Errors[project.Id] = errors; due.Add(project.Id); }
+                if (known.TryGetValue(Key(project), out var errors))
+                {
+                    Errors[project.Id] = errors;
+                    due.Add(project.Id);
+                }
             MarkDue(due);
         }
 
@@ -338,7 +783,10 @@ public sealed partial class WorkspaceEngine
             {
                 if (pass.Diagnostics is null)
                 {
-                    try { pass.Cancellation.Cancel(); }
+                    try
+                    {
+                        pass.Cancellation.Cancel();
+                    }
                     catch (ObjectDisposedException) { }
                 }
                 pass.Cancellation.Dispose();
@@ -364,13 +812,32 @@ public sealed partial class WorkspaceEngine
 
         private readonly Dictionary<string, File> _files = new(StringComparer.OrdinalIgnoreCase);
 
-        public File For(string path) { Held(); return _files.TryGetValue(path, out var file) ? file : _files[path] = new(); }
-        public bool IsCurrent(string path, File file) { Held(); return _files.TryGetValue(path, out var current) && ReferenceEquals(current, file); }
-        public void Clear() { Held(); _files.Clear(); }
+        public File For(string path)
+        {
+            Held();
+            return _files.TryGetValue(path, out var file) ? file : _files[path] = new();
+        }
+
+        public bool IsCurrent(string path, File file)
+        {
+            Held();
+            return _files.TryGetValue(path, out var current) && ReferenceEquals(current, file);
+        }
+
+        public void Clear()
+        {
+            Held();
+            _files.Clear();
+        }
+
         public void NamesChanged(IReadOnlyCollection<string> names)
         {
             Held();
-            foreach (var file in _files.Values) { file.ChangedNames.UnionWith(names); file.Edits++; }
+            foreach (var file in _files.Values)
+            {
+                file.ChangedNames.UnionWith(names);
+                file.Edits++;
+            }
         }
     }
 
@@ -380,12 +847,40 @@ public sealed partial class WorkspaceEngine
         private readonly ConcurrentDictionary<string, (Document Document, long Version, T Item)> _entries = new();
         private long _request;
 
-        public long Begin() { Held(); _entries.Clear(); return ++_request; }
-        public bool IsLatest(long request) { Held(); return request == _request; }
-        public string Add(Document document, long version, T item) { Held(); var id = Guid.NewGuid().ToString("N"); _entries[id] = (document, version, item); return id; }
-        public void Clear() { Held(); _entries.Clear(); }
+        public long Begin()
+        {
+            Held();
+            _entries.Clear();
+            return ++_request;
+        }
+
+        public bool IsLatest(long request)
+        {
+            Held();
+            return request == _request;
+        }
+
+        public string Add(Document document, long version, T item)
+        {
+            Held();
+            var id = Guid.NewGuid().ToString("N");
+            _entries[id] = (document, version, item);
+            return id;
+        }
+
+        public void Clear()
+        {
+            Held();
+            _entries.Clear();
+        }
+
         // Takes no lock: whoever uses an entry checks its solution against the current one under the gate.
         public bool TryGet(string id, out (Document Document, long Version, T Item) entry) => _entries.TryGetValue(id, out entry);
-        public bool Contains(string id) { Held(); return _entries.ContainsKey(id); }
+
+        public bool Contains(string id)
+        {
+            Held();
+            return _entries.ContainsKey(id);
+        }
     }
 }

@@ -27,8 +27,14 @@ public static class WindowLayoutXml
     {
         var target = Parse(layout);
         XDocument now;
-        try { now = Parse(current); }
-        catch (XmlException) { return layout; }
+        try
+        {
+            now = Parse(current);
+        }
+        catch (XmlException)
+        {
+            return layout;
+        }
         var targetAreas = DocumentAreas(target.Root!);
         var currentAreas = DocumentAreas(now.Root!);
         if (targetAreas.Count > 0 && currentAreas.Count > 0)
@@ -38,7 +44,11 @@ public static class WindowLayoutXml
             for (var position = 0; position < targetAreas.Count; position++)
             {
                 var area = targetAreas[position];
-                if (position >= currentAreas.Count) { area.Descendants(Document).Remove(); continue; }
+                if (position >= currentAreas.Count)
+                {
+                    area.Descendants(Document).Remove();
+                    continue;
+                }
                 var tools = area.Descendants(Anchorable).ToList();
                 var replacement = WithoutTools(new XElement(currentAreas[position]));
                 foreach (var name in SizeAttributes) replacement.SetAttributeValue(name, area.Attribute(name)?.Value);
@@ -57,7 +67,11 @@ public static class WindowLayoutXml
         var windows = now.Root!.Element(FloatingWindows)?.Elements(DocumentWindow).Select(window => WithoutTools(new XElement(window))).ToList() ?? [];
         if (windows.Count > 0)
         {
-            if (floating is null) { floating = new XElement(FloatingWindows); if (target.Root.Element(Hidden) is { } hidden) hidden.AddBeforeSelf(floating); else target.Root.Add(floating); }
+            if (floating is null)
+            {
+                floating = new XElement(FloatingWindows);
+                if (target.Root.Element(Hidden) is { } hidden) hidden.AddBeforeSelf(floating); else target.Root.Add(floating);
+            }
             floating.Add(windows);
         }
         RemoveDuplicates(target.Root);
@@ -134,7 +148,11 @@ public static class WindowLayoutXml
 
     private static XElement? FirstPane(XElement area) => area.DescendantsAndSelf(DocumentPane).FirstOrDefault();
 
-    private static XElement WithoutTools(XElement element) { element.Descendants(Anchorable).Remove(); return element; }
+    private static XElement WithoutTools(XElement element)
+    {
+        element.Descendants(Anchorable).Remove();
+        return element;
+    }
 
     /// <summary>The window gives each pane and document one place; the first one, in the docked area before the hidden list, stays.</summary>
     private static void RemoveDuplicates(XElement root)

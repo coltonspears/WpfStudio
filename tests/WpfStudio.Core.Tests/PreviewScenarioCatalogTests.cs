@@ -55,12 +55,16 @@ public sealed class PreviewScenarioCatalogTests : IDisposable
     public async Task MissingConfigurationAndUnknownViewsReturnNoImplicitScenario()
     {
         var absent = await PreviewScenarioCatalog.LoadAsync(_directory, View);
-        Assert.Empty(absent.Scenarios); Assert.Empty(absent.Warnings);
+        Assert.Empty(absent.Scenarios);
+        Assert.Empty(absent.Warnings);
         var noProject = await PreviewScenarioCatalog.LoadAsync(null, View);
-        Assert.Null(noProject.Path); Assert.Empty(noProject.Scenarios); Assert.Empty(noProject.Warnings);
+        Assert.Null(noProject.Path);
+        Assert.Empty(noProject.Scenarios);
+        Assert.Empty(noProject.Warnings);
         await Write("""{"version":1,"views":[]} """);
         var empty = await PreviewScenarioCatalog.LoadAsync(_directory, View);
-        Assert.Empty(empty.Scenarios); Assert.Empty(empty.Warnings);
+        Assert.Empty(empty.Scenarios);
+        Assert.Empty(empty.Warnings);
     }
 
     [Theory]
@@ -89,7 +93,8 @@ public sealed class PreviewScenarioCatalogTests : IDisposable
         await Write("{\"version\":1,\"views\":[{\"path\":\"Views/Customer.xaml\",\"scenarios\":[" +
             "{\"name\":\"Valid first\",\"viewFactory\":{\"typeName\":\"App.Data\",\"methodName\":\"Make\"}}," + invalid + "]}]}");
         var result = await PreviewScenarioCatalog.LoadAsync(_directory, View);
-        Assert.Empty(result.Scenarios); Assert.NotEmpty(result.Warnings);
+        Assert.Empty(result.Scenarios);
+        Assert.NotEmpty(result.Warnings);
     }
 
     [Fact]
@@ -119,7 +124,8 @@ public sealed class PreviewScenarioCatalogTests : IDisposable
         Assert.Contains("256 KiB", Assert.Single((await PreviewScenarioCatalog.LoadAsync(_directory, View)).Warnings));
         await Write(Catalog(Enumerable.Range(0, 65).Select(index => new { name = "Scenario " + index, dataContextFactory = Factory() })));
         Assert.Contains("at most 64", Assert.Single((await PreviewScenarioCatalog.LoadAsync(_directory, View)).Warnings));
-        using var cancellation = new CancellationTokenSource(); cancellation.Cancel();
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => PreviewScenarioCatalog.LoadAsync(_directory, View, cancellation.Token));
     }
 
@@ -151,8 +157,10 @@ public sealed class PreviewScenarioCatalogTests : IDisposable
     }
 
     private static object Factory() => new { typeName = "App.Samples", methodName = "Create" };
+
     private static string Catalog<T>(IEnumerable<T> scenarios) => JsonSerializer.Serialize(new
     { version = 1, views = new[] { new { path = "Views/Customer.xaml", scenarios } } });
+
     private Task Write(string text) => File.WriteAllTextAsync(Path.Combine(_directory, PreviewScenarioCatalog.FileName), text);
     public void Dispose() => Directory.Delete(_directory, recursive: true);
 }

@@ -20,7 +20,8 @@ public sealed class CachingDataReaderTests
             (0x30F00, 512), (0x31000, 4), (0x31000 + 4_990, 32), (0x50000, 8), (0x2FFFF, 2)
         })
         {
-            var actual = new byte[length]; var wanted = new byte[length];
+            var actual = new byte[length];
+            var wanted = new byte[length];
             var read = reader.Read(address, actual);
             Assert.Equal(expected.Read(address, wanted), read);
             Assert.Equal(wanted[..read], actual[..read]);

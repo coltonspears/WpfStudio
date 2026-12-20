@@ -43,6 +43,7 @@ public static class DebugThreadsKinds
     private static readonly string[] PoolNames = [".NET TP Worker", ".NET ThreadPool Worker", ".NET TP Gate", ".NET ThreadPool Gate", ".NET TP IO", ".NET ThreadPool IO", ".NET TP Wait", ".NET ThreadPool Wait"];
     private static readonly string[] FinalizerFrames = ["System.GC.RunFinalizers", "System.Runtime.InteropServices.ComWrappers.CallFinalizer*"];
     private static readonly string[] TimerFrames = ["System.Threading.TimerQueue.TimerThread"];
+
     private static readonly DebugThreadsRuleIndex<DebugThreadsKind> KindFrames = new([
         .. DebugThreadsRules.MessageLoopFrames.Select(rule => (rule, DebugThreadsKind.Ui)), .. FinalizerFrames.Select(rule => (rule, DebugThreadsKind.Finalizer)),
         .. TimerFrames.Select(rule => (rule, DebugThreadsKind.Timer)), .. DebugThreadsRules.PoolParkFrames.Concat(DebugThreadsRules.WorkItemFrames).Select(rule => (rule, DebugThreadsKind.PoolWorker))]);

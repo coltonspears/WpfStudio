@@ -57,7 +57,10 @@ public sealed class ScratchpadRunner : IScratchpadRunner
         Task<ScratchpadSdkCheck> check;
         lock (_sdkGate) check = _sdk ??= ReadSdkAsync(directory);
         ScratchpadSdkCheck result;
-        try { result = await check.WaitAsync(cancellationToken).ConfigureAwait(false); }
+        try
+        {
+            result = await check.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             lock (_sdkGate) if (ReferenceEquals(_sdk, check)) _sdk = null;
@@ -76,7 +79,10 @@ public sealed class ScratchpadRunner : IScratchpadRunner
             var (exitCode, output, error) = await ScratchpadProcess.CaptureAsync(start, CancellationToken.None).ConfigureAwait(false);
             return ReadSdkVersion(exitCode, output + error);
         }
-        catch (Win32Exception exception) { return new(false, null, "WpfStudio could not start dotnet (" + exception.Message + "). Install the .NET 10 SDK or later from https://dot.net to run scratchpads."); }
+        catch (Win32Exception exception)
+        {
+            return new(false, null, "WpfStudio could not start dotnet (" + exception.Message + "). Install the .NET 10 SDK or later from https://dot.net to run scratchpads.");
+        }
     }
 
     /// <summary>Reads the output of <c>dotnet --version</c>.</summary>
@@ -101,7 +107,11 @@ public sealed class ScratchpadRunner : IScratchpadRunner
         cancellationToken.ThrowIfCancellationRequested();
         using var process = Process.Start(start) ?? throw new InvalidOperationException("Could not start dotnet.");
         // Console.ReadLine gets the end of input at once, rather than waiting for a keyboard that is not there.
-        try { process.StandardInput.Close(); } catch (IOException) { }
+        try
+        {
+            process.StandardInput.Close();
+        }
+        catch (IOException) { }
         state.Begin();
         var output = ReadLinesAsync(process.StandardOutput, line => state.Add(line, false));
         var error = ReadLinesAsync(process.StandardError, line => state.Add(line, true));
@@ -110,15 +120,24 @@ public sealed class ScratchpadRunner : IScratchpadRunner
             await process.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false);
             var readers = Task.WhenAll(output, error);
             // A program can leave a process behind that holds the output open after dotnet has exited; Stop still ends the run.
-            try { await readers.WaitAsync(cancellationToken).ConfigureAwait(false); }
-            catch (OperationCanceledException) { await Task.WhenAny(readers, Task.Delay(TimeSpan.FromSeconds(2), CancellationToken.None)).ConfigureAwait(false); }
+            try
+            {
+                await readers.WaitAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                await Task.WhenAny(readers, Task.Delay(TimeSpan.FromSeconds(2), CancellationToken.None)).ConfigureAwait(false);
+            }
         }
         return state.Finish(cancellationToken.IsCancellationRequested ? null : process.ExitCode, cancellationToken.IsCancellationRequested);
     }
 
     private static async Task ReadLinesAsync(StreamReader reader, Action<string> line)
     {
-        try { while (await reader.ReadLineAsync().ConfigureAwait(false) is { } text) line(text); }
+        try
+        {
+            while (await reader.ReadLineAsync().ConfigureAwait(false) is { } text) line(text);
+        }
         catch (IOException) { }
         catch (ObjectDisposedException) { }
     }
@@ -236,7 +255,10 @@ internal static class ScratchpadProcess
 
     public static void Kill(Process process)
     {
-        try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
+        try
+        {
+            if (!process.HasExited) process.Kill(entireProcessTree: true);
+        }
         catch (InvalidOperationException) { }
         catch (Win32Exception) { }
         catch (NotSupportedException) { }

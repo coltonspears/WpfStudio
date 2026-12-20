@@ -102,7 +102,8 @@ public sealed class FileNestingReplanTests
     public void OffTakesEveryNestedFileOutIntoTheFolder()
     {
         var shown = Shown();
-        shown["Page.xaml"] = null; shown["Page.xaml.cs"] = "Page.xaml";
+        shown["Page.xaml"] = null;
+        shown["Page.xaml.cs"] = "Page.xaml";
         Assert.Equal([new FileNestingMove("Page.xaml.cs", null)], FileNestingRules.Replan(shown, FileNestingMode.Off));
     }
 

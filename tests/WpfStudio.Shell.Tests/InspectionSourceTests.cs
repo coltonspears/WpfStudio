@@ -47,11 +47,22 @@ public sealed class InspectionSourceVerificationTests
             context.Shell.ActiveDocument.NavigationRequested += () => navigations++;
             switch (change)
             {
-                case "edited": document.Content = "<Grid />"; break;
-                case "edit-round-trip": document.Content = "<Grid />"; document.Content = Source; break;
-                case "context": current = false; break;
-                case "closed": context.Store.Close(document); break;
-                case "active-editor": context.Shell.ActiveDocument = null; break;
+                case "edited":
+                    document.Content = "<Grid />";
+                    break;
+                case "edit-round-trip":
+                    document.Content = "<Grid />";
+                    document.Content = Source;
+                    break;
+                case "context":
+                    current = false;
+                    break;
+                case "closed":
+                    context.Store.Close(document);
+                    break;
+                case "active-editor":
+                    context.Shell.ActiveDocument = null;
+                    break;
             }
         };
         var status = context.Shell.NavigateVerifiedInspectionSource(source);
@@ -94,6 +105,7 @@ public sealed partial class InspectionViewModelTests
     {
         Source = new($"pack://application:,,,/Demo;component/{id}.xaml", 2, 5)
     };
+
     private static FakeSession SourceSession() => new() { Nodes = [SourceNode("first"), SourceNode("second")] };
 
     [Theory]
@@ -143,7 +155,11 @@ public sealed partial class InspectionViewModelTests
         session.Modules = _ => ready.Task; // Deliberately ignores cancellation, like a late transport response.
         await using var model = new InspectionViewModel(new InlineDispatcher()) { AutoRefresh = false };
         int navigations = 0;
-        model.StubHost().Source = (_, _) => { navigations++; return Task.FromResult("Stale navigation"); };
+        model.StubHost().Source = (_, _) =>
+        {
+            navigations++;
+            return Task.FromResult("Stale navigation");
+        };
         await model.AttachAsync(session, debugging: true);
         model.SelectedNode = model.Tree[0];
         var pending = model.ShowSourceCommand.ExecuteAsync(null);
@@ -171,7 +187,11 @@ public sealed partial class InspectionViewModelTests
         var session = SourceSession();
         await using var model = new InspectionViewModel(new InlineDispatcher()) { AutoRefresh = false };
         InspectionSourceRequest? captured = null;
-        model.StubHost().Source = (request, _) => { captured = request; return ready.Task; };
+        model.StubHost().Source = (request, _) =>
+        {
+            captured = request;
+            return ready.Task;
+        };
         await model.AttachAsync(session, debugging: true);
         model.SelectedNode = model.Tree[0];
         var pending = model.ShowSourceCommand.ExecuteAsync(null);
@@ -225,7 +245,11 @@ public sealed partial class InspectionViewModelTests
         var session = SourceSession();
         await using var model = new InspectionViewModel(new InlineDispatcher()) { AutoRefresh = false };
         InspectionSourceRequest? captured = null;
-        model.StubHost().Source = (request, _) => { captured = request; return ready.Task; };
+        model.StubHost().Source = (request, _) =>
+        {
+            captured = request;
+            return ready.Task;
+        };
         await model.AttachAsync(session, debugging: true);
         model.SelectedNode = model.Tree[0];
         var pending = model.ShowSourceCommand.ExecuteAsync(null);
@@ -279,7 +303,9 @@ public sealed partial class InspectionViewModelTests
     {
         switch (change)
         {
-            case "selection": model.SelectedNode = model.Tree[1]; break;
+            case "selection":
+                model.SelectedNode = model.Tree[1];
+                break;
             case "selection-round-trip":
                 var first = model.Tree[0];
                 model.SelectedNode = model.Tree[1];
@@ -289,8 +315,12 @@ public sealed partial class InspectionViewModelTests
                 session.Nodes = [SourceNode("first") with { Source = new("/Demo;component/changed.xaml", 3, 7) }, SourceNode("second")];
                 await model.RefreshCommand.ExecuteAsync(null);
                 break;
-            case "disconnect": await model.DisconnectCommand.ExecuteAsync(null); break;
-            case "pause": model.SetDebuggerState(true); break;
+            case "disconnect":
+                await model.DisconnectCommand.ExecuteAsync(null);
+                break;
+            case "pause":
+                model.SetDebuggerState(true);
+                break;
             case "pause-resume":
                 model.SetDebuggerState(true);
                 model.SetDebuggerState(false);
@@ -299,7 +329,8 @@ public sealed partial class InspectionViewModelTests
                 await model.AttachAsync(SourceSession());
                 model.SelectedNode = model.Tree[0]; // The same ID in a new process is still a different source request.
                 break;
-            default: throw new InvalidOperationException();
+            default:
+                throw new InvalidOperationException();
         }
     }
 }

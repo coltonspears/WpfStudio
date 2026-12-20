@@ -13,7 +13,11 @@ internal sealed class MemberRanker : IDisposable
     private readonly InferenceSession _session;
     private readonly MemberModelSpec _spec;
 
-    private MemberRanker(InferenceSession session, MemberModelSpec spec) { _session = session; _spec = spec; }
+    private MemberRanker(InferenceSession session, MemberModelSpec spec)
+    {
+        _session = session;
+        _spec = spec;
+    }
 
     public static MemberRanker Load(AssistModel model)
     {
@@ -29,11 +33,22 @@ internal sealed class MemberRanker : IDisposable
             AssistSession.RequireInput(session, model, "candidates", -1, spec.CandidateSize);
             AssistSession.RequireInput(session, model, "auxiliary", -1, spec.AuxiliarySize);
         }
-        catch { session.Dispose(); throw; }
+        catch
+        {
+            session.Dispose();
+            throw;
+        }
         var ranker = new MemberRanker(session, spec);
         // The first run compiles the feature code and starts the session, which can outlast the popup's ranking budget. Spend that here, in the background.
-        try { ranker.Rank("x.", ["A", "B"]); }
-        catch { ranker.Dispose(); throw; }
+        try
+        {
+            ranker.Rank("x.", ["A", "B"]);
+        }
+        catch
+        {
+            ranker.Dispose();
+            throw;
+        }
         return ranker;
     }
 

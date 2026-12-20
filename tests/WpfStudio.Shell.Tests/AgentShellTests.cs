@@ -21,7 +21,8 @@ public sealed class AgentShellTests
 
     private ShellTestContext Context() => new(configure: services =>
     {
-        services.AddSingleton<ISharedTraceProfiler>(_profiler); services.AddSingleton<ITraceProfiler>(_profiler);
+        services.AddSingleton<ISharedTraceProfiler>(_profiler);
+        services.AddSingleton<ITraceProfiler>(_profiler);
         services.AddSingleton(sp => _host = new StudioMcpHost(sp.GetRequiredService<IUiDispatcher>(), sp.GetRequiredService<IOptions<StudioPaths>>()));
     });
 
@@ -40,7 +41,8 @@ public sealed class AgentShellTests
     {
         await using var context = Context();
         var workspace = await _host!.GetWorkspaceAsync(default);
-        Assert.Null(workspace.Path); Assert.Empty(workspace.Projects);
+        Assert.Null(workspace.Path);
+        Assert.Empty(workspace.Projects);
         Assert.Equal(Path.Combine(context.Root, "state", "traces"), workspace.TraceFolder);
         Assert.Contains("No solution or folder is open", workspace.Note);
         Assert.False(string.IsNullOrWhiteSpace(workspace.StudioVersion));

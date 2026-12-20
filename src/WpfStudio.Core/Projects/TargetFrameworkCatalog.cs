@@ -35,7 +35,11 @@ public static class TargetFrameworkCatalog
     {
         var newest = NewestSdk(sdkVersions) ?? 10;
         var list = new List<string>();
-        for (var major = newest; major >= 5; major--) { list.Add($"net{major}.0-windows"); list.Add($"net{major}.0"); }
+        for (var major = newest; major >= 5; major--)
+        {
+            list.Add($"net{major}.0-windows");
+            list.Add($"net{major}.0");
+        }
         var packs = new HashSet<string>(frameworkPacks.Select(NormalizePack), StringComparer.OrdinalIgnoreCase);
         list.AddRange(FrameworkVersions.Where(packs.Contains).Select(version => "net" + version.Replace(".", "", StringComparison.Ordinal)));
         list.AddRange(["netstandard2.1", "netstandard2.0"]);
@@ -58,7 +62,10 @@ public static class TargetFrameworkCatalog
                 ? [.. Directory.EnumerateDirectories(referenceAssembliesFolder, "v4.*").Select(path => NormalizePack(Path.GetFileName(path)))]
                 : [];
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return []; }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
     }
 
     private static string NormalizePack(string version) => version.TrimStart('v', 'V');

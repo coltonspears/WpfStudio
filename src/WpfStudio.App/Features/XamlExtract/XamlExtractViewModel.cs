@@ -25,18 +25,37 @@ public sealed record XamlExtractProblemRow(string Message, bool Stops, IReadOnly
 /// </summary>
 public sealed partial class XamlExtractViewModel(Func<XamlExtractViewModel, Task<string?>> submit, Func<SourceLocation, Task> goTo) : ObservableObject
 {
-    [ObservableProperty] public partial bool IsOpen { get; private set; }
-    [ObservableProperty] public partial bool IsBusy { get; private set; }
+    [ObservableProperty]
+    public partial bool IsOpen { get; private set; }
+
+    [ObservableProperty]
+    public partial bool IsBusy { get; private set; }
+
     /// <summary>Asks the view to focus the name box; the view clears it once done.</summary>
-    [ObservableProperty] public partial bool FocusFirst { get; set; }
+    [ObservableProperty]
+    public partial bool FocusFirst { get; set; }
+
     /// <summary>Why the worker refused the last attempt. The form stays open so the choice can be changed.</summary>
-    [ObservableProperty] public partial string Error { get; set; } = "";
-    [ObservableProperty] public partial string Name { get; set; } = "";
-    [ObservableProperty] public partial IReadOnlyList<XamlExtractFolder> Folders { get; private set; } = [];
-    [ObservableProperty] public partial XamlExtractFolder? Folder { get; set; }
-    [ObservableProperty] public partial bool CopyResources { get; set; } = true;
-    [ObservableProperty] public partial IReadOnlyList<string> Changes { get; private set; } = [];
-    [ObservableProperty] public partial IReadOnlyList<XamlExtractProblemRow> Problems { get; private set; } = [];
+    [ObservableProperty]
+    public partial string Error { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string Name { get; set; } = "";
+
+    [ObservableProperty]
+    public partial IReadOnlyList<XamlExtractFolder> Folders { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial XamlExtractFolder? Folder { get; set; }
+
+    [ObservableProperty]
+    public partial bool CopyResources { get; set; } = true;
+
+    [ObservableProperty]
+    public partial IReadOnlyList<string> Changes { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial IReadOnlyList<XamlExtractProblemRow> Problems { get; private set; } = [];
 
     public EditorViewModel? Editor { get; private set; }
     public XamlExtractRequest? Request { get; private set; }
@@ -47,8 +66,10 @@ public sealed partial class XamlExtractViewModel(Func<XamlExtractViewModel, Task
     public string Namespace => Folder?.Namespace ?? "";
     /// <summary>Whether the element uses this view's resources, which is when the copy check box applies.</summary>
     public bool HasResources => Plan?.Resources is { Count: > 0 };
+
     public string CopyResourcesLabel => Plan?.Resources is { Count: > 0 } keys
         ? $"Copy the resources it uses from this view ({string.Join(", ", keys.Take(4))}{(keys.Count > 4 ? ", …" : "")})" : "";
+
     /// <summary>What is wrong with the name as typed, checked with the worker's own rule; null when it can be used.</summary>
     public string? NameProblem => IsOpen ? XamlExtractNames.Problem(Name.Trim(), Folder) : null;
     public bool Stops => Problems.Any(problem => problem.Stops);
@@ -58,7 +79,9 @@ public sealed partial class XamlExtractViewModel(Func<XamlExtractViewModel, Task
     /// <summary>Shows the form for the worker's plan, with the suggested name and the view's own folder chosen.</summary>
     public void Open(EditorViewModel editor, XamlExtractRequest request, XamlExtractPlan plan)
     {
-        Editor = editor; Request = request; Plan = plan;
+        Editor = editor;
+        Request = request;
+        Plan = plan;
         Error = "";
         Folders = plan.Folders ?? [];
         Folder = Folders.FirstOrDefault();
@@ -67,7 +90,9 @@ public sealed partial class XamlExtractViewModel(Func<XamlExtractViewModel, Task
         IsBusy = false;
         IsOpen = true;
         FocusFirst = true;
-        OnPropertyChanged(nameof(Title)); OnPropertyChanged(nameof(HasResources)); OnPropertyChanged(nameof(CopyResourcesLabel));
+        OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(HasResources));
+        OnPropertyChanged(nameof(CopyResourcesLabel));
         Refresh();
     }
 
@@ -80,11 +105,18 @@ public sealed partial class XamlExtractViewModel(Func<XamlExtractViewModel, Task
         if (!CanApply) return;
         IsBusy = true;
         Error = "";
-        try { if (await submit(this) is { } error) Error = error; }
-        finally { IsBusy = false; }
+        try
+        {
+            if (await submit(this) is { } error) Error = error;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
     }
 
-    [RelayCommand] private void Cancel() => IsOpen = false;
+    [RelayCommand]
+    private void Cancel() => IsOpen = false;
 
     /// <summary>Goes to a problem's place; the form closes so the place can be seen and fixed.</summary>
     [RelayCommand]
@@ -95,8 +127,19 @@ public sealed partial class XamlExtractViewModel(Func<XamlExtractViewModel, Task
         return goTo(location);
     }
 
-    partial void OnNameChanged(string value) { Error = ""; Refresh(); }
-    partial void OnFolderChanged(XamlExtractFolder? value) { Error = ""; OnPropertyChanged(nameof(Namespace)); Refresh(); }
+    partial void OnNameChanged(string value)
+    {
+        Error = "";
+        Refresh();
+    }
+
+    partial void OnFolderChanged(XamlExtractFolder? value)
+    {
+        Error = "";
+        OnPropertyChanged(nameof(Namespace));
+        Refresh();
+    }
+
     partial void OnCopyResourcesChanged(bool value) => Refresh();
     partial void OnIsBusyChanged(bool value) => Refresh();
     partial void OnIsOpenChanged(bool value) => Refresh();
@@ -107,7 +150,8 @@ public sealed partial class XamlExtractViewModel(Func<XamlExtractViewModel, Task
         var copy = CopyResources && HasResources;
         Problems = Plan?.Problems?.Select(problem => new XamlExtractProblemRow(!copy && problem.MessageWithoutCopy is { } other ? other : problem.Message, problem.Stops,
             [.. problem.Places.Select(place => new XamlExtractPlaceRow(place, GoToCommand))])).OrderByDescending(row => row.Stops).ToArray() ?? [];
-        OnPropertyChanged(nameof(Stops)); OnPropertyChanged(nameof(HasProblems));
+        OnPropertyChanged(nameof(Stops));
+        OnPropertyChanged(nameof(HasProblems));
         OnPropertyChanged(nameof(NameProblem));
         OnPropertyChanged(nameof(CanApply));
         ApplyCommand.NotifyCanExecuteChanged();

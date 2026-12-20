@@ -50,10 +50,27 @@ internal sealed class XamlCleanupSources
         {
             if ((i & 0xFFF) == 0) token.ThrowIfCancellationRequested();
             char c = text[i];
-            if (c == '/' && i + 1 < text.Length && text[i + 1] == '/') { i = LineEnd(text, i); continue; }
-            if (c == '/' && i + 1 < text.Length && text[i + 1] == '*') { int end = text.IndexOf("*/", i + 2, StringComparison.Ordinal); i = end < 0 ? text.Length : end + 2; continue; }
-            if (c == '\'') { i = CharEnd(text, i); continue; }
-            if (c is '"' or '$' or '@' && StringStart(text, i) is { } literal) { i = ReadString(text, literal.Start, literal.Verbatim); continue; }
+            if (c == '/' && i + 1 < text.Length && text[i + 1] == '/')
+            {
+                i = LineEnd(text, i);
+                continue;
+            }
+            if (c == '/' && i + 1 < text.Length && text[i + 1] == '*')
+            {
+                int end = text.IndexOf("*/", i + 2, StringComparison.Ordinal);
+                i = end < 0 ? text.Length : end + 2;
+                continue;
+            }
+            if (c == '\'')
+            {
+                i = CharEnd(text, i);
+                continue;
+            }
+            if (c is '"' or '$' or '@' && StringStart(text, i) is { } literal)
+            {
+                i = ReadString(text, literal.Start, literal.Verbatim);
+                continue;
+            }
             if (char.IsLetter(c) || c == '_')
             {
                 int start = i;
@@ -71,7 +88,11 @@ internal sealed class XamlCleanupSources
         bool verbatim = false;
         int at = i;
         // $"", @"", $@"", @$"" and $$"""..."""
-        while (at < text.Length && text[at] is '$' or '@') { verbatim |= text[at] == '@'; at++; }
+        while (at < text.Length && text[at] is '$' or '@')
+        {
+            verbatim |= text[at] == '@';
+            at++;
+        }
         if (at >= text.Length || text[at] != '"') return null;
         return (at, verbatim);
     }
@@ -89,7 +110,11 @@ internal sealed class XamlCleanupSources
             AddLiteral(text[(quote + quotes)..end]);
             return close < 0 ? text.Length : close + quotes;
         }
-        if (quotes == 2) { AddLiteral(""); return quote + 2; }
+        if (quotes == 2)
+        {
+            AddLiteral("");
+            return quote + 2;
+        }
         var value = new System.Text.StringBuilder();
         int i = quote + 1;
         while (i < text.Length)
@@ -97,12 +122,31 @@ internal sealed class XamlCleanupSources
             char c = text[i];
             if (verbatim)
             {
-                if (c == '"') { if (i + 1 < text.Length && text[i + 1] == '"') { value.Append('"'); i += 2; continue; } i++; break; }
+                if (c == '"')
+                {
+                    if (i + 1 < text.Length && text[i + 1] == '"')
+                    {
+                        value.Append('"');
+                        i += 2;
+                        continue;
+                    }
+                    i++;
+                    break;
+                }
             }
             else
             {
-                if (c == '\\' && i + 1 < text.Length) { value.Append(Escape(text[i + 1])); i += 2; continue; }
-                if (c == '"') { i++; break; }
+                if (c == '\\' && i + 1 < text.Length)
+                {
+                    value.Append(Escape(text[i + 1]));
+                    i += 2;
+                    continue;
+                }
+                if (c == '"')
+                {
+                    i++;
+                    break;
+                }
                 if (c is '\r' or '\n') break;
             }
             value.Append(c);
@@ -122,7 +166,11 @@ internal sealed class XamlCleanupSources
         for (int i = 0; i <= literal.Length; i++)
         {
             bool word = i < literal.Length && (char.IsLetterOrDigit(literal[i]) || literal[i] is '_' or '.' or '-');
-            if (word) { if (start < 0) start = i; continue; }
+            if (word)
+            {
+                if (start < 0) start = i;
+                continue;
+            }
             if (start < 0) continue;
             AddWord(literal[start..i]);
             start = -1;
@@ -138,13 +186,22 @@ internal sealed class XamlCleanupSources
         foreach (var part in word.Split(['.', '-'], StringSplitOptions.RemoveEmptyEntries)) _words.Add(part);
     }
 
-    private static int LineEnd(string text, int i) { int end = text.IndexOf('\n', i); return end < 0 ? text.Length : end + 1; }
+    private static int LineEnd(string text, int i)
+    {
+        int end = text.IndexOf('\n', i);
+        return end < 0 ? text.Length : end + 1;
+    }
+
     private static int CharEnd(string text, int i)
     {
         // 'a', '\'', '\u0041'; a stray apostrophe must not swallow the file.
         for (int at = i + 1; at < text.Length && at < i + 12; at++)
         {
-            if (text[at] == '\\') { at++; continue; }
+            if (text[at] == '\\')
+            {
+                at++;
+                continue;
+            }
             if (text[at] == '\'') return at + 1;
             if (text[at] is '\r' or '\n') return at;
         }

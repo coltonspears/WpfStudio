@@ -232,7 +232,8 @@ public sealed class PackageManagementTests
     public async Task RealCliInstallsUpdatesAndRemovesACentrallyManagedPackageFromALocalFeed()
     {
         using var fixture = new Fixture();
-        var feed = Path.Combine(fixture.Root, "feed"); Directory.CreateDirectory(feed);
+        var feed = Path.Combine(fixture.Root, "feed");
+        Directory.CreateDirectory(feed);
         foreach (var version in new[] { "1.0.0", "1.1.0" })
         {
             using var archive = ZipFile.Open(Path.Combine(feed, $"WpfStudio.LocalTest.{version}.nupkg"), ZipArchiveMode.Create);
@@ -281,11 +282,18 @@ public sealed class PackageManagementTests
     public async Task FailedSavePreventsPackageMutationAndWorkspaceReload()
     {
         using var fixture = new Fixture();
-        var service = new FakeService(); var reloads = 0;
-        using var vm = CreateVm(service, fixture, () => Task.FromResult(false), () => { reloads++; return Task.CompletedTask; });
-        vm.PackageId = "Example"; vm.SelectedVersion = "1.0.0";
+        var service = new FakeService();
+        var reloads = 0;
+        using var vm = CreateVm(service, fixture, () => Task.FromResult(false), () =>
+        {
+            reloads++;
+            return Task.CompletedTask;
+        });
+        vm.PackageId = "Example";
+        vm.SelectedVersion = "1.0.0";
         await vm.InstallCommand.ExecuteAsync(null);
-        Assert.Equal(0, service.ChangeCount); Assert.Equal(0, reloads);
+        Assert.Equal(0, service.ChangeCount);
+        Assert.Equal(0, reloads);
         Assert.Contains("could not be saved", vm.Status);
     }
 
@@ -293,11 +301,18 @@ public sealed class PackageManagementTests
     public async Task DecliningRemovalDoesNotSaveOrMutate()
     {
         using var fixture = new Fixture();
-        var service = new FakeService(); var saves = 0;
-        using var vm = CreateVm(service, fixture, () => { saves++; return Task.FromResult(true); }, dialogs: new FakeDialogs(false));
-        await vm.ActivateAsync(); vm.SelectedInstalled = vm.Installed.Single();
+        var service = new FakeService();
+        var saves = 0;
+        using var vm = CreateVm(service, fixture, () =>
+        {
+            saves++;
+            return Task.FromResult(true);
+        }, dialogs: new FakeDialogs(false));
+        await vm.ActivateAsync();
+        vm.SelectedInstalled = vm.Installed.Single();
         await vm.RemoveCommand.ExecuteAsync(null);
-        Assert.Equal(0, service.ChangeCount); Assert.Equal(0, saves);
+        Assert.Equal(0, service.ChangeCount);
+        Assert.Equal(0, saves);
     }
 
     [Theory]
@@ -308,10 +323,16 @@ public sealed class PackageManagementTests
         using var fixture = new Fixture();
         var service = new FakeService { Change = _ => cancelled ? Task.FromException<PackageProcessResult>(new OperationCanceledException()) : Task.FromResult(new PackageProcessResult(1, "NU1101 restore failed")) };
         var reloads = 0;
-        using var vm = CreateVm(service, fixture, () => Task.FromResult(true), () => { reloads++; return Task.CompletedTask; });
-        vm.PackageId = "Example"; vm.SelectedVersion = "1.0.0";
+        using var vm = CreateVm(service, fixture, () => Task.FromResult(true), () =>
+        {
+            reloads++;
+            return Task.CompletedTask;
+        });
+        vm.PackageId = "Example";
+        vm.SelectedVersion = "1.0.0";
         await vm.InstallCommand.ExecuteAsync(null);
-        Assert.Equal(1, reloads); Assert.False(vm.IsBusy);
+        Assert.Equal(1, reloads);
+        Assert.False(vm.IsBusy);
         Assert.Contains(cancelled ? "cancelled" : "code 1", vm.Status);
     }
 
@@ -322,10 +343,13 @@ public sealed class PackageManagementTests
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var service = new FakeService { Change = async token => { entered.SetResult(); await Task.Delay(Timeout.Infinite, token); return new(0, ""); } };
         using var vm = CreateVm(service, fixture, () => Task.FromResult(true));
-        vm.PackageId = "Example"; vm.SelectedVersion = "1.0.0";
+        vm.PackageId = "Example";
+        vm.SelectedVersion = "1.0.0";
         var pending = vm.InstallCommand.ExecuteAsync(null);
         await entered.Task;
-        Assert.False(vm.RefreshCommand.CanExecute(null)); Assert.False(vm.InstallCommand.CanExecute(null)); Assert.True(vm.CancelCommand.CanExecute(null));
+        Assert.False(vm.RefreshCommand.CanExecute(null));
+        Assert.False(vm.InstallCommand.CanExecute(null));
+        Assert.True(vm.CancelCommand.CanExecute(null));
         vm.CancelCommand.Execute(null);
         await pending;
         Assert.False(vm.IsBusy);
@@ -338,8 +362,13 @@ public sealed class PackageManagementTests
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var service = new FakeService { Change = async token => { entered.SetResult(); await Task.Delay(Timeout.Infinite, token); return new(0, ""); } };
         var reloads = 0;
-        var vm = CreateVm(service, fixture, () => Task.FromResult(true), () => { reloads++; return Task.CompletedTask; });
-        vm.PackageId = "Example"; vm.SelectedVersion = "1.0.0";
+        var vm = CreateVm(service, fixture, () => Task.FromResult(true), () =>
+        {
+            reloads++;
+            return Task.CompletedTask;
+        });
+        vm.PackageId = "Example";
+        vm.SelectedVersion = "1.0.0";
         var pending = vm.InstallCommand.ExecuteAsync(null);
         await entered.Task;
         vm.Dispose();
@@ -369,7 +398,8 @@ public sealed class PackageManagementTests
     [Fact]
     public async Task SwitchingWorkspaceCancelsTheOldInventoryAndRefreshesTheNewProject()
     {
-        using var first = new Fixture(); using var second = new Fixture();
+        using var first = new Fixture();
+        using var second = new Fixture();
         var response = new TaskCompletionSource<PackageInventory>(TaskCreationOptions.RunContinuationsAsynchronously);
         var service = new FakeService { Read = (path, _) => path == first.Project ? response.Task : Task.FromResult(new PackageInventory([new("Second", "1.0.0", "1.0.0", "net10.0")], [], [], null, null)) };
         using var vm = CreateVm(service, first, () => Task.FromResult(true));
@@ -392,27 +422,43 @@ public sealed class PackageManagementTests
     private sealed class FakeRunner(Func<IReadOnlyList<string>, CancellationToken, Task<PackageProcessResult>>? run = null) : IPackageProcessRunner
     {
         public List<(string Directory, IReadOnlyList<string> Args)> Calls { get; } = [];
+
         public Task<PackageProcessResult> RunAsync(string directory, IReadOnlyList<string> arguments, IProgress<string>? output, CancellationToken cancellationToken)
-        { Calls.Add((directory, arguments)); return run?.Invoke(arguments, cancellationToken) ?? Task.FromResult(new PackageProcessResult(0, "OK")); }
+        {
+            Calls.Add((directory, arguments));
+            return run?.Invoke(arguments, cancellationToken) ?? Task.FromResult(new PackageProcessResult(0, "OK"));
+        }
     }
+
     private sealed class HttpStub(Func<Uri, string> response) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
             Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(response(request.RequestUri!), Encoding.UTF8, "application/json") });
     }
+
     private sealed class FakeService : INuGetPackageService
     {
         public int ReadCount, ChangeCount;
         public Func<CancellationToken, Task<PackageProcessResult>>? Change { get; init; }
         public Func<CancellationToken, Task<IReadOnlyList<PackageSearchItem>>>? Search { get; init; }
         public Func<string, CancellationToken, Task<PackageInventory>>? Read { get; init; }
+
         public Task<PackageInventory> ReadProjectAsync(string projectPath, CancellationToken cancellationToken)
-        { ReadCount++; return Read?.Invoke(projectPath, cancellationToken) ?? Task.FromResult(new PackageInventory([new("Example", "1.0.0", "1.0.0", "net10.0")], [new("nuget.org", "https://api.nuget.org/v3/index.json")], [], null, null)); }
+        {
+            ReadCount++;
+            return Read?.Invoke(projectPath, cancellationToken) ?? Task.FromResult(new PackageInventory([new("Example", "1.0.0", "1.0.0", "net10.0")], [new("nuget.org", "https://api.nuget.org/v3/index.json")], [], null, null));
+        }
+
         public Task<IReadOnlyList<PackageSearchItem>> SearchAsync(PackageSource source, string query, bool prerelease, CancellationToken cancellationToken) => Search?.Invoke(cancellationToken) ?? Task.FromResult<IReadOnlyList<PackageSearchItem>>([]);
         public Task<IReadOnlyList<string>> GetVersionsAsync(PackageSource source, string packageId, bool prerelease, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<string>>(["1.0.0"]);
+
         public Task<PackageProcessResult> ChangeAsync(string projectPath, string packageId, string? version, bool remove, IProgress<string>? output, CancellationToken cancellationToken)
-        { ChangeCount++; return Change?.Invoke(cancellationToken) ?? Task.FromResult(new PackageProcessResult(0, "OK")); }
+        {
+            ChangeCount++;
+            return Change?.Invoke(cancellationToken) ?? Task.FromResult(new PackageProcessResult(0, "OK"));
+        }
     }
+
     private sealed class FakeDialogs(bool confirm) : IUserDialogService
     {
         public Task<bool> ConfirmAsync(string title, string message) => Task.FromResult(confirm);
@@ -420,11 +466,18 @@ public sealed class PackageManagementTests
         public Task<string?> PromptAsync(string title, string message, string defaultValue = "") => Task.FromResult<string?>(null);
         public Task ShowErrorAsync(string title, string message) => Task.CompletedTask;
     }
+
     private sealed class Fixture : IDisposable
     {
         public string Root { get; } = Path.Combine(Path.GetTempPath(), "WpfStudio-package-tests", Guid.NewGuid().ToString("N"));
         public string Project => Path.Combine(Root, "Example.csproj");
-        public Fixture() { Directory.CreateDirectory(Root); File.WriteAllText(Project, "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>"); }
+
+        public Fixture()
+        {
+            Directory.CreateDirectory(Root);
+            File.WriteAllText(Project, "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>");
+        }
+
         public void Dispose() => Directory.Delete(Root, true);
     }
 }

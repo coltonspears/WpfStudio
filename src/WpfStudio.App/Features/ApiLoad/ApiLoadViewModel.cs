@@ -39,7 +39,11 @@ public sealed partial class ApiLoadViewModel : ObservableObject
     /// <param name="workspacePath">The open solution, whose runs are compared with each other.</param>
     public ApiLoadViewModel(ApiClientViewModel client, IClipboardService clipboard, IFileDialogService files, string historyDirectory, Func<string?> workspacePath, TimeProvider? time = null)
     {
-        _client = client; _clipboard = clipboard; _files = files; _workspacePath = workspacePath; _time = time ?? TimeProvider.System;
+        _client = client;
+        _clipboard = clipboard;
+        _files = files;
+        _workspacePath = workspacePath;
+        _time = time ?? TimeProvider.System;
         _history = new ApiLoadHistory(historyDirectory);
         SelectedUsers = UserChoices[2];
         SelectedStopAfter = StopAfterChoices[0];
@@ -62,26 +66,51 @@ public sealed partial class ApiLoadViewModel : ObservableObject
     public IReadOnlyList<ApiLoadChoice<TimeSpan?>> Percentile95Choices { get; } = [new("No limit", null), .. new[] { 100, 250, 500, 1000, 2000 }.Select(ms => new ApiLoadChoice<TimeSpan?>(ApiLoadText.Span(TimeSpan.FromMilliseconds(ms)), TimeSpan.FromMilliseconds(ms)))];
     public IReadOnlyList<ApiLoadChoice<double?>> ErrorRateChoices { get; } = [new("No limit", null), new("0 %: no errors at all", 0), new("1 %", 1), new("5 %", 5)];
 
-    [ObservableProperty] public partial ApiLoadChoice<int> SelectedUsers { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsTimed))] public partial ApiLoadChoice<ApiLoadStopAfter> SelectedStopAfter { get; set; }
-    [ObservableProperty] public partial ApiLoadChoice<TimeSpan> SelectedDuration { get; set; }
-    [ObservableProperty] public partial ApiLoadChoice<int> SelectedIterations { get; set; }
-    [ObservableProperty] public partial ApiLoadChoice<TimeSpan> SelectedRampUp { get; set; }
-    [ObservableProperty] public partial ApiLoadChoice<TimeSpan> SelectedPause { get; set; }
-    [ObservableProperty] public partial ApiLoadChoice<TimeSpan?> SelectedPercentile95 { get; set; }
-    [ObservableProperty] public partial ApiLoadChoice<double?> SelectedErrorRate { get; set; }
+    [ObservableProperty]
+    public partial ApiLoadChoice<int> SelectedUsers { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsTimed))]
+    public partial ApiLoadChoice<ApiLoadStopAfter> SelectedStopAfter { get; set; }
+
+    [ObservableProperty]
+    public partial ApiLoadChoice<TimeSpan> SelectedDuration { get; set; }
+
+    [ObservableProperty]
+    public partial ApiLoadChoice<int> SelectedIterations { get; set; }
+
+    [ObservableProperty]
+    public partial ApiLoadChoice<TimeSpan> SelectedRampUp { get; set; }
+
+    [ObservableProperty]
+    public partial ApiLoadChoice<TimeSpan> SelectedPause { get; set; }
+
+    [ObservableProperty]
+    public partial ApiLoadChoice<TimeSpan?> SelectedPercentile95 { get; set; }
+
+    [ObservableProperty]
+    public partial ApiLoadChoice<double?> SelectedErrorRate { get; set; }
 
     /// <summary>The run stops after a time, so the time dropdown shows rather than the iterations one.</summary>
     public bool IsTimed => SelectedStopAfter.Value == ApiLoadStopAfter.Time;
 
     public ObservableCollection<ApiCollection> Collections { get; } = [];
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(StartCommand))] public partial ApiCollection? SelectedCollection { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(StartCommand))]
+    public partial ApiCollection? SelectedCollection { get; set; }
+
     /// <summary>"Every request in order" (a null id) first, then each request of the collection.</summary>
     public ObservableCollection<ApiLoadChoice<string?>> Requests { get; } = [];
-    [ObservableProperty] public partial ApiLoadChoice<string?>? SelectedRequest { get; set; }
+
+    [ObservableProperty]
+    public partial ApiLoadChoice<string?>? SelectedRequest { get; set; }
+
     /// <summary>The API client's environments, "No environment" first.</summary>
     public ObservableCollection<ApiEnvironment> Environments => _client.Environments;
-    [ObservableProperty] public partial ApiEnvironment? SelectedEnvironment { get; set; }
+
+    [ObservableProperty]
+    public partial ApiEnvironment? SelectedEnvironment { get; set; }
 
     public bool HasCollections => Collections.Count > 0;
 
@@ -89,7 +118,11 @@ public sealed partial class ApiLoadViewModel : ObservableObject
     {
         var previous = SelectedRequest?.Value;
         Requests.Clear();
-        if (value is null) { SelectedRequest = null; return; }
+        if (value is null)
+        {
+            SelectedRequest = null;
+            return;
+        }
         Requests.Add(new ApiLoadChoice<string?>(ApiLoadRunner.EveryRequest, null));
         foreach (var (request, name) in ApiLoadRunner.Requests(value, null))
             Requests.Add(new ApiLoadChoice<string?>((request.Method.Trim().Length == 0 ? "GET" : request.Method.Trim().ToUpperInvariant()) + "  " + name, request.Id));
@@ -111,18 +144,32 @@ public sealed partial class ApiLoadViewModel : ObservableObject
 
     // ------------------------------------------------------------------ The overlay
 
-    [ObservableProperty] public partial bool IsOpen { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanEdit)), NotifyCanExecuteChangedFor(nameof(StartCommand), nameof(StopCommand), nameof(CopySummaryCommand), nameof(ExportCommand))]
+    [ObservableProperty]
+    public partial bool IsOpen { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanEdit))]
+    [NotifyCanExecuteChangedFor(nameof(StartCommand), nameof(StopCommand), nameof(CopySummaryCommand), nameof(ExportCommand))]
     public partial bool IsRunning { get; set; }
+
     /// <summary>The form can be changed: not while a run goes on.</summary>
     public bool CanEdit => !IsRunning;
+
     /// <summary>Why the run could not start, or what went wrong with saving or copying it.</summary>
-    [ObservableProperty] public partial string? Error { get; set; }
-    [ObservableProperty] public partial string Status { get; set; } = "";
+    [ObservableProperty]
+    public partial string? Error { get; set; }
+
+    [ObservableProperty]
+    public partial string Status { get; set; } = "";
+
     /// <summary>The numbers on screen: the run under way, or the last one.</summary>
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(CopySummaryCommand), nameof(ExportCommand))] public partial ApiLoadDisplay? Display { get; set; }
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CopySummaryCommand), nameof(ExportCommand))]
+    public partial ApiLoadDisplay? Display { get; set; }
+
     /// <summary>"95th percentile 412 ms, 18 % slower than the last run", once a run has finished and been kept.</summary>
-    [ObservableProperty] public partial string Comparison { get; set; } = "";
+    [ObservableProperty]
+    public partial string Comparison { get; set; } = "";
 
     /// <summary>Opens the overlay with the API client's collections and environments as they are now.</summary>
     [RelayCommand]
@@ -165,15 +212,25 @@ public sealed partial class ApiLoadViewModel : ObservableObject
     private async Task StartAsync()
     {
         if (IsRunning) return;
-        if (SelectedCollection is not { } collection) { Error = "There is no collection to run. Save a request into a collection in the API client first."; return; }
-        Error = null; Comparison = ""; Status = "";
+        if (SelectedCollection is not { } collection)
+        {
+            Error = "There is no collection to run. Save a request into a collection in the API client first.";
+            return;
+        }
+        Error = null;
+        Comparison = "";
+        Status = "";
         var environment = SelectedEnvironment is { Id.Length: > 0 } chosen ? chosen : null;
         ApiLoadRunner runner;
         try
         {
             runner = new ApiLoadRunner(collection, SelectedRequest?.Value, environment, Plan, new ApiLoadRunnerOptions { Time = _time, ResolveProxy = (request, owner) => _client.Sender.ProxyFor(request, owner) });
         }
-        catch (ArgumentException exception) { Error = exception.Message; return; }
+        catch (ArgumentException exception)
+        {
+            Error = exception.Message;
+            return;
+        }
         using var stop = new CancellationTokenSource();
         using var ticks = new CancellationTokenSource();
         _stop = stop;
@@ -181,8 +238,14 @@ public sealed partial class ApiLoadViewModel : ObservableObject
         Display = new ApiLoadDisplay(runner.Snapshot());
         ApiLoadSnapshot? final = null;
         var refreshing = RefreshAsync(runner, ticks.Token);
-        try { final = await runner.RunAsync(stop.Token); }
-        catch (ApiRequestException exception) { Error = "The load run did not start, and nothing was sent. " + exception.Message; }
+        try
+        {
+            final = await runner.RunAsync(stop.Token);
+        }
+        catch (ApiRequestException exception)
+        {
+            Error = "The load run did not start, and nothing was sent. " + exception.Message;
+        }
         finally
         {
             await ticks.CancelAsync();
@@ -190,7 +253,11 @@ public sealed partial class ApiLoadViewModel : ObservableObject
             _stop = null;
             IsRunning = false;
         }
-        if (final is null) { Display = null; return; }
+        if (final is null)
+        {
+            Display = null;
+            return;
+        }
         Display = new ApiLoadDisplay(final);
         await RememberAsync(final);
     }
@@ -213,7 +280,11 @@ public sealed partial class ApiLoadViewModel : ObservableObject
     /// <summary>Keeps the run in the workspace's history and says how it compares with the last one like it.</summary>
     private async Task RememberAsync(ApiLoadSnapshot final)
     {
-        if (final.Totals.Completed == 0) { Comparison = "No request completed, so the run was not kept."; return; }
+        if (final.Totals.Completed == 0)
+        {
+            Comparison = "No request completed, so the run was not kept.";
+            return;
+        }
         var record = ApiLoadRecord.From(final);
         try
         {
@@ -250,7 +321,10 @@ public sealed partial class ApiLoadViewModel : ObservableObject
             await AtomicFile.WriteAsync(path, [.. Encoding.UTF8.GetPreamble(), .. Encoding.UTF8.GetBytes(ApiLoadExport.ToCsv(snapshot))]);
             Status = "Saved the load run to " + path;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { Error = "The load run could not be saved: " + exception.Message; }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Error = "The load run could not be saved: " + exception.Message;
+        }
     }
 }
 

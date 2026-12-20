@@ -19,8 +19,14 @@ public sealed class TimedJsonRpc(Stream stream, PerfMonitor perf, string area = 
         if (request.Method is not { Length: > 0 } method || method.StartsWith('$')) return await base.DispatchRequestAsync(request, targetMethod, cancellationToken).ConfigureAwait(false);
         long started = Stopwatch.GetTimestamp();
         var collector = GcSnapshot.Take();
-        try { return await base.DispatchRequestAsync(request, targetMethod, cancellationToken).ConfigureAwait(false); }
-        finally { perf.Record(area, method, Stopwatch.GetElapsedTime(started), collector.Since); }
+        try
+        {
+            return await base.DispatchRequestAsync(request, targetMethod, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            perf.Record(area, method, Stopwatch.GetElapsedTime(started), collector.Since);
+        }
     }
 }
 

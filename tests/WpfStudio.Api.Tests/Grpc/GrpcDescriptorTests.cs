@@ -10,7 +10,15 @@ public sealed class GrpcDescriptorTests : IDisposable
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "wpfstudio-grpc-" + Guid.NewGuid().ToString("N")[..8]);
 
     public GrpcDescriptorTests() => Directory.CreateDirectory(_folder);
-    public void Dispose() { try { Directory.Delete(_folder, recursive: true); } catch (IOException) { } }
+
+    public void Dispose()
+    {
+        try
+        {
+            Directory.Delete(_folder, recursive: true);
+        }
+        catch (IOException) { }
+    }
 
     private string Write(string name, string text)
     {

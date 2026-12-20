@@ -64,7 +64,10 @@ public sealed partial class StreamEntryViewModel : ObservableObject
             using var document = JsonDocument.Parse(text);
             return JsonSerializer.Serialize(document.RootElement, ApiJson.Readable);
         }
-        catch (JsonException) { return text; }
+        catch (JsonException)
+        {
+            return text;
+        }
     }
 }
 

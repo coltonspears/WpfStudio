@@ -56,7 +56,10 @@ public sealed class MultiCaretEditorTests
             Assert.Equal(Math.Max(1, carets.Count), layer.Count);
             await test(editor, model, layer);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     });
 
     [Fact]
@@ -253,7 +256,13 @@ public sealed class MultiCaretEditorTests
     private sealed class MultiCaretClipboard : IClipboardService
     {
         public string Text { get; set; } = "";
-        public bool TrySetText(string text) { Text = text; return true; }
+
+        public bool TrySetText(string text)
+        {
+            Text = text;
+            return true;
+        }
+
         public string? TryGetText() => Text;
     }
 
@@ -266,9 +275,19 @@ public sealed class MultiCaretEditorTests
             SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(dispatcher));
             dispatcher.BeginInvoke(async () =>
             {
-                try { await action(); completion.SetResult(); }
-                catch (Exception exception) { completion.SetException(exception); }
-                finally { dispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
+                try
+                {
+                    await action();
+                    completion.SetResult();
+                }
+                catch (Exception exception)
+                {
+                    completion.SetException(exception);
+                }
+                finally
+                {
+                    dispatcher.BeginInvokeShutdown(DispatcherPriority.Background);
+                }
             });
             Dispatcher.Run();
         });

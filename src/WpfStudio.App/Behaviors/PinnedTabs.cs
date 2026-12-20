@@ -22,7 +22,11 @@ public static class PinnedTabs
     {
         if (target is not DockingManager manager) return;
         if (args.OldValue is INotifyCollectionChanged previous && manager.GetValue(HandlerProperty) is NotifyCollectionChangedEventHandler old) previous.CollectionChanged -= old;
-        if (args.NewValue is not INotifyCollectionChanged source) { manager.ClearValue(HandlerProperty); return; }
+        if (args.NewValue is not INotifyCollectionChanged source)
+        {
+            manager.ClearValue(HandlerProperty);
+            return;
+        }
         NotifyCollectionChangedEventHandler handler = (_, change) =>
         {
             // After the dock has added the tabs of this change: a restored layout or a new tab can put one before a pinned tab.

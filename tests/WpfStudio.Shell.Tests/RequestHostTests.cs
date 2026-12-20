@@ -36,7 +36,11 @@ public sealed class RequestHostTests
         await using var model = new InspectionViewModel(new InlineDispatcher());
         await model.RunCommand.ExecuteAsync(null);
         var launches = new List<bool>();
-        model.StubHost().Launch = debug => { launches.Add(debug); return Task.CompletedTask; };
+        model.StubHost().Launch = debug =>
+        {
+            launches.Add(debug);
+            return Task.CompletedTask;
+        };
         await model.RunCommand.ExecuteAsync(null);
         await model.DebugCommand.ExecuteAsync(null);
         Assert.Equal([false, true], launches);

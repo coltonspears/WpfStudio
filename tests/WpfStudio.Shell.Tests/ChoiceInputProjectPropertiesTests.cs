@@ -11,8 +11,14 @@ public sealed partial class ProjectPropertiesViewModelTests
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
         while (!condition())
         {
-            try { await Task.Delay(20, timeout.Token); }
-            catch (OperationCanceledException) { Assert.Fail("Timed out waiting for " + what); }
+            try
+            {
+                await Task.Delay(20, timeout.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                Assert.Fail("Timed out waiting for " + what);
+            }
         }
     }
 

@@ -39,16 +39,27 @@ public sealed partial class DiRegistrationsViewModel(IDiRegistrationsHost host) 
     private ILookup<string, DiRegistrationUse> _uses = Array.Empty<DiRegistrationUse>().ToLookup(use => use.ServiceKey);
     private CancellationTokenSource? _search;
 
-    [ObservableProperty] public partial bool IsOpen { get; set; }
+    [ObservableProperty]
+    public partial bool IsOpen { get; set; }
+
     partial void OnIsOpenChanged(bool value) => host.DiRegistrationsOverlayChanged();
-    [ObservableProperty] public partial bool IsBusy { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsBusy { get; set; }
+
     /// <summary>Why there is no list, or what the last search found.</summary>
-    [ObservableProperty] public partial string Summary { get; set; } = "";
+    [ObservableProperty]
+    public partial string Summary { get; set; } = "";
+
     /// <summary>A message from the worker, such as a request to restart it; shown in place of the list.</summary>
-    [ObservableProperty] public partial string? Message { get; set; }
+    [ObservableProperty]
+    public partial string? Message { get; set; }
+
     public ObservableCollection<string> Limits { get; } = [];
+
     /// <summary>0 shows the registrations, 1 the problems.</summary>
-    [ObservableProperty] public partial int SelectedTab { get; set; }
+    [ObservableProperty]
+    public partial int SelectedTab { get; set; }
 
     // ------------------------------------------------------------------ Opening and refreshing
 
@@ -56,7 +67,11 @@ public sealed partial class DiRegistrationsViewModel(IDiRegistrationsHost host) 
     [RelayCommand]
     private async Task OpenAsync()
     {
-        if (host.WorkspacePath is null) { host.ShowStatus("Open a solution or project to list its service registrations."); return; }
+        if (host.WorkspacePath is null)
+        {
+            host.ShowStatus("Open a solution or project to list its service registrations.");
+            return;
+        }
         IsOpen = true;
         if (_report is null || !string.Equals(_reportWorkspace, host.WorkspacePath, StringComparison.OrdinalIgnoreCase)) await RefreshAsync();
     }
@@ -95,7 +110,11 @@ public sealed partial class DiRegistrationsViewModel(IDiRegistrationsHost host) 
         }
         finally
         {
-            if (ReferenceEquals(search, _search)) { IsBusy = false; _search = null; }
+            if (ReferenceEquals(search, _search))
+            {
+                IsBusy = false;
+                _search = null;
+            }
             search.Dispose();
         }
     }
@@ -122,19 +141,34 @@ public sealed partial class DiRegistrationsViewModel(IDiRegistrationsHost host) 
     // ------------------------------------------------------------------ The list
 
     public IReadOnlyList<string> Lifetimes { get; } = [AllLifetimes, "Singleton", "Scoped", "Transient"];
-    [ObservableProperty] public partial string SelectedLifetime { get; set; } = AllLifetimes;
+
+    [ObservableProperty]
+    public partial string SelectedLifetime { get; set; } = AllLifetimes;
+
     partial void OnSelectedLifetimeChanged(string value) => ApplyFilter();
-    [ObservableProperty] public partial IReadOnlyList<DiRegistrationProjectChoice> Projects { get; private set; } = [new("All projects", null)];
-    [ObservableProperty] public partial DiRegistrationProjectChoice? SelectedProject { get; set; }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<DiRegistrationProjectChoice> Projects { get; private set; } = [new("All projects", null)];
+
+    [ObservableProperty]
+    public partial DiRegistrationProjectChoice? SelectedProject { get; set; }
+
     partial void OnSelectedProjectChanged(DiRegistrationProjectChoice? value) => ApplyFilter();
+
     /// <summary>Matches service and implementation names; the view sets it after a pause in typing.</summary>
-    [ObservableProperty] public partial string Filter { get; set; } = "";
+    [ObservableProperty]
+    public partial string Filter { get; set; } = "";
+
     partial void OnFilterChanged(string value) => ApplyFilter();
 
     /// <summary>The visible registrations, in groups of one service each (see <see cref="DiRegistrationRow.Group"/>).</summary>
     public BulkObservableCollection<DiRegistrationRow> Rows { get; } = [];
-    [ObservableProperty] public partial bool IsEmpty { get; set; } = true;
-    [ObservableProperty] public partial string EmptyText { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool IsEmpty { get; set; } = true;
+
+    [ObservableProperty]
+    public partial string EmptyText { get; set; } = "";
 
     private void ApplyFilter()
     {
@@ -161,7 +195,9 @@ public sealed partial class DiRegistrationsViewModel(IDiRegistrationsHost host) 
 
     // ------------------------------------------------------------------ Details
 
-    [ObservableProperty] public partial DiRegistrationRow? SelectedRow { get; set; }
+    [ObservableProperty]
+    public partial DiRegistrationRow? SelectedRow { get; set; }
+
     partial void OnSelectedRowChanged(DiRegistrationRow? value)
     {
         // Lists, not arrays: the view shows a hint in place of an empty one, which it tells by ICollection.
@@ -169,17 +205,25 @@ public sealed partial class DiRegistrationsViewModel(IDiRegistrationsHost host) 
         UsedBy = value is null || value.Entry.ServiceKey.Length == 0 ? [] : _uses[value.Entry.ServiceKey].Select(use => new DiRegistrationUseRow(use)).ToList();
         Through = value is null ? [] : value.Entry.Through.Select(location => new DiRegistrationLink($"through {location.DisplayText}", location)).ToList();
     }
+
     /// <summary>The selected implementation's constructor parameters, each expandable into what supplies it.</summary>
-    [ObservableProperty] public partial IReadOnlyList<DiRegistrationNode> Parameters { get; private set; } = [];
-    [ObservableProperty] public partial IReadOnlyList<DiRegistrationUseRow> UsedBy { get; private set; } = [];
-    [ObservableProperty] public partial IReadOnlyList<DiRegistrationLink> Through { get; private set; } = [];
+    [ObservableProperty]
+    public partial IReadOnlyList<DiRegistrationNode> Parameters { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial IReadOnlyList<DiRegistrationUseRow> UsedBy { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial IReadOnlyList<DiRegistrationLink> Through { get; private set; } = [];
 
     internal DiRegistrationEntry? Registration(int id) => _byId.GetValueOrDefault(id);
 
     // ------------------------------------------------------------------ Problems
 
     public ObservableCollection<DiRegistrationProblemGroup> Problems { get; } = [];
-    [ObservableProperty] public partial string ProblemsHeader { get; set; } = "Problems";
+
+    [ObservableProperty]
+    public partial string ProblemsHeader { get; set; } = "Problems";
 
     private void BuildProblems(DiRegistrationReport report)
     {
@@ -236,9 +280,11 @@ public sealed partial class DiRegistrationsViewModel(IDiRegistrationsHost host) 
 public sealed class DiRegistrationRow(DiRegistrationEntry entry)
 {
     public DiRegistrationEntry Entry { get; } = entry;
+
     /// <summary>The service the row is grouped under, with its key for a keyed service; code the finder cannot follow is one group.</summary>
     public string Group { get; } = entry.ServiceKey.Length == 0 ? "Registered by code that cannot be followed"
         : entry.Key is null ? entry.Service : $"{entry.Service} [key {entry.Key}]";
+
     public string Service => Entry.Service;
     public string Implementation => Entry.Implementation;
     public string Lifetime => Entry.Lifetime ?? "";
@@ -246,6 +292,7 @@ public sealed class DiRegistrationRow(DiRegistrationEntry entry)
     public string Where => $"{Path.GetFileName(Entry.Location.Path)}:{Entry.Location.Line}";
     public string ThroughText => Entry.Through.Count == 0 ? "" : "through " + string.Join(" → ", Entry.Through.Select(location => location.DisplayText));
     public bool IsInactive => Entry.Role is DiRegistrationRoles.Ignored or DiRegistrationRoles.Removed;
+
     public string RoleText => Entry.Role switch
     {
         DiRegistrationRoles.Wins => "wins for a single resolve",
@@ -255,6 +302,7 @@ public sealed class DiRegistrationRow(DiRegistrationEntry entry)
         DiRegistrationRoles.Unknown => "what it registers cannot be known",
         _ => "",
     };
+
     public string ToolTip => $"{Entry.Method} in {Entry.Composition}, {Entry.Location.Path}:{Entry.Location.Line}\n{Entry.Location.LineText}";
 }
 
@@ -270,7 +318,8 @@ public sealed class DiRegistrationNode
 
     internal DiRegistrationNode(DiRegistrationsViewModel owner, DiRegistrationParameter parameter, IReadOnlyList<int> path)
     {
-        _owner = owner; _path = path;
+        _owner = owner;
+        _path = path;
         Text = $"{parameter.Type} {parameter.Name}" + (parameter.Key is null ? "" : $" [key {parameter.Key}]");
         Status = parameter.Status;
         Location = parameter.Location;
@@ -292,7 +341,8 @@ public sealed class DiRegistrationNode
 
     private DiRegistrationNode(DiRegistrationsViewModel owner, DiRegistrationEntry registration, IReadOnlyList<int> path)
     {
-        _owner = owner; _path = path;
+        _owner = owner;
+        _path = path;
         Text = registration.Implementation;
         Detail = registration.Lifetime?.ToLowerInvariant() ?? "lifetime unknown";
         Status = DiRegistrationStatuses.Registered;
@@ -329,6 +379,7 @@ public sealed class DiRegistrationUseRow(DiRegistrationUse use)
 {
     public DiRegistrationUse Use { get; } = use;
     public string Display => Use.Display + (Use.Key is null ? "" : $" [key {Use.Key}]");
+
     public string Kind => Use.Kind switch
     {
         DiRegistrationUseKinds.Constructor => "Constructor",
@@ -338,6 +389,7 @@ public sealed class DiRegistrationUseRow(DiRegistrationUse use)
         DiRegistrationUseKinds.TypeOf => "typeof",
         _ => "Generic call",
     };
+
     public string Where => $"{Path.GetFileName(Use.Location.Path)}:{Use.Location.Line}";
 }
 
@@ -352,7 +404,8 @@ public sealed partial class DiRegistrationProblemGroup : ObservableObject
 {
     public DiRegistrationProblemGroup(string kind, IReadOnlyList<DiRegistrationProblemRow> items)
     {
-        Kind = kind; Items = items;
+        Kind = kind;
+        Items = items;
         Title = kind switch
         {
             DiRegistrationProblemKinds.NotRegistered => "Not registered",
@@ -367,7 +420,9 @@ public sealed partial class DiRegistrationProblemGroup : ObservableObject
     public string Kind { get; }
     public string Title { get; }
     public IReadOnlyList<DiRegistrationProblemRow> Items { get; }
-    [ObservableProperty] public partial bool IsExpanded { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsExpanded { get; set; }
 }
 
 public sealed class DiRegistrationProblemRow(DiRegistrationProblem problem)

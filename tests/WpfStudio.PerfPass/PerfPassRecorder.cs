@@ -42,7 +42,11 @@ internal sealed class PerfPassRecorder
 
     public void Add(string name, double milliseconds, long allocated)
     {
-        if (!_samples.TryGetValue(name, out var list)) { _samples[name] = list = []; _order.Add(name); }
+        if (!_samples.TryGetValue(name, out var list))
+        {
+            _samples[name] = list = [];
+            _order.Add(name);
+        }
         list.Add(new(milliseconds, allocated));
     }
 

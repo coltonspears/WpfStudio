@@ -13,7 +13,13 @@ public sealed class BindingEvidenceCollector : IDisposable
     private const int MaximumBindings = 500;
     private const int MaximumEventsPerBinding = 4;
     private sealed record Captured(InspectionBindingEvidence Evidence, WeakReference<object>? Source);
-    private sealed class History { public List<Captured> Events { get; } = []; public bool Truncated; }
+
+    private sealed class History
+    {
+        public List<Captured> Events { get; } = [];
+        public bool Truncated;
+    }
+
     private readonly object _gate = new();
     private readonly ConditionalWeakTable<BindingExpressionBase, History> _histories = new();
     private readonly Queue<WeakReference<BindingExpressionBase>> _order = new();

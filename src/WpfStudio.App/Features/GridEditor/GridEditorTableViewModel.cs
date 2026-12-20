@@ -41,12 +41,16 @@ public sealed partial class GridEditorTableViewModel : ObservableObject
 
     public ObservableCollection<GridEditorLineViewModel> Lines { get; } = [];
 
-    [ObservableProperty] public partial GridEditorLineViewModel? Selected { get; set; }
+    [ObservableProperty]
+    public partial GridEditorLineViewModel? Selected { get; set; }
+
     partial void OnSelectedChanged(GridEditorLineViewModel? value) => NotifyCommands();
 
     /// <summary>Why these definitions cannot be changed here; null when they can.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanEdit))]
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanEdit))]
     public partial string? Problem { get; private set; }
+
     public bool CanEdit => Problem is null;
 
     /// <summary>The shared size groups the file already uses, for the dropdowns.</summary>
@@ -92,10 +96,12 @@ public sealed partial class GridEditorTableViewModel : ObservableObject
 
     [RelayCommand(CanExecute = nameof(CanMoveBack))]
     private void MoveBack() => Move(-1);
+
     private bool CanMoveBack() => CanEdit && !_owner.IsAsking && Selected is { } selected && Lines.IndexOf(selected) > 0;
 
     [RelayCommand(CanExecute = nameof(CanMoveForward))]
     private void MoveForward() => Move(1);
+
     private bool CanMoveForward() => CanEdit && !_owner.IsAsking && Selected is { } selected && Lines.IndexOf(selected) is var index && index >= 0 && index < Lines.Count - 1;
 
     private void Move(int by)
@@ -114,6 +120,7 @@ public sealed partial class GridEditorTableViewModel : ObservableObject
     {
         if (Selected is { } selected) _owner.RequestDelete(this, selected);
     }
+
     private bool CanDelete() => CanEdit && !_owner.IsAsking && Selected is not null && Lines.Count > 1;
 
     /// <summary>Takes the line out, selecting the one that takes its place.</summary>

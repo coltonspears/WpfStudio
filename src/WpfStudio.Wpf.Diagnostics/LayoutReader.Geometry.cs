@@ -139,9 +139,14 @@ public static partial class LayoutReader
             bounds = firstBounds;
             switch (Read<GeometryCombineMode>(geometry, CombinedGeometry.GeometryCombineModeProperty))
             {
-                case GeometryCombineMode.Intersect: bounds.Intersect(secondBounds); break;
-                case GeometryCombineMode.Exclude: break; // A conservative bound; holes are not an outline.
-                default: bounds.Union(secondBounds); break;
+                case GeometryCombineMode.Intersect:
+                    bounds.Intersect(secondBounds);
+                    break;
+                case GeometryCombineMode.Exclude:
+                    break; // A conservative bound; holes are not an outline.
+                default:
+                    bounds.Union(secondBounds);
+                    break;
             }
         }
         else if (type == typeof(GeometryGroup))

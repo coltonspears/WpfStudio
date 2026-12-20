@@ -18,11 +18,15 @@ public sealed class WorkerProcessHostTests : IDisposable
         File.WriteAllText(path, "@echo off\r\n" + body + "\r\n");
         return path;
     }
+
     private string StalledWorker() => Worker("ping -n 120 127.0.0.1 > nul");
 
     public void Dispose()
     {
-        try { Directory.Delete(_directory, true); }
+        try
+        {
+            Directory.Delete(_directory, true);
+        }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
     }
 

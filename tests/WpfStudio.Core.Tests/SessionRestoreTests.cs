@@ -7,9 +7,18 @@ public sealed class SessionRestoreTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "WpfStudio-SessionTests-" + Guid.NewGuid().ToString("N"));
     public SessionRestoreTests() => Directory.CreateDirectory(_root);
-    public void Dispose() { try { Directory.Delete(_root, recursive: true); } catch (IOException) { } }
+
+    public void Dispose()
+    {
+        try
+        {
+            Directory.Delete(_root, recursive: true);
+        }
+        catch (IOException) { }
+    }
 
     private string Workspace => Path.Combine(_root, "App", "App.sln");
+
     private static SessionTab Tab(string name, long lastActive = 0, bool active = false, bool pinned = false) =>
         new(Path.Combine("C:", "src", name), LastActive: lastActive, IsActive: active, IsPinned: pinned);
 

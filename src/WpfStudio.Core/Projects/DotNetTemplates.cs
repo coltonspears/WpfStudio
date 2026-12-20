@@ -55,7 +55,11 @@ public static partial class DotNetTemplates
         var templates = new List<ProjectTemplate>();
         foreach (var line in lines.Skip(rule + 1))
         {
-            if (string.IsNullOrWhiteSpace(line)) { if (templates.Count > 0) break; continue; }
+            if (string.IsNullOrWhiteSpace(line))
+            {
+                if (templates.Count > 0) break;
+                continue;
+            }
             var shortNames = Cell(line, shortName).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             if (shortNames.Length == 0 || Cell(line, name).Length == 0) continue;
             if (type >= 0 && !Cell(line, type).Equals("project", StringComparison.OrdinalIgnoreCase)) continue;
@@ -87,7 +91,11 @@ public static partial class DotNetTemplates
     public static IReadOnlyList<string> NewProjectArguments(string shortName, string name, string outputDirectory, string? framework)
     {
         var arguments = new List<string> { "new", shortName, "--name", name, "--output", outputDirectory };
-        if (!string.IsNullOrWhiteSpace(framework)) { arguments.Add("--framework"); arguments.Add(framework); }
+        if (!string.IsNullOrWhiteSpace(framework))
+        {
+            arguments.Add("--framework");
+            arguments.Add(framework);
+        }
         return arguments;
     }
 }

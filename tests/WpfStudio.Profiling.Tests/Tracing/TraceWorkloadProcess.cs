@@ -56,7 +56,10 @@ internal sealed class TraceWorkloadProcess(Process process) : IDisposable
 
     public void Dispose()
     {
-        try { if (!Process.HasExited) Process.Kill(); }
+        try
+        {
+            if (!Process.HasExited) Process.Kill();
+        }
         catch (InvalidOperationException) { }
         Process.Dispose();
     }

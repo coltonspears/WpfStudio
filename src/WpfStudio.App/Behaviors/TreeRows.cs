@@ -68,7 +68,8 @@ internal static class TreeRows
 
     private static Panel? FindItemsHost(DependencyObject root)
     {
-        var pending = new Queue<DependencyObject>(); pending.Enqueue(root);
+        var pending = new Queue<DependencyObject>();
+        pending.Enqueue(root);
         while (pending.TryDequeue(out var current))
         {
             for (var i = 0; i < VisualTreeHelper.GetChildrenCount(current); i++)

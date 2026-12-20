@@ -100,6 +100,9 @@ public sealed class BenchmarkHistoryTests
             // Nothing is written next to the solution.
             Assert.False(Directory.Exists(Path.Combine(data, "repo")));
         }
-        finally { Directory.Delete(data, recursive: true); }
+        finally
+        {
+            Directory.Delete(data, recursive: true);
+        }
     }
 }

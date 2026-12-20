@@ -14,6 +14,7 @@ public sealed class RebasePlanModelTests
 
     private static RebasePlanStep[] Plan(params (RebasePlanCommit Commit, A Action)[] rows) => [.. rows.Select(row => new RebasePlanStep(row.Commit, row.Action))];
     private static RebasePlanStep[] AllPick() => Plan((One, A.Pick), (Two, A.Pick), (Three, A.Pick), (Four, A.Pick));
+
     private static RebasePlanPreview Preview(IReadOnlyList<RebasePlanStep> steps, bool baseUnchanged = true, bool dirty = false, bool autostash = false, IReadOnlyList<RebasePlanCommit>? original = null) =>
         RebasePlanRules.Preview(steps, new(original ?? Original, baseUnchanged, dirty, autostash));
 
@@ -66,7 +67,9 @@ public sealed class RebasePlanModelTests
     [Fact]
     public void SquashJoinsTheMessagesAsGitDoesAndFixupAddsNothing()
     {
-        var first = C("1111111", "Add login\n\nWith a form."); var second = C("2222222", "Validate input"); var third = C("3333333", "typo");
+        var first = C("1111111", "Add login\n\nWith a form.");
+        var second = C("2222222", "Validate input");
+        var third = C("3333333", "typo");
         var group = RebasePlanRules.Groups(Plan((first, A.Pick), (second, A.Squash), (third, A.Fixup))).Single();
         Assert.True(group.EditsMessage);
         Assert.Equal("Add login\n\nWith a form.\n\nValidate input\n", group.DefaultMessage);
@@ -163,7 +166,8 @@ public sealed class RebasePlanModelTests
     [Fact]
     public void PushedCommitsThatAreRewrittenAskForAForcePush()
     {
-        var pushedOne = One with { IsPushed = true }; var pushedTwo = Two with { IsPushed = true };
+        var pushedOne = One with { IsPushed = true };
+        var pushedTwo = Two with { IsPushed = true };
         RebasePlanCommit[] original = [pushedOne, pushedTwo, Three, Four];
         var preview = Preview([new(pushedOne), new(pushedTwo), new(Four), new(Three)], original: original);
         Assert.False(preview.NeedsForcePush);
@@ -318,7 +322,8 @@ public sealed class RebasePlanModelTests
     [Fact]
     public void AutoSquashKeepsSeveralFixupsForOneTargetInTheirOrder()
     {
-        var a = C("fffffff", "fixup! First"); var b = C("9999999", "squash! First");
+        var a = C("fffffff", "fixup! First");
+        var b = C("9999999", "squash! First");
         var steps = RebasePlanRules.AutoSquash([new(One), new(Two), new(a), new(Three), new(b)]);
         Assert.Equal([One, a, b, Two, Three], steps.Select(step => step.Commit));
         Assert.Equal([A.Pick, A.Fixup, A.Squash, A.Pick, A.Pick], steps.Select(step => step.Action));
@@ -342,7 +347,8 @@ public sealed class RebasePlanModelTests
     [Fact]
     public void AutoSquashMatchesASubjectPrefix()
     {
-        var target = C("1111111", "Add the login form with validation"); var fix = C("fffffff", "fixup! Add the login form");
+        var target = C("1111111", "Add the login form with validation");
+        var fix = C("fffffff", "fixup! Add the login form");
         Assert.Equal([target, fix, One], RebasePlanRules.AutoSquash([new(target), new(One), new(fix)]).Select(step => step.Commit));
     }
 

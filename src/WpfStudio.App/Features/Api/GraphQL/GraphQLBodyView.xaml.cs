@@ -35,7 +35,12 @@ public partial class GraphQLBodyView : UserControl
         QueryEditor.PreviewKeyDown += KeyPressed;
         DataContextChanged += (_, _) => Attach();
         IsVisibleChanged += (_, _) => Attach();
-        Unloaded += (_, _) => { _completion?.Close(); HideProblem(this, EventArgs.Empty); Detach(); };
+        Unloaded += (_, _) =>
+        {
+            _completion?.Close();
+            HideProblem(this, EventArgs.Empty);
+            Detach();
+        };
     }
 
     // The model of the tab shown, while this editor is visible; none otherwise.
@@ -103,7 +108,10 @@ public partial class GraphQLBodyView : UserControl
         _completion?.Close();
         var window = new CompletionWindow(QueryEditor.TextArea) { StartOffset = result.ReplaceStart, EndOffset = caret, CloseWhenCaretAtBeginning = false, MinWidth = 280 };
         foreach (var item in result.Items) window.CompletionList.CompletionData.Add(new GraphQLCompletionData(item));
-        window.Closed += (_, _) => { if (ReferenceEquals(_completion, window)) _completion = null; };
+        window.Closed += (_, _) =>
+        {
+            if (ReferenceEquals(_completion, window)) _completion = null;
+        };
         _completion = window;
         window.Show();
         if (caret > result.ReplaceStart) window.CompletionList.SelectItem(document.GetText(result.ReplaceStart, caret - result.ReplaceStart));

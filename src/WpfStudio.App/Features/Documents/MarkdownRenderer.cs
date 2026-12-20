@@ -36,12 +36,14 @@ internal sealed class MarkdownRenderer(DocumentPreviewViewModel preview, Framewo
         ["csharp"] = "cs", ["c#"] = "cs", ["javascript"] = "js", ["typescript"] = "js", ["ts"] = "js", ["jsonc"] = "json", ["powershell"] = "ps1", ["pwsh"] = "ps1",
         ["markdown"] = "md", ["tsql"] = "sql", ["msbuild"] = "csproj", ["xsl"] = "xml"
     };
+
     /// <summary>Languages the editor knows no files of, and AvalonEdit can colour all the same.</summary>
     private static readonly Dictionary<string, string> Definitions = new(StringComparer.OrdinalIgnoreCase)
     {
         ["python"] = "Python", ["py"] = "Python", ["c"] = "C++", ["cpp"] = "C++", ["c++"] = "C++", ["h"] = "C++", ["java"] = "Java", ["vb"] = "VB", ["vbnet"] = "VB", ["php"] = "PHP",
         ["diff"] = "Patch", ["patch"] = "Patch"
     };
+
     /// <summary>Two pictures at a time: a folder of photographs would otherwise be decoded all at once.</summary>
     private static readonly SemaphoreSlim Decoding = new(2);
 
@@ -77,7 +79,11 @@ internal sealed class MarkdownRenderer(DocumentPreviewViewModel preview, Framewo
         _ => Rule()
     };
 
-    private T Styled<T>(T element, string style) where T : FrameworkContentElement { element.Style = (Style)view.FindResource(style); return element; }
+    private T Styled<T>(T element, string style) where T : FrameworkContentElement
+    {
+        element.Style = (Style)view.FindResource(style);
+        return element;
+    }
 
     private Paragraph Paragraph(string style, IReadOnlyList<MarkdownInline> content)
     {
@@ -210,7 +216,13 @@ internal sealed class MarkdownRenderer(DocumentPreviewViewModel preview, Framewo
     /// <summary>Scrolls sideways only, with Shift and the wheel. The wheel alone is the page's: a plain scroll viewer would swallow it.</summary>
     private sealed class SidewaysScroller : ScrollViewer
     {
-        public SidewaysScroller() { HorizontalScrollBarVisibility = ScrollBarVisibility.Auto; VerticalScrollBarVisibility = ScrollBarVisibility.Disabled; Focusable = false; }
+        public SidewaysScroller()
+        {
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto;
+            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled;
+            Focusable = false;
+        }
+
         protected override void OnMouseWheel(MouseWheelEventArgs e)
         {
             if ((Keyboard.Modifiers & ModifierKeys.Shift) == 0 || ScrollableWidth <= 0) return;
@@ -233,7 +245,11 @@ internal sealed class MarkdownRenderer(DocumentPreviewViewModel preview, Framewo
         AutomationProperties.SetName(copy, "Copy this code");
         copy.Click += (_, _) => copy.ToolTip = ClipboardService.Shared.TrySetText(code.Text.Replace("\n", Environment.NewLine, StringComparison.Ordinal)) ? "Copied" : "Another program is using the clipboard. Try again.";
         var card = new Border { Style = (Style)view.FindResource("MarkdownCodeCard"), Child = new Grid { Children = { new SidewaysScroller { Content = text }, copy } } };
-        card.MouseEnter += (_, _) => { copy.Opacity = 1; copy.ToolTip = "Copy this code"; };
+        card.MouseEnter += (_, _) =>
+        {
+            copy.Opacity = 1;
+            copy.ToolTip = "Copy this code";
+        };
         card.MouseLeave += (_, _) => copy.Opacity = 0;
         copy.GotKeyboardFocus += (_, _) => copy.Opacity = 1;
         copy.LostKeyboardFocus += (_, _) => copy.Opacity = card.IsMouseOver ? 1 : 0;
@@ -243,7 +259,11 @@ internal sealed class MarkdownRenderer(DocumentPreviewViewModel preview, Framewo
     private static void Color(InlineCollection inlines, MarkdownCode code)
     {
         var text = code.Display;
-        if (text.Length > MaximumColoredCode || Definition(code.Language) is not { } definition) { inlines.Add(new Run(text)); return; }
+        if (text.Length > MaximumColoredCode || Definition(code.Language) is not { } definition)
+        {
+            inlines.Add(new Run(text));
+            return;
+        }
         var document = new TextDocument(text);
         using var highlighter = new DocumentHighlighter(document, definition);
         for (var line = 1; line <= document.LineCount; line++)
@@ -264,9 +284,15 @@ internal sealed class MarkdownRenderer(DocumentPreviewViewModel preview, Framewo
         foreach (var inline in content)
             switch (inline)
             {
-                case MarkdownText text: inlines.Add(new Run(text.Text)); break;
-                case MarkdownCodeSpan code: inlines.Add(Styled(new Run(code.Text), "MarkdownCodeSpan")); break;
-                case MarkdownLineBreak: inlines.Add(new LineBreak()); break;
+                case MarkdownText text:
+                    inlines.Add(new Run(text.Text));
+                    break;
+                case MarkdownCodeSpan code:
+                    inlines.Add(Styled(new Run(code.Text), "MarkdownCodeSpan"));
+                    break;
+                case MarkdownLineBreak:
+                    inlines.Add(new LineBreak());
+                    break;
                 case MarkdownEmphasis emphasis:
                     var span = new Span();
                     if (emphasis.Style == MarkdownStyle.Bold) span.FontWeight = FontWeights.SemiBold;
@@ -276,9 +302,15 @@ internal sealed class MarkdownRenderer(DocumentPreviewViewModel preview, Framewo
                     inlines.Add(span);
                     break;
                 // A page cannot hold a link within a link.
-                case MarkdownLink link when isLink: Add(inlines, link.Content, isLink); break;
-                case MarkdownLink link: inlines.Add(Link(link.Target, link.Title, link.Content)); break;
-                case MarkdownImage image: inlines.Add(Image(image, isLink)); break;
+                case MarkdownLink link when isLink:
+                    Add(inlines, link.Content, isLink);
+                    break;
+                case MarkdownLink link:
+                    inlines.Add(Link(link.Target, link.Title, link.Content));
+                    break;
+                case MarkdownImage image:
+                    inlines.Add(Image(image, isLink));
+                    break;
             }
     }
 
@@ -318,7 +350,10 @@ internal sealed class MarkdownRenderer(DocumentPreviewViewModel preview, Framewo
     private async Task ShowAsync(Image picture, Span place, string path, string name, double? width)
     {
         Picture loaded;
-        try { loaded = await PictureAsync(path); }
+        try
+        {
+            loaded = await PictureAsync(path);
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {
             place.Inlines.Clear();
@@ -336,9 +371,16 @@ internal sealed class MarkdownRenderer(DocumentPreviewViewModel preview, Framewo
         // The time is part of the key, so a picture that was saved again is read again the next time its text is drawn.
         var key = (path, await Task.Run(() => File.GetLastWriteTimeUtc(path)));
         var loading = _pictures.GetOrAdd(key, _ => Task.Run(() => LoadAsync(path)));
-        try { return await loading; }
+        try
+        {
+            return await loading;
+        }
         // Kept, a failure would outlast its cause: a file that another program had locked has the same time afterwards.
-        catch { _pictures.TryRemove(new(key, loading)); throw; }
+        catch
+        {
+            _pictures.TryRemove(new(key, loading));
+            throw;
+        }
     }
 
     private static async Task<Picture> LoadAsync(string path)
@@ -357,7 +399,10 @@ internal sealed class MarkdownRenderer(DocumentPreviewViewModel preview, Framewo
             }
             return new(source, width);
         }
-        finally { Decoding.Release(); }
+        finally
+        {
+            Decoding.Release();
+        }
     }
 
     private static Run Missing(string name, string reason)

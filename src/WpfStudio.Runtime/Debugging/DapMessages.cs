@@ -55,8 +55,10 @@ public static class DapMessages
 
     private static DapBreakpoint Breakpoint(JsonElement item) => new(Member(item, "id") is { } id ? AsInt(id) : null, Member(item, "verified")?.ValueKind == JsonValueKind.True, OptionalText(item, "message"), Int(item, "line"), SourcePath(item));
     private static string? SourcePath(JsonElement item) => Member(item, "source") is { } source ? Text(source, "path") : null;
+
     private static IReadOnlyList<T> Objects<T>(JsonElement body, string property, Func<JsonElement, T> read) =>
         Member(body, property) is { ValueKind: JsonValueKind.Array } items ? items.EnumerateArray().Where(item => item.ValueKind == JsonValueKind.Object).Select(read).ToArray() : [];
+
     private static JsonElement? Member(JsonElement value, string property) => value.ValueKind == JsonValueKind.Object && value.TryGetProperty(property, out var member) ? member : null;
     private static string Text(JsonElement value, string property) => OptionalText(value, property) ?? "";
     private static string? OptionalText(JsonElement value, string property) => Member(value, property)?.ToString();

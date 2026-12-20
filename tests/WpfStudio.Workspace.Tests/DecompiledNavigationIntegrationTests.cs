@@ -35,7 +35,11 @@ public sealed class DecompiledNavigationIntegrationTests : IAsyncLifetime
         if (Directory.Exists(_root))
         {
             foreach (var file in Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories)) File.SetAttributes(file, FileAttributes.Normal);
-            try { Directory.Delete(_root, true); } catch (IOException) { }
+            try
+            {
+                Directory.Delete(_root, true);
+            }
+            catch (IOException) { }
         }
         return Task.CompletedTask;
     }

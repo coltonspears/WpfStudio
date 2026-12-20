@@ -43,9 +43,15 @@ internal static class DesignDataConventions
         {
             if (loaded >= MaximumReferences) yield break;
             Assembly? reference;
-            try { reference = Assembly.Load(name); }
+            try
+            {
+                reference = Assembly.Load(name);
+            }
             // A reference the build did not copy is the view's problem to report if it needs it, not this search's.
-            catch (Exception exception) when (exception is IOException or BadImageFormatException) { continue; }
+            catch (Exception exception) when (exception is IOException or BadImageFormatException)
+            {
+                continue;
+            }
             if (DesignSampleFactory.IsFramework(reference)) continue;
             loaded++;
             yield return reference;

@@ -30,6 +30,7 @@ internal sealed class XamlCleanupDocument(XamlCleanupFile source, string text, I
     public XamlCleanupDictionary? ApplicationDictionary { get; set; }
     public bool IsApplication => Source.Kind == "ApplicationDefinition" || Root?.LocalName == "Application";
     public bool IsDictionaryFile => Root is { } root && root.LocalName == "ResourceDictionary";
+
     /// <summary>Themes/Generic.xaml and the per-theme dictionaries WPF loads by convention, not by a Source.</summary>
     public bool IsTheme
     {
@@ -43,7 +44,9 @@ internal sealed class XamlCleanupDocument(XamlCleanupFile source, string text, I
                 || name.StartsWith("Classic", StringComparison.OrdinalIgnoreCase);
         }
     }
+
     private int[]? _lines;
+
     public (int Line, int Column) Position(int offset)
     {
         _lines ??= LineStarts(Text);
@@ -51,6 +54,7 @@ internal sealed class XamlCleanupDocument(XamlCleanupFile source, string text, I
         if (index < 0) index = ~index - 1;
         return (index + 1, offset - _lines[Math.Max(0, index)] + 1);
     }
+
     private static int[] LineStarts(string text)
     {
         var starts = new List<int> { 0 };
@@ -83,6 +87,7 @@ internal sealed class XamlCleanupDictionary(XamlCleanupDocument document, Elemen
     public bool Uncertain { get; set; }
     /// <summary>True for a dictionary merged into another one; lookups reach it only through that one.</summary>
     public bool IsMergedChild { get; set; }
+
     public string Describe()
     {
         var file = System.IO.Path.GetFileName(Document.Path);

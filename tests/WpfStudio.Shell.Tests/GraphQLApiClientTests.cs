@@ -335,7 +335,10 @@ public sealed class GraphQLApiClientTests : IAsyncLifetime
             explorer.Selected = explorer.Roots[0].Children.Single(node => node.Label == "hero");
             Assert.Contains("required", explorer.Details, StringComparison.Ordinal);
         }
-        finally { GraphQLExplorerViewModel.SearchDelay = previous; }
+        finally
+        {
+            GraphQLExplorerViewModel.SearchDelay = previous;
+        }
     }
 
     private static async Task WaitForAsync(Func<bool> condition)
@@ -353,7 +356,10 @@ public sealed class GraphQLApiClientTests : IAsyncLifetime
     public async Task DisposeAsync()
     {
         foreach (var client in _clients) await client.DisposeAsync();
-        try { if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true); }
+        try
+        {
+            if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true);
+        }
         catch (IOException) { }
     }
 
@@ -380,8 +386,14 @@ public sealed class GraphQLApiClientTests : IAsyncLifetime
             while (!_stop.IsCancellationRequested)
             {
                 TcpClient client;
-                try { client = await _listener.AcceptTcpClientAsync(_stop.Token); }
-                catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException or SocketException) { return; }
+                try
+                {
+                    client = await _listener.AcceptTcpClientAsync(_stop.Token);
+                }
+                catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException or SocketException)
+                {
+                    return;
+                }
                 using (client)
                 {
                     var stream = client.GetStream();
@@ -422,7 +434,10 @@ public sealed class GraphQLApiClientTests : IAsyncLifetime
         {
             await _stop.CancelAsync();
             _listener.Stop();
-            try { await _loop; }
+            try
+            {
+                await _loop;
+            }
             catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException or SocketException or IOException) { }
             _stop.Dispose();
         }

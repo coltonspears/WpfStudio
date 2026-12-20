@@ -60,6 +60,7 @@ public sealed partial class TestsViewModel : ObservableObject
             && (ClassName is null || ClassName == test.Test.ClassName) && (Method is null || Method == test.Test.Method)
             && (Trait is null || test.Entry?.Traits is { } traits && traits.Any(trait => trait.ToString() == Trait));
     }
+
     /// <param name="IsCase">Runs one case of its test, whose other cases keep what they did.</param>
     private sealed record TestTarget(string Path, string? Filter, IReadOnlyList<TestNode> Tests, bool IsCase = false);
 
@@ -552,8 +553,14 @@ public sealed partial class TestsViewModel : ObservableObject
         // Thousands of quick tests finish in a second, and each time the whole list is counted.
         async Task ShowSoonAsync()
         {
-            try { await Task.Delay(TimeSpan.FromMilliseconds(100), _time, run.Token); }
-            catch (OperationCanceledException) { return; }
+            try
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(100), _time, run.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
             _dispatcher.Post(ShowFinished);
         }
         async Task AttachAsync(WaitingTestHost waiting)
@@ -720,8 +727,14 @@ public sealed partial class TestsViewModel : ObservableObject
         }
         var collection = new CoverageCollection();
         _coverage = collection;
-        try { await RunAsync(choose, debug: false, default); }
-        finally { if (ReferenceEquals(_coverage, collection)) _coverage = null; }
+        try
+        {
+            await RunAsync(choose, debug: false, default);
+        }
+        finally
+        {
+            if (ReferenceEquals(_coverage, collection)) _coverage = null;
+        }
         return collection.Runs.Count == 0 ? null : collection;
     }
 
@@ -799,8 +812,14 @@ public sealed partial class TestsViewModel : ObservableObject
         IReadOnlyList<TestKey> chosen = keys.Length == 1 && keys[0] == new TestKey() ? Everything : keys;
         var collection = new CoverageCollection();
         _coverage = collection;
-        try { await RunAsync(() => chosen, debug: false, cancel); }
-        finally { if (ReferenceEquals(_coverage, collection)) _coverage = null; }
+        try
+        {
+            await RunAsync(() => chosen, debug: false, cancel);
+        }
+        finally
+        {
+            if (ReferenceEquals(_coverage, collection)) _coverage = null;
+        }
         return collection.Runs.Count == 0 ? null : collection;
     }
 

@@ -31,14 +31,24 @@ public static class LineChanges
         for (var index = 0; index < rows.Count;)
         {
             var row = rows[index];
-            if (!row.IsChange) { nextNewLine = (row.NewLine ?? nextNewLine - 1) + 1; index++; continue; }
+            if (!row.IsChange)
+            {
+                nextNewLine = (row.NewLine ?? nextNewLine - 1) + 1;
+                index++;
+                continue;
+            }
             var removed = new List<string>();
             int added = 0, firstNew = -1;
             while (index < rows.Count && rows[index].IsChange)
             {
                 var change = rows[index++];
                 if (change.OldLine is not null) removed.Add(change.OldText);
-                if (change.NewLine is { } newLine) { added++; if (firstNew < 0) firstNew = newLine; nextNewLine = newLine + 1; }
+                if (change.NewLine is { } newLine)
+                {
+                    added++;
+                    if (firstNew < 0) firstNew = newLine;
+                    nextNewLine = newLine + 1;
+                }
             }
             var originalText = string.Join("\n", removed);
             if (added == 0) changes.Add(new(LineChangeKind.Deleted, nextNewLine, 0, originalText));

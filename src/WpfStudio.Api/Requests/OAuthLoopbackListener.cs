@@ -26,7 +26,10 @@ internal sealed class OAuthLoopbackListener : IDisposable
             throw new ApiRequestException($"'{text}' cannot be the redirect address. It must be an http address on 127.0.0.1 or localhost without a query, such as {Models.OAuthDefaults.RedirectUri}, and be registered with the authorization server.");
         // Port 80 is what a redirect address without a port parses to: any free port is used then, as desktop applications do.
         _listener = new TcpListener(IPAddress.Loopback, uri.IsDefaultPort ? 0 : uri.Port);
-        try { _listener.Start(); }
+        try
+        {
+            _listener.Start();
+        }
         catch (SocketException exception)
         {
             throw new ApiRequestException($"Port {uri.Port} on this computer cannot be listened on for the sign-in to come back to: {exception.Message} Close the program using it, or leave the port out of the redirect address to use any free one.", exception);
@@ -47,7 +50,10 @@ internal sealed class OAuthLoopbackListener : IDisposable
         deadline.CancelAfter(timeout);
         var completion = new TaskCompletionSource<IReadOnlyDictionary<string, string>>(TaskCreationOptions.RunContinuationsAsynchronously);
         var accepting = AcceptAsync(state, completion, deadline.Token);
-        try { return await completion.Task.WaitAsync(deadline.Token).ConfigureAwait(false); }
+        try
+        {
+            return await completion.Task.WaitAsync(deadline.Token).ConfigureAwait(false);
+        }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             throw new ApiRequestException($"No sign-in came back within {timeout.TotalMinutes:0.#} minutes. Choose Get new token to try again; if the browser showed an error about the redirect address, register {RedirectUri} with the authorization server.");
@@ -66,8 +72,14 @@ internal sealed class OAuthLoopbackListener : IDisposable
         while (!cancellationToken.IsCancellationRequested)
         {
             TcpClient client;
-            try { client = await _listener.AcceptTcpClientAsync(cancellationToken).ConfigureAwait(false); }
-            catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException or SocketException or InvalidOperationException) { break; }
+            try
+            {
+                client = await _listener.AcceptTcpClientAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException or SocketException or InvalidOperationException)
+            {
+                break;
+            }
             // Each connection is served on its own: browsers open spare ones that send nothing for a while.
             serving.RemoveAll(task => task.IsCompleted);
             serving.Add(ServeAsync(client, state, completion, cancellationToken));
@@ -98,11 +110,19 @@ internal sealed class OAuthLoopbackListener : IDisposable
                 // Only the request line matters: "GET /callback?code=…&state=… HTTP/1.1".
                 var line = Encoding.ASCII.GetString(buffer, 0, Math.Max(0, buffer.AsSpan(0, length).IndexOf((byte)'\n'))).TrimEnd('\r');
                 var parts = line.Split(' ');
-                if (parts.Length < 2 || parts[0] != "GET") { await ReplyAsync(stream, "405 Method Not Allowed", "Nothing to see here.", timeout.Token).ConfigureAwait(false); return; }
+                if (parts.Length < 2 || parts[0] != "GET")
+                {
+                    await ReplyAsync(stream, "405 Method Not Allowed", "Nothing to see here.", timeout.Token).ConfigureAwait(false);
+                    return;
+                }
                 var target = parts[1];
                 var question = target.IndexOf('?', StringComparison.Ordinal);
                 var path = question < 0 ? target : target[..question];
-                if (!PathMatches(path)) { await ReplyAsync(stream, "404 Not Found", "Nothing to see here.", timeout.Token).ConfigureAwait(false); return; }
+                if (!PathMatches(path))
+                {
+                    await ReplyAsync(stream, "404 Not Found", "Nothing to see here.", timeout.Token).ConfigureAwait(false);
+                    return;
+                }
                 var query = new Dictionary<string, string>(StringComparer.Ordinal);
                 foreach (var (name, value) in OAuthClient.ParseQuery(question < 0 ? "" : target[(question + 1)..])) query[name] = value;
                 if (!query.TryGetValue("state", out var returned) || !CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(returned), Encoding.UTF8.GetBytes(state)))

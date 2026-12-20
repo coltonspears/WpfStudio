@@ -38,7 +38,10 @@ public static class RegexWorkbenchExplainer
         var parser = new Parser(pattern, options, numbers, names);
         // The explanation is a help, never a reason for the workbench to stop: if the parser trips on something it does not
         // expect, the whole pattern is listed as not explained and the matches are still shown.
-        try { return parser.ParseTop(); }
+        try
+        {
+            return parser.ParseTop();
+        }
         catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or FormatException or OverflowException or IndexOutOfRangeException)
         {
             return [new($"not explained: `{pattern}` (the explanation could not read it)", 0, pattern.Length, [], IsExplained: false)];
@@ -75,6 +78,7 @@ public static class RegexWorkbenchExplainer
         private readonly string _p = pattern;
         private int _pos;
         private int _nextGroup = 1;
+
         private Flags _flags = new()
         {
             IgnoreCase = (options & RegexOptions.IgnoreCase) != 0, Multiline = (options & RegexOptions.Multiline) != 0,
@@ -157,7 +161,11 @@ public static class RegexWorkbenchExplainer
         {
             if (_flags.IgnoreWhitespace)
             {
-                if (char.IsWhiteSpace(Peek())) { _pos++; return true; }
+                if (char.IsWhiteSpace(Peek()))
+                {
+                    _pos++;
+                    return true;
+                }
                 if (Peek() == '#')
                 {
                     flush();
@@ -220,12 +228,18 @@ public static class RegexWorkbenchExplainer
             _pos++;
             switch (c)
             {
-                case 'b': return Leaf("a word boundary (between a word character and something else)", start);
-                case 'B': return Leaf("a position that is not a word boundary", start);
-                case 'A': return Leaf("the start of the text", start);
-                case 'Z': return Leaf("the end of the text, or just before a \\n that ends it", start);
-                case 'z': return Leaf("the very end of the text", start);
-                case 'G': return Leaf("the place where the previous match ended", start);
+                case 'b':
+                    return Leaf("a word boundary (between a word character and something else)", start);
+                case 'B':
+                    return Leaf("a position that is not a word boundary", start);
+                case 'A':
+                    return Leaf("the start of the text", start);
+                case 'Z':
+                    return Leaf("the end of the text, or just before a \\n that ends it", start);
+                case 'z':
+                    return Leaf("the very end of the text", start);
+                case 'G':
+                    return Leaf("the place where the previous match ended", start);
                 case 'k':
                     return ParseNamedBackreference(start);
                 case >= '1' and <= '9':
@@ -252,7 +266,11 @@ public static class RegexWorkbenchExplainer
             var close = open switch { '<' => '>', '\'' => '\'', _ => '\0' };
             if (close == '\0') return NotExplained(start, _pos - start);
             var end = _p.IndexOf(close, _pos + 1);
-            if (end < 0) { _pos = _p.Length; return NotExplained(start, _pos - start); }
+            if (end < 0)
+            {
+                _pos = _p.Length;
+                return NotExplained(start, _pos - start);
+            }
             var name = _p[(_pos + 1)..end];
             _pos = end + 1;
             return int.TryParse(name, NumberStyles.None, CultureInfo.InvariantCulture, out var number)
@@ -269,39 +287,63 @@ public static class RegexWorkbenchExplainer
         private Escaped ParseCharacterEscape(bool inClass)
         {
             var start = _pos;
-            if (_pos + 1 >= _p.Length) { _pos = _p.Length; return new(NotExplained(start, _pos - start, "a backslash at the end of the pattern"), null, null); }
+            if (_pos + 1 >= _p.Length)
+            {
+                _pos = _p.Length;
+                return new(NotExplained(start, _pos - start, "a backslash at the end of the pattern"), null, null);
+            }
             _pos++; // backslash
             var c = Peek();
             _pos++;
             static string Class(string text) => text;
             switch (c)
             {
-                case 'd': return new(Leaf("a digit", start), null, Class("a digit"));
-                case 'D': return new(Leaf("any character except a digit", start), null, Class("any character except a digit"));
-                case 'w': return new(Leaf("a word character (a letter, a digit or _)", start), null, Class("a word character"));
-                case 'W': return new(Leaf("any character except a word character", start), null, Class("any character except a word character"));
-                case 's': return new(Leaf("a whitespace character", start), null, Class("whitespace"));
-                case 'S': return new(Leaf("any character except whitespace", start), null, Class("any character except whitespace"));
+                case 'd':
+                    return new(Leaf("a digit", start), null, Class("a digit"));
+                case 'D':
+                    return new(Leaf("any character except a digit", start), null, Class("any character except a digit"));
+                case 'w':
+                    return new(Leaf("a word character (a letter, a digit or _)", start), null, Class("a word character"));
+                case 'W':
+                    return new(Leaf("any character except a word character", start), null, Class("any character except a word character"));
+                case 's':
+                    return new(Leaf("a whitespace character", start), null, Class("whitespace"));
+                case 'S':
+                    return new(Leaf("any character except whitespace", start), null, Class("any character except whitespace"));
                 case 'p' or 'P':
                     {
                         if (Peek() != '{') return new(NotExplained(start, _pos - start), null, null);
                         var end = _p.IndexOf('}', _pos);
-                        if (end < 0) { _pos = _p.Length; return new(NotExplained(start, _pos - start), null, null); }
+                        if (end < 0)
+                        {
+                            _pos = _p.Length;
+                            return new(NotExplained(start, _pos - start), null, null);
+                        }
                         var name = _p[(_pos + 1)..end];
                         _pos = end + 1;
                         var text = (c == 'P' ? "any character not in " : "a character in ") + UnicodeName(name);
                         return new(Leaf(text, start), null, Class(text));
                     }
-                case 'b' when inClass: return Character('\b', "a backspace (\\b)");
-                case 'n': return Character('\n', "a line feed (\\n)");
-                case 'r': return Character('\r', "a carriage return (\\r)");
-                case 't': return Character('\t', "a tab (\\t)");
-                case 'f': return Character('\f', "a form feed (\\f)");
-                case 'v': return Character('\v', "a vertical tab (\\v)");
-                case 'e': return Character('\u001B', "an escape character (\\e)");
-                case 'a': return Character('\a', "a bell character (\\a)");
-                case 'x': return Hex(2);
-                case 'u': return Hex(4);
+                case 'b' when inClass:
+                    return Character('\b', "a backspace (\\b)");
+                case 'n':
+                    return Character('\n', "a line feed (\\n)");
+                case 'r':
+                    return Character('\r', "a carriage return (\\r)");
+                case 't':
+                    return Character('\t', "a tab (\\t)");
+                case 'f':
+                    return Character('\f', "a form feed (\\f)");
+                case 'v':
+                    return Character('\v', "a vertical tab (\\v)");
+                case 'e':
+                    return Character('\u001B', "an escape character (\\e)");
+                case 'a':
+                    return Character('\a', "a bell character (\\a)");
+                case 'x':
+                    return Hex(2);
+                case 'u':
+                    return Hex(4);
                 case 'c':
                     {
                         var letter = char.ToUpperInvariant(Peek());
@@ -371,7 +413,11 @@ public static class RegexWorkbenchExplainer
             {
                 if (AtEnd) return ("", false);
                 var c = Peek();
-                if (c == ']' && !first) { _pos++; break; }
+                if (c == ']' && !first)
+                {
+                    _pos++;
+                    break;
+                }
                 first = false;
                 if (c == '-' && Peek(1) == '[' && parts.Count > 0)
                 {
@@ -387,7 +433,11 @@ public static class RegexWorkbenchExplainer
                     break;
                 }
                 var (low, lowText, lowClass) = ClassCharacter();
-                if (lowClass is not null) { parts.Add(lowClass); continue; }
+                if (lowClass is not null)
+                {
+                    parts.Add(lowClass);
+                    continue;
+                }
                 if (low is null) return ("", false);
                 if (Peek() == '-' && Peek(1) != ']' && Peek(1) != '\0' && Peek(1) != '[')
                 {
@@ -415,10 +465,18 @@ public static class RegexWorkbenchExplainer
             if (Peek() == '\\')
             {
                 var start = _pos;
-                if (_pos + 1 >= _p.Length) { _pos = _p.Length; return (null, "", null); }
+                if (_pos + 1 >= _p.Length)
+                {
+                    _pos = _p.Length;
+                    return (null, "", null);
+                }
                 var escaped = ParseCharacterEscape(inClass: true);
                 if (escaped.Class is not null) return (null, "", escaped.Class);
-                if (escaped.Character is not { } value || !escaped.Node.IsExplained) { _pos = Math.Max(_pos, start + 1); return (null, "", null); }
+                if (escaped.Character is not { } value || !escaped.Node.IsExplained)
+                {
+                    _pos = Math.Max(_pos, start + 1);
+                    return (null, "", null);
+                }
                 // \t, \b and friends keep their names; a character written as \x41 is shown as itself.
                 return (value, char.IsControl(value) || IsSpecialWhitespace(value) ? escaped.Node.Text : Show(value), null);
             }
@@ -445,8 +503,14 @@ public static class RegexWorkbenchExplainer
         {
             if (_depth >= MaxDepth) return SkipGroup(_pos);
             _depth++;
-            try { return ParseGroupCore(); }
-            finally { _depth--; }
+            try
+            {
+                return ParseGroupCore();
+            }
+            finally
+            {
+                _depth--;
+            }
         }
 
         private RegexWorkbenchExplanation ParseGroupCore()
@@ -463,27 +527,47 @@ public static class RegexWorkbenchExplainer
             var c = Peek();
             switch (c)
             {
-                case ':': _pos++; return GroupBody(start, "a group (not captured)");
-                case '=': _pos++; return GroupBody(start, "followed by (look-ahead, not part of the match)");
-                case '!': _pos++; return GroupBody(start, "not followed by (negative look-ahead)");
-                case '>': _pos++; return GroupBody(start, "an atomic group (once it has matched, it is never tried again another way)");
+                case ':':
+                    _pos++;
+                    return GroupBody(start, "a group (not captured)");
+                case '=':
+                    _pos++;
+                    return GroupBody(start, "followed by (look-ahead, not part of the match)");
+                case '!':
+                    _pos++;
+                    return GroupBody(start, "not followed by (negative look-ahead)");
+                case '>':
+                    _pos++;
+                    return GroupBody(start, "an atomic group (once it has matched, it is never tried again another way)");
                 case '#':
                     {
                         var end = _p.IndexOf(')', _pos);
-                        if (end < 0) { _pos = _p.Length; return NotExplained(start, _pos - start); }
+                        if (end < 0)
+                        {
+                            _pos = _p.Length;
+                            return NotExplained(start, _pos - start);
+                        }
                         var text = _p[(_pos + 1)..end].Trim();
                         _pos = end + 1;
                         return new(text.Length == 0 ? "a comment" : $"a comment: {text}", start, _pos - start, []);
                     }
                 case '(':
                     return ParseConditional(start);
-                case '<' when Peek(1) == '=': _pos += 2; return GroupBody(start, "preceded by (look-behind, not part of the match)");
-                case '<' when Peek(1) == '!': _pos += 2; return GroupBody(start, "not preceded by (negative look-behind)");
+                case '<' when Peek(1) == '=':
+                    _pos += 2;
+                    return GroupBody(start, "preceded by (look-behind, not part of the match)");
+                case '<' when Peek(1) == '!':
+                    _pos += 2;
+                    return GroupBody(start, "not preceded by (negative look-behind)");
                 case '<' or '\'':
                     {
                         var close = c == '<' ? '>' : '\'';
                         var end = _p.IndexOf(close, _pos + 1);
-                        if (end < 0) { _pos = _p.Length; return NotExplained(start, _pos - start); }
+                        if (end < 0)
+                        {
+                            _pos = _p.Length;
+                            return NotExplained(start, _pos - start);
+                        }
                         var name = _p[(_pos + 1)..end];
                         _pos = end + 1;
                         return NamedGroup(start, name);
@@ -515,13 +599,24 @@ public static class RegexWorkbenchExplainer
         /// <summary>(?imnsx-imnsx) for the rest of the group, or (?imnsx-imnsx: … ) for its own body.</summary>
         private RegexWorkbenchExplanation InlineOptions(int start)
         {
-            var on = new List<char>(); var off = new List<char>();
+            var on = new List<char>();
+            var off = new List<char>();
             var turningOff = false;
             while (!AtEnd)
             {
                 var c = Peek();
-                if (c == '-' && !turningOff) { turningOff = true; _pos++; continue; }
-                if ("imnsx".Contains(c, StringComparison.Ordinal)) { (turningOff ? off : on).Add(c); _pos++; continue; }
+                if (c == '-' && !turningOff)
+                {
+                    turningOff = true;
+                    _pos++;
+                    continue;
+                }
+                if ("imnsx".Contains(c, StringComparison.Ordinal))
+                {
+                    (turningOff ? off : on).Add(c);
+                    _pos++;
+                    continue;
+                }
                 break;
             }
             if (on.Count + off.Count == 0 || (Peek() != ')' && Peek() != ':')) return SkipGroup(start);
@@ -560,11 +655,21 @@ public static class RegexWorkbenchExplainer
             {
                 switch (option)
                 {
-                    case 'i': flags.IgnoreCase = value; break;
-                    case 'm': flags.Multiline = value; break;
-                    case 'n': flags.ExplicitCapture = value; break;
-                    case 's': flags.Singleline = value; break;
-                    case 'x': flags.IgnoreWhitespace = value; break;
+                    case 'i':
+                        flags.IgnoreCase = value;
+                        break;
+                    case 'm':
+                        flags.Multiline = value;
+                        break;
+                    case 'n':
+                        flags.ExplicitCapture = value;
+                        break;
+                    case 's':
+                        flags.Singleline = value;
+                        break;
+                    case 'x':
+                        flags.IgnoreWhitespace = value;
+                        break;
                 }
             }
         }
@@ -574,7 +679,11 @@ public static class RegexWorkbenchExplainer
         {
             var conditionStart = _pos; // the inner (
             var conditionEnd = MatchingParen(conditionStart);
-            if (conditionEnd < 0) { _pos = _p.Length; return NotExplained(start, _pos - start); }
+            if (conditionEnd < 0)
+            {
+                _pos = _p.Length;
+                return NotExplained(start, _pos - start);
+            }
             var inner = _p[(conditionStart + 1)..conditionEnd];
             string condition;
             RegexWorkbenchExplanation? test = null;
@@ -616,7 +725,11 @@ public static class RegexWorkbenchExplainer
                 no = ParseSequence();
             }
             _flags = savedFlags;
-            if (Peek() != ')') { _pos = _p.Length; return NotExplained(start, _pos - start); }
+            if (Peek() != ')')
+            {
+                _pos = _p.Length;
+                return NotExplained(start, _pos - start);
+            }
             _pos++;
             var children = new List<RegexWorkbenchExplanation>();
             if (test is not null) children.Add(test with { Text = "the test: " + test.Text });
@@ -652,15 +765,25 @@ public static class RegexWorkbenchExplainer
             {
                 switch (_p[i])
                 {
-                    case '\\': i++; break;
+                    case '\\':
+                        i++;
+                        break;
                     case '[':
                         i++;
                         if (i < _p.Length && _p[i] == '^') i++;
                         if (i < _p.Length && _p[i] == ']') i++;
-                        while (i < _p.Length && _p[i] != ']') { if (_p[i] == '\\') i++; i++; }
+                        while (i < _p.Length && _p[i] != ']')
+                        {
+                            if (_p[i] == '\\') i++;
+                            i++;
+                        }
                         break;
-                    case '(': depth++; break;
-                    case ')': if (--depth == 0) return i; break;
+                    case '(':
+                        depth++;
+                        break;
+                    case ')':
+                        if (--depth == 0) return i;
+                        break;
                 }
             }
             return -1;
@@ -677,20 +800,39 @@ public static class RegexWorkbenchExplainer
             int length;
             switch (c)
             {
-                case '*': words = "zero or more of"; length = 1; break;
-                case '+': words = "one or more of"; length = 1; break;
-                case '?': words = "optionally"; length = 1; break;
+                case '*':
+                    words = "zero or more of";
+                    length = 1;
+                    break;
+                case '+':
+                    words = "one or more of";
+                    length = 1;
+                    break;
+                case '?':
+                    words = "optionally";
+                    length = 1;
+                    break;
                 case '{' when QuantifierLength(_pos) is > 0 and var braces:
                     words = BraceWords(_p.Substring(_pos + 1, braces - 2));
                     length = braces;
                     break;
-                default: _pos = before; return null;
+                default:
+                    _pos = before;
+                    return null;
             }
             // A quantifier after something not understood is left alone; it is listed as not explained in its turn.
-            if (!atom.IsExplained) { _pos = before; return null; }
+            if (!atom.IsExplained)
+            {
+                _pos = before;
+                return null;
+            }
             _pos += length;
             var lazy = false;
-            if (Peek() == '?') { lazy = true; _pos++; }
+            if (Peek() == '?')
+            {
+                lazy = true;
+                _pos++;
+            }
             var lazyWords = lazy ? ", lazily (as few as possible)" : "";
             if (atom.Children.Count == 0)
                 return new($"{words}: {atom.Text}{lazyWords}", atomStart, _pos - atomStart, []);

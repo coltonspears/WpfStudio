@@ -205,7 +205,10 @@ public sealed class ApiLoadExportTests
             Thread.CurrentThread.CurrentCulture = new System.Globalization.CultureInfo("fr-FR");
             Assert.Contains("1,35,0,15.25", ApiLoadExport.ToCsv(Snapshot()), StringComparison.Ordinal);
         }
-        finally { Thread.CurrentThread.CurrentCulture = previous; }
+        finally
+        {
+            Thread.CurrentThread.CurrentCulture = previous;
+        }
     }
 
     [Theory]

@@ -29,7 +29,9 @@ public sealed class UserSnippetLibrary : IDisposable
     public UserSnippetLibrary(string dataDirectory, Func<string?> workspaceFolder, IUiDispatcher dispatcher, Action<string> report)
     {
         PersonalFolder = UserSnippets.PersonalFolder(dataDirectory);
-        _workspaceFolder = workspaceFolder; _dispatcher = dispatcher; _report = report;
+        _workspaceFolder = workspaceFolder;
+        _dispatcher = dispatcher;
+        _report = report;
         _debounce = new Timer(_ => _dispatcher.Post(() => _ = ReloadAsync()), null, Timeout.Infinite, Timeout.Infinite);
     }
 
@@ -39,10 +41,16 @@ public sealed class UserSnippetLibrary : IDisposable
     public bool IsStarted { get; private set; }
 
     /// <summary>Starts the first read; later calls do nothing.</summary>
-    public void EnsureStarted() { if (!IsStarted) _ = ReloadAsync(); }
+    public void EnsureStarted()
+    {
+        if (!IsStarted) _ = ReloadAsync();
+    }
 
     /// <summary>The workspace changed: its snippets replace the last one's, if snippets are in use yet.</summary>
-    public void WorkspaceChanged() { if (IsStarted) _ = ReloadAsync(); }
+    public void WorkspaceChanged()
+    {
+        if (IsStarted) _ = ReloadAsync();
+    }
 
     /// <summary>
     /// Reads both folders again; call it on the UI thread. Null when the library was disposed or a later read superseded this one.
@@ -66,9 +74,16 @@ public sealed class UserSnippetLibrary : IDisposable
                 return UserSnippets.Load(folders, cancellation.Token);
             }, cancellation.Token);
         }
-        catch (OperationCanceledException) { return null; }
+        catch (OperationCanceledException)
+        {
+            return null;
+        }
         // Reading is best effort: a folder that cannot be read leaves the snippets as they were and says why.
-        catch (Exception exception) { if (generation == _generation) _report("Snippets: " + exception.Message); return null; }
+        catch (Exception exception)
+        {
+            if (generation == _generation) _report("Snippets: " + exception.Message);
+            return null;
+        }
         if (_disposed || generation != _generation) return null;
         SnippetCatalog.User = load.Snippets;
         var reported = load.Problems.ToHashSet(StringComparer.Ordinal);
@@ -100,14 +115,20 @@ public sealed class UserSnippetLibrary : IDisposable
                         IncludeSubdirectories = recursive,
                         NotifyFilter = recursive ? NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite | NotifyFilters.Size : NotifyFilters.DirectoryName
                     };
-                    watcher.Changed += Changed; watcher.Created += Changed; watcher.Deleted += Changed; watcher.Renamed += Changed;
+                    watcher.Changed += Changed;
+                    watcher.Created += Changed;
+                    watcher.Deleted += Changed;
+                    watcher.Renamed += Changed;
                     watcher.Error += (_, _) => Schedule();
                     watcher.EnableRaisingEvents = true;
                     _watchers.Add(watcher);
                     watcher = null;
                 }
                 catch (Exception exception) when (exception is IOException or ArgumentException or UnauthorizedAccessException) { }
-                finally { watcher?.Dispose(); }
+                finally
+                {
+                    watcher?.Dispose();
+                }
             }
         }
     }
@@ -137,7 +158,10 @@ public sealed class UserSnippetLibrary : IDisposable
     private void Schedule()
     {
         if (_disposed) return;
-        try { _debounce.Change(Pause, Timeout.InfiniteTimeSpan); }
+        try
+        {
+            _debounce.Change(Pause, Timeout.InfiniteTimeSpan);
+        }
         catch (ObjectDisposedException) { }
     }
 

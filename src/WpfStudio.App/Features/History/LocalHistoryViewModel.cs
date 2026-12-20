@@ -41,7 +41,10 @@ public sealed class LocalHistoryItem
 {
     public LocalHistoryItem(LocalHistoryEntry entry, string fullPath, LocalHistoryEntry? previous, DateTimeOffset now, bool isMissing)
     {
-        Entry = entry; FullPath = fullPath; Previous = previous; IsMissing = isMissing;
+        Entry = entry;
+        FullPath = fullPath;
+        Previous = previous;
+        IsMissing = isMissing;
         Day = LocalHistoryText.Day(entry.Time, now);
         When = LocalHistoryText.When(entry.Time, now);
         Time = TimeZoneInfo.ConvertTime(entry.Time, TimeZoneInfo.Local).ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);
@@ -96,45 +99,88 @@ public sealed partial class LocalHistoryViewModel : ObservableObject
 
     public LocalHistoryViewModel(ILocalHistoryHost host, LocalHistoryCapture capture, TimeProvider? time = null)
     {
-        _host = host; _capture = capture; _time = time ?? TimeProvider.System;
-        _capture.RecorderChanged += () => { if (IsOpen) Close(); };
+        _host = host;
+        _capture = capture;
+        _time = time ?? TimeProvider.System;
+        _capture.RecorderChanged += () =>
+        {
+            if (IsOpen) Close();
+        };
     }
 
     private LocalHistoryRecorder? Recorder => _capture.Recorder;
 
     /// <summary>Replaced in one notification: the list groups by day, and grouping re-sorts on every single add.</summary>
     public BulkObservableCollection<LocalHistoryItem> Items { get; } = [];
-    [ObservableProperty] public partial bool IsOpen { get; private set; }
+
+    [ObservableProperty]
+    public partial bool IsOpen { get; private set; }
+
     partial void OnIsOpenChanged(bool value) => _host.LocalHistoryOpenChanged();
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Title), nameof(IsFileView))] public partial bool IsWorkspaceView { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Title), nameof(IsFileView))]
+    public partial bool IsWorkspaceView { get; private set; }
+
     public bool IsFileView => !IsWorkspaceView;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Title))] public partial string? FilePath { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Title))]
+    public partial string? FilePath { get; private set; }
+
     public string Title => IsWorkspaceView ? "Local history of the workspace" : $"Local history of {Path.GetFileName(FilePath)}";
-    [ObservableProperty] public partial string Subtitle { get; private set; } = "";
-    [ObservableProperty] public partial bool IsLoading { get; private set; }
-    [ObservableProperty] public partial string EmptyText { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string Subtitle { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial bool IsLoading { get; private set; }
+
+    [ObservableProperty]
+    public partial string EmptyText { get; private set; } = "";
+
     public bool IsEmpty => Items.Count == 0 && !IsLoading;
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(RestoreLabel), nameof(HasSelection)), NotifyCanExecuteChangedFor(nameof(RestoreCommand), nameof(CopyTextCommand), nameof(OpenFileHistoryCommand))]
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RestoreLabel), nameof(HasSelection))]
+    [NotifyCanExecuteChangedFor(nameof(RestoreCommand), nameof(CopyTextCommand), nameof(OpenFileHistoryCommand))]
     public partial LocalHistoryItem? SelectedItem { get; set; }
+
     partial void OnSelectedItemChanged(LocalHistoryItem? value) => LoadDiffAsync().Forget(fault => _host.ReportStatus(fault.Message));
     public bool HasSelection => SelectedItem is not null;
     public string RestoreLabel => SelectedItem is { IsMissing: true } && _host.EditorText(SelectedItem.FullPath) is null ? "Restore file" : "Restore this version";
 
     /// <summary>What the selected version is compared with: 0 the current text, 1 the version kept before it.</summary>
     public IReadOnlyList<string> CompareChoices { get; } = ["Compare with the current text", "Compare with the version before"];
-    [ObservableProperty] public partial int CompareIndex { get; set; }
+
+    [ObservableProperty]
+    public partial int CompareIndex { get; set; }
+
     partial void OnCompareIndexChanged(int value) => LoadDiffAsync().Forget(fault => _host.ReportStatus(fault.Message));
 
-    [ObservableProperty] public partial string? DiffBefore { get; private set; }
-    [ObservableProperty] public partial string? DiffAfter { get; private set; }
-    [ObservableProperty] public partial string? DiffPath { get; private set; }
-    [ObservableProperty] public partial string? DiffMessage { get; private set; }
-    [ObservableProperty] public partial string DiffOldLabel { get; private set; } = "This version";
-    [ObservableProperty] public partial string DiffNewLabel { get; private set; } = "Current text";
+    [ObservableProperty]
+    public partial string? DiffBefore { get; private set; }
+
+    [ObservableProperty]
+    public partial string? DiffAfter { get; private set; }
+
+    [ObservableProperty]
+    public partial string? DiffPath { get; private set; }
+
+    [ObservableProperty]
+    public partial string? DiffMessage { get; private set; }
+
+    [ObservableProperty]
+    public partial string DiffOldLabel { get; private set; } = "This version";
+
+    [ObservableProperty]
+    public partial string DiffNewLabel { get; private set; } = "Current text";
 
     public IReadOnlyList<LocalHistoryChoice<int>> RetentionChoices { get; } = [.. LocalHistoryLimits.RetentionChoices.Select(days => new LocalHistoryChoice<int>(days, $"Keep history for {days} days"))];
-    [ObservableProperty] public partial int RetentionDays { get; set; } = LocalHistoryLimits.DefaultRetentionDays;
+
+    [ObservableProperty]
+    public partial int RetentionDays { get; set; } = LocalHistoryLimits.DefaultRetentionDays;
+
     partial void OnRetentionDaysChanged(int oldValue, int newValue)
     {
         if (_loadingSettings || Recorder is not { } recorder) return;
@@ -147,13 +193,23 @@ public sealed partial class LocalHistoryViewModel : ObservableObject
                 if (LocalHistoryText.ShorterRetentionQuestion(newValue, forecast) is { } question && !await _host.Dialogs.ConfirmAsync("Keep history for less time", question))
                 {
                     _loadingSettings = true;
-                    try { RetentionDays = oldValue; }
-                    finally { _loadingSettings = false; }
+                    try
+                    {
+                        RetentionDays = oldValue;
+                    }
+                    finally
+                    {
+                        _loadingSettings = false;
+                    }
                     _host.ReportStatus($"Local history still keeps versions for {oldValue} days");
                     return;
                 }
             }
-            await recorder.RunAsync(async (store, token) => { await store.SetRetentionDaysAsync(newValue, token); return true; });
+            await recorder.RunAsync(async (store, token) =>
+            {
+                await store.SetRetentionDaysAsync(newValue, token);
+                return true;
+            });
             recorder.PruneSoon();
             _host.ReportStatus($"Local history keeps versions for {newValue} days");
         });
@@ -168,20 +224,44 @@ public sealed partial class LocalHistoryViewModel : ObservableObject
     public string PrivacyText { get; } = "Kept on this computer only and never sent anywhere. " + LocalHistoryRules.Summary;
 
     // The workspace view's filters.
-    [ObservableProperty] public partial string Filter { get; set; } = "";
-    partial void OnFilterChanged(string value) { if (IsWorkspaceView) ShowEntries(); }
+    [ObservableProperty]
+    public partial string Filter { get; set; } = "";
+
+    partial void OnFilterChanged(string value)
+    {
+        if (IsWorkspaceView) ShowEntries();
+    }
+
     public ObservableCollection<LocalHistoryChoice<DateTimeOffset?>> SinceChoices { get; } = [];
-    [ObservableProperty] public partial LocalHistoryChoice<DateTimeOffset?>? Since { get; set; }
-    partial void OnSinceChanged(LocalHistoryChoice<DateTimeOffset?>? value) { if (IsWorkspaceView) ShowEntries(); }
-    [ObservableProperty] public partial bool OnlyDeleted { get; set; }
-    partial void OnOnlyDeletedChanged(bool value) { if (IsWorkspaceView) ShowEntries(); }
+
+    [ObservableProperty]
+    public partial LocalHistoryChoice<DateTimeOffset?>? Since { get; set; }
+
+    partial void OnSinceChanged(LocalHistoryChoice<DateTimeOffset?>? value)
+    {
+        if (IsWorkspaceView) ShowEntries();
+    }
+
+    [ObservableProperty]
+    public partial bool OnlyDeleted { get; set; }
+
+    partial void OnOnlyDeletedChanged(bool value)
+    {
+        if (IsWorkspaceView) ShowEntries();
+    }
 
     /// <summary>Opens the overlay on the versions of one file.</summary>
     public async Task ShowFileAsync(string path)
     {
-        if (Recorder is not { } recorder) { _host.ReportStatus("Open a solution or project to keep a local history of its files"); return; }
+        if (Recorder is not { } recorder)
+        {
+            _host.ReportStatus("Open a solution or project to keep a local history of its files");
+            return;
+        }
         path = Path.GetFullPath(path);
-        IsWorkspaceView = false; FilePath = path; CompareIndex = 0;
+        IsWorkspaceView = false;
+        FilePath = path;
+        CompareIndex = 0;
         var relative = recorder.Store.RelativePath(path);
         Subtitle = relative is null ? path : relative;
         EmptyText = relative is null ? "This file is outside the workspace folder, so no history is kept for it."
@@ -194,8 +274,14 @@ public sealed partial class LocalHistoryViewModel : ObservableObject
     /// <summary>Opens the overlay on the newest versions across the workspace.</summary>
     public async Task ShowWorkspaceAsync()
     {
-        if (Recorder is not { } recorder) { _host.ReportStatus("Open a solution or project to keep a local history of its files"); return; }
-        IsWorkspaceView = true; FilePath = null; CompareIndex = 0;
+        if (Recorder is not { } recorder)
+        {
+            _host.ReportStatus("Open a solution or project to keep a local history of its files");
+            return;
+        }
+        IsWorkspaceView = true;
+        FilePath = null;
+        CompareIndex = 0;
         Subtitle = recorder.Store.WorkspaceFolder;
         EmptyText = "No versions are kept yet. A version is kept when you open, save or reload a file, and before WpfStudio or another program changes it.";
         IsOpen = true;
@@ -205,7 +291,8 @@ public sealed partial class LocalHistoryViewModel : ObservableObject
     private async Task LoadAsync(LocalHistoryRecorder recorder)
     {
         var load = ++_load;
-        IsLoading = true; OnPropertyChanged(nameof(IsEmpty));
+        IsLoading = true;
+        OnPropertyChanged(nameof(IsEmpty));
         try
         {
             // What was queued just before, such as the save that came right before opening this, is listed too.
@@ -218,10 +305,17 @@ public sealed partial class LocalHistoryViewModel : ObservableObject
             var missing = await Task.Run(() => entries.Select(entry => entry.Path).Distinct(LocalHistoryStore.PathComparer)
                 .Where(file => recorder.Store.FullPath(file) is not { } full || !File.Exists(full)).ToHashSet(LocalHistoryStore.PathComparer));
             if (load != _load || !ReferenceEquals(recorder, Recorder)) return;
-            _entries = entries; _missing = missing;
+            _entries = entries;
+            _missing = missing;
             _loadingSettings = true;
-            try { RetentionDays = recorder.Store.Limits.RetentionDays; }
-            finally { _loadingSettings = false; }
+            try
+            {
+                RetentionDays = recorder.Store.Limits.RetentionDays;
+            }
+            finally
+            {
+                _loadingSettings = false;
+            }
             SinceChoices.Clear();
             SinceChoices.Add(new(null, AnyTime));
             foreach (var label in snapshot.Labels) SinceChoices.Add(new(label.Time, $"Changed since “{label.Name}” ({LocalHistoryText.When(label.Time, _time.GetUtcNow())})"));
@@ -229,7 +323,14 @@ public sealed partial class LocalHistoryViewModel : ObservableObject
             OnPropertyChanged(nameof(Folder));
             ShowEntries();
         }
-        finally { if (load == _load) { IsLoading = false; OnPropertyChanged(nameof(IsEmpty)); } }
+        finally
+        {
+            if (load == _load)
+            {
+                IsLoading = false;
+                OnPropertyChanged(nameof(IsEmpty));
+            }
+        }
     }
 
     /// <summary>Fills the list from the loaded versions, applying the workspace view's filters.</summary>
@@ -240,7 +341,11 @@ public sealed partial class LocalHistoryViewModel : ObservableObject
         // Newest first, so the version after an entry in its file's list is the one kept before it.
         var previous = new Dictionary<string, LocalHistoryEntry>(LocalHistoryStore.PathComparer);
         var before = new Dictionary<LocalHistoryEntry, LocalHistoryEntry?>(ReferenceEqualityComparer.Instance);
-        foreach (var entry in _entries.Reverse()) { before[entry] = previous.GetValueOrDefault(entry.Path); previous[entry.Path] = entry; }
+        foreach (var entry in _entries.Reverse())
+        {
+            before[entry] = previous.GetValueOrDefault(entry.Path);
+            previous[entry.Path] = entry;
+        }
         IEnumerable<LocalHistoryEntry> shown = _entries;
         if (IsWorkspaceView)
         {
@@ -276,7 +381,12 @@ public sealed partial class LocalHistoryViewModel : ObservableObject
     {
         var load = ++_diffLoad;
         var item = SelectedItem;
-        if (item is null) { DiffBefore = DiffAfter = DiffPath = null; DiffMessage = null; return; }
+        if (item is null)
+        {
+            DiffBefore = DiffAfter = DiffPath = null;
+            DiffMessage = null;
+            return;
+        }
         var text = await TextOfAsync(item.Entry);
         if (load != _diffLoad) return;
         DiffPath = item.FullPath;
@@ -292,7 +402,9 @@ public sealed partial class LocalHistoryViewModel : ObservableObject
             if (load != _diffLoad) return;
             DiffOldLabel = item.Previous is { } earlier ? "Version before · " + LocalHistoryText.When(earlier.Time, _time.GetUtcNow()) : "No earlier version is kept";
             DiffNewLabel = "This version · " + item.Time;
-            DiffMessage = null; DiffBefore = older ?? ""; DiffAfter = text;
+            DiffMessage = null;
+            DiffBefore = older ?? "";
+            DiffAfter = text;
             return;
         }
         var current = _host.EditorText(item.FullPath);
@@ -305,7 +417,9 @@ public sealed partial class LocalHistoryViewModel : ObservableObject
         }
         DiffOldLabel = "This version · " + item.Time;
         DiffNewLabel = label;
-        DiffMessage = null; DiffBefore = text; DiffAfter = current ?? "";
+        DiffMessage = null;
+        DiffBefore = text;
+        DiffAfter = current ?? "";
     }
 
     private static async Task<string?> ReadDiskAsync(string path)
@@ -315,7 +429,10 @@ public sealed partial class LocalHistoryViewModel : ObservableObject
             if (!File.Exists(path)) return null;
             return WpfStudio.Core.Text.TextEncoding.Decode(await File.ReadAllBytesAsync(path)).Text;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     private bool CanUseSelection() => SelectedItem is not null;
@@ -329,7 +446,11 @@ public sealed partial class LocalHistoryViewModel : ObservableObject
     {
         if (SelectedItem is not { } item) return;
         var text = await TextOfAsync(item.Entry);
-        if (text is null) { _host.ReportStatus("The text of this version is no longer kept"); return; }
+        if (text is null)
+        {
+            _host.ReportStatus("The text of this version is no longer kept");
+            return;
+        }
         var name = item.FileName;
         if (_host.EditorText(item.FullPath) is null && !File.Exists(item.FullPath))
         {
@@ -350,7 +471,11 @@ public sealed partial class LocalHistoryViewModel : ObservableObject
     {
         if (SelectedItem is not { } item) return;
         var text = await TextOfAsync(item.Entry);
-        if (text is null) { _host.ReportStatus("The text of this version is no longer kept"); return; }
+        if (text is null)
+        {
+            _host.ReportStatus("The text of this version is no longer kept");
+            return;
+        }
         _host.ReportStatus(_host.Clipboard.TrySetText(text) ? $"Copied the version of {item.Time} of {item.FileName}" : "Another program is using the clipboard. Try again.");
     });
 
@@ -358,13 +483,18 @@ public sealed partial class LocalHistoryViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanUseSelection))]
     private Task OpenFileHistoryAsync() => SelectedItem is { } item ? _host.GuardAsync(() => ShowFileAsync(item.FullPath)) : Task.CompletedTask;
 
-    [RelayCommand] private Task ShowWorkspaceHistoryAsync() => _host.GuardAsync(ShowWorkspaceAsync);
+    [RelayCommand]
+    private Task ShowWorkspaceHistoryAsync() => _host.GuardAsync(ShowWorkspaceAsync);
 
     /// <summary>Names this moment for the whole workspace, keeping the unsaved text of open files with it.</summary>
     [RelayCommand]
     public Task PutLabelAsync() => _host.GuardAsync(async () =>
     {
-        if (Recorder is not { } recorder) { _host.ReportStatus("Open a solution or project to keep a local history of its files"); return; }
+        if (Recorder is not { } recorder)
+        {
+            _host.ReportStatus("Open a solution or project to keep a local history of its files");
+            return;
+        }
         var name = await _host.Dialogs.PromptAsync("Put a label", "Name this moment in the local history of the workspace, for example “before trying the new layout”. Later, the workspace history can show only what changed since.");
         if (string.IsNullOrWhiteSpace(name)) return;
         name = name.Trim();
@@ -388,7 +518,11 @@ public sealed partial class LocalHistoryViewModel : ObservableObject
     {
         if (Recorder is not { } recorder) return;
         if (!await _host.Dialogs.ConfirmAsync("Clear local history", "Delete every kept version of every file in this workspace? Your files are not changed. This cannot be undone.")) return;
-        await recorder.RunAsync(async (store, token) => { await store.ClearAsync(token); return true; });
+        await recorder.RunAsync(async (store, token) =>
+        {
+            await store.ClearAsync(token);
+            return true;
+        });
         _texts.Clear();
         _host.ReportStatus("Cleared the local history of this workspace");
         if (IsOpen && ReferenceEquals(recorder, Recorder)) await LoadAsync(recorder);
@@ -397,9 +531,13 @@ public sealed partial class LocalHistoryViewModel : ObservableObject
     [RelayCommand]
     public void Close()
     {
-        _load++; _diffLoad++;
+        _load++;
+        _diffLoad++;
         IsOpen = false;
-        Items.Clear(); SelectedItem = null; _entries = []; _texts.Clear();
+        Items.Clear();
+        SelectedItem = null;
+        _entries = [];
+        _texts.Clear();
         DiffBefore = DiffAfter = null;
     }
 }

@@ -40,7 +40,8 @@ public static class InspectionSourceResolver
 
     private static bool TryResource(string uri, out string? assembly, out string resource)
     {
-        assembly = null; resource = "";
+        assembly = null;
+        resource = "";
         if (string.IsNullOrWhiteSpace(uri) || uri.Length > 8192) return false;
         const string prefix = "pack://application:,,,/";
         if (uri.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) uri = uri[prefix.Length..];
@@ -49,7 +50,8 @@ public static class InspectionSourceResolver
         int marker = uri.IndexOf(";component/", StringComparison.OrdinalIgnoreCase);
         if (marker >= 0)
         {
-            assembly = uri[..marker]; uri = uri[(marker + 11)..];
+            assembly = uri[..marker];
+            uri = uri[(marker + 11)..];
             // Version/public-key qualified hints need more evidence than a simple
             // name comparison. Refuse them until that matching is implemented.
             if (assembly.Length == 0 || assembly.IndexOfAny([';', '/', '%']) >= 0) return false;

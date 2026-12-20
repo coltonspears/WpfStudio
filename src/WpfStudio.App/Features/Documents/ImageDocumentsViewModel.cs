@@ -20,14 +20,18 @@ public sealed partial class ImageDocumentsViewModel : ObservableObject, IDisposa
     /// <param name="failed">Receives a fault of work nobody awaits, on any thread.</param>
     public ImageDocumentsViewModel(IUiDispatcher dispatcher, OpenDocumentWatcherFactory watch, Func<string, string> locationOf, Action<Exception> failed, CancellationToken lifetime)
     {
-        _locationOf = locationOf; _lifetime = lifetime;
+        _locationOf = locationOf;
+        _lifetime = lifetime;
         _watcher = watch(() => dispatcher.Post(() => RefreshAsync().Forget(failed)));
         Items.CollectionChanged += (_, _) => _watcher.Watch(Items.Select(image => image.FilePath));
     }
 
     /// <summary>The open images, in the order they were opened.</summary>
     public ObservableCollection<ImageDocumentViewModel> Items { get; } = [];
-    [ObservableProperty] public partial ImageDocumentViewModel? Active { get; set; }
+
+    [ObservableProperty]
+    public partial ImageDocumentViewModel? Active { get; set; }
+
     /// <summary>What a tab's Quick look button does with its file; the shell sets it once it has an overlay to show.</summary>
     public Func<string, Task>? QuickLook { get; set; }
 
@@ -37,7 +41,11 @@ public sealed partial class ImageDocumentsViewModel : ObservableObject, IDisposa
     public async Task OpenAsync(string path)
     {
         path = Path.GetFullPath(path);
-        if (Find(path) is { } open) { Active = open; return; }
+        if (Find(path) is { } open)
+        {
+            Active = open;
+            return;
+        }
         if (!File.Exists(path)) throw new FileNotFoundException($"{path} no longer exists.", path);
         var image = new ImageDocumentViewModel(path) { Location = _locationOf(path), QuickLook = file => QuickLook?.Invoke(file) ?? Task.CompletedTask };
         Items.Add(image);
@@ -54,7 +62,10 @@ public sealed partial class ImageDocumentsViewModel : ObservableObject, IDisposa
     /// <summary>Reads the images that changed on disk again; there are never edits of theirs to lose.</summary>
     public Task RefreshAsync() => Task.WhenAll(Items.ToArray().Select(image => image.RefreshAsync(_lifetime)));
 
-    public void RefreshLocations() { foreach (var image in Items) image.Location = _locationOf(image.FilePath); }
+    public void RefreshLocations()
+    {
+        foreach (var image in Items) image.Location = _locationOf(image.FilePath);
+    }
 
     public void Dispose() => _watcher.Dispose();
 }

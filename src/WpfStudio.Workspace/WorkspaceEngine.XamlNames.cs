@@ -107,7 +107,11 @@ public sealed partial class WorkspaceEngine
             {
                 token.ThrowIfCancellationRequested();
                 if (!reference.Location.IsInSource || reference.Document.FilePath is not { } path || IsGenerated(path)) continue;
-                if (locations.Count >= SymbolScanOccurrences) { snapshot.Warnings.Add("Name references reached the 16,384-location limit."); break; }
+                if (locations.Count >= SymbolScanOccurrences)
+                {
+                    snapshot.Warnings.Add("Name references reached the 16,384-location limit.");
+                    break;
+                }
                 if (!contents.TryGetValue(reference.Document.Id, out var content))
                 {
                     var text = await reference.Document.GetTextAsync(token).ConfigureAwait(false);

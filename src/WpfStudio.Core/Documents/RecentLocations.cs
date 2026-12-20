@@ -38,7 +38,11 @@ public sealed class RecentLocations(int capacity = RecentLocations.DefaultCapaci
         offset = Math.Clamp(offset, 0, text.Length);
         int near = _items.FindIndex(item => SamePath(item.Path, path) && LinesBetween(text, item.Offset, offset) <= NearbyLines);
         // Jumping away from where one was editing keeps it a place one edited.
-        if (near >= 0) { isEdit |= _items[near].IsEdit; _items.RemoveAt(near); }
+        if (near >= 0)
+        {
+            isEdit |= _items[near].IsEdit;
+            _items.RemoveAt(near);
+        }
         _items.Insert(0, new(path, offset, isEdit));
         if (_items.Count > capacity) _items.RemoveRange(capacity, _items.Count - capacity);
         Changed?.Invoke();
@@ -63,7 +67,11 @@ public sealed class RecentLocations(int capacity = RecentLocations.DefaultCapaci
         if (_items.RemoveAll(item => SamePath(item.Path, path)) > 0) Changed?.Invoke();
     }
 
-    public void Clear() { _items.Clear(); Changed?.Invoke(); }
+    public void Clear()
+    {
+        _items.Clear();
+        Changed?.Invoke();
+    }
 
     /// <summary>How many line breaks are between two offsets, counting no further than one more than <see cref="NearbyLines"/>.</summary>
     private static int LinesBetween(string text, int first, int second)

@@ -17,6 +17,7 @@ public sealed record AccessibilityRule(string Id, string Title, string Descripti
 public static class AccessibilityRules
 {
     public const string Prefix = "WSA";
+
     public const string MissingName = "WSA001", UnlabeledInput = "WSA002", AccessKeyWithoutTarget = "WSA003", UnnamedImage = "WSA004",
         DuplicateAccessKey = "WSA005", MouseOnly = "WSA006", FocusRemoved = "WSA007", FocusVisualRemoved = "WSA008", LowContrast = "WSA009",
         MissingColumnHeader = "WSA010";

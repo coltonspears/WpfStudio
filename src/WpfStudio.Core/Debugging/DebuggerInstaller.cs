@@ -106,8 +106,16 @@ public sealed class DebuggerInstaller(HttpMessageHandler? handler, string dataDi
         }
         finally
         {
-            try { if (File.Exists(archive)) File.Delete(archive); } catch (IOException) { }
-            try { if (Directory.Exists(staging)) Directory.Delete(staging, recursive: true); } catch (IOException) { }
+            try
+            {
+                if (File.Exists(archive)) File.Delete(archive);
+            }
+            catch (IOException) { }
+            try
+            {
+                if (Directory.Exists(staging)) Directory.Delete(staging, recursive: true);
+            }
+            catch (IOException) { }
         }
     }
 }

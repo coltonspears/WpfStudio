@@ -69,7 +69,11 @@ public static class CurlExporter
         for (var i = 0; i < value.Length; i++)
         {
             var backslashes = 0;
-            while (i < value.Length && value[i] == '\\') { backslashes++; i++; }
+            while (i < value.Length && value[i] == '\\')
+            {
+                backslashes++;
+                i++;
+            }
             if (i == value.Length) argument.Append('\\', backslashes * 2);
             else if (value[i] == '"') argument.Append('\\', backslashes * 2 + 1).Append('"');
             else argument.Append('\\', backslashes).Append(value[i]);

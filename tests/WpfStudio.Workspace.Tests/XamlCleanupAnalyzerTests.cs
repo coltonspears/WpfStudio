@@ -11,16 +11,21 @@ public sealed class XamlCleanupAnalyzerTests(ITestOutputHelper output)
     private static string ProjectPath(string name) => $"C:/S/{name}/{name}.csproj";
     private static XamlCleanupProject Exe(string name = "App", params string[] references) => new(ProjectPath(name), name, name, true, [.. references.Select(ProjectPath)]);
     private static XamlCleanupProject Library(string name, params string[] references) => new(ProjectPath(name), name, name, false, [.. references.Select(ProjectPath)]);
+
     private static XamlCleanupFile Xaml(string project, string relative, string? text, string kind = "Page") =>
         new($"C:/S/{project}/{relative}", text, [ProjectPath(project)], relative, kind);
+
     private static XamlCleanupFile Application(string body, string project = "App") =>
         Xaml(project, "App.xaml", $"<Application x:Class=\"App.App\" {Ns}><Application.Resources>{body}</Application.Resources></Application>", "ApplicationDefinition");
+
     private static XamlCleanupFile Window(string resources, string content, string name = "MainWindow.xaml", string project = "App") =>
         Xaml(project, name, $"<Window x:Class=\"App.MainWindow\" {Ns}><Window.Resources>{resources}</Window.Resources>{content}</Window>");
+
     private static XamlCleanupFile Dictionary(string project, string relative, string body) => Xaml(project, relative, $"<ResourceDictionary {Ns}>{body}</ResourceDictionary>");
 
     private static IReadOnlyList<XamlCleanupFinding> Analyze(IEnumerable<XamlCleanupProject> projects, IEnumerable<XamlCleanupFile> files, params string[] code) =>
         XamlCleanupAnalyzer.Analyze(new([.. projects], [.. files], XamlCleanupSources.Read(code, default), []), default).Findings;
+
     private static IReadOnlyList<XamlCleanupFinding> Analyze(params XamlCleanupFile[] files) => Analyze([Exe()], files);
     private static IEnumerable<XamlCleanupFinding> Of(IEnumerable<XamlCleanupFinding> findings, string kind) => findings.Where(finding => finding.Kind == kind);
     private static string[] Unused(IEnumerable<XamlCleanupFinding> findings) => [.. Of(findings, XamlCleanupKinds.UnusedResource).Select(finding => finding.Subject).Order()];
@@ -156,7 +161,11 @@ public sealed class XamlCleanupAnalyzerTests(ITestOutputHelper output)
         var duplicates = Of(findings, XamlCleanupKinds.DuplicateKey).OrderBy(finding => finding.Subject).ToArray();
         Assert.Equal(["Different", "Same"], duplicates.Select(finding => finding.Subject));
         // The later merged dictionary wins, so A's copies are the hidden ones.
-        Assert.All(duplicates, finding => { Assert.EndsWith("A.xaml", finding.Path); Assert.EndsWith("B.xaml", finding.RelatedPath); });
+        Assert.All(duplicates, finding =>
+        {
+            Assert.EndsWith("A.xaml", finding.Path);
+            Assert.EndsWith("B.xaml", finding.RelatedPath);
+        });
         Assert.False(duplicates[0].Identical);
         Assert.Equal(-1, duplicates[0].RemoveStart);
         Assert.True(duplicates[1].Identical);

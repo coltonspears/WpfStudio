@@ -68,7 +68,10 @@ public sealed class LatestLoad
     private async Task RunCoreAsync(Func<CancellationToken, Task> load, CancellationTokenSource source, Action<Exception> failed, Action<bool>? loading)
     {
         loading?.Invoke(true);
-        try { await load(source.Token); }
+        try
+        {
+            await load(source.Token);
+        }
         catch (Exception ex)
         {
             // A cancelled load's failure is the cancellation's, whatever form it took.
@@ -76,7 +79,11 @@ public sealed class LatestLoad
         }
         finally
         {
-            if (ReferenceEquals(_current, source)) { _current = null; loading?.Invoke(false); }
+            if (ReferenceEquals(_current, source))
+            {
+                _current = null;
+                loading?.Invoke(false);
+            }
             else if (_current is null) loading?.Invoke(false);
             source.Dispose();
         }

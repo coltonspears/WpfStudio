@@ -48,7 +48,11 @@ internal sealed partial class TraceAnalysis
             foreach (int child in children)
             {
                 // Below the first level only the children that matter are followed, so a deep request stays on the hot paths.
-                if (aggregation.Inclusive[child] < floor || taken == maxChildren || nodes.Count >= maxNodes) { truncated = true; break; }
+                if (aggregation.Inclusive[child] < floor || taken == maxChildren || nodes.Count >= maxNodes)
+                {
+                    truncated = true;
+                    break;
+                }
                 taken++;
                 nodes.Add(Node(aggregation, child, parent, level));
                 if (level + 1 < depth) Expand(child, level + 1);
@@ -110,7 +114,10 @@ internal sealed partial class TraceAnalysis
         }
         token.ThrowIfCancellationRequested();
         var threads = new double[_model.Threads.Length];
-        Visit(filter, (thread, stack, weight) => { if (inside[view.Map(stack)]) threads[thread] += weight; });
+        Visit(filter, (thread, stack, weight) =>
+        {
+            if (inside[view.Map(stack)]) threads[thread] += weight;
+        });
         int take = Math.Clamp(request.Take, 1, 200);
         IReadOnlyList<TraceMethodEdge> Edges(Dictionary<int, double> values) => [.. values.OrderByDescending(p => p.Value).Take(take).Select(p => p.Key < 0
             ? new TraceMethodEdge(-1, "[thread start]", "", p.Value, Share(p.Value, inclusive), false)
@@ -243,7 +250,11 @@ internal sealed partial class TraceAnalysis
             if (node > 0)
             {
                 int frame = view.Frame[node];
-                if (leave) { active[frame]--; continue; }
+                if (leave)
+                {
+                    active[frame]--;
+                    continue;
+                }
                 self[frame] += aggregation.Self[node];
                 if (active[frame]++ == 0) inclusive[frame] += aggregation.Inclusive[node];
                 pending.Push((node, true));
@@ -275,7 +286,11 @@ internal sealed partial class TraceAnalysis
         foreach (var record in _model.Events)
         {
             if (record.Kind != kind || record.TimeMs < start || record.TimeMs >= end) continue;
-            if (!_threadIndex.TryGetValue(record.ThreadId, out int thread)) { if (threads is not null) continue; thread = -1; }
+            if (!_threadIndex.TryGetValue(record.ThreadId, out int thread))
+            {
+                if (threads is not null) continue;
+                thread = -1;
+            }
             else if (threads is not null && !threads[thread]) continue;
             double weight = filter.Metric switch { TraceMetric.Allocations => record.Value, TraceMetric.Contention => record.DurationMs, _ => 1 };
             if (thread >= 0) visit(thread, record.Stack, weight); else visit(0, record.Stack, weight);
@@ -339,6 +354,7 @@ internal sealed partial class TraceAnalysis
         private readonly int[]? _map;
         private readonly int[] _childStart;
         private readonly int[] _children;
+
         private StackView(int[] parent, int[] frame, int[]? map)
         {
             Parent = parent;
@@ -352,6 +368,7 @@ internal sealed partial class TraceAnalysis
             var next = (int[])_childStart.Clone();
             for (int node = 1; node < count; node++) _children[next[parent[node]]++] = node;
         }
+
         public int[] Parent { get; }
         public int[] Frame { get; }
         public int Count => Parent.Length;
@@ -364,7 +381,11 @@ internal sealed partial class TraceAnalysis
             int count = model.Stacks.Count;
             var parent = new int[count];
             var frame = new int[count];
-            for (int node = 0; node < count; node++) { parent[node] = model.Stacks.Parent(node); frame[node] = model.Stacks.Frame(node); }
+            for (int node = 0; node < count; node++)
+            {
+                parent[node] = model.Stacks.Parent(node);
+                frame[node] = model.Stacks.Frame(node);
+            }
             return new(parent, frame, null);
         }
 
@@ -379,7 +400,11 @@ internal sealed partial class TraceAnalysis
             }
             var parents = new int[folded.Count];
             var frames = new int[folded.Count];
-            for (int node = 0; node < parents.Length; node++) { parents[node] = folded.Parent(node); frames[node] = folded.Frame(node); }
+            for (int node = 0; node < parents.Length; node++)
+            {
+                parents[node] = folded.Parent(node);
+                frames[node] = folded.Frame(node);
+            }
             return new(parents, frames, map);
         }
     }

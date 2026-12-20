@@ -26,7 +26,11 @@ public sealed class TerminalShellSearchTests
         {
             Environment.CurrentDirectory = originalCwd;
             Environment.SetEnvironmentVariable("PATH", originalPath);
-            try { Directory.Delete(tempDir, true); } catch (IOException) { }
+            try
+            {
+                Directory.Delete(tempDir, true);
+            }
+            catch (IOException) { }
         }
     }
 
@@ -34,7 +38,13 @@ public sealed class TerminalShellSearchTests
     {
         public bool CheckAccess() => true;
         public void Post(Action action) => action();
-        public Task InvokeAsync(Action action, CancellationToken cancellationToken = default) { action(); return Task.CompletedTask; }
+
+        public Task InvokeAsync(Action action, CancellationToken cancellationToken = default)
+        {
+            action();
+            return Task.CompletedTask;
+        }
+
         public Task<T> InvokeAsync<T>(Func<T> func, CancellationToken cancellationToken = default) => Task.FromResult(func());
     }
 }

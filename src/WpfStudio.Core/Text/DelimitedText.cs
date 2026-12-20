@@ -87,8 +87,16 @@ public static class DelimitedText
                     value.Clear();
                     for (at++; ; at++)
                     {
-                        if (at >= end) { cells.Add(value.ToString()); rows.Add(new(cells.ToArray(), first)); return (rows, false, true); }
-                        if (text[at] == '"') { if (at + 1 < end && text[at + 1] == '"') at++; else break; }
+                        if (at >= end)
+                        {
+                            cells.Add(value.ToString());
+                            rows.Add(new(cells.ToArray(), first));
+                            return (rows, false, true);
+                        }
+                        if (text[at] == '"')
+                        {
+                            if (at + 1 < end && text[at + 1] == '"') at++; else break;
+                        }
                         else if (text[at] == '\n' || (text[at] == '\r' && !(at + 1 < end && text[at + 1] == '\n'))) line++;
                         value.Append(text[at]);
                     }
@@ -97,12 +105,25 @@ public static class DelimitedText
                     // Nothing should follow the closing quote; what does is kept, so that it can be seen.
                     cell = value.Append(text, rest, at - rest).ToString();
                 }
-                else { var begin = at; at = EndOfValue(at); cell = text[begin..at]; }
+                else
+                {
+                    var begin = at;
+                    at = EndOfValue(at);
+                    cell = text[begin..at];
+                }
                 cells.Add(cell);
-                if (at < end && text[at] == delimiter) { at++; continue; }
+                if (at < end && text[at] == delimiter)
+                {
+                    at++;
+                    continue;
+                }
                 break;
             }
-            if (at < end) { at += text[at] == '\r' && at + 1 < end && text[at + 1] == '\n' ? 2 : 1; line++; }
+            if (at < end)
+            {
+                at += text[at] == '\r' && at + 1 < end && text[at + 1] == '\n' ? 2 : 1;
+                line++;
+            }
             // A blank line is no row, rather than a row with one empty value.
             if (cells.Count > 1 || cells[0].Length > 0) rows.Add(new(cells.ToArray(), first));
         }

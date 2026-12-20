@@ -61,37 +61,65 @@ public sealed partial class ProjectDependenciesViewModel : ObservableObject
     /// <summary>The newest check, for callers that wait for it.</summary>
     public Task Checking { get; private set; } = Task.CompletedTask;
 
-    [ObservableProperty] public partial bool IsOpen { get; set; }
+    [ObservableProperty]
+    public partial bool IsOpen { get; set; }
+
     partial void OnIsOpenChanged(bool value)
     {
         if (!value) _run?.Cancel();
         _host.DependenciesOverlayChanged();
     }
 
-    [ObservableProperty] public partial DependencyProjectChoice? SelectedProject { get; set; }
-    partial void OnSelectedProjectChanged(DependencyProjectChoice? value) { if (!_choosing && IsOpen) Start(refresh: false); }
+    [ObservableProperty]
+    public partial DependencyProjectChoice? SelectedProject { get; set; }
+
+    partial void OnSelectedProjectChanged(DependencyProjectChoice? value)
+    {
+        if (!_choosing && IsOpen) Start(refresh: false);
+    }
 
     /// <summary>Shows only references that are, or bring in, a package or project whose name contains this text.</summary>
-    [ObservableProperty] public partial string Filter { get; set; } = "";
+    [ObservableProperty]
+    public partial string Filter { get; set; } = "";
+
     partial void OnFilterChanged(string value) => ShowTree();
 
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(RemoveCommand))] public partial DependencyTreeNode? SelectedNode { get; set; }
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RemoveCommand))]
+    public partial DependencyTreeNode? SelectedNode { get; set; }
+
     partial void OnSelectedNodeChanged(DependencyTreeNode? value) => ShowWhy(value);
 
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(RemoveCommand), nameof(StopCommand))] public partial bool IsBusy { get; set; }
-    [ObservableProperty] public partial double Progress { get; set; }
-    [ObservableProperty] public partial string Status { get; set; } = "";
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RemoveCommand), nameof(StopCommand))]
+    public partial bool IsBusy { get; set; }
+
+    [ObservableProperty]
+    public partial double Progress { get; set; }
+
+    [ObservableProperty]
+    public partial string Status { get; set; } = "";
+
     /// <summary>How many references appear unused in the projects shown.</summary>
-    [ObservableProperty] public partial string Summary { get; set; } = "";
-    [ObservableProperty] public partial string WhyTitle { get; set; } = "";
-    [ObservableProperty] public partial string? WhyNote { get; set; }
+    [ObservableProperty]
+    public partial string Summary { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string WhyTitle { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string? WhyNote { get; set; }
 
     // ------------------------------------------------------------------ Opening and checking
 
     [RelayCommand]
     private void Open()
     {
-        if (_host.Workspace is not { } workspace) { _host.ShowStatus("Open a solution to see its project dependencies"); return; }
+        if (_host.Workspace is not { } workspace)
+        {
+            _host.ShowStatus("Open a solution to see its project dependencies");
+            return;
+        }
         if (!ReferenceEquals(workspace, _workspace))
         {
             // Another solution, or the same one loaded again: what was known may no longer hold.
@@ -108,9 +136,13 @@ public sealed partial class ProjectDependenciesViewModel : ObservableObject
 
     /// <summary>Reads the restore files of the projects shown again and checks every reference again.</summary>
     [RelayCommand]
-    private void Refresh() { if (_workspace is not null) Start(refresh: true); }
+    private void Refresh()
+    {
+        if (_workspace is not null) Start(refresh: true);
+    }
 
     private bool CanStop() => IsBusy;
+
     [RelayCommand(CanExecute = nameof(CanStop))]
     private void Stop() => _run?.Cancel();
 
@@ -125,7 +157,10 @@ public sealed partial class ProjectDependenciesViewModel : ObservableObject
             foreach (var project in LoadedProjects(workspace).OrderBy(project => project.Name, StringComparer.OrdinalIgnoreCase)) Projects.Add(new(project.Name, project.ProjectPath));
             SelectedProject = Projects.FirstOrDefault(choice => choice.ProjectPath is not null && string.Equals(choice.ProjectPath, previous, StringComparison.OrdinalIgnoreCase)) ?? Projects[0];
         }
-        finally { _choosing = false; }
+        finally
+        {
+            _choosing = false;
+        }
     }
 
     private static IEnumerable<WorkspaceProject> LoadedProjects(WorkspaceSnapshot workspace) =>
@@ -151,7 +186,9 @@ public sealed partial class ProjectDependenciesViewModel : ObservableObject
     {
         var token = run.Token;
         bool Current() => generation == _generation;
-        IsBusy = true; Progress = 0; Status = "";
+        IsBusy = true;
+        Progress = 0;
+        Status = "";
         try
         {
             var unread = scope.Where(project => !_reports.ContainsKey(project.ProjectPath)).ToArray();
@@ -181,7 +218,10 @@ public sealed partial class ProjectDependenciesViewModel : ObservableObject
                 {
                     result = ProjectDependencyAnalysis.Unchecked(report, "The language service could not check it: " + exception.Message);
                 }
-                finally { if (row is not null) row.IsChecking = false; }
+                finally
+                {
+                    if (row is not null) row.IsChecking = false;
+                }
                 if (!Current()) return;
                 _reports[report.ProjectPath] = result;
                 Update(result);
@@ -200,7 +240,8 @@ public sealed partial class ProjectDependenciesViewModel : ObservableObject
         {
             if (Current())
             {
-                IsBusy = false; Progress = 0;
+                IsBusy = false;
+                Progress = 0;
                 Summary = ProjectDependencyAnalysis.Summary(ShownReports());
             }
             if (ReferenceEquals(_run, run)) _run = null;
@@ -307,7 +348,11 @@ public sealed partial class ProjectDependenciesViewModel : ObservableObject
     /// <summary>Shows a project's new verdicts on rows that exist; rows made later read them from the report.</summary>
     private void Update(ProjectDependencyReport report)
     {
-        if (ProjectRow(report.ProjectPath) is not { } row) { Summary = ProjectDependencyAnalysis.Summary(ShownReports()); return; }
+        if (ProjectRow(report.ProjectPath) is not { } row)
+        {
+            Summary = ProjectDependencyAnalysis.Summary(ShownReports());
+            return;
+        }
         Describe(row, report);
         foreach (var child in row.MadeChildren)
             if (report.References.FirstOrDefault(entry => string.Equals(entry.Name, child.Name, StringComparison.OrdinalIgnoreCase)) is { } entry) child.Show(entry);
@@ -315,17 +360,26 @@ public sealed partial class ProjectDependenciesViewModel : ObservableObject
         if (SelectedNode is { } selected && string.Equals(selected.ProjectPath, report.ProjectPath, StringComparison.OrdinalIgnoreCase)) RemoveCommand.NotifyCanExecuteChanged();
     }
 
-    private void RowSelected(object? sender, EventArgs e) { if (sender is DependencyTreeNode row) SelectedNode = row; }
+    private void RowSelected(object? sender, EventArgs e)
+    {
+        if (sender is DependencyTreeNode row) SelectedNode = row;
+    }
 
     // ------------------------------------------------------------------ Why is this here?
 
     private void ShowWhy(DependencyTreeNode? row)
     {
-        WhyPaths.Clear(); WhyNote = null; WhyTitle = "";
+        WhyPaths.Clear();
+        WhyNote = null;
+        WhyTitle = "";
         if (row is null || row.Kind == DependencyNodeKind.Project || !_reports.TryGetValue(row.ProjectPath, out var report)) return;
         WhyTitle = "WHY IT IS HERE";
         var targets = report.Targets.Where(target => target.Find(row.Name) is not null).ToArray();
-        if (targets.Length == 0) { WhyNote = "It is not in the project's restore graph."; return; }
+        if (targets.Length == 0)
+        {
+            WhyNote = "It is not in the project's restore graph.";
+            return;
+        }
         bool truncated = false;
         foreach (var target in targets)
         {
@@ -373,7 +427,11 @@ public sealed partial class ProjectDependenciesViewModel : ObservableObject
                 + "Use by reflection, or by name at run time, is not visible. After the change is applied the project is restored.";
             bool applied = await _host.ReviewAndApplyAsync($"Remove {entry.Name} from {report.ProjectName}", [change], notes);
             _host.DependenciesOverlayChanged();
-            if (!applied) { Status = "Nothing was removed."; return; }
+            if (!applied)
+            {
+                Status = "Nothing was removed.";
+                return;
+            }
         }
         // An unsaved or changed project file, one that is no XML, or one that cannot be written: say so here, where the user is looking.
         catch (Exception exception) when (exception is not OperationCanceledException)
@@ -387,15 +445,27 @@ public sealed partial class ProjectDependenciesViewModel : ObservableObject
         IsBusy = true;
         Status = $"Restoring {report.ProjectName}…";
         string? problem = null;
-        try { await _host.RestoreProjectAsync(projectPath); }
-        catch (Exception exception) when (exception is not OperationCanceledException) { problem = exception.Message; }
+        try
+        {
+            await _host.RestoreProjectAsync(projectPath);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            problem = exception.Message;
+        }
         _host.ProjectFilesChanged($"{entry.Name} removed from {report.ProjectName}");
         // The graph is read again now; the check waits for Refresh, once the language service has the changed project.
         var project = _workspace is null ? null : LoadedProjects(_workspace).FirstOrDefault(item => string.Equals(item.ProjectPath, projectPath, StringComparison.OrdinalIgnoreCase));
         if (project is not null)
         {
-            try { _reports[projectPath] = await Task.Run(() => ProjectDependencyAnalysis.Read(project, _host.Lifetime), _host.Lifetime); }
-            catch (OperationCanceledException) { _reports.Remove(projectPath); }
+            try
+            {
+                _reports[projectPath] = await Task.Run(() => ProjectDependencyAnalysis.Read(project, _host.Lifetime), _host.Lifetime);
+            }
+            catch (OperationCanceledException)
+            {
+                _reports.Remove(projectPath);
+            }
         }
         // Refresh, or another project chosen meanwhile, started a newer run that owns the tree and the busy state now.
         if (generation != _generation) return;

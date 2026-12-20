@@ -24,19 +24,32 @@ public sealed partial class ShellViewModel
 
     private async Task SaveFileNestingAsync(Task previous, FileNestingMode mode)
     {
-        try { await previous; }
+        try
+        {
+            await previous;
+        }
         catch (Exception exception) when (exception is not OperationCanceledException) { } // Reported when it failed.
         await FileNestingStore.SaveAsync(mode, _lifetime.Token);
     }
 
     /// <summary>Opens the command palette on the three ways Solution Explorer can nest files.</summary>
-    [RelayCommand] private void ChooseFileNesting() => Palette.OpenCommands("> File nesting: ");
+    [RelayCommand]
+    private void ChooseFileNesting() => Palette.OpenCommands("> File nesting: ");
 
     /// <summary>Finds the active document's file in Solution Explorer, opening the file it nests under, and shows the explorer.</summary>
-    [RelayCommand] private void ShowActiveDocumentInExplorer()
+    [RelayCommand]
+    private void ShowActiveDocumentInExplorer()
     {
-        if (ActiveDocument?.State.Path is not { Length: > 0 } path) { Status = "Open a file to find it in Solution Explorer"; return; }
-        if (!Explorer.Reveal(path)) { Status = $"{System.IO.Path.GetFileName(path)} is not in Solution Explorer"; return; }
+        if (ActiveDocument?.State.Path is not { Length: > 0 } path)
+        {
+            Status = "Open a file to find it in Solution Explorer";
+            return;
+        }
+        if (!Explorer.Reveal(path))
+        {
+            Status = $"{System.IO.Path.GetFileName(path)} is not in Solution Explorer";
+            return;
+        }
         ToolRequested?.Invoke(Workbenches.Explorer);
     }
 

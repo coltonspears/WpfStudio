@@ -79,8 +79,16 @@ internal sealed class ApiWsdlLoader
         while (_pending.TryDequeue(out var pending))
         {
             if (!_seen.Add(pending.Address.AbsoluteUri)) continue;
-            if (pending.Depth > _limits.MaxImportDepth) { Skip(pending, $"more than {_limits.MaxImportDepth} imports deep"); continue; }
-            if (Refusal(pending.Address) is { } reason) { Skip(pending, reason); continue; }
+            if (pending.Depth > _limits.MaxImportDepth)
+            {
+                Skip(pending, $"more than {_limits.MaxImportDepth} imports deep");
+                continue;
+            }
+            if (Refusal(pending.Address) is { } reason)
+            {
+                Skip(pending, reason);
+                continue;
+            }
             return pending;
         }
         return null;
@@ -101,7 +109,11 @@ internal sealed class ApiWsdlLoader
 
     private void Accept(ApiWsdlPending pending, long size, Func<XmlReader> open)
     {
-        if (TooLarge(size) is { } tooLarge) { Skip(pending, tooLarge); return; }
+        if (TooLarge(size) is { } tooLarge)
+        {
+            Skip(pending, tooLarge);
+            return;
+        }
         _read += size;
         XDocument document;
         try
@@ -109,16 +121,28 @@ internal sealed class ApiWsdlLoader
             using var reader = open();
             document = XDocument.Load(reader, LoadOptions.SetLineInfo);
         }
-        catch (XmlException exception) { Skip(pending, "not well-formed XML: " + exception.Message); return; }
+        catch (XmlException exception)
+        {
+            Skip(pending, "not well-formed XML: " + exception.Message);
+            return;
+        }
         var root = document.Root!;
-        if (root.Name != Wsdl + "definitions" && root.Name != Xsd + "schema") { Skip(pending, $"neither a WSDL nor a schema: its root element is <{root.Name.LocalName}>"); return; }
+        if (root.Name != Wsdl + "definitions" && root.Name != Xsd + "schema")
+        {
+            Skip(pending, $"neither a WSDL nor a schema: its root element is <{root.Name.LocalName}>");
+            return;
+        }
         Documents.Add(document);
         AddDocument(root, pending.Address, pending.Depth, pending.ChameleonNamespace);
     }
 
     private void AddDocument(XElement root, Uri? address, int depth, string? chameleon = null)
     {
-        if (root.Name == Xsd + "schema") { AddSchema(root, chameleon, address, depth); return; }
+        if (root.Name == Xsd + "schema")
+        {
+            AddSchema(root, chameleon, address, depth);
+            return;
+        }
         Definitions.Add(root);
         foreach (var import in root.Elements(Wsdl + "import")) Enqueue((string?)import.Attribute("location"), address, depth + 1, null);
         foreach (var schema in root.Elements(Wsdl + "types").Elements(Xsd + "schema")) AddSchema(schema, null, address, depth);
@@ -170,8 +194,14 @@ internal sealed class ApiWsdlLoader
     private static Uri? RootAddress(string location)
     {
         if (Uri.TryCreate(location, UriKind.Absolute, out var web) && web.Scheme is "http" or "https") return web;
-        try { return Path.IsPathFullyQualified(location) ? new Uri(Path.GetFullPath(location)) : null; }
-        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException or UriFormatException) { return null; }
+        try
+        {
+            return Path.IsPathFullyQualified(location) ? new Uri(Path.GetFullPath(location)) : null;
+        }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException or UriFormatException)
+        {
+            return null;
+        }
     }
 
     /// <summary>The WSDL as XML, or a <see cref="FormatException"/> that says what is wrong and on which line.</summary>
@@ -190,7 +220,10 @@ internal sealed class ApiWsdlLoader
             var line = 1 + linesBefore + xml.AsSpan(0, doctype).Count('\n');
             throw new FormatException($"This file declares a DTD (<!DOCTYPE …> on line {line}), which is never read, for safety. Remove the DOCTYPE and import it again.", exception);
         }
-        catch (XmlException exception) { throw new FormatException("This is not well-formed XML, so it cannot be read as a WSDL: " + exception.Message, exception); }
+        catch (XmlException exception)
+        {
+            throw new FormatException("This is not well-formed XML, so it cannot be read as a WSDL: " + exception.Message, exception);
+        }
         var root = document.Root!;
         if (root.Name.NamespaceName == Wsdl20Namespace)
             throw new FormatException("This is a WSDL 2.0 description, which the API client does not read: it reads WSDL 1.1. Most services publish WSDL 1.1 too; for WCF and ASMX services it is at the address ending in ?wsdl or ?singleWsdl.");

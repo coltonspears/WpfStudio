@@ -46,6 +46,7 @@ public sealed class TestImpactToolProvider(ITestImpactHost host, ITestsHost test
     public string Id => "test-impact";
     public string Title => "Affected tests";
     public string Summary => "Find the tests your changes can affect, as Run affected tests does, and run only those.";
+
     public string Instructions =>
         """
         tests_affected lists the tests that the changed files can affect: tests in a changed file, tests that use a type a changed file declares (directly or through other code), and tests of projects that depend on a project whose XAML, resources or project file changed. Unsaved edits count as changes. With run set to true it runs them through the Tests pane, as tests_run does, which needs the Build and test level. It is a quick check, not a proof: code reached through reflection, dependency injection by interface or names in strings is not seen.

@@ -44,6 +44,9 @@ public static class BenchmarkProjectFile
             await using var stream = File.OpenRead(projectPath);
             return UnoptimisedReason(await XDocument.LoadAsync(stream, LoadOptions.None, cancellationToken).ConfigureAwait(false));
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or XmlException) { return null; }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or XmlException)
+        {
+            return null;
+        }
     }
 }

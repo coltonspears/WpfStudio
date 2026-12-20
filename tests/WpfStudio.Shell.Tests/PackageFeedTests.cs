@@ -179,7 +179,8 @@ public sealed class PackageFeedTests : IDisposable
         };
         using var vm = Create(service);
         await vm.ActivateAsync();
-        vm.PackageId = "Shared"; vm.IncludePrerelease = true;
+        vm.PackageId = "Shared";
+        vm.IncludePrerelease = true;
         await vm.LoadVersionsCommand.ExecuteAsync(null);
         Assert.Equal(["2.1.0-beta", "2.0.0", "1.0.0"], vm.Versions);
         Assert.Equal("2.1.0-beta", vm.SelectedVersion);
@@ -200,7 +201,11 @@ public sealed class PackageFeedTests : IDisposable
         };
         using var vm = Create(service);
         var terminal = new List<(string Title, string Directory, IReadOnlyList<string> Args)>();
-        vm.RunInTerminal = (title, directory, args) => { terminal.Add((title, directory, args)); return Task.CompletedTask; };
+        vm.RunInTerminal = (title, directory, args) =>
+        {
+            terminal.Add((title, directory, args));
+            return Task.CompletedTask;
+        };
         await vm.ActivateAsync();
         await vm.SearchCommand.ExecuteAsync(null);
         Assert.True(vm.NeedsSignIn);
@@ -368,7 +373,8 @@ public sealed class PackageFeedTests : IDisposable
         Assert.Equal("Enable", vm.Feeds.Sources[2].ToggleLabel);
         Assert.Equal(SolutionConfig, vm.Feeds.SelectedTarget);
         Assert.Contains("3 sources, 2 enabled", vm.Feeds.Status);
-        vm.Feeds.Shown(false); vm.Feeds.Shown(true);
+        vm.Feeds.Shown(false);
+        vm.Feeds.Shown(true);
         Assert.Equal(1, service.ListCount);
     }
 
@@ -480,7 +486,8 @@ public sealed class PackageFeedTests : IDisposable
         var (vm, feeds) = await ShowSourcesAsync(Managed());
         using (vm)
         {
-            feeds.NewName = "Team feed"; feeds.NewAddress = "https://pkgs.example.test/team/v3/index.json";
+            feeds.NewName = "Team feed";
+            feeds.NewAddress = "https://pkgs.example.test/team/v3/index.json";
             feeds.NewUserName = "me";
             Assert.Contains("Enter the password", feeds.CredentialProblem);
             Assert.False(feeds.AddCommand.CanExecute(null));
@@ -535,7 +542,10 @@ public sealed class PackageFeedTests : IDisposable
         var (vm, feeds) = await ShowSourcesAsync(service);
         using (vm)
         {
-            feeds.NewName = "Local"; feeds.NewUserName = "ignored"; feeds.SetPassword(Secret()); feeds.NewAddress = _root;
+            feeds.NewName = "Local";
+            feeds.NewUserName = "ignored";
+            feeds.SetPassword(Secret());
+            feeds.NewAddress = _root;
             await feeds.AddCommand.ExecuteAsync(null);
             var (change, sent) = Assert.Single(service.Changes);
             Assert.Equal(PackageFeedChangeKind.Add, change.Kind);
@@ -595,7 +605,9 @@ public sealed class PackageFeedTests : IDisposable
         await vm.ActivateAsync();
         vm.Feeds.Shown(true);
         await WaitUntilAsync(() => !vm.Feeds.IsLoading && vm.Feeds.Targets.Count > 0);
-        vm.Feeds.NewName = "Team"; vm.Feeds.NewAddress = "https://pkgs.example.test/v3/index.json"; vm.Feeds.NewUserName = "me";
+        vm.Feeds.NewName = "Team";
+        vm.Feeds.NewAddress = "https://pkgs.example.test/v3/index.json";
+        vm.Feeds.NewUserName = "me";
         // A file in the test's folder, never the machine's own config.
         vm.Feeds.SelectedTarget = new("Test", Path.Combine(_root, "nuget.config"), false);
         vm.Feeds.SetPassword(password);
@@ -769,12 +781,20 @@ public sealed class PackageFeedTests : IDisposable
             foreach (var property in item.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(p => p.GetIndexParameters().Length == 0))
             {
                 object? value;
-                try { value = property.GetValue(item); } catch (TargetInvocationException) { continue; }
+                try
+                {
+                    value = property.GetValue(item);
+                }
+                catch (TargetInvocationException)
+                {
+                    continue;
+                }
                 if (value is string text) seen.Add(text);
                 else if (value is IEnumerable<string> texts) seen.AddRange(texts);
             }
         }
-        Collect(vm); Collect(vm.Feeds);
+        Collect(vm);
+        Collect(vm.Feeds);
         foreach (var row in vm.Feeds.Sources) Collect(row);
         foreach (var row in vm.SourceProblems) Collect(row);
         foreach (var target in vm.Feeds.Targets) Collect(target);
@@ -801,7 +821,13 @@ public sealed class PackageFeedTests : IDisposable
     {
         public bool Answer { get; set; } = answer;
         public List<string> Asked { get; } = [];
-        public Task<bool> ConfirmAsync(string title, string message) { Asked.Add(message); return Task.FromResult(Answer); }
+
+        public Task<bool> ConfirmAsync(string title, string message)
+        {
+            Asked.Add(message);
+            return Task.FromResult(Answer);
+        }
+
         public Task<SaveDecision> AskSaveAsync(string documentName) => Task.FromResult(SaveDecision.Cancel);
         public Task<string?> PromptAsync(string title, string message, string defaultValue = "") => Task.FromResult<string?>(null);
         public Task ShowErrorAsync(string title, string message) => Task.CompletedTask;
@@ -853,23 +879,45 @@ public sealed class PackageFeedTests : IDisposable
         public int ListCount, SourceReads;
 
         public Task<PackageInventory> ReadProjectAsync(string projectPath, CancellationToken cancellationToken)
-        { SourceReads++; return Task.FromResult(new PackageInventory([new("Example", "1.0.0", "1.0.0", "net10.0")], SourceList, [], null, null)); }
-        public Task<IReadOnlyList<PackageSource>> ReadSourcesAsync(string directory, CancellationToken cancellationToken) { SourceReads++; return Task.FromResult(SourceList); }
+        {
+            SourceReads++;
+            return Task.FromResult(new PackageInventory([new("Example", "1.0.0", "1.0.0", "net10.0")], SourceList, [], null, null));
+        }
+
+        public Task<IReadOnlyList<PackageSource>> ReadSourcesAsync(string directory, CancellationToken cancellationToken)
+        {
+            SourceReads++;
+            return Task.FromResult(SourceList);
+        }
+
         public Task<IReadOnlyList<PackageSearchItem>> SearchAsync(PackageSource source, string query, bool prerelease, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<PackageSearchItem>>([]);
         public Task<IReadOnlyList<string>> GetVersionsAsync(PackageSource source, string packageId, bool prerelease, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<string>>([]);
         public Task<PackageProcessResult> ChangeAsync(string projectPath, string packageId, string? version, bool remove, IProgress<string>? output, CancellationToken cancellationToken) => Task.FromResult(new PackageProcessResult(0, ""));
         public Task<PackageSettings> LoadSettingsAsync() => Task.FromResult(Settings);
-        public Task SaveSettingsAsync(PackageSettings settings) { Saved = settings; return Task.CompletedTask; }
+
+        public Task SaveSettingsAsync(PackageSettings settings)
+        {
+            Saved = settings;
+            return Task.CompletedTask;
+        }
 
         public Task<PackageFeedAnswer> SearchFeedAsync(PackageSource source, string directory, string query, bool prerelease, CancellationToken cancellationToken)
         {
             Searched.Add((source, directory));
             return SearchFeed?.Invoke(source, cancellationToken) ?? Task.FromResult(new PackageFeedAnswer([], null));
         }
+
         public Task<IReadOnlyList<string>> GetFeedVersionsAsync(PackageSource source, string directory, string packageId, bool prerelease, CancellationToken cancellationToken) =>
             Versions?.Invoke(source, cancellationToken) ?? Task.FromResult<IReadOnlyList<string>>([]);
-        public Task<PackageFeedSourceList> ListFeedSourcesAsync(string directory, string? solutionDirectory, CancellationToken cancellationToken) { ListCount++; return Task.FromResult(Listed); }
+
+        public Task<PackageFeedSourceList> ListFeedSourcesAsync(string directory, string? solutionDirectory, CancellationToken cancellationToken)
+        {
+            ListCount++;
+            return Task.FromResult(Listed);
+        }
+
         public Task<PackageFeedConfigChain> ReadFeedConfigAsync(string directory, CancellationToken cancellationToken) => Task.FromResult(Config);
+
         public Task<PackageProcessResult> ChangeFeedSourceAsync(string directory, PackageFeedChange change, string? password, IProgress<string>? output, CancellationToken cancellationToken)
         {
             Changes.Add((change, password));

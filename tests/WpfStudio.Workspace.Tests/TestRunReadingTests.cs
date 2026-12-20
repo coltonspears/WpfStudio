@@ -8,6 +8,7 @@ public sealed class TestRunReadingTests
 {
     private static IReadOnlyList<TestResult> Read(string definitions, string results) => TrxReader.Read(new MemoryStream(Encoding.UTF8.GetBytes(
         $"<?xml version=\"1.0\"?><TestRun xmlns=\"http://microsoft.com/schemas/VisualStudio/TeamTest/2010\"><Results>{results}</Results><TestDefinitions>{definitions}</TestDefinitions></TestRun>")));
+
     private static string Definition(string id, string className, string method) => $"<UnitTest id=\"{id}\" name=\"x\"><TestMethod className=\"{className}\" name=\"{method}\" /></UnitTest>";
 
     [Fact]

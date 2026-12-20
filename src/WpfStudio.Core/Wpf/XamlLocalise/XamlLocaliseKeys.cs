@@ -26,8 +26,16 @@ public static class XamlLocaliseKeys
         {
             var finding = findings[i];
             if (!finding.CanMove) continue;
-            if (held.TryGetValue(finding.Text, out var existingKey)) { keys[i] = new(existingKey, true); continue; }
-            if (shareIdentical && shared.TryGetValue(finding.Text, out var sharedKey)) { keys[i] = new(sharedKey, false); continue; }
+            if (held.TryGetValue(finding.Text, out var existingKey))
+            {
+                keys[i] = new(existingKey, true);
+                continue;
+            }
+            if (shareIdentical && shared.TryGetValue(finding.Text, out var sharedKey))
+            {
+                keys[i] = new(sharedKey, false);
+                continue;
+            }
             var key = Candidate(finding, taken);
             taken.Add(key);
             if (shareIdentical) shared[finding.Text] = key;

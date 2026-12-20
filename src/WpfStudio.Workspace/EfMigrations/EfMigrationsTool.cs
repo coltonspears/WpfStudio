@@ -66,7 +66,10 @@ public static class EfMigrationsTool
                     return tool.Value.ValueKind == JsonValueKind.Object && tool.Value.TryGetProperty("version", out var version) && version.ValueKind == JsonValueKind.String ? version.GetString() ?? "" : "";
             return null;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException) { return null; }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return null;
+        }
     }
 
     /// <summary>The core package, its own packages and those built on it (providers, Identity stores), which all carry its name after a dot.</summary>

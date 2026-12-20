@@ -32,8 +32,16 @@ public sealed partial class XamlEventService
         {
             if (cache.Results.TryGetValue(text, out var raced)) return raced;
             // Edits to one file under an unchanged compilation add a text each time; start over rather than keep them all.
-            if (cache.Characters + text.Length > CachedOccurrenceCharacters) { cache.Results.Clear(); cache.Characters = 0; }
-            if (text.Length <= CachedOccurrenceCharacters) { cache.Results[text] = result; cache.Characters += text.Length; }
+            if (cache.Characters + text.Length > CachedOccurrenceCharacters)
+            {
+                cache.Results.Clear();
+                cache.Characters = 0;
+            }
+            if (text.Length <= CachedOccurrenceCharacters)
+            {
+                cache.Results[text] = result;
+                cache.Characters += text.Length;
+            }
         }
         return result;
     }
@@ -69,17 +77,26 @@ public sealed partial class XamlEventService
             if (XamlSchemaService.IgnoredElement(element) || element.LocalName.Contains('.')) continue;
             var type = resolver.Resolve(element, element.Name);
             if (type is null || !SchemaMembers.IsComplete(type))
-            { collector.Warn("Some authored element types are unresolved; their event-handler references could not be examined."); continue; }
+            {
+                collector.Warn("Some authored element types are unresolved; their event-handler references could not be examined.");
+                continue;
+            }
             foreach (var attribute in element.Attributes)
             {
                 token.ThrowIfCancellationRequested();
                 if (XamlSchemaService.IgnoredAttribute(attribute)) continue;
                 if (++attributes > 16384)
-                { collector.Warn("The event-attribute analysis budget was reached; coverage is incomplete.", coverageLimited: true); return collector.Result(); }
+                {
+                    collector.Warn("The event-attribute analysis budget was reached; coverage is incomplete.", coverageLimited: true);
+                    return collector.Result();
+                }
                 var member = type.ToDisplayString() == "System.Windows.EventSetter" && attribute.Name == "Handler"
                     ? EventSetterMember(element, resolver) : XamlSchemaService.Member(element, attribute.Name, type, resolver);
                 if (member is null)
-                { collector.Warn("Some authored members are unresolved; possible event-handler references could not be examined."); continue; }
+                {
+                    collector.Warn("Some authored members are unresolved; possible event-handler references could not be examined.");
+                    continue;
+                }
                 if (member.IsEvent && attribute.Value.Text.Trim().Length > 0 && !targetNames.Contains(attribute.NameStart))
                     collector.Warn("An event value has an unknown root class, dynamic value, or unsupported semantic context.");
             }

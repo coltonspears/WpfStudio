@@ -10,7 +10,11 @@ public sealed class AppLogIndexTests : IDisposable
 
     public void Dispose()
     {
-        try { Directory.Delete(_folder, true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        try
+        {
+            Directory.Delete(_folder, true);
+        }
+        catch (IOException) { } catch (UnauthorizedAccessException) { }
     }
 
     private string Write(string name, string text)
@@ -305,6 +309,9 @@ public sealed class AppLogLargeFileTests
             Assert.StartsWith($"Request {lines - 1} handled", last.Message, StringComparison.Ordinal);
             GC.KeepAlive(index);
         }
-        finally { Directory.Delete(folder, true); }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
     }
 }

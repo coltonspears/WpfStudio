@@ -139,7 +139,10 @@ public sealed class WindowLayoutTests
             Assert.Equal("<LayoutRoot>focus</LayoutRoot>", await reopened.ReadAsync("Focus"));
             Assert.Equal(["focus.xml", "layouts.json", "wide-review.xml"], Directory.GetFiles(directory).Select(Path.GetFileName).Order(StringComparer.Ordinal));
         }
-        finally { if (Directory.Exists(directory)) Directory.Delete(directory, true); }
+        finally
+        {
+            if (Directory.Exists(directory)) Directory.Delete(directory, true);
+        }
     }
 
     [Fact]
@@ -170,7 +173,10 @@ public sealed class WindowLayoutTests
             Assert.False(File.Exists(Path.Combine(directory, "tall.xml")));
             Assert.Equal(deleted, await new WindowLayoutStore(directory).LoadAsync(), new CatalogComparer());
         }
-        finally { if (Directory.Exists(directory)) Directory.Delete(directory, true); }
+        finally
+        {
+            if (Directory.Exists(directory)) Directory.Delete(directory, true);
+        }
     }
 
     [Fact]
@@ -192,7 +198,10 @@ public sealed class WindowLayoutTests
             await File.WriteAllTextAsync(Path.Combine(directory, "layouts.json"), "{ not json");
             Assert.Equal(["Default", "Debugging", "Focus"], (await new WindowLayoutStore(directory).LoadAsync()).Names);
         }
-        finally { if (Directory.Exists(directory)) Directory.Delete(directory, true); }
+        finally
+        {
+            if (Directory.Exists(directory)) Directory.Delete(directory, true);
+        }
     }
 
     [Fact]

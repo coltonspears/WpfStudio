@@ -50,6 +50,7 @@ public sealed class MemoryToolProvider(IMemoryProfiler profiler) : IMcpToolProvi
     public string Id => "memory";
     public string Title => "Memory profiler";
     public string Summary => "Snapshot a .NET process's managed heap and read it: what is large, what is leaking, and what keeps an object alive.";
+
     public string Instructions =>
         """
         Use these to find out what fills a .NET process's memory and why it is not collected.
@@ -104,8 +105,14 @@ internal sealed class MemoryTools(IMemoryProfiler profiler, ConcurrentDictionary
                     : $"{MemoryToolProvider.MaxSnapshots} snapshots are open already{(_capturing > 0 ? ", counting the ones being captured" : "")}: {string.Join(", ", sessions.Keys)}. Close one with memory_close first.");
             _capturing++;
         }
-        try { return await CaptureAsync(processId, dumpPath, progress, cancellationToken).ConfigureAwait(false); }
-        finally { lock (_slots) _capturing--; }
+        try
+        {
+            return await CaptureAsync(processId, dumpPath, progress, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            lock (_slots) _capturing--;
+        }
     }
 
     private async Task<MemorySnapshot> CaptureAsync(int? processId, string? dumpPath, IProgress<ProgressNotificationValue>? progress, CancellationToken cancellationToken)

@@ -196,11 +196,13 @@ internal static class WpfRefactoringSyntax
     private sealed class UsingOrder : IComparer<string>
     {
         public static readonly UsingOrder Instance = new();
+
         public int Compare(string? x, string? y)
         {
             var (a, b) = (IsSystem(x ?? ""), IsSystem(y ?? ""));
             return a != b ? (a ? -1 : 1) : string.CompareOrdinal(x, y);
         }
+
         private static bool IsSystem(string name) => name == "System" || name.StartsWith("System.", StringComparison.Ordinal);
     }
 

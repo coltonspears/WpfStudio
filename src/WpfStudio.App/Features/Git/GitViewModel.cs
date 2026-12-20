@@ -402,12 +402,19 @@ public sealed partial class GitViewModel : ObservableObject, IDisposable, IGitOp
         if (save && _saveBeforeOperation is not null && !await _saveBeforeOperation(token))
             throw new InvalidOperationException("The Git action was cancelled because open documents could not be saved.");
         string output;
-        try { output = await action(token); }
+        try
+        {
+            output = await action(token);
+        }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             // The pane shows the repository as it is now, whatever happened. Editors reload only when the failure says it came after
             // working files were changed; a refusal or a failed Git command that changed nothing leaves them alone.
-            try { await RefreshCoreAsync(token); } catch (Exception refresh) when (refresh is InvalidOperationException or OperationCanceledException or System.ComponentModel.Win32Exception or System.IO.IOException) { }
+            try
+            {
+                await RefreshCoreAsync(token);
+            }
+            catch (Exception refresh) when (refresh is InvalidOperationException or OperationCanceledException or System.ComponentModel.Win32Exception or System.IO.IOException) { }
             if (GitFilesChanged.Is(exception) && version == _workspaceVersion)
             {
                 if (changesWorkspaceFiles) WorkspaceFilesChanged?.Invoke();
@@ -416,7 +423,10 @@ public sealed partial class GitViewModel : ObservableObject, IDisposable, IGitOp
             throw;
         }
         AppendOutput(output);
-        try { await RefreshCoreAsync(token); }
+        try
+        {
+            await RefreshCoreAsync(token);
+        }
         finally
         {
             // Notify even if the status refresh failed after Git changed files,
@@ -443,7 +453,10 @@ public sealed partial class GitViewModel : ObservableObject, IDisposable, IGitOp
             await action(lease.Token);
             if (version == _workspaceVersion && label is not ("Refresh" or "Load more history")) AppendOutput(label + " completed.");
         }
-        catch (OperationCanceledException) { if (version == _workspaceVersion) Status = "Git action cancelled. Refresh to see the current repository state."; }
+        catch (OperationCanceledException)
+        {
+            if (version == _workspaceVersion) Status = "Git action cancelled. Refresh to see the current repository state.";
+        }
         catch (Exception exception)
         {
             if (version == _workspaceVersion)
@@ -453,7 +466,10 @@ public sealed partial class GitViewModel : ObservableObject, IDisposable, IGitOp
                 AppendOutput(Error);
             }
         }
-        finally { lease.Dispose(); }
+        finally
+        {
+            lease.Dispose();
+        }
     }
 
     private async Task RefreshCoreAsync(CancellationToken cancellationToken)
@@ -513,8 +529,14 @@ public sealed partial class GitViewModel : ObservableObject, IDisposable, IGitOp
     {
         var previous = _quietSelection;
         _quietSelection = true;
-        try { action(); }
-        finally { _quietSelection = previous; }
+        try
+        {
+            action();
+        }
+        finally
+        {
+            _quietSelection = previous;
+        }
     }
 
     private void AppendOutput(string text)
@@ -577,10 +599,13 @@ public sealed partial class GitViewModel : ObservableObject, IDisposable, IGitOp
     void IGitOperationHost.ReportStatus(string status) => Status = status;
     void IGitOperationHost.ReportError(string error) => Error = error;
     Task IGitOperationHost.RunAsync(string label, Func<CancellationToken, Task> action, CancellationToken cancel) => RunAsync(label, action, cancel);
+
     Task IGitOperationHost.MutateAsync(string label, Func<CancellationToken, Task<string>> action, CancellationToken cancel, bool changesWorkspaceFiles) =>
         MutateAsync(label, action, cancel, changesWorkspaceFiles: changesWorkspaceFiles);
+
     Task<bool> IGitOperationHost.SaveOpenDocumentsAsync(CancellationToken cancellationToken) =>
         _saveBeforeOperation is null ? Task.FromResult(true) : _saveBeforeOperation(cancellationToken);
+
     void IGitOperationHost.OpenFile(string path) => OpenFileRequested?.Invoke(path);
     void IGitOperationHost.OpenUrl(string url) => Open(url);
     void IGitOperationHost.ShowHistoryTab() => SelectedTab = HistoryTab;

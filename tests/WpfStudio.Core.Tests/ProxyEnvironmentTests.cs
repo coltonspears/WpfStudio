@@ -158,7 +158,11 @@ public sealed class ProxyEnvironmentTests
         }
         // An empty variable is no proxy, so Windows is asked.
         var asked = 0;
-        ProxyEnvironment.For(ProxyConfiguration.SystemDefault, Inherited(("HTTP_PROXY", " ")), _ => { asked++; return null; });
+        ProxyEnvironment.For(ProxyConfiguration.SystemDefault, Inherited(("HTTP_PROXY", " ")), _ =>
+        {
+            asked++;
+            return null;
+        });
         Assert.Equal(1, asked);
     }
 
@@ -167,7 +171,11 @@ public sealed class ProxyEnvironmentTests
     {
         var asked = new List<Uri>();
         var result = ProxyEnvironment.For(ProxyConfiguration.SystemDefault, Inherited(("NO_PROXY", "build-server, .corp.example.com,localhost")),
-            destination => { asked.Add(destination); return new Uri("http://wpad-proxy.corp.example.com:8080/"); });
+            destination =>
+            {
+                asked.Add(destination);
+                return new Uri("http://wpad-proxy.corp.example.com:8080/");
+            });
 
         Assert.Equal([ProxyEnvironment.SystemProbe], asked);
         Assert.Equal("http://wpad-proxy.corp.example.com:8080", result.Variables[ProxyEnvironment.HttpProxy]);

@@ -57,7 +57,12 @@ public sealed class DebugSessionTests
         }
         finally
         {
-            for (var pass = 0; pass < 3; pass++) { GC.Collect(); GC.WaitForPendingFinalizers(); await Task.Delay(20); }
+            for (var pass = 0; pass < 3; pass++)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                await Task.Delay(20);
+            }
             TaskScheduler.UnobservedTaskException -= collect;
         }
         Assert.DoesNotContain(unobserved, fault => fault.GetBaseException().Message == "attach rejected");
@@ -68,7 +73,10 @@ public sealed class DebugSessionTests
     {
         await using var run = new AdapterRun("terminated");
         var terminated = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        run.Session.EventReceived += message => { if (message.Name == "terminated") terminated.TrySetResult(); };
+        run.Session.EventReceived += message =>
+        {
+            if (message.Name == "terminated") terminated.TrySetResult();
+        };
         await run.AttachAsync(seconds: 10);
         await terminated.Task.WaitAsync(TimeSpan.FromSeconds(10));
         Assert.True(run.AdapterEnded(), "The adapter did not exit by itself.");

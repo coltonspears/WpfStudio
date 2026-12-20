@@ -39,16 +39,19 @@ public sealed class PackageSolutionTests : IDisposable
     }
 
     private string Json(string path) => path.Replace("\\", "\\\\", StringComparison.Ordinal);
+
     private string Outdated => $$"""
         {"version":1,"parameters":"--outdated","sources":["https://api.nuget.org/v3/index.json"],"projects":[
           {"path":"{{Json(_app)}}","frameworks":[{"framework":"net10.0","topLevelPackages":[{"id":"Newtonsoft.Json","requestedVersion":"12.0.1","resolvedVersion":"12.0.1","latestVersion":"13.0.4"}]}]},
           {"path":"{{Json(_lib)}}","frameworks":[{"framework":"net10.0","topLevelPackages":[{"id":"Humanizer.Core","requestedVersion":"2.14.1","resolvedVersion":"2.14.1","latestVersion":"3.0.10"}]}]}]}
         """;
+
     private string Vulnerable => $$"""
         {"version":1,"parameters":"--vulnerable --include-transitive","sources":["https://api.nuget.org/v3/index.json"],"projects":[
           {"path":"{{Json(_lib)}}"},
           {"path":"{{Json(_app)}}","frameworks":[{"framework":"net10.0","transitivePackages":[{"id":"Newtonsoft.Json","resolvedVersion":"10.0.2","vulnerabilities":[{"severity":"High","advisoryurl":"https://github.com/advisories/GHSA-5crp-9r3c-p9vr"}]}]}]}]}
         """;
+
     private string Listed => $$"""
         {"version":1,"parameters":"","projects":[
           {"path":"{{Json(_app)}}","frameworks":[{"framework":"net10.0","topLevelPackages":[{"id":"Humanizer.Core","requestedVersion":"2.14.1","resolvedVersion":"2.14.1"}]}]},
@@ -69,8 +72,20 @@ public sealed class PackageSolutionTests : IDisposable
             _ => new(0, "")
         });
         var service = new NuGetPackageService(new HttpClient(new HttpStub()), runner);
-        var vm = new PackagesViewModel(service, _dialogs, () => { _saves++; return Task.FromResult(true); }, () => { _reloads++; return Task.CompletedTask; },
-            (title, changes, warnings) => { _reviews.Add((title, changes, warnings)); return Task.FromResult(_approve); }, _desktop);
+        var vm = new PackagesViewModel(service, _dialogs, () =>
+        {
+            _saves++;
+            return Task.FromResult(true);
+        }, () =>
+        {
+            _reloads++;
+            return Task.CompletedTask;
+        },
+            (title, changes, warnings) =>
+            {
+                _reviews.Add((title, changes, warnings));
+                return Task.FromResult(_approve);
+            }, _desktop);
         vm.SetWorkspace(new(_solution, "10.0.405", [new("app", "App", _app, "net10.0", null, true, []), new("lib", "Lib", _lib, "net10.0", null, false, [])], []));
         return vm;
     }
@@ -199,7 +214,12 @@ public sealed class PackageSolutionTests : IDisposable
     public async Task ACheckCanBeCancelled()
     {
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        using var vm = Create(list: async (_, token) => { entered.SetResult(); await Task.Delay(Timeout.Infinite, token); return new(0, ""); });
+        using var vm = Create(list: async (_, token) =>
+        {
+            entered.SetResult();
+            await Task.Delay(Timeout.Infinite, token);
+            return new(0, "");
+        });
         var checking = vm.CheckUpdatesCommand.ExecuteAsync(null);
         await entered.Task;
         Assert.True(vm.IsBusy);
@@ -321,23 +341,36 @@ public sealed class PackageSolutionTests : IDisposable
     private sealed class FakeRunner(Func<IReadOnlyList<string>, CancellationToken, Task<PackageProcessResult>> run) : IPackageProcessRunner
     {
         public List<(string Directory, IReadOnlyList<string> Args)> Calls { get; } = [];
+
         public Task<PackageProcessResult> RunAsync(string directory, IReadOnlyList<string> arguments, IProgress<string>? output, CancellationToken cancellationToken)
-        { lock (Calls) Calls.Add((directory, arguments)); return run(arguments, cancellationToken); }
+        {
+            lock (Calls) Calls.Add((directory, arguments));
+            return run(arguments, cancellationToken);
+        }
     }
+
     private sealed class HttpStub : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
             Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{}", Encoding.UTF8, "application/json") });
     }
+
     private sealed class FakeDialogs : IUserDialogService
     {
         public bool Confirm { get; set; }
         public List<string> Confirmations { get; } = [];
-        public Task<bool> ConfirmAsync(string title, string message) { Confirmations.Add(title); return Task.FromResult(Confirm); }
+
+        public Task<bool> ConfirmAsync(string title, string message)
+        {
+            Confirmations.Add(title);
+            return Task.FromResult(Confirm);
+        }
+
         public Task<SaveDecision> AskSaveAsync(string documentName) => Task.FromResult(SaveDecision.Cancel);
         public Task<string?> PromptAsync(string title, string message, string defaultValue = "") => Task.FromResult<string?>(null);
         public Task ShowErrorAsync(string title, string message) => Task.CompletedTask;
     }
+
     private sealed class FakeDesktop : IDesktopService
     {
         public List<string> Opened { get; } = [];

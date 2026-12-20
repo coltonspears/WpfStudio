@@ -31,11 +31,13 @@ public sealed partial class DebuggerViewModel
         capabilityChanges.Clear();
         CapabilitiesChanged();
     }
+
     private void ApplyCapabilities(JsonElement change)
     {
         capabilityChanges.Add(change);
         CapabilitiesChanged();
     }
+
     /// <summary>Everything shown from the capabilities is read again: a new session's adapter may differ from the last.</summary>
     private void CapabilitiesChanged()
     {
@@ -85,7 +87,10 @@ public sealed partial class DebuggerViewModel
             if (version != stopVersion || !IsStopped) return null;
             return Expression(expression, value.Result, value.Type.Length == 0 ? null : value.Type, value.VariablesReference, frame.Id);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException) { return null; }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return null;
+        }
     }
 
     /// <summary>

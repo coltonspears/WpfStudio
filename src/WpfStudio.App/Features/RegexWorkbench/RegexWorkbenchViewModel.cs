@@ -33,12 +33,25 @@ public sealed partial class RegexWorkbenchOptionChoice(RegexWorkbenchOption opti
     public RegexOptions Flag => Option.Flag;
     public string Name => Option.Name;
     public string Note => Option.Note;
+
     /// <summary>What the user ticked. It is kept while the option cannot apply, and applies again once it can.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsChecked))] public partial bool IsChosen { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsEnabled), nameof(IsChecked), nameof(ToolTip))] public partial string? DisabledReason { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsChecked))]
+    public partial bool IsChosen { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsEnabled), nameof(IsChecked), nameof(ToolTip))]
+    public partial string? DisabledReason { get; set; }
+
     public bool IsEnabled => DisabledReason is null;
+
     /// <summary>What the box shows: ticked only when chosen and usable.</summary>
-    public bool IsChecked { get => IsChosen && IsEnabled; set => IsChosen = value; }
+    public bool IsChecked
+    {
+        get => IsChosen && IsEnabled;
+        set => IsChosen = value;
+    }
+
     public string ToolTip => DisabledReason ?? Note;
 }
 
@@ -63,6 +76,7 @@ public sealed class RegexWorkbenchGroupRow(RegexWorkbenchGroup group)
     public string Value => Group.Success ? Group.Value : "(did not take part)";
     public bool Success => Group.Success;
     public string Position => Group.Success ? $"{Group.Index.ToString(CultureInfo.CurrentCulture)}, {Group.Length.ToString(CultureInfo.CurrentCulture)}" : "";
+
     /// <summary>"3 captures: a, b, c" when the group repeated; empty otherwise.</summary>
     public string Captures => Group.Captures.Count > 1
         ? $"{Group.Captures.Count.ToString(CultureInfo.CurrentCulture)} captures: " + string.Join(", ", Group.Captures.Select(capture => capture.Value))
@@ -115,7 +129,10 @@ public sealed partial class RegexWorkbenchViewModel : ObservableObject
         _store = new("regex-workbench", host.DataDirectory);
         Options = RegexWorkbenchOptionRules.All.Select(option => new RegexWorkbenchOptionChoice(option)).ToArray();
         foreach (var option in Options)
-            option.PropertyChanged += (_, args) => { if (args.PropertyName == nameof(RegexWorkbenchOptionChoice.IsChosen)) Changed(); };
+            option.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName == nameof(RegexWorkbenchOptionChoice.IsChosen)) Changed();
+            };
         SelectedTimeout = TimeoutChoices[1];
         SelectedCodeForm = CodeForms[0];
     }
@@ -125,53 +142,110 @@ public sealed partial class RegexWorkbenchViewModel : ObservableObject
     /// <summary>The evaluation in flight, or the last one; tests await it instead of sleeping.</summary>
     internal Task Evaluation { get; private set; } = Task.CompletedTask;
 
-    [ObservableProperty] public partial bool IsOpen { get; set; }
+    [ObservableProperty]
+    public partial bool IsOpen { get; set; }
+
     partial void OnIsOpenChanged(bool value) => _host.RegexWorkbenchOverlayChanged();
 
-    [ObservableProperty] public partial string Pattern { get; set; } = "";
-    [ObservableProperty] public partial string Sample { get; set; } = "";
-    [ObservableProperty] public partial string Replacement { get; set; } = "";
+    [ObservableProperty]
+    public partial string Pattern { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string Sample { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string Replacement { get; set; } = "";
+
     partial void OnPatternChanged(string value) => Changed();
     partial void OnSampleChanged(string value) => Changed();
-    partial void OnReplacementChanged(string value) { if (SelectedTab == ReplaceTab) Changed(); else SaveSoon(); }
+
+    partial void OnReplacementChanged(string value)
+    {
+        if (SelectedTab == ReplaceTab) Changed(); else SaveSoon();
+    }
 
     public IReadOnlyList<RegexWorkbenchOptionChoice> Options { get; }
     public RegexOptions ChosenOptions => Options.Where(option => option.IsChosen).Aggregate(RegexOptions.None, (flags, option) => flags | option.Flag);
+
     /// <summary>The options that applied in the last evaluation: the chosen ones the engine and the other options allow.</summary>
-    [ObservableProperty] public partial RegexOptions EffectiveOptions { get; private set; }
+    [ObservableProperty]
+    public partial RegexOptions EffectiveOptions { get; private set; }
 
     public IReadOnlyList<RegexWorkbenchTimeoutChoice> TimeoutChoices { get; } =
         [new(TimeSpan.FromMilliseconds(500), "0.5 s"), new(TimeSpan.FromSeconds(2), "2 s"), new(TimeSpan.FromSeconds(10), "10 s")];
-    [ObservableProperty] public partial RegexWorkbenchTimeoutChoice SelectedTimeout { get; set; }
-    partial void OnSelectedTimeoutChanged(RegexWorkbenchTimeoutChoice value) { Changed(); UpdateCode(); }
+
+    [ObservableProperty]
+    public partial RegexWorkbenchTimeoutChoice SelectedTimeout { get; set; }
+
+    partial void OnSelectedTimeoutChanged(RegexWorkbenchTimeoutChoice value)
+    {
+        Changed();
+        UpdateCode();
+    }
 
     /// <summary>Matches, Replace, Split, Explain or C# code.</summary>
-    [ObservableProperty] public partial int SelectedTab { get; set; }
-    partial void OnSelectedTabChanged(int value) { if (value is ReplaceTab or SplitTab) Schedule(); }
+    [ObservableProperty]
+    public partial int SelectedTab { get; set; }
+
+    partial void OnSelectedTabChanged(int value)
+    {
+        if (value is ReplaceTab or SplitTab) Schedule();
+    }
 
     // ------------------------------------------------------------------ Results
 
-    [ObservableProperty] public partial bool IsPatternValid { get; private set; } = true;
+    [ObservableProperty]
+    public partial bool IsPatternValid { get; private set; } = true;
+
     /// <summary>"Valid pattern with 2 groups", or the engine's message for an invalid one.</summary>
-    [ObservableProperty] public partial string PatternStatus { get; private set; } = "Type a pattern to see what it matches.";
+    [ObservableProperty]
+    public partial string PatternStatus { get; private set; } = "Type a pattern to see what it matches.";
+
     /// <summary>Where the engine says the pattern goes wrong, or -1.</summary>
-    [ObservableProperty] public partial int ErrorOffset { get; private set; } = -1;
+    [ObservableProperty]
+    public partial int ErrorOffset { get; private set; } = -1;
+
     /// <summary>"37 matches in 2 ms".</summary>
-    [ObservableProperty] public partial string Summary { get; private set; } = "";
+    [ObservableProperty]
+    public partial string Summary { get; private set; } = "";
+
     /// <summary>A timeout or a refused sample, said in words; null when all went well.</summary>
-    [ObservableProperty] public partial string? Problem { get; private set; }
-    [ObservableProperty] public partial bool IsEvaluating { get; private set; }
-    [ObservableProperty] public partial IReadOnlyList<RegexWorkbenchMatchRow> Matches { get; private set; } = [];
-    [ObservableProperty] public partial RegexWorkbenchMatchRow? SelectedMatch { get; set; }
-    [ObservableProperty] public partial RegexWorkbenchGroupRow? SelectedGroup { get; set; }
-    [ObservableProperty] public partial IReadOnlyList<RegexWorkbenchHighlight> Highlights { get; private set; } = [];
-    [ObservableProperty] public partial string ReplaceResult { get; private set; } = "";
-    [ObservableProperty] public partial IReadOnlyList<RegexWorkbenchSplitRow> SplitPieces { get; private set; } = [];
-    [ObservableProperty] public partial string SplitSummary { get; private set; } = "";
-    [ObservableProperty] public partial IReadOnlyList<RegexWorkbenchExplanationRow> Explanation { get; private set; } = [];
-    [ObservableProperty] public partial RegexWorkbenchExplanationRow? SelectedExplanation { get; set; }
+    [ObservableProperty]
+    public partial string? Problem { get; private set; }
+
+    [ObservableProperty]
+    public partial bool IsEvaluating { get; private set; }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<RegexWorkbenchMatchRow> Matches { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial RegexWorkbenchMatchRow? SelectedMatch { get; set; }
+
+    [ObservableProperty]
+    public partial RegexWorkbenchGroupRow? SelectedGroup { get; set; }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<RegexWorkbenchHighlight> Highlights { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial string ReplaceResult { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial IReadOnlyList<RegexWorkbenchSplitRow> SplitPieces { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial string SplitSummary { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial IReadOnlyList<RegexWorkbenchExplanationRow> Explanation { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial RegexWorkbenchExplanationRow? SelectedExplanation { get; set; }
+
     /// <summary>A sentence about the last action (copied, saved, inserted), shown at the foot of the overlay.</summary>
-    [ObservableProperty] public partial string? Notice { get; private set; }
+    [ObservableProperty]
+    public partial string? Notice { get; private set; }
 
     /// <summary>The view selects this range of the sample text.</summary>
     public event Action<int, int>? SampleSelectionRequested;
@@ -198,9 +272,14 @@ public sealed partial class RegexWorkbenchViewModel : ObservableObject
     // ------------------------------------------------------------------ C# code
 
     public IReadOnlyList<RegexWorkbenchCodeFormChoice> CodeForms { get; } = RegexWorkbenchCodeWriter.Forms.Select(form => new RegexWorkbenchCodeFormChoice(form.Form, form.Title)).ToArray();
-    [ObservableProperty] public partial RegexWorkbenchCodeFormChoice SelectedCodeForm { get; set; }
+
+    [ObservableProperty]
+    public partial RegexWorkbenchCodeFormChoice SelectedCodeForm { get; set; }
+
     partial void OnSelectedCodeFormChanged(RegexWorkbenchCodeFormChoice value) => UpdateCode();
-    [ObservableProperty] public partial string Code { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string Code { get; private set; } = "";
 
     private void UpdateCode()
     {
@@ -211,8 +290,13 @@ public sealed partial class RegexWorkbenchViewModel : ObservableObject
     // ------------------------------------------------------------------ Saved expressions
 
     public ObservableCollection<RegexWorkbenchSavedExpression> Saved { get; } = [];
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(DeleteExpressionCommand))] public partial RegexWorkbenchSavedExpression? SelectedSaved { get; set; }
-    [ObservableProperty] public partial string SaveName { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(DeleteExpressionCommand))]
+    public partial RegexWorkbenchSavedExpression? SelectedSaved { get; set; }
+
+    [ObservableProperty]
+    public partial string SaveName { get; set; } = "";
 
     partial void OnSelectedSavedChanged(RegexWorkbenchSavedExpression? value)
     {
@@ -225,7 +309,10 @@ public sealed partial class RegexWorkbenchViewModel : ObservableObject
             foreach (var option in Options) option.IsChosen = (value.Options & option.Flag) != 0;
             SaveName = value.Name;
         }
-        finally { _restoring = false; }
+        finally
+        {
+            _restoring = false;
+        }
         Changed();
     }
 
@@ -233,7 +320,11 @@ public sealed partial class RegexWorkbenchViewModel : ObservableObject
     private Task SaveExpressionAsync()
     {
         var list = RegexWorkbenchMemory.Save(Saved, new(SaveName, Pattern, ChosenOptions, Replacement), out var problem);
-        if (list is null) { Notice = problem; return Task.CompletedTask; }
+        if (list is null)
+        {
+            Notice = problem;
+            return Task.CompletedTask;
+        }
         var name = SaveName.Trim();
         Refill(list);
         SelectedSaved = Saved.FirstOrDefault(item => string.Equals(item.Name, name, StringComparison.OrdinalIgnoreCase));
@@ -284,7 +375,11 @@ public sealed partial class RegexWorkbenchViewModel : ObservableObject
             return;
         }
         var literal = RegexWorkbenchCSharpLiteral.ReadAt(editor.State.Content, editor.State.CaretOffset, out var problem);
-        if (literal is null) { _host.ShowStatus(problem ?? "The caret is not in a string literal."); return; }
+        if (literal is null)
+        {
+            _host.ShowStatus(problem ?? "The caret is not in a string literal.");
+            return;
+        }
         await LoadAsync();
         _restoring = true;
         try
@@ -293,7 +388,10 @@ public sealed partial class RegexWorkbenchViewModel : ObservableObject
             Pattern = literal.Pattern;
             foreach (var option in Options) option.IsChosen = (literal.Options & option.Flag) != 0;
         }
-        finally { _restoring = false; }
+        finally
+        {
+            _restoring = false;
+        }
         Notice = $"Opened the pattern from {editor.State.Name}.";
         IsOpen = true;
         InsertAtCaretCommand.NotifyCanExecuteChanged();
@@ -328,7 +426,11 @@ public sealed partial class RegexWorkbenchViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanInsert))]
     private void InsertAtCaret()
     {
-        if (CodeTarget is not { } editor) { Notice = "Open a C# file in the editor to insert the code there."; return; }
+        if (CodeTarget is not { } editor)
+        {
+            Notice = "Open a C# file in the editor to insert the code there.";
+            return;
+        }
         var content = editor.State.Content;
         var caret = Math.Clamp(editor.State.CaretOffset, 0, content.Length);
         var lineStart = caret == 0 ? 0 : content.LastIndexOf('\n', caret - 1) + 1;
@@ -385,7 +487,10 @@ public sealed partial class RegexWorkbenchViewModel : ObservableObject
             Apply(states, effective, explanation, evaluation, groups);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
-        finally { if (!token.IsCancellationRequested) IsEvaluating = false; }
+        finally
+        {
+            if (!token.IsCancellationRequested) IsEvaluating = false;
+        }
     }
 
     private void Apply(IReadOnlyList<RegexWorkbenchOptionState> states, RegexOptions effective, IReadOnlyList<RegexWorkbenchExplanationLine> explanation,
@@ -425,7 +530,10 @@ public sealed partial class RegexWorkbenchViewModel : ObservableObject
             SelectedMatch = keep;
             SelectedGroup = keep?.Groups.FirstOrDefault(candidate => candidate.Group.Number == group);
         }
-        finally { _quiet = false; }
+        finally
+        {
+            _quiet = false;
+        }
         UpdateHighlights();
         if (evaluation.ReplaceResult is { } replaced) ReplaceResult = replaced;
         if (evaluation.SplitPieces is { } pieces)
@@ -435,7 +543,12 @@ public sealed partial class RegexWorkbenchViewModel : ObservableObject
                 ? $"More than {RegexWorkbenchEvaluator.MaxSplitPieces.ToString("N0", CultureInfo.CurrentCulture)} pieces: the first {RegexWorkbenchEvaluator.MaxSplitPieces.ToString("N0", CultureInfo.CurrentCulture)} are listed"
                 : pieces.Count == 1 ? "1 piece" : $"{pieces.Count.ToString("N0", CultureInfo.CurrentCulture)} pieces";
         }
-        else if (evaluation.Error is not null || evaluation.TimedOut) { ReplaceResult = ""; SplitPieces = []; SplitSummary = ""; }
+        else if (evaluation.Error is not null || evaluation.TimedOut)
+        {
+            ReplaceResult = "";
+            SplitPieces = [];
+            SplitSummary = "";
+        }
         UpdateCode();
     }
 
@@ -468,7 +581,10 @@ public sealed partial class RegexWorkbenchViewModel : ObservableObject
             Refill(memory.Saved ?? []);
             SaveName = "";
         }
-        finally { _restoring = false; }
+        finally
+        {
+            _restoring = false;
+        }
     }
 
     private RegexWorkbenchMemory Snapshot() => new(Pattern, ChosenOptions, Sample, Replacement, SelectedTimeout.Timeout.TotalSeconds, [.. Saved]);
@@ -486,8 +602,14 @@ public sealed partial class RegexWorkbenchViewModel : ObservableObject
 
     private async Task SaveLaterAsync(CancellationToken token)
     {
-        try { await Task.Delay(TimeSpan.FromSeconds(1), token); }
-        catch (OperationCanceledException) { return; }
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(1), token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
         await SaveNowAsync();
     }
 
@@ -496,7 +618,10 @@ public sealed partial class RegexWorkbenchViewModel : ObservableObject
     {
         _pendingSave?.Cancel();
         if (_loadedFor is not { } workspace) return;
-        try { await _store.SaveAsync(workspace, [Snapshot().ForStorage()], _host.Lifetime); }
+        try
+        {
+            await _store.SaveAsync(workspace, [Snapshot().ForStorage()], _host.Lifetime);
+        }
         catch (OperationCanceledException) { }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

@@ -24,7 +24,12 @@ public sealed class PerfPassIgnoredElementTests
         var random = new Random(1218);
         // The repository's views use design-time attributes but no ignored elements: these check that nothing else is ignored.
         // The generated markup below is where elements are ignored.
-        int elements = files.Sum(path => { var text = File.ReadAllText(path); Compare(text, random, path); return XamlSyntax.Read(text, CancellationToken.None).Count; });
+        int elements = files.Sum(path =>
+        {
+            var text = File.ReadAllText(path);
+            Compare(text, random, path);
+            return XamlSyntax.Read(text, CancellationToken.None).Count;
+        });
         Assert.True(elements > 1000, $"Only {elements} elements were compared.");
     }
 
@@ -83,7 +88,11 @@ public sealed class PerfPassIgnoredElementTests
             }
             if (random.Next(3) == 0)
                 text.Append(" mc:Ignorable=\"").Append(string.Join(" ", Enumerable.Range(0, random.Next(1, 3)).Select(_ => prefixes[random.Next(1, prefixes.Length)]))).Append('"');
-            if (depth > 10 || random.Next(4) == 0) { text.Append("/>"); return; }
+            if (depth > 10 || random.Next(4) == 0)
+            {
+                text.Append("/>");
+                return;
+            }
             text.Append('>');
             for (int i = random.Next(4); i > 0; i--) Element(depth + 1);
             // Now and then a closing tag is missing, as while typing.

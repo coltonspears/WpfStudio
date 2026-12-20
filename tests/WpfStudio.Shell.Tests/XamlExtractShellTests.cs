@@ -87,7 +87,11 @@ public sealed class XamlExtractShellTests
     public void APlaceLinkClosesTheFormAndGoesThere()
     {
         SourceLocation? went = null;
-        var form = new XamlExtractViewModel(_ => Task.FromResult<string?>(null), place => { went = place; return Task.CompletedTask; });
+        var form = new XamlExtractViewModel(_ => Task.FromResult<string?>(null), place =>
+        {
+            went = place;
+            return Task.CompletedTask;
+        });
         form.Open(null!, Request, Plan(new XamlExtractProblem("Stops.", true, [Place])));
         form.Problems[0].Places[0].GoTo.Execute(Place);
         Assert.False(form.IsOpen);
@@ -98,7 +102,11 @@ public sealed class XamlExtractShellTests
     public async Task AWorkerRefusalStaysInTheOpenFormAndAChangedNameClearsIt()
     {
         XamlExtractViewModel? submitted = null;
-        var form = new XamlExtractViewModel(sent => { submitted = sent; return Task.FromResult<string?>("LinesView.xaml already exists."); }, _ => Task.CompletedTask);
+        var form = new XamlExtractViewModel(sent =>
+        {
+            submitted = sent;
+            return Task.FromResult<string?>("LinesView.xaml already exists.");
+        }, _ => Task.CompletedTask);
         form.Open(null!, Request, Plan());
         await form.ApplyCommand.ExecuteAsync(null);
         Assert.Same(form, submitted);
@@ -122,6 +130,7 @@ public sealed class XamlExtractShellTests
             </Grid>
         </UserControl>
         """;
+
     private const string Code = """
         namespace Fixture;
 

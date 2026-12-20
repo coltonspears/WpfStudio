@@ -19,8 +19,14 @@ internal static class XamlSyntax
         public int StartTagEnd { get; set; }
         /// <summary>Where the closing tag's <c>&lt;</c> is; null for a self-closing element and for one whose closing tag is missing.</summary>
         public int? EndTagStart { get; set; }
+
         /// <summary>The offset after the whole element, or after its start tag when the closing tag is missing.</summary>
-        public int End { get => field == 0 ? StartTagEnd : field; set; }
+        public int End
+        {
+            get => field == 0 ? StartTagEnd : field;
+            set;
+        }
+
         public bool IsClosed { get; set; }
         public bool HasSignificantText { get; set; }
         public string LocalName => SplitName(Name).Local;
@@ -30,12 +36,15 @@ internal static class XamlSyntax
         public string? Namespace => LookupNamespace(SplitName(Name).Prefix);
         /// <summary>Whether <see cref="XamlSchemaService.IgnoredElement"/> holds for this element: 0 not yet known, 1 no, 2 yes.</summary>
         internal int Ignored;
+
         public string? LookupNamespace(string prefix)
         {
             var name = prefix.Length == 0 ? "xmlns" : "xmlns:" + prefix;
             return Attributes.FirstOrDefault(a => a.Name == name)?.Value.Text ?? Parent?.LookupNamespace(prefix);
         }
+
         public Attribute? Attribute(string name) => Attributes.FirstOrDefault(a => a.Name == name);
+
         public Attribute? Attribute(string ns, string local) => Attributes.FirstOrDefault(a =>
         {
             var name = SplitName(a.Name);
@@ -61,6 +70,7 @@ internal static class XamlSyntax
         private readonly int[] _ends;
         private readonly int _sourceStart;
         public string Text { get; }
+
         public DecodedValue(string raw, int sourceStart)
         {
             _sourceStart = sourceStart;
@@ -75,25 +85,41 @@ internal static class XamlSyntax
                 var decoded = candidate ? WebUtility.HtmlDecode(encoded) : "";
                 if (candidate && decoded != encoded)
                 {
-                    foreach (var c in decoded) { text.Append(c); starts.Add(sourceStart + i); ends.Add(sourceStart + end + 1); }
+                    foreach (var c in decoded)
+                    {
+                        text.Append(c);
+                        starts.Add(sourceStart + i);
+                        ends.Add(sourceStart + end + 1);
+                    }
                     i = end + 1;
                 }
-                else { text.Append(raw[i]); starts.Add(sourceStart + i); ends.Add(sourceStart + i + 1); i++; }
+                else
+                {
+                    text.Append(raw[i]);
+                    starts.Add(sourceStart + i);
+                    ends.Add(sourceStart + i + 1);
+                    i++;
+                }
             }
-            Text = text.ToString(); _starts = starts.ToArray(); _ends = ends.ToArray();
+            Text = text.ToString();
+            _starts = starts.ToArray();
+            _ends = ends.ToArray();
         }
+
         private static bool IsEntityBody(ReadOnlySpan<char> body)
         {
             foreach (var c in body)
                 if (c == '&' || char.IsWhiteSpace(c)) return false;
             return true;
         }
+
         public int PositionAt(int sourcePosition)
         {
             var position = 0;
             while (position < _ends.Length && _ends[position] <= sourcePosition) position++;
             return position;
         }
+
         public (int Start, int Length) Span(int start, int length)
         {
             start = Math.Max(0, start);
@@ -115,10 +141,23 @@ internal static class XamlSyntax
             if (stack.TryPeek(out var textOwner) && !string.IsNullOrWhiteSpace(text[i..(open < 0 ? text.Length : open)])) textOwner.HasSignificantText = true;
             if (open < 0) break;
             i = open + 1;
-            if (text.AsSpan(open).StartsWith("<!--")) { i = After(text, "-->", open + 4); continue; }
-            if (text.AsSpan(open).StartsWith("<![CDATA[")) { if (stack.TryPeek(out var cdataOwner)) cdataOwner.HasSignificantText = true; i = After(text, "]]>", open + 9); continue; }
+            if (text.AsSpan(open).StartsWith("<!--"))
+            {
+                i = After(text, "-->", open + 4);
+                continue;
+            }
+            if (text.AsSpan(open).StartsWith("<![CDATA["))
+            {
+                if (stack.TryPeek(out var cdataOwner)) cdataOwner.HasSignificantText = true;
+                i = After(text, "]]>", open + 9);
+                continue;
+            }
             if (i >= text.Length) break;
-            if (text[i] is '!' or '?') { i = After(text, ">", i + 1); continue; }
+            if (text[i] is '!' or '?')
+            {
+                i = After(text, ">", i + 1);
+                continue;
+            }
             if (text[i] == '/')
             {
                 i++;
@@ -130,12 +169,14 @@ internal static class XamlSyntax
                     while (stack.TryPop(out var closing))
                         if (closing.Name == closeName)
                         {
-                            closing.EndTagStart = open; closing.End = After(text, ">", i);
+                            closing.EndTagStart = open;
+                            closing.End = After(text, ">", i);
                             closing.IsClosed = i < text.Length && text[i..closing.End].TrimEnd().EndsWith('>');
                             break;
                         }
                 }
-                i = After(text, ">", i); continue;
+                i = After(text, ">", i);
+                continue;
             }
             var start = i;
             while (i < text.Length && IsName(text[i])) i++;
@@ -148,11 +189,24 @@ internal static class XamlSyntax
             {
                 while (i < text.Length && char.IsWhiteSpace(text[i])) i++;
                 if (i >= text.Length || text[i] == '<') break;
-                if (text[i] == '>') { i++; break; }
-                if (text[i] == '/' && i + 1 < text.Length && text[i + 1] == '>') { i += 2; selfClosing = true; break; }
+                if (text[i] == '>')
+                {
+                    i++;
+                    break;
+                }
+                if (text[i] == '/' && i + 1 < text.Length && text[i + 1] == '>')
+                {
+                    i += 2;
+                    selfClosing = true;
+                    break;
+                }
                 var attributeStart = i;
                 while (i < text.Length && IsName(text[i])) i++;
-                if (attributeStart == i) { i++; continue; }
+                if (attributeStart == i)
+                {
+                    i++;
+                    continue;
+                }
                 var attributeName = text[attributeStart..i];
                 while (i < text.Length && char.IsWhiteSpace(text[i])) i++;
                 if (i >= text.Length || text[i] != '=') continue;
@@ -186,11 +240,13 @@ internal static class XamlSyntax
     }
 
     private static bool IsName(char c) => char.IsLetterOrDigit(c) || c is '_' or ':' or '.' or '-';
+
     private static int After(string text, string marker, int start)
     {
         var end = text.IndexOf(marker, start, StringComparison.Ordinal);
         return end < 0 ? text.Length : end + marker.Length;
     }
+
     internal static (string Prefix, string Local) SplitName(string name)
     {
         var colon = name.IndexOf(':');
@@ -198,6 +254,7 @@ internal static class XamlSyntax
     }
 
     internal sealed record Argument(string? Name, string Value, int Start, int Length);
+
     internal sealed record Extension(string Name, IReadOnlyList<Argument> Arguments, bool IsComplete)
     {
         public Argument? Argument(string name) => Arguments.FirstOrDefault(a => a.Name == name);
@@ -221,11 +278,31 @@ internal static class XamlSyntax
         for (; i < text.Length; i++)
         {
             var c = text[i];
-            if (c == '\\' && i + 1 < text.Length) { i++; continue; }
-            if (quote != '\0') { if (c == quote) quote = '\0'; continue; }
-            if (c is '\'' or '"') { quote = c; continue; }
-            if (c == '{') { depth++; continue; }
-            if (c == '}' && depth > 0) { depth--; continue; }
+            if (c == '\\' && i + 1 < text.Length)
+            {
+                i++;
+                continue;
+            }
+            if (quote != '\0')
+            {
+                if (c == quote) quote = '\0';
+                continue;
+            }
+            if (c is '\'' or '"')
+            {
+                quote = c;
+                continue;
+            }
+            if (c == '{')
+            {
+                depth++;
+                continue;
+            }
+            if (c == '}' && depth > 0)
+            {
+                depth--;
+                continue;
+            }
             if (depth == 0 && c is ',' or '}')
             {
                 AddArgument(text, start, i, args);
@@ -236,6 +313,7 @@ internal static class XamlSyntax
         AddArgument(text, start, i, args);
         return new Extension(name, args, false);
     }
+
     private static void AddArgument(string text, int start, int end, List<Argument> args)
     {
         while (start < end && char.IsWhiteSpace(text[start])) start++;
@@ -244,18 +322,28 @@ internal static class XamlSyntax
         var equals = -1;
         for (var i = start; i < end; i++)
         {
-            if (text[i] == '\\' && i + 1 < end) { i++; continue; }
+            if (text[i] == '\\' && i + 1 < end)
+            {
+                i++;
+                continue;
+            }
             if (text[i] is '{' or '\'' or '"') break;
-            if (text[i] == '=') { equals = i; break; }
+            if (text[i] == '=')
+            {
+                equals = i;
+                break;
+            }
         }
         string? name = null;
         if (equals >= 0)
         {
-            name = text[start..equals].Trim(); start = equals + 1;
+            name = text[start..equals].Trim();
+            start = equals + 1;
             while (start < end && char.IsWhiteSpace(text[start])) start++;
         }
         args.Add(new Argument(name, text[start..end], start, end - start));
     }
+
     internal static bool IsExtension(Element element, Extension extension, string ns, string local)
     {
         var name = SplitName(extension.Name);

@@ -14,7 +14,9 @@ public sealed class AffectedTestsViewModelTests
           <PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup>
         </Project>
         """;
+
     private const string Cart = "namespace Shop;\npublic class Cart { public int Count => 0; }\n";
+
     private const string Project = """
         <Project Sdk="Microsoft.NET.Sdk">
           <PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup>
@@ -26,6 +28,7 @@ public sealed class AffectedTestsViewModelTests
           </ItemGroup>
         </Project>
         """;
+
     private const string Tests = """
         using Xunit;
         namespace Shop.Tests;
@@ -40,7 +43,8 @@ public sealed class AffectedTestsViewModelTests
     [Fact]
     public Task OnlyTheTestsThatUseAChangedTypeRun() => ShellTestContext.OnUiThreadAsync(async test =>
     {
-        var shell = test.Shell; var tests = shell.Tests;
+        var shell = test.Shell;
+        var tests = shell.Tests;
         string cart = await test.CreateFileAsync(@"Lib\Cart.cs", Cart);
         await test.CreateFileAsync(@"Lib\Lib.csproj", Library);
         string project = await test.CreateFileAsync(@"Shop\Shop.Tests.csproj", Project);
@@ -63,7 +67,8 @@ public sealed class AffectedTestsViewModelTests
         Assert.Equal("Nothing changed since the tests last ran, so no test is affected", shell.Status);
 
         // An unsaved change to the library is saved, and only the test that uses what it declares runs.
-        var adds = Row("Adds").Result; var waits = Row("Waits").Result;
+        var adds = Row("Adds").Result;
+        var waits = Row("Waits").Result;
         await shell.OpenDocumentAsync(cart);
         shell.ActiveDocument!.State.Content = Cart.Replace("=> 0", "=> 1", StringComparison.Ordinal);
         await tests.RunAffectedCommand.ExecuteAsync(null);

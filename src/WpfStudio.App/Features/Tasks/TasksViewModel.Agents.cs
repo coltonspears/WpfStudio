@@ -20,7 +20,11 @@ public sealed partial class TasksViewModel
     {
         var tail = new TaskOutputTail();
         _tails.AddOrUpdate(item, tail);
-        return observe is null ? bytes => tail.Write(bytes) : bytes => { tail.Write(bytes); observe(bytes); };
+        return observe is null ? bytes => tail.Write(bytes) : bytes =>
+        {
+            tail.Write(bytes);
+            observe(bytes);
+        };
     }
 
     /// <summary>
@@ -63,13 +67,26 @@ public sealed partial class TasksViewModel
         if (item.IsRunning) throw new InvalidOperationException($"Task '{item.Label}' is already running. tasks_status reads its output; tasks_cancel stops it.");
         _host.ReportStatus($"Running task '{item.Label}'…");
         Task<bool> run;
-        try { run = RunTaskAsync(item, []); }
-        catch (TaskConfigurationException ex) { _host.ReportStatus(ex.Message); throw new InvalidOperationException(ex.Message, ex); }
+        try
+        {
+            run = RunTaskAsync(item, []);
+        }
+        catch (TaskConfigurationException ex)
+        {
+            _host.ReportStatus(ex.Message);
+            throw new InvalidOperationException(ex.Message, ex);
+        }
         _host.GuardAsync(async () => _host.ReportStatus(EndStatus(item, await run))).Forget();
         if (wait)
         {
-            try { await run.WaitAsync(token); }
-            catch (TaskConfigurationException ex) { throw new InvalidOperationException(ex.Message, ex); }
+            try
+            {
+                await run.WaitAsync(token);
+            }
+            catch (TaskConfigurationException ex)
+            {
+                throw new InvalidOperationException(ex.Message, ex);
+            }
         }
         return RunForAgent(item, tail);
     }

@@ -36,14 +36,22 @@ internal sealed partial class PreviewDocument
         public Dictionary<(XName Name, Assembly? Assembly), Type> Types { get; } = [];
         public System.Xaml.XamlSchemaContext? Schema { get; set; }
     }
-    [ThreadStatic] private static ParseCache? _parse;
+
+    [ThreadStatic]
+    private static ParseCache? _parse;
 
     public static PreviewDocument Parse(PreviewRequest request, Assembly? projectAssembly)
     {
         var outer = _parse;
         _parse = new ParseCache(request.Text);
-        try { return ParseCore(request, projectAssembly); }
-        finally { _parse = outer; }
+        try
+        {
+            return ParseCore(request, projectAssembly);
+        }
+        finally
+        {
+            _parse = outer;
+        }
     }
 
     private static PreviewDocument ParseCore(PreviewRequest request, Assembly? projectAssembly)
@@ -233,7 +241,10 @@ internal sealed partial class PreviewDocument
         for (; end < request.Text.Length; end++)
         {
             char character = request.Text[end];
-            if (quote != '\0') { if (character == quote) quote = '\0'; }
+            if (quote != '\0')
+            {
+                if (character == quote) quote = '\0';
+            }
             else if (character is '\'' or '"') quote = character;
             else if (character == '>') break;
         }
@@ -281,8 +292,14 @@ internal sealed partial class PreviewDocument
                 assembly = projectAssembly;
             else
             {
-                try { assembly = Assembly.Load(new AssemblyName(assemblyName)); }
-                catch (Exception ex) when (ex is FileNotFoundException or FileLoadException or BadImageFormatException) { return null; }
+                try
+                {
+                    assembly = Assembly.Load(new AssemblyName(assemblyName));
+                }
+                catch (Exception ex) when (ex is FileNotFoundException or FileLoadException or BadImageFormatException)
+                {
+                    return null;
+                }
             }
             return assembly?.GetType(parts[0] + "." + localName);
         }

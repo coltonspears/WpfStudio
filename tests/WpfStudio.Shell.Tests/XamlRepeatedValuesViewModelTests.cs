@@ -35,19 +35,38 @@ public sealed class XamlRepeatedValuesViewModelTests
         public IReadOnlyList<XamlDocumentOverlay> OpenXamlOverlays() => Overlays;
         public XamlRepeatedValuesResult Result = new(1, true, [Group()], 12, 1, 800, Limits: ["1 XAML file is not well-formed XML, so its values are not looked at"]);
         public List<XamlRepeatedValuesRequest> Requests = [];
+
         public Task<XamlRepeatedValuesResult> FindXamlRepeatedValuesAsync(XamlRepeatedValuesRequest request, CancellationToken token)
         {
             Requests.Add(request);
             return Task.FromResult(Result with { Generation = request.Generation });
         }
+
         public XamlRepeatedValueEditRequest? Edit;
         public XamlRefactoringResult EditResult = new(new WorkspaceEditResult([new(Window, 7, [new TextEdit(120, 7, "{StaticResource PanelBackground}")], "HASH")], []));
-        public Task<XamlRefactoringResult> EditXamlRepeatedValuesAsync(XamlRepeatedValueEditRequest request, CancellationToken token) { Edit = request; return Task.FromResult(EditResult); }
+
+        public Task<XamlRefactoringResult> EditXamlRepeatedValuesAsync(XamlRepeatedValueEditRequest request, CancellationToken token)
+        {
+            Edit = request;
+            return Task.FromResult(EditResult);
+        }
+
         public (string Path, int Line)? Navigated;
-        public Task NavigateAsync(string path, int line, int column) { Navigated = (path, line); return Task.CompletedTask; }
+
+        public Task NavigateAsync(string path, int line, int column)
+        {
+            Navigated = (path, line);
+            return Task.CompletedTask;
+        }
+
         public string? ReviewTitle;
         public bool Accept = true;
-        public Task<bool> ReviewAsync(string title, WorkspaceEditResult edit) { ReviewTitle = title; return Task.FromResult(Accept); }
+
+        public Task<bool> ReviewAsync(string title, WorkspaceEditResult edit)
+        {
+            ReviewTitle = title;
+            return Task.FromResult(Accept);
+        }
     }
 
     private static async Task<(XamlRepeatedValuesViewModel Repeated, Host Host)> SearchedAsync(string? scope = null)

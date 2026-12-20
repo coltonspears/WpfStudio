@@ -45,7 +45,11 @@ internal static class ApiDataRunJson
                 {
                     var name = property.Name.Trim();
                     if (name.Length == 0) throw new ApiDataRunFileException(line, $"Item {total} has a property with no name. Each name becomes a variable, such as \"email\".");
-                    if (!positions.TryGetValue(name, out var column)) { positions[name] = column = columns.Count; columns.Add(name); }
+                    if (!positions.TryGetValue(name, out var column))
+                    {
+                        positions[name] = column = columns.Count;
+                        columns.Add(name);
+                    }
                     values[column] = Text(property.Value, name, nested);
                 }
                 if (items.Count < ApiDataRunFile.MaxRows) items.Add((line, values));
@@ -78,12 +82,14 @@ internal static class ApiDataRunJson
     {
         switch (value.ValueKind)
         {
-            case JsonValueKind.String: return value.GetString() ?? "";
+            case JsonValueKind.String:
+                return value.GetString() ?? "";
             case JsonValueKind.Object or JsonValueKind.Array:
                 if (!nested.Contains(column)) nested.Add(column);
                 return JsonSerializer.Serialize(value, Compact);
             // Numbers keep the text they were written with: 1.50 stays 1.50.
-            default: return value.GetRawText();
+            default:
+                return value.GetRawText();
         }
     }
 
@@ -114,7 +120,11 @@ internal static class ApiDataRunJson
 
         public int At(byte[] bytes, long position)
         {
-            if (position < _counted) { _counted = 0; _line = 1; }
+            if (position < _counted)
+            {
+                _counted = 0;
+                _line = 1;
+            }
             for (; _counted < position && _counted < bytes.LongLength; _counted++)
                 if (bytes[_counted] == (byte)'\n') _line++;
             return _line;

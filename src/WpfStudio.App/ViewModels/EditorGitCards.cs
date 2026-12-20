@@ -35,6 +35,7 @@ public sealed record LineChangeCard(string Heading, string? CommittedText, strin
 {
     /// <summary>The committed text is shown in the editor's font.</summary>
     public EditorPreferences? Preferences { get; init; }
+
     public static LineChangeCard Create(LineChange change, bool canRevert, ICommand revert, ICommand close) => new(
         change.Kind switch { LineChangeKind.Added => "Added since the last commit", LineChangeKind.Deleted => "Deleted since the last commit", _ => "Changed since the last commit" },
         change.OriginalText.Length > 0 ? change.OriginalText : change.Kind != LineChangeKind.Added ? "(empty line)" : null,

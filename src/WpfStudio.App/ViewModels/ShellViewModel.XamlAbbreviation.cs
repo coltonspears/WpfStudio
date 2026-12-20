@@ -44,11 +44,23 @@ public sealed partial class ShellViewModel
         var span = document.SelectionLength > 0
             ? XamlAbbreviationFinder.Trim(text, document.SelectionStart, document.SelectionLength)
             : XamlAbbreviationFinder.Find(text, document.State.CaretOffset);
-        if (span is not { } found) { Status = "Type an abbreviation before the caret, such as sp>btn*2, then press Alt+Shift+E"; return; }
+        if (span is not { } found)
+        {
+            Status = "Type an abbreviation before the caret, such as sp>btn*2, then press Alt+Shift+E";
+            return;
+        }
         var abbreviation = text.Substring(found.Start, found.Length);
-        if (abbreviation.Contains('\n', StringComparison.Ordinal)) { Status = "An abbreviation is on one line: select only the abbreviation to expand it"; return; }
+        if (abbreviation.Contains('\n', StringComparison.Ordinal))
+        {
+            Status = "An abbreviation is on one line: select only the abbreviation to expand it";
+            return;
+        }
         var (expansion, error) = XamlAbbreviationExpander.Expand(abbreviation);
-        if (expansion is null) { Status = error!.Describe(abbreviation); return; }
+        if (expansion is null)
+        {
+            Status = error!.Describe(abbreviation);
+            return;
+        }
         document.ReplaceWithXamlAbbreviation(found.Start, found.Length, expansion, asSnippet: true, caretAtEnd: true);
         Status = expansion.Lines.Any(line => line.Segments.Any(segment => segment.IsField))
             ? $"Expanded `{abbreviation}`. Type the empty values; Tab moves between them."
@@ -65,12 +77,24 @@ public sealed partial class ShellViewModel
         var span = document.SelectionLength > 0
             ? XamlAbbreviationFinder.Trim(text, document.SelectionStart, document.SelectionLength)
             : XamlAbbreviationFinder.ElementAt(text, document.State.CaretOffset);
-        if (span is not { } target) { Status = "Select the elements to wrap, or put the caret in one"; return; }
+        if (span is not { } target)
+        {
+            Status = "Select the elements to wrap, or put the caret in one";
+            return;
+        }
         var abbreviation = (await _dialogs.PromptAsync("Wrap with XAML abbreviation", XamlAbbreviationHint, _lastWrapAbbreviation))?.Trim();
         if (string.IsNullOrEmpty(abbreviation)) return;
-        if (!ReferenceEquals(document, ActiveDocument) || document.State.Version != version) { Status = "The file changed while the abbreviation was asked for. Wrap again."; return; }
+        if (!ReferenceEquals(document, ActiveDocument) || document.State.Version != version)
+        {
+            Status = "The file changed while the abbreviation was asked for. Wrap again.";
+            return;
+        }
         var (expansion, error) = XamlAbbreviationExpander.Wrap(abbreviation, XamlAbbreviationFinder.ContentLines(text, target.Start, target.Length));
-        if (expansion is null) { Status = error!.Describe(abbreviation); return; }
+        if (expansion is null)
+        {
+            Status = error!.Describe(abbreviation);
+            return;
+        }
         _lastWrapAbbreviation = abbreviation;
         document.ReplaceWithXamlAbbreviation(target.Start, target.Length, expansion, asSnippet: false, caretAtEnd: false);
         Status = $"Wrapped in `{abbreviation}`";

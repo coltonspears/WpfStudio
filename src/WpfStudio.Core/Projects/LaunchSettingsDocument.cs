@@ -82,7 +82,11 @@ public sealed class LaunchSettingsDocument
         // A copy's source is read before anything changes: it may be renamed or deleted in the same edit.
         var sources = edits.Where(edit => edit.OriginalName == null && edit.CopyOf != null).Select(edit => edit.CopyOf!).Distinct(StringComparer.Ordinal)
             .Where(name => document.Profiles!.Member(name) != null)
-            .ToDictionary(name => name, name => { var original = document.Profiles!.Member(name)!; return document.Text[original.Start..original.End]; }, StringComparer.Ordinal);
+            .ToDictionary(name => name, name =>
+            {
+                var original = document.Profiles!.Member(name)!;
+                return document.Text[original.Start..original.End];
+            }, StringComparer.Ordinal);
         var kept = edits.Where(edit => edit.OriginalName != null).Select(edit => edit.OriginalName!).ToHashSet(StringComparer.Ordinal);
         foreach (var name in existing.Where(name => !kept.Contains(name))) document = Parse(document.RemoveMember(document.Profiles!, name));
         // Renames go through temporary names, so swapping two names, or reusing a deleted one, never meets a duplicate key.
@@ -105,8 +109,14 @@ public sealed class LaunchSettingsDocument
     public static string? Verify(string after, IReadOnlyList<LaunchProfileEdit> edits)
     {
         IReadOnlyList<LaunchProfileData> profiles;
-        try { profiles = Parse(after).ReadProfiles(); }
-        catch (Exception exception) when (exception is JsonException or FormatException) { return "the file is not valid JSON: " + exception.Message; }
+        try
+        {
+            profiles = Parse(after).ReadProfiles();
+        }
+        catch (Exception exception) when (exception is JsonException or FormatException)
+        {
+            return "the file is not valid JSON: " + exception.Message;
+        }
         static string? Text(string? value) => string.IsNullOrEmpty(value) ? null : value;
         static IEnumerable<KeyValuePair<string, string>> Variables(LaunchProfileData profile) =>
             profile.Environment.Where(pair => pair.Key.Length > 0).GroupBy(pair => pair.Key, StringComparer.Ordinal).Select(group => group.Last()).OrderBy(pair => pair.Key, StringComparer.Ordinal);
@@ -138,7 +148,8 @@ public sealed class LaunchSettingsDocument
         string?[] values = [profile.CommandName, profile.ExecutablePath, profile.CommandLineArgs, profile.WorkingDirectory];
         for (var i = 0; i < EditedKeys.Length; i++)
         {
-            var key = EditedKeys[i]; var value = string.IsNullOrEmpty(values[i]) ? null : values[i];
+            var key = EditedKeys[i];
+            var value = string.IsNullOrEmpty(values[i]) ? null : values[i];
             var current = Profile().Member(key);
             // A value that reads as what was asked for is left as written: a number, an escape or an object stays as it is.
             if (current?.Scalar is var read && (string.IsNullOrEmpty(read) ? null : read) == value) continue;
@@ -222,7 +233,9 @@ public sealed class LaunchSettingsDocument
         // The last member's removal leaves its predecessor's comma trailing; that comma goes as well.
         if (member.CommaEnd < 0 && index > 0 && owner.Members[index - 1].CommaEnd is var comma and >= 0)
         {
-            text = text.Remove(comma - 1, 1); start--; end--;
+            text = text.Remove(comma - 1, 1);
+            start--;
+            end--;
         }
         var lineStart = start;
         while (lineStart > 0 && text[lineStart - 1] is ' ' or '\t') lineStart--;
@@ -297,7 +310,13 @@ public sealed class LaunchSettingsDocument
     {
         private int _position;
 
-        public Node ParseDocument() { Skip(); var node = Value(); Skip(); return node; }
+        public Node ParseDocument()
+        {
+            Skip();
+            var node = Value();
+            Skip();
+            return node;
+        }
 
         private Node Value()
         {
@@ -305,7 +324,12 @@ public sealed class LaunchSettingsDocument
             var c = text[_position];
             if (c == '{') return Object();
             if (c == '[') return Array();
-            if (c == '"') { var start = _position; var value = String(); return new(NodeKind.String, start) { End = _position, Scalar = value }; }
+            if (c == '"')
+            {
+                var start = _position;
+                var value = String();
+                return new(NodeKind.String, start) { End = _position, Scalar = value };
+            }
             var begin = _position;
             while (_position < text.Length && (char.IsLetterOrDigit(text[_position]) || text[_position] is '-' or '+' or '.')) _position++;
             var literal = text[begin.._position];
@@ -314,29 +338,49 @@ public sealed class LaunchSettingsDocument
 
         private Node Object()
         {
-            var node = new Node(NodeKind.Object, _position); _position++;
+            var node = new Node(NodeKind.Object, _position);
+            _position++;
             while (true)
             {
                 Skip();
-                if (text[_position] == '}') { _position++; node.End = _position; return node; }
-                var keyStart = _position; var name = String(); var keyEnd = _position;
-                Skip(); _position++; // the colon
+                if (text[_position] == '}')
+                {
+                    _position++;
+                    node.End = _position;
+                    return node;
+                }
+                var keyStart = _position;
+                var name = String();
+                var keyEnd = _position;
+                Skip();
+                _position++; // the colon
                 var value = Value();
                 Skip();
                 var commaEnd = -1;
-                if (text[_position] == ',') { _position++; commaEnd = _position; }
+                if (text[_position] == ',')
+                {
+                    _position++;
+                    commaEnd = _position;
+                }
                 node.Members.Add(new(name, keyStart, keyEnd, value, commaEnd));
             }
         }
 
         private Node Array()
         {
-            var node = new Node(NodeKind.Array, _position); _position++;
+            var node = new Node(NodeKind.Array, _position);
+            _position++;
             while (true)
             {
                 Skip();
-                if (text[_position] == ']') { _position++; node.End = _position; return node; }
-                Value(); Skip();
+                if (text[_position] == ']')
+                {
+                    _position++;
+                    node.End = _position;
+                    return node;
+                }
+                Value();
+                Skip();
                 if (text[_position] == ',') _position++;
             }
         }
@@ -348,7 +392,11 @@ public sealed class LaunchSettingsDocument
             while (text[_position] != '"')
             {
                 var c = text[_position++];
-                if (c != '\\') { builder.Append(c); continue; }
+                if (c != '\\')
+                {
+                    builder.Append(c);
+                    continue;
+                }
                 var escape = text[_position++];
                 builder.Append(escape switch
                 {

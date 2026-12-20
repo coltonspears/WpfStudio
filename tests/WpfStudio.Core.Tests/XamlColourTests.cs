@@ -52,7 +52,10 @@ public sealed class XamlColourTests
             Assert.Equal(Argb(0x7FFF0000), literal.Colour);
             Assert.StartsWith("sc#0.498", XamlColourFormat.Format(Argb(0x7FFF0000), literal), StringComparison.Ordinal);
         }
-        finally { CultureInfo.CurrentCulture = culture; }
+        finally
+        {
+            CultureInfo.CurrentCulture = culture;
+        }
     }
 
     [Fact]
@@ -282,7 +285,10 @@ public sealed class XamlColourTests
             var project = Path.Combine(root, "App.csproj");
             return await new WpfIndexService().IndexAsync(new WorkspaceSnapshot(project, "10.0", [new WorkspaceProject("1", "App", project, "net10.0-windows", null, true, entries)], []));
         }
-        finally { Directory.Delete(root, recursive: true); }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
     }
 
     [Fact]

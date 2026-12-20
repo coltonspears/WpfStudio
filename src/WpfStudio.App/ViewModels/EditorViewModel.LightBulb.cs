@@ -24,9 +24,19 @@ public sealed partial class EditorViewModel
     /// </summary>
     private async Task<(MemberRefactoringsResult? Result, int Position)> FetchMemberRefactoringsAsync(int position, long version, CancellationToken token)
     {
-        try { return (await _workspace.GetMemberRefactoringsAsync(new(State.Path, position, version), token), position); }
-        catch (OperationCanceledException) { throw; }
-        catch (Exception ex) { _report("Member refactorings: " + ex.Message); return (null, position); }
+        try
+        {
+            return (await _workspace.GetMemberRefactoringsAsync(new(State.Path, position, version), token), position);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _report("Member refactorings: " + ex.Message);
+            return (null, position);
+        }
     }
 
     /// <summary>Puts the member refactorings into the quick actions, after the fixes and before Roslyn's own refactorings.</summary>
@@ -53,9 +63,20 @@ public sealed partial class EditorViewModel
             LanguageStatus = "The document changed. Press Ctrl+. again.";
             return;
         }
-        try { if (MemberRefactoringApplier is { } apply) await apply(this, chosen.Result, chosen.Offer, chosen.Position); }
-        catch (Exception ex) { LanguageStatus = ex.Message; _report(ex.Message); }
-        finally { ClearQuickFixes(); _memberOffers.Clear(); }
+        try
+        {
+            if (MemberRefactoringApplier is { } apply) await apply(this, chosen.Result, chosen.Offer, chosen.Position);
+        }
+        catch (Exception ex)
+        {
+            LanguageStatus = ex.Message;
+            _report(ex.Message);
+        }
+        finally
+        {
+            ClearQuickFixes();
+            _memberOffers.Clear();
+        }
     }
 
     /// <summary>

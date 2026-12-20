@@ -16,8 +16,14 @@ public static partial class ChoiceInputPaths
     {
         var path = (text ?? "").Trim().Trim('"');
         if (path.Length == 0 || HasVariable(path) || InvalidCharacter(path) is not null) return null;
-        try { return Path.GetFullPath(Path.IsPathFullyQualified(path) ? path : Path.Combine(baseDirectory, path)); }
-        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { return null; }
+        try
+        {
+            return Path.GetFullPath(Path.IsPathFullyQualified(path) ? path : Path.Combine(baseDirectory, path));
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return null;
+        }
     }
 
     /// <summary>True when the path holds <c>$(Name)</c> or <c>%NAME%</c>, which only the program that reads it expands.</summary>

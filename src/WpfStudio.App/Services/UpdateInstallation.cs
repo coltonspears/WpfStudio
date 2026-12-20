@@ -55,11 +55,17 @@ internal static class UpdateInstallation
             await Task.Run(() => new UpdateApplier().ApplyAsync(AppContext.BaseDirectory, request.Target, progress, CancellationToken.None));
         }
         // Whatever went wrong, the previous version must start again, so nothing is let through.
-        catch (Exception exception) { failure = exception is UpdateException ? exception.Message : "WpfStudio could not be updated: " + exception.Message; }
+        catch (Exception exception)
+        {
+            failure = exception is UpdateException ? exception.Message : "WpfStudio could not be updated: " + exception.Message;
+        }
 
         window.Close();
         if (failure is not null) MessageBox.Show(failure, "WpfStudio was not updated", MessageBoxButton.OK, MessageBoxImage.Warning);
-        try { new ProcessUpdateLauncher().Start(UpdateCommandLine.RestartStart(request.Target, failure is null ? request.PreviousVersion : null)); }
+        try
+        {
+            new ProcessUpdateLauncher().Start(UpdateCommandLine.RestartStart(request.Target, failure is null ? request.PreviousVersion : null));
+        }
         catch (Exception exception) when (exception is Win32Exception or InvalidOperationException or IOException)
         {
             MessageBox.Show($"WpfStudio could not be started again: {exception.Message}\n\nStart {Path.Combine(request.Target, InstalledPackage.ExecutableName)} yourself.",
@@ -77,7 +83,9 @@ internal static class UpdateInstallation
         var message = new TextBlock { Margin = new Thickness(0, 8, 0, 0), TextWrapping = TextWrapping.Wrap, Width = 380 };
         var bar = new ProgressBar { Height = 4, Minimum = 0, Maximum = 1, IsIndeterminate = true, Margin = new Thickness(0, 14, 0, 0) };
         var content = new StackPanel { Margin = new Thickness(24, 20, 24, 24) };
-        content.Children.Add(heading); content.Children.Add(message); content.Children.Add(bar);
+        content.Children.Add(heading);
+        content.Children.Add(message);
+        content.Children.Add(bar);
         var window = new Window
         {
             Title = "Updating WpfStudio", Content = content, SizeToContent = SizeToContent.WidthAndHeight, ResizeMode = ResizeMode.NoResize,

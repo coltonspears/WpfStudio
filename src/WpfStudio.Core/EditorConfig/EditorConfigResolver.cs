@@ -18,8 +18,14 @@ public sealed class EditorConfigResolver(bool? ignoreCase = null)
     public EditorConfigProperties Resolve(string path)
     {
         string fullPath;
-        try { fullPath = Path.GetFullPath(path); }
-        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException) { return EditorConfigProperties.Empty; }
+        try
+        {
+            fullPath = Path.GetFullPath(path);
+        }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return EditorConfigProperties.Empty;
+        }
         var chain = new List<EditorConfigFile>();
         for (var directory = Path.GetDirectoryName(fullPath); !string.IsNullOrEmpty(directory); directory = Path.GetDirectoryName(directory))
         {
@@ -60,20 +66,36 @@ public sealed class EditorConfigResolver(bool? ignoreCase = null)
         try
         {
             info = new FileInfo(path);
-            if (!info.Exists) { Forget(path); return null; }
+            if (!info.Exists)
+            {
+                Forget(path);
+                return null;
+            }
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { return null; }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return null;
+        }
         lock (_gate)
         {
             if (_files.TryGetValue(path, out var cached) && cached.Written == info.LastWriteTimeUtc && cached.Length == info.Length) return cached.File;
         }
         string text;
-        try { text = File.ReadAllText(path); }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return null; }
+        try
+        {
+            text = File.ReadAllText(path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
         var file = EditorConfigFile.Parse(path, text, _ignoreCase);
         lock (_gate) _files[path] = (info.LastWriteTimeUtc, info.Length, file);
         return file;
     }
 
-    private void Forget(string path) { lock (_gate) _files.Remove(path); }
+    private void Forget(string path)
+    {
+        lock (_gate) _files.Remove(path);
+    }
 }

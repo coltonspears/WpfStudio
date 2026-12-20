@@ -16,6 +16,7 @@ public sealed class ProjectScopeTests
 {
     private static readonly string Root = Path.Combine(Path.GetTempPath(), "Shop");
     private static string PathOf(string name) => Path.Combine(Root, name, name + ".csproj");
+
     private static WorkspaceProject Project(string name, params string[] files) =>
         new(name.ToLowerInvariant(), name, PathOf(name), "net10.0", null, true,
             files.Select(file => new WorkspaceFile(Path.Combine(Root, name, file), Path.GetFileName(file), "Compile")).ToArray());
@@ -26,7 +27,11 @@ public sealed class ProjectScopeTests
         string app = PathOf("App"), library = PathOf("Library"), core = PathOf("Core"), tools = PathOf("Tools");
         var references = new Dictionary<string, IReadOnlyList<string>>(StringComparer.OrdinalIgnoreCase) { [app] = [library], [library] = [core], [core] = [], [tools] = [] };
         IReadOnlyList<string>? applied = null;
-        var picker = new ProjectLoadPickerViewModel(projects => { applied = projects; return Task.CompletedTask; });
+        var picker = new ProjectLoadPickerViewModel(projects =>
+        {
+            applied = projects;
+            return Task.CompletedTask;
+        });
 
         picker.Open("Shop", Root, [app, library, core, tools], [app], references, startupProject: tools);
 
@@ -249,7 +254,10 @@ public sealed class ProjectScopeTests
             Assert.Empty(await choices.LoadAsync(solution));
             Assert.False(shell.IsPartiallyLoaded);
         }
-        finally { Environment.SetEnvironmentVariable("WPFSTUDIO_WORKSPACE_CACHE", previous); }
+        finally
+        {
+            Environment.SetEnvironmentVariable("WPFSTUDIO_WORKSPACE_CACHE", previous);
+        }
     }
 
     [Fact]
@@ -290,7 +298,10 @@ public sealed class ProjectScopeTests
             Assert.Equal(note, await shell.ConfirmUnloadedProjectsAsync("Rename symbol", Changing(library)));
             Assert.Equal("", await shell.ConfirmUnloadedProjectsAsync("Rename symbol", Changing(tools)));
         }
-        finally { Environment.SetEnvironmentVariable("WPFSTUDIO_WORKSPACE_CACHE", previous); }
+        finally
+        {
+            Environment.SetEnvironmentVariable("WPFSTUDIO_WORKSPACE_CACHE", previous);
+        }
     }
 
     private sealed class Host : ISolutionExplorerHost
@@ -298,7 +309,13 @@ public sealed class ProjectScopeTests
         public string? WorkspacePath { get; set; }
         public string? StartupProjectPath => null;
         public void SetStartupProject(WorkspaceProject project) { }
-        public event Action? DocumentsChanged { add { } remove { } }
+
+        public event Action? DocumentsChanged
+        {
+            add { }
+            remove { }
+        }
+
         public IReadOnlyList<string> WorkspaceFiles => [];
         public IReadOnlyList<string> OpenDocumentPaths => [];
         public IReadOnlyDictionary<string, string> OpenDocumentTexts() => new Dictionary<string, string>();

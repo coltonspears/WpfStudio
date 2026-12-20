@@ -52,14 +52,17 @@ public sealed partial class BindingBuilderViewModel(IBindingBuilderHost host) : 
         nameof(Mode), nameof(UpdateSourceTrigger), nameof(Converter), nameof(ConverterParameter), nameof(StringFormat), nameof(FallbackValue),
         nameof(TargetNullValue), nameof(Delay), nameof(ValidatesOnDataErrors), nameof(ValidatesOnNotifyDataErrors), nameof(NotifyOnValidationError),
     };
+
     /// <summary>The inputs that change what the path's suggestions come from.</summary>
     private static readonly HashSet<string> SourceInputs = new(StringComparer.Ordinal)
         { nameof(SourceKind), nameof(ElementName), nameof(RelativeMode), nameof(AncestorType), nameof(AncestorLevel), nameof(SourceResource), nameof(Path) };
+
     private static readonly string[] Computed =
     [
         nameof(Preview), nameof(Problem), nameof(Notes), nameof(StringFormatSample), nameof(IsElementNameSource), nameof(IsRelativeSource),
         nameof(IsAncestorSource), nameof(IsResourceSource), nameof(IsAsWrittenSource), nameof(AncestorNote),
     ];
+
     /// <summary>Types whose members are not worth stepping into.</summary>
     private static readonly HashSet<string> Simple = new(StringComparer.Ordinal)
     {
@@ -82,54 +85,118 @@ public sealed partial class BindingBuilderViewModel(IBindingBuilderHost host) : 
     private bool _membersAsked;
     private IReadOnlyList<BindingBuilderPathChoice> _entries = [];
 
-    [ObservableProperty] public partial bool IsOpen { get; private set; }
+    [ObservableProperty]
+    public partial bool IsOpen { get; private set; }
+
     partial void OnIsOpenChanged(bool value) => host.BindingBuilderOverlayChanged();
 
     /// <summary>The bound property: "TextBox.Text", or "Grid.Row on Button".</summary>
-    [ObservableProperty] public partial string Subtitle { get; private set; } = "";
+    [ObservableProperty]
+    public partial string Subtitle { get; private set; } = "";
+
     /// <summary>The last refusal of Apply; empty when all is well.</summary>
-    [ObservableProperty] public partial string Error { get; private set; } = "";
+    [ObservableProperty]
+    public partial string Error { get; private set; } = "";
 
-    [ObservableProperty] public partial IReadOnlyList<BindingBuilderChoice<BindingBuilderSourceKind>> SourceKinds { get; private set; } = [];
-    [ObservableProperty] public partial BindingBuilderChoice<BindingBuilderSourceKind>? SourceKind { get; set; }
-    [ObservableProperty] public partial IReadOnlyList<string> ElementNames { get; private set; } = [];
-    [ObservableProperty] public partial string? ElementName { get; set; }
-    [ObservableProperty] public partial IReadOnlyList<BindingBuilderChoice<BindingBuilderRelativeMode>> RelativeModes { get; private set; } = [];
-    [ObservableProperty] public partial BindingBuilderChoice<BindingBuilderRelativeMode>? RelativeMode { get; set; }
+    [ObservableProperty]
+    public partial IReadOnlyList<BindingBuilderChoice<BindingBuilderSourceKind>> SourceKinds { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial BindingBuilderChoice<BindingBuilderSourceKind>? SourceKind { get; set; }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<string> ElementNames { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial string? ElementName { get; set; }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<BindingBuilderChoice<BindingBuilderRelativeMode>> RelativeModes { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial BindingBuilderChoice<BindingBuilderRelativeMode>? RelativeMode { get; set; }
+
     /// <summary>The elements above this one in the file, nearest first; the type can also be typed.</summary>
-    [ObservableProperty] public partial IReadOnlyList<string> AncestorTypes { get; private set; } = [];
-    [ObservableProperty] public partial string AncestorType { get; set; } = "";
-    [ObservableProperty] public partial double AncestorLevel { get; set; } = 1;
-    [ObservableProperty] public partial IReadOnlyList<BindingBuilderChoice<string>> SourceResources { get; private set; } = [];
-    [ObservableProperty] public partial BindingBuilderChoice<string>? SourceResource { get; set; }
+    [ObservableProperty]
+    public partial IReadOnlyList<string> AncestorTypes { get; private set; } = [];
 
-    [ObservableProperty] public partial string Path { get; set; } = "";
+    [ObservableProperty]
+    public partial string AncestorType { get; set; } = "";
+
+    [ObservableProperty]
+    public partial double AncestorLevel { get; set; } = 1;
+
+    [ObservableProperty]
+    public partial IReadOnlyList<BindingBuilderChoice<string>> SourceResources { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial BindingBuilderChoice<string>? SourceResource { get; set; }
+
+    [ObservableProperty]
+    public partial string Path { get; set; } = "";
+
     /// <summary>The properties the path can continue with after its last dot, from the language worker.</summary>
-    [ObservableProperty] public partial IReadOnlyList<BindingBuilderPathChoice> PathSuggestions { get; private set; } = [];
-    /// <summary>Why there are no suggestions, when there are none.</summary>
-    [ObservableProperty] public partial string PathNote { get; private set; } = "";
-    /// <summary>The type of the property the path ends in, when the suggestions know it.</summary>
-    [ObservableProperty] public partial string? PathType { get; private set; }
-    [ObservableProperty] public partial bool IsPathDropDownOpen { get; set; }
-    /// <summary>Asks the view to put the focus in the path box; the view clears it.</summary>
-    [ObservableProperty] public partial bool FocusPath { get; set; }
+    [ObservableProperty]
+    public partial IReadOnlyList<BindingBuilderPathChoice> PathSuggestions { get; private set; } = [];
 
-    [ObservableProperty] public partial IReadOnlyList<BindingBuilderChoice<string?>> Modes { get; private set; } = [];
-    [ObservableProperty] public partial BindingBuilderChoice<string?>? Mode { get; set; }
-    [ObservableProperty] public partial IReadOnlyList<BindingBuilderChoice<string?>> UpdateSourceTriggers { get; private set; } = [];
-    [ObservableProperty] public partial BindingBuilderChoice<string?>? UpdateSourceTrigger { get; set; }
-    [ObservableProperty] public partial IReadOnlyList<BindingBuilderChoice<string?>> Converters { get; private set; } = [];
-    [ObservableProperty] public partial BindingBuilderChoice<string?>? Converter { get; set; }
-    [ObservableProperty] public partial string ConverterParameter { get; set; } = "";
+    /// <summary>Why there are no suggestions, when there are none.</summary>
+    [ObservableProperty]
+    public partial string PathNote { get; private set; } = "";
+
+    /// <summary>The type of the property the path ends in, when the suggestions know it.</summary>
+    [ObservableProperty]
+    public partial string? PathType { get; private set; }
+
+    [ObservableProperty]
+    public partial bool IsPathDropDownOpen { get; set; }
+
+    /// <summary>Asks the view to put the focus in the path box; the view clears it.</summary>
+    [ObservableProperty]
+    public partial bool FocusPath { get; set; }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<BindingBuilderChoice<string?>> Modes { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial BindingBuilderChoice<string?>? Mode { get; set; }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<BindingBuilderChoice<string?>> UpdateSourceTriggers { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial BindingBuilderChoice<string?>? UpdateSourceTrigger { get; set; }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<BindingBuilderChoice<string?>> Converters { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial BindingBuilderChoice<string?>? Converter { get; set; }
+
+    [ObservableProperty]
+    public partial string ConverterParameter { get; set; } = "";
+
     /// <summary>The .NET format, such as <c>{0:N2}</c>; the <c>{}</c> escape XAML needs is added on writing.</summary>
-    [ObservableProperty] public partial string StringFormat { get; set; } = "";
-    [ObservableProperty] public partial string FallbackValue { get; set; } = "";
-    [ObservableProperty] public partial string TargetNullValue { get; set; } = "";
+    [ObservableProperty]
+    public partial string StringFormat { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string FallbackValue { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string TargetNullValue { get; set; } = "";
+
     /// <summary>Milliseconds to wait after the last change before the value goes back to the source.</summary>
-    [ObservableProperty] public partial double Delay { get; set; }
-    [ObservableProperty] public partial bool ValidatesOnDataErrors { get; set; }
-    [ObservableProperty] public partial bool ValidatesOnNotifyDataErrors { get; set; } = true;
-    [ObservableProperty] public partial bool NotifyOnValidationError { get; set; }
+    [ObservableProperty]
+    public partial double Delay { get; set; }
+
+    [ObservableProperty]
+    public partial bool ValidatesOnDataErrors { get; set; }
+
+    [ObservableProperty]
+    public partial bool ValidatesOnNotifyDataErrors { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool NotifyOnValidationError { get; set; }
 
     public static IReadOnlyList<string> StringFormatPresets => BindingBuilderFormats.Presets;
 
@@ -138,9 +205,11 @@ public sealed partial class BindingBuilderViewModel(IBindingBuilderHost host) : 
     public bool IsAncestorSource => IsRelativeSource && RelativeMode?.Value == BindingBuilderRelativeMode.FindAncestor;
     public bool IsResourceSource => SourceKind?.Value == BindingBuilderSourceKind.Resource;
     public bool IsAsWrittenSource => SourceKind?.Value == BindingBuilderSourceKind.AsWritten;
+
     /// <summary>The source parts of the binding as written, kept when the form cannot edit them.</summary>
     public string AsWrittenSource => string.Join(", ", new[] { ("ElementName", _original.ElementName), ("RelativeSource", _original.RelativeSource), ("Source", _original.Source) }
         .Where(part => part.Item2 is not null).Select(part => part.Item1 + "=" + BindingBuilderMarkup.Value(part.Item2!)));
+
     /// <summary>The parts the form does not edit, which Apply keeps as written.</summary>
     public string Kept => _original.Others.Count == 0 ? "" : "Kept as written: " + string.Join(", ", _original.Others);
     public string PathTypeText => PathType is null ? "" : "Type: " + PathType;
@@ -210,14 +279,26 @@ public sealed partial class BindingBuilderViewModel(IBindingBuilderHost host) : 
     {
         if (IsOpen) return;
         var editor = host.BindingBuilderEditor;
-        if (editor is null || !editor.IsXaml) { host.ShowStatus("Edit binding: open a XAML file and put the caret in an attribute's value."); return; }
-        if (editor.IsReadOnly) { host.ShowStatus("Edit binding: this file is read-only."); return; }
+        if (editor is null || !editor.IsXaml)
+        {
+            host.ShowStatus("Edit binding: open a XAML file and put the caret in an attribute's value.");
+            return;
+        }
+        if (editor.IsReadOnly)
+        {
+            host.ShowStatus("Edit binding: this file is read-only.");
+            return;
+        }
         int generation = ++_generation;
         var text = editor.State.Content;
         var caret = editor.State.CaretOffset;
         var read = await Task.Run(() => BindingBuilderTarget.Read(text, caret));
         if (generation != _generation) return;
-        if (read.Target is not { } target) { host.ShowStatus("Edit binding: " + read.Error); return; }
+        if (read.Target is not { } target)
+        {
+            host.ShowStatus("Edit binding: " + read.Error);
+            return;
+        }
         var defaults = await DefaultsAsync(target);
         if (generation != _generation) return;
         if (!host.IsOpenDocument(editor) || editor.State.Content != text)
@@ -242,7 +323,10 @@ public sealed partial class BindingBuilderViewModel(IBindingBuilderHost host) : 
             return BindingBuilderPropertyDefaults.Of(target.ElementLocalName, target.PropertyOwner, target.Property);
         }
         // Reading WPF's metadata runs the property owner's static constructor; a failure there only costs the "(default: …)" hint.
-        catch (Exception exception) when (exception is TypeInitializationException or InvalidOperationException) { return default; }
+        catch (Exception exception) when (exception is TypeInitializationException or InvalidOperationException)
+        {
+            return default;
+        }
     }
 
     /// <summary>Fills every field from the attribute as read, with nothing reacting until all are set.</summary>
@@ -334,7 +418,10 @@ public sealed partial class BindingBuilderViewModel(IBindingBuilderHost host) : 
             ValidatesOnNotifyDataErrors = _shownValidatesOnNotifyDataErrors = _original.ValidatesOnNotifyDataErrors != "False";
             NotifyOnValidationError = _shownNotifyOnValidationError = _original.NotifyOnValidationError == "True";
         }
-        finally { _filling = false; }
+        finally
+        {
+            _filling = false;
+        }
         OnPropertyChanged(nameof(AsWrittenSource));
         OnPropertyChanged(nameof(Kept));
     }
@@ -423,7 +510,11 @@ public sealed partial class BindingBuilderViewModel(IBindingBuilderHost host) : 
     private void Apply()
     {
         if (!CanApply || _editor is not { } editor || _target is not { } target) return;
-        if (!host.IsOpenDocument(editor)) { Error = "The file was closed. Cancel, then open it and choose Edit binding again."; return; }
+        if (!host.IsOpenDocument(editor))
+        {
+            Error = "The file was closed. Cancel, then open it and choose Edit binding again.";
+            return;
+        }
         var text = editor.State.Content;
         if (target.ValueEnd > text.Length || !text.AsSpan(target.ElementStart).StartsWith(target.StartTag, StringComparison.Ordinal))
         {
@@ -437,7 +528,8 @@ public sealed partial class BindingBuilderViewModel(IBindingBuilderHost host) : 
         Close(target.ValueStart + 1);
     }
 
-    [RelayCommand] private void Cancel() => Close(null);
+    [RelayCommand]
+    private void Cancel() => Close(null);
 
     /// <summary>Continues the path into the members of the property it ends in.</summary>
     [RelayCommand(CanExecute = nameof(CanStepInto))]
@@ -521,7 +613,11 @@ public sealed partial class BindingBuilderViewModel(IBindingBuilderHost host) : 
         var (prefix, _) = Split(Path.Trim());
         var sources = SourceProblem().Length > 0 ? null : Sources(new BindingBuilderMarkup { Name = _original.Name });
         var key = sources is null ? null : prefix + "\n" + sources.Write();
-        if (key is not null && key == _membersKey) { ShowPathType(); return; }
+        if (key is not null && key == _membersKey)
+        {
+            ShowPathType();
+            return;
+        }
         // Suggestions for another prefix or source would write a wrong path when picked.
         _membersKey = key;
         _members?.Cancel();
@@ -583,7 +679,10 @@ public sealed partial class BindingBuilderViewModel(IBindingBuilderHost host) : 
             PathSuggestions = entries;
             Path = path;
         }
-        finally { _suggesting = false; }
+        finally
+        {
+            _suggesting = false;
+        }
     }
 
     /// <summary>The type of the member the path ends in, from the suggestions for its prefix.</summary>

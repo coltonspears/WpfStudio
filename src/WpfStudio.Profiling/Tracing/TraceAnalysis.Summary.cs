@@ -40,14 +40,37 @@ internal sealed partial class TraceAnalysis
         {
             switch (record.Kind)
             {
-                case TraceEventKind.GarbageCollection: gcs++; pause += record.DurationMs; longestPause = Math.Max(longestPause, record.DurationMs); if (record.Value >= 2) gen2++; break;
-                case TraceEventKind.Exception: exceptions++; break;
-                case TraceEventKind.Contention: contentions++; contentionMs += record.DurationMs; break;
-                case TraceEventKind.Jit: jits++; jitMs += record.DurationMs; break;
-                case TraceEventKind.Allocation: allocations++; bytes += record.Value; break;
-                case TraceEventKind.Span: spans++; break;
-                case TraceEventKind.Custom: custom++; break;
-                case TraceEventKind.UiFreeze: freezes++; longestFreeze = Math.Max(longestFreeze, record.DurationMs); break;
+                case TraceEventKind.GarbageCollection:
+                    gcs++;
+                    pause += record.DurationMs;
+                    longestPause = Math.Max(longestPause, record.DurationMs);
+                    if (record.Value >= 2) gen2++;
+                    break;
+                case TraceEventKind.Exception:
+                    exceptions++;
+                    break;
+                case TraceEventKind.Contention:
+                    contentions++;
+                    contentionMs += record.DurationMs;
+                    break;
+                case TraceEventKind.Jit:
+                    jits++;
+                    jitMs += record.DurationMs;
+                    break;
+                case TraceEventKind.Allocation:
+                    allocations++;
+                    bytes += record.Value;
+                    break;
+                case TraceEventKind.Span:
+                    spans++;
+                    break;
+                case TraceEventKind.Custom:
+                    custom++;
+                    break;
+                case TraceEventKind.UiFreeze:
+                    freezes++;
+                    longestFreeze = Math.Max(longestFreeze, record.DurationMs);
+                    break;
             }
         }
         return new(gcs, pause, longestPause, gen2, exceptions, contentions, contentionMs, jits, jitMs, (long)bytes, allocations, spans, custom, freezes, longestFreeze);

@@ -24,6 +24,7 @@ namespace WpfStudio.Preview.Tests;
 public sealed class PreviewBindingSourceProbeTests(PreviewFixture fixture, ITestOutputHelper output)
 {
     private static readonly JsonSerializerOptions IndentedJson = new() { WriteIndented = true };
+
     private const string Source = """
         <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -118,7 +119,9 @@ public sealed class PreviewBindingSourceProbeTests(PreviewFixture fixture, ITest
                 var model = new ProbeModel();
                 root.DataContext = model;
                 using var windowSurface = new ProbeWindowSurface(root as Window);
-                root.Measure(new Size(600, 600)); root.Arrange(new Rect(0, 0, 600, 600)); root.UpdateLayout();
+                root.Measure(new Size(600, 600));
+                root.Arrange(new Rect(0, 0, 600, 600));
+                root.UpdateLayout();
                 var rows = new List<ProbeRow>();
                 var identities = new ConditionalWeakTable<object, Identity>();
                 int nextIdentity = 0;
@@ -165,7 +168,8 @@ public sealed class PreviewBindingSourceProbeTests(PreviewFixture fixture, ITest
                 var original = rows.Single(row => row.Form == "Inline");
                 BindingOperations.SetBinding(Named("Inline"), TextBlock.TextProperty, new Binding("Primary"));
                 before = model.GetterCalls;
-                rows.Clear(); Read("Replaced", Named("Inline"), TextBlock.TextProperty);
+                rows.Clear();
+                Read("Replaced", Named("Inline"), TextBlock.TextProperty);
                 Assert.Equal(before, model.GetterCalls);
                 var replacement = Assert.Single(rows);
                 Assert.Equal(original.Path, replacement.Path);
@@ -196,12 +200,16 @@ public sealed class PreviewBindingSourceProbeTests(PreviewFixture fixture, ITest
                 }
             });
         }
-        finally { directory.Delete(recursive: true); }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
     }
 
     private sealed class ProbeWindowSurface : IDisposable
     {
         private readonly Window? _window;
+
         public ProbeWindowSurface(Window? window)
         {
             _window = window;
@@ -211,11 +219,14 @@ public sealed class PreviewBindingSourceProbeTests(PreviewFixture fixture, ITest
             window.ShowActivated = false;
             window.ShowInTaskbar = false;
             window.WindowStartupLocation = WindowStartupLocation.Manual;
-            window.Left = -32000; window.Top = -32000;
-            window.Width = 600; window.Height = 600;
+            window.Left = -32000;
+            window.Top = -32000;
+            window.Width = 600;
+            window.Height = 600;
             window.Opacity = 0;
             window.Show();
         }
+
         public void Dispose() => _window?.Close();
     }
 
@@ -243,11 +254,29 @@ public sealed class PreviewBindingSourceProbeTests(PreviewFixture fixture, ITest
     public sealed class ProbeModel
     {
         public int GetterCalls;
-        public string Primary { get { GetterCalls++; return "Primary"; } }
-        public string Secondary { get { GetterCalls++; return "Secondary"; } }
+
+        public string Primary
+        {
+            get
+            {
+                GetterCalls++;
+                return "Primary";
+            }
+        }
+
+        public string Secondary
+        {
+            get
+            {
+                GetterCalls++;
+                return "Secondary";
+            }
+        }
     }
+
     private sealed record Identity(int Id);
     private sealed record SourceHint(string? Uri, int Line, int Column);
+
     private sealed record ProbeRow(string Form, int ExpressionId, int BindingObjectId, int? ParentExpressionId,
         int? ChildIndex, string Kind, string? Path, SourceHint? BindingSource, SourceHint? ExpressionSource, SourceHint? TargetSource);
 }

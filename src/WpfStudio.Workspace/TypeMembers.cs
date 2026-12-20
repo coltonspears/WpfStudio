@@ -40,7 +40,11 @@ public static class TypeMembers
         foreach (var member in type.GetMembers())
         {
             if (!Listed(member)) continue;
-            if (member.Locations.Any(location => location.SourceTree == tree)) { seen.Add(member.Name); continue; }
+            if (member.Locations.Any(location => location.SourceTree == tree))
+            {
+                seen.Add(member.Name);
+                continue;
+            }
             if (member.Locations.FirstOrDefault(Authored) is not { } location) continue;
             seen.Add(member.Name);
             found.Add(Describe(member, location, System.IO.Path.GetFileName(location.SourceTree!.FilePath), inherited: false));

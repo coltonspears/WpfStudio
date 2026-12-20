@@ -259,7 +259,10 @@ internal sealed class DiRegistrationAnalysis
             path.Add(current);
             foreach (var next in Dependencies(current, byId))
             {
-                if (!state.TryGetValue(next.Id, out var mark)) { if (_parameters.ContainsKey(next.Id)) Visit(next); }
+                if (!state.TryGetValue(next.Id, out var mark))
+                {
+                    if (_parameters.ContainsKey(next.Id)) Visit(next);
+                }
                 else if (mark == 1)
                 {
                     var cycle = path.Skip(path.IndexOf(next)).ToList();
@@ -286,7 +289,10 @@ internal sealed class DiRegistrationAnalysis
         {
             var ids = parameters.Contracts[i].Registrations;
             if (ids.Count == 0) continue;
-            if (parameters.Lists.Contains(i)) { foreach (var id in ids) yield return byId[id]; }
+            if (parameters.Lists.Contains(i))
+            {
+                foreach (var id in ids) yield return byId[id];
+            }
             else yield return byId[ids[^1]];
         }
     }

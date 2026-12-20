@@ -232,7 +232,11 @@ public sealed partial class XamlColourResources
         text = null;
         if (normalized is null) return false;
         foreach (var (path, candidate) in _index.Texts)
-            if (string.Equals(Normalize(path), normalized, StringComparison.OrdinalIgnoreCase)) { text = candidate; return true; }
+            if (string.Equals(Normalize(path), normalized, StringComparison.OrdinalIgnoreCase))
+            {
+                text = candidate;
+                return true;
+            }
         return false;
     }
 
@@ -243,7 +247,13 @@ public sealed partial class XamlColourResources
         {
             int open = text.IndexOf('<', position);
             if (open < 0 || open + 1 >= text.Length) return null;
-            if (text[open + 1] is '?' or '!') { int close = text.IndexOf('>', open); if (close < 0) return null; position = close + 1; continue; }
+            if (text[open + 1] is '?' or '!')
+            {
+                int close = text.IndexOf('>', open);
+                if (close < 0) return null;
+                position = close + 1;
+                continue;
+            }
             return XamlValueSite.Local(XamlColourValueSites.ReadTag(text, open).Name);
         }
         return null;
@@ -258,9 +268,17 @@ public sealed partial class XamlColourResources
         string value = source.Trim().Replace('\\', '/');
         bool absolute = false;
         const string pack = "pack://application:,,,";
-        if (value.StartsWith(pack, StringComparison.OrdinalIgnoreCase)) { value = value[pack.Length..]; absolute = true; }
+        if (value.StartsWith(pack, StringComparison.OrdinalIgnoreCase))
+        {
+            value = value[pack.Length..];
+            absolute = true;
+        }
         int component = value.IndexOf(";component/", StringComparison.OrdinalIgnoreCase);
-        if (component >= 0) { value = value[(component + ";component/".Length)..]; absolute = true; }
+        if (component >= 0)
+        {
+            value = value[(component + ";component/".Length)..];
+            absolute = true;
+        }
         if (value.StartsWith('/')) absolute = true;
         value = value.TrimStart('/');
         if (value.Length == 0 || value.Contains(':') || value.Contains('?') || value.Contains('#')) return null;
@@ -275,7 +293,11 @@ public sealed partial class XamlColourResources
         foreach (var part in value.Split('/'))
         {
             if (part is "" or ".") continue;
-            if (part == "..") { if (segments.Count <= 1) return null; segments.RemoveAt(segments.Count - 1); }
+            if (part == "..")
+            {
+                if (segments.Count <= 1) return null;
+                segments.RemoveAt(segments.Count - 1);
+            }
             else segments.Add(part);
         }
         string combined = string.Join('/', segments);
@@ -284,6 +306,7 @@ public sealed partial class XamlColourResources
 
     private Dictionary<string, int> UsageCounts => _usageCounts ??=
         _index.Usages.GroupBy(usage => usage.Key, StringComparer.Ordinal).ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
+
     private Dictionary<string, int>? _usageCounts;
 
     /// <summary>

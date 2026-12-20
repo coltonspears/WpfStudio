@@ -223,14 +223,26 @@ internal static class OriginalCSharpTyping
         while (i < end)
         {
             char c = text[i], next = i + 1 < text.Length ? text[i + 1] : '\0';
-            if (c == '/' && next == '/') { i = LineEnd(text, i); if (i >= end) return new(Context.Comment, open); continue; }
-            if (c == '/' && next == '*') { var close = text.IndexOf("*/", i + 2, StringComparison.Ordinal); if (close < 0 || close + 2 > end) return new(Context.Comment, open); i = close + 2; continue; }
+            if (c == '/' && next == '/')
+            {
+                i = LineEnd(text, i);
+                if (i >= end) return new(Context.Comment, open);
+                continue;
+            }
+            if (c == '/' && next == '*')
+            {
+                var close = text.IndexOf("*/", i + 2, StringComparison.Ordinal);
+                if (close < 0 || close + 2 > end) return new(Context.Comment, open);
+                i = close + 2;
+                continue;
+            }
             if (c == '"' || ((c is '@' or '$') && (next == '"' || (next is '@' or '$' && i + 2 < text.Length && text[i + 2] == '"'))))
             {
                 var stringEnd = SkipString(text, i);
                 if (stringEnd > end) return new(Context.String, open) { LiteralStart = i };
                 if (statement < 0) statement = i;
-                i = stringEnd; continue;
+                i = stringEnd;
+                continue;
             }
             if (c == '\'')
             {
@@ -238,23 +250,38 @@ internal static class OriginalCSharpTyping
                 while (j < text.Length && text[j] != '\'' && text[j] != '\n') j += text[j] == '\\' ? 2 : 1;
                 if (j + 1 > end) return new(Context.Character, open) { LiteralStart = i };
                 if (statement < 0) statement = i;
-                i = j + 1; continue;
+                i = j + 1;
+                continue;
             }
             // A preprocessor line is not part of any statement.
-            if (c == '#' && text.AsSpan(LineStart(text, i), i - LineStart(text, i)).Trim().IsEmpty) { i = LineEnd(text, i); continue; }
-            if (char.IsWhiteSpace(c)) { i++; continue; }
+            if (c == '#' && text.AsSpan(LineStart(text, i), i - LineStart(text, i)).Trim().IsEmpty)
+            {
+                i = LineEnd(text, i);
+                continue;
+            }
+            if (char.IsWhiteSpace(c))
+            {
+                i++;
+                continue;
+            }
             switch (c)
             {
                 case '{':
                     open.Add(i);
                     enclosing.Push((brackets, statement));
-                    brackets = 0; statement = -1; completed = -1;
+                    brackets = 0;
+                    statement = -1;
+                    completed = -1;
                     break;
                 case '}':
                     if (open.Count > 0) open.RemoveAt(open.Count - 1);
                     // A block inside brackets, such as a lambda's, is part of the statement around it. Any other ends one.
                     if (enclosing.TryPop(out var outer) && outer.Brackets > 0) (brackets, statement) = outer;
-                    else { brackets = 0; statement = -1; }
+                    else
+                    {
+                        brackets = 0;
+                        statement = -1;
+                    }
                     completed = -1;
                     break;
                 case '(' or '[':
@@ -272,7 +299,11 @@ internal static class OriginalCSharpTyping
                     statement = -1;
                     break;
                 default:
-                    if (statement < 0) { statement = i; completed = -1; }
+                    if (statement < 0)
+                    {
+                        statement = i;
+                        completed = -1;
+                    }
                     break;
             }
             i++;
@@ -286,8 +317,13 @@ internal static class OriginalCSharpTyping
     /// </summary>
     private static int SkipString(string text, int start)
     {
-        int i = start; bool verbatim = false;
-        while (i < text.Length && text[i] is '@' or '$') { verbatim |= text[i] == '@'; i++; }
+        int i = start;
+        bool verbatim = false;
+        while (i < text.Length && text[i] is '@' or '$')
+        {
+            verbatim |= text[i] == '@';
+            i++;
+        }
         int quotes = 0;
         while (i + quotes < text.Length && text[i + quotes] == '"') quotes++;
         if (quotes >= 3)
@@ -299,8 +335,23 @@ internal static class OriginalCSharpTyping
         while (i < text.Length)
         {
             char c = text[i];
-            if (verbatim) { if (c == '"') { if (i + 1 < text.Length && text[i + 1] == '"') { i += 2; continue; } return i + 1; } }
-            else if (c == '\\') { i += 2; continue; }
+            if (verbatim)
+            {
+                if (c == '"')
+                {
+                    if (i + 1 < text.Length && text[i + 1] == '"')
+                    {
+                        i += 2;
+                        continue;
+                    }
+                    return i + 1;
+                }
+            }
+            else if (c == '\\')
+            {
+                i += 2;
+                continue;
+            }
             else if (c == '"' || c == '\n') return i + 1;
             i++;
         }
@@ -321,7 +372,23 @@ internal static class OriginalCSharpTyping
         }
         return null;
     }
-    private static int LineStart(string text, int offset) { while (offset > 0 && text[offset - 1] is not ('\n' or '\r')) offset--; return offset; }
-    private static int LineEnd(string text, int offset) { while (offset < text.Length && text[offset] is not ('\n' or '\r')) offset++; return offset; }
-    private static string LeadingWhitespace(string line) { int i = 0; while (i < line.Length && line[i] is ' ' or '\t') i++; return line[..i]; }
+
+    private static int LineStart(string text, int offset)
+    {
+        while (offset > 0 && text[offset - 1] is not ('\n' or '\r')) offset--;
+        return offset;
+    }
+
+    private static int LineEnd(string text, int offset)
+    {
+        while (offset < text.Length && text[offset] is not ('\n' or '\r')) offset++;
+        return offset;
+    }
+
+    private static string LeadingWhitespace(string line)
+    {
+        int i = 0;
+        while (i < line.Length && line[i] is ' ' or '\t') i++;
+        return line[..i];
+    }
 }

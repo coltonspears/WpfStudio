@@ -32,8 +32,10 @@ internal static partial class XamlRefactorings
 
     [GeneratedRegex(@"(?<![\w/.:#])([A-Za-z_][\w\-]*):(?=[A-Za-z_])")]
     private static partial Regex PrefixReference();
+
     [GeneratedRegex(@"^(#([0-9A-Fa-f]{3,4}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})|[A-Za-z]+|sc#[0-9.,\s]+)$")]
     private static partial Regex ColorValue();
+
     [GeneratedRegex(@"^-?\d+(\.\d+)?([\s,]+-?\d+(\.\d+)?){0,3}$")]
     private static partial Regex NumberList();
 
@@ -41,6 +43,7 @@ internal static partial class XamlRefactorings
 
     /// <summary>The resource a literal value becomes: the element that declares it, and whether that element is a System type.</summary>
     private sealed record ValueKind(string Name, string Element, bool IsSystem = false);
+
     private static readonly ValueKind Brush = new("Brush", "SolidColorBrush"), ColorKind = new("Color", "Color"), ThicknessKind = new("Thickness", "Thickness"),
         CornerRadiusKind = new("CornerRadius", "CornerRadius"), DoubleKind = new("Double", "Double", true), Int32Kind = new("Int32", "Int32", true),
         BooleanKind = new("Boolean", "Boolean", true), StringKind = new("String", "String", true), FontFamilyKind = new("FontFamily", "FontFamily"),
@@ -66,10 +69,14 @@ internal static partial class XamlRefactorings
         if (type is null) return null;
         switch (type.SpecialType)
         {
-            case SpecialType.System_Double: return DoubleKind;
-            case SpecialType.System_Int32: return Int32Kind;
-            case SpecialType.System_Boolean: return BooleanKind;
-            case SpecialType.System_String or SpecialType.System_Object: return StringKind;
+            case SpecialType.System_Double:
+                return DoubleKind;
+            case SpecialType.System_Int32:
+                return Int32Kind;
+            case SpecialType.System_Boolean:
+                return BooleanKind;
+            case SpecialType.System_String or SpecialType.System_Object:
+                return StringKind;
         }
         return (type.ContainingNamespace?.ToDisplayString() + "." + type.Name) switch
         {
@@ -345,13 +352,28 @@ internal static partial class XamlRefactorings
             used.Add(Prefix(current.Name));
             foreach (var attribute in attributes)
             {
-                if (attribute.Name.StartsWith("xmlns:", StringComparison.Ordinal)) { declared.Add(attribute.Name[6..]); continue; }
-                if (attribute.Name == "xmlns") { declared.Add(""); continue; }
+                if (attribute.Name.StartsWith("xmlns:", StringComparison.Ordinal))
+                {
+                    declared.Add(attribute.Name[6..]);
+                    continue;
+                }
+                if (attribute.Name == "xmlns")
+                {
+                    declared.Add("");
+                    continue;
+                }
                 used.Add(Prefix(attribute.Name));
                 foreach (Match match in PrefixReference().Matches(attribute.Value.Text)) used.Add(match.Groups[1].Value);
             }
         }
-        if (only is not null) { foreach (var attribute in only) { used.Add(Prefix(attribute.Name)); foreach (Match match in PrefixReference().Matches(attribute.Value.Text)) used.Add(match.Groups[1].Value); } }
+        if (only is not null)
+        {
+            foreach (var attribute in only)
+            {
+                used.Add(Prefix(attribute.Name));
+                foreach (Match match in PrefixReference().Matches(attribute.Value.Text)) used.Add(match.Groups[1].Value);
+            }
+        }
         else
         {
             var stack = new Stack<Element>([element]);

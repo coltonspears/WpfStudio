@@ -69,7 +69,11 @@ internal sealed class FakeTraceProfiler : ISharedTraceProfiler
         return summary;
     }));
 
-    public Task CancelRecordingAsync(string recordingId, CancellationToken cancellationToken = default) { _recordings.Remove(recordingId); return Task.CompletedTask; }
+    public Task CancelRecordingAsync(string recordingId, CancellationToken cancellationToken = default)
+    {
+        _recordings.Remove(recordingId);
+        return Task.CompletedTask;
+    }
 
     public Task<IReadOnlyList<TraceRecordingStatus>> GetRecordingsAsync(CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<TraceRecordingStatus>>([.. _recordings.Values]);
 
@@ -95,7 +99,12 @@ internal sealed class FakeTraceProfiler : ISharedTraceProfiler
     public Task<TraceSummary> GetSummaryAsync(string sessionId, CancellationToken cancellationToken = default) =>
         _open.TryGetValue(sessionId, out var summary) ? Task.FromResult(summary) : Task.FromException<TraceSummary>(new InvalidOperationException("There is no open trace " + sessionId));
 
-    public Task CloseTraceAsync(string sessionId, CancellationToken cancellationToken = default) { Closed.Add(sessionId); _open.Remove(sessionId); return Task.CompletedTask; }
+    public Task CloseTraceAsync(string sessionId, CancellationToken cancellationToken = default)
+    {
+        Closed.Add(sessionId);
+        _open.Remove(sessionId);
+        return Task.CompletedTask;
+    }
 
     public Task<TraceCallTree> GetCallTreeAsync(TraceCallTreeRequest request, CancellationToken cancellationToken = default)
     {
@@ -160,5 +169,9 @@ internal sealed class FakeTraceProfiler : ISharedTraceProfiler
         return Task.FromResult(new TraceComparison(1000, 1600, "ms", 1800, 2000, [new("Shop.Orders.Hash(int)", "Shop", 800, 1400, 800, 1400, true, HashFrame, HashFrame)]));
     }
 
-    public Task<string> ExportAsync(TraceExportRequest request, CancellationToken cancellationToken = default) { Exports.Add(request); return Task.FromResult(request.Path); }
+    public Task<string> ExportAsync(TraceExportRequest request, CancellationToken cancellationToken = default)
+    {
+        Exports.Add(request);
+        return Task.FromResult(request.Path);
+    }
 }

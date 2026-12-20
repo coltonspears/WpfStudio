@@ -23,10 +23,19 @@ public sealed class AppLogMcpHost(IUiDispatcher dispatcher, StudioMcpHost studio
         Task<AppLogSources>? started = null;
         await dispatcher.InvokeAsync(() =>
         {
-            try { started = Shell.AppLogsForAgentAsync(project, cancellationToken); }
-            catch (Exception ex) { started = Task.FromException<AppLogSources>(ex); }
+            try
+            {
+                started = Shell.AppLogsForAgentAsync(project, cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                started = Task.FromException<AppLogSources>(ex);
+            }
         }, cancellationToken).ConfigureAwait(false);
-        try { return await started!.ConfigureAwait(false); }
+        try
+        {
+            return await started!.ConfigureAwait(false);
+        }
         catch (Exception ex) when (ex is not (OperationCanceledException or InvalidOperationException))
         {
             // A folder that cannot be read still reaches the model as a sentence.

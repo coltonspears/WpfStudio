@@ -82,13 +82,21 @@ public sealed class EditorConfigSeverityWriterTests
     }
 
     [Theory]
-    [InlineData("CA1822", "loud"), InlineData("CA1822", "Warning"), InlineData("CA 1822", "none"), InlineData("CA1822\n", "none"), InlineData("", "none")]
+    [InlineData("CA1822", "loud")]
+    [InlineData("CA1822", "Warning")]
+    [InlineData("CA 1822", "none")]
+    [InlineData("CA1822\n", "none")]
+    [InlineData("", "none")]
     public void IdsAndSeveritiesOutsideTheListAreRefused(string id, string severity) =>
         Assert.Throws<ArgumentException>(() => EditorConfigSeverityWriter.Apply("", id, severity));
 
     [Theory]
-    [InlineData(@"C:\src\Program.cs", "CA1822", true), InlineData("/src/Program.CS", "IDE0005", true)]
-    [InlineData(@"C:\src\MainWindow.xaml", "XAMLBIND001", false), InlineData(@"C:\src\App.csproj", "NU1701", false), InlineData(null, "CS0168", false), InlineData("/src/A.cs", "", false)]
+    [InlineData(@"C:\src\Program.cs", "CA1822", true)]
+    [InlineData("/src/Program.CS", "IDE0005", true)]
+    [InlineData(@"C:\src\MainWindow.xaml", "XAMLBIND001", false)]
+    [InlineData(@"C:\src\App.csproj", "NU1701", false)]
+    [InlineData(null, "CS0168", false)]
+    [InlineData("/src/A.cs", "", false)]
     public void OnlyRulesInCSharpFilesCanBeConfigured(string? path, string id, bool expected) => Assert.Equal(expected, EditorConfigSeverityWriter.IsCSharpRule(path, id));
 
     [Fact]
@@ -106,7 +114,10 @@ public sealed class EditorConfigSeverityWriterTests
             File.WriteAllText(Path.Combine(root, "src", ".editorconfig"), "[*.cs]\n");
             Assert.Equal((Path.Combine(root, "src", ".editorconfig"), true), EditorConfigSeverityWriter.Target(file, root + Path.DirectorySeparatorChar));
         }
-        finally { Directory.Delete(root, recursive: true); }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
     }
 
     [Fact]
@@ -128,6 +139,9 @@ public sealed class EditorConfigSeverityWriterTests
             File.WriteAllText(Path.Combine(root, "Shared", ".editorconfig"), "[*.cs]\n");
             Assert.Equal((Path.Combine(root, "Shared", ".editorconfig"), true), EditorConfigSeverityWriter.Target(file, solution));
         }
-        finally { Directory.Delete(root, recursive: true); }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
     }
 }

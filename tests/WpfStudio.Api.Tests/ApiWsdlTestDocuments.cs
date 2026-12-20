@@ -303,7 +303,10 @@ internal static class ApiWsdlTestDocuments
 
         public void Dispose()
         {
-            try { Directory.Delete(Root, recursive: true); }
+            try
+            {
+                Directory.Delete(Root, recursive: true);
+            }
             catch (IOException) { }
         }
     }

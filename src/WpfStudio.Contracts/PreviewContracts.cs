@@ -114,21 +114,29 @@ public interface IPreviewRpc
 {
     Task<PreviewHostSession> GetSessionAsync(CancellationToken cancellationToken) =>
         Task.FromException<PreviewHostSession>(new NotSupportedException("This host does not support native preview sessions."));
+
     Task<PreviewSurfaceResponse> UpdateSurfaceAsync(PreviewSurfaceRequest request, CancellationToken cancellationToken) =>
         Task.FromResult(new PreviewSurfaceResponse(request, false, "This host does not support native interaction."));
+
     Task<PreviewSurfaceHeartbeat> HeartbeatSurfaceAsync(PreviewSurfaceHeartbeatRequest request, CancellationToken cancellationToken) =>
         Task.FromResult(new PreviewSurfaceHeartbeat(request.Surface, false, Status: "This host does not support native interaction."));
+
     Task<PreviewSnapshot> RenderAsync(PreviewRequest request, CancellationToken cancellationToken);
+
     Task<PreviewSnapshot> CaptureAsync(PreviewCaptureRequest request, CancellationToken cancellationToken) =>
         Task.FromResult(new PreviewSnapshot(request.Version, false, null, 0, 0, [], [], "This preview host does not support updating snapshots."));
+
     Task<PreviewInspection> InspectAsync(PreviewNodeRequest request, CancellationToken cancellationToken);
     Task<PreviewInspection> PickAsync(PreviewPickRequest request, CancellationToken cancellationToken);
     Task<PreviewEditResult> SetPropertyAsync(PreviewPropertyEdit request, CancellationToken cancellationToken);
     Task<PreviewPropertyValidation> ValidatePropertyAsync(PreviewPropertyEdit request, CancellationToken cancellationToken);
+
     Task<PreviewLayoutValidationResult> ValidateLayoutEditAsync(PreviewLayoutValidationRequest request, CancellationToken cancellationToken) =>
         Task.FromResult(new PreviewLayoutValidationResult(request, false, "This preview host does not support layout source editing."));
+
     Task<WpfStudio.Inspection.Protocol.AppearanceResponse> GetAppearanceAsync(
         WpfStudio.Inspection.Protocol.AppearanceRequest request, CancellationToken cancellationToken);
+
     Task<WpfStudio.Inspection.Protocol.BindingSourceResponse> GetBindingSourceAsync(
         WpfStudio.Inspection.Protocol.BindingSourceRequest request, CancellationToken cancellationToken);
 }

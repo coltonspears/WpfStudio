@@ -71,8 +71,18 @@ public static class RegexWorkbenchOptionRules
     {
         var options = (chosen & (RegexOptions.IgnoreCase | RegexOptions.Multiline | RegexOptions.Singleline | RegexOptions.ExplicitCapture
             | RegexOptions.IgnorePatternWhitespace | RegexOptions.CultureInvariant)) | RegexOptions.NonBacktracking;
-        try { _ = new Regex(pattern, options); return null; }
-        catch (NotSupportedException exception) { return exception.Message; }
-        catch (ArgumentException) { return null; }
+        try
+        {
+            _ = new Regex(pattern, options);
+            return null;
+        }
+        catch (NotSupportedException exception)
+        {
+            return exception.Message;
+        }
+        catch (ArgumentException)
+        {
+            return null;
+        }
     }
 }

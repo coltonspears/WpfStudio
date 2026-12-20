@@ -18,7 +18,10 @@ public static class ToolchainResolver
 #pragma warning disable VSTHRD011 // AsyncLazy guards against a factory that needs a blocked main thread; this worker has none.
         var resolution = Resolutions.GetOrAdd(directory, key => new(() => ResolveAsync(key)));
 #pragma warning restore VSTHRD011
-        try { return await resolution.Value.WaitAsync(cancellationToken).ConfigureAwait(false); }
+        try
+        {
+            return await resolution.Value.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
         catch when (resolution.Value.IsFaulted)
         {
             // A missing SDK can be installed while the worker is alive; let the next load retry.

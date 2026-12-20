@@ -45,6 +45,7 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
         _disposeTimeout = disposeTimeout ?? TimeSpan.FromSeconds(5);
         _perf = perf ?? new PerfMonitor();
     }
+
     public event EventHandler<WorkspaceDiagnosticEvent>? DiagnosticsReceived;
     public event EventHandler<string>? WorkerExited;
     /// <summary>Project types or worker availability changed; subscribers must marshal to their UI dispatcher.</summary>
@@ -71,7 +72,11 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
             StopWorker();
-            lock (_bufferGate) { _buffers.Clear(); _nameProjections.Clear(); }
+            lock (_bufferGate)
+            {
+                _buffers.Clear();
+                _nameProjections.Clear();
+            }
             // A restart reloads from MSBuild; only the first start of a session uses the saved model.
             _lastLoad = request with { UseCache = false };
             await StartWorkerAsync(request.Path, cancellationToken).ConfigureAwait(false);
@@ -81,9 +86,17 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
             NotifyNameProjectionChanged();
             return snapshot;
         }
-        catch { StopWorker(); throw; }
-        finally { _lifecycle.Release(); }
+        catch
+        {
+            StopWorker();
+            throw;
+        }
+        finally
+        {
+            _lifecycle.Release();
+        }
     }
+
     public Task<ProjectDependencyUseResult> GetProjectDependencyUseAsync(ProjectDependencyUseRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.GetProjectDependencyUseAsync(request, cancellationToken), cancellationToken);
 
     public async Task<WorkspaceSnapshot> RestartAsync(CancellationToken cancellationToken = default)
@@ -101,8 +114,15 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
             await ReplayBuffersAsync(cancellationToken).ConfigureAwait(false);
             return snapshot;
         }
-        catch { StopWorker(); throw; }
-        finally { _lifecycle.Release(); }
+        catch
+        {
+            StopWorker();
+            throw;
+        }
+        finally
+        {
+            _lifecycle.Release();
+        }
     }
 
     /// <summary>Stops the language worker and forgets the loaded workspace, as when its solution is closed.</summary>
@@ -113,10 +133,17 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
         {
             if (_disposed) return;
             await StopWorkerAndWaitAsync().ConfigureAwait(false);
-            lock (_bufferGate) { _buffers.Clear(); _nameProjections.Clear(); }
+            lock (_bufferGate)
+            {
+                _buffers.Clear();
+                _nameProjections.Clear();
+            }
             _lastLoad = null;
         }
-        finally { _lifecycle.Release(); }
+        finally
+        {
+            _lifecycle.Release();
+        }
     }
 
     /// <summary>
@@ -130,8 +157,16 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
         IWorkspaceRpc proxy;
         WorkerProcessHost? worker;
         await EnterLifecycleAsync(cancellationToken).ConfigureAwait(false);
-        try { ObjectDisposedException.ThrowIf(_disposed, this); proxy = Proxy; worker = _worker; }
-        finally { _lifecycle.Release(); }
+        try
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            proxy = Proxy;
+            worker = _worker;
+        }
+        finally
+        {
+            _lifecycle.Release();
+        }
         request = request with { UseCache = false };
         await Timed(PerfMonitor.Now, proxy.PrepareRefreshAsync(request, cancellationToken), nameof(IWorkspaceRpc.PrepareRefreshAsync)).WaitAsync(cancellationToken).ConfigureAwait(false);
         await EnterLifecycleAsync(cancellationToken).ConfigureAwait(false);
@@ -147,9 +182,15 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
                 await ReplayBuffersAsync(cancellationToken).ConfigureAwait(false);
                 return snapshot;
             }
-            finally { ready.SetResult(); }
+            finally
+            {
+                ready.SetResult();
+            }
         }
-        finally { _lifecycle.Release(); }
+        finally
+        {
+            _lifecycle.Release();
+        }
     }
 
     // RefreshAsync is the supported entry point; these satisfy the shared contract.
@@ -183,8 +224,14 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
     {
         using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _shutdown.Token);
         await EnterLifecycleAsync(lifetime.Token).ConfigureAwait(false);
-        try { return await UpdateDocumentCoreAsync(request, lifetime.Token).ConfigureAwait(false); }
-        finally { _lifecycle.Release(); }
+        try
+        {
+            return await UpdateDocumentCoreAsync(request, lifetime.Token).ConfigureAwait(false);
+        }
+        finally
+        {
+            _lifecycle.Release();
+        }
     }
 
     private async Task<DocumentUpdateResult> UpdateDocumentCoreAsync(UpdateDocumentRequest request, CancellationToken cancellationToken)
@@ -199,7 +246,10 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
         DocumentUpdateResult result;
         // WaitAsync bounds the call by our token even when the worker never acknowledges the cancellation; this runs
         // under the lifecycle lock, so an unbounded wait here would also block close, reload and shutdown.
-        try { result = await Timed(PerfMonitor.Now, proxy.UpdateDocumentAsync(request, cancellationToken), nameof(UpdateDocumentAsync)).WaitAsync(cancellationToken).ConfigureAwait(false); }
+        try
+        {
+            result = await Timed(PerfMonitor.Now, proxy.UpdateDocumentAsync(request, cancellationToken), nameof(UpdateDocumentAsync)).WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
         catch
         {
             // The worker can commit authored text before cancellable projection
@@ -283,15 +333,25 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
             {
                 var proxy = Proxy;
                 lifetime.Token.ThrowIfCancellationRequested();
-                try { await _perf.TimeAsync(PerfAreas.WorkerCall, nameof(CloseDocumentAsync), PerfMonitor.Now, proxy.CloseDocumentAsync(path, lifetime.Token)).WaitAsync(lifetime.Token).ConfigureAwait(false); }
-                catch { ForgetAcceptedDocument(path); throw; }
+                try
+                {
+                    await _perf.TimeAsync(PerfAreas.WorkerCall, nameof(CloseDocumentAsync), PerfMonitor.Now, proxy.CloseDocumentAsync(path, lifetime.Token)).WaitAsync(lifetime.Token).ConfigureAwait(false);
+                }
+                catch
+                {
+                    ForgetAcceptedDocument(path);
+                    throw;
+                }
             }
             ForgetAcceptedDocument(path);
             SemanticStateChanged?.Invoke(this, EventArgs.Empty);
             if (IsXaml(path)) NotifyNameProjectionChanged();
             else if (IsCSharp(path)) CSharpModelChanged?.Invoke(this, Path.GetFullPath(path));
         }
-        finally { _lifecycle.Release(); }
+        finally
+        {
+            _lifecycle.Release();
+        }
     }
 
     public async Task<XamlNameProjectionResult> ApplyXamlNameProjectionAsync(XamlNameProjectionRequest request, CancellationToken cancellationToken = default)
@@ -308,7 +368,11 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
             var result = await Timed(PerfMonitor.Now, Proxy.ApplyXamlNameProjectionAsync(request, lifetime.Token)).WaitAsync(lifetime.Token).ConfigureAwait(false);
             if (result.Accepted)
             {
-                foreach (var document in request.Documents) { RememberBuffer(document); RememberAcceptedDocument(document); }
+                foreach (var document in request.Documents)
+                {
+                    RememberBuffer(document);
+                    RememberAcceptedDocument(document);
+                }
                 if (result.BaselineRefreshed) ForgetNameProjection(request.Plan);
                 else lock (_bufferGate) _nameProjections[request.Plan.XamlPath] = request.Plan;
                 SemanticStateChanged?.Invoke(this, EventArgs.Empty);
@@ -316,7 +380,10 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
             }
             return result;
         }
-        finally { _lifecycle.Release(); }
+        finally
+        {
+            _lifecycle.Release();
+        }
     }
 
     /// <summary>Reconciles an entire completed editor transaction, without observing its per-file intermediate states.</summary>
@@ -348,13 +415,20 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
                 if (!result.Accepted) return result;
                 if (result.BaselineRefreshed) ForgetNameProjection(plan);
                 if (!string.IsNullOrWhiteSpace(result.Status)) statuses.Add(result.Status);
-                foreach (var document in documents) { RememberBuffer(document); RememberAcceptedDocument(document); }
+                foreach (var document in documents)
+                {
+                    RememberBuffer(document);
+                    RememberAcceptedDocument(document);
+                }
             }
             SemanticStateChanged?.Invoke(this, EventArgs.Empty);
             NameProjectionChanged?.Invoke(this, EventArgs.Empty);
             return new(true, statuses.Count == 0 ? null : string.Join(" ", statuses.Distinct()));
         }
-        finally { _lifecycle.Release(); }
+        finally
+        {
+            _lifecycle.Release();
+        }
     }
 
     private void ValidateProjectionBuffers(IReadOnlyList<UpdateDocumentRequest> documents)
@@ -365,12 +439,22 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
                     (current.Version > document.Version || current.Version == document.Version && current.Text != document.Text))
                     throw new InvalidOperationException("An editor buffer changed before generated-name synchronization. Retry with current buffers.");
     }
-    private XamlNameProjectionPlan[] NameProjectionPlans() { lock (_bufferGate) return _nameProjections.Values.ToArray(); }
-    private void ForgetNameProjection(XamlNameProjectionPlan plan) { lock (_bufferGate) _nameProjections.Remove(plan.XamlPath); }
+
+    private XamlNameProjectionPlan[] NameProjectionPlans()
+    {
+        lock (_bufferGate) return _nameProjections.Values.ToArray();
+    }
+
+    private void ForgetNameProjection(XamlNameProjectionPlan plan)
+    {
+        lock (_bufferGate) _nameProjections.Remove(plan.XamlPath);
+    }
+
     private void NotifyNameProjectionChanged()
     {
         NameProjectionChanged?.Invoke(this, EventArgs.Empty);
     }
+
     private static bool IsXaml(string path) => Path.GetExtension(path).Equals(".xaml", StringComparison.OrdinalIgnoreCase);
     private static bool IsCSharp(string path) => Path.GetExtension(path).Equals(".cs", StringComparison.OrdinalIgnoreCase);
 
@@ -380,6 +464,7 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
     public Task<XamlCleanupResult> AnalyzeXamlCleanupAsync(XamlCleanupRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.AnalyzeXamlCleanupAsync(request, cancellationToken), cancellationToken);
     public Task<XamlRepeatedValuesResult> FindXamlRepeatedValuesAsync(XamlRepeatedValuesRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.FindXamlRepeatedValuesAsync(request, cancellationToken), cancellationToken);
     public Task<XamlRefactoringResult> EditXamlRepeatedValuesAsync(XamlRepeatedValueEditRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.EditXamlRepeatedValuesAsync(request, cancellationToken), cancellationToken);
+
     public async Task<RefreshDiskDocumentsResult> RefreshDiskDocumentsAsync(RefreshDiskDocumentsRequest request, CancellationToken cancellationToken = default)
     {
         using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _shutdown.Token);
@@ -387,11 +472,19 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
         try
         {
             var result = await Timed(PerfMonitor.Now, Proxy.RefreshDiskDocumentsAsync(request, lifetime.Token)).WaitAsync(lifetime.Token).ConfigureAwait(false);
-            if (result.Changed) { SemanticStateChanged?.Invoke(this, EventArgs.Empty); NotifyNameProjectionChanged(); }
+            if (result.Changed)
+            {
+                SemanticStateChanged?.Invoke(this, EventArgs.Empty);
+                NotifyNameProjectionChanged();
+            }
             return result;
         }
-        finally { _lifecycle.Release(); }
+        finally
+        {
+            _lifecycle.Release();
+        }
     }
+
     public Task<XamlCompletionResult> GetXamlCompletionsAsync(XamlCompletionRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.GetXamlCompletionsAsync(request, cancellationToken), cancellationToken);
     public Task<DiRegistrationReport> FindDiRegistrationsAsync(DiRegistrationRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => DiRegistrationWorker.AskAsync(proxy, request, cancellationToken), cancellationToken);
     public Task<IReadOnlyList<SourceLocation>> GetXamlDefinitionAsync(XamlCompletionRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.GetXamlDefinitionAsync(request, cancellationToken), cancellationToken);
@@ -502,7 +595,10 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
             _diagnostics = rpc.Attach<IWorkerDiagnosticsRpc>();
             _diagnostics.SlowOperationReported += OnSlowOperationReported;
         }
-        catch (Exception) { _diagnostics = null; }
+        catch (Exception)
+        {
+            _diagnostics = null;
+        }
     }
 
     private void OnSlowOperationReported(object? sender, SlowOperation operation) => _perf.Publish(operation);
@@ -512,8 +608,14 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
     public async Task<string?> GetWorkerPerformanceReportAsync(bool reset = false, CancellationToken cancellationToken = default, TimeSpan? timeout = null)
     {
         if (_diagnostics is not { } diagnostics || !IsConnected) return null;
-        try { return await diagnostics.GetPerformanceReportAsync(reset, cancellationToken).WaitAsync(timeout ?? TimeSpan.FromSeconds(5), cancellationToken).ConfigureAwait(false); }
-        catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested) { return null; }
+        try
+        {
+            return await diagnostics.GetPerformanceReportAsync(reset, cancellationToken).WaitAsync(timeout ?? TimeSpan.FromSeconds(5), cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
     }
 
     private async Task StartWorkerAsync(string workspacePath, CancellationToken cancellationToken)
@@ -644,7 +746,15 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
         // Cancelling the shutdown token ends every bounded call. A caller that still holds the lock after that is
         // stuck in the worker; killing the worker is what releases it, so do not wait forever to do so.
         bool acquired = await _lifecycle.WaitAsync(_disposeTimeout).ConfigureAwait(false);
-        try { if (_disposed) return; _disposed = true; await StopWorkerAndWaitAsync().ConfigureAwait(false); }
-        finally { if (acquired) _lifecycle.Release(); }
+        try
+        {
+            if (_disposed) return;
+            _disposed = true;
+            await StopWorkerAndWaitAsync().ConfigureAwait(false);
+        }
+        finally
+        {
+            if (acquired) _lifecycle.Release();
+        }
     }
 }

@@ -61,7 +61,11 @@ internal sealed partial class ApiContractSchemaValidator(ApiContractDocument doc
 
     private void Check(JsonElement value, ApiContractNode schema, string pointer, ApiContractFindingSink sink, int depth)
     {
-        if (depth > MaxDepth) { sink.Add(pointer, "$ref", $"schemas nested at most {MaxDepth} deep", "deeper: the schema refers to itself without end", ApiContractSeverity.Warning); return; }
+        if (depth > MaxDepth)
+        {
+            sink.Add(pointer, "$ref", $"schemas nested at most {MaxDepth} deep", "deeper: the schema refers to itself without end", ApiContractSeverity.Warning);
+            return;
+        }
         // A 3.1 schema may be true (anything) or false (nothing).
         if (schema.Node is JsonValue boolean && boolean.GetValueKind() is JsonValueKind.True or JsonValueKind.False)
         {
@@ -86,10 +90,18 @@ internal sealed partial class ApiContractSchemaValidator(ApiContractDocument doc
             sink.Add(pointer, "const", constant?.ToJsonString() ?? "null", Describe(value));
         switch (value.ValueKind)
         {
-            case JsonValueKind.Object: CheckObject(value, obj, schema.File, pointer, sink, depth); break;
-            case JsonValueKind.Array: CheckArray(value, obj, schema.File, pointer, sink, depth); break;
-            case JsonValueKind.String: CheckString(value.GetString()!, obj, pointer, sink); break;
-            case JsonValueKind.Number: CheckNumber(value, obj, pointer, sink); break;
+            case JsonValueKind.Object:
+                CheckObject(value, obj, schema.File, pointer, sink, depth);
+                break;
+            case JsonValueKind.Array:
+                CheckArray(value, obj, schema.File, pointer, sink, depth);
+                break;
+            case JsonValueKind.String:
+                CheckString(value.GetString()!, obj, pointer, sink);
+                break;
+            case JsonValueKind.Number:
+                CheckNumber(value, obj, pointer, sink);
+                break;
         }
         if (obj.Array("allOf") is { } all)
             foreach (var part in all) Check(value, new ApiContractNode(part, schema.File), pointer, sink, depth + 1);
@@ -217,8 +229,14 @@ internal sealed partial class ApiContractSchemaValidator(ApiContractDocument doc
             var regex = Pattern(pattern, pointer, sink);
             if (regex is not null)
             {
-                try { if (!regex.IsMatch(text)) sink.Add(pointer, "pattern", pattern, Quote(text)); }
-                catch (RegexMatchTimeoutException) { sink.Add(pointer, "pattern", pattern, $"not checked: the pattern took longer than {PatternTimeout.TotalMilliseconds:0} ms", ApiContractSeverity.Warning); }
+                try
+                {
+                    if (!regex.IsMatch(text)) sink.Add(pointer, "pattern", pattern, Quote(text));
+                }
+                catch (RegexMatchTimeoutException)
+                {
+                    sink.Add(pointer, "pattern", pattern, $"not checked: the pattern took longer than {PatternTimeout.TotalMilliseconds:0} ms", ApiContractSeverity.Warning);
+                }
             }
         }
         if (schema.Text("format") is { } format && !FormatFits(format, text)) sink.Add(pointer, "format", format, Quote(text));
@@ -228,8 +246,14 @@ internal sealed partial class ApiContractSchemaValidator(ApiContractDocument doc
     {
         if (_patterns.TryGetValue(pattern, out var known)) return known;
         Regex? regex = null;
-        try { regex = new Regex(pattern, RegexOptions.CultureInvariant, PatternTimeout); }
-        catch (ArgumentException exception) { sink.Add(pointer, "pattern", pattern, "not checked: the pattern could not be read: " + exception.Message, ApiContractSeverity.Warning); }
+        try
+        {
+            regex = new Regex(pattern, RegexOptions.CultureInvariant, PatternTimeout);
+        }
+        catch (ArgumentException exception)
+        {
+            sink.Add(pointer, "pattern", pattern, "not checked: the pattern could not be read: " + exception.Message, ApiContractSeverity.Warning);
+        }
         return _patterns[pattern] = regex;
     }
 
@@ -294,7 +318,11 @@ internal sealed partial class ApiContractSchemaValidator(ApiContractDocument doc
         {
             var trial = new ApiContractFindingSink(BranchLimit);
             Check(value, new ApiContractNode(branch, file), pointer, trial, depth + 1);
-            if (trial.Errors == 0) { fits++; fitting ??= trial; }
+            if (trial.Errors == 0)
+            {
+                fits++;
+                fitting ??= trial;
+            }
             else if (closest is null || trial.Errors < closest.Errors) closest = trial;
         }
         var rule = exactlyOne ? "oneOf" : "anyOf";
@@ -331,7 +359,11 @@ internal sealed partial class ApiContractSchemaValidator(ApiContractDocument doc
             return;
         }
         var (target, problem) = document.Follow(reference, file);
-        if (problem is not null) { sink.Add(pointer, "$ref", reference, problem, ApiContractSeverity.Warning); return; }
+        if (problem is not null)
+        {
+            sink.Add(pointer, "$ref", reference, problem, ApiContractSeverity.Warning);
+            return;
+        }
         Check(value, target, pointer, sink, depth + 1);
     }
 
@@ -362,7 +394,11 @@ internal sealed partial class ApiContractSchemaValidator(ApiContractDocument doc
                     break;
                 case JsonValueKind.Array:
                     builder.Append('[');
-                    foreach (var item in value.EnumerateArray()) { Write(item, builder); builder.Append(','); }
+                    foreach (var item in value.EnumerateArray())
+                    {
+                        Write(item, builder);
+                        builder.Append(',');
+                    }
                     builder.Append(']');
                     break;
                 case JsonValueKind.Number:

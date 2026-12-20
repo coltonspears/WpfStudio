@@ -365,9 +365,19 @@ public sealed partial class DevOpsWorkbenchTests
             SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(dispatcher));
             dispatcher.BeginInvoke(async () =>
             {
-                try { await test(); completion.SetResult(); }
-                catch (Exception ex) { completion.SetException(ex); }
-                finally { dispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
+                try
+                {
+                    await test();
+                    completion.SetResult();
+                }
+                catch (Exception ex)
+                {
+                    completion.SetException(ex);
+                }
+                finally
+                {
+                    dispatcher.BeginInvokeShutdown(DispatcherPriority.Background);
+                }
             });
             Dispatcher.Run();
         });
@@ -439,23 +449,28 @@ public sealed partial class DevOpsWorkbenchTests
         public DevOpsSettings Settings { get; private set; } = new() { RefreshSeconds = 0 };
 
         public Task<DevOpsSettings> LoadSettingsAsync(CancellationToken cancellationToken = default) => Task.FromResult(Settings);
+
         public Task SaveSettingsAsync(Func<DevOpsSettings, DevOpsSettings> change, CancellationToken cancellationToken = default)
         {
             Settings = change(Settings);
             return Task.CompletedTask;
         }
+
         public async Task<DevOpsSignIn?> FindAsync(DevOpsTarget target, string repositoryRoot, CancellationToken cancellationToken = default)
         {
             if (Gate is { } gate) await gate.Task;
             return Found;
         }
+
         public Task<DevOpsSignIn?> SignInWithGitAsync(DevOpsTarget target, string repositoryRoot, CancellationToken cancellationToken = default) => Task.FromResult(Found);
+
         public Task SaveTokenAsync(DevOpsTarget target, string token, CancellationToken cancellationToken = default)
         {
             Saved.Add(token);
             Found = new(token, DevOpsSignInSource.PersonalAccessToken);
             return Task.CompletedTask;
         }
+
         public Task SignOutAsync(DevOpsTarget target, CancellationToken cancellationToken = default)
         {
             SignOuts++;
@@ -472,10 +487,13 @@ public sealed partial class DevOpsWorkbenchTests
         public string Token { get; } = token;
         public bool Revoked { get; set; }
         public DevOpsTarget Target { get; } = target;
+
         public DevOpsCapabilities Capabilities { get; } = target.Kind == DevOpsProviderKind.GitHub
             ? new("GitHub", "Issues", "Issue", "Actions", "Merge", "Close", false, false, false, false, false, true, false, true, false)
             : new("Azure DevOps", "Work items", "Work item", "Pipelines", "Complete", "Abandon", true, true, true, true, true, true, true, true, true);
+
         public string TokenPageUrl => Target.TokenPageUrl;
+
         public IReadOnlyList<DevOpsWorkItemQuery> BuiltInQueries { get; } =
             [new("assigned", "Assigned to me"), new("iteration", "Current iteration"), new("created", "Created by me"), new("recent", "Recently changed by me")];
 
@@ -496,37 +514,52 @@ public sealed partial class DevOpsWorkbenchTests
         }
 
         public Task<DevOpsIdentity> GetCurrentUserAsync(CancellationToken cancellationToken) => Answer("me", Ada);
+
         public Task<IReadOnlyList<DevOpsAccessEntry>> CheckAccessAsync(CancellationToken cancellationToken) => Answer<IReadOnlyList<DevOpsAccessEntry>>("access",
             [new("View pull requests", "", "Code (Read)", AccessState.Granted), new("Run pipelines", "", "Build (Read & execute)", AccessState.Denied)]);
+
         public Task<IReadOnlyList<DevOpsPullRequest>> ListPullRequestsAsync(PullRequestList list, DevOpsIdentity me, int top, CancellationToken cancellationToken) =>
             Answer<IReadOnlyList<DevOpsPullRequest>>("list " + list, [Request(42), Request(43, "feature/other")]);
+
         public Task<DevOpsPullRequest?> FindPullRequestAsync(string sourceBranch, CancellationToken cancellationToken) =>
             Answer("find " + sourceBranch, sourceBranch == "main" ? Request(42) : null);
+
         public Task<DevOpsPullRequest> GetPullRequestAsync(int number, CancellationToken cancellationToken) =>
             Answer("get !" + number, number == 44 ? Request(44, "feature/7-login") : Request(number));
+
         public Task<DevOpsPullRequestDetails> GetPullRequestDetailsAsync(DevOpsPullRequest pullRequest, CancellationToken cancellationToken) =>
             Answer("details !" + pullRequest.Number, new DevOpsPullRequestDetails(pullRequest, [new("build", CheckState.Succeeded)],
                 [new("1", ThreadStatus.Active, [new("1", Grace, "Null check?", DateTimeOffset.Now)], "/src/Login.cs", 12, CanResolve: true),
                  new("2", ThreadStatus.Unknown, [new("1", Grace, "Grace voted", DateTimeOffset.Now)], IsSystem: true)],
                 [new("abc", "Fix login", "Grace", DateTimeOffset.Now)], [7]));
+
         public Task<IReadOnlyList<DevOpsPullRequestFile>> GetPullRequestFilesAsync(DevOpsPullRequest pullRequest, CancellationToken cancellationToken) =>
             Answer<IReadOnlyList<DevOpsPullRequestFile>>("files !" + pullRequest.Number, [new("src/Login.cs", null, FileChangeKind.Modified, "old", "new")]);
+
         public Task<DevOpsFileVersions> GetPullRequestFileVersionsAsync(DevOpsPullRequest pullRequest, DevOpsPullRequestFile file, CancellationToken cancellationToken) =>
             Answer("versions " + file.Path, new DevOpsFileVersions("old\n", "new\n"));
+
         public Task<DevOpsPullRequest> CreatePullRequestAsync(NewPullRequest request, CancellationToken cancellationToken) =>
             Answer($"create {request.SourceBranch} → {request.TargetBranch} \"{request.Title}\" [{string.Join(',', request.WorkItemIds ?? [])}]", Request(44, request.SourceBranch));
+
         public Task VoteAsync(DevOpsPullRequest pullRequest, DevOpsIdentity me, ReviewVote vote, string? comment, CancellationToken cancellationToken) =>
             Answer($"vote !{pullRequest.Number} {vote}{(comment is null ? "" : " " + comment)}", 0);
+
         public Task<DevOpsPullRequest> CompleteAsync(DevOpsPullRequest pullRequest, PullRequestCompletion completion, CancellationToken cancellationToken) =>
             Answer($"complete !{pullRequest.Number} {completion.Strategy} delete={completion.DeleteSourceBranch} workitems={completion.CompleteWorkItems}",
                 pullRequest with { Status = PullRequestStatus.Completed, IsMerged = true });
+
         public Task<DevOpsPullRequest> SetAutoCompleteAsync(DevOpsPullRequest pullRequest, DevOpsIdentity me, bool enabled, PullRequestCompletion completion, CancellationToken cancellationToken) =>
             Answer("autocomplete " + enabled, pullRequest with { AutoComplete = enabled });
+
         public Task<DevOpsPullRequest> SetStatusAsync(DevOpsPullRequest pullRequest, PullRequestStatus status, CancellationToken cancellationToken) =>
             Answer("status " + status, pullRequest with { Status = status });
+
         public Task<DevOpsPullRequest> SetDraftAsync(DevOpsPullRequest pullRequest, bool isDraft, CancellationToken cancellationToken) => Answer("draft " + isDraft, pullRequest with { IsDraft = isDraft });
+
         public Task<DevOpsPullRequest> UpdatePullRequestAsync(DevOpsPullRequest pullRequest, string title, string description, CancellationToken cancellationToken) =>
             Answer("rename " + title, pullRequest with { Title = title });
+
         public Task AddCommentAsync(DevOpsPullRequest pullRequest, string text, DevOpsThread? thread, CancellationToken cancellationToken) => Answer("comment " + text, 0);
         public Task SetThreadStatusAsync(DevOpsPullRequest pullRequest, DevOpsThread thread, ThreadStatus status, CancellationToken cancellationToken) => Answer("thread " + status, 0);
         public Task<IReadOnlyList<string>> ListBranchesAsync(CancellationToken cancellationToken) => Answer<IReadOnlyList<string>>("branches", ["develop", "feature/7-login", "main"]);
@@ -535,43 +568,59 @@ public sealed partial class DevOpsWorkbenchTests
         public string WorkItemState { get; set; } = "Active";
         public int WorkItemRevision { get; set; } = 3;
         private DevOpsWorkItem Item => new(7, "Login fails", "Bug", WorkItemState, "Ada Lovelace", "https://x/7", "Web\\Sprint 1");
+
         public Task<IReadOnlyList<DevOpsWorkItemQuery>> GetSavedQueriesAsync(CancellationToken cancellationToken) =>
             Answer<IReadOnlyList<DevOpsWorkItemQuery>>("queries", [new("q1", "Bugs", "Shared Queries", IsBuiltIn: false)]);
+
         public Task<IReadOnlyList<DevOpsWorkItem>> RunQueryAsync(DevOpsWorkItemQuery query, int top, CancellationToken cancellationToken) =>
             Answer<IReadOnlyList<DevOpsWorkItem>>("query " + query.Id, [Item]);
+
         public Task<IReadOnlyList<DevOpsWorkItem>> SearchWorkItemsAsync(string text, int top, CancellationToken cancellationToken) => Answer<IReadOnlyList<DevOpsWorkItem>>("search " + text, []);
+
         public Task<DevOpsWorkItemDetails> GetWorkItemAsync(int id, CancellationToken cancellationToken) =>
             Answer("work item " + id, new DevOpsWorkItemDetails(Item, "Steps", [], [], ["New", "Active", "Resolved", "Closed"], Revision: WorkItemRevision));
+
         public Task<DevOpsWorkItem> SetWorkItemStateAsync(DevOpsWorkItemDetails item, string state, CancellationToken cancellationToken) =>
             Answer($"state {item.Item.Id} {state} rev {item.Revision}", item.Item with { State = state });
+
         public Task<DevOpsWorkItem> AssignWorkItemAsync(DevOpsWorkItemDetails item, DevOpsIdentity? assignee, CancellationToken cancellationToken) =>
             Answer("assign " + assignee?.DisplayName, item.Item with { AssignedTo = assignee?.DisplayName });
+
         public Task AddWorkItemCommentAsync(DevOpsWorkItem item, string text, CancellationToken cancellationToken) => Answer("work item comment " + text, 0);
+
         public Task<IReadOnlyList<string>> GetWorkItemTypesAsync(CancellationToken cancellationToken) =>
             Answer<IReadOnlyList<string>>("types", Target.Kind == DevOpsProviderKind.GitHub ? ["Issue"] : ["Bug", "Task"]);
+
         public Task<DevOpsWorkItem> CreateWorkItemAsync(string type, string title, string description, DevOpsIdentity? assignee, CancellationToken cancellationToken) =>
             Answer($"create {type} {title}", Item with { Id = 8, Title = title, Type = type });
 
         private static DevOpsRun Run => new("3", "9", "CI", "3", RunStatus.Completed, RunResult.Failed, "https://x/run/3", Branch: "main");
         public Task<IReadOnlyList<DevOpsPipeline>> ListPipelinesAsync(CancellationToken cancellationToken) => Answer<IReadOnlyList<DevOpsPipeline>>("pipelines", [new("9", "CI", "https://x", LatestRun: Run)]);
+
         public Task<IReadOnlyList<DevOpsRun>> ListRunsAsync(RunList list, DevOpsIdentity me, string? branch, string? pipelineId, int top, CancellationToken cancellationToken) =>
             Answer<IReadOnlyList<DevOpsRun>>($"runs {list}", pipelineId == "empty" ? [] : [Run]);
+
         public Task<DevOpsRun> GetRunAsync(DevOpsRun run, CancellationToken cancellationToken) => Answer("run " + run.Id, Run);
         /// <summary>When set, a timeline read waits for it, as a slow service would.</summary>
         public TaskCompletionSource? TimelineGate { get; set; }
+
         public async Task<IReadOnlyList<DevOpsTimelineRecord>> GetTimelineAsync(DevOpsRun run, CancellationToken cancellationToken)
         {
             if (TimelineGate is { } gate) await gate.Task;
             return await Timeline(run);
         }
+
         private Task<IReadOnlyList<DevOpsTimelineRecord>> Timeline(DevOpsRun run) => Answer<IReadOnlyList<DevOpsTimelineRecord>>("timeline " + run.Id,
             [new("j", null, "Job", "Build", 1, RunStatus.Completed, RunResult.Failed, LogId: "1"),
              new("t1", "j", "Task", "Restore", 1, RunStatus.Completed, RunResult.Succeeded, LogId: "2"),
              new("t2", "j", "Task", "Test", 2, RunStatus.Completed, RunResult.Failed, LogId: "3", Errors: 1)]);
+
         public Task<string> GetLogAsync(DevOpsRun run, DevOpsTimelineRecord record, CancellationToken cancellationToken) =>
             Answer("log " + record.LogId, "2026-11-17T10:00:00.0000000Z ##[error]1 test failed");
+
         public Task<DevOpsRun?> QueueRunAsync(string pipelineId, string branch, CancellationToken cancellationToken) =>
             Answer<DevOpsRun?>($"queue {pipelineId} {branch}", Run with { Id = "4", Number = "4", Status = RunStatus.Queued, Result = RunResult.None, Branch = branch });
+
         public Task CancelRunAsync(DevOpsRun run, CancellationToken cancellationToken) => Answer("cancel " + run.Id, 0);
         public Task RetryRunAsync(DevOpsRun run, CancellationToken cancellationToken) => Answer("retry " + run.Id, 0);
         public Task<IReadOnlyList<DevOpsApproval>> ListApprovalsAsync(CancellationToken cancellationToken) => Answer<IReadOnlyList<DevOpsApproval>>("approvals", []);

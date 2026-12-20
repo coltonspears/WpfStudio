@@ -14,6 +14,7 @@ public sealed record GitRefInfo(string FullName, GitRefKind Kind, string Commit,
         GitRefKind.Remote => FullName["refs/remotes/".Length..],
         _ => FullName["refs/tags/".Length..]
     };
+
     /// <summary>For a remote branch, its remote (<c>origin</c>); otherwise empty.</summary>
     public string Remote => Kind == GitRefKind.Remote ? Name.Split('/', 2)[0] : "";
     /// <summary>For a remote branch, its name on the remote (<c>feature/x</c> of <c>origin/feature/x</c>).</summary>

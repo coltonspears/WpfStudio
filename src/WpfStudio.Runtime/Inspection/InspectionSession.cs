@@ -22,20 +22,32 @@ public interface IInspectionSession : IAsyncDisposable
     Task<InspectionHello> WaitForConnectionAsync(CancellationToken cancellationToken = default);
     Task<InspectionTree> SnapshotAsync(InspectionTreeRequest? request = null, CancellationToken cancellationToken = default);
     Task<InspectionElement> InspectAsync(InspectionNodeRequest request, CancellationToken cancellationToken = default);
+
     Task<BindingSourceResponse> GetBindingSourceAsync(BindingSourceRequest request, CancellationToken cancellationToken = default) =>
         Task.FromResult(new BindingSourceResponse(request, false, Status: "This inspection session does not provide binding source navigation."));
+
     Task<AppearanceResponse> GetAppearanceAsync(AppearanceRequest request, CancellationToken cancellationToken = default) =>
         Task.FromResult(new AppearanceResponse(request, AppearanceSnapshot.Unavailable("This inspection session does not provide appearance details.")));
+
     Task<LiveDataCaptureResult> CaptureDataAsync(LiveDataCaptureRequest request, CancellationToken cancellationToken = default) =>
         Task.FromResult(new LiveDataCaptureResult(request, false, Status: "This inspection session does not capture data."));
+
     /// <summary>Steps of a UI test recording, as the application sends them while it records. Raised on the connection's reader thread.</summary>
-    event Action<UiTestRecordStepNotification>? UiTestStepsRecorded { add { } remove { } }
+    event Action<UiTestRecordStepNotification>? UiTestStepsRecorded
+    {
+        add { }
+        remove { }
+    }
+
     Task<UiTestRecordState> StartUiTestRecordingAsync(UiTestRecordStartRequest request, CancellationToken cancellationToken = default) =>
         Task.FromResult(new UiTestRecordState(false, 0, 0, false, "This inspection session cannot record UI tests."));
+
     Task<UiTestRecordState> StopUiTestRecordingAsync(UiTestRecordStopRequest request, CancellationToken cancellationToken = default) =>
         Task.FromResult(new UiTestRecordState(false, 0, 0, false, "This inspection session cannot record UI tests."));
+
     Task<UiTestRecordElementState> DescribeUiTestElementAsync(UiTestRecordDescribeRequest request, CancellationToken cancellationToken = default) =>
         Task.FromResult(new UiTestRecordElementState(false, "This inspection session cannot describe elements for UI tests."));
+
     Task<InspectionModuleCatalog> GetModulesAsync(CancellationToken cancellationToken = default);
     Task<InspectionPickState> SetPickingAsync(InspectionPickRequest request, CancellationToken cancellationToken = default);
     Task<InspectionHighlightResult> HighlightAsync(InspectionHighlightRequest request, CancellationToken cancellationToken = default);
@@ -98,10 +110,39 @@ public sealed class InspectionSession : IInspectionSession
     public string Token { get; }
     public string SessionId { get; }
     public int OwnerProcessId { get; }
-    public InspectionHello? Hello { get { lock (_stateGate) return _hello; } }
-    public bool IsConnected { get { lock (_stateGate) return _connected && !_closed; } }
-    public bool IsDebuggerPaused { get { lock (_stateGate) return _paused; } }
-    public string Status { get { lock (_stateGate) return _status; } }
+
+    public InspectionHello? Hello
+    {
+        get
+        {
+            lock (_stateGate) return _hello;
+        }
+    }
+
+    public bool IsConnected
+    {
+        get
+        {
+            lock (_stateGate) return _connected && !_closed;
+        }
+    }
+
+    public bool IsDebuggerPaused
+    {
+        get
+        {
+            lock (_stateGate) return _paused;
+        }
+    }
+
+    public string Status
+    {
+        get
+        {
+            lock (_stateGate) return _status;
+        }
+    }
+
     /// <summary>Raised on a transport thread; callers marshal to their UI dispatcher.</summary>
     public event Action? StateChanged;
 
@@ -230,7 +271,11 @@ public sealed class InspectionSession : IInspectionSession
         if (!IsValid(notification)) throw new InvalidDataException("The inspection agent sent recorded steps this version does not accept.");
         if (UiTestStepsRecorded is not { } handlers) return;
         foreach (Action<UiTestRecordStepNotification> handler in handlers.GetInvocationList())
-            try { handler(notification); } catch { /* A listener's failure must not close the inspection connection. */ }
+            try
+            {
+                handler(notification);
+            }
+            catch { /* A listener's failure must not close the inspection connection. */ }
     }
 
     internal static void ValidateBindingSourceResponse(BindingSourceRequest request, BindingSourceResponse result)
@@ -316,7 +361,11 @@ public sealed class InspectionSession : IInspectionSession
             if (_closed || _paused == paused) return;
             _paused = paused;
             if (paused) cancel = _running;
-            else { dispose = _running; _running = new CancellationTokenSource(); }
+            else
+            {
+                dispose = _running;
+                _running = new CancellationTokenSource();
+            }
             _status = paused ? "Inspection paused while the debugger has stopped managed threads."
                 : _connected ? "Connected to application process " + _hello!.ProcessId + "."
                 : "Waiting for the application's inspection agent…";
@@ -333,7 +382,11 @@ public sealed class InspectionSession : IInspectionSession
     private async Task ListenAsync()
     {
         using var deadline = new PauseAwareDeadline(_connectionTimeout, _lifetimeToken);
-        lock (_stateGate) { _connectionDeadline = deadline; deadline.SetPaused(_paused); }
+        lock (_stateGate)
+        {
+            _connectionDeadline = deadline;
+            deadline.SetPaused(_paused);
+        }
         try
         {
             await _pipe.WaitForConnectionAsync(deadline.Token).ConfigureAwait(false);
@@ -385,7 +438,10 @@ public sealed class InspectionSession : IInspectionSession
         {
             if (!_lifetimeToken.IsCancellationRequested) Close("Inspection unavailable: " + exception.Message, exception);
         }
-        finally { lock (_stateGate) _connectionDeadline = null; }
+        finally
+        {
+            lock (_stateGate) _connectionDeadline = null;
+        }
     }
 
     private async Task ReadResponsesAsync()
@@ -458,10 +514,16 @@ public sealed class InspectionSession : IInspectionSession
                     throw;
                 }
                 InspectionMessage response;
-                try { response = await completion.Task.WaitAsync(deadline.Token).ConfigureAwait(false); }
+                try
+                {
+                    response = await completion.Task.WaitAsync(deadline.Token).ConfigureAwait(false);
+                }
                 // The reader settles a request before it closes the session, and closing cancels this wait at once, while the
                 // settled request's own continuation is still waiting for a pool thread. What the request settled to is the outcome.
-                catch (OperationCanceledException) when (completion.Task.IsCompleted) { response = await completion.Task.ConfigureAwait(false); }
+                catch (OperationCanceledException) when (completion.Task.IsCompleted)
+                {
+                    response = await completion.Task.ConfigureAwait(false);
+                }
                 if (response.Error is { } error) throw new InvalidOperationException(error.Length <= 2000 ? error : error[..2000] + "…");
                 return response.GetPayload<T>();
             }
@@ -484,7 +546,10 @@ public sealed class InspectionSession : IInspectionSession
         finally
         {
             if (id != 0) _pending.TryRemove(id, out _);
-            try { _requests.Release(); }
+            try
+            {
+                _requests.Release();
+            }
             catch (ObjectDisposedException) { }
         }
     }
@@ -508,7 +573,10 @@ public sealed class InspectionSession : IInspectionSession
             {
                 if (acquired)
                 {
-                    try { _requests.Release(); }
+                    try
+                    {
+                        _requests.Release();
+                    }
                     catch (ObjectDisposedException) { }
                 }
             }
@@ -530,7 +598,10 @@ public sealed class InspectionSession : IInspectionSession
         _connection.TrySetException(failure);
         foreach (var pending in _pending.Values) pending.Completion.TrySetException(failure);
         _pending.Clear();
-        try { _lifetime.Cancel(); }
+        try
+        {
+            _lifetime.Cancel();
+        }
         catch (ObjectDisposedException) { }
         _pipe.Dispose();
         NotifyStateChanged();
@@ -540,7 +611,11 @@ public sealed class InspectionSession : IInspectionSession
     {
         if (StateChanged is not { } handlers) return;
         foreach (Action handler in handlers.GetInvocationList())
-            try { handler(); } catch { /* UI listeners cannot interrupt transport cleanup. */ }
+            try
+            {
+                handler();
+            }
+            catch { /* UI listeners cannot interrupt transport cleanup. */ }
     }
 
     private int _disposed;
@@ -585,6 +660,7 @@ public sealed class InspectionSession : IInspectionSession
             _started = Stopwatch.GetTimestamp();
             _timer = new Timer(_ => Expire(), null, timeout, Timeout.InfiniteTimeSpan);
         }
+
         public void SetPaused(bool paused)
         {
             lock (_gate)
@@ -603,20 +679,34 @@ public sealed class InspectionSession : IInspectionSession
                 _paused = paused;
             }
         }
+
         private void Expire()
         {
             lock (_gate)
             {
                 if (_disposed || _paused || _expired) return;
                 var remaining = _remaining - Stopwatch.GetElapsedTime(_started);
-                if (remaining > TimeSpan.Zero) { _timer.Change(remaining, Timeout.InfiniteTimeSpan); return; }
+                if (remaining > TimeSpan.Zero)
+                {
+                    _timer.Change(remaining, Timeout.InfiniteTimeSpan);
+                    return;
+                }
                 _expired = true;
             }
-            try { _source.Cancel(); } catch (ObjectDisposedException) { }
+            try
+            {
+                _source.Cancel();
+            }
+            catch (ObjectDisposedException) { }
         }
+
         public void Dispose()
         {
-            lock (_gate) { if (_disposed) return; _disposed = true; }
+            lock (_gate)
+            {
+                if (_disposed) return;
+                _disposed = true;
+            }
             _timer.Dispose();
             _source.Dispose();
         }

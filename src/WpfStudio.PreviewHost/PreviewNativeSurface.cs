@@ -331,6 +331,7 @@ internal sealed partial class PreviewNativeSurface(PreviewScene scene, Dispatche
     private sealed class NativeKeyboardSite(IKeyboardInputSink sink, PreviewNativeSurface owner) : IKeyboardInputSite
     {
         public IKeyboardInputSink Sink => sink;
+
         public bool OnNoMoreTabStops(TraversalRequest request)
         {
             // WPF invokes the site for directional navigation too. Arrow keys
@@ -339,6 +340,7 @@ internal sealed partial class PreviewNativeSurface(PreviewScene scene, Dispatche
                 (FocusNavigationDirection.Next or FocusNavigationDirection.Previous)) return false;
             return owner.NavigateNativeBoundary(request.FocusNavigationDirection);
         }
+
         public void Unregister() { }
     }
 }

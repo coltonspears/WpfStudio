@@ -244,7 +244,10 @@ public sealed class ProjectPropertyDocumentTests
             Assert.NotNull(inherited);
             Assert.Equal("Contoso", inherited.Values["authors"]);
         }
-        finally { root.Delete(true); }
+        finally
+        {
+            root.Delete(true);
+        }
     }
 
     [Fact]
@@ -313,7 +316,10 @@ public sealed class ProjectPropertyDocumentTests
             Assert.Equal(text.Replace("<Nullable>enable</Nullable>", "<Nullable>disable</Nullable>"), Encoding.UTF8.GetString(bytes[3..]));
             await Assert.ThrowsAsync<InvalidOperationException>(() => VerifiedFileWriter.WriteAsync(path, read, after, _ => null, CancellationToken.None));
         }
-        finally { folder.Delete(true); }
+        finally
+        {
+            folder.Delete(true);
+        }
     }
 
     [Fact]
@@ -331,6 +337,9 @@ public sealed class ProjectPropertyDocumentTests
             Assert.Equal(SdkProject, File.ReadAllText(path));
             Assert.Single(Directory.GetFiles(folder.FullName));
         }
-        finally { folder.Delete(true); }
+        finally
+        {
+            folder.Delete(true);
+        }
     }
 }

@@ -38,8 +38,15 @@ public sealed class TraceProfilerClient(string? hostPath = null) : ISharedTraceP
     {
         TraceSummary summary;
         // The engine forgets a recording the moment it is asked to stop it, whether or not a trace comes out.
-        try { summary = await CallAsync((p, t) => p.StopRecordingAsync(recordingId, t), cancellationToken, LongTimeout).ConfigureAwait(false); }
-        catch (Exception ex) when (ex is not ObjectDisposedException) { Raise(new(TraceChangeKind.RecordingEnded, recordingId)); throw; }
+        try
+        {
+            summary = await CallAsync((p, t) => p.StopRecordingAsync(recordingId, t), cancellationToken, LongTimeout).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not ObjectDisposedException)
+        {
+            Raise(new(TraceChangeKind.RecordingEnded, recordingId));
+            throw;
+        }
         Raise(new(TraceChangeKind.RecordingEnded, recordingId));
         Raise(new(TraceChangeKind.TraceOpened, summary.SessionId, Trace: summary));
         return summary;
@@ -47,7 +54,11 @@ public sealed class TraceProfilerClient(string? hostPath = null) : ISharedTraceP
 
     public async Task CancelRecordingAsync(string recordingId, CancellationToken cancellationToken = default)
     {
-        await CallAsync(async (p, t) => { await p.CancelRecordingAsync(recordingId, t).ConfigureAwait(false); return true; }, cancellationToken).ConfigureAwait(false);
+        await CallAsync(async (p, t) =>
+        {
+            await p.CancelRecordingAsync(recordingId, t).ConfigureAwait(false);
+            return true;
+        }, cancellationToken).ConfigureAwait(false);
         Raise(new(TraceChangeKind.RecordingEnded, recordingId));
     }
 
@@ -65,7 +76,11 @@ public sealed class TraceProfilerClient(string? hostPath = null) : ISharedTraceP
 
     public async Task CloseTraceAsync(string sessionId, CancellationToken cancellationToken = default)
     {
-        await CallAsync(async (p, t) => { await p.CloseTraceAsync(sessionId, t).ConfigureAwait(false); return true; }, cancellationToken).ConfigureAwait(false);
+        await CallAsync(async (p, t) =>
+        {
+            await p.CloseTraceAsync(sessionId, t).ConfigureAwait(false);
+            return true;
+        }, cancellationToken).ConfigureAwait(false);
         Raise(new(TraceChangeKind.TraceClosed, sessionId));
     }
 
@@ -91,7 +106,10 @@ public sealed class TraceProfilerClient(string? hostPath = null) : ISharedTraceP
             _disposed = true;
             (worker, _worker) = (_worker, null);
         }
-        finally { _start.Release(); }
+        finally
+        {
+            _start.Release();
+        }
         if (worker is not null)
         {
             worker.DetachLost();
@@ -104,11 +122,20 @@ public sealed class TraceProfilerClient(string? hostPath = null) : ISharedTraceP
         var worker = await WorkerAsync(token).ConfigureAwait(false);
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(token);
         budget.CancelAfter(timeout ?? CallTimeout);
-        try { return await call(worker.Proxy, budget.Token).ConfigureAwait(false); }
+        try
+        {
+            return await call(worker.Proxy, budget.Token).ConfigureAwait(false);
+        }
         // The worker honours cancellation, so a call that ran out of time has stopped there too: the worker and
         // everything else it holds stay usable.
-        catch (OperationCanceledException) when (!token.IsCancellationRequested) { throw new TimeoutException($"The profiler did not answer within {(timeout ?? CallTimeout).TotalMinutes:0} minutes."); }
-        catch (RemoteInvocationException ex) { throw Translate(ex); }
+        catch (OperationCanceledException) when (!token.IsCancellationRequested)
+        {
+            throw new TimeoutException($"The profiler did not answer within {(timeout ?? CallTimeout).TotalMinutes:0} minutes.");
+        }
+        catch (RemoteInvocationException ex)
+        {
+            throw Translate(ex);
+        }
         catch (Exception ex) when (ex is ConnectionLostException or ObjectDisposedException)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
@@ -151,7 +178,10 @@ public sealed class TraceProfilerClient(string? hostPath = null) : ISharedTraceP
             worker.AttachLost(() => _ = DropAsync(worker));
             return _worker = worker;
         }
-        finally { _start.Release(); }
+        finally
+        {
+            _start.Release();
+        }
     }
 
     /// <summary>Forgets a worker that stopped by itself, once, however many calls noticed.</summary>
@@ -163,7 +193,10 @@ public sealed class TraceProfilerClient(string? hostPath = null) : ISharedTraceP
             if (!ReferenceEquals(_worker, worker)) return;
             _worker = null;
         }
-        finally { _start.Release(); }
+        finally
+        {
+            _start.Release();
+        }
         worker.DetachLost();
         await worker.StopAsync().ConfigureAwait(false);
         Raise(new(TraceChangeKind.Reset, ""));
@@ -174,8 +207,14 @@ public sealed class TraceProfilerClient(string? hostPath = null) : ISharedTraceP
         // A listener that fails must not turn a finished call into a failed one.
         foreach (var handler in Changed?.GetInvocationList() ?? [])
         {
-            try { ((EventHandler<TraceChange>)handler)(this, change); }
-            catch (Exception ex) when (ex is not OutOfMemoryException) { System.Diagnostics.Trace.TraceError("A trace profiler listener failed: " + ex); }
+            try
+            {
+                ((EventHandler<TraceChange>)handler)(this, change);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                System.Diagnostics.Trace.TraceError("A trace profiler listener failed: " + ex);
+            }
         }
     }
 
@@ -243,7 +282,11 @@ public sealed class TraceProfilerClient(string? hostPath = null) : ISharedTraceP
                 await process.StopAsync(TimeSpan.Zero).ConfigureAwait(false);
                 throw new InvalidOperationException(ex.ExitCode is { } code ? $"The profiling worker exited with code {code} before connecting. {ex.ErrorTail}" : "The profiling worker did not connect. " + ex.ErrorTail, ex);
             }
-            catch { await process.StopAsync(TimeSpan.Zero).ConfigureAwait(false); throw; }
+            catch
+            {
+                await process.StopAsync(TimeSpan.Zero).ConfigureAwait(false);
+                throw;
+            }
         }
 
         /// <summary>Closing the pipe lets the worker stop its recordings and finish their files before it exits.</summary>

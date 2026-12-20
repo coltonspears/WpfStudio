@@ -37,11 +37,14 @@ public sealed partial class GitWorktreeRow(GitWorktreeState state) : ObservableO
     public bool IsCurrent => State.IsCurrent;
     public bool IsMissing => State.IsMissing;
     public bool IsLocked => State.Info.IsLocked;
+
     /// <summary>Null until counted; a missing or bare worktree is never counted.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ChangesText))]
     public partial int? ChangeCount { get; set; }
+
     public bool CanCount => !IsMissing && !State.Info.IsBare;
+
     public string ChangesText => !CanCount ? "" : ChangeCount switch
     {
         null => "counting changes…",
@@ -52,8 +55,14 @@ public sealed partial class GitWorktreeRow(GitWorktreeState state) : ObservableO
 
     private static string Display(string path)
     {
-        try { return GitWorktreePaths.Normalize(path); }
-        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException) { return path; }
+        try
+        {
+            return GitWorktreePaths.Normalize(path);
+        }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return path;
+        }
     }
 }
 
@@ -163,13 +172,16 @@ public sealed partial class GitWorktreesViewModel : ObservableObject, IRecipient
     partial void OnSelectedChoiceChanged(GitWorktreeBranchChoice? value) => FormChanged();
     partial void OnNewBranchNameChanged(string value) => FormChanged();
     partial void OnStartPointChanged(string? value) => Validate();
+
     partial void OnFolderChanged(string value)
     {
         if (!_settingFolder) _folderEdited = value.Trim().Length > 0;
         if (!_folderEdited && !_settingFolder) SuggestFolder();
         Validate();
     }
+
     partial void OnSelectedChanged(GitWorktreeRow? value) => NotifyCommands();
+
     partial void OnIsFormOpenChanged(bool value)
     {
         if (value)
@@ -238,7 +250,10 @@ public sealed partial class GitWorktreesViewModel : ObservableObject, IRecipient
             NotifyCommands();
             foreach (var row in Worktrees.Where(row => row.CanCount).ToList())
             {
-                try { row.ChangeCount = await Task.Run(() => _git.CountWorktreeChangesAsync(row.Path, token), token); }
+                try
+                {
+                    row.ChangeCount = await Task.Run(() => _git.CountWorktreeChangesAsync(row.Path, token), token);
+                }
                 catch (Exception exception) when (exception is InvalidOperationException or Win32Exception or IOException) { /* A worktree Git cannot read shows no count. */ }
             }
         }
@@ -343,9 +358,15 @@ public sealed partial class GitWorktreesViewModel : ObservableObject, IRecipient
     {
         if (_host.RepositoryRoot is not { } root) return;
         _settingFolder = true;
-        try { Folder = GitWorktreePlan.SuggestFolder(root, BranchForFolder); }
+        try
+        {
+            Folder = GitWorktreePlan.SuggestFolder(root, BranchForFolder);
+        }
         catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException) { }
-        finally { _settingFolder = false; }
+        finally
+        {
+            _settingFolder = false;
+        }
     }
 
     /// <summary>Checks the form; the folder check reads the disk for that one folder only.</summary>
@@ -365,6 +386,7 @@ public sealed partial class GitWorktreesViewModel : ObservableObject, IRecipient
 
     private string? BusyProblem => _host.RepositoryRoot is null ? "Open a solution or project in a Git repository first."
         : !_host.CanOperate ? "Wait for the Git action that is running to finish." : _loadedRoot is null ? "The worktree list has not been read yet." : null;
+
     private string? SelectionProblem => BusyProblem ?? (Selected is null ? "Select a worktree in the list." : null);
     private string? ShellProblem => Shell is null ? "This needs the main window." : null;
 
@@ -447,7 +469,10 @@ public sealed partial class GitWorktreesViewModel : ObservableObject, IRecipient
             Shell!.OpenWorktreeInNewWindow(workspace);
             _host.ReportStatus("Opening " + System.IO.Path.GetFileName(workspace) + " in a new window…");
         }
-        catch (Exception exception) when (exception is InvalidOperationException or Win32Exception or IOException) { Error = "Another window could not start: " + exception.Message; }
+        catch (Exception exception) when (exception is InvalidOperationException or Win32Exception or IOException)
+        {
+            Error = "Another window could not start: " + exception.Message;
+        }
     }
 
     /// <summary>The solution or project to open in the selected worktree, found off the UI thread; null (with the reason shown) when there is none.</summary>

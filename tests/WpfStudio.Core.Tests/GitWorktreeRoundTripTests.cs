@@ -202,7 +202,12 @@ public sealed class GitWorktreeRoundTripTests
 
     private sealed class Repo : IDisposable
     {
-        private Repo(string container, string root) { Container = container; Root = root; }
+        private Repo(string container, string root)
+        {
+            Container = container;
+            Root = root;
+        }
+
         public string Container { get; }
         public string Root { get; }
 
@@ -224,7 +229,13 @@ public sealed class GitWorktreeRoundTripTests
         }
 
         public void Write(string name, string text) => File.WriteAllText(Path.Combine(Root, name), text);
-        public void Commit(string message) { Run("add", "--all"); Run("commit", "--quiet", "-m", message); }
+
+        public void Commit(string message)
+        {
+            Run("add", "--all");
+            Run("commit", "--quiet", "-m", message);
+        }
+
         public string Head() => Run("rev-parse", "HEAD").Trim();
         public IReadOnlyList<GitWorktreeInfo> List() => GitWorktreeListParser.Parse(Run(GitWorktreeArguments.List()));
         public IReadOnlyList<GitRefInfo> Refs() => GitRefList.Parse(Run("for-each-ref", GitRefList.Format, "refs/heads", "refs/remotes", "refs/tags"));

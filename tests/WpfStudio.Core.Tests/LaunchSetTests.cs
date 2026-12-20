@@ -9,7 +9,10 @@ public sealed class LaunchSetTests : IDisposable
     private string Workspace => Path.Combine(_root, "repo");
     private string Project(string name) => Path.Combine(Workspace, "src", name, name + ".csproj");
 
-    public void Dispose() { if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true); }
+    public void Dispose()
+    {
+        if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true);
+    }
 
     [Fact]
     public void EntriesKeepTheirOrderAndNewProjectsAreListedAfterThemAsNone()

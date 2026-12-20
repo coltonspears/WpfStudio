@@ -20,7 +20,15 @@ public sealed class LanguageFeatureWorkerTests : IAsyncLifetime
         Assert.Equal(0, restore.ExitCode);
     }
 
-    public Task DisposeAsync() { try { Directory.Delete(_directory, true); } catch (IOException) { } return Task.CompletedTask; }
+    public Task DisposeAsync()
+    {
+        try
+        {
+            Directory.Delete(_directory, true);
+        }
+        catch (IOException) { }
+        return Task.CompletedTask;
+    }
 
     [Fact]
     public async Task QuickActionsListAndComputeReviewedEdits()
@@ -410,7 +418,11 @@ public sealed class LanguageFeatureWorkerTests : IAsyncLifetime
         Assert.True((await engine.UpdateDocumentAsync(new(Source, text, 1, Analyze: false))).Accepted);
         using var pushes = new SemaphoreSlim(0);
         var pushed = 0;
-        engine.ProjectDiagnosticsChanged += (_, _) => { Interlocked.Increment(ref pushed); pushes.Release(); };
+        engine.ProjectDiagnosticsChanged += (_, _) =>
+        {
+            Interlocked.Increment(ref pushed);
+            pushes.Release();
+        };
         var invalidations = 0;
         engine.SemanticStateChanged += (_, _) => Interlocked.Increment(ref invalidations);
         engine.NameProjectionChanged += (_, _) => Interlocked.Increment(ref invalidations);

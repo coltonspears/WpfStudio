@@ -10,7 +10,13 @@ namespace WpfStudio.Core.Updates;
 /// </summary>
 public sealed class ReleaseVersion : IComparable<ReleaseVersion>, IEquatable<ReleaseVersion>
 {
-    private ReleaseVersion(int major, int minor, int patch, string prerelease) { Major = major; Minor = minor; Patch = patch; Prerelease = prerelease; }
+    private ReleaseVersion(int major, int minor, int patch, string prerelease)
+    {
+        Major = major;
+        Minor = minor;
+        Patch = patch;
+        Prerelease = prerelease;
+    }
 
     public int Major { get; }
     public int Minor { get; }
@@ -57,7 +63,8 @@ public sealed class ReleaseVersion : IComparable<ReleaseVersion>, IEquatable<Rel
     private static int ComparePrerelease(string left, string right)
     {
         if (left.Length == 0 || right.Length == 0) return right.Length.CompareTo(left.Length);
-        var a = left.Split('.'); var b = right.Split('.');
+        var a = left.Split('.');
+        var b = right.Split('.');
         for (var i = 0; i < Math.Min(a.Length, b.Length); i++)
         {
             var aNumber = int.TryParse(a[i], NumberStyles.None, CultureInfo.InvariantCulture, out var x);

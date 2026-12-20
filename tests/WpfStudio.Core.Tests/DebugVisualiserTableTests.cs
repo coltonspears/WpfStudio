@@ -314,7 +314,12 @@ public sealed class DebugVisualiserTableTests
         public int GeneratedLength { get; init; }
         public List<(int Reference, int Start, int Count)> Requests { get; } = [];
         public bool IsCurrent => true;
-        public event Action<string>? Expired { add { } remove { } }
+
+        public event Action<string>? Expired
+        {
+            add { }
+            remove { }
+        }
 
         public DebugVisualiserValue Add(string name, string type, params DebugVisualiserValue[] members)
         {

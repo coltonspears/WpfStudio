@@ -33,7 +33,10 @@ public sealed partial class XamlFormattingService
                     return Reject("The XAML tree exceeds the formatting depth or element budget.");
             }
         }
-        catch (XmlException) { return Reject("XAML formatting requires well-formed XML without a document type declaration. No edits were made."); }
+        catch (XmlException)
+        {
+            return Reject("XAML formatting requires well-formed XML without a document type declaration. No edits were made.");
+        }
 
         var document = Scan(text, token);
         string newline = options.NewLine ?? ExistingNewline(text);
@@ -51,14 +54,21 @@ public sealed partial class XamlFormattingService
             // entity-encoded whitespace, nonbreaking spaces, and opaque text content.
             if (!XmlWhitespace(text.AsSpan(start, end - start))) return;
             if (edits.Count >= MaximumEdits || (addedCharacters += Math.Max(0, replacement.Length - (end - start))) > 4_000_000)
-            { exceeded = true; return; }
+            {
+                exceeded = true;
+                return;
+            }
             edits.Add(new(start, end - start, replacement));
         }
 
         foreach (var node in document.Elements)
         {
             token.ThrowIfCancellationRequested();
-            if (node.Parent?.OpaqueContents == true) { node.OpaqueContents = true; continue; }
+            if (node.Parent?.OpaqueContents == true)
+            {
+                node.OpaqueContents = true;
+                continue;
+            }
             var policy = ContentPolicyFor(node.Syntax, resolver, options.UseKnownFrameworkContent);
             node.OpaqueContents = policy == ContentPolicy.Opaque;
             if (node.Syntax.Namespace == Language && node.Syntax.LocalName is "XData" or "Code") node.OpaqueContents = true;
@@ -113,7 +123,9 @@ public sealed partial class XamlFormattingService
         foreach (char character in value) if (character is not (' ' or '\t' or '\n' or '\r')) return false;
         return true;
     }
+
     private static bool HasNewline(ReadOnlySpan<char> value) => value.Contains('\n') || value.Contains('\r');
+
     private static string ExistingNewline(string text)
     {
         int index = text.IndexOfAny(['\r', '\n']);
@@ -125,6 +137,7 @@ public sealed partial class XamlFormattingService
         public int Start { get; } = start;
         public int End { get; set; } = end;
     }
+
     private sealed class Tag(Element syntax, Tag? parent, int start) : Piece(start, 0)
     {
         public Element Syntax { get; } = syntax;
@@ -141,6 +154,7 @@ public sealed partial class XamlFormattingService
         public bool PreserveSpace { get; set; }
         public bool OpaqueContents { get; set; }
     }
+
     private sealed record RawAttribute(XamlSyntax.Attribute Syntax, int NameEnd, int EqualsPosition, int QuoteStart, int End);
     private sealed record Document(List<Tag> Elements, List<Piece> Children);
 
@@ -151,7 +165,10 @@ public sealed partial class XamlFormattingService
         var elements = new List<Tag>();
         var roots = new List<Piece>();
         var stack = new Stack<Tag>();
-        void Add(Piece piece) { if (stack.TryPeek(out var parent)) parent.Children.Add(piece); else roots.Add(piece); }
+        void Add(Piece piece)
+        {
+            if (stack.TryPeek(out var parent)) parent.Children.Add(piece); else roots.Add(piece);
+        }
         for (int position = 0; position < text.Length;)
         {
             token.ThrowIfCancellationRequested();
@@ -159,15 +176,24 @@ public sealed partial class XamlFormattingService
             if (start < 0) break;
             if (stack.TryPeek(out var current) && !XmlWhitespace(text.AsSpan(position, start - position))) current.HasText = true;
             if (text.AsSpan(start).StartsWith("<!--"))
-            { position = text.IndexOf("-->", start + 4, StringComparison.Ordinal) + 3; Add(new(start, position)); continue; }
+            {
+                position = text.IndexOf("-->", start + 4, StringComparison.Ordinal) + 3;
+                Add(new(start, position));
+                continue;
+            }
             if (text.AsSpan(start).StartsWith("<![CDATA["))
             {
                 position = text.IndexOf("]]>", start + 9, StringComparison.Ordinal) + 3;
                 if (current is not null) current.HasText = true;
-                Add(new(start, position)); continue;
+                Add(new(start, position));
+                continue;
             }
             if (text.AsSpan(start).StartsWith("<?"))
-            { position = text.IndexOf("?>", start + 2, StringComparison.Ordinal) + 2; Add(new(start, position)); continue; }
+            {
+                position = text.IndexOf("?>", start + 2, StringComparison.Ordinal) + 2;
+                Add(new(start, position));
+                continue;
+            }
             if (text[start + 1] == '/')
             {
                 var closed = stack.Pop();
@@ -185,7 +211,8 @@ public sealed partial class XamlFormattingService
             var syntax = new Element(text[nameStart..position], current?.Syntax, nameStart);
             current?.Syntax.Children.Add(syntax);
             var tag = new Tag(syntax, current, start);
-            Add(tag); elements.Add(tag);
+            Add(tag);
+            elements.Add(tag);
             while (true)
             {
                 while (char.IsWhiteSpace(text[position])) position++;

@@ -88,7 +88,10 @@ public sealed partial class MemoryProfilerViewModel
             _graphObject = objectId;
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) { if (!_disposed && graphRevision == _graphRevision) Status = "Graph update failed: " + ex.Message; }
+        catch (Exception ex)
+        {
+            if (!_disposed && graphRevision == _graphRevision) Status = "Graph update failed: " + ex.Message;
+        }
     }
 
     /// <summary>Adds one hop of owners or referenced objects to the displayed graph, keeping the current layout anchor.</summary>
@@ -108,8 +111,14 @@ public sealed partial class MemoryProfilerViewModel
             Status = more.Description;
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) { if (!_disposed) Status = "Graph expansion failed: " + ex.Message; }
-        finally { IsExpandingGraph = false; }
+        catch (Exception ex)
+        {
+            if (!_disposed) Status = "Graph expansion failed: " + ex.Message;
+        }
+        finally
+        {
+            IsExpandingGraph = false;
+        }
     }
 
     public static MemoryGraph Merge(MemoryGraph current, MemoryGraph more)
@@ -123,5 +132,8 @@ public sealed partial class MemoryProfilerViewModel
     }
 
     [RelayCommand]
-    private void InspectGraphSelection() { if (GraphSelectedObjectId is int id) Browser.InspectObjectAsync(id, _lifetime.Token).Forget(ReportFault); }
+    private void InspectGraphSelection()
+    {
+        if (GraphSelectedObjectId is int id) Browser.InspectObjectAsync(id, _lifetime.Token).Forget(ReportFault);
+    }
 }

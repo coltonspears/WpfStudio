@@ -21,9 +21,18 @@ internal static class NativePreviewTestState
             + $"Application={appState}; status={pane.Status}";
     }
 
-    [DllImport("user32")] private static extern bool IsWindow(nint hwnd);
-    [DllImport("user32")] private static extern uint GetDpiForWindow(nint hwnd);
-    [DllImport("user32")] private static extern nint GetWindowDpiAwarenessContext(nint hwnd);
-    [DllImport("user32")] private static extern nint GetThreadDpiAwarenessContext();
-    [DllImport("user32")] private static extern bool AreDpiAwarenessContextsEqual(nint first, nint second);
+    [DllImport("user32")]
+    private static extern bool IsWindow(nint hwnd);
+
+    [DllImport("user32")]
+    private static extern uint GetDpiForWindow(nint hwnd);
+
+    [DllImport("user32")]
+    private static extern nint GetWindowDpiAwarenessContext(nint hwnd);
+
+    [DllImport("user32")]
+    private static extern nint GetThreadDpiAwarenessContext();
+
+    [DllImport("user32")]
+    private static extern bool AreDpiAwarenessContextsEqual(nint first, nint second);
 }

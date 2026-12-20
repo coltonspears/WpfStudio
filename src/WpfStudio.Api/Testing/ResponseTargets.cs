@@ -62,7 +62,11 @@ public sealed record ResponseTargets(IReadOnlyList<string> HeaderNames, IReadOnl
                 {
                     open.Pop();
                     open.Push(array with { Items = array.Items + 1 });
-                    if (array.Items > 0) { if (reader.TokenType is JsonTokenType.StartObject or JsonTokenType.StartArray) reader.Skip(); continue; }
+                    if (array.Items > 0)
+                    {
+                        if (reader.TokenType is JsonTokenType.StartObject or JsonTokenType.StartArray) reader.Skip();
+                        continue;
+                    }
                     path = JsonPath.Item(array.Path, 0);
                 }
                 else path = JsonPath.Child(open.Peek().Path, property);

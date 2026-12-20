@@ -71,6 +71,14 @@ public sealed class BindingSourceCatalogTests(PreviewFixture fixture)
     public sealed class CountedSource
     {
         public int GetterCalls;
-        public string Value { get { GetterCalls++; return "Observed"; } }
+
+        public string Value
+        {
+            get
+            {
+                GetterCalls++;
+                return "Observed";
+            }
+        }
     }
 }

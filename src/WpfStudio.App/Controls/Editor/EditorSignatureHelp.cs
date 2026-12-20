@@ -38,8 +38,14 @@ internal sealed class EditorSignatureHelp
         chrome.SetResourceReference(Border.BackgroundProperty, "RaisedBrush");
         chrome.SetResourceReference(Border.BorderBrushProperty, "StrongBorderBrush");
         _popup.Child = chrome;
-        owner.TextArea.Caret.PositionChanged += (_, _) => { if (IsOpen) Request(follow: true); };
-        owner.TextArea.TextView.ScrollOffsetChanged += (_, _) => { if (IsOpen && _shown is { } shown) Place(shown.Start); };
+        owner.TextArea.Caret.PositionChanged += (_, _) =>
+        {
+            if (IsOpen) Request(follow: true);
+        };
+        owner.TextArea.TextView.ScrollOffsetChanged += (_, _) =>
+        {
+            if (IsOpen && _shown is { } shown) Place(shown.Start);
+        };
     }
 
     public bool IsOpen => _popup.IsOpen;
@@ -52,7 +58,9 @@ internal sealed class EditorSignatureHelp
 
     public void Close()
     {
-        _request?.Cancel(); _request?.Dispose(); _request = null;
+        _request?.Cancel();
+        _request?.Dispose();
+        _request = null;
         _popup.IsOpen = false;
         _shown = null;
         _picked = false;
@@ -70,9 +78,14 @@ internal sealed class EditorSignatureHelp
 
     private void Request(bool follow)
     {
-        _request?.Cancel(); _request?.Dispose();
+        _request?.Cancel();
+        _request?.Dispose();
         _request = null;
-        if (_owner.ViewModel is not { IsCSharp: true } vm) { Close(); return; }
+        if (_owner.ViewModel is not { IsCSharp: true } vm)
+        {
+            Close();
+            return;
+        }
         var request = _request = new CancellationTokenSource();
         RequestAsync(vm, follow, request.Token).Forget(vm.ReportFault);
     }
@@ -90,8 +103,16 @@ internal sealed class EditorSignatureHelp
             // The caret or the text moved on while the worker answered, as when an argument is typed straight after its
             // bracket. The answer is for a place the caret has left: neither shown nor taken as "no call here", but asked
             // again once the caret rests. A closed card has nothing else watching the caret for it.
-            if (_owner.CaretOffset != offset || vm.State.Version != version) { Request(follow: true); return; }
-            if (result is null || !_owner.IsKeyboardFocusWithin) { Close(); return; }
+            if (_owner.CaretOffset != offset || vm.State.Version != version)
+            {
+                Request(follow: true);
+                return;
+            }
+            if (result is null || !_owner.IsKeyboardFocusWithin)
+            {
+                Close();
+                return;
+            }
             Show(result);
         }
         catch (OperationCanceledException) { }
@@ -100,13 +121,21 @@ internal sealed class EditorSignatureHelp
     private void Show(SignatureHelpResult result)
     {
         bool sameCall = IsOpen && _shown is { } previous && previous.Start == result.Start && previous.Signatures.Count == result.Signatures.Count;
-        if (!sameCall || !_picked) { _selected = Math.Clamp(result.ActiveSignature, 0, result.Signatures.Count - 1); _picked = false; }
+        if (!sameCall || !_picked)
+        {
+            _selected = Math.Clamp(result.ActiveSignature, 0, result.Signatures.Count - 1);
+            _picked = false;
+        }
         // An overload that has no parameter for the argument being typed gives way to the next one that has.
         if (!Takes(result.Signatures[_selected], result))
             for (int step = 1; step < result.Signatures.Count; step++)
             {
                 int candidate = (_selected + step) % result.Signatures.Count;
-                if (Takes(result.Signatures[candidate], result)) { _selected = candidate; break; }
+                if (Takes(result.Signatures[candidate], result))
+                {
+                    _selected = candidate;
+                    break;
+                }
             }
         _shown = result;
         Render(result);
@@ -208,6 +237,10 @@ internal sealed class EditorSignatureHelp
         _popup.PlacementRectangle = anchor;
         _popup.VerticalOffset = -2;
         // An open popup only moves when one of its offsets changes.
-        if (_popup.IsOpen) { _popup.HorizontalOffset += 0.01; _popup.HorizontalOffset -= 0.01; }
+        if (_popup.IsOpen)
+        {
+            _popup.HorizontalOffset += 0.01;
+            _popup.HorizontalOffset -= 0.01;
+        }
     }
 }

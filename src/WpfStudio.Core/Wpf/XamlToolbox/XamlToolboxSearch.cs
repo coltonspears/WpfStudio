@@ -99,8 +99,10 @@ public static partial class XamlToolboxSearch
 
     [GeneratedRegex(@"\b[A-Za-z]+")]
     private static partial Regex WordPattern();
+
     [GeneratedRegex(@"\bnamespace\s+([\w.]+)")]
     private static partial Regex NamespacePattern();
+
     [GeneratedRegex(@"(?<modifiers>(?:\b(?:public|internal|sealed|partial|abstract|static)\s+)*)\bclass\s+(?<name>\w+)\s*:\s*(?<base>[\w.]+)")]
     private static partial Regex ClassPattern();
 }
@@ -122,7 +124,10 @@ public sealed class XamlToolboxRecent(string path)
             await using var stream = File.OpenRead(path);
             _ids = (await JsonSerializer.DeserializeAsync<List<string>>(stream, cancellationToken: token).ConfigureAwait(false) ?? []).Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal).Take(Capacity).ToList();
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException) { _ids = []; }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
+        {
+            _ids = [];
+        }
     }
 
     /// <summary>Puts <paramref name="id"/> first and writes the list.</summary>

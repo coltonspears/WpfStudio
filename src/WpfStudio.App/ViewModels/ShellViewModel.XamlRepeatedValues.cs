@@ -19,7 +19,11 @@ public sealed partial class ShellViewModel : IXamlRepeatedValuesHost
     [RelayCommand]
     private void FindRepeatedXamlValues()
     {
-        if (Workspace is null) { Status = "Open a solution to find repeated XAML values"; return; }
+        if (Workspace is null)
+        {
+            Status = "Open a solution to find repeated XAML values";
+            return;
+        }
         var repeated = ShowRepeatedValues();
         if (!repeated.IsRunning) repeated.FindCommand.Execute(null);
     }
@@ -35,22 +39,35 @@ public sealed partial class ShellViewModel : IXamlRepeatedValuesHost
     /// <summary>The editor's "Use resource 'Key' everywhere (n)": a fresh search of that value, then the review of every place that can use it.</summary>
     private Task UseXamlResourceEverywhereAsync((string Kind, string Value, string Key) everywhere)
     {
-        if (Workspace is null) { Status = "Open a solution to use a resource everywhere"; return Task.CompletedTask; }
+        if (Workspace is null)
+        {
+            Status = "Open a solution to use a resource everywhere";
+            return Task.CompletedTask;
+        }
         return ShowRepeatedValues().UseResourceEverywhereAsync(everywhere.Kind, everywhere.Value, everywhere.Key);
     }
 
     WorkspaceSnapshot? IXamlRepeatedValuesHost.Workspace => Workspace;
     CancellationToken IXamlRepeatedValuesHost.Lifetime => _lifetime.Token;
     long IXamlRepeatedValuesHost.SourceRevision => XamlAnalysis.IndexRevision;
+
     // The Cleanup tab's own signal: both follow every change to XAML or C# text.
-    event Action? IXamlRepeatedValuesHost.SourcesChanged { add => _cleanupSourcesChanged += value; remove => _cleanupSourcesChanged -= value; }
+    event Action? IXamlRepeatedValuesHost.SourcesChanged
+    {
+        add => _cleanupSourcesChanged += value;
+        remove => _cleanupSourcesChanged -= value;
+    }
+
     Task IXamlRepeatedValuesHost.GuardAsync(Func<Task> action) => GuardAsync(action);
     void IXamlRepeatedValuesHost.ReportStatus(string status) => Status = status;
     IReadOnlyList<XamlDocumentOverlay> IXamlRepeatedValuesHost.OpenXamlOverlays() => ((IXamlCleanupHost)this).OpenXamlOverlays();
+
     Task<XamlRepeatedValuesResult> IXamlRepeatedValuesHost.FindXamlRepeatedValuesAsync(XamlRepeatedValuesRequest request, CancellationToken token) =>
         _workspace.FindXamlRepeatedValuesAsync(request, token);
+
     Task<XamlRefactoringResult> IXamlRepeatedValuesHost.EditXamlRepeatedValuesAsync(XamlRepeatedValueEditRequest request, CancellationToken token) =>
         _workspace.EditXamlRepeatedValuesAsync(request, token);
+
     Task IXamlRepeatedValuesHost.NavigateAsync(string path, int line, int column) => NavigateAsync(path, line, column);
 
     /// <summary>
@@ -69,9 +86,14 @@ public sealed partial class ShellViewModel : IXamlRepeatedValuesHost
             bool Current() => !_disposed && targets.All(unchanged => unchanged());
             switch (await _verifiedEdits.ReviewAsync(title, changes, string.Join(Environment.NewLine, edit.Warnings), Current))
             {
-                case VerifiedEditReview.Unchanged: Status = "This would change nothing."; return;
-                case VerifiedEditReview.Declined: Status = title + ": cancelled"; return;
-                case VerifiedEditReview.StaleBeforeReview or VerifiedEditReview.StaleAfterReview: throw new InvalidOperationException(RepeatedValuesStale);
+                case VerifiedEditReview.Unchanged:
+                    Status = "This would change nothing.";
+                    return;
+                case VerifiedEditReview.Declined:
+                    Status = title + ": cancelled";
+                    return;
+                case VerifiedEditReview.StaleBeforeReview or VerifiedEditReview.StaleAfterReview:
+                    throw new InvalidOperationException(RepeatedValuesStale);
             }
             await _verifiedEdits.ApplyAsync(changes, Current, _lifetime.Token);
             applied = true;

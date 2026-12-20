@@ -16,7 +16,11 @@ public sealed partial class ShellViewModel : IUnusedCodeHost
     [RelayCommand]
     private void FindUnusedCode()
     {
-        if (Workspace is null) { Status = "Open a solution to find unused code"; return; }
+        if (Workspace is null)
+        {
+            Status = "Open a solution to find unused code";
+            return;
+        }
         if (UnusedCode is null)
         {
             UnusedCode = new(this);
@@ -33,9 +37,11 @@ public sealed partial class ShellViewModel : IUnusedCodeHost
 
     WorkspaceSnapshot? IUnusedCodeHost.Workspace => Workspace;
     string? IUnusedCodeHost.ActivePath => ActiveDocument?.State.Path;
+
     IReadOnlyList<XamlDocumentOverlay> IUnusedCodeHost.OpenXamlOverlays() => [.. _store.Documents
         .Where(document => document.Path.EndsWith(".xaml", StringComparison.OrdinalIgnoreCase))
         .Select(document => new XamlDocumentOverlay(document.Path, document.Content, document.Version))];
+
     Task<UnusedCodeReport> IUnusedCodeHost.FindUnusedCodeAsync(UnusedCodeRequest request, CancellationToken token) => _workspace.FindUnusedCodeAsync(request, token);
     Task<WorkspaceEditResult> IUnusedCodeHost.RemoveUnusedCodeAsync(UnusedCodeRemovalRequest request, CancellationToken token) => _workspace.RemoveUnusedCodeAsync(request, token);
     Task<bool> IUnusedCodeHost.ReviewAndApplyAsync(string title, WorkspaceEditResult result) => ReviewAndApplyAsync(title, result);
@@ -44,6 +50,7 @@ public sealed partial class ShellViewModel : IUnusedCodeHost
     Task<IReadOnlyList<string>> IUnusedCodeHost.LoadIgnoredAsync(string workspacePath, CancellationToken token) => UnusedCodeIgnored.LoadAsync(workspacePath, token);
     Task IUnusedCodeHost.SaveIgnoredAsync(string workspacePath, IReadOnlyList<string> keys, CancellationToken token) => UnusedCodeIgnored.SaveAsync(workspacePath, keys, token);
     void IUnusedCodeHost.ShowStatus(string status) => Status = status;
+
     void IUnusedCodeHost.UnusedCodeOverlayChanged()
     {
         UpdateDesignerOverlay();

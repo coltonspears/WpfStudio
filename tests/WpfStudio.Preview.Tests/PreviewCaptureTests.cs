@@ -133,7 +133,14 @@ public sealed class PreviewCaptureEngineTests(PreviewFixture fixture)
             });
             AssertUnavailable(await capture, 815);
         }
-        finally { fixture.OnDispatcher(() => { engine.Dispose(); return true; }); }
+        finally
+        {
+            fixture.OnDispatcher(() =>
+            {
+                engine.Dispose();
+                return true;
+            });
+        }
     }
 
     private static void AssertUnavailable(PreviewSnapshot result, long version)
@@ -251,10 +258,15 @@ public sealed class CaptureStateData(string title) : INotifyPropertyChanged
 {
     public event PropertyChangedEventHandler? PropertyChanged;
     public string Identity { get; } = Guid.NewGuid().ToString("D");
+
     public string Title
     {
         get => title;
-        set { title = value; PropertyChanged?.Invoke(this, new(nameof(Title))); }
+        set
+        {
+            title = value;
+            PropertyChanged?.Invoke(this, new(nameof(Title)));
+        }
     }
 }
 

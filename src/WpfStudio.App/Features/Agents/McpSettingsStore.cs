@@ -32,8 +32,14 @@ public sealed class McpSettingsStore(string directory)
     public async Task<McpConfiguration> LoadAsync(CancellationToken token = default)
     {
         if (!File.Exists(_path)) return new();
-        try { return JsonSerializer.Deserialize<McpConfiguration>(await File.ReadAllTextAsync(_path, token)) ?? new(); }
-        catch (JsonException) { return new(); }
+        try
+        {
+            return JsonSerializer.Deserialize<McpConfiguration>(await File.ReadAllTextAsync(_path, token)) ?? new();
+        }
+        catch (JsonException)
+        {
+            return new();
+        }
     }
 
     public Task SaveAsync(McpConfiguration settings, CancellationToken token = default) =>
@@ -42,8 +48,14 @@ public sealed class McpSettingsStore(string directory)
     public static string Protect(string token)
     {
         byte[] bytes = Encoding.UTF8.GetBytes(token);
-        try { return Convert.ToBase64String(ProtectedData.Protect(bytes, Entropy, DataProtectionScope.CurrentUser)); }
-        finally { CryptographicOperations.ZeroMemory(bytes); }
+        try
+        {
+            return Convert.ToBase64String(ProtectedData.Protect(bytes, Entropy, DataProtectionScope.CurrentUser));
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(bytes);
+        }
     }
 
     /// <summary>Null when there is no token, or when this Windows account cannot unlock the saved one (a copied profile, another machine).</summary>
@@ -56,7 +68,13 @@ public sealed class McpSettingsStore(string directory)
             bytes = ProtectedData.Unprotect(Convert.FromBase64String(settings.ProtectedToken), Entropy, DataProtectionScope.CurrentUser);
             return Encoding.UTF8.GetString(bytes);
         }
-        catch (Exception ex) when (ex is CryptographicException or FormatException) { return null; }
-        finally { if (bytes is not null) CryptographicOperations.ZeroMemory(bytes); }
+        catch (Exception ex) when (ex is CryptographicException or FormatException)
+        {
+            return null;
+        }
+        finally
+        {
+            if (bytes is not null) CryptographicOperations.ZeroMemory(bytes);
+        }
     }
 }

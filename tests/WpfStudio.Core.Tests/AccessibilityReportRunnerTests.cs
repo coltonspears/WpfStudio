@@ -77,7 +77,11 @@ public sealed class AccessibilityReportRunnerTests
         using var cancel = new CancellationTokenSource();
         var result = await AccessibilityReportRunner.RunAsync([new("A", "A.csproj", 1), new("B", "B.csproj", 1)], async (project, token) =>
         {
-            if (project == "B.csproj") { await cancel.CancelAsync(); token.ThrowIfCancellationRequested(); }
+            if (project == "B.csproj")
+            {
+                await cancel.CancelAsync();
+                token.ThrowIfCancellationRequested();
+            }
             return new XamlProjectAnalysisResult(1, 1, true, [File("A.xaml", Diagnostic("WSA002", "Info", "A.xaml", 3))], 1);
         }, Root, When, null, cancel.Token);
         Assert.True(result!.Cancelled);

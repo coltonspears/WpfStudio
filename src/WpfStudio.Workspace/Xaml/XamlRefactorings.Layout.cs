@@ -17,6 +17,7 @@ internal static partial class XamlRefactorings
     /// <summary>What says where an element sits in its parent; it moves to a wrapper and back.</summary>
     private static readonly string[] AttachedLayout = ["Grid.Row", "Grid.Column", "Grid.RowSpan", "Grid.ColumnSpan", "DockPanel.Dock",
         "Canvas.Left", "Canvas.Top", "Canvas.Right", "Canvas.Bottom", "Panel.ZIndex"];
+
     /// <summary>What places a single element in its slot; the wrapper takes the slot, so it takes these too.</summary>
     private static readonly string[] Placement = ["Margin", "HorizontalAlignment", "VerticalAlignment"];
 
@@ -278,13 +279,17 @@ internal static partial class XamlRefactorings
     /// </summary>
     private static bool GridIsStack(Document document, Element grid, out bool horizontal, out IReadOnlyList<Element> children, out Element? holder, out XamlSyntax.Attribute? shorthand)
     {
-        horizontal = false; children = ContentChildren(grid); holder = null; shorthand = null;
+        horizontal = false;
+        children = ContentChildren(grid);
+        holder = null;
+        shorthand = null;
         if (!IsPresentation(grid, "Grid") || !grid.IsClosed || grid.EndTagStart is null || grid.HasSignificantText || children.Count == 0) return false;
         if (grid.Attributes.Any(attribute => attribute.Name is "ShowGridLines" or "IsSharedSizeScope")) return false;
         int? Count(string axis, string size, out Element? axisHolder, out XamlSyntax.Attribute? axisShorthand)
         {
             var holders = grid.Children.Where(child => child.LocalName == $"Grid.{axis}Definitions").ToArray();
-            axisHolder = holders.FirstOrDefault(); axisShorthand = grid.Attribute(axis + "Definitions");
+            axisHolder = holders.FirstOrDefault();
+            axisShorthand = grid.Attribute(axis + "Definitions");
             if (holders.Length > 1 || holders.Length == 1 && axisShorthand is not null) return null;
             if (axisShorthand is not null)
             {
@@ -298,7 +303,8 @@ internal static partial class XamlRefactorings
         if (Count("Row", "Height", out var rowHolder, out var rowShorthand) is not { } rows || Count("Column", "Width", out var columnHolder, out var columnShorthand) is not { } columns) return false;
         if (rows > 0 == columns > 0) return false;
         horizontal = columns > 0;
-        holder = horizontal ? columnHolder : rowHolder; shorthand = horizontal ? columnShorthand : rowShorthand;
+        holder = horizontal ? columnHolder : rowHolder;
+        shorthand = horizontal ? columnShorthand : rowShorthand;
         if ((horizontal ? columns : rows) != children.Count) return false;
         if (holder is not null && !NothingBesideChildren(document, holder)) return false;
         var definitions = holder;

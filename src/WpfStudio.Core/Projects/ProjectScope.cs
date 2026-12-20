@@ -39,7 +39,13 @@ public static class ProjectScope
 
     private static string? Full(string path)
     {
-        try { return Path.TrimEndingDirectorySeparator(Path.GetFullPath(path)); }
-        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException) { return null; }
+        try
+        {
+            return Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return null;
+        }
     }
 }

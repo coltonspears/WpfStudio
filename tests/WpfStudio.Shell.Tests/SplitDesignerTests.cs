@@ -104,7 +104,8 @@ public sealed class SplitDesignerTests
             first.IsSplit = second.IsSplit = true;
             // Two document panes side by side: both splits are on screen.
             object firstView = new(), secondView = new();
-            first.SetShown(firstView, true); second.SetShown(secondView, true);
+            first.SetShown(firstView, true);
+            second.SetShown(secondView, true);
 
             test.Shell.ActiveDocument = editors[0];
             await WaitForAsync(() => first.HasLiveDesigner && test.Shell.Designer.IsCurrent, "the active split previews its file");
@@ -226,7 +227,11 @@ public sealed class SplitDesignerTests
         Assert.Contains("project of the open workspace", test.Shell.Status, StringComparison.Ordinal);
     }, Preview());
 
-    private static Action<IServiceCollection> Preview() { var client = new SplitPreview(); return services => services.AddSingleton<IPreviewClient>(client); }
+    private static Action<IServiceCollection> Preview()
+    {
+        var client = new SplitPreview();
+        return services => services.AddSingleton<IPreviewClient>(client);
+    }
 
     private static async Task<EditorViewModel[]> OpenViewsAsync(ShellTestContext test, params string[] names)
     {
@@ -255,27 +260,39 @@ public sealed class SplitDesignerTests
     {
         public List<SplitInteraction> Sessions { get; } = [];
         public int Renders { get; private set; }
-        public event EventHandler<string>? Disconnected { add { } remove { } }
+
+        public event EventHandler<string>? Disconnected
+        {
+            add { }
+            remove { }
+        }
+
         public IPreviewInteractionSession? CreateInteractionSession(PreviewSurfaceIdentity surface)
         {
             var session = new SplitInteraction(surface);
             Sessions.Add(session);
             return session;
         }
+
         private static PreviewNode Node() => new("1", null, null, "System.Windows.Controls.TextBlock", "Greeting", new(0, 0, 100, 30), null, true);
+
         public Task<PreviewSnapshot> RenderAsync(PreviewRequest request, CancellationToken cancellationToken)
         {
             Renders++;
             return Task.FromResult(new PreviewSnapshot(request.Version, true, [1], 100, 30, [Node()], [], Surface: new("split-session", request.Version, "surface-" + request.Version)));
         }
+
         public Task<PreviewInspection> InspectAsync(PreviewNodeRequest request, CancellationToken cancellationToken) => Task.FromResult(new PreviewInspection(request.Version, Node(), [], []));
         public Task<PreviewInspection> PickAsync(PreviewPickRequest request, CancellationToken cancellationToken) => Task.FromResult(new PreviewInspection(request.Version, Node(), [], []));
         public Task<PreviewEditResult> SetPropertyAsync(PreviewPropertyEdit request, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<PreviewPropertyValidation> ValidatePropertyAsync(PreviewPropertyEdit request, CancellationToken cancellationToken) => Task.FromResult(new PreviewPropertyValidation(false));
+
         public Task<AppearanceResponse> GetAppearanceAsync(AppearanceRequest request, CancellationToken cancellationToken) =>
             Task.FromResult(new AppearanceResponse(request, AppearanceSnapshot.Unavailable("Not in this test.")));
+
         public Task<BindingSourceResponse> GetBindingSourceAsync(BindingSourceRequest request, CancellationToken cancellationToken) =>
             Task.FromResult(new BindingSourceResponse(request, false, Status: "Not in this test."));
+
         public Task StopAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
@@ -286,9 +303,21 @@ public sealed class SplitDesignerTests
         public bool IsAvailable => true;
         public bool IsAttached => false;
         public int Deactivations { get; private set; }
-        public event EventHandler<PreviewInteractionEvent>? Changed { add { } remove { } }
+
+        public event EventHandler<PreviewInteractionEvent>? Changed
+        {
+            add { }
+            remove { }
+        }
+
         public Task<PreviewSurfaceResponse> UpdateAsync(PreviewSurfaceRequest request, CancellationToken cancellationToken = default) => Task.FromResult(new PreviewSurfaceResponse(request, true));
-        public Task DeactivateAsync(CancellationToken cancellationToken = default) { Deactivations++; return Task.CompletedTask; }
+
+        public Task DeactivateAsync(CancellationToken cancellationToken = default)
+        {
+            Deactivations++;
+            return Task.CompletedTask;
+        }
+
         public void Abort(string reason) { }
     }
 }

@@ -44,7 +44,10 @@ public sealed class BuildInsightHistory(string directory)
             return stored is { Runs: { } runs } && string.Equals(stored.Workspace, Path.GetFullPath(workspace), StringComparison.OrdinalIgnoreCase)
                 ? [.. runs.Where(run => run is { Projects: not null, Targets: not null, Tasks: not null }).Take(Limit).Select(run => stored.Version < FormatVersion ? Unmarked(run) : run)] : [];
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException or NotSupportedException) { return []; }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException or NotSupportedException)
+        {
+            return [];
+        }
     }
 
     /// <summary>Puts <paramref name="report"/> first and keeps the newest <see cref="Limit"/>; returns the runs as now stored.</summary>

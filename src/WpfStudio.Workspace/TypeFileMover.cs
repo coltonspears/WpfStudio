@@ -243,7 +243,11 @@ public static class TypeFileMover
                     case PragmaWarningDirectiveTriviaSyntax pragma:
                         var codes = pragma.ErrorCodes.Select(code => code.ToString().Trim()).ToArray();
                         var disable = pragma.DisableOrRestoreKeyword.IsKind(SyntaxKind.DisableKeyword);
-                        if (codes.Length == 0) { allDisabled = disable; disabled.Clear(); }
+                        if (codes.Length == 0)
+                        {
+                            allDisabled = disable;
+                            disabled.Clear();
+                        }
                         else if (disable) disabled.AddRange(codes.Where(code => !disabled.Contains(code)));
                         else disabled.RemoveAll(codes.Contains);
                         break;
@@ -284,7 +288,11 @@ public static class TypeFileMover
         bool WriteUsings(SyntaxList<ExternAliasDirectiveSyntax> externs, SyntaxList<UsingDirectiveSyntax> block)
         {
             var wrote = false;
-            foreach (var alias in externs) { output.Append(Indentation(text, alias.SpanStart)).Append(alias.WithoutTrivia().ToString()).Append(eol); wrote = true; }
+            foreach (var alias in externs)
+            {
+                output.Append(Indentation(text, alias.SpanStart)).Append(alias.WithoutTrivia().ToString()).Append(eol);
+                wrote = true;
+            }
             foreach (var directive in block)
             {
                 var index = IndexOf(usings, directive);

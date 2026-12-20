@@ -52,15 +52,29 @@ public sealed class DiRegistrationsViewModelTests
         public int Asked;
         /// <summary>When set, the search waits for it, as a slow worker would.</summary>
         public TaskCompletionSource<DiRegistrationReport>? Pending;
+
         public Task<DiRegistrationReport> FindDiRegistrationsAsync(DiRegistrationRequest request, CancellationToken token)
         {
             Asked++;
             return Pending is { } pending ? pending.Task.WaitAsync(token) : Task.FromResult(Answer);
         }
+
         public (string Path, int Line, int Column)? Navigated;
-        public Task NavigateAsync(string path, int line, int column) { Navigated = (path, line, column); return Task.CompletedTask; }
+
+        public Task NavigateAsync(string path, int line, int column)
+        {
+            Navigated = (path, line, column);
+            return Task.CompletedTask;
+        }
+
         public string? Copied;
-        public bool CopyText(string text) { Copied = text; return true; }
+
+        public bool CopyText(string text)
+        {
+            Copied = text;
+            return true;
+        }
+
         public string Status = "";
         public void ShowStatus(string status) => Status = status;
         public int OverlayChanges;

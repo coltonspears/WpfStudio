@@ -9,6 +9,7 @@ namespace WpfStudio.Preview.Tests;
 public sealed class AppearancePreviewTests
 {
     private static readonly string AssemblyPath = Path.Combine(AppContext.BaseDirectory, "CompiledFixture", "WpfStudio.PreviewFixture.dll");
+
     private static PreviewRequest CompiledRequest => new("C:/project/AppearanceView.xaml", "<Unsaved/>", 500,
         400, 300, AssemblyPath, AppContext.BaseDirectory, PreviewMode.Compiled,
         "WpfStudio.PreviewFixture.AppearanceView", ApplicationResourcePath: null);

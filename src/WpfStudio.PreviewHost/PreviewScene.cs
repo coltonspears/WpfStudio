@@ -25,7 +25,12 @@ internal sealed class PreviewScene
     public PreviewScenarioActivation? ScenarioActivation { get; set; }
     public HwndSource? Surface { get; private set; }
     public FrameworkElement? Viewport { get; private set; }
-    public bool IsClosed { get => _isClosed; set => _isClosed = value; }
+
+    public bool IsClosed
+    {
+        get => _isClosed;
+        set => _isClosed = value;
+    }
 
     /// <summary>Uses the root's explicit Width/Height (including applied design-time sizes) for the artboard.</summary>
     public void ApplyRootSize()
@@ -42,12 +47,17 @@ internal sealed class PreviewScene
             _previewWindow = window;
             Viewport = window;
             window.WindowStartupLocation = WindowStartupLocation.Manual;
-            window.Left = -32000; window.Top = -32000;
-            window.Width = Width; window.Height = Height;
+            window.Left = -32000;
+            window.Top = -32000;
+            window.Width = Width;
+            window.Height = Height;
             window.WindowState = WindowState.Normal;
             window.SizeToContent = SizeToContent.Manual;
-            window.ShowActivated = false; window.ShowInTaskbar = false; window.Topmost = false;
-            window.WindowStyle = WindowStyle.None; window.ResizeMode = ResizeMode.NoResize;
+            window.ShowActivated = false;
+            window.ShowInTaskbar = false;
+            window.Topmost = false;
+            window.WindowStyle = WindowStyle.None;
+            window.ResizeMode = ResizeMode.NoResize;
             window.Show();
             // Keep the managed Window and its ancestor/resource scopes;
             // hide only its native surface after offscreen initialization.
@@ -105,7 +115,11 @@ internal sealed class PreviewScene
         {
             if (Surface is not null)
             {
-                if (!Surface.IsDisposed) { Surface.RootVisual = null; Surface.Dispose(); }
+                if (!Surface.IsDisposed)
+                {
+                    Surface.RootVisual = null;
+                    Surface.Dispose();
+                }
                 Surface = null;
             }
             if (Viewport is Border border) border.Child = null;

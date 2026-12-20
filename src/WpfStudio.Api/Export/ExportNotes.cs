@@ -65,7 +65,11 @@ public static class ExportNotes
         void Walk(List<ApiFolder> children, List<ApiRequest> own)
         {
             requests.AddRange(own);
-            foreach (var child in children) { folders.Add(child); Walk(child.Folders, child.Requests); }
+            foreach (var child in children)
+            {
+                folders.Add(child);
+                Walk(child.Folders, child.Requests);
+            }
         }
         if (folder is null) Walk(collection.Folders, collection.Requests);
         else Walk(folder.Folders, folder.Requests);

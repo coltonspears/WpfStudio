@@ -28,8 +28,14 @@ public sealed partial class NuGetPackageService
         var probe = await ProbeAsync(source, cancellationToken).ConfigureAwait(false);
         if (PackageFeedSearch.Choose(source.Address, probe) == PackageFeedRoute.Direct)
         {
-            try { return new(await SearchAsync(source, query, prerelease, cancellationToken).ConfigureAwait(false), null); }
-            catch (Exception ex) when (IsSourceFailure(ex, cancellationToken)) { _probes.TryRemove(source.Address, out _); }
+            try
+            {
+                return new(await SearchAsync(source, query, prerelease, cancellationToken).ConfigureAwait(false), null);
+            }
+            catch (Exception ex) when (IsSourceFailure(ex, cancellationToken))
+            {
+                _probes.TryRemove(source.Address, out _);
+            }
         }
         var (output, problem) = await RunSdkSearchAsync(source, directory, PackageFeedSearch.Arguments(SdkSourceKey(source), query, prerelease), cancellationToken).ConfigureAwait(false);
         if (output is null) return new([], problem);
@@ -44,7 +50,10 @@ public sealed partial class NuGetPackageService
         // Versions come from the package base address, which a V3 feed without a search service can still have.
         if (PackageFeedSearch.Choose(source.Address, probe) == PackageFeedRoute.Direct || PackageFeedSearch.IsHttp(source.Address) && probe == PackageFeedProbe.NoSearchService)
         {
-            try { return await GetVersionsAsync(source, packageId, prerelease, cancellationToken).ConfigureAwait(false); }
+            try
+            {
+                return await GetVersionsAsync(source, packageId, prerelease, cancellationToken).ConfigureAwait(false);
+            }
             catch (Exception ex) when (IsSourceFailure(ex, cancellationToken)) { }
         }
         var (output, problem) = await RunSdkSearchAsync(source, directory, PackageFeedSearch.VersionArguments(SdkSourceKey(source), packageId.Trim(), prerelease), cancellationToken).ConfigureAwait(false);
@@ -74,7 +83,11 @@ public sealed partial class NuGetPackageService
                 return (null, new(PackageFeedProblemKind.OldSdk, PackageFeedSearch.OldSdkSentence));
             var result = await _process.RunAsync(directory, args, null, limit.Token).ConfigureAwait(false);
             if (PackageFeedSearch.Parse(result.Output) is { } output) return (output, null);
-            if (PackageFeedSearch.IsMissingCommand(result.Display)) { _sdkSearchMissing = true; return (null, new(PackageFeedProblemKind.OldSdk, PackageFeedSearch.OldSdkSentence)); }
+            if (PackageFeedSearch.IsMissingCommand(result.Display))
+            {
+                _sdkSearchMissing = true;
+                return (null, new(PackageFeedProblemKind.OldSdk, PackageFeedSearch.OldSdkSentence));
+            }
             return (null, PackageFeedSearch.Describe(ShortError(result.Display) is { Length: > 0 } error ? error : $"dotnet package search exited with code {result.ExitCode}."));
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
@@ -132,8 +145,14 @@ public sealed partial class NuGetPackageService
                 : resources.EnumerateArray().Any(resource => Text(resource, "@type").StartsWith("SearchQueryService", StringComparison.Ordinal)) ? PackageFeedProbe.Searchable : PackageFeedProbe.NoSearchService;
         }
         // A V2 feed answers with XML, and a web page with HTML.
-        catch (Exception ex) when (ex is JsonException or InvalidDataException && !cancellationToken.IsCancellationRequested) { probe = PackageFeedProbe.NotV3; }
-        catch (Exception ex) when (IsSourceFailure(ex, cancellationToken)) { return PackageFeedProbe.Failed; }
+        catch (Exception ex) when (ex is JsonException or InvalidDataException && !cancellationToken.IsCancellationRequested)
+        {
+            probe = PackageFeedProbe.NotV3;
+        }
+        catch (Exception ex) when (IsSourceFailure(ex, cancellationToken))
+        {
+            return PackageFeedProbe.Failed;
+        }
         _probes[source.Address] = probe;
         return probe;
     }
@@ -158,7 +177,10 @@ public sealed partial class NuGetPackageService
             var unreadable = config.Unreadable.Count == 0 ? null : "This nuget.config is not valid XML, so NuGet cannot read it: " + string.Join(", ", config.Unreadable);
             return new(PackageFeedList.WithFiles(PackageFeedList.Parse(result.Output), config), config, targets, unreadable);
         }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { return new([], config, targets, "dotnet nuget list source did not finish within a minute."); }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return new([], config, targets, "dotnet nuget list source did not finish within a minute.");
+        }
         catch (Exception ex) when (ex is IOException or System.ComponentModel.Win32Exception)
         {
             if (_logger.IsEnabled(LogLevel.Debug))

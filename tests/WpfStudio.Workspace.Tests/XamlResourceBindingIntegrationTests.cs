@@ -217,14 +217,23 @@ public sealed class XamlResourceBindingIntegrationTests
         public string Directory { get; }
         public string Project { get; }
         public WorkspaceClient Client { get; }
-        private Fixture(string directory, string project, WorkspaceClient client) { Directory = directory; Project = project; Client = client; }
+
+        private Fixture(string directory, string project, WorkspaceClient client)
+        {
+            Directory = directory;
+            Project = project;
+            Client = client;
+        }
+
         public string PathFor(string relative) => Path.Combine(Directory, relative.Replace('/', Path.DirectorySeparatorChar));
+
         public async Task<XamlAnalysisResult> Analyze(string text, IReadOnlyList<XamlDocumentOverlay>? overlays = null)
         {
             var result = await Client.AnalyzeXamlAsync(new(PathFor("View.xaml"), text, 1, Project, overlays));
             Assert.True(result.Accepted, result.Status);
             return result;
         }
+
         public static async Task<Fixture> CreateAsync(Dictionary<string, string> files, string entry = "Fixture.csproj")
         {
             string directory = Path.Combine(Path.GetTempPath(), "WpfStudio-ResourceBinding-" + Guid.NewGuid().ToString("N"));
@@ -248,8 +257,13 @@ public sealed class XamlResourceBindingIntegrationTests
                 Assert.DoesNotContain(workspace.Issues, issue => issue.Severity == "Error");
                 return fixture;
             }
-            catch { await fixture.DisposeAsync(); throw; }
+            catch
+            {
+                await fixture.DisposeAsync();
+                throw;
+            }
         }
+
         public async ValueTask DisposeAsync()
         {
             await Client.DisposeAsync();

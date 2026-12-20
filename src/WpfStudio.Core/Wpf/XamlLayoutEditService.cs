@@ -96,7 +96,9 @@ public static partial class XamlLayoutEditService
                 ReplacesExpression: expression, ReplacesObjectValue: objects, AffectsTemplate: template);
         }
         catch (Exception exception) when (exception is XmlException or ArgumentException or InvalidOperationException or NotSupportedException or System.IO.PathTooLongException)
-        { return EditFailure("The layout source edit could not be prepared safely: " + exception.Message); }
+        {
+            return EditFailure("The layout source edit could not be prepared safely: " + exception.Message);
+        }
     }
 
     private static IEnumerable<Assignment> Assignments(PreviewLayoutEditValues values)
@@ -111,9 +113,12 @@ public static partial class XamlLayoutEditService
         if (values.CanvasRight is { } right) yield return new("Right", canvas, true, Number(right));
         if (values.CanvasBottom is { } bottom) yield return new("Bottom", canvas, true, Number(bottom));
     }
+
     private static string Number(double value) => Math.Round(value, 6, MidpointRounding.ToEven).ToString("0.######", CultureInfo.InvariantCulture);
+
     private static bool KnownPanelNamespace(string value) => value == "http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         || value == "clr-namespace:System.Windows.Controls;assembly=PresentationFramework";
+
     private static XamlPropertySourceDocument.Element? Find(XamlPropertySourceDocument document, SourceLocation source, string path, string text)
     {
         if (!string.Equals(System.IO.Path.GetFullPath(path), System.IO.Path.GetFullPath(source.Path), StringComparison.OrdinalIgnoreCase)) return null;
@@ -124,5 +129,6 @@ public static partial class XamlLayoutEditService
             || source.DisplayText is { Length: > 0 } name && name != element.Name && name != element.Xml.Name.LocalName) return null;
         return element;
     }
+
     private static XamlPropertyEditResult EditFailure(string message) => new(null, message, message);
 }

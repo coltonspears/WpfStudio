@@ -8,6 +8,7 @@ namespace WpfStudio.Shell.Tests;
 public sealed class WpfExplorerViewModelTests
 {
     private const string Dictionary = @"C:\Shop\Themes\Colors.xaml", View = @"C:\Shop\Views\MainView.xaml";
+
     private static WpfIndexSnapshot Index()
     {
         var declaration = new ResourceDeclaration("AccentBrush", Dictionary, 3, 120, 40, "ResourceDictionary");
@@ -34,7 +35,8 @@ public sealed class WpfExplorerViewModelTests
         Assert.NotNull(explorer.SelectedItem);
         Assert.True(explorer.CanRenameResource);
 
-        explorer.Category = WpfExplorerViewModel.AllCategory; explorer.Filter = "main";
+        explorer.Category = WpfExplorerViewModel.AllCategory;
+        explorer.Filter = "main";
         Assert.Equal(["MainWindow", "MainViewModel"], explorer.Items.Select(item => item.Name));
         Assert.Null(explorer.SelectedItem);
         Assert.False(explorer.HasSelection);

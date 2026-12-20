@@ -7,7 +7,13 @@ namespace WpfStudio.App.Controls;
 public sealed class StudioIcon : FrameworkElement
 {
     public static readonly DependencyProperty KindProperty = DependencyProperty.Register(nameof(Kind), typeof(string), typeof(StudioIcon), new FrameworkPropertyMetadata("File", FrameworkPropertyMetadataOptions.AffectsRender));
-    public string Kind { get => (string)GetValue(KindProperty); set => SetValue(KindProperty, value); }
+
+    public string Kind
+    {
+        get => (string)GetValue(KindProperty);
+        set => SetValue(KindProperty, value);
+    }
+
     /// <summary>Natural size is 18×18, shrinking to an explicit smaller Width/Height instead of being clipped.</summary>
     protected override Size MeasureOverride(Size availableSize) => IconMetrics.Fit(availableSize, 18);
     private static readonly Geometry File = Freeze("M3,1.5 L10,1.5 15,6.5 15,16.5 3,16.5 Z M10,1.5 L10,6.5 15,6.5");
@@ -23,7 +29,14 @@ public sealed class StudioIcon : FrameworkElement
     private static readonly Geometry Assembly = Freeze("M3,3 L15,3 15,15 3,15 Z M6.5,6.5 L11.5,6.5 11.5,11.5 6.5,11.5 Z");
     private static readonly Geometry Framework = Freeze("M9,2.5 L16,6 9,9.5 2,6 Z M2,9 L9,12.5 16,9 M2,12 L9,15.5 16,12");
     private static readonly Geometry Database = Freeze("M2.5,5 C2.5,1.5 15.5,1.5 15.5,5 C15.5,8.5 2.5,8.5 2.5,5 M2.5,5 L2.5,13 C2.5,17 15.5,17 15.5,13 L15.5,5 M2.5,9 C2.5,12.5 15.5,12.5 15.5,9");
-    private static Geometry Freeze(string data) { var geometry = Geometry.Parse(data); geometry.Freeze(); return geometry; }
+
+    private static Geometry Freeze(string data)
+    {
+        var geometry = Geometry.Parse(data);
+        geometry.Freeze();
+        return geometry;
+    }
+
     protected override void OnRender(DrawingContext drawing)
     {
         var kind = Kind?.ToLowerInvariant() ?? "file";

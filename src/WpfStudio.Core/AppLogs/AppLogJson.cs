@@ -45,7 +45,10 @@ public static class AppLogJson
             }
             if (reader.TokenType != JsonTokenType.EndObject) return null;
         }
-        catch (JsonException) { return null; }
+        catch (JsonException)
+        {
+            return null;
+        }
         return clef ? AppLogFormat.Clef : serilogTemplate && serilogLevel ? AppLogFormat.SerilogJson : melLevel && melCategory ? AppLogFormat.MelJson
             : serilogTemplate ? AppLogFormat.SerilogJson : AppLogFormat.GenericJson;
     }
@@ -56,7 +59,10 @@ public static class AppLogJson
         head = default;
         utf8 = utf8.TrimStart(" \t"u8);
         if (utf8.IsEmpty || utf8[0] != (byte)'{') return false;
-        DateTimeOffset? time = null; bool hasOffset = false; AppLogLevel? level = null; string? category = null;
+        DateTimeOffset? time = null;
+        bool hasOffset = false;
+        AppLogLevel? level = null;
+        string? category = null;
         try
         {
             var reader = new Utf8JsonReader(utf8, ReaderOptions);
@@ -67,9 +73,15 @@ public static class AppLogJson
                 if (!reader.Read()) return false;
                 switch (role)
                 {
-                    case Role.Time when time is null: (time, hasOffset) = TimeOf(ref reader); break;
-                    case Role.Level when level is null: level = LevelOf(ref reader); break;
-                    case Role.Category when category is null && reader.TokenType == JsonTokenType.String: category = reader.GetString(); break;
+                    case Role.Time when time is null:
+                        (time, hasOffset) = TimeOf(ref reader);
+                        break;
+                    case Role.Level when level is null:
+                        level = LevelOf(ref reader);
+                        break;
+                    case Role.Category when category is null && reader.TokenType == JsonTokenType.String:
+                        category = reader.GetString();
+                        break;
                     case Role.Properties when reader.TokenType == JsonTokenType.StartObject:
                         // Serilog's JsonFormatter keeps SourceContext among the properties.
                         int depth = reader.CurrentDepth;
@@ -87,7 +99,10 @@ public static class AppLogJson
             }
             if (reader.TokenType != JsonTokenType.EndObject) return false;
         }
-        catch (JsonException) { return false; }
+        catch (JsonException)
+        {
+            return false;
+        }
         // Serilog leaves out the level when it is Information.
         head = new(time, hasOffset, level ?? (format is AppLogFormat.Clef or AppLogFormat.SerilogJson ? AppLogLevel.Information : null), category, null, 0);
         return true;
@@ -97,19 +112,31 @@ public static class AppLogJson
     public static AppLogEntry? Parse(AppLogFormat format, string line, int index, int lineNumber, long offset, int length)
     {
         JsonDocument document;
-        try { document = JsonDocument.Parse(line, DocumentOptions); }
-        catch (JsonException) { return null; }
+        try
+        {
+            document = JsonDocument.Parse(line, DocumentOptions);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
         using (document)
         {
             var root = document.RootElement;
             if (root.ValueKind != JsonValueKind.Object) return null;
-            DateTimeOffset? time = null; bool hasOffset = false; AppLogLevel? level = null;
+            DateTimeOffset? time = null;
+            bool hasOffset = false;
+            AppLogLevel? level = null;
             string? category = null, message = null, template = null, exception = null, eventId = null;
             var properties = new List<AppLogProperty>();
             int dropped = 0;
             void Add(string name, JsonElement value)
             {
-                if (properties.Count >= MaxProperties) { dropped++; return; }
+                if (properties.Count >= MaxProperties)
+                {
+                    dropped++;
+                    return;
+                }
                 properties.Add(new(name, Clip(Text(value))));
             }
             foreach (var property in root.EnumerateObject())
@@ -117,13 +144,27 @@ public static class AppLogJson
                 var value = property.Value;
                 switch (RoleOf(format, property.Name))
                 {
-                    case Role.Time when time is null: (time, hasOffset) = TimeOf(value); break;
-                    case Role.Level when level is null: level = LevelOf(value); break;
-                    case Role.Category when category is null && value.ValueKind == JsonValueKind.String: category = value.GetString(); break;
-                    case Role.Message when message is null: message = Text(value); break;
-                    case Role.Template when template is null: template = Text(value); break;
-                    case Role.Exception when exception is null: exception = Text(value); break;
-                    case Role.EventId when eventId is null: eventId = EventIdOf(value); break;
+                    case Role.Time when time is null:
+                        (time, hasOffset) = TimeOf(value);
+                        break;
+                    case Role.Level when level is null:
+                        level = LevelOf(value);
+                        break;
+                    case Role.Category when category is null && value.ValueKind == JsonValueKind.String:
+                        category = value.GetString();
+                        break;
+                    case Role.Message when message is null:
+                        message = Text(value);
+                        break;
+                    case Role.Template when template is null:
+                        template = Text(value);
+                        break;
+                    case Role.Exception when exception is null:
+                        exception = Text(value);
+                        break;
+                    case Role.EventId when eventId is null:
+                        eventId = EventIdOf(value);
+                        break;
                     case Role.Properties when value.ValueKind == JsonValueKind.Object:
                         foreach (var inner in value.EnumerateObject())
                         {
@@ -144,12 +185,16 @@ public static class AppLogJson
                         foreach (var item in value.EnumerateArray())
                         {
                             if (item.ValueKind == JsonValueKind.Object)
-                                foreach (var inner in item.EnumerateObject()) { if (!inner.NameEquals("Message") && !inner.NameEquals("{OriginalFormat}")) Add(inner.Name, inner.Value); }
+                                foreach (var inner in item.EnumerateObject())
+                                {
+                                    if (!inner.NameEquals("Message") && !inner.NameEquals("{OriginalFormat}")) Add(inner.Name, inner.Value);
+                                }
                             else Add($"Scope[{scope}]", item);
                             scope++;
                         }
                         break;
-                    case Role.Ignored: break;
+                    case Role.Ignored:
+                        break;
                     default:
                         // Serilog's compact format escapes a property that starts with @ as @@.
                         Add(format == AppLogFormat.Clef && property.Name.StartsWith("@@", StringComparison.Ordinal) ? property.Name[1..] : property.Name, value);
@@ -253,7 +298,10 @@ public static class AppLogJson
                 _ => null,
             };
         }
-        catch (ArgumentOutOfRangeException) { return null; }
+        catch (ArgumentOutOfRangeException)
+        {
+            return null;
+        }
     }
 
     private static AppLogLevel? LevelOf(ref Utf8JsonReader reader)

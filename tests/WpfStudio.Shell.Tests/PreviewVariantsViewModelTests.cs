@@ -29,7 +29,10 @@ public sealed class PreviewVariantsViewModelTests : IDisposable
         File.WriteAllText(Path.Combine(Project, "Strings.fr.resx"), "<root />");
     }
 
-    public void Dispose() { if (Directory.Exists(_root)) Directory.Delete(_root, true); }
+    public void Dispose()
+    {
+        if (Directory.Exists(_root)) Directory.Delete(_root, true);
+    }
 
     [Fact]
     public async Task OpeningFindsTheProjectsCulturesAndThemesAndRendersNothing()
@@ -75,7 +78,11 @@ public sealed class PreviewVariantsViewModelTests : IDisposable
         Assert.Equal(preview.Requests.Select(request => request.Version).Order(), preview.Requests.Select(request => request.Version));
         Assert.Equal(["fr · As the app", "en-US · As the app", "de-DE · As the app", "ar-SA · As the app", "fr · Dark", "en-US · Dark", "de-DE · Dark", "ar-SA · Dark"],
             model.Tiles.Select(tile => tile.Caption));
-        Assert.All(model.Tiles, tile => { Assert.Equal(PreviewVariantTileState.Done, tile.State); Assert.NotNull(tile.Image); });
+        Assert.All(model.Tiles, tile =>
+        {
+            Assert.Equal(PreviewVariantTileState.Done, tile.State);
+            Assert.NotNull(tile.Image);
+        });
         Assert.Equal(4, model.Columns);
         Assert.Equal("Rendered 8 tiles.", model.Message);
         Assert.False(model.IsRunning);
@@ -299,11 +306,22 @@ public sealed class PreviewVariantsViewModelTests : IDisposable
 
         public IReadOnlyDictionary<string, string> OpenXamlTexts() => new Dictionary<string, string>(OpenTexts, StringComparer.OrdinalIgnoreCase);
         public Task<string?> PickFolderAsync(string title, string? initialDirectory) => Task.FromResult(Folder);
-        public bool CopyImage(BitmapSource image) { Copied.Add(image); return true; }
+
+        public bool CopyImage(BitmapSource image)
+        {
+            Copied.Add(image);
+            return true;
+        }
+
         public void ReportStatus(string status) => Statuses.Add(status);
         public void PreviewVariantsOverlayChanged(bool isOpen) => OverlayChanges.Add(isOpen);
         public Task<PreviewVariantChoices?> LoadChoicesAsync(string workspacePath, CancellationToken token) => Task.FromResult(Saved);
-        public Task SaveChoicesAsync(string workspacePath, PreviewVariantChoices choices, CancellationToken token) { Saved = choices; return Task.CompletedTask; }
+
+        public Task SaveChoicesAsync(string workspacePath, PreviewVariantChoices choices, CancellationToken token)
+        {
+            Saved = choices;
+            return Task.CompletedTask;
+        }
     }
 
     /// <summary>Draws an 8 × 6 picture at the requested scale; anything but rendering is not expected here.</summary>
@@ -328,11 +346,22 @@ public sealed class PreviewVariantsViewModelTests : IDisposable
             lock (Requests) Requests.Add(request);
             int now = Interlocked.Increment(ref _inFlight);
             MostAtOnce = Math.Max(MostAtOnce, now);
-            try { return await Render(request, cancellationToken); }
-            finally { Interlocked.Decrement(ref _inFlight); }
+            try
+            {
+                return await Render(request, cancellationToken);
+            }
+            finally
+            {
+                Interlocked.Decrement(ref _inFlight);
+            }
         }
 
-        public event EventHandler<string>? Disconnected { add { } remove { } }
+        public event EventHandler<string>? Disconnected
+        {
+            add { }
+            remove { }
+        }
+
         public Task StopAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
         public Task<PreviewHostSession> GetSessionAsync(CancellationToken cancellationToken) => throw new NotSupportedException();

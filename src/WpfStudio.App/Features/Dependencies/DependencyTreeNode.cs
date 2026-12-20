@@ -24,7 +24,10 @@ public sealed partial class DependencyTreeNode : ObservableObject
 
     public DependencyTreeNode(DependencyNodeKind kind, string name, string projectPath, Func<DependencyTreeNode, IReadOnlyList<DependencyTreeNode>>? expand = null)
     {
-        Kind = kind; Name = name; ProjectPath = projectPath; _expand = expand;
+        Kind = kind;
+        Name = name;
+        ProjectPath = projectPath;
+        _expand = expand;
     }
 
     public DependencyNodeKind Kind { get; }
@@ -36,16 +39,31 @@ public sealed partial class DependencyTreeNode : ObservableObject
 
     /// <summary>The glyph shown before the name: a project or a package.</summary>
     public string Icon { get; init; } = "Package";
-    [ObservableProperty] public partial string Detail { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string Detail { get; set; } = "";
+
     /// <summary>For a project, set when its graph is missing or out of date or it could not be checked; <see cref="Reason"/> says which.</summary>
-    [ObservableProperty] public partial bool HasWarning { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Badge), nameof(IsUnused), nameof(IsUnknown))] public partial DependencyVerdict Verdict { get; set; }
+    [ObservableProperty]
+    public partial bool HasWarning { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Badge), nameof(IsUnused), nameof(IsUnknown))]
+    public partial DependencyVerdict Verdict { get; set; }
+
     /// <summary>Why the verdict is what it is, or for a project what kept it from being checked.</summary>
-    [ObservableProperty] public partial string? Reason { get; set; }
-    [ObservableProperty] public partial bool IsExpanded { get; set; }
-    [ObservableProperty] public partial bool IsSelected { get; set; }
+    [ObservableProperty]
+    public partial string? Reason { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsExpanded { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsSelected { get; set; }
+
     /// <summary>Set while the language worker checks this project.</summary>
-    [ObservableProperty] public partial bool IsChecking { get; set; }
+    [ObservableProperty]
+    public partial bool IsChecking { get; set; }
 
     public string? Badge => Verdict switch { DependencyVerdict.AppearsUnused => "appears unused", DependencyVerdict.CannotTell => "cannot tell", _ => null };
     public bool IsUnused => Verdict == DependencyVerdict.AppearsUnused;
@@ -53,7 +71,11 @@ public sealed partial class DependencyTreeNode : ObservableObject
 
     /// <summary>Raised when the row is selected, so the view model can show its details.</summary>
     public event EventHandler? Selected;
-    partial void OnIsSelectedChanged(bool value) { if (value) Selected?.Invoke(this, EventArgs.Empty); }
+
+    partial void OnIsSelectedChanged(bool value)
+    {
+        if (value) Selected?.Invoke(this, EventArgs.Empty);
+    }
 
     public IReadOnlyList<DependencyTreeNode> Children => _children ??= _expand?.Invoke(this) ?? [];
     /// <summary>The children made so far, without making them.</summary>

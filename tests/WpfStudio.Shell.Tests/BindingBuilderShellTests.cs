@@ -9,6 +9,7 @@ namespace WpfStudio.Shell.Tests;
 public sealed class BindingBuilderShellTests
 {
     private const string Ns = "xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\"";
+
     private static readonly string View =
         "<Window " + Ns + ">\n"
         + "  <Window.Resources>\n"

@@ -31,7 +31,10 @@ internal static partial class XamlRefactorings
     {
         if (Read(input, token) is not { } document) return [];
         var offers = new List<XamlRefactoringOffer>();
-        void Add(XamlRefactoringOffer? offer) { if (offer is not null) offers.Add(offer); }
+        void Add(XamlRefactoringOffer? offer)
+        {
+            if (offer is not null) offers.Add(offer);
+        }
         // What the caret is on comes first: the attribute, then its element.
         Add(OfferExtractResource(document));
         Add(OfferBindingOptions(document));
@@ -92,7 +95,10 @@ internal static partial class XamlRefactorings
                 _ => Failed("This refactoring is not known to the language worker.")
             };
         }
-        catch (RefactoringException exception) { return Failed(exception.Message); }
+        catch (RefactoringException exception)
+        {
+            return Failed(exception.Message);
+        }
     }
 
     /// <summary>A reason the chosen refactoring cannot be made, said to the user as it is.</summary>
@@ -121,6 +127,7 @@ internal static partial class XamlRefactorings
 
         /// <summary>The element's own indentation, or null when it shares its line with markup before it.</summary>
         public string? Indent(Element element) => XamlInspections.IndentBefore(Text, element.Start);
+
         /// <summary>The indentation of the element's children: that of the first child on its own line, or one unit more than the element's.</summary>
         public string ChildIndent(Element element) =>
             element.Children.Select(Indent).FirstOrDefault(indent => indent is not null) ?? (Indent(element) ?? "") + Unit;
@@ -128,9 +135,16 @@ internal static partial class XamlRefactorings
         public INamedTypeSymbol? TypeOf(Element element)
         {
             if (Types is not { } types) return null;
-            try { return types.Resolve(element, element.Name); }
-            catch (ArgumentException) { return null; }
+            try
+            {
+                return types.Resolve(element, element.Name);
+            }
+            catch (ArgumentException)
+            {
+                return null;
+            }
         }
+
         public SchemaMember? Member(Element element, string name) =>
             TypeOf(element) is { } type && !name.Contains('.') ? SchemaMembers.Find(type, name) : null;
     }
@@ -162,9 +176,11 @@ internal static partial class XamlRefactorings
     private static bool IsPresentation(Element element, string local) => element.LocalName == local && element.Namespace is null or Presentation;
     private static string Prefix(string name) => SplitName(name).Prefix;
     private static string PrefixOf(Element element) => SplitName(element.Name).Prefix is { Length: > 0 } prefix ? prefix + ":" : "";
+
     /// <summary>The element's content children: neither property elements nor markup the design tools ignore.</summary>
     private static IReadOnlyList<Element> ContentChildren(Element element) =>
         element.Children.Where(child => !IsPropertyElement(child) && !IsIgnored(child)).ToArray();
+
     /// <summary>An attribute that only the XAML reader, the designer or the namespace map reads, never a property of the element.</summary>
     private static bool IsDirective(XamlSyntax.Attribute attribute)
     {
@@ -175,18 +191,23 @@ internal static partial class XamlRefactorings
         var uri = attribute.Owner.LookupNamespace(prefix);
         return uri is Language or Design or "http://schemas.openxmlformats.org/markup-compatibility/2006";
     }
+
     private static bool IsAttached(XamlSyntax.Attribute attribute) => SplitName(attribute.Name).Local.Contains('.');
     /// <summary>The value exactly as the file spells it, entities included.</summary>
     private static string Raw(Document document, XamlSyntax.Attribute attribute) => document.Text[attribute.ValueStart..attribute.ValueEnd];
+
     private static char Quote(Document document, XamlSyntax.Attribute attribute) =>
         attribute.ValueStart > 0 && document.Text[attribute.ValueStart - 1] == '\'' ? '\'' : '"';
+
     /// <summary>An attribute written as the file wrote it, with its own quotes.</summary>
     private static string Written(Document document, XamlSyntax.Attribute attribute)
     {
         var quote = Quote(document, attribute);
         return attribute.Name + "=" + quote + Raw(document, attribute) + quote;
     }
+
     private static bool LooksLikeExtension(string value) => value.TrimStart().StartsWith('{') && !value.TrimStart().StartsWith("{}", StringComparison.Ordinal);
+
     /// <summary>
     /// Text that WPF reads the same as element content as it does as an attribute: element content loses its leading and trailing
     /// spaces, and runs of spaces, tabs and line breaks become one space.
@@ -204,7 +225,8 @@ internal static partial class XamlRefactorings
         if (value.StartsWith("{}", StringComparison.Ordinal))
         {
             if (!raw.StartsWith("{}", StringComparison.Ordinal)) return null;
-            value = value[2..]; raw = raw[2..];
+            value = value[2..];
+            raw = raw[2..];
         }
         return SurvivesAsElementText(value) ? raw : null;
     }
@@ -332,10 +354,15 @@ internal static partial class XamlRefactorings
         public List<string> Warnings { get; } = [];
 
         public void Add(TextEdit edit) => Add(document.Path, document.Text, document.Input.Version, edit);
+
         public void Add(string path, string text, long version, TextEdit edit)
         {
             var file = _files.FirstOrDefault(item => string.Equals(item.Path, path, StringComparison.OrdinalIgnoreCase));
-            if (file.Edits is null) { file = (path, text, version, []); _files.Add(file); }
+            if (file.Edits is null)
+            {
+                file = (path, text, version, []);
+                _files.Add(file);
+            }
             file.Edits.Add(edit);
         }
 

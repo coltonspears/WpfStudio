@@ -44,8 +44,14 @@ public class UserSecretsStore(UserSecretsLocation location)
 
     private static async Task<byte[]?> ReadBytesAsync(string path, CancellationToken cancellationToken)
     {
-        try { return await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false); }
-        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException) { return null; }
+        try
+        {
+            return await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return null;
+        }
     }
 
     private static string Fingerprint(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes));
@@ -89,7 +95,11 @@ public class UserSecretsStore(UserSecretsLocation location)
             written = Snapshot(path, await File.ReadAllBytesAsync(path, CancellationToken.None).ConfigureAwait(false));
             problem = written.IsMalformed || !written.Content.Pairs.SequenceEqual(pairs) ? "it does not read back as written" : null;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { problem = exception.Message; written = basis; }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            problem = exception.Message;
+            written = basis;
+        }
         if (problem is null) return written;
         if (previous is not null) await AtomicFile.WriteAsync(path, previous, CancellationToken.None).ConfigureAwait(false);
         else File.Delete(path);

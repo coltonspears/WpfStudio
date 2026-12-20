@@ -19,24 +19,39 @@ public sealed partial class XamlEventService
         var result = new Dictionary<string, Resolution>(StringComparer.Ordinal);
         var candidates = targets.Where(target => SimpleName(target.HandlerName)).DistinctBy(Key).Take(MaximumProbes + 1).ToArray();
         if (candidates.Length == 0) return result;
-        if (candidates.Length > MaximumProbes) { complete = false; candidates = candidates[..MaximumProbes]; }
+        if (candidates.Length > MaximumProbes)
+        {
+            complete = false;
+            candidates = candidates[..MaximumProbes];
+        }
         var verifiable = new List<XamlEventTarget>(candidates.Length);
         foreach (var candidate in candidates)
         {
             token.ThrowIfCancellationRequested();
             if (Methods(candidate.RootClass).Where(method => method.Name == candidate.HandlerName).Any(method => !SignatureComplete(method)))
-            { complete = false; continue; }
+            {
+                complete = false;
+                continue;
+            }
             verifiable.Add(candidate);
         }
         candidates = verifiable.ToArray();
         if (candidates.Length == 0) return result;
-        if (compilation is not CSharpCompilation csharp) { complete = false; return result; }
+        if (compilation is not CSharpCompilation csharp)
+        {
+            complete = false;
+            return result;
+        }
         var declarations = candidates[0].RootClass.DeclaringSyntaxReferences.Select(reference => reference.GetSyntax(token))
             .OfType<TypeDeclarationSyntax>().ToArray();
         bool uncertainDeclarations = declarations.Any(type => type.ContainsDiagnostics);
         if (uncertainDeclarations) complete = false;
         var declaration = declarations.FirstOrDefault(type => !type.ContainsDiagnostics) ?? declarations.FirstOrDefault();
-        if (declaration is null) { complete = false; return result; }
+        if (declaration is null)
+        {
+            complete = false;
+            return result;
+        }
         var oldTree = declaration.SyntaxTree;
         var oldRoot = oldTree.GetRoot(token);
         var annotations = candidates.Select(_ => new SyntaxAnnotation()).ToArray();
@@ -83,7 +98,10 @@ public sealed partial class XamlEventService
             // generated connection file. A reduced extension is neither proof of a valid
             // root member nor proof of a build failure in that other import context.
             if (info.Symbol is IMethodSymbol { MethodKind: MethodKind.ReducedExtension })
-            { complete = false; continue; }
+            {
+                complete = false;
+                continue;
+            }
             if (problems.Length == 0 && info.Symbol is IMethodSymbol { IsStatic: false, MethodKind: MethodKind.Ordinary } selected)
             {
                 // Never return symbols from the probe tree: inserted syntax shifts later source

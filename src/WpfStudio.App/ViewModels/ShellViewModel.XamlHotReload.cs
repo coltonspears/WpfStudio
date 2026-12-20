@@ -20,7 +20,10 @@ public sealed partial class ShellViewModel : IXamlHotReloadHost
     private void InitializeXamlHotReload()
     {
         LiveInspection.AttachHotReloadHost(this);
-        LiveInspection.PropertyChanged += (_, args) => { if (args.PropertyName == nameof(InspectionViewModel.XamlHotReload)) ScheduleSettingsSave(); };
+        LiveInspection.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(InspectionViewModel.XamlHotReload)) ScheduleSettingsSave();
+        };
     }
 
     /// <summary>Debug › XAML Hot Reload, for the command palette.</summary>
@@ -45,7 +48,10 @@ public sealed partial class ShellViewModel : IXamlHotReloadHost
 
     Task IXamlHotReloadHost.RestartWithInspectionAsync(bool debug, int? processId) => GuardAsync(async () =>
     {
-        if (debug) { if (Debugger.IsActive) await Debugger.StopCommand.ExecuteAsync(null); }
+        if (debug)
+        {
+            if (Debugger.IsActive) await Debugger.StopCommand.ExecuteAsync(null);
+        }
         else if (processId is { } id) await EndInspectedProcessAsync(id);
         await ExecuteWhenAvailableAsync(debug ? DebugWithInspectionCommand : RunWithInspectionCommand);
     });
@@ -78,7 +84,8 @@ public sealed partial class ShellViewModel : IXamlHotReloadHost
 
         public XamlDocumentWatch(ShellViewModel shell, Action<DocumentState, XamlDocumentEvent> changed)
         {
-            _shell = shell; _changed = changed;
+            _shell = shell;
+            _changed = changed;
             shell.Documents.CollectionChanged += DocumentsChanged;
             // The shell already receives DocumentSavedMessage; a messenger takes one registration per recipient and message.
             shell.Messenger.Register<XamlDocumentWatch, DocumentSavedMessage>(this, static (watch, message) => watch.Report(message.Document, XamlDocumentEvent.Saved));
@@ -92,7 +99,11 @@ public sealed partial class ShellViewModel : IXamlHotReloadHost
         {
             if (_disposed) return;
             var open = _shell.Documents.Select(editor => editor.State).Where(IsXaml).ToHashSet();
-            foreach (var gone in _followed.Where(state => !open.Contains(state)).ToArray()) { gone.ContentChanged -= ContentChanged; _followed.Remove(gone); }
+            foreach (var gone in _followed.Where(state => !open.Contains(state)).ToArray())
+            {
+                gone.ContentChanged -= ContentChanged;
+                _followed.Remove(gone);
+            }
             foreach (var state in open)
             {
                 if (!_followed.Add(state)) continue;
@@ -103,14 +114,20 @@ public sealed partial class ShellViewModel : IXamlHotReloadHost
 
         private static bool IsXaml(DocumentState state) => state.Extension == ".xaml";
 
-        private void ContentChanged(object? sender, EventArgs args) { if (sender is DocumentState state) Report(state, XamlDocumentEvent.Edited); }
+        private void ContentChanged(object? sender, EventArgs args)
+        {
+            if (sender is DocumentState state) Report(state, XamlDocumentEvent.Edited);
+        }
 
         private void Report(DocumentState state, XamlDocumentEvent change)
         {
             if (_disposed || !IsXaml(state)) return;
             // Edits and saves are raised on the UI thread; anything else is moved there, where live inspection keeps its state.
             if (System.Windows.Application.Current?.Dispatcher is { } dispatcher && !dispatcher.CheckAccess())
-                _shell._dispatcher.Post(() => { if (!_disposed) _changed(state, change); });
+                _shell._dispatcher.Post(() =>
+                {
+                    if (!_disposed) _changed(state, change);
+                });
             else _changed(state, change);
         }
 

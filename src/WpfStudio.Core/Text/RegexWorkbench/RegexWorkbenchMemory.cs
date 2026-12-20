@@ -33,9 +33,17 @@ public sealed record RegexWorkbenchMemory(string Pattern, RegexOptions Options, 
     {
         problem = null;
         var name = expression.Name.Trim();
-        if (name.Length == 0) { problem = "Type a name for the expression first."; return null; }
+        if (name.Length == 0)
+        {
+            problem = "Type a name for the expression first.";
+            return null;
+        }
         var list = saved.Where(item => !string.Equals(item.Name, name, StringComparison.OrdinalIgnoreCase)).ToList();
-        if (list.Count >= MaxSaved) { problem = $"Up to {MaxSaved} expressions can be saved in a workspace. Delete one first."; return null; }
+        if (list.Count >= MaxSaved)
+        {
+            problem = $"Up to {MaxSaved} expressions can be saved in a workspace. Delete one first.";
+            return null;
+        }
         list.Add(expression with { Name = name });
         list.Sort((left, right) => string.Compare(left.Name, right.Name, StringComparison.OrdinalIgnoreCase));
         return list;

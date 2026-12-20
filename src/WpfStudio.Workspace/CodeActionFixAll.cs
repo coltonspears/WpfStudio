@@ -33,7 +33,10 @@ public static class CodeActionFixAll
             supported = [.. fixAll.GetSupportedFixAllScopes()];
             if (!fixAll.GetSupportedFixAllDiagnosticIds(provider).Contains(diagnostic.Id)) return [];
         }
-        catch (Exception exception) when (exception is not OperationCanceledException) { return []; }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            return [];
+        }
         return [.. Scopes.Where(scope => supported.Contains(scope.Scope))
             .Select(scope => fix with { Title = fix.Title + " › " + scope.Title, Action = new FixAllAction(fix.Title + " › " + scope.Title, scope.Scope, fixAll, provider, key, diagnostic.Id, document) })];
     }
@@ -117,8 +120,14 @@ public static class CodeActionFixAll
 
         private static bool Reports(DiagnosticAnalyzer analyzer, string id)
         {
-            try { return analyzer.SupportedDiagnostics.Any(descriptor => descriptor.Id == id); }
-            catch (Exception exception) when (exception is not OperationCanceledException) { return false; }
+            try
+            {
+                return analyzer.SupportedDiagnostics.Any(descriptor => descriptor.Id == id);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                return false;
+            }
         }
     }
 }

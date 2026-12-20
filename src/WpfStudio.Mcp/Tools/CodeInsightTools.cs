@@ -87,6 +87,7 @@ public sealed class CodeInsightToolProvider(ICodeInsightHost host, ICodeHost cod
     public string Id => "code-insight";
     public string Title => "Code structure and metrics";
     public string Summary => "Read a type's hierarchy, a member's callers and the code metrics with their hotspots, and fix one diagnostic across a file, project or solution.";
+
     public string Instructions =>
         """
         code_type_hierarchy and code_callers take a place or a symbol name, as the other code_ tools do. code_metrics measures as the Code metrics view does (maintainability, complexity, coupling, lines) and, with hotspots, ranks the complex code whose files change most in Git; use it to choose what to refactor. code_fix_all applies one diagnostic's fix everywhere in a scope through the IDE's change review; take the diagnostic id from problems_list or code_diagnostics.

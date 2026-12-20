@@ -41,7 +41,11 @@ public sealed partial class WorkspaceEngine
         foreach (var path in paths)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (overlays.TryGetValue(path, out var open)) { texts[path] = (open.Text, open.Version); continue; }
+            if (overlays.TryGetValue(path, out var open))
+            {
+                texts[path] = (open.Text, open.Version);
+                continue;
+            }
             var read = await ReadBoundedTextAsync(path, CleanupFileCharacters, cancellationToken).ConfigureAwait(false);
             texts[path] = read.Text is { } text ? (text, 0) : null;
         }

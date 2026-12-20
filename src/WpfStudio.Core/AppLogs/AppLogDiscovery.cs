@@ -99,7 +99,10 @@ public static partial class AppLogDiscovery
             var built = folders.Prepend(bin).Where(HoldsBuild).ToList();
             return built.Count > 0 ? built : folders.Count > 0 ? folders : [bin];
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return []; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
     }
 
     private static bool HoldsBuild(string folder) =>
@@ -109,8 +112,14 @@ public static partial class AppLogDiscovery
     private static string Resolve(string path, string baseFolder, AppLogProjectInfo project)
     {
         path = ExpandFolders(path, project);
-        try { return Path.GetFullPath(Path.IsPathRooted(path) ? path : Path.Combine(baseFolder, path)); }
-        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { return Path.Combine(baseFolder, Path.GetFileName(path)); }
+        try
+        {
+            return Path.GetFullPath(Path.IsPathRooted(path) ? path : Path.Combine(baseFolder, path));
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return Path.Combine(baseFolder, Path.GetFileName(path));
+        }
     }
 
     private static string ExpandFolders(string path, AppLogProjectInfo project)
@@ -217,13 +226,22 @@ public static partial class AppLogDiscovery
             var match = Regex.Match(File.ReadAllText(projectPath), $@"<{name}>\s*([^<$]+?)\s*</{name}>", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
             return match.Success && match.Groups[1].Value.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 ? match.Groups[1].Value : null;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or RegexMatchTimeoutException) { return null; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or RegexMatchTimeoutException)
+        {
+            return null;
+        }
     }
 
     private static IEnumerable<string> SafeFiles(string folder, string pattern)
     {
-        try { return Directory.Exists(folder) ? Directory.GetFiles(folder, pattern).Take(20).ToArray() : []; }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return []; }
+        try
+        {
+            return Directory.Exists(folder) ? Directory.GetFiles(folder, pattern).Take(20).ToArray() : [];
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
     }
 
     /// <summary>Files grouped into rolling sets, newest file first in each, sets in the order the list shows them.</summary>
@@ -281,7 +299,10 @@ public static partial class AppLogDiscovery
             if (!AppLogFormatDetector.IsJson(format)) return true;
             return lines.Count(line => AppLogJson.TryHead(format, Encoding.UTF8.GetBytes(line), out var head) && head.Time is not null) >= Math.Min(2, lines.Length);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     /// <summary>The walk, with its limits and what it found so far.</summary>
@@ -298,15 +319,30 @@ public static partial class AppLogDiscovery
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (!Directory.Exists(folder)) return;
-            if (_seenFolders.Count >= MaxFolders) { Truncated = true; return; }
+            if (_seenFolders.Count >= MaxFolders)
+            {
+                Truncated = true;
+                return;
+            }
             if (!_seenFolders.Add(Path.GetFullPath(folder))) return;
             Searched.Add(folder);
             string[] files, folders;
-            try { files = Directory.GetFiles(folder); folders = depth > 0 ? Directory.GetDirectories(folder) : []; }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return; }
+            try
+            {
+                files = Directory.GetFiles(folder);
+                folders = depth > 0 ? Directory.GetDirectories(folder) : [];
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return;
+            }
             foreach (string file in files)
             {
-                if (_files >= MaxFiles) { Truncated = true; return; }
+                if (_files >= MaxFiles)
+                {
+                    Truncated = true;
+                    return;
+                }
                 _files++;
                 string name = Path.GetFileName(file);
                 if (IsLogName(name) || MaybeLog(name) && Sniff(file)) Add(file, origin);
@@ -334,11 +370,21 @@ public static partial class AppLogDiscovery
             string extension = Path.GetExtension(name);
             string stem = Path.GetFileNameWithoutExtension(name).Replace("*", "", StringComparison.Ordinal);
             string[] files;
-            try { files = Directory.GetFiles(directory, stem + "*" + extension + "*"); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { return; }
+            try
+            {
+                files = Directory.GetFiles(directory, stem + "*" + extension + "*");
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+            {
+                return;
+            }
             foreach (string file in files.Take(MaxFiles))
             {
-                if (_files >= MaxFiles) { Truncated = true; return; }
+                if (_files >= MaxFiles)
+                {
+                    Truncated = true;
+                    return;
+                }
                 _files++;
                 string fileName = Path.GetFileName(file);
                 // The settings name the file, but they are the project's text: what they name must still be a log, by its name or its first lines.
@@ -349,7 +395,11 @@ public static partial class AppLogDiscovery
 
         private bool Sniff(string file)
         {
-            if (_sniffs >= MaxSniffs) { Truncated = true; return false; }
+            if (_sniffs >= MaxSniffs)
+            {
+                Truncated = true;
+                return false;
+            }
             _sniffs++;
             return LooksLikeLog(file);
         }
@@ -371,8 +421,14 @@ public static partial class AppLogDiscovery
         /// <summary>A symbolic link or junction; one that can't be looked at counts as a link.</summary>
         private static bool IsLink(FileSystemInfo info)
         {
-            try { return info.LinkTarget is not null; }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return true; }
+            try
+            {
+                return info.LinkTarget is not null;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return true;
+            }
         }
     }
 }

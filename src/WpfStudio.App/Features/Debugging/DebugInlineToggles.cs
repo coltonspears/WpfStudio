@@ -17,7 +17,9 @@ public sealed partial class DebugInlineToggles(string path, CancellationToken li
     private bool _changed;
 
     /// <summary>Each variable's value after the lines of the stopped member that use it. On unless turned off.</summary>
-    [ObservableProperty] public partial bool ShowValues { get; set; } = true;
+    [ObservableProperty]
+    public partial bool ShowValues { get; set; } = true;
+
     partial void OnShowValuesChanged(bool value) => Save();
 
     /// <summary>Completes when the saved toggle has been read (or found missing).</summary>
@@ -31,8 +33,14 @@ public sealed partial class DebugInlineToggles(string path, CancellationToken li
             var saved = await DebugInlineSettings.LoadAsync(path, lifetime);
             if (_changed) return;
             _loading = true;
-            try { ShowValues = saved.ShowValues; }
-            finally { _loading = false; }
+            try
+            {
+                ShowValues = saved.ShowValues;
+            }
+            finally
+            {
+                _loading = false;
+            }
         }
     }
 

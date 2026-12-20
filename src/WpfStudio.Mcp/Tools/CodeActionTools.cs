@@ -52,6 +52,7 @@ public sealed class CodeActionToolProvider(ICodeActionsHost host, IStudioHost st
     public string Id => "code-actions";
     public string Title => "Quick actions";
     public string Summary => "List the fixes and refactorings the editor's Ctrl+. offers at a place in a C# file, and apply one through the IDE's change review.";
+
     public string Instructions =>
         """
         code_actions lists what Ctrl+. offers at a place or over a range: fixes for the diagnostics there (add a using, implement an interface, generate a member) and refactorings (extract a method, introduce a variable, convert a loop). code_apply_action applies one by the id code_actions gave: the user sees the change in the IDE's review and accepts or declines it. An id stands for one version of the file; after the file changes, list again.

@@ -8,6 +8,7 @@ internal static partial class XamlAccessibility
 {
     internal static readonly string[] NamedControls = ["Button", "ToggleButton", "RepeatButton", "CheckBox", "RadioButton", "MenuItem", "TabItem", "Hyperlink"];
     internal static readonly string[] Inputs = ["TextBox", "PasswordBox", "ComboBox", "Slider", "DatePicker", "ListBox", "ProgressBar"];
+
     private static readonly string[] Columns = ["GridViewColumn", "DataGridTextColumn", "DataGridCheckBoxColumn", "DataGridComboBoxColumn", "DataGridTemplateColumn",
         "DataGridHyperlinkColumn", "DataGridBoundColumn", "DataGridColumn"];
 

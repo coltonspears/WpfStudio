@@ -38,8 +38,14 @@ public static class PreviewScenarioCatalog
                     length += read;
                 }
             }
-            catch (FileNotFoundException) { return new(path, [], []); }
-            catch (DirectoryNotFoundException) { return new(path, [], []); }
+            catch (FileNotFoundException)
+            {
+                return new(path, [], []);
+            }
+            catch (DirectoryNotFoundException)
+            {
+                return new(path, [], []);
+            }
             fingerprint = Convert.ToHexString(SHA256.HashData(bytes.AsSpan(0, length)));
             if (length > MaximumBytes) throw Invalid("The file exceeds the 256 KiB scenario configuration limit.");
             int prefix = length >= 3 && bytes[0] == 0xef && bytes[1] == 0xbb && bytes[2] == 0xbf ? 3 : 0;

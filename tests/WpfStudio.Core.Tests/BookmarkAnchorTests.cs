@@ -72,6 +72,9 @@ public sealed class BookmarkAnchorTests
             Assert.Equal([new(@"C:\work\Order.cs", 12, "Total"), new(@"C:\work\Cart.cs", 3, "")], await store.LoadAsync(@"C:\work\Shop.sln"));
             Assert.Empty(await store.LoadAsync(@"C:\work\Other.sln"));
         }
-        finally { if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true); }
+        finally
+        {
+            if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
+        }
     }
 }

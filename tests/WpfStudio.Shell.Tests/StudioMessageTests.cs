@@ -153,7 +153,11 @@ public sealed class StudioMessageTests
         await File.WriteAllTextAsync(path, "changed on disk");
         shell.Workspace = new(Path.Combine(test.Root, "App.csproj"), "Test", [], []);
         TaskCompletionSource release = new(), reached = new();
-        test.Dialogs.WhileConfirming = _ => { reached.TrySetResult(); return release.Task; };
+        test.Dialogs.WhileConfirming = _ =>
+        {
+            reached.TrySetResult();
+            return release.Task;
+        };
 
         var build = shell.BuildCommand.ExecuteAsync(null);
         await reached.Task.WaitAsync(TimeSpan.FromMinutes(1));
@@ -257,8 +261,19 @@ public sealed class StudioMessageTests
     {
         private readonly Queue<Action> _held = new();
         public bool Hold { get; set; }
-        public void Post(Action action) { if (Hold) lock (_held) _held.Enqueue(action); else action(); }
-        public Task InvokeAsync(Action action, CancellationToken cancellationToken = default) { cancellationToken.ThrowIfCancellationRequested(); action(); return Task.CompletedTask; }
+
+        public void Post(Action action)
+        {
+            if (Hold) lock (_held) _held.Enqueue(action); else action();
+        }
+
+        public Task InvokeAsync(Action action, CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            action();
+            return Task.CompletedTask;
+        }
+
         public void Release()
         {
             Hold = false;

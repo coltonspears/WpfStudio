@@ -19,10 +19,18 @@ public partial class ClipboardHistoryOverlay : UserControl
         Loaded += (_, _) => RememberFocus();
         IsVisibleChanged += (_, args) =>
         {
-            if (args.NewValue is true) { RememberFocus(); return; }
+            if (args.NewValue is true)
+            {
+                RememberFocus();
+                return;
+            }
             var target = _returnFocus;
             _returnFocus = null;
-            if (target is UIElement { IsVisible: true } element) { element.Focus(); Keyboard.Focus(element); }
+            if (target is UIElement { IsVisible: true } element)
+            {
+                element.Focus();
+                Keyboard.Focus(element);
+            }
         };
     }
 

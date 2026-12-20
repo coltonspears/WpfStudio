@@ -14,6 +14,7 @@ namespace WpfStudio.App.Features.AppKeys;
 public sealed partial class AppKeysViewModel(IAppKeysHost host) : ObservableObject
 {
     private const string AllProjects = "All WPF projects", AllRoots = "All windows and views";
+
     private static readonly HashSet<string> ConflictRules =
         [AppKeysRules.BoundTwice, AppKeysRules.Contradicts, AppKeysRules.Shadowed, AppKeysRules.DuplicateAccessKey];
 
@@ -23,50 +24,96 @@ public sealed partial class AppKeysViewModel(IAppKeysHost host) : ObservableObje
     private Dictionary<string, List<AppKeysFinding>> _findingsAt = new(StringComparer.OrdinalIgnoreCase);
     private HashSet<string> _conflicts = new(StringComparer.OrdinalIgnoreCase);
 
-    [ObservableProperty] public partial bool IsOpen { get; private set; }
+    [ObservableProperty]
+    public partial bool IsOpen { get; private set; }
+
     /// <summary>Raised when the overlay opens or closes, so the designer's native preview can step aside.</summary>
     public event Action? OpenChanged;
     partial void OnIsOpenChanged(bool value) => OpenChanged?.Invoke();
 
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(StopCommand))] public partial bool IsScanning { get; private set; }
-    /// <summary>"Reading MainWindow.xaml (Shop)" while reading; what happened otherwise.</summary>
-    [ObservableProperty] public partial string Progress { get; private set; } = "";
-    /// <summary>What the read left out, one note per line.</summary>
-    [ObservableProperty] public partial string Notes { get; private set; } = "";
-    /// <summary>"42 of 57 keys · 3 problems".</summary>
-    [ObservableProperty] public partial string Summary { get; private set; } = "";
-    /// <summary>What the last copy put on the clipboard, or why it could not.</summary>
-    [ObservableProperty] public partial string CopyStatus { get; private set; } = "";
-    [ObservableProperty] public partial AppKeysMap Map { get; private set; } = AppKeysMap.Empty;
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(StopCommand))]
+    public partial bool IsScanning { get; private set; }
 
-    [ObservableProperty] public partial IReadOnlyList<AppKeysChoice> Projects { get; private set; } = [];
-    [ObservableProperty] public partial AppKeysChoice? Project { get; set; }
-    [ObservableProperty] public partial IReadOnlyList<AppKeysChoice> Roots { get; private set; } = [];
-    [ObservableProperty] public partial AppKeysChoice? Root { get; set; }
+    /// <summary>"Reading MainWindow.xaml (Shop)" while reading; what happened otherwise.</summary>
+    [ObservableProperty]
+    public partial string Progress { get; private set; } = "";
+
+    /// <summary>What the read left out, one note per line.</summary>
+    [ObservableProperty]
+    public partial string Notes { get; private set; } = "";
+
+    /// <summary>"42 of 57 keys · 3 problems".</summary>
+    [ObservableProperty]
+    public partial string Summary { get; private set; } = "";
+
+    /// <summary>What the last copy put on the clipboard, or why it could not.</summary>
+    [ObservableProperty]
+    public partial string CopyStatus { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial AppKeysMap Map { get; private set; } = AppKeysMap.Empty;
+
+    [ObservableProperty]
+    public partial IReadOnlyList<AppKeysChoice> Projects { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial AppKeysChoice? Project { get; set; }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<AppKeysChoice> Roots { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial AppKeysChoice? Root { get; set; }
 
     // The chips: none ticked shows every row; each ticked one adds its rows.
     /// <summary>Keys in a conflict: bound twice, named by a menu for another command, taken by a control first, or equal access keys.</summary>
-    [ObservableProperty] public partial bool ConflictsOnly { get; set; }
+    [ObservableProperty]
+    public partial bool ConflictsOnly { get; set; }
+
     /// <summary>Menu gestures nothing binds: the menu shows the keys, and pressing them does nothing.</summary>
-    [ObservableProperty] public partial bool ShowsTextOnly { get; set; }
-    [ObservableProperty] public partial bool AccessKeys { get; set; }
+    [ObservableProperty]
+    public partial bool ShowsTextOnly { get; set; }
+
+    [ObservableProperty]
+    public partial bool AccessKeys { get; set; }
+
     /// <summary>Gestures of WPF's own commands that a CommandBinding of the app takes up.</summary>
-    [ObservableProperty] public partial bool BuiltIn { get; set; }
+    [ObservableProperty]
+    public partial bool BuiltIn { get; set; }
 
-    [ObservableProperty] public partial IReadOnlyList<AppKeysTableRow> Rows { get; private set; } = [];
-    [ObservableProperty] public partial AppKeysTableRow? SelectedRow { get; set; }
-    [ObservableProperty] public partial IReadOnlyList<AppKeysFindingRow> Findings { get; private set; } = [];
+    [ObservableProperty]
+    public partial IReadOnlyList<AppKeysTableRow> Rows { get; private set; } = [];
 
-    [ObservableProperty] public partial bool UseControl { get; set; } = true;
-    [ObservableProperty] public partial bool UseAlt { get; set; }
-    [ObservableProperty] public partial bool UseShift { get; set; }
+    [ObservableProperty]
+    public partial AppKeysTableRow? SelectedRow { get; set; }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<AppKeysFindingRow> Findings { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial bool UseControl { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool UseAlt { get; set; }
+
+    [ObservableProperty]
+    public partial bool UseShift { get; set; }
+
     /// <summary>Where a free key must be free: a window or view with the views it shows and the windows that show it, or the whole project.</summary>
-    [ObservableProperty] public partial IReadOnlyList<AppKeysChoice> FreeScopes { get; private set; } = [];
-    [ObservableProperty] public partial AppKeysChoice? FreeScope { get; set; }
+    [ObservableProperty]
+    public partial IReadOnlyList<AppKeysChoice> FreeScopes { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial AppKeysChoice? FreeScope { get; set; }
+
     /// <summary>A–Z, 0–9 and F1–F12 with the chosen modifiers, each free or what uses it.</summary>
-    [ObservableProperty] public partial IReadOnlyList<AppKeysKeyState> Keys { get; private set; } = [];
+    [ObservableProperty]
+    public partial IReadOnlyList<AppKeysKeyState> Keys { get; private set; } = [];
+
     /// <summary>"31 of 48 keys are free with Ctrl in MainWindow."</summary>
-    [ObservableProperty] public partial string FreeSummary { get; private set; } = "";
+    [ObservableProperty]
+    public partial string FreeSummary { get; private set; } = "";
 
     partial void OnProjectChanged(AppKeysChoice? value)
     {
@@ -92,12 +139,20 @@ public sealed partial class AppKeysViewModel(IAppKeysHost host) : ObservableObje
     partial void OnUseControlChanged(bool value) => UpdateKeys();
     partial void OnUseAltChanged(bool value) => UpdateKeys();
     partial void OnUseShiftChanged(bool value) => UpdateKeys();
-    partial void OnFreeScopeChanged(AppKeysChoice? value) { if (!_choosing) UpdateKeys(); }
+
+    partial void OnFreeScopeChanged(AppKeysChoice? value)
+    {
+        if (!_choosing) UpdateKeys();
+    }
 
     /// <summary>Opens the overlay and reads the solution again; the map from before shows meanwhile, with the same choices.</summary>
     public async Task ShowAsync()
     {
-        if (host.WorkspacePath is null) { host.ReportStatus("Open a solution to see the keyboard map of its app"); return; }
+        if (host.WorkspacePath is null)
+        {
+            host.ReportStatus("Open a solution to see the keyboard map of its app");
+            return;
+        }
         CopyStatus = "";
         IsOpen = true;
         await ScanAsync();
@@ -133,7 +188,10 @@ public sealed partial class AppKeysViewModel(IAppKeysHost host) : ObservableObje
         _scan = scan;
         var token = scan.Token;
         var open = new Dictionary<string, string>(host.OpenDocumentTexts(), StringComparer.OrdinalIgnoreCase);
-        var progress = new AppKeysScanProgress(host.UiDispatcher, text => { if (ReferenceEquals(_scan, scan)) Progress = text; });
+        var progress = new AppKeysScanProgress(host.UiDispatcher, text =>
+        {
+            if (ReferenceEquals(_scan, scan)) Progress = text;
+        });
         IsScanning = true;
         Progress = "Reading the projects' XAML and C#…";
         try
@@ -149,7 +207,11 @@ public sealed partial class AppKeysViewModel(IAppKeysHost host) : ObservableObje
         }
         finally
         {
-            if (ReferenceEquals(_scan, scan)) { _scan = null; IsScanning = false; }
+            if (ReferenceEquals(_scan, scan))
+            {
+                _scan = null;
+                IsScanning = false;
+            }
         }
     }
 
@@ -232,7 +294,12 @@ public sealed partial class AppKeysViewModel(IAppKeysHost host) : ObservableObje
 
     private void UpdateKeys()
     {
-        if (Map.Projects.Count == 0) { Keys = []; FreeSummary = ""; return; }
+        if (Map.Projects.Count == 0)
+        {
+            Keys = [];
+            FreeSummary = "";
+            return;
+        }
         var modifiers = (UseControl ? AppKeysModifiers.Control : AppKeysModifiers.None) | (UseAlt ? AppKeysModifiers.Alt : AppKeysModifiers.None)
             | (UseShift ? AppKeysModifiers.Shift : AppKeysModifiers.None);
         Keys = AppKeysFreeKeys.Grid(Map, Project?.Key, FreeScope?.Key, modifiers);
@@ -250,8 +317,14 @@ public sealed partial class AppKeysViewModel(IAppKeysHost host) : ObservableObje
     {
         var was = _choosing;
         _choosing = true;
-        try { set(); }
-        finally { _choosing = was; }
+        try
+        {
+            set();
+        }
+        finally
+        {
+            _choosing = was;
+        }
     }
 
     // ------------------------------------------------------------------ Free keys

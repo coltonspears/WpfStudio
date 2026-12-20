@@ -13,11 +13,25 @@ public sealed partial class PreviewVariantTileViewModel(PreviewVariantTile tile)
     public string Caption => Tile.Caption;
     public string FileName => Tile.FileName;
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsBusy), nameof(StateText), nameof(IsFailed))] public partial PreviewVariantTileState State { get; private set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasImage))] public partial BitmapSource? Image { get; private set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(StateText))] public partial string? Error { get; private set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(SizeText))] public partial int PixelWidth { get; private set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(SizeText))] public partial int PixelHeight { get; private set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsBusy), nameof(StateText), nameof(IsFailed))]
+    public partial PreviewVariantTileState State { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasImage))]
+    public partial BitmapSource? Image { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StateText))]
+    public partial string? Error { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SizeText))]
+    public partial int PixelWidth { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SizeText))]
+    public partial int PixelHeight { get; private set; }
 
     /// <summary>The picture as the preview wrote it, saved as it is by Save all as PNG….</summary>
     public byte[]? Png { get; private set; }
@@ -25,6 +39,7 @@ public sealed partial class PreviewVariantTileViewModel(PreviewVariantTile tile)
     public bool IsFailed => State == PreviewVariantTileState.Failed;
     public bool HasImage => Image is not null;
     public string SizeText => PixelWidth == 0 ? "" : $"{PixelWidth} × {PixelHeight} px";
+
     public string StateText => State switch
     {
         PreviewVariantTileState.Waiting => "Waiting",
@@ -38,7 +53,11 @@ public sealed partial class PreviewVariantTileViewModel(PreviewVariantTile tile)
 
     internal void Succeed(byte[] png, BitmapSource image, int pixelWidth, int pixelHeight)
     {
-        Png = png; PixelWidth = pixelWidth; PixelHeight = pixelHeight; Image = image; Error = null;
+        Png = png;
+        PixelWidth = pixelWidth;
+        PixelHeight = pixelHeight;
+        Image = image;
+        Error = null;
         State = PreviewVariantTileState.Done;
     }
 

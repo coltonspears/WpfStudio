@@ -54,38 +54,66 @@ public sealed partial class GridEditorViewModel : ObservableObject
     public GridEditorTableViewModel Rows { get; }
     public GridEditorTableViewModel Columns { get; }
 
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(ApplyCommand))]
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ApplyCommand))]
     public partial bool IsOpen { get; private set; }
+
     partial void OnIsOpenChanged(bool value) => _host.GridEditorOverlayChanged();
 
     /// <summary>The Grid as it was read when the form opened; Apply checks the file still has it, to the character.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Title), nameof(Subtitle))]
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Title), nameof(Subtitle))]
     public partial GridEditorGrid? Grid { get; private set; }
+
     public string Title => Grid?.Title ?? "Grid";
+
     public string Subtitle => Grid is not { } grid ? "" : (grid.Children.Count switch { 0 => "No children.", 1 => "1 child.", var count => $"{count} children." })
         + " Rows and columns are numbered from 0, as Grid.Row and Grid.Column count them.";
 
     /// <summary>Why Apply wrote nothing, or what the edited rows and columns cannot be; empty when all is well.</summary>
-    [ObservableProperty] public partial string Message { get; private set; } = "";
+    [ObservableProperty]
+    public partial string Message { get; private set; } = "";
+
     /// <summary>What Apply would move or delete, a sentence per child.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasMoves))] public partial IReadOnlyList<string> Moves { get; private set; } = [];
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasMoves))]
+    public partial IReadOnlyList<string> Moves { get; private set; } = [];
+
     public bool HasMoves => Moves.Count > 0;
+
     /// <summary>Children left where they are (their row is a binding) and forms that had to change.</summary>
-    [ObservableProperty] public partial IReadOnlyList<string> Notes { get; private set; } = [];
+    [ObservableProperty]
+    public partial IReadOnlyList<string> Notes { get; private set; } = [];
+
     /// <summary>The definitions taken away and added.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasDiff))] public partial IReadOnlyList<GridEditorDiffLine> Diff { get; private set; } = [];
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasDiff))]
+    public partial IReadOnlyList<GridEditorDiffLine> Diff { get; private set; } = [];
+
     public bool HasDiff => Diff.Count > 0;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(PreviewSummary))] public partial bool HasChanges { get; private set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(PreviewSummary))] public partial bool IsPlanning { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PreviewSummary))]
+    public partial bool HasChanges { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PreviewSummary))]
+    public partial bool IsPlanning { get; private set; }
+
     public string PreviewSummary => IsPlanning ? "Working out the change…" : HasChanges ? "Apply writes this as one change; Ctrl+Z in the editor undoes it." : "Nothing changes yet.";
 
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(ApplyCommand))]
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ApplyCommand))]
     public partial bool IsApplying { get; private set; }
 
     /// <summary>The question a deletion is waiting on; the tables are locked until it is answered.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsAsking)), NotifyCanExecuteChangedFor(nameof(ApplyCommand))]
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsAsking))]
+    [NotifyCanExecuteChangedFor(nameof(ApplyCommand))]
     public partial GridEditorDeleteQuestion? PendingDelete { get; private set; }
+
     public bool IsAsking => PendingDelete is not null;
+
     partial void OnPendingDeleteChanged(GridEditorDeleteQuestion? value)
     {
         Rows.NotifyCommands();
@@ -98,13 +126,29 @@ public sealed partial class GridEditorViewModel : ObservableObject
     /// </summary>
     public async Task OpenAsync(EditorViewModel? editor, int? offset = null, bool? insertRowBelow = null)
     {
-        if (editor is not { IsXaml: true }) { _host.ShowStatus("Grid rows and columns: open a XAML file and put the caret in a Grid."); return; }
-        if (editor.IsReadOnly) { _host.ShowStatus("Grid rows and columns: this file is read-only."); return; }
+        if (editor is not { IsXaml: true })
+        {
+            _host.ShowStatus("Grid rows and columns: open a XAML file and put the caret in a Grid.");
+            return;
+        }
+        if (editor.IsReadOnly)
+        {
+            _host.ShowStatus("Grid rows and columns: this file is read-only.");
+            return;
+        }
         var text = editor.State.Content;
         var caret = offset ?? editor.State.CaretOffset;
         var read = await Task.Run(() => GridEditorReader.ReadAt(text, caret));
-        if (read.Grid is not { } grid) { _host.ShowStatus("Grid rows and columns: " + read.Error); return; }
-        if (!_host.IsOpenDocument(editor) || editor.State.Content != text) { _host.ShowStatus("Grid rows and columns: the file changed while it was read. Try again."); return; }
+        if (read.Grid is not { } grid)
+        {
+            _host.ShowStatus("Grid rows and columns: " + read.Error);
+            return;
+        }
+        if (!_host.IsOpenDocument(editor) || editor.State.Content != text)
+        {
+            _host.ShowStatus("Grid rows and columns: the file changed while it was read. Try again.");
+            return;
+        }
 
         Reset();
         _editor = editor;
@@ -148,7 +192,11 @@ public sealed partial class GridEditorViewModel : ObservableObject
     private async Task ApplyAsync()
     {
         if (_editor is not { } editor || Grid is not { } grid) return;
-        if (!_host.IsOpenDocument(editor)) { Message = "The file was closed, so nothing was written."; return; }
+        if (!_host.IsOpenDocument(editor))
+        {
+            Message = "The file was closed, so nothing was written.";
+            return;
+        }
         var text = editor.State.Content;
         var change = Change();
         GridEditorPlan plan;
@@ -160,10 +208,21 @@ public sealed partial class GridEditorViewModel : ObservableObject
             await Task.WhenAny(_previewing);
             plan = await Task.Run(() => GridEditorPlanner.Plan(text, grid, change));
         }
-        finally { IsApplying = false; }
+        finally
+        {
+            IsApplying = false;
+        }
         if (!IsOpen || !ReferenceEquals(Grid, grid)) return;
-        if (plan.Error is { } error) { Message = error; return; }
-        if (!_host.IsOpenDocument(editor) || editor.State.Content != text) { Message = GridEditorPlanner.StaleMessage; return; }
+        if (plan.Error is { } error)
+        {
+            Message = error;
+            return;
+        }
+        if (!_host.IsOpenDocument(editor) || editor.State.Content != text)
+        {
+            Message = GridEditorPlanner.StaleMessage;
+            return;
+        }
         if (!plan.HasChanges)
         {
             Cancel();
@@ -190,7 +249,11 @@ public sealed partial class GridEditorViewModel : ObservableObject
         var children = GridEditorPlanner.Orphans(grid, table.Axis, after)
             .Where(child => !already.Contains(child.Start) && !(_choices.TryGetValue(child.Start, out var choice) && choice == GridEditorOrphans.Delete))
             .ToArray();
-        if (children.Length == 0) { table.Remove(line); return; }
+        if (children.Length == 0)
+        {
+            table.Remove(line);
+            return;
+        }
 
         var noun = table.Noun.ToLowerInvariant();
         var kept = after.Select(remaining => remaining.Original).OfType<int>().ToArray();
@@ -204,9 +267,14 @@ public sealed partial class GridEditorViewModel : ObservableObject
         PendingDelete = new(table, line, children, question, moveLabel);
     }
 
-    [RelayCommand] private void MoveOrphans() => Answer(GridEditorOrphans.MoveToNearest);
-    [RelayCommand] private void DeleteOrphans() => Answer(GridEditorOrphans.Delete);
-    [RelayCommand] private void KeepLine() => PendingDelete = null;
+    [RelayCommand]
+    private void MoveOrphans() => Answer(GridEditorOrphans.MoveToNearest);
+
+    [RelayCommand]
+    private void DeleteOrphans() => Answer(GridEditorOrphans.Delete);
+
+    [RelayCommand]
+    private void KeepLine() => PendingDelete = null;
 
     private void Answer(GridEditorOrphans choice)
     {
@@ -253,7 +321,10 @@ public sealed partial class GridEditorViewModel : ObservableObject
             HasChanges = plan.HasChanges;
         }
         catch (OperationCanceledException) when (cancel.IsCancellationRequested) { }
-        finally { if (generation == _generation) IsPlanning = false; }
+        finally
+        {
+            if (generation == _generation) IsPlanning = false;
+        }
     }
 
     private void Reset()
@@ -266,7 +337,9 @@ public sealed partial class GridEditorViewModel : ObservableObject
         Columns.Clear();
         Grid = null;
         Message = "";
-        Moves = []; Notes = []; Diff = [];
+        Moves = [];
+        Notes = [];
+        Diff = [];
         HasChanges = false;
         IsPlanning = false;
         _editor = null;

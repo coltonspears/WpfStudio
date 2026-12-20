@@ -54,7 +54,14 @@ public sealed class ProjectDependenciesWorkerTests
             Assert.Empty(missing.Compilations);
             Assert.False(string.IsNullOrEmpty(missing.Status));
         }
-        finally { try { Directory.Delete(directory, true); } catch (IOException) { } catch (UnauthorizedAccessException) { } }
+        finally
+        {
+            try
+            {
+                Directory.Delete(directory, true);
+            }
+            catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
     }
 
     [Fact]
@@ -88,6 +95,13 @@ public sealed class ProjectDependenciesWorkerTests
             var json = ProjectDependencyAnalysis.Check(report, use).References.Single(reference => reference.Name == "Newtonsoft.Json");
             Assert.NotEqual(DependencyVerdict.AppearsUnused, json.Verdict);
         }
-        finally { try { Directory.Delete(directory, true); } catch (IOException) { } catch (UnauthorizedAccessException) { } }
+        finally
+        {
+            try
+            {
+                Directory.Delete(directory, true);
+            }
+            catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
     }
 }

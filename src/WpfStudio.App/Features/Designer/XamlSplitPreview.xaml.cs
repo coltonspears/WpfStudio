@@ -22,9 +22,20 @@ public partial class XamlSplitPreview : UserControl
     {
         InitializeComponent();
         DataContextChanged += (_, _) => Attach(DataContext as XamlSplitViewModel);
-        Loaded += (_, _) => { Attach(DataContext as XamlSplitViewModel); QueueShown(); };
-        Unloaded += (_, _) => { _split?.SetShown(this, false); Attach(null); };
-        IsVisibleChanged += (_, _) => { if (!IsVisible) _split?.SetShown(this, false); else QueueShown(); };
+        Loaded += (_, _) =>
+        {
+            Attach(DataContext as XamlSplitViewModel);
+            QueueShown();
+        };
+        Unloaded += (_, _) =>
+        {
+            _split?.SetShown(this, false);
+            Attach(null);
+        };
+        IsVisibleChanged += (_, _) =>
+        {
+            if (!IsVisible) _split?.SetShown(this, false); else QueueShown();
+        };
         CanvasScroller.SizeChanged += (_, _) => PushViewport();
         CanvasScroller.PreviewMouseWheel += CanvasWheel;
         CanvasScroller.PreviewMouseDown += PanStart;
@@ -38,7 +49,11 @@ public partial class XamlSplitPreview : UserControl
     private void Attach(XamlSplitViewModel? split)
     {
         if (ReferenceEquals(split, _split)) return;
-        if (_split is { } previous) { previous.PropertyChanged -= SplitChanged; previous.SetShown(this, false); }
+        if (_split is { } previous)
+        {
+            previous.PropertyChanged -= SplitChanged;
+            previous.SetShown(this, false);
+        }
         _split = split;
         if (split is null) return;
         split.PropertyChanged += SplitChanged;
@@ -98,7 +113,11 @@ public partial class XamlSplitPreview : UserControl
         if (args.ChangedButton != MouseButton.Middle) return;
         _panOrigin = args.GetPosition(CanvasScroller);
         _panStart = new Vector(CanvasScroller.HorizontalOffset, CanvasScroller.VerticalOffset);
-        if (!CanvasScroller.CaptureMouse()) { _panOrigin = null; return; }
+        if (!CanvasScroller.CaptureMouse())
+        {
+            _panOrigin = null;
+            return;
+        }
         CanvasScroller.Cursor = Cursors.ScrollAll;
         args.Handled = true;
     }

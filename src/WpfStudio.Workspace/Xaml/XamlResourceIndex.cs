@@ -22,11 +22,22 @@ public sealed class XamlResourceIndex
         foreach (var document in Documents)
         {
             token.ThrowIfCancellationRequested();
-            if (++visited > MaximumDocuments) { limited = true; break; }
+            if (++visited > MaximumDocuments)
+            {
+                limited = true;
+                break;
+            }
             if (!Valid(document.Path, 4096) || !Valid(document.AssemblyName, 2048) || !Valid(document.ResourcePath, 4096) || !Valid(document.Kind, 64))
-            { limited = true; continue; }
+            {
+                limited = true;
+                continue;
+            }
             characters += (long)document.Path.Length + document.AssemblyName.Length + document.ResourcePath.Length + document.Kind.Length;
-            if (characters > MaximumMetadataCharacters) { limited = true; break; }
+            if (characters > MaximumMetadataCharacters)
+            {
+                limited = true;
+                break;
+            }
             // Do not retain source text through the metadata catalog. Text/version/status
             // belong to a captured document, not to an evaluated URI identity.
             var identity = new XamlResourceDocument(document.Path, null, document.AssemblyName, document.ResourcePath, document.Kind);
@@ -69,7 +80,11 @@ public sealed class XamlResourceIndex
         string assembly = origin.AssemblyName;
         bool absolute = uri.StartsWith('/');
         const string pack = "pack://application:,,,/";
-        if (uri.StartsWith(pack, StringComparison.OrdinalIgnoreCase)) { uri = uri[pack.Length..]; absolute = true; }
+        if (uri.StartsWith(pack, StringComparison.OrdinalIgnoreCase))
+        {
+            uri = uri[pack.Length..];
+            absolute = true;
+        }
         else if (uri.Contains(':')) return new(null, "Only evaluated application resource URIs are supported.");
         uri = uri.TrimStart('/');
         int component = uri.IndexOf(";component/", StringComparison.OrdinalIgnoreCase);
@@ -80,7 +95,9 @@ public sealed class XamlResourceIndex
                 return new(null, "Version-qualified component URI resolution is unavailable.");
             if (!_assemblies.TryGetValue(requestedAssembly, out var assemblies) || assemblies.Count != 1)
                 return new(null, "The component assembly identity is unavailable or ambiguous.");
-            assembly = assemblies.Single(); uri = uri[(component + ";component/".Length)..]; absolute = true;
+            assembly = assemblies.Single();
+            uri = uri[(component + ";component/".Length)..];
+            absolute = true;
         }
         else if (absolute) assembly = sourceAssembly;
         string logical;
@@ -93,7 +110,10 @@ public sealed class XamlResourceIndex
             if (combined.Host != baseUri.Host || combined.Scheme != baseUri.Scheme) return new(null, "The dictionary URI leaves the evaluated resource scope.");
             logical = Uri.UnescapeDataString(combined.AbsolutePath).TrimStart('/');
         }
-        catch (UriFormatException) { return new(null, "The dictionary Source URI is malformed."); }
+        catch (UriFormatException)
+        {
+            return new(null, "The dictionary Source URI is malformed.");
+        }
         if (!_logical.TryGetValue(new(assembly, logical), out var matches))
             return new(null, "The dictionary URI is not available in the evaluated resource catalog.");
         if (matches.Count != 1) return new(null, "Multiple evaluated resources have the same URI.");
@@ -108,16 +128,20 @@ public sealed class XamlResourceIndex
         StringComparer.OrdinalIgnoreCase.Equals(first.AssemblyName, second.AssemblyName) &&
         StringComparer.OrdinalIgnoreCase.Equals(NormalizePhysicalPath(first.Path), NormalizePhysicalPath(second.Path)) &&
         StringComparer.OrdinalIgnoreCase.Equals(NormalizeResourcePath(first.ResourcePath), NormalizeResourcePath(second.ResourcePath)) && first.Kind == second.Kind;
+
     internal static string NormalizePhysicalPath(string path) => path.Replace('\\', '/');
     internal static string NormalizeResourcePath(string path) => path.Replace('\\', '/').TrimStart('/');
     private static string SimpleAssembly(string name) => name.Split(',')[0].Trim();
     private static bool Valid(string value, int maximum) => !string.IsNullOrEmpty(value) && value.Length <= maximum && !value.Contains('\0');
+
     private static void Add(Dictionary<Key, List<XamlResourceDocument>> map, Key key, XamlResourceDocument value)
     {
         if (!map.TryGetValue(key, out var entries)) map[key] = entries = [];
         entries.Add(value);
     }
+
     private readonly record struct Key(string Assembly, string Path);
+
     private sealed class KeyComparer : IEqualityComparer<Key>
     {
         public static KeyComparer Instance { get; } = new();

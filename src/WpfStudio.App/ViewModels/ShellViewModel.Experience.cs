@@ -15,7 +15,8 @@ public sealed partial class ShellViewModel
 {
     private static readonly StringComparison IgnoreCase = StringComparison.OrdinalIgnoreCase;
 
-    [ObservableProperty] public partial bool IsSearchFocusRequested { get; set; }
+    [ObservableProperty]
+    public partial bool IsSearchFocusRequested { get; set; }
 
     private void InitializeExperience()
     {
@@ -29,6 +30,7 @@ public sealed partial class ShellViewModel
     public bool IsLightTheme => ThemeName.Equals("Light", IgnoreCase);
     public bool IsDarkTheme => !IsLightTheme;
     partial void OnThemeNameChanged(string value) => Theme.Apply(value);
+
     [RelayCommand]
     private void SetTheme(string? name)
     {
@@ -42,16 +44,22 @@ public sealed partial class ShellViewModel
     public string CommandCenterText => Workspace == null ? "Search files and commands" : WorkspaceName;
     /// <summary>A file is open in any tab, as text or as an image.</summary>
     public bool HasDocuments => Documents.Count > 0 || Images.Items.Count > 0;
+
     private void NotifyWorkspaceSummary()
     {
-        OnPropertyChanged(nameof(WorkspaceName)); OnPropertyChanged(nameof(WorkspaceSummary)); OnPropertyChanged(nameof(CommandCenterText));
+        OnPropertyChanged(nameof(WorkspaceName));
+        OnPropertyChanged(nameof(WorkspaceSummary));
+        OnPropertyChanged(nameof(CommandCenterText));
         RefreshAllRelated();
     }
 
     // ------------------------------------------------------------------ Start page
     public string? SamplePath { get; } = FindSample();
     public bool HasSample => SamplePath != null;
-    [RelayCommand] private Task OpenSampleAsync() => SamplePath == null ? Task.CompletedTask : GuardAsync(() => LoadWorkspaceAsync(SamplePath));
+
+    [RelayCommand]
+    private Task OpenSampleAsync() => SamplePath == null ? Task.CompletedTask : GuardAsync(() => LoadWorkspaceAsync(SamplePath));
+
     private static string? FindSample()
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory != null; directory = directory.Parent)
@@ -61,23 +69,45 @@ public sealed partial class ShellViewModel
         }
         return null;
     }
-    [RelayCommand] private void FindInWorkspace() { ToolRequested?.Invoke(Workbenches.Search); IsSearchFocusRequested = true; }
-    [RelayCommand] private Task OpenDataFolderAsync() => GuardAsync(() => { Directory.CreateDirectory(DataFolder); _desktop.Reveal(DataFolder); return Task.CompletedTask; });
+
+    [RelayCommand]
+    private void FindInWorkspace()
+    {
+        ToolRequested?.Invoke(Workbenches.Search);
+        IsSearchFocusRequested = true;
+    }
+
+    [RelayCommand]
+    private Task OpenDataFolderAsync() => GuardAsync(() =>
+    {
+        Directory.CreateDirectory(DataFolder);
+        _desktop.Reveal(DataFolder);
+        return Task.CompletedTask;
+    });
+
     /// <summary>Opens the command palette on the snippets for the active editor's language.</summary>
-    [RelayCommand] private void InsertSnippet()
+    [RelayCommand]
+    private void InsertSnippet()
     {
         if (ActiveDocument is not { IsReadOnly: false } document || !WpfStudio.Core.Text.SnippetCatalog.For(document.State.Extension).Any())
-        { Status = "Snippets are available in C# and XAML editors"; return; }
+        {
+            Status = "Snippets are available in C# and XAML editors";
+            return;
+        }
         Palette.OpenCommands("> Snippet: ");
     }
-    [RelayCommand] private void ShowShortcuts() => Palette.OpenCommands();
+
+    [RelayCommand]
+    private void ShowShortcuts() => Palette.OpenCommands();
 
     // ------------------------------------------------------------------ Related files
     /// <summary>Conventional pairs, in the order <see cref="SwitchRelatedCommand"/> cycles through them.</summary>
     private List<string> ConventionalRelated(string path) =>
         RelatedFileLocator.Conventional(path, _allFiles.Concat(Documents.Select(d => d.State.Path)), candidate => File.Exists(candidate) || _store.Find(candidate) != null);
+
     /// <summary>Views and view models linked through a declared DataContext, found in the WPF index.</summary>
     private List<string> DataContextRelated(string path) => RelatedFileLocator.DataContext(path, WpfExplorer.Index, candidate => _store.Find(candidate)?.Content);
+
     private void RefreshRelated(EditorViewModel document)
     {
         var path = document.State.Path;
@@ -87,17 +117,31 @@ public sealed partial class ShellViewModel
         document.RelatedFiles.Clear();
         foreach (var file in related) document.RelatedFiles.Add(new RelatedFile(RelatedFileLocator.RoleFor(path, file), file));
     }
-    private void RefreshAllRelated() { foreach (var document in Documents) RefreshRelated(document); Images.RefreshLocations(); }
+
+    private void RefreshAllRelated()
+    {
+        foreach (var document in Documents) RefreshRelated(document);
+        Images.RefreshLocations();
+    }
+
     private string WorkspaceRoot => Workspace == null ? "" : Path.GetDirectoryName(Path.GetFullPath(Workspace.Path)) ?? "";
     private string RelativeDirectory(string path) => RelatedFileLocator.RelativeDirectory(path, WorkspaceRoot);
 
     // ------------------------------------------------------------------ Command palette entries
-    private PaletteEntry FileEntry(string path) => new(Path.GetFileName(path), RelativeDirectory(path), () => { RecordNavigationOrigin(); return OpenDocumentAsync(path); }, IconKind: FileIconKindConverter.KindFor(path));
+    private PaletteEntry FileEntry(string path) => new(Path.GetFileName(path), RelativeDirectory(path), () =>
+    {
+        RecordNavigationOrigin();
+        return OpenDocumentAsync(path);
+    }, IconKind: FileIconKindConverter.KindFor(path));
 
     private PaletteEntry Command(string category, string label, ICommand command, object? parameter = null, string shortcut = "", string icon = "", string detail = "")
         => new(label, detail, async () =>
         {
-            if (!command.CanExecute(parameter)) { Status = label + " isn't available right now"; return; }
+            if (!command.CanExecute(parameter))
+            {
+                Status = label + " isn't available right now";
+                return;
+            }
             if (command is IAsyncRelayCommand asyncCommand) await asyncCommand.ExecuteAsync(parameter);
             else command.Execute(parameter);
         }, category, shortcut, icon);
@@ -107,7 +151,11 @@ public sealed partial class ShellViewModel
         => new(label, detail, async () =>
         {
             ShowToolCommand.Execute(Workbenches.Profiler);
-            if (!command.CanExecute(parameter)) { Status = label + " isn't available right now"; return; }
+            if (!command.CanExecute(parameter))
+            {
+                Status = label + " isn't available right now";
+                return;
+            }
             if (command is IAsyncRelayCommand asyncCommand) await asyncCommand.ExecuteAsync(parameter);
             else command.Execute(parameter);
         }, "Memory", "", icon);
@@ -208,7 +256,15 @@ public sealed partial class ShellViewModel
         if (ActiveDocument is { IsReadOnly: false } editor)
             foreach (var snippet in WpfStudio.Core.Text.SnippetCatalog.For(editor.State.Extension))
                 yield return new PaletteEntry("Snippet: " + snippet.Title, SnippetDetail(snippet),
-                    () => { if (Documents.Contains(editor)) { ActiveDocument = editor; editor.InsertSnippet(snippet); } return Task.CompletedTask; }, "Snippets", Icon: "Braces");
+                    () =>
+                    {
+                        if (Documents.Contains(editor))
+                        {
+                            ActiveDocument = editor;
+                            editor.InsertSnippet(snippet);
+                        }
+                        return Task.CompletedTask;
+                    }, "Snippets", Icon: "Braces");
         yield return Command("WPF", "Rename resource key…", RenameResourceCommand, icon: "Tag");
         yield return Command("WPF", "Edit grid rows and columns…", OpenGridEditorCommand, icon: "Grid", detail: "Insert, move, resize and delete the rows and columns of the Grid at the caret; its children keep their cells");
         yield return Command("WPF", "Find repeated XAML values…", FindRepeatedXamlValuesCommand, icon: "Search");

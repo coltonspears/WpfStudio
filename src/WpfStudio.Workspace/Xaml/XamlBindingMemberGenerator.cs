@@ -33,12 +33,18 @@ internal static class XamlBindingMemberGenerator
         if (member.HasConverter) return Object;
         switch (member.TargetProperty)
         {
-            case "Text" or "Title" or "Header" or "Content" or "ToolTip" or "Watermark" or "Description" or "Label": return ("string", false);
-            case "ItemsSource": return ("global::System.Collections.ObjectModel.ObservableCollection<" + (member.ItemType is null ? "object" : Qualified(member.ItemType)) + ">", false);
-            case "SelectedItem": return member.ItemType is null ? Object : (Qualified(member.ItemType), member.ItemType.IsValueType);
-            case "SelectedIndex": return ("int", true);
-            case "Value" or "Minimum" or "Maximum" or "Width" or "Height" or "FontSize" or "Opacity": return ("double", true);
-            case "Visibility": return ("global::System.Windows.Visibility", true);
+            case "Text" or "Title" or "Header" or "Content" or "ToolTip" or "Watermark" or "Description" or "Label":
+                return ("string", false);
+            case "ItemsSource":
+                return ("global::System.Collections.ObjectModel.ObservableCollection<" + (member.ItemType is null ? "object" : Qualified(member.ItemType)) + ">", false);
+            case "SelectedItem":
+                return member.ItemType is null ? Object : (Qualified(member.ItemType), member.ItemType.IsValueType);
+            case "SelectedIndex":
+                return ("int", true);
+            case "Value" or "Minimum" or "Maximum" or "Width" or "Height" or "FontSize" or "Opacity":
+                return ("double", true);
+            case "Visibility":
+                return ("global::System.Windows.Visibility", true);
         }
         if (member.TargetProperty.StartsWith("Is", StringComparison.Ordinal) && member.TargetProperty.Length > 2 && char.IsUpper(member.TargetProperty[2])
             && (member.TargetType is null || IsBoolean(member.TargetType))) return ("bool", true);
@@ -145,8 +151,14 @@ internal static class XamlBindingMemberGenerator
         var chosen = parts.FindIndex(part => part.Declaration.Members.Any(SameKind));
         var (document, declaration) = parts[chosen < 0 ? 0 : chosen];
         if (!File.Exists(document.FilePath!)) return null;
-        try { if ((File.GetAttributes(document.FilePath!) & FileAttributes.ReadOnly) != 0) return null; }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return null; }
+        try
+        {
+            if ((File.GetAttributes(document.FilePath!) & FileAttributes.ReadOnly) != 0) return null;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
         var before = await document.GetTextAsync(token).ConfigureAwait(false);
         var original = before.ToString();
         string newline = original.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
@@ -176,7 +188,11 @@ internal static class XamlBindingMemberGenerator
             bool closingOwnLine = original[closingLine.Start..declaration.CloseBraceToken.SpanStart].All(character => character is ' ' or '\t');
             insertion = closingOwnLine ? closingLine.Start : declaration.CloseBraceToken.SpanStart;
             // In "{ }" the space goes: the braces get lines of their own.
-            while (!closingOwnLine && insertion > declaration.OpenBraceToken.Span.End && original[insertion - 1] is ' ' or '\t') { insertion--; replaced++; }
+            while (!closingOwnLine && insertion > declaration.OpenBraceToken.Span.End && original[insertion - 1] is ' ' or '\t')
+            {
+                insertion--;
+                replaced++;
+            }
             inserted = (insertion > 0 && original[insertion - 1] is not ('\r' or '\n') ? newline : "") + body + newline + (closingOwnLine ? "" : classIndent);
         }
 
@@ -188,8 +204,14 @@ internal static class XamlBindingMemberGenerator
         var nodes = root.DescendantNodes(span).Where(node => span.Contains(node.Span) && node is QualifiedNameSyntax or AliasQualifiedNameSyntax or MemberAccessExpressionSyntax).ToArray();
         var annotated = changed.WithSyntaxRoot(root.ReplaceNodes(nodes, (_, node) => node.WithAdditionalAnnotations(Simplifier.Annotation)));
         string after;
-        try { after = (await (await Simplifier.ReduceAsync(annotated, Simplifier.Annotation, null, token).ConfigureAwait(false)).GetTextAsync(token).ConfigureAwait(false)).ToString(); }
-        catch (Exception exception) when (exception is InvalidOperationException or NotSupportedException or ArgumentException) { after = (await changed.GetTextAsync(token).ConfigureAwait(false)).ToString(); }
+        try
+        {
+            after = (await (await Simplifier.ReduceAsync(annotated, Simplifier.Annotation, null, token).ConfigureAwait(false)).GetTextAsync(token).ConfigureAwait(false)).ToString();
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or NotSupportedException or ArgumentException)
+        {
+            after = (await changed.GetTextAsync(token).ConfigureAwait(false)).ToString();
+        }
         int prefix = 0;
         while (prefix < original.Length && prefix < after.Length && original[prefix] == after[prefix]) prefix++;
         int suffix = 0;

@@ -17,7 +17,8 @@ public sealed partial class ShellViewModel : IStructuralSearchHost
     /// <summary>Built when first opened; it keeps its pattern and results while the shell lives.</summary>
     public StructuralSearchViewModel StructuralSearch => field ??= new(this);
 
-    [RelayCommand] private Task OpenStructuralSearchAsync() => GuardAsync(() => StructuralSearch.OpenCommand.ExecuteAsync(null));
+    [RelayCommand]
+    private Task OpenStructuralSearchAsync() => GuardAsync(() => StructuralSearch.OpenCommand.ExecuteAsync(null));
 
     WorkspaceSnapshot? IStructuralSearchHost.Workspace => Workspace;
     CancellationToken IStructuralSearchHost.Lifetime => _lifetime.Token;
@@ -55,7 +56,11 @@ public sealed partial class ShellViewModel : IStructuralSearchHost
         return applied;
     }
 
-    Task IStructuralSearchHost.NavigateAsync(string path, int line, int column) { RecordNavigationOrigin(); return NavigateAsync(path, line, column); }
+    Task IStructuralSearchHost.NavigateAsync(string path, int line, int column)
+    {
+        RecordNavigationOrigin();
+        return NavigateAsync(path, line, column);
+    }
 
     Task<IReadOnlyList<StructuralSearchSavedSearch>> IStructuralSearchHost.LoadSearchesAsync(string workspacePath, CancellationToken token) =>
         StructuralSearches.LoadAsync(workspacePath, token);

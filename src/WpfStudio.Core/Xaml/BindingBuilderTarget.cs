@@ -32,6 +32,7 @@ public sealed record BindingBuilderTarget(
     private const string Design = "http://schemas.microsoft.com/expression/blend/2008";
     private const string Compatibility = "http://schemas.openxmlformats.org/markup-compatibility/2006";
     private static readonly HashSet<string> Templates = new(StringComparer.Ordinal) { "ControlTemplate", "DataTemplate", "HierarchicalDataTemplate", "ItemsPanelTemplate" };
+
     /// <summary>Elements that hold others without being their ancestors at run time.</summary>
     private static readonly HashSet<string> NotAncestors = new(StringComparer.Ordinal)
         { "Style", "Setter", "ResourceDictionary", "Trigger", "DataTrigger", "MultiTrigger", "MultiDataTrigger", "EventTrigger", "Storyboard", "VisualStateGroup", "VisualState" };
@@ -54,7 +55,10 @@ public sealed record BindingBuilderTarget(
     public static BindingBuilderRead Read(string text, int caret)
     {
         XamlPropertySourceDocument document;
-        try { document = XamlPropertySourceDocument.Parse(text); }
+        try
+        {
+            document = XamlPropertySourceDocument.Parse(text);
+        }
         catch (XmlException exception)
         {
             return new(null, exception.LineNumber > 0

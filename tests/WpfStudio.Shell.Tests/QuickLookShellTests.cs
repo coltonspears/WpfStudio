@@ -12,7 +12,13 @@ public sealed class QuickLookShellTests
     private static byte[] Png(int width, int height, Color color)
     {
         var pixels = new byte[width * height * 4];
-        for (var i = 0; i < pixels.Length; i += 4) { pixels[i] = color.B; pixels[i + 1] = color.G; pixels[i + 2] = color.R; pixels[i + 3] = color.A; }
+        for (var i = 0; i < pixels.Length; i += 4)
+        {
+            pixels[i] = color.B;
+            pixels[i + 1] = color.G;
+            pixels[i + 2] = color.R;
+            pixels[i + 3] = color.A;
+        }
         var encoder = new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(BitmapSource.Create(width, height, 96, 96, PixelFormats.Bgra32, null, pixels, width * 4)));
         using var stream = new MemoryStream();
@@ -26,13 +32,20 @@ public sealed class QuickLookShellTests
         var images = sizes.Select(size => Png(size, size, Colors.SteelBlue)).ToArray();
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream);
-        writer.Write((ushort)0); writer.Write((ushort)1); writer.Write((ushort)images.Length);
+        writer.Write((ushort)0);
+        writer.Write((ushort)1);
+        writer.Write((ushort)images.Length);
         var offset = 6 + 16 * images.Length;
         for (var i = 0; i < images.Length; i++)
         {
-            writer.Write((byte)(sizes[i] >= 256 ? 0 : sizes[i])); writer.Write((byte)(sizes[i] >= 256 ? 0 : sizes[i]));
-            writer.Write((byte)0); writer.Write((byte)0); writer.Write((ushort)1); writer.Write((ushort)32);
-            writer.Write(images[i].Length); writer.Write(offset);
+            writer.Write((byte)(sizes[i] >= 256 ? 0 : sizes[i]));
+            writer.Write((byte)(sizes[i] >= 256 ? 0 : sizes[i]));
+            writer.Write((byte)0);
+            writer.Write((byte)0);
+            writer.Write((ushort)1);
+            writer.Write((ushort)32);
+            writer.Write(images[i].Length);
+            writer.Write(offset);
             offset += images[i].Length;
         }
         foreach (var image in images) writer.Write(image);
@@ -59,7 +72,13 @@ public sealed class QuickLookShellTests
     {
         public List<BitmapSource> Images { get; } = [];
         public List<string> Opened { get; } = [];
-        public bool TrySetImage(BitmapSource image) { Images.Add(image); return true; }
+
+        public bool TrySetImage(BitmapSource image)
+        {
+            Images.Add(image);
+            return true;
+        }
+
         public void OpenWithDefaultApp(string path) => Opened.Add(path);
     }
 

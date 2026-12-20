@@ -20,8 +20,14 @@ public sealed class LaunchSetShellTests
     /// <summary>The saved file's text, or empty while the store is writing it: a read that meets the writer fails, and the wait asks again.</summary>
     private static string SavedText(string path)
     {
-        try { return File.ReadAllText(path); }
-        catch (IOException) { return ""; }
+        try
+        {
+            return File.ReadAllText(path);
+        }
+        catch (IOException)
+        {
+            return "";
+        }
     }
 
     /// <summary>
@@ -225,7 +231,10 @@ public sealed class LaunchSetShellTests
             await UntilAsync(() => !test.Shell.IsBusy);
             Assert.Contains("[Api] was stopped", test.Shell.Output);
         }
-        finally { File.Delete(adapter); }
+        finally
+        {
+            File.Delete(adapter);
+        }
     }
 
     [Fact]
@@ -257,7 +266,10 @@ public sealed class LaunchSetShellTests
             await UntilAsync(() => !test.Shell.IsBusy);
             Assert.Contains("[Api] exited with code 0", test.Shell.Output);
         }
-        finally { File.Delete(adapter); }
+        finally
+        {
+            File.Delete(adapter);
+        }
     }
 
     [Fact]
@@ -317,7 +329,10 @@ public sealed class LaunchSetShellTests
             Assert.Empty(editor.SavedSets);
             Assert.Null((await new LaunchSetStore(Path.Combine(root, "state")).LoadAsync(Path.Combine(root, "App.sln"))).Chosen);
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, recursive: true); }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+        }
     }
 
     /// <summary>Records what the launch set asks the run plumbing for. A started program runs until <see cref="Exit"/> or until it is stopped.</summary>
@@ -328,9 +343,15 @@ public sealed class LaunchSetShellTests
         public List<string> Calls { get; } = [];
         public List<BuildRequest> Requests { get; } = [];
 
-        public IReadOnlyList<string> Snapshot() { lock (_gate) return Calls.ToArray(); }
+        public IReadOnlyList<string> Snapshot()
+        {
+            lock (_gate) return Calls.ToArray();
+        }
 
-        public void Exit(string name, int code) { lock (_gate) _exits[name].TrySetResult(new BuildResult(code, false, [])); }
+        public void Exit(string name, int code)
+        {
+            lock (_gate) _exits[name].TrySetResult(new BuildResult(code, false, []));
+        }
 
         public Task<BuildResult> RunAsync(BuildRequest request, IProgress<BuildOutputEvent> progress, CancellationToken cancellationToken)
         {

@@ -10,5 +10,10 @@ public partial class DocumentPreviewView : UserControl
     /// <summary>The editor beside it, which a page scrolls along with.</summary>
     public static readonly DependencyProperty EditorProperty = DependencyProperty.Register(nameof(Editor), typeof(EditorSurface), typeof(DocumentPreviewView));
     public DocumentPreviewView() => InitializeComponent();
-    public EditorSurface? Editor { get => (EditorSurface?)GetValue(EditorProperty); set => SetValue(EditorProperty, value); }
+
+    public EditorSurface? Editor
+    {
+        get => (EditorSurface?)GetValue(EditorProperty);
+        set => SetValue(EditorProperty, value);
+    }
 }

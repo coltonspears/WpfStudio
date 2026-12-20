@@ -20,8 +20,14 @@ public static class SchemaExamples
         {
             // A schema that contains itself (a tree node with children) stops at the second level.
             if (!visiting.Add(reference)) return null;
-            try { return Generate(JsonPointer.Resolve(root, reference), root, forRequest, visiting, depth + 1); }
-            finally { visiting.Remove(reference); }
+            try
+            {
+                return Generate(JsonPointer.Resolve(root, reference), root, forRequest, visiting, depth + 1);
+            }
+            finally
+            {
+                visiting.Remove(reference);
+            }
         }
         if (obj.TryGetPropertyValue("example", out var example) && example is not null) return example.DeepClone();
         if (obj.Array("examples") is [{ } first, ..]) return first.DeepClone();
@@ -52,12 +58,18 @@ public static class SchemaExamples
             case "array":
                 var items = Generate(obj["items"], root, forRequest, visiting, depth + 1);
                 return items is null ? new JsonArray() : new JsonArray(items);
-            case "integer": return JsonValue.Create(0);
-            case "number": return JsonValue.Create(0.0);
-            case "boolean": return JsonValue.Create(true);
-            case "null": return null;
-            case "string": return JsonValue.Create(StringFor(obj.Text("format")));
-            default: return null;
+            case "integer":
+                return JsonValue.Create(0);
+            case "number":
+                return JsonValue.Create(0.0);
+            case "boolean":
+                return JsonValue.Create(true);
+            case "null":
+                return null;
+            case "string":
+                return JsonValue.Create(StringFor(obj.Text("format")));
+            default:
+                return null;
         }
     }
 

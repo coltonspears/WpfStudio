@@ -28,7 +28,11 @@ public sealed class RegexWorkbenchShellTests
         public int OverlayChanges { get; private set; }
         public void ShowStatus(string status) => Status = status;
         public void RegexWorkbenchOverlayChanged() => OverlayChanges++;
-        public void Dispose() { if (Directory.Exists(Root)) Directory.Delete(Root, recursive: true); }
+
+        public void Dispose()
+        {
+            if (Directory.Exists(Root)) Directory.Delete(Root, recursive: true);
+        }
     }
 
     private static async Task<RegexWorkbenchViewModel> OpenAsync(Host host, FakeDesktop? clipboard = null)
@@ -288,9 +292,19 @@ public sealed class RegexWorkbenchShellTests
             SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(dispatcher));
             dispatcher.BeginInvoke(async () =>
             {
-                try { await action(); completion.SetResult(); }
-                catch (Exception exception) { completion.SetException(exception); }
-                finally { dispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
+                try
+                {
+                    await action();
+                    completion.SetResult();
+                }
+                catch (Exception exception)
+                {
+                    completion.SetException(exception);
+                }
+                finally
+                {
+                    dispatcher.BeginInvokeShutdown(DispatcherPriority.Background);
+                }
             });
             Dispatcher.Run();
         });

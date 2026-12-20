@@ -39,6 +39,7 @@ internal sealed class OriginalInlayHints
 {
     public List<InlayHint> Hints { get; private set; } = [];
     public void Set(IReadOnlyList<InlayHint> hints) => Hints = [.. hints.OrderBy(hint => hint.Position).DistinctBy(hint => hint.Position)];
+
     public void Shift(int offset, int removed, int inserted)
     {
         if (Hints.Count == 0) return;

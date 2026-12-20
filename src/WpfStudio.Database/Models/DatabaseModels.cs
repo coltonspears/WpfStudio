@@ -11,9 +11,14 @@ public sealed record ConnectionProfile
     public string Database { get; init; } = "master";
     public bool WindowsAuthentication { get; init; } = true;
     public string UserName { get; init; } = "";
-    [JsonIgnore] public string Password { get; init; } = "";
+
+    [JsonIgnore]
+    public string Password { get; init; } = "";
+
     /// <summary>A saved password as it is on disk. A loaded profile has no plaintext until <see cref="IConnectionProfileStore.UnlockPassword"/> is asked for it.</summary>
-    [JsonIgnore] public string? ProtectedPassword { get; init; }
+    [JsonIgnore]
+    public string? ProtectedPassword { get; init; }
+
     public bool RememberPassword { get; init; }
     public bool TrustServerCertificate { get; init; }
     public override string ToString() => Name;

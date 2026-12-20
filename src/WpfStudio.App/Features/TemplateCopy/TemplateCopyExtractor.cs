@@ -41,7 +41,10 @@ public static class TemplateCopyExtractor
                 var type = XamlReader.GetWpfSchemaContext().GetXamlType(new XamlTypeName(TemplateCopyTarget.Presentation, name))?.UnderlyingType;
                 return type is { IsPublic: true, IsAbstract: false } && typeof(Control).IsAssignableFrom(type) ? type : null;
             }
-            catch (Exception exception) when (exception is XamlException or ArgumentException or TypeLoadException) { return null; }
+            catch (Exception exception) when (exception is XamlException or ArgumentException or TypeLoadException)
+            {
+                return null;
+            }
         });
     }
 
@@ -60,20 +63,36 @@ public static class TemplateCopyExtractor
         var completion = new TaskCompletionSource<TemplateCopyExtraction>(TaskCreationOptions.RunContinuationsAsynchronously);
         var thread = new Thread(() =>
         {
-            try { ThreadStarted?.Invoke(Thread.CurrentThread); completion.TrySetResult(Extract(controlType, theme, kind)); }
-            catch (Exception exception) { completion.TrySetResult(new(null, $"The {theme.Name} {what} of {controlType.Name} could not be read: {exception.Message}")); }
+            try
+            {
+                ThreadStarted?.Invoke(Thread.CurrentThread);
+                completion.TrySetResult(Extract(controlType, theme, kind));
+            }
+            catch (Exception exception)
+            {
+                completion.TrySetResult(new(null, $"The {theme.Name} {what} of {controlType.Name} could not be read: {exception.Message}"));
+            }
             // Reading the dictionary created this thread's dispatcher; shut it down so nothing it holds outlives the thread.
             // An exception escaping this thread would end the IDE, so a failed shutdown is dropped: the thread ends anyway.
             finally
             {
-                try { Dispatcher.FromThread(Thread.CurrentThread)?.InvokeShutdown(); }
+                try
+                {
+                    Dispatcher.FromThread(Thread.CurrentThread)?.InvokeShutdown();
+                }
                 catch (Exception) { }
             }
         }) { IsBackground = true, Name = "Template copy" };
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
-        try { return await completion.Task.WaitAsync(Timeout, token).ConfigureAwait(true); }
-        catch (TimeoutException) { return new(null, $"Reading the {what} took longer than {Timeout.TotalSeconds:0} seconds. Try again."); }
+        try
+        {
+            return await completion.Task.WaitAsync(Timeout, token).ConfigureAwait(true);
+        }
+        catch (TimeoutException)
+        {
+            return new(null, $"Reading the {what} took longer than {Timeout.TotalSeconds:0} seconds. Try again.");
+        }
     }
 
     private static TemplateCopyExtraction Extract(Type controlType, TemplateCopyTheme theme, TemplateCopyKind kind)

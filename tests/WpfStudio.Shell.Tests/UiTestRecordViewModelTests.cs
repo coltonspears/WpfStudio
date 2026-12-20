@@ -20,7 +20,10 @@ public sealed class UiTestRecordViewModelTests : IDisposable
 
     public void Dispose()
     {
-        try { Directory.Delete(_root, recursive: true); }
+        try
+        {
+            Directory.Delete(_root, recursive: true);
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
@@ -364,9 +367,19 @@ public sealed class UiTestRecordViewModelTests : IDisposable
             SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(dispatcher));
             dispatcher.BeginInvoke(async () =>
             {
-                try { await test(); completion.SetResult(); }
-                catch (Exception exception) { completion.SetException(exception); }
-                finally { dispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
+                try
+                {
+                    await test();
+                    completion.SetResult();
+                }
+                catch (Exception exception)
+                {
+                    completion.SetException(exception);
+                }
+                finally
+                {
+                    dispatcher.BeginInvokeShutdown(DispatcherPriority.Background);
+                }
             });
             Dispatcher.Run();
         }) { IsBackground = true };
@@ -397,20 +410,36 @@ public sealed class UiTestRecordViewModelTests : IDisposable
         public string? UiTestWorkspacePath => WorkspacePath;
         public UiTestRecordApp? UiTestApp() => App ?? new(Path.Combine(root, "App.exe"), "App");
         public Task<IReadOnlyList<UiTestRecordTestProject>> UiTestProjectsAsync(CancellationToken token) => Task.FromResult<IReadOnlyList<UiTestRecordTestProject>>([.. Projects]);
-        public Task StartUiTestAppAsync() { Starts++; OnStart?.Invoke(); return Task.CompletedTask; }
+
+        public Task StartUiTestAppAsync()
+        {
+            Starts++;
+            OnStart?.Invoke();
+            return Task.CompletedTask;
+        }
+
         public Task<UiTestRecordPick> PickUiTestElementAsync(CancellationToken token) => Task.FromResult(Pick);
+
         public Task<UiTestRecordOutcome> AddUiTestAutomationIdAsync(UiTestRecordStep step, string automationId, CancellationToken token)
         {
             if (IdOutcome.Success) IdsWritten.Add((step, automationId));
             return Task.FromResult(IdOutcome);
         }
+
         public Task<string?> UiTestClassProblemAsync(UiTestRecordTestProject project, string className, string file, CancellationToken token) => Task.FromResult(ClassProblem);
+
         public Task<UiTestRecordOutcome> CreateUiTestFileAsync(string path, string text)
         {
             Created.Add((path, text));
             return Task.FromResult(new UiTestRecordOutcome(true, "Created."));
         }
-        public Task OpenUiTestPackageAsync(string projectPath, string package) { PackagesOpened.Add((projectPath, package)); return Task.CompletedTask; }
+
+        public Task OpenUiTestPackageAsync(string projectPath, string package)
+        {
+            PackagesOpened.Add((projectPath, package));
+            return Task.CompletedTask;
+        }
+
         public CancellationToken UiTestLifetime => _life.Token;
         public void ShowUiTestStatus(string status) => Statuses.Add(status);
         public void UiTestRecordOpenChanged(bool isOpen) => OpenChanges.Add(isOpen);
@@ -437,8 +466,18 @@ public sealed class UiTestRecordViewModelTests : IDisposable
         public bool IsConnected => true;
         public bool IsDebuggerPaused => Paused;
         public string Status => "Connected";
-        public event Action? StateChanged { add { } remove { } }
-        public event Action<UiTestRecordStepNotification>? UiTestStepsRecorded { add => _steps += value; remove => _steps -= value; }
+
+        public event Action? StateChanged
+        {
+            add { }
+            remove { }
+        }
+
+        public event Action<UiTestRecordStepNotification>? UiTestStepsRecorded
+        {
+            add => _steps += value;
+            remove => _steps -= value;
+        }
 
         public async Task<UiTestRecordState> StartUiTestRecordingAsync(UiTestRecordStartRequest request, CancellationToken cancellationToken = default)
         {

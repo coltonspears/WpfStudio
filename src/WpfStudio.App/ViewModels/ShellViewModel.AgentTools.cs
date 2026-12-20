@@ -41,7 +41,8 @@ public sealed partial class ShellViewModel : IAgentIdeShell
         BuildResult result;
         bool refreshModel;
         // As the Build command does: the Output pane in front, emptied, and every unsaved document written first when the user allowed it.
-        ToolRequested?.Invoke(Workbenches.Output); Output = "";
+        ToolRequested?.Invoke(Workbenches.Output);
+        Output = "";
         try
         {
             if (unsaved.Count > 0 && !await DocumentSessions.SaveAllDocumentsAsync())
@@ -59,8 +60,15 @@ public sealed partial class ShellViewModel : IAgentIdeShell
             Status = result.Cancelled ? "Cancelled" : result.ExitCode == 0 ? label + " succeeded" : label + $" failed (exit {result.ExitCode})";
             refreshModel = result.ExitCode == 0 && !result.Cancelled && operation is BuildOperation.Build or BuildOperation.Rebuild or BuildOperation.Restore;
         }
-        catch (OperationCanceledException) { Status = "Cancelled"; throw; }
-        finally { WorkspaceLifecycle.EndOperation(lease); }
+        catch (OperationCanceledException)
+        {
+            Status = "Cancelled";
+            throw;
+        }
+        finally
+        {
+            WorkspaceLifecycle.EndOperation(lease);
+        }
         if (refreshModel) RefreshProjectModelAsync(status: null).Forget(ReportBackgroundFault);
         var diagnostics = result.Diagnostics.Count > 0 ? result.Diagnostics : [.. BuildAndLaunch.BuildDiagnostics];
         return _agentLastBuild = new(call.Action, path, configuration, result.ExitCode == 0 && !result.Cancelled, result.Cancelled, result.ExitCode, clock.Elapsed, DateTimeOffset.Now, diagnostics);
@@ -175,10 +183,18 @@ public sealed partial class ShellViewModel : IAgentIdeShell
             if (e.PropertyName == nameof(Status) && ReferenceEquals(sender, this)) progress.Report(new(Status));
             else if (e.PropertyName == nameof(Tests.Status) && ReferenceEquals(sender, Tests) && Tests.IsRunning) progress.Report(new(Tests.Status));
         }
-        PropertyChanged += Narrate; Tests.PropertyChanged += Narrate;
+        PropertyChanged += Narrate;
+        Tests.PropertyChanged += Narrate;
         TestsViewModel.AgentRun run;
-        try { run = await Tests.RunForAgentAsync(choices, failedOnly, token); }
-        finally { PropertyChanged -= Narrate; Tests.PropertyChanged -= Narrate; }
+        try
+        {
+            run = await Tests.RunForAgentAsync(choices, failedOnly, token);
+        }
+        finally
+        {
+            PropertyChanged -= Narrate;
+            Tests.PropertyChanged -= Narrate;
+        }
         token.ThrowIfCancellationRequested();
         var buildErrors = run.Ran ? [] : BuildAndLaunch.BuildDiagnostics.Where(d => d.Severity.Equals("Error", StringComparison.OrdinalIgnoreCase)).ToArray();
         string status = run.Ran ? Status : buildErrors.Length > 0 ? "No test was run: the build failed." : $"No test was run: {Status}";
@@ -285,10 +301,18 @@ public sealed partial class ShellViewModel : IAgentIdeShell
                 try
                 {
                     if (OpenEditor(target.Path) is { } open) saved = await DocumentSessions.SaveDocumentAsync(open);
-                    else { await _store.SaveAsync(document!, cancellationToken: CancellationToken.None); _store.Close(document!); saved = true; }
+                    else
+                    {
+                        await _store.SaveAsync(document!, cancellationToken: CancellationToken.None);
+                        _store.Close(document!);
+                        saved = true;
+                    }
                     if (!saved) error = NullIfEmpty(Status) ?? "The IDE did not save it.";
                 }
-                catch (Exception ex) when (ex is not OutOfMemoryException) { error = ex.Message; }
+                catch (Exception ex) when (ex is not OutOfMemoryException)
+                {
+                    error = ex.Message;
+                }
             }
             // A changed file left unsaved is shown in a tab, so that the user sees it and can save it.
             if (changed && !saved && OpenEditor(target.Path) is null && _store.Find(target.Path) is { } kept) AddDocument(kept);
@@ -313,7 +337,10 @@ public sealed partial class ShellViewModel : IAgentIdeShell
             Status = $"Formatting {editor.FileName}…";
             await FormatActiveDocumentAsync();
         }
-        finally { if (previous is not null && !ReferenceEquals(previous, editor) && Documents.Contains(previous)) ActiveDocument = previous; }
+        finally
+        {
+            if (previous is not null && !ReferenceEquals(previous, editor) && Documents.Contains(previous)) ActiveDocument = previous;
+        }
         token.ThrowIfCancellationRequested();
         bool changed = editor.State.Content != text;
         // The formatter says in the status bar when it did not run, rather than throwing.
@@ -451,7 +478,10 @@ public sealed partial class ShellViewModel : IAgentIdeShell
     {
         if (!Debugger.IsStopped) throw new InvalidOperationException("The program is not stopped, so its variables cannot be read. debug_pause stops it.");
         // Asked of the debugger by page: the pane's rows stop at 200 members, with a row that loads the next 200.
-        try { return [.. (await Debugger.ReadVariablesAsync(reference, start, count, token)).Select(Variable)]; }
+        try
+        {
+            return [.. (await Debugger.ReadVariablesAsync(reference, start, count, token)).Select(Variable)];
+        }
         catch (Exception ex) when (ex is not OperationCanceledException and not InvalidOperationException)
         {
             throw new InvalidOperationException($"The debugger could not read reference {reference}: {ex.Message} References are valid only until the program runs again; read debug_state again.");
@@ -474,10 +504,26 @@ public sealed partial class ShellViewModel : IAgentIdeShell
         // Only what the change names is touched: a breakpoint that was there keeps the rest as its owner left it.
         var wanted = change.AppliedTo(existing is null ? null : Breakpoint(existing));
         bool edited = false;
-        if (set.Condition != wanted.Condition) { set.Condition = wanted.Condition ?? ""; edited = true; }
-        if (set.HitCondition != wanted.HitCount) { set.HitCondition = wanted.HitCount ?? ""; edited = true; }
-        if (set.LogMessage != wanted.LogMessage) { set.LogMessage = wanted.LogMessage ?? ""; edited = true; }
-        if (set.Enabled != wanted.Enabled) { set.Enabled = wanted.Enabled; edited = true; }
+        if (set.Condition != wanted.Condition)
+        {
+            set.Condition = wanted.Condition ?? "";
+            edited = true;
+        }
+        if (set.HitCondition != wanted.HitCount)
+        {
+            set.HitCondition = wanted.HitCount ?? "";
+            edited = true;
+        }
+        if (set.LogMessage != wanted.LogMessage)
+        {
+            set.LogMessage = wanted.LogMessage ?? "";
+            edited = true;
+        }
+        if (set.Enabled != wanted.Enabled)
+        {
+            set.Enabled = wanted.Enabled;
+            edited = true;
+        }
         // Saves them and hands them to a running session, as the Debugger pane's Apply does.
         if (existing is null || edited) await Debugger.ApplyBreakpointsCommand.ExecuteAsync(null);
         return new(Breakpoint(set), existing is not null);
@@ -491,6 +537,7 @@ public sealed partial class ShellViewModel : IAgentIdeShell
     }
 
     Task IAgentIdeShell.ContinueForAgentAsync() => RequireStopped("continue") ?? Debugger.ContinueCommand.ExecuteAsync(null);
+
     Task IAgentIdeShell.StepForAgentAsync(DebugStepKind kind) => RequireStopped("step") ?? (kind switch
     {
         DebugStepKind.Into => Debugger.StepIntoCommand, DebugStepKind.Out => Debugger.StepOutCommand, _ => Debugger.StepOverCommand,
@@ -512,7 +559,11 @@ public sealed partial class ShellViewModel : IAgentIdeShell
     {
         if (!Debugger.IsActive) return DebugStopOutcome.NothingToStop;
         // A process the user attached to is theirs: the debugger lets go of it and it runs on.
-        if (Debugger.CanDetach) { await Debugger.DetachCommand.ExecuteAsync(null); return DebugStopOutcome.Detached; }
+        if (Debugger.CanDetach)
+        {
+            await Debugger.DetachCommand.ExecuteAsync(null);
+            return DebugStopOutcome.Detached;
+        }
         await Debugger.StopCommand.ExecuteAsync(null);
         return DebugStopOutcome.Ended;
     }
@@ -535,10 +586,19 @@ public sealed partial class ShellViewModel : IAgentIdeShell
         if (IsBusy) throw new InvalidOperationException(BusyForAgent());
         DocumentSaving.Require(saveDocuments, "debug_start", UnsavedForAgent());
         if (StartupProject is not { } project) throw new InvalidOperationException("No startup project is chosen. Ask the user to pick one in the toolbar.");
-        void Narrate(object? sender, System.ComponentModel.PropertyChangedEventArgs e) { if (e.PropertyName == nameof(Status)) progress.Report(new(Status)); }
+        void Narrate(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(Status)) progress.Report(new(Status));
+        }
         PropertyChanged += Narrate;
-        try { await BuildAndLaunch.DebugAsync(token); }
-        finally { PropertyChanged -= Narrate; }
+        try
+        {
+            await BuildAndLaunch.DebugAsync(token);
+        }
+        finally
+        {
+            PropertyChanged -= Narrate;
+        }
         token.ThrowIfCancellationRequested();
         if (!Debugger.IsActive) throw new InvalidOperationException($"{project.Name} was not started under the debugger: {Status}" + (Debugger.Error.Length > 0 ? " " + Debugger.Error : ""));
     }

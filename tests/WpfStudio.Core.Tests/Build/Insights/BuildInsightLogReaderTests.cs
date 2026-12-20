@@ -56,7 +56,8 @@ public sealed class BuildInsightLogReaderTests
         var report = Read("two-projects-first.txt");
 
         Assert.Equal(["App", "Lib"], report.Projects.Select(project => project.Name));
-        var app = report.Projects[0]; var lib = report.Projects[1];
+        var app = report.Projects[0];
+        var lib = report.Projects[1];
         Assert.Equal((TimeSpan.FromMilliseconds(617), 6, BuildInsightProjectState.Built), (app.Time, app.Calls, app.State));
         Assert.Equal((TimeSpan.FromMilliseconds(150), 11, BuildInsightProjectState.Built), (lib.Time, lib.Calls, lib.State));
         // The workspace's references, without one that was not part of this build.
@@ -194,7 +195,17 @@ public sealed class BuildInsightLogReaderTests
 internal sealed class BuildInsightCulture : IDisposable
 {
     private readonly CultureInfo _culture = CultureInfo.CurrentCulture, _ui = CultureInfo.CurrentUICulture;
-    private BuildInsightCulture(string name) { CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(name); }
+
+    private BuildInsightCulture(string name)
+    {
+        CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(name);
+    }
+
     public static BuildInsightCulture Use(string name) => new(name);
-    public void Dispose() { CultureInfo.CurrentCulture = _culture; CultureInfo.CurrentUICulture = _ui; }
+
+    public void Dispose()
+    {
+        CultureInfo.CurrentCulture = _culture;
+        CultureInfo.CurrentUICulture = _ui;
+    }
 }

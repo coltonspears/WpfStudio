@@ -62,7 +62,11 @@ internal sealed class StickyScrollStrip : Adorner
 
     private void Attach()
     {
-        if (_layer is null && AdornerLayer.GetAdornerLayer(_owner.TextArea) is { } layer) { _layer = layer; layer.Add(this); }
+        if (_layer is null && AdornerLayer.GetAdornerLayer(_owner.TextArea) is { } layer)
+        {
+            _layer = layer;
+            layer.Add(this);
+        }
         _view.ScrollOffsetChanged += ViewChanged;
         _view.VisualLinesChanged += ViewChanged;
         _owner.TextArea.DocumentChanged += DocumentSwapped;
@@ -78,7 +82,11 @@ internal sealed class StickyScrollStrip : Adorner
         _view.VisualLinesChanged -= ViewChanged;
         _owner.TextArea.DocumentChanged -= DocumentSwapped;
         ObserveDocument(null);
-        if (_preferences is not null) { _preferences.PropertyChanged -= PreferencesChanged; _preferences = null; }
+        if (_preferences is not null)
+        {
+            _preferences.PropertyChanged -= PreferencesChanged;
+            _preferences = null;
+        }
         _layer?.Remove(this);
         _layer = null;
         Show(0, 0);
@@ -90,7 +98,9 @@ internal sealed class StickyScrollStrip : Adorner
         if (_document is not null) _document.Changed -= TextChanged;
         _document = document;
         if (document is not null) document.Changed += TextChanged;
-        _scopes = null; _scopesStale = false; _textVersion++;
+        _scopes = null;
+        _scopesStale = false;
+        _textVersion++;
         _timer.Stop();
     }
 
@@ -120,13 +130,21 @@ internal sealed class StickyScrollStrip : Adorner
         _textVersion++;
         _scopesStale = true;
         // Read again once typing pauses, and only while something could be pinned; scrolled to the top, the next scroll reads it.
-        if (_count > 0 || _view.VerticalOffset > 0) { _timer.Stop(); _timer.Start(); }
+        if (_count > 0 || _view.VerticalOffset > 0)
+        {
+            _timer.Stop();
+            _timer.Start();
+        }
     }
 
     private void Reread()
     {
         _timer.Stop();
-        if (LanguageShown() is not ScopeLanguage.None and var language) { Read(language); Refresh(force: true); }
+        if (LanguageShown() is not ScopeLanguage.None and var language)
+        {
+            Read(language);
+            Refresh(force: true);
+        }
     }
 
     private void Read(ScopeLanguage language)
@@ -147,7 +165,8 @@ internal sealed class StickyScrollStrip : Adorner
 
     private void Refresh(bool force)
     {
-        int count = 0; double shift = 0;
+        int count = 0;
+        double shift = 0;
         double height = _view.DefaultLineHeight;
         if (LanguageShown() is not ScopeLanguage.None and var language && _document is { } document && height > 0)
         {
@@ -159,7 +178,8 @@ internal sealed class StickyScrollStrip : Adorner
         bool same = count == _count && shift == _shift && height == _rowHeight && _horizontal == _view.HorizontalOffset;
         for (int i = 0; same && i < count; i++) same = _rows[i] == _lines[i];
         if (same && !force) return;
-        _rowHeight = height; _horizontal = _view.HorizontalOffset;
+        _rowHeight = height;
+        _horizontal = _view.HorizontalOffset;
         Show(count, shift);
     }
 
@@ -179,7 +199,11 @@ internal sealed class StickyScrollStrip : Adorner
         double width = AdornedElement.RenderSize.Width, row = _rowHeight, height = _count * row - _shift;
         if (width <= 0 || row <= 0) return;
         var look = CurrentLook();
-        if (look != _look) { Array.Clear(_cache); _look = look; }
+        if (look != _look)
+        {
+            Array.Clear(_cache);
+            _look = look;
+        }
         double textLeft = _view.TranslatePoint(default, AdornedElement).X;
         double numbersRight = NumbersRight();
         var background = _owner.Background ?? Brushes.White;
@@ -247,7 +271,10 @@ internal sealed class StickyScrollStrip : Adorner
         if (_view.GetService(typeof(IHighlighter)) is IHighlighter highlighter)
         {
             HighlightedLine? highlighted = null;
-            try { highlighted = highlighter.HighlightLine(number); }
+            try
+            {
+                highlighted = highlighter.HighlightLine(number);
+            }
             catch (InvalidOperationException) { } // The view is highlighting right now; the plain line is drawn this once.
             foreach (var section in highlighted?.Sections ?? [])
             {

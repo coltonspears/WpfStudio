@@ -56,5 +56,8 @@ public sealed partial class MemoryProfilerViewModel
     public partial bool IsGoToFocusRequested { get; set; }
 
     [RelayCommand]
-    private void FocusGoTo() { if (HasCapture) IsGoToFocusRequested = true; }
+    private void FocusGoTo()
+    {
+        if (HasCapture) IsGoToFocusRequested = true;
+    }
 }

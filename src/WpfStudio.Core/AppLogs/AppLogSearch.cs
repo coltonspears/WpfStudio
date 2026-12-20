@@ -47,8 +47,15 @@ public static class AppLogSearch
     public static string? PatternProblem(string? pattern)
     {
         if (string.IsNullOrEmpty(pattern)) return null;
-        try { _ = new Regex(pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1)); return null; }
-        catch (ArgumentException ex) { return "The pattern is not valid: " + ex.Message; }
+        try
+        {
+            _ = new Regex(pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+            return null;
+        }
+        catch (ArgumentException ex)
+        {
+            return "The pattern is not valid: " + ex.Message;
+        }
     }
 
     /// <summary>
@@ -88,8 +95,15 @@ public static class AppLogSearch
                 if (query.GroupKey is not null && AppLogTemplate.GroupKey(entry) != query.GroupKey) continue;
                 if (text is not null)
                 {
-                    try { if (!text(entry)) continue; }
-                    catch (RegexMatchTimeoutException) { timedOut++; continue; }
+                    try
+                    {
+                        if (!text(entry)) continue;
+                    }
+                    catch (RegexMatchTimeoutException)
+                    {
+                        timedOut++;
+                        continue;
+                    }
                 }
                 kept.Add(entry.Index);
             }
@@ -162,7 +176,11 @@ public static class AppLogSearch
 
         public void Add(AppLogEntry entry)
         {
-            if (Count++ == 0) { FirstIndex = entry.Index; Level = entry.Level; }
+            if (Count++ == 0)
+            {
+                FirstIndex = entry.Index;
+                Level = entry.Level;
+            }
             else if (entry.Level > Level) Level = entry.Level;
             Sample = entry.Index;
             if (entry.Time is { } time)

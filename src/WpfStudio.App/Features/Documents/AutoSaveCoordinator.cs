@@ -44,7 +44,11 @@ public sealed class AutoSaveCoordinator : IDisposable
 
     public AutoSaveCoordinator(IAutoSaveHost host, DocumentStore store, EditorPreferences preferences, IUiDispatcher dispatcher, IMessenger messenger)
     {
-        _host = host; _store = store; _preferences = preferences; _dispatcher = dispatcher; _messenger = messenger;
+        _host = host;
+        _store = store;
+        _preferences = preferences;
+        _dispatcher = dispatcher;
+        _messenger = messenger;
         _preferences.PropertyChanged += PreferencesChanged;
     }
 
@@ -89,14 +93,21 @@ public sealed class AutoSaveCoordinator : IDisposable
         CancelTimer();
         Task active;
         lock (_runLock) active = _run;
-        try { await active; }
-        catch (Exception exception) { _host.AppendOutput("Automatic save: " + exception.Message); }
+        try
+        {
+            await active;
+        }
+        catch (Exception exception)
+        {
+            _host.AppendOutput("Automatic save: " + exception.Message);
+        }
         return new Suspension(this);
     }
 
     private sealed class Suspension(AutoSaveCoordinator owner) : IDisposable
     {
         private bool _released;
+
         public void Dispose()
         {
             if (_released) return;
@@ -129,12 +140,21 @@ public sealed class AutoSaveCoordinator : IDisposable
     /// <summary>Serializes save passes so timed and explicit runs never overlap and <see cref="SuspendAsync"/> always awaits the active pass.</summary>
     private async Task RunAfterAsync(Task previous, bool swallowExceptions)
     {
-        try { await previous; }
+        try
+        {
+            await previous;
+        }
         catch { /* Previous run's exception was already observed by its own caller or timer pass. */ }
         if (swallowExceptions)
         {
-            try { await SaveAsync(); }
-            catch (Exception exception) { _host.AppendOutput("Automatic save: " + exception.Message); }
+            try
+            {
+                await SaveAsync();
+            }
+            catch (Exception exception)
+            {
+                _host.AppendOutput("Automatic save: " + exception.Message);
+            }
         }
         else
         {
@@ -145,7 +165,11 @@ public sealed class AutoSaveCoordinator : IDisposable
     private async Task SaveAsync()
     {
         if (IsHeld) return;
-        if (_host.IsReviewOpen) { Schedule(); return; }
+        if (_host.IsReviewOpen)
+        {
+            Schedule();
+            return;
+        }
         var saved = 0;
         var lifetime = _host.Lifetime;
         foreach (var document in _host.Documents.Where(document => document.State.IsDirty && document.State.DiskHash is not null && !document.IsReadOnly
@@ -158,9 +182,18 @@ public sealed class AutoSaveCoordinator : IDisposable
                 _messenger.Send(new DocumentSavedMessage(document.State));
                 saved++;
             }
-            catch (OperationCanceledException) { break; } // The write is atomic, so the file keeps its last saved content.
-            catch (ExternalFileChangedException) { _host.ExternalChangeDetected(); }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { _host.AppendOutput("Automatic save: " + exception.Message); }
+            catch (OperationCanceledException)
+            {
+                break;
+            } // The write is atomic, so the file keeps its last saved content.
+            catch (ExternalFileChangedException)
+            {
+                _host.ExternalChangeDetected();
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                _host.AppendOutput("Automatic save: " + exception.Message);
+            }
         }
         if (saved == 0) return;
         _host.AutoSaveCompleted();
@@ -172,6 +205,8 @@ public sealed class AutoSaveCoordinator : IDisposable
         if (_disposed) return;
         _disposed = true;
         _preferences.PropertyChanged -= PreferencesChanged;
-        _timer?.Cancel(); _timer?.Dispose(); _timer = null;
+        _timer?.Cancel();
+        _timer?.Dispose();
+        _timer = null;
     }
 }

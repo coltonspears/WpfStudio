@@ -17,15 +17,45 @@ public sealed class SunburstChart : FrameworkElement
     public static readonly DependencyProperty OpenCommandProperty = DependencyProperty.Register(nameof(OpenCommand), typeof(ICommand), typeof(SunburstChart));
     public static readonly DependencyProperty UpCommandProperty = DependencyProperty.Register(nameof(UpCommand), typeof(ICommand), typeof(SunburstChart));
     public static readonly DependencyProperty EmptyTextProperty = DependencyProperty.Register(nameof(EmptyText), typeof(string), typeof(SunburstChart), new FrameworkPropertyMetadata("", FrameworkPropertyMetadataOptions.AffectsRender));
-    public MemorySunburst? Data { get => (MemorySunburst?)GetValue(DataProperty); set => SetValue(DataProperty, value); }
-    public string? SelectedKey { get => (string?)GetValue(SelectedKeyProperty); set => SetValue(SelectedKeyProperty, value); }
+
+    public MemorySunburst? Data
+    {
+        get => (MemorySunburst?)GetValue(DataProperty);
+        set => SetValue(DataProperty, value);
+    }
+
+    public string? SelectedKey
+    {
+        get => (string?)GetValue(SelectedKeyProperty);
+        set => SetValue(SelectedKeyProperty, value);
+    }
+
     /// <summary>Invoked with the clicked <see cref="MemorySunburstNode"/>.</summary>
-    public ICommand? SelectCommand { get => (ICommand?)GetValue(SelectCommandProperty); set => SetValue(SelectCommandProperty, value); }
+    public ICommand? SelectCommand
+    {
+        get => (ICommand?)GetValue(SelectCommandProperty);
+        set => SetValue(SelectCommandProperty, value);
+    }
+
     /// <summary>Invoked on double-click with the path from the centre's child down to the segment.</summary>
-    public ICommand? OpenCommand { get => (ICommand?)GetValue(OpenCommandProperty); set => SetValue(OpenCommandProperty, value); }
+    public ICommand? OpenCommand
+    {
+        get => (ICommand?)GetValue(OpenCommandProperty);
+        set => SetValue(OpenCommandProperty, value);
+    }
+
     /// <summary>Invoked when the centre is clicked, to step back out.</summary>
-    public ICommand? UpCommand { get => (ICommand?)GetValue(UpCommandProperty); set => SetValue(UpCommandProperty, value); }
-    public string EmptyText { get => (string)GetValue(EmptyTextProperty); set => SetValue(EmptyTextProperty, value); }
+    public ICommand? UpCommand
+    {
+        get => (ICommand?)GetValue(UpCommandProperty);
+        set => SetValue(UpCommandProperty, value);
+    }
+
+    public string EmptyText
+    {
+        get => (string)GetValue(EmptyTextProperty);
+        set => SetValue(EmptyTextProperty, value);
+    }
 
     private sealed record Segment(MemorySunburstNode Node, IReadOnlyList<MemorySunburstNode> Path, int Ring, double Start, double Sweep, Color Color)
     {
@@ -36,26 +66,34 @@ public sealed class SunburstChart : FrameworkElement
         public FormattedText? Label { get; set; }
         public Point LabelAt { get; set; }
     }
+
     private readonly List<Segment> _segments = [];
-    private Point _centre; private double _inner, _ring;
+    private Point _centre;
+    private double _inner, _ring;
     private Segment? _hover;
     private (MemorySunburst? Data, Size Size, Color Surface, Color Text, double Dpi) _laidOutFor;
 
-    public SunburstChart() { ClipToBounds = true; ToolTipService.SetInitialShowDelay(this, 150); }
+    public SunburstChart()
+    {
+        ClipToBounds = true;
+        ToolTipService.SetInitialShowDelay(this, 150);
+    }
 
     protected override Size MeasureOverride(Size availableSize) =>
         new(double.IsInfinity(availableSize.Width) ? 320 : 0, double.IsInfinity(availableSize.Height) ? 320 : 0);
 
     protected override void OnRender(DrawingContext dc)
     {
-        var w = ActualWidth; var h = ActualHeight;
+        var w = ActualWidth;
+        var h = ActualHeight;
         dc.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, w, h));
         var muted = ChartPalette.Resource(this, "MutedBrush", Colors.Gray);
         var text = ChartPalette.Resource(this, "TextBrush", Colors.White);
         var surface = ChartPalette.Resource(this, "EditorBrush", Colors.Black);
         if (Data is not { } data || data.Root.Children.Count == 0 || data.TotalBytes <= 0)
         {
-            _segments.Clear(); _laidOutFor = default;
+            _segments.Clear();
+            _laidOutFor = default;
             if (EmptyText.Length > 0 && w > 40)
             {
                 var empty = ChartPalette.Text(this, EmptyText, 12, muted, w - 20);
@@ -64,7 +102,12 @@ public sealed class SunburstChart : FrameworkElement
             return;
         }
         var radius = Math.Min(w, h) / 2 - 6;
-        if (radius < 60) { _segments.Clear(); _laidOutFor = default; return; }
+        if (radius < 60)
+        {
+            _segments.Clear();
+            _laidOutFor = default;
+            return;
+        }
         var layoutKey = (data, new Size(w, h), surface, text, VisualTreeHelper.GetDpi(this).PixelsPerDip);
         if (layoutKey != _laidOutFor)
         {
@@ -93,8 +136,10 @@ public sealed class SunburstChart : FrameworkElement
         var hint = UpCommand?.CanExecute(null) == true && data.Root.Key != "heap" ? ChartPalette.Text(this, "click to go up", 9.5, muted, _inner * 1.6) : null;
         var height = name.Height + total.Height + (hint?.Height ?? 0);
         var y = _centre.Y - height / 2;
-        dc.DrawText(name, new Point(_centre.X - name.Width / 2, y)); y += name.Height;
-        dc.DrawText(total, new Point(_centre.X - total.Width / 2, y)); y += total.Height;
+        dc.DrawText(name, new Point(_centre.X - name.Width / 2, y));
+        y += name.Height;
+        dc.DrawText(total, new Point(_centre.X - total.Width / 2, y));
+        y += total.Height;
         if (hint is not null) dc.DrawText(hint, new Point(_centre.X - hint.Width / 2, y));
     }
 
@@ -125,12 +170,14 @@ public sealed class SunburstChart : FrameworkElement
             var arc = Math.PI * 2 * mid * segment.Sweep / 360;
             if (arc < 40 || _ring < 18) continue;
             var angle = (segment.Start + segment.Sweep / 2 - 90) * Math.PI / 180;
-            var radial = Math.Abs(Math.Cos(angle)); var tangential = Math.Abs(Math.Sin(angle));
+            var radial = Math.Abs(Math.Cos(angle));
+            var tangential = Math.Abs(Math.Sin(angle));
             var width = Math.Min(Math.Min((_ring - 6) / Math.Max(radial, 0.05), (arc - 8) / Math.Max(tangential, 0.05)), 170);
             if (width < 28) continue;
             var at = new Point(_centre.X + mid * Math.Cos(angle), _centre.Y + mid * Math.Sin(angle));
             var label = ChartPalette.Text(this, segment.Node.Label, 10.5, ChartPalette.ReadableText(segment.Color), width, bold: segment.Ring == 0);
-            segment.Label = label; segment.LabelAt = new Point(at.X - label.Width / 2, at.Y - label.Height / 2);
+            segment.Label = label;
+            segment.LabelAt = new Point(at.X - label.Width / 2, at.Y - label.Height / 2);
         }
     }
 
@@ -165,9 +212,14 @@ public sealed class SunburstChart : FrameworkElement
 
     private Geometry Sector(int ring, double start, double sweep)
     {
-        var r1 = _inner + _ring * ring; var r2 = r1 + _ring - 1;
+        var r1 = _inner + _ring * ring;
+        var r2 = r1 + _ring - 1;
         sweep = Math.Min(sweep, 359.99);
-        Point At(double radius, double degrees) { var a = (degrees - 90) * Math.PI / 180; return new(_centre.X + radius * Math.Cos(a), _centre.Y + radius * Math.Sin(a)); }
+        Point At(double radius, double degrees)
+        {
+            var a = (degrees - 90) * Math.PI / 180;
+            return new(_centre.X + radius * Math.Cos(a), _centre.Y + radius * Math.Sin(a));
+        }
         var large = sweep > 180;
         var figure = new PathFigure { StartPoint = At(r1, start), IsClosed = true, IsFilled = true };
         figure.Segments.Add(new LineSegment(At(r2, start), true));
@@ -181,7 +233,8 @@ public sealed class SunburstChart : FrameworkElement
 
     private Segment? HitTest(Point point, out bool centre)
     {
-        var dx = point.X - _centre.X; var dy = point.Y - _centre.Y;
+        var dx = point.X - _centre.X;
+        var dy = point.Y - _centre.Y;
         var distance = Math.Sqrt(dx * dx + dy * dy);
         centre = distance < _inner - 3;
         if (centre || _ring <= 0) return null;
@@ -208,15 +261,28 @@ public sealed class SunburstChart : FrameworkElement
         InvalidateVisual();
     }
 
-    protected override void OnMouseLeave(MouseEventArgs e) { base.OnMouseLeave(e); _hover = null; InvalidateVisual(); }
+    protected override void OnMouseLeave(MouseEventArgs e)
+    {
+        base.OnMouseLeave(e);
+        _hover = null;
+        InvalidateVisual();
+    }
 
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
     {
         base.OnMouseLeftButtonDown(e);
         var hit = HitTest(e.GetPosition(this), out var centre);
-        if (centre && e.ClickCount == 1) { if (UpCommand?.CanExecute(null) == true) UpCommand.Execute(null); e.Handled = true; return; }
+        if (centre && e.ClickCount == 1)
+        {
+            if (UpCommand?.CanExecute(null) == true) UpCommand.Execute(null);
+            e.Handled = true;
+            return;
+        }
         if (hit is null || hit.Node.IsOther) return;
-        if (e.ClickCount >= 2) { if (OpenCommand?.CanExecute(hit.Path) == true) OpenCommand.Execute(hit.Path); }
+        if (e.ClickCount >= 2)
+        {
+            if (OpenCommand?.CanExecute(hit.Path) == true) OpenCommand.Execute(hit.Path);
+        }
         else if (SelectCommand?.CanExecute(hit.Node) == true) SelectCommand.Execute(hit.Node);
         e.Handled = true;
     }

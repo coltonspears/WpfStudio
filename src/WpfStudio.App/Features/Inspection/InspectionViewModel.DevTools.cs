@@ -42,6 +42,7 @@ public sealed partial class InspectionViewModel
     public string PickButtonLabel => IsPicking ? "Cancel picking" : "Pick from app";
     public bool CanHighlight => IsConnected && !IsPaused && _supportsHighlight;
     private bool CanPick() => IsConnected && !IsPaused && _supportsPick;
+
     private bool CanSelectBindingIssue(InspectionBindingIssue? issue) => IsConnected && !IsPaused &&
         issue is not null && _nodes.ContainsKey(issue.NodeId);
 
@@ -158,7 +159,9 @@ public sealed partial class InspectionViewModel
         }
         catch (OperationCanceledException) { }
         catch (Exception exception) when (exception is not OutOfMemoryException)
-        { if (generation == _generation) PickStatus = exception.Message; }
+        {
+            if (generation == _generation) PickStatus = exception.Message;
+        }
     }
 
     [RelayCommand(CanExecute = nameof(CanSelectBindingIssue))]
@@ -219,7 +222,12 @@ public sealed partial class InspectionViewModel
         }
         catch (OperationCanceledException) { }
         catch (Exception exception) when (exception is not OutOfMemoryException)
-        { if (generation == _generation && selection == _selection) PickStatus = exception.Message; }
-        finally { if (ReferenceEquals(_highlight, cancellation)) _highlight = null; }
+        {
+            if (generation == _generation && selection == _selection) PickStatus = exception.Message;
+        }
+        finally
+        {
+            if (ReferenceEquals(_highlight, cancellation)) _highlight = null;
+        }
     }
 }

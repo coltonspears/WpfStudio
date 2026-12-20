@@ -40,6 +40,7 @@ public sealed record ResxEntry
     public bool IsString => MimeType.Length == 0 && (Type.Length == 0 || TypeName == "System.String") && !IsFileReference;
     /// <summary>A file linked by <c>ResXFileRef</c>: the value is "path;type[;encoding]".</summary>
     public bool IsFileReference => Type.StartsWith("System.Resources.ResXFileRef", StringComparison.Ordinal);
+
     /// <summary>The full name of the resource's type without its assembly: for a file reference, the type the file is read as.</summary>
     public string TypeName
     {
@@ -54,6 +55,7 @@ public sealed record ResxEntry
             return Type.Length == 0 ? "System.String" : StripAssembly(Type);
         }
     }
+
     /// <summary>What the table shows in place of a value it does not edit.</summary>
     public string Description => IsFileReference ? $"File {Value.Split(';')[0]} ({TypeName})" : $"{TypeName}" + (MimeType.Length != 0 ? $" ({MimeType})" : "");
 
@@ -80,7 +82,11 @@ public sealed class ResxFile
 {
     private ResxFile(string text, IReadOnlyList<ResxEntry> entries, int rootContentEnd, int rootContentStart, string newLine)
     {
-        Text = text; Entries = entries; RootContentEnd = rootContentEnd; RootContentStart = rootContentStart; NewLine = newLine;
+        Text = text;
+        Entries = entries;
+        RootContentEnd = rootContentEnd;
+        RootContentStart = rootContentStart;
+        NewLine = newLine;
     }
 
     public string Text { get; }
@@ -108,14 +114,31 @@ public sealed class ResxFile
                     if (depth == 0)
                     {
                         if (token.Name != "root") throw scanner.Error(token.Start, "The root element is not <root>");
-                        if (token.SelfClosing) { rootStart = rootEnd = token.End; break; }
-                        rootStart = token.End; depth = 1; break;
+                        if (token.SelfClosing)
+                        {
+                            rootStart = rootEnd = token.End;
+                            break;
+                        }
+                        rootStart = token.End;
+                        depth = 1;
+                        break;
                     }
-                    if (depth == 1 && token.Name == "data") { entries.Add(ReadData(scanner, token)); break; }
-                    if (!token.SelfClosing) { scanner.SkipElement(token); }
+                    if (depth == 1 && token.Name == "data")
+                    {
+                        entries.Add(ReadData(scanner, token));
+                        break;
+                    }
+                    if (!token.SelfClosing)
+                    {
+                        scanner.SkipElement(token);
+                    }
                     break;
                 case TokenKind.End:
-                    if (depth == 1 && token.Name == "root") { rootEnd = token.Start; depth = 0; }
+                    if (depth == 1 && token.Name == "root")
+                    {
+                        rootEnd = token.Start;
+                        depth = 0;
+                    }
                     else throw scanner.Error(token.Start, $"Unexpected </{token.Name}>");
                     break;
             }
@@ -128,8 +151,16 @@ public sealed class ResxFile
     /// <summary>Like <see cref="Parse"/>, but null instead of an exception, with the reason.</summary>
     public static ResxFile? TryParse(string text, out string? error)
     {
-        try { error = null; return Parse(text); }
-        catch (FormatException ex) { error = ex.Message; return null; }
+        try
+        {
+            error = null;
+            return Parse(text);
+        }
+        catch (FormatException ex)
+        {
+            error = ex.Message;
+            return null;
+        }
     }
 
     private static ResxEntry ReadData(Scanner scanner, Token start)
@@ -160,8 +191,14 @@ public sealed class ResxFile
             if (token.Kind != TokenKind.Start) continue;
             if (token.Name is "value" or "comment")
             {
-                TextSpan element, content; string decoded;
-                if (token.SelfClosing) { element = new(token.Start, token.End - token.Start); content = new(token.End, 0); decoded = ""; }
+                TextSpan element, content;
+                string decoded;
+                if (token.SelfClosing)
+                {
+                    element = new(token.Start, token.End - token.Start);
+                    content = new(token.End, 0);
+                    decoded = "";
+                }
                 else
                 {
                     var end = scanner.SkipElement(token);
@@ -169,8 +206,18 @@ public sealed class ResxFile
                     content = new(token.End, end.Start - token.End);
                     decoded = Decode(scanner.Text, content);
                 }
-                if (token.Name == "value") { valueElement = element; valueContent = token.SelfClosing ? null : content; value = decoded; }
-                else { commentElement = element; commentContent = token.SelfClosing ? null : content; comment = decoded; }
+                if (token.Name == "value")
+                {
+                    valueElement = element;
+                    valueContent = token.SelfClosing ? null : content;
+                    value = decoded;
+                }
+                else
+                {
+                    commentElement = element;
+                    commentContent = token.SelfClosing ? null : content;
+                    comment = decoded;
+                }
             }
             else if (!token.SelfClosing) scanner.SkipElement(token);
         }
@@ -192,25 +239,42 @@ public sealed class ResxFile
                     int close = text.IndexOf("]]>", i + 9, end - i - 9, StringComparison.Ordinal);
                     if (close < 0) throw new FormatException("A CDATA section is not closed.");
                     AppendNormalized(builder, text, i + 9, close);
-                    i = close + 3; continue;
+                    i = close + 3;
+                    continue;
                 }
                 if (string.CompareOrdinal(text, i, "<!--", 0, 4) == 0)
                 {
                     int close = text.IndexOf("-->", i + 4, end - i - 4, StringComparison.Ordinal);
                     if (close < 0) throw new FormatException("A comment is not closed.");
-                    i = close + 3; continue;
+                    i = close + 3;
+                    continue;
                 }
                 // Markup inside a value is not something a .resx holds; keep it rather than lose it.
-                builder.Append(c); i++; continue;
+                builder.Append(c);
+                i++;
+                continue;
             }
             if (c == '&')
             {
                 int semi = text.IndexOf(';', i, Math.Min(end - i, 12));
-                if (semi > i && ResolveEntity(text.AsSpan(i + 1, semi - i - 1)) is { } resolved) { builder.Append(resolved); i = semi + 1; continue; }
-                builder.Append(c); i++; continue;
+                if (semi > i && ResolveEntity(text.AsSpan(i + 1, semi - i - 1)) is { } resolved)
+                {
+                    builder.Append(resolved);
+                    i = semi + 1;
+                    continue;
+                }
+                builder.Append(c);
+                i++;
+                continue;
             }
-            if (c == '\r') { builder.Append('\n'); i += i + 1 < end && text[i + 1] == '\n' ? 2 : 1; continue; }
-            builder.Append(c); i++;
+            if (c == '\r')
+            {
+                builder.Append('\n');
+                i += i + 1 < end && text[i + 1] == '\n' ? 2 : 1;
+                continue;
+            }
+            builder.Append(c);
+            i++;
         }
         return builder.ToString();
     }
@@ -219,7 +283,11 @@ public sealed class ResxFile
     {
         for (int i = start; i < end; i++)
         {
-            if (text[i] == '\r') { builder.Append('\n'); if (i + 1 < end && text[i + 1] == '\n') i++; }
+            if (text[i] == '\r')
+            {
+                builder.Append('\n');
+                if (i + 1 < end && text[i + 1] == '\n') i++;
+            }
             else builder.Append(text[i]);
         }
     }
@@ -228,11 +296,16 @@ public sealed class ResxFile
     {
         switch (entity)
         {
-            case "lt": return "<";
-            case "gt": return ">";
-            case "amp": return "&";
-            case "quot": return "\"";
-            case "apos": return "'";
+            case "lt":
+                return "<";
+            case "gt":
+                return ">";
+            case "amp":
+                return "&";
+            case "quot":
+                return "\"";
+            case "apos":
+                return "'";
         }
         if (entity.Length > 1 && entity[0] == '#')
         {
@@ -249,7 +322,10 @@ public sealed class ResxFile
     {
         int crlf = 0, lf = 0;
         for (int i = 0; i < text.Length; i++)
-            if (text[i] == '\n') { if (i > 0 && text[i - 1] == '\r') crlf++; else lf++; }
+            if (text[i] == '\n')
+            {
+                if (i > 0 && text[i - 1] == '\r') crlf++; else lf++;
+            }
         return lf > crlf ? "\n" : "\r\n";
     }
 
@@ -284,12 +360,32 @@ public sealed class ResxFile
             while (_position < text.Length)
             {
                 int lt = text.IndexOf('<', _position);
-                if (lt < 0) { _position = text.Length; return null; }
+                if (lt < 0)
+                {
+                    _position = text.Length;
+                    return null;
+                }
                 _position = lt;
-                if (Matches("<!--")) { Skip("-->", lt); continue; }
-                if (Matches("<![CDATA[")) { Skip("]]>", lt); continue; }
-                if (Matches("<?")) { Skip("?>", lt); continue; }
-                if (Matches("<!")) { SkipDeclaration(lt); continue; }
+                if (Matches("<!--"))
+                {
+                    Skip("-->", lt);
+                    continue;
+                }
+                if (Matches("<![CDATA["))
+                {
+                    Skip("]]>", lt);
+                    continue;
+                }
+                if (Matches("<?"))
+                {
+                    Skip("?>", lt);
+                    continue;
+                }
+                if (Matches("<!"))
+                {
+                    SkipDeclaration(lt);
+                    continue;
+                }
                 if (Matches("</"))
                 {
                     int close = text.IndexOf('>', lt);
@@ -335,7 +431,11 @@ public sealed class ResxFile
             {
                 if (text[i] == '[') depth++;
                 else if (text[i] == ']') depth--;
-                else if (text[i] == '>' && depth <= 0) { _position = i + 1; return; }
+                else if (text[i] == '>' && depth <= 0)
+                {
+                    _position = i + 1;
+                    return;
+                }
             }
             throw Error(start, "A declaration is not closed");
         }
@@ -351,8 +451,17 @@ public sealed class ResxFile
             {
                 while (i < text.Length && char.IsWhiteSpace(text[i])) i++;
                 if (i >= text.Length) throw Error(lt, $"<{token.Name}> is not closed");
-                if (text[i] == '>') { token.End = i + 1; break; }
-                if (text[i] == '/' && i + 1 < text.Length && text[i + 1] == '>') { token.End = i + 2; token.SelfClosing = true; break; }
+                if (text[i] == '>')
+                {
+                    token.End = i + 1;
+                    break;
+                }
+                if (text[i] == '/' && i + 1 < text.Length && text[i + 1] == '>')
+                {
+                    token.End = i + 2;
+                    token.SelfClosing = true;
+                    break;
+                }
                 int attributeStart = i;
                 while (i < text.Length && !char.IsWhiteSpace(text[i]) && text[i] is not '=' and not '>' and not '/') i++;
                 var attribute = text[attributeStart..i];

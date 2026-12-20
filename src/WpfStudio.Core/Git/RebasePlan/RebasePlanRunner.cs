@@ -27,7 +27,10 @@ public sealed record RebasePlanRepository(string Root, string? Branch, string? H
         {
             var choices = new List<RebasePlanOnto>();
             var seen = new HashSet<string>(StringComparer.Ordinal);
-            void Add(string? name, string label) { if (name is not null && name != Branch && seen.Add(name)) choices.Add(new(label, name)); }
+            void Add(string? name, string label)
+            {
+                if (name is not null && name != Branch && seen.Add(name)) choices.Add(new(label, name));
+            }
             Add(Upstream, $"{Upstream} (upstream)");
             Add(DefaultBranch, $"{DefaultBranch} (default branch)");
             foreach (var local in LocalBranches) Add(local, local);
@@ -210,7 +213,10 @@ public sealed class RebasePlanRunner : IRebasePlanRunner
         }
         finally
         {
-            try { Directory.Delete(folder, recursive: true); }
+            try
+            {
+                Directory.Delete(folder, recursive: true);
+            }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { /* A temporary file; the system cleans its temp folder. */ }
         }
     }
@@ -259,8 +265,14 @@ public sealed class RebasePlanRunner : IRebasePlanRunner
         var progress = RebasePlanParsing.ParseProgress(name =>
         {
             var file = Path.Combine(folder, name);
-            try { return File.Exists(file) ? File.ReadAllText(file) : null; }
-            catch (IOException) { return null; }
+            try
+            {
+                return File.Exists(file) ? File.ReadAllText(file) : null;
+            }
+            catch (IOException)
+            {
+                return null;
+            }
         }, interactive);
         var status = await Git(root, ["--no-optional-locks", "status", "--porcelain=v1", "-z", "--untracked-files=no"], cancellationToken, allowFailure: true).ConfigureAwait(false);
         var conflicts = status.ExitCode == 0 ? GitOutput.ParseStatus(status.Output).Where(change => change.IsConflict).Select(change => change.Path).ToList() : [];
@@ -297,7 +309,18 @@ public sealed class RebasePlanRunner : IRebasePlanRunner
         if (stop.Progress is not { IsInteractive: true, Branch: { } branch, OriginalHeadId: { } original }) return [];
         var backup = await Git(root, ["rev-parse", "--verify", "--quiet", BackupRef(branch) + "^{commit}"], cancellationToken, allowFailure: true).ConfigureAwait(false);
         if (backup.ExitCode != 0 || backup.Output.Trim() != original || await StateFolderAsync(root, cancellationToken).ConfigureAwait(false) is not { Interactive: true, Folder: var folder }) return [];
-        string Read(string name) { try { var file = Path.Combine(folder, name); return File.Exists(file) ? File.ReadAllText(file) : ""; } catch (IOException) { return ""; } }
+        string Read(string name)
+        {
+            try
+            {
+                var file = Path.Combine(folder, name);
+                return File.Exists(file) ? File.ReadAllText(file) : "";
+            }
+            catch (IOException)
+            {
+                return "";
+            }
+        }
         var ids = RebasePlanParsing.CommandIds(Read("done") + "\n" + Read("git-rebase-todo")).Where(id => !id.StartsWith('-')).Distinct(StringComparer.Ordinal).ToList();
         if (ids.Count == 0) return [];
         var log = await Git(root, ["log", "--no-walk=unsorted", "--no-show-signature", "--format=%x1e%B", .. ids, "--"], cancellationToken, allowFailure: true).ConfigureAwait(false);

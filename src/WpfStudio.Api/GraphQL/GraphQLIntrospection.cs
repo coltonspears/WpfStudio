@@ -68,7 +68,10 @@ public static class GraphQLIntrospection
     public static GraphQLSchema ReadResponse(int statusCode, string body)
     {
         JsonDocument document;
-        try { document = JsonDocument.Parse(body, new JsonDocumentOptions { MaxDepth = 256 }); }
+        try
+        {
+            document = JsonDocument.Parse(body, new JsonDocumentOptions { MaxDepth = 256 });
+        }
         catch (JsonException)
         {
             throw new GraphQLSchemaException(statusCode is 401 or 403
@@ -99,7 +102,10 @@ public static class GraphQLIntrospection
                 ? Read(schema)
                 : throw new GraphQLSchemaException("This JSON is not an introspection result: it has no __schema.");
         }
-        catch (JsonException exception) { throw new GraphQLSchemaException("The schema is not valid JSON: " + exception.Message, exception); }
+        catch (JsonException exception)
+        {
+            throw new GraphQLSchemaException("The schema is not valid JSON: " + exception.Message, exception);
+        }
     }
 
     // {"data":{"__schema":…}}, {"__schema":…} or the __schema object itself.
@@ -180,7 +186,9 @@ public static class GraphQLIntrospection
 
     private static IEnumerable<JsonElement> Array(JsonElement owner, string property) =>
         owner.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.Array ? value.EnumerateArray() : [];
+
     private static string? Text(JsonElement owner, string property) =>
         owner.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+
     private static bool Flag(JsonElement owner, string property) => owner.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.True;
 }

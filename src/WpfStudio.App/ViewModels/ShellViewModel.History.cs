@@ -23,7 +23,11 @@ public sealed partial class ShellViewModel : ILocalHistoryHost
     private void InitializeHistory()
     {
         _historyCapture = new(Documents, _store, _edits, ExternalChanges, Messenger, _dispatcher, Path.Combine(_paths.DataDirectory, "history"),
-            message => { Status = message; AppendOutput(message); }, _lifetime.Token);
+            message =>
+            {
+                Status = message;
+                AppendOutput(message);
+            }, _lifetime.Token);
         History = new(this, _historyCapture);
         Features.Git.BeforeDiscard = KeepBeforeGitDiscardAsync;
         // The designer's native preview draws above WPF content; it hides while any overlay is open. Another overlay
@@ -63,18 +67,34 @@ public sealed partial class ShellViewModel : ILocalHistoryHost
                     var (text, encoding) = Core.Text.TextEncoding.Decode(bytes);
                     await store.AddAsync(path, text, LocalHistoryReason.BeforeDiscard, label: "Before Git discard", cancellationToken: token, encoding: encoding);
                 }
-                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { missed++; }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    missed++;
+                }
             }
             return missed;
         });
         string? problem;
-        try { problem = await keeping.WaitAsync(TimeSpan.FromSeconds(5), cancellationToken) is var missed and > 0 ? $"{missed} file(s) could not be read" : null; }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
-        catch (TimeoutException) { problem = "the local history took too long"; }
-        catch (Exception exception) { problem = exception.Message; }
+        try
+        {
+            problem = await keeping.WaitAsync(TimeSpan.FromSeconds(5), cancellationToken) is var missed and > 0 ? $"{missed} file(s) could not be read" : null;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (TimeoutException)
+        {
+            problem = "the local history took too long";
+        }
+        catch (Exception exception)
+        {
+            problem = exception.Message;
+        }
         if (problem is null) return;
         var message = $"Local history kept no copy of some files before the Git discard: {problem}.";
-        Status = message; AppendOutput(message);
+        Status = message;
+        AppendOutput(message);
     }
 
     /// <summary>
@@ -83,15 +103,25 @@ public sealed partial class ShellViewModel : ILocalHistoryHost
     /// </summary>
     private async Task FinishHistoryAsync()
     {
-        try { await _historyCapture.StoppedAsync().WaitAsync(TimeSpan.FromSeconds(6)); }
-        catch (Exception exception) { _logger.LogWarning(exception, "Local history did not finish writing before WpfStudio closed"); }
+        try
+        {
+            await _historyCapture.StoppedAsync().WaitAsync(TimeSpan.FromSeconds(6));
+        }
+        catch (Exception exception)
+        {
+            _logger.LogWarning(exception, "Local history did not finish writing before WpfStudio closed");
+        }
     }
 
     /// <summary>File › Local history…: the versions of the active file.</summary>
     [RelayCommand]
     private Task LocalHistoryForFileAsync() => GuardAsync(async () =>
     {
-        if (ActiveDocument is not { } document) { Status = "Open a file to see its local history"; return; }
+        if (ActiveDocument is not { } document)
+        {
+            Status = "Open a file to see its local history";
+            return;
+        }
         await History.ShowFileAsync(document.State.Path);
     });
 
@@ -99,7 +129,8 @@ public sealed partial class ShellViewModel : ILocalHistoryHost
     [RelayCommand]
     private Task LocalHistoryForWorkspaceAsync() => GuardAsync(History.ShowWorkspaceAsync);
 
-    [RelayCommand] private Task PutLocalHistoryLabelAsync() => History.PutLabelAsync();
+    [RelayCommand]
+    private Task PutLocalHistoryLabelAsync() => History.PutLabelAsync();
 
     IUserDialogService ILocalHistoryHost.Dialogs => _dialogs;
     IClipboardService ILocalHistoryHost.Clipboard => _clipboard;
@@ -108,15 +139,28 @@ public sealed partial class ShellViewModel : ILocalHistoryHost
     void ILocalHistoryHost.ReportStatus(string status) => Status = status;
     Task ILocalHistoryHost.OpenDocumentAsync(string path) => OpenDocumentAsync(path);
     string? ILocalHistoryHost.EditorText(string path) => FindOpenDocument(path)?.State.Content;
+
     IReadOnlyList<(string Path, string Text, Encoding Encoding)> ILocalHistoryHost.UnsavedDocuments() =>
         [.. Documents.Where(document => !document.IsReadOnly && document.State.IsDirty).Select(document => (document.State.Path, document.State.Content, document.State.Encoding))];
 
     async Task<bool> ILocalHistoryHost.ReplaceEditorTextAsync(string path, string text)
     {
         await OpenDocumentAsync(path);
-        if (FindOpenDocument(path) is not { } document) { Status = "The file could not be opened"; return false; }
-        if (document.IsReadOnly) { Status = "This file is read-only"; return false; }
-        if (document.State.Content == text) { Status = $"{document.State.Name} already has this text"; return false; }
+        if (FindOpenDocument(path) is not { } document)
+        {
+            Status = "The file could not be opened";
+            return false;
+        }
+        if (document.IsReadOnly)
+        {
+            Status = "This file is read-only";
+            return false;
+        }
+        if (document.State.Content == text)
+        {
+            Status = $"{document.State.Name} already has this text";
+            return false;
+        }
         _historyCapture.Recorder?.Record(document.State.Path, document.State.Content, LocalHistoryReason.BeforeRestore, encoding: document.State.Encoding);
         ActiveDocument = document;
         // The editor applies a new document text as one replacement of the part that differs, so Ctrl+Z takes it back.

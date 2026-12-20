@@ -7,14 +7,17 @@ public sealed class DesignTimePreviewTests(PreviewFixture fixture)
 {
     private const string Namespaces = "xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' xmlns:design='http://schemas.microsoft.com/expression/blend/2008' xmlns:mc='http://schemas.openxmlformats.org/markup-compatibility/2006' mc:Ignorable='design'";
     private const string Path = "C:/preview/DesignValues.xaml";
+
     private Task<PreviewSnapshot> Render(string markup, bool useDesignValues = true) => fixture.Engine.RenderAsync(
         new(Path, markup, 1, 400, 300, UseDesignTimeValues: useDesignValues), default);
+
     private async Task<PreviewInspection> Inspect(PreviewSnapshot snapshot, string name)
     {
         Assert.True(snapshot.Success, string.Join("\n", snapshot.Diagnostics.Select(diagnostic => diagnostic.Message)));
         var node = Assert.Single(snapshot.Nodes, node => node.Name == name);
         return await fixture.Engine.InspectAsync(new(snapshot.Version, node.Id), default);
     }
+
     private static PreviewProperty Property(PreviewInspection inspection, string name) => Assert.Single(inspection.Properties, property => property.Name == name);
 
     [Fact]
@@ -180,11 +183,21 @@ public sealed class DesignSampleControl : System.Windows.Controls.ContentControl
 {
     public static readonly System.Windows.DependencyProperty SampleProperty = System.Windows.DependencyProperty.Register(
         nameof(Sample), typeof(string), typeof(DesignSampleControl), new System.Windows.PropertyMetadata(""));
-    public string Sample { get => (string)GetValue(SampleProperty); set => SetValue(SampleProperty, value); }
+
+    public string Sample
+    {
+        get => (string)GetValue(SampleProperty);
+        set => SetValue(SampleProperty, value);
+    }
 }
 
 public sealed class MustNotConstruct
 {
     internal static int ConstructorCalls;
-    public MustNotConstruct() { ConstructorCalls++; throw new InvalidOperationException("The default design shape must not invoke a constructor."); }
+
+    public MustNotConstruct()
+    {
+        ConstructorCalls++;
+        throw new InvalidOperationException("The default design shape must not invoke a constructor.");
+    }
 }

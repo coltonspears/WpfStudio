@@ -23,7 +23,11 @@ public sealed partial class BuildService
         var written = Path.Combine(Path.GetTempPath(), "WpfStudio-Tests-" + Guid.NewGuid().ToString("N"));
         var output = new BuildOutput(progress is null ? null : new TestOutput(progress, request.Setup?.Variables ?? []), directory);
         var project = request.Project ?? await InspectTestProjectAsync(path, request.Configuration, evaluate: request.Setup?.Framework is { Length: > 0 }, cancellationToken).ConfigureAwait(false);
-        if (project.Runner == TestRunSetupRunner.Unsupported) { output.Info($"{Path.GetFileNameWithoutExtension(path)}: {project.Note}."); return new(0, false, false, []); }
+        if (project.Runner == TestRunSetupRunner.Unsupported)
+        {
+            output.Info($"{Path.GetFileNameWithoutExtension(path)}: {project.Note}.");
+            return new(0, false, false, []);
+        }
         bool platform = project.Runner == TestRunSetupRunner.TestingPlatform;
         if (platform && request.Coverage is not null) output.Info($"Coverage is not measured for {Path.GetFileNameWithoutExtension(path)}, which uses Microsoft.Testing.Platform. Its tests run without it.");
         // The collector depends on the project's packages; one that cannot collect leaves a run without coverage, and says why.
@@ -65,7 +69,10 @@ public sealed partial class BuildService
         }
         finally
         {
-            try { if (Directory.Exists(written)) Directory.Delete(written, recursive: true); }
+            try
+            {
+                if (Directory.Exists(written)) Directory.Delete(written, recursive: true);
+            }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { } // Left in the temporary folder.
         }
     }
@@ -124,7 +131,10 @@ public sealed partial class BuildService
         var reports = new List<CoberturaReport>();
         foreach (var path in Directory.GetFiles(directory, "*.cobertura.xml", SearchOption.AllDirectories))
         {
-            try { reports.Add(CoberturaReader.Read(path)); }
+            try
+            {
+                reports.Add(CoberturaReader.Read(path));
+            }
             catch (Exception exception) when (exception is IOException or XmlException or UnauthorizedAccessException) { } // A report cut short by a cancelled run.
         }
         return reports;
@@ -132,8 +142,15 @@ public sealed partial class BuildService
 
     private static IReadOnlyList<TestResult> ReadResults(string path)
     {
-        try { using var stream = File.OpenRead(path); return TrxReader.Read(stream); }
-        catch (Exception exception) when (exception is IOException or XmlException or UnauthorizedAccessException) { return []; }
+        try
+        {
+            using var stream = File.OpenRead(path);
+            return TrxReader.Read(stream);
+        }
+        catch (Exception exception) when (exception is IOException or XmlException or UnauthorizedAccessException)
+        {
+            return [];
+        }
     }
 
     /// <summary>
@@ -151,6 +168,7 @@ public sealed partial class BuildService
     private sealed class TestOutput(Action<TestRunEvent> progress, IReadOnlyList<TestRunSetupVariable> variables) : IProgress<BuildOutputEvent>
     {
         private int _waiting;
+
         public void Report(BuildOutputEvent value)
         {
             var waiting = TestOutputLine.ParseWaitingHost(value.Text);

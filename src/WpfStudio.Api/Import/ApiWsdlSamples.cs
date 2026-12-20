@@ -23,7 +23,13 @@ internal sealed class ApiWsdlSamples(ApiWsdlSchemas schemas, ApiWsdlLimits limit
     public SortedSet<string> Missing { get; } = new(StringComparer.Ordinal);
 
     /// <summary>Starts the count of elements for a new body.</summary>
-    public void Begin() { _elements = 0; _cut = false; _expanding.Clear(); _expandingElements.Clear(); }
+    public void Begin()
+    {
+        _elements = 0;
+        _cut = false;
+        _expanding.Clear();
+        _expandingElements.Clear();
+    }
 
     /// <summary>The global element with sample content, as a document/literal part names it.</summary>
     public XElement GlobalElement(XName name)
@@ -45,17 +51,31 @@ internal sealed class ApiWsdlSamples(ApiWsdlSchemas schemas, ApiWsdlLimits limit
     /// <summary>A global element, unless it is already being expanded: an element that refers to itself stops at its second appearance.</summary>
     private XElement Global(XName name, ApiWsdlDeclaration declaration, int depth)
     {
-        if (_expandingElements.Contains(name)) { _elements++; return new XElement(name, Comment($"{name.LocalName} contains itself: not expanded again")); }
+        if (_expandingElements.Contains(name))
+        {
+            _elements++;
+            return new XElement(name, Comment($"{name.LocalName} contains itself: not expanded again"));
+        }
         _expandingElements.Add(name);
-        try { return Element(name, declaration.Node, declaration.Scope, depth); }
-        finally { _expandingElements.RemoveAt(_expandingElements.Count - 1); }
+        try
+        {
+            return Element(name, declaration.Node, declaration.Scope, depth);
+        }
+        finally
+        {
+            _expandingElements.RemoveAt(_expandingElements.Count - 1);
+        }
     }
 
     private XElement Element(XName name, XElement declaration, ApiWsdlScope scope, int depth)
     {
         _elements++;
         var element = new XElement(name);
-        if (depth >= limits.MaxSampleDepth) { element.Add(Comment($"more than {limits.MaxSampleDepth} levels deep: left out")); return element; }
+        if (depth >= limits.MaxSampleDepth)
+        {
+            element.Add(Comment($"more than {limits.MaxSampleDepth} levels deep: left out"));
+            return element;
+        }
         if (ApiWsdlSchemas.Resolve(declaration, (string?)declaration.Attribute("type"), scope) is { } type) Fill(element, type, depth);
         else if (declaration.Element(Xsd + "complexType") is { } complex) Complex(element, complex, scope, depth, null);
         else if (declaration.Element(Xsd + "simpleType") is { } simple) element.Value = Simple(simple, scope, 0);
@@ -66,10 +86,26 @@ internal sealed class ApiWsdlSamples(ApiWsdlSchemas schemas, ApiWsdlLimits limit
 
     private void Fill(XElement element, XName type, int depth)
     {
-        if (type.Namespace == Xsd && type.LocalName == "anyType") { element.Add(Comment("any content")); return; }
-        if ((Special(type) ?? (type.Namespace == Xsd ? Builtin(type.LocalName) : null)) is { } text) { element.Value = text; return; }
-        if (schemas.ComplexTypes.TryGetValue(type, out var complex)) { Complex(element, complex.Node, complex.Scope, depth, type); return; }
-        if (schemas.SimpleTypes.TryGetValue(type, out var simple)) { element.Value = Simple(simple.Node, simple.Scope, 0); return; }
+        if (type.Namespace == Xsd && type.LocalName == "anyType")
+        {
+            element.Add(Comment("any content"));
+            return;
+        }
+        if ((Special(type) ?? (type.Namespace == Xsd ? Builtin(type.LocalName) : null)) is { } text)
+        {
+            element.Value = text;
+            return;
+        }
+        if (schemas.ComplexTypes.TryGetValue(type, out var complex))
+        {
+            Complex(element, complex.Node, complex.Scope, depth, type);
+            return;
+        }
+        if (schemas.SimpleTypes.TryGetValue(type, out var simple))
+        {
+            element.Value = Simple(simple.Node, simple.Scope, 0);
+            return;
+        }
         Missing.Add(Describe(type));
         element.Add(Comment($"type {type.LocalName} is in no schema that was read"));
     }
@@ -78,11 +114,21 @@ internal sealed class ApiWsdlSamples(ApiWsdlSchemas schemas, ApiWsdlLimits limit
     {
         if (typeName is not null)
         {
-            if (_expanding.Contains(typeName)) { element.Add(Comment($"{typeName.LocalName} contains itself: not expanded again")); return; }
+            if (_expanding.Contains(typeName))
+            {
+                element.Add(Comment($"{typeName.LocalName} contains itself: not expanded again"));
+                return;
+            }
             _expanding.Add(typeName);
         }
-        try { Content(element, complexType, scope, depth); }
-        finally { if (typeName is not null) _expanding.RemoveAt(_expanding.Count - 1); }
+        try
+        {
+            Content(element, complexType, scope, depth);
+        }
+        finally
+        {
+            if (typeName is not null) _expanding.RemoveAt(_expanding.Count - 1);
+        }
     }
 
     /// <summary>The particles and attributes of a complex type, or of the extension or restriction inside one.</summary>
@@ -93,10 +139,18 @@ internal sealed class ApiWsdlSamples(ApiWsdlSchemas schemas, ApiWsdlLimits limit
             if (child.Name.Namespace != Xsd) continue;
             switch (child.Name.LocalName)
             {
-                case "sequence" or "all" or "choice" or "group": Particle(element, child, scope, depth, false); break;
-                case "attribute" or "attributeGroup": Attribute(element, child, scope, 0); break;
-                case "simpleContent": SimpleContent(element, child, scope, 0); break;
-                case "complexContent": ComplexContent(element, child, scope, depth); break;
+                case "sequence" or "all" or "choice" or "group":
+                    Particle(element, child, scope, depth, false);
+                    break;
+                case "attribute" or "attributeGroup":
+                    Attribute(element, child, scope, 0);
+                    break;
+                case "simpleContent":
+                    SimpleContent(element, child, scope, 0);
+                    break;
+                case "complexContent":
+                    ComplexContent(element, child, scope, depth);
+                    break;
             }
         }
     }
@@ -144,7 +198,12 @@ internal sealed class ApiWsdlSamples(ApiWsdlSchemas schemas, ApiWsdlLimits limit
                 break;
             case "group":
                 if (ApiWsdlSchemas.Resolve(particle, (string?)particle.Attribute("ref"), scope) is not { } name) break;
-                if (!schemas.Groups.TryGetValue(name, out var group)) { Missing.Add(Describe(name)); parent.Add(Comment($"group {name.LocalName} is in no schema that was read")); break; }
+                if (!schemas.Groups.TryGetValue(name, out var group))
+                {
+                    Missing.Add(Describe(name));
+                    parent.Add(Comment($"group {name.LocalName} is in no schema that was read"));
+                    break;
+                }
                 foreach (var child in group.Node.Elements()) if (child.Name.Namespace == Xsd && child.Name.LocalName is "sequence" or "choice" or "all") Particle(parent, child, group.Scope, depth, optional);
                 break;
             case "any":
@@ -161,7 +220,11 @@ internal sealed class ApiWsdlSamples(ApiWsdlSchemas schemas, ApiWsdlLimits limit
         if (ApiWsdlSchemas.Resolve(particle, (string?)particle.Attribute("ref"), scope) is { } reference)
         {
             name = reference;
-            if (!schemas.Elements.TryGetValue(reference, out global)) { Missing.Add(Describe(reference)); missing = true; }
+            if (!schemas.Elements.TryGetValue(reference, out global))
+            {
+                Missing.Add(Describe(reference));
+                missing = true;
+            }
         }
         else
         {

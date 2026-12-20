@@ -127,7 +127,10 @@ public sealed partial class GitHubProvider
                 after = await ContentAsync(file.Path, pullRequest.SourceCommit ?? pullRequest.SourceBranch, cancellationToken).ConfigureAwait(false);
             return AzureDevOpsProvider.Versions(before, after);
         }
-        catch (DevOpsException ex) when (ex.Message.Contains("MiB", StringComparison.Ordinal)) { return new(null, null, "This file is larger than the workbench compares. Open the pull request on the web to see it."); }
+        catch (DevOpsException ex) when (ex.Message.Contains("MiB", StringComparison.Ordinal))
+        {
+            return new(null, null, "This file is larger than the workbench compares. Open the pull request on the web to see it.");
+        }
     }
 
     private Task<string?> MergeBaseAsync(DevOpsPullRequest pullRequest, CancellationToken cancellationToken)
@@ -136,7 +139,10 @@ public sealed partial class GitHubProvider
         var key = baseCommit + "..." + headCommit;
         var task = _mergeBases.GetOrAdd(key, _ => ReadMergeBaseAsync(baseCommit, headCommit, cancellationToken));
         // A failed or cancelled compare is asked again next time.
-        if (task.IsFaulted || task.IsCanceled) { _mergeBases.TryRemove(key, out _); }
+        if (task.IsFaulted || task.IsCanceled)
+        {
+            _mergeBases.TryRemove(key, out _);
+        }
         return task;
     }
 
@@ -154,7 +160,10 @@ public sealed partial class GitHubProvider
             var response = await SendAsync(HttpMethod.Get, RepoUrl("contents/" + EscapePath(path), ("ref", version)), accept: "application/vnd.github.raw", cancellationToken: cancellationToken).ConfigureAwait(false);
             return response.Body;
         }
-        catch (DevOpsException ex) when (ex.Status == 404) { return null; }
+        catch (DevOpsException ex) when (ex.Status == 404)
+        {
+            return null;
+        }
     }
 
     public async Task<DevOpsPullRequest> CreatePullRequestAsync(NewPullRequest request, CancellationToken cancellationToken)
@@ -209,7 +218,10 @@ public sealed partial class GitHubProvider
         }
         if (completion.DeleteSourceBranch && !pullRequest.IsFromFork)
         {
-            try { await SendAsync(HttpMethod.Delete, RepoUrl("git/refs/heads/" + EscapePath(pullRequest.SourceBranch)), cancellationToken: cancellationToken).ConfigureAwait(false); }
+            try
+            {
+                await SendAsync(HttpMethod.Delete, RepoUrl("git/refs/heads/" + EscapePath(pullRequest.SourceBranch)), cancellationToken: cancellationToken).ConfigureAwait(false);
+            }
             // Already deleted, by GitHub's own setting or by someone else.
             catch (DevOpsException ex) when (ex.Status is 404 or 422) { }
             catch (DevOpsException ex) when (ex is not DevOpsAuthenticationException)

@@ -13,6 +13,7 @@ internal sealed class FakeDesktop : IDesktopService, IClipboardService
     public string? TryGetText() => ClipboardBusy ? null : ClipboardText;
     public void Reveal(string path) => Revealed.Add(path);
     public void OpenUrl(string url) => Opened.Add(url);
+
     public bool TrySetText(string text)
     {
         if (ClipboardBusy) return false;

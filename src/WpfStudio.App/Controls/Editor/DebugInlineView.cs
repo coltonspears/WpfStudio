@@ -30,7 +30,10 @@ internal sealed class DebugInlineView : IBackgroundRenderer
         var view = owner.TextArea.TextView;
         view.BackgroundRenderers.Add(this);
         // The surface gives each file a document of its own, so a new document means another file's model.
-        view.DocumentChanged += (_, _) => { if (_owner.IsLoaded) Bind(_owner.ViewModel); };
+        view.DocumentChanged += (_, _) =>
+        {
+            if (_owner.IsLoaded) Bind(_owner.ViewModel);
+        };
         owner.Loaded += (_, _) => Bind(_owner.ViewModel);
         owner.Unloaded += (_, _) => Bind(null);
     }
@@ -95,7 +98,11 @@ internal sealed class DebugInlineView : IBackgroundRenderer
         var changed = _owner.TryFindResource("WarningBrush") as SolidColorBrush ?? Brushes.Goldenrod;
         var dpi = VisualTreeHelper.GetDpi(textView).PixelsPerDip;
         var key = (_owner.FontSize, _owner.FontFamily, dim.Color, changed.Color, dpi);
-        if (!Equals(_formatKey, key)) { _formatted.Clear(); _formatKey = key; }
+        if (!Equals(_formatKey, key))
+        {
+            _formatted.Clear();
+            _formatKey = key;
+        }
         if (_formatted.TryGetValue(note, out var cached)) return cached;
         var text = new FormattedText(note.Text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
             new Typeface(_owner.FontFamily, FontStyles.Italic, FontWeights.Normal, FontStretches.Normal), _owner.FontSize, (Brush)dim.GetCurrentValueAsFrozen(), dpi);

@@ -131,7 +131,11 @@ public sealed class CommandPaletteViewModelTests
     }
 
     private static PaletteEntry Entry(string category, string label, List<string> ran) =>
-        new(label, "", () => { ran.Add(label); return Task.CompletedTask; }, category);
+        new(label, "", () =>
+        {
+            ran.Add(label);
+            return Task.CompletedTask;
+        }, category);
 
     private sealed class Host : ICommandPaletteHost
     {
@@ -147,13 +151,21 @@ public sealed class CommandPaletteViewModelTests
         public PaletteEntry FileEntry(string path) => new(Path.GetFileName(path), Path.GetDirectoryName(path) ?? "", () => Task.CompletedTask, IconKind: "File");
         public string WorkspaceRoot => @"C:\Shop";
         public bool IsSymbolSearchAvailable => true;
+
         public Task<IReadOnlyList<SymbolSearchResult>> SearchSymbolsAsync(string query, CancellationToken token) =>
             Task.FromResult<IReadOnlyList<SymbolSearchResult>>(Symbols.Where(s => s.Name.Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray());
+
         public List<string> Recent { get; set; } = [];
         public IReadOnlyList<string> RecentFiles => Recent;
         public DocumentOutline? Outline { get; set; }
         public int OutlineRequests { get; private set; }
-        public Task<DocumentOutline?> GetOutlineAsync(CancellationToken token) { OutlineRequests++; return Task.FromResult(Outline); }
+
+        public Task<DocumentOutline?> GetOutlineAsync(CancellationToken token)
+        {
+            OutlineRequests++;
+            return Task.FromResult(Outline);
+        }
+
         public string? WorkspacePath => @"C:\Shop\Shop.sln";
         public IReadOnlyList<string> WorkspaceFiles => Files;
         public IReadOnlyList<string> OpenDocumentPaths => OpenPaths;
@@ -164,7 +176,13 @@ public sealed class CommandPaletteViewModelTests
         public CancellationToken Lifetime => CancellationToken.None;
         public Task GuardAsync(Func<Task> action) => action();
         public void ReportStatus(string status) { }
-        public Task NavigateAsync(string path, int line, int column) { Navigations.Add((path, line, column)); return Task.CompletedTask; }
+
+        public Task NavigateAsync(string path, int line, int column)
+        {
+            Navigations.Add((path, line, column));
+            return Task.CompletedTask;
+        }
+
         public Task OpenDocumentAsync(string path) => Task.CompletedTask;
         public Task<bool> CloseDocumentAsync(string path) => Task.FromResult(true);
     }

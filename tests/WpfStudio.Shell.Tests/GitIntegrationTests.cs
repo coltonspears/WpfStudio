@@ -349,7 +349,11 @@ public sealed class GitIntegrationTests
         await fixture.RunAsync("commit", "-am", "Main", "--quiet");
         await fixture.Service.MergeAsync(fixture.Root, "feature");
         var saves = 0;
-        using var model = new GitViewModel(fixture.Service, new FakeDesktop(), _ => { saves++; return Task.FromResult(true); });
+        using var model = new GitViewModel(fixture.Service, new FakeDesktop(), _ =>
+        {
+            saves++;
+            return Task.FromResult(true);
+        });
         var reloads = 0;
         model.WorkspaceFilesChanged += () => reloads++;
         await model.SetWorkspaceAsync(fixture.Root);
@@ -422,7 +426,11 @@ public sealed class GitIntegrationTests
         await fixture.RunAsync("config", "core.sshCommand", "echo 'Permission denied (publickey)' >&2; exit 255 #");
         await fixture.RunAsync("remote", "set-url", "origin", rejecting);
         var saves = 0;
-        using var model = new GitViewModel(fixture.Service, new FakeDesktop(), _ => { saves++; return Task.FromResult(true); });
+        using var model = new GitViewModel(fixture.Service, new FakeDesktop(), _ =>
+        {
+            saves++;
+            return Task.FromResult(true);
+        });
         var reloads = 0;
         model.WorkspaceFilesChanged += () => reloads++;
         await model.SetWorkspaceAsync(fixture.Root);
@@ -648,7 +656,10 @@ public sealed class GitIntegrationTests
                     using var model = new EditorViewModel(state, workspace, new XamlCompletionService(), new UiDispatcher(dispatcher), _ => { });
                     var editor = new EditorSurface { ViewModel = model };
                     var computed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-                    model.GitChanged += () => { if (model.LineChanges.Count > 0) computed.TrySetResult(); };
+                    model.GitChanged += () =>
+                    {
+                        if (model.LineChanges.Count > 0) computed.TrySetResult();
+                    };
                     await model.RefreshGitAsync(fixture.Service);
                     await computed.Task.WaitAsync(TimeSpan.FromSeconds(30));
 
@@ -660,8 +671,14 @@ public sealed class GitIntegrationTests
                     Assert.Equal("original\n", state.Content);
                     completion.SetResult();
                 }
-                catch (Exception exception) { completion.SetException(exception); }
-                finally { dispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
+                catch (Exception exception)
+                {
+                    completion.SetException(exception);
+                }
+                finally
+                {
+                    dispatcher.BeginInvokeShutdown(DispatcherPriority.Background);
+                }
             });
             Dispatcher.Run();
         });
@@ -734,7 +751,11 @@ public sealed class GitIntegrationTests
         var fail = true;
         model.PropertyChanged += (_, args) =>
         {
-            if (fail && args.PropertyName == nameof(GitViewModel.Branch)) { fail = false; throw new InvalidOperationException("Subscriber failed"); }
+            if (fail && args.PropertyName == nameof(GitViewModel.Branch))
+            {
+                fail = false;
+                throw new InvalidOperationException("Subscriber failed");
+            }
         };
         await Assert.ThrowsAsync<InvalidOperationException>(() => model.SetWorkspaceAsync(fixture.Root));
         Assert.True(model.RefreshCommand.CanExecute(null));

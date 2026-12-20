@@ -285,7 +285,10 @@ public sealed class TypeHierarchyTests
             Assert.True(hierarchy.Truncated);
             Assert.Equal(2, hierarchy.Nodes.Count(node => node.Relation == TypeHierarchyRelation.Derived));
         }
-        finally { TypeHierarchy.DerivedLimit = limit; }
+        finally
+        {
+            TypeHierarchy.DerivedLimit = limit;
+        }
     }
 
     [Fact]

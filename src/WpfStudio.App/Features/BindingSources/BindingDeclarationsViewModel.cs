@@ -25,9 +25,16 @@ public sealed partial class BindingDeclarationsViewModel(IBindingDeclarationOwne
 {
     private bool _updating, _selectionRemoved;
     public ObservableCollection<BindingDeclarationItem> Items { get; } = [];
-    [ObservableProperty] public partial BindingDeclarationItem? Selected { get; set; }
-    [ObservableProperty] public partial string Status { get; set; } = "Select an element to inspect its binding declarations.";
-    [ObservableProperty] public partial string Coverage { get; set; } = "";
+
+    [ObservableProperty]
+    public partial BindingDeclarationItem? Selected { get; set; }
+
+    [ObservableProperty]
+    public partial string Status { get; set; } = "Select an element to inspect its binding declarations.";
+
+    [ObservableProperty]
+    public partial string Coverage { get; set; } = "";
+
     /// <summary>A verification or navigation is running. Its guard ends with it, so a late answer cannot apply.</summary>
     internal bool IsOpening { get; private set; }
     internal BindingSourceCondition Condition { get; private set; }
@@ -37,6 +44,7 @@ public sealed partial class BindingDeclarationsViewModel(IBindingDeclarationOwne
     internal long UserSelection { get; private set; }
 
     partial void OnStatusChanged(string value) => Condition = BindingSourceCondition.None;
+
     partial void OnSelectedChanged(BindingDeclarationItem? value)
     {
         if (_updating) return;
@@ -46,6 +54,7 @@ public sealed partial class BindingDeclarationsViewModel(IBindingDeclarationOwne
     }
 
     private bool CanShowSource(BindingDeclarationItem? item) => owner.CanShowBindingSource(item);
+
     [RelayCommand(CanExecute = nameof(CanShowSource))]
     private Task ShowSourceAsync(BindingDeclarationItem? item) => owner.ShowBindingSourceAsync(item);
 
@@ -53,7 +62,12 @@ public sealed partial class BindingDeclarationsViewModel(IBindingDeclarationOwne
     internal void NoteUserSelection() => ++UserSelection;
     internal void ForgetRemoval() => _selectionRemoved = false;
     internal void MarkSelectionRemoved() => _selectionRemoved = true;
-    internal void ShowCondition(BindingSourceCondition condition, string status) { Status = status; Condition = condition; }
+
+    internal void ShowCondition(BindingSourceCondition condition, string status)
+    {
+        Status = status;
+        Condition = condition;
+    }
 
     /// <summary>
     /// Shows a new observation's declarations, keeping the selected expression if it survived. One that did not is
@@ -71,7 +85,10 @@ public sealed partial class BindingDeclarationsViewModel(IBindingDeclarationOwne
             if (previous is not null && retained is null) _selectionRemoved = true;
             Selected = retained ?? (_selectionRemoved ? null : Items.FirstOrDefault(isSelectedProperty) ?? Items.FirstOrDefault());
         }
-        finally { _updating = false; }
+        finally
+        {
+            _updating = false;
+        }
         if (!(Selected?.SameIdentity(previous) ?? previous is null)) SelectionChanged();
         owner.BindingDeclarationsChanged();
     }
@@ -90,8 +107,14 @@ public sealed partial class BindingDeclarationsViewModel(IBindingDeclarationOwne
     internal void SelectObserved(BindingDeclarationItem? item)
     {
         _updating = true;
-        try { Selected = item; }
-        finally { _updating = false; }
+        try
+        {
+            Selected = item;
+        }
+        finally
+        {
+            _updating = false;
+        }
         SelectionChanged();
     }
 
@@ -110,12 +133,17 @@ public sealed partial class BindingDeclarationsViewModel(IBindingDeclarationOwne
         {
             var response = await verify(token);
             if (!response.Available || response.Declaration?.Source is null)
-            { Status = response.Status ?? response.Declaration?.UnavailableReason ?? item.Description; return; }
+            {
+                Status = response.Status ?? response.Declaration?.UnavailableReason ?? item.Description;
+                return;
+            }
             if (await open(response.Declaration, token) is { } status && current()) Status = status;
         }
         catch (OperationCanceledException) { }
         catch (Exception exception) when (exception is not OutOfMemoryException)
-        { if (current()) Status = "Binding source unavailable: " + exception.Message; }
+        {
+            if (current()) Status = "Binding source unavailable: " + exception.Message;
+        }
         finally
         {
             if (!current() && Condition == BindingSourceCondition.Verifying) Status = "Binding source navigation cancelled because its context changed.";

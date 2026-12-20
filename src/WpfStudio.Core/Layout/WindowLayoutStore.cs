@@ -35,8 +35,14 @@ public sealed class WindowLayoutStore(string directory)
     {
         var entry = Find(await IndexAsync(cancellationToken), name);
         if (entry?.File is not { } file) return null;
-        try { return await File.ReadAllTextAsync(Path.Combine(Directory, file), cancellationToken).ConfigureAwait(false); }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return null; }
+        try
+        {
+            return await File.ReadAllTextAsync(Path.Combine(Directory, file), cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }, cancellationToken);
 
     /// <summary>Saves an arrangement under a name, replacing the layout of that name or adding one at the end of the list.</summary>
@@ -82,7 +88,10 @@ public sealed class WindowLayoutStore(string directory)
         var layouts = index.Layouts.Where(layout => !ReferenceEquals(layout, entry)).ToList();
         index = await WriteIndexAsync(new(layouts, index.Rules.Within(layouts.Select(layout => layout.Name).ToArray())), cancellationToken);
         // After the index: a file left behind by a failed delete is never read again, while an index naming a deleted file would be.
-        try { if (entry.File is { } file) File.Delete(Path.Combine(Directory, file)); }
+        try
+        {
+            if (entry.File is { } file) File.Delete(Path.Combine(Directory, file));
+        }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
         return Catalog(index);
     }, cancellationToken);
@@ -96,7 +105,8 @@ public sealed class WindowLayoutStore(string directory)
         var from = layouts.IndexOf(entry);
         position = Math.Clamp(position, 0, layouts.Count - 1);
         if (from == position) return Catalog(index);
-        layouts.RemoveAt(from); layouts.Insert(position, entry);
+        layouts.RemoveAt(from);
+        layouts.Insert(position, entry);
         return Catalog(await WriteIndexAsync(index with { Layouts = layouts }, cancellationToken));
     }, cancellationToken);
 
@@ -132,8 +142,14 @@ public sealed class WindowLayoutStore(string directory)
     private async Task<T> Locked<T>(Func<Task<T>> action, CancellationToken cancellationToken)
     {
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try { return await action().ConfigureAwait(false); }
-        finally { _gate.Release(); }
+        try
+        {
+            return await action().ConfigureAwait(false);
+        }
+        finally
+        {
+            _gate.Release();
+        }
     }
 
     private static Entry? Find(Index index, string? name) => index.Layouts.FirstOrDefault(layout => WindowLayoutNames.Same(layout.Name, name));
@@ -146,7 +162,10 @@ public sealed class WindowLayoutStore(string directory)
         if (_index is not null) return _index;
         Index? read = null;
         var path = Path.Combine(Directory, IndexFile);
-        try { if (File.Exists(path)) read = JsonSerializer.Deserialize<Index>(await File.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false)); }
+        try
+        {
+            if (File.Exists(path)) read = JsonSerializer.Deserialize<Index>(await File.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false));
+        }
         // A damaged index loses the list, not the window: the built-in layouts are back and the files stay on disk.
         catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException) { }
         return _index = Normalize(read);

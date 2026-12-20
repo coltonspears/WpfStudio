@@ -22,6 +22,7 @@ public sealed class ScratchpadStore(string folder)
 
     /// <summary>Characters Windows refuses in a file name, refused on every system so a scratchpad folder can move between them.</summary>
     private static readonly char[] ForbiddenCharacters = ['\\', '/', ':', '*', '?', '"', '<', '>', '|'];
+
     private static readonly HashSet<string> ReservedNames = new(StringComparer.OrdinalIgnoreCase)
     {
         "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
@@ -37,8 +38,14 @@ public sealed class ScratchpadStore(string folder)
     {
         if (string.IsNullOrWhiteSpace(path)) return false;
         string full;
-        try { full = System.IO.Path.GetFullPath(path); }
-        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException) { return false; }
+        try
+        {
+            full = System.IO.Path.GetFullPath(path);
+        }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return false;
+        }
         return full.EndsWith(Extension, StringComparison.OrdinalIgnoreCase)
             && string.Equals(System.IO.Path.GetDirectoryName(full), System.IO.Path.TrimEndingDirectorySeparator(Folder), StringComparison.OrdinalIgnoreCase);
     }
@@ -141,7 +148,10 @@ public sealed class ScratchpadStore(string folder)
             var read = reader.ReadBlock(buffer, 0, buffer.Length);
             return FirstCodeLine(new string(buffer, 0, read));
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return ""; }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return "";
+        }
     }
 
     /// <summary>
@@ -165,7 +175,11 @@ public sealed class ScratchpadStore(string folder)
             if (line.StartsWith("/*", StringComparison.Ordinal))
             {
                 var end = line.IndexOf("*/", 2, StringComparison.Ordinal);
-                if (end < 0) { inBlockComment = true; continue; }
+                if (end < 0)
+                {
+                    inBlockComment = true;
+                    continue;
+                }
                 line = line[(end + 2)..].Trim();
             }
             if (line.Length == 0 || line.StartsWith("//", StringComparison.Ordinal) || line.StartsWith("#!", StringComparison.Ordinal) || line.StartsWith("#:", StringComparison.Ordinal)) continue;

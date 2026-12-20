@@ -23,7 +23,8 @@ internal sealed partial class ByteLevelBpeTokenizer
 
     internal ByteLevelBpeTokenizer(Dictionary<string, int> vocabulary, Dictionary<(string, string), int> merges, IEnumerable<(string Content, int Id)> special)
     {
-        _vocabulary = vocabulary; _merges = merges;
+        _vocabulary = vocabulary;
+        _merges = merges;
         var specialList = special.ToList();
         var maxId = -1;
         foreach (var id in vocabulary.Values)
@@ -73,7 +74,11 @@ internal sealed partial class ByteLevelBpeTokenizer
         var ids = new List<int>(text.Length / 2);
         foreach (string segment in _specialSplit?.Split(text) ?? [text])
         {
-            if (_special.TryGetValue(segment, out int special)) { ids.Add(special); continue; }
+            if (_special.TryGetValue(segment, out int special))
+            {
+                ids.Add(special);
+                continue;
+            }
             foreach (Match piece in Pieces().Matches(segment)) AppendPiece(piece.Value, ids);
         }
         return ids;
@@ -105,7 +110,11 @@ internal sealed partial class ByteLevelBpeTokenizer
             (string Left, string Right) best = default;
             int bestRank = int.MaxValue;
             for (int i = 0; i + 1 < word.Count; i++)
-                if (_merges.TryGetValue((word[i], word[i + 1]), out int rank) && rank < bestRank) { bestRank = rank; best = (word[i], word[i + 1]); }
+                if (_merges.TryGetValue((word[i], word[i + 1]), out int rank) && rank < bestRank)
+                {
+                    bestRank = rank;
+                    best = (word[i], word[i + 1]);
+                }
             if (bestRank == int.MaxValue) break;
             for (int i = 0; i + 1 < word.Count; i++)
             {

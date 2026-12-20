@@ -92,8 +92,14 @@ public sealed class IdeWpfMcpHost(IUiDispatcher dispatcher, StudioMcpHost studio
             if (Volatile.Read(ref _references) is { } cached && cached.Key == key) references = cached.References;
             else
             {
-                try { references = await resolve(cancellationToken).ConfigureAwait(false); }
-                catch (Exception ex) when (ex is not OperationCanceledException) { references = new([], [], [$"Project references could not be resolved: {ex.Message}"]); }
+                try
+                {
+                    references = await resolve(cancellationToken).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    references = new([], [], [$"Project references could not be resolved: {ex.Message}"]);
+                }
                 if (references.Warnings.Count == 0) Volatile.Write(ref _references, new(key, references));
             }
         }
@@ -104,13 +110,22 @@ public sealed class IdeWpfMcpHost(IUiDispatcher dispatcher, StudioMcpHost studio
             ProjectAssetsPath: project?.ProjectAssetsPath, References: references, InferDesignData: true, SymbolDirectories: symbolPaths);
         var preview = Preview();
         PreviewSnapshot snapshot;
-        try { snapshot = await preview.RenderAsync(request, cancellationToken).ConfigureAwait(false); }
-        catch (TimeoutException) { throw new InvalidOperationException("The preview did not finish rendering in time, so its process was stopped. A view whose constructors or bindings block cannot be previewed; call again to start a new preview process."); }
+        try
+        {
+            snapshot = await preview.RenderAsync(request, cancellationToken).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            throw new InvalidOperationException("The preview did not finish rendering in time, so its process was stopped. A view whose constructors or bindings block cannot be previewed; call again to start a new preview process.");
+        }
         catch (Exception ex) when (ex is not (OperationCanceledException or InvalidOperationException))
         {
             throw new InvalidOperationException($"The XAML preview could not run: {ex.Message} The XAML designer (View > XAML Designer) shows the user the same view, and this error if it persists.", ex);
         }
-        finally { StopWhenIdle(preview); }
+        finally
+        {
+            StopWhenIdle(preview);
+        }
         if (references?.Warnings is { Count: > 0 } warnings) snapshot = snapshot with { Diagnostics = [.. snapshot.Diagnostics, .. warnings.Take(5).Select(w => new PreviewDiagnostic(w, "Warning"))] };
         string description = mode == PreviewMode.Compiled ? $"Compiled preview: {viewType} from the last {source.Configuration} build of {project!.Name}, with its code-behind; unsaved edits are not in it"
             : built ? $"Source preview with the last {source.Configuration} build of {project!.Name} for its own types; code-behind and application startup do not run"
@@ -134,7 +149,10 @@ public sealed class IdeWpfMcpHost(IUiDispatcher dispatcher, StudioMcpHost studio
             using var reader = XmlReader.Create(new StringReader(text), new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null });
             return (string?)XDocument.Load(reader).Root?.Attribute(XName.Get("Class", "http://schemas.microsoft.com/winfx/2006/xaml"));
         }
-        catch (XmlException) { return null; }
+        catch (XmlException)
+        {
+            return null;
+        }
     }
 
     private PreviewClient Preview()
@@ -154,7 +172,8 @@ public sealed class IdeWpfMcpHost(IUiDispatcher dispatcher, StudioMcpHost studio
         lock (_gate)
         {
             if (_disposed || !ReferenceEquals(_preview, preview)) return;
-            _idle?.Cancel(); _idle?.Dispose();
+            _idle?.Cancel();
+            _idle?.Dispose();
             _idle = idle = new CancellationTokenSource();
         }
         StopAfterAsync(preview, idle.Token).Forget();
@@ -190,10 +209,19 @@ public sealed class IdeWpfMcpHost(IUiDispatcher dispatcher, StudioMcpHost studio
         Task<T>? started = null;
         await dispatcher.InvokeAsync(() =>
         {
-            try { started = action(); }
-            catch (Exception ex) { started = Task.FromException<T>(ex); }
+            try
+            {
+                started = action();
+            }
+            catch (Exception ex)
+            {
+                started = Task.FromException<T>(ex);
+            }
         }, token).ConfigureAwait(false);
-        try { return await started!.ConfigureAwait(false); }
+        try
+        {
+            return await started!.ConfigureAwait(false);
+        }
         catch (Exception ex) when (ex is not (OperationCanceledException or InvalidOperationException))
         {
             throw new InvalidOperationException(ex.Message, ex);
@@ -207,8 +235,11 @@ public sealed class IdeWpfMcpHost(IUiDispatcher dispatcher, StudioMcpHost studio
         {
             if (_disposed) return;
             _disposed = true;
-            _idle?.Cancel(); _idle?.Dispose(); _idle = null;
-            preview = _preview; _preview = null;
+            _idle?.Cancel();
+            _idle?.Dispose();
+            _idle = null;
+            preview = _preview;
+            _preview = null;
         }
         if (preview is not null) await preview.DisposeAsync().ConfigureAwait(false);
     }

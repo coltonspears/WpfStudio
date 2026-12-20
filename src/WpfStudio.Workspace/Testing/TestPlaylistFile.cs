@@ -57,6 +57,7 @@ public static class TestPlaylistFile
     private static readonly HashSet<string> Skipped = new(["bin", "obj", ".git", ".vs", "node_modules", "packages", "TestResults"], StringComparer.OrdinalIgnoreCase);
     // What Windows does not take in a file name, whatever the machine this runs on.
     private static readonly char[] Forbidden = ['<', '>', ':', '"', '/', '\\', '|', '?', '*'];
+
     private static readonly HashSet<string> Devices = new(["CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
         "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"], StringComparer.OrdinalIgnoreCase);
 
@@ -95,7 +96,10 @@ public static class TestPlaylistFile
             using var reader = XmlReader.Create(new StringReader(text), new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null, IgnoreWhitespace = true });
             document = XDocument.Load(reader);
         }
-        catch (XmlException exception) { throw new InvalidDataException($"{Path.GetFileName(path)} is not a playlist: it cannot be read as XML ({exception.Message})", exception); }
+        catch (XmlException exception)
+        {
+            throw new InvalidDataException($"{Path.GetFileName(path)} is not a playlist: it cannot be read as XML ({exception.Message})", exception);
+        }
         if (document.Root?.Name.LocalName != "Playlist") throw new InvalidDataException($"{Path.GetFileName(path)} is not a Test Explorer playlist: it does not start with <Playlist>.");
         return document;
     }
@@ -136,17 +140,35 @@ public static class TestPlaylistFile
         foreach (var element in rule.Elements())
         {
             if (element.Name.LocalName == "Rule") continue;
-            if (element.Name.LocalName != "Property") { notUnderstood.Add($"an element <{element.Name.LocalName}>"); continue; }
+            if (element.Name.LocalName != "Property")
+            {
+                notUnderstood.Add($"an element <{element.Name.LocalName}>");
+                continue;
+            }
             var (name, value) = PropertyOf(element);
             switch (name)
             {
-                case "Solution": scope = scope with { Solution = true }; break;
-                case "Project": scope = scope with { Project = value }; break;
-                case "Namespace": scope = scope with { Namespace = value }; break;
-                case "Class": scope = scope with { Class = value }; break;
-                case "TestWithNormalizedFullyQualifiedName" or "FullyQualifiedName": test = value; break;
-                case DisplayNameProperty: displayNames.Add(value); break;
-                default: notUnderstood.Add(Describe(name, value)); break;
+                case "Solution":
+                    scope = scope with { Solution = true };
+                    break;
+                case "Project":
+                    scope = scope with { Project = value };
+                    break;
+                case "Namespace":
+                    scope = scope with { Namespace = value };
+                    break;
+                case "Class":
+                    scope = scope with { Class = value };
+                    break;
+                case "TestWithNormalizedFullyQualifiedName" or "FullyQualifiedName":
+                    test = value;
+                    break;
+                case DisplayNameProperty:
+                    displayNames.Add(value);
+                    break;
+                default:
+                    notUnderstood.Add(Describe(name, value));
+                    break;
             }
         }
         var nested = rule.Elements().Where(element => element.Name.LocalName == "Rule").ToArray();
@@ -220,7 +242,11 @@ public static class TestPlaylistFile
             else if (c == '(' && angle == 0)
             {
                 int close = Closing(text, i);
-                if (close > 0 && close + 1 < text.Length && text[close + 1] == '.') { i = close; continue; }
+                if (close > 0 && close + 1 < text.Length && text[close + 1] == '.')
+                {
+                    i = close;
+                    continue;
+                }
                 return new(text[..i].TrimEnd(), text[i..]);
             }
         }
@@ -238,9 +264,21 @@ public static class TestPlaylistFile
         for (int i = 0; i < name.Length; i++)
         {
             char c = name[i];
-            if (c == '(' && Closing(name, i) is var close and > 0) { i = close; continue; }
-            if (c == '<' && ClosingAngle(name, i) is var angle and > 0) { i = angle; continue; }
-            if (c == '`') { while (i + 1 < name.Length && char.IsAsciiDigit(name[i + 1])) i++; continue; }
+            if (c == '(' && Closing(name, i) is var close and > 0)
+            {
+                i = close;
+                continue;
+            }
+            if (c == '<' && ClosingAngle(name, i) is var angle and > 0)
+            {
+                i = angle;
+                continue;
+            }
+            if (c == '`')
+            {
+                while (i + 1 < name.Length && char.IsAsciiDigit(name[i + 1])) i++;
+                continue;
+            }
             if (!char.IsWhiteSpace(c)) key.Append(c == '+' ? '.' : c);
         }
         return key.ToString();

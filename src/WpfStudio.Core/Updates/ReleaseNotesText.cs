@@ -19,7 +19,11 @@ public static partial class ReleaseNotesText
         foreach (var raw in text.Split('\n'))
         {
             var line = raw.TrimEnd();
-            if (line.Length == 0) { if (output.Length > 0 && ++blank == 1) output.Append('\n'); continue; }
+            if (line.Length == 0)
+            {
+                if (output.Length > 0 && ++blank == 1) output.Append('\n');
+                continue;
+            }
             blank = 0;
             if (Heading().Match(line) is { Success: true } heading) line = heading.Groups[1].Value;
             else if (Bullet().Match(line) is { Success: true } bullet) line = bullet.Groups[1].Value + "• " + bullet.Groups[2].Value;
@@ -31,9 +35,18 @@ public static partial class ReleaseNotesText
         return output.ToString().TrimEnd();
     }
 
-    [GeneratedRegex(@"<!--.*?-->", RegexOptions.Singleline)] private static partial Regex Comment();
-    [GeneratedRegex(@"^\s{0,3}#{1,6}\s+(.*?)\s*#*$")] private static partial Regex Heading();
-    [GeneratedRegex(@"^(\s*)[*+-]\s+(.*)$")] private static partial Regex Bullet();
-    [GeneratedRegex(@"!?\[([^\]]*)\]\([^)]*\)")] private static partial Regex Link();
-    [GeneratedRegex(@"(\*\*|__)(.+?)\1")] private static partial Regex Emphasis();
+    [GeneratedRegex(@"<!--.*?-->", RegexOptions.Singleline)]
+    private static partial Regex Comment();
+
+    [GeneratedRegex(@"^\s{0,3}#{1,6}\s+(.*?)\s*#*$")]
+    private static partial Regex Heading();
+
+    [GeneratedRegex(@"^(\s*)[*+-]\s+(.*)$")]
+    private static partial Regex Bullet();
+
+    [GeneratedRegex(@"!?\[([^\]]*)\]\([^)]*\)")]
+    private static partial Regex Link();
+
+    [GeneratedRegex(@"(\*\*|__)(.+?)\1")]
+    private static partial Regex Emphasis();
 }

@@ -25,8 +25,19 @@ internal sealed class GrpcWireWriter
         _buffer[Length++] = (byte)value;
     }
 
-    public void Fixed32(uint value) { Ensure(4); BinaryPrimitives.WriteUInt32LittleEndian(_buffer.AsSpan(Length), value); Length += 4; }
-    public void Fixed64(ulong value) { Ensure(8); BinaryPrimitives.WriteUInt64LittleEndian(_buffer.AsSpan(Length), value); Length += 8; }
+    public void Fixed32(uint value)
+    {
+        Ensure(4);
+        BinaryPrimitives.WriteUInt32LittleEndian(_buffer.AsSpan(Length), value);
+        Length += 4;
+    }
+
+    public void Fixed64(ulong value)
+    {
+        Ensure(8);
+        BinaryPrimitives.WriteUInt64LittleEndian(_buffer.AsSpan(Length), value);
+        Length += 8;
+    }
 
     public void Bytes(ReadOnlySpan<byte> bytes)
     {
@@ -136,12 +147,23 @@ internal sealed class GrpcWireReader(ReadOnlyMemory<byte> memory)
         if (depth > GrpcCodec.MaxDepth) throw Invalid("it nests deeper than " + GrpcCodec.MaxDepth + " levels");
         switch (type)
         {
-            case GrpcWireType.Varint: Varint(); break;
-            case GrpcWireType.Fixed64: Fixed64(); break;
-            case GrpcWireType.LengthDelimited: LengthDelimited(); break;
-            case GrpcWireType.StartGroup: Group(number, depth); break;
-            case GrpcWireType.Fixed32: Fixed32(); break;
-            default: throw Invalid("an end-group tag has no group");
+            case GrpcWireType.Varint:
+                Varint();
+                break;
+            case GrpcWireType.Fixed64:
+                Fixed64();
+                break;
+            case GrpcWireType.LengthDelimited:
+                LengthDelimited();
+                break;
+            case GrpcWireType.StartGroup:
+                Group(number, depth);
+                break;
+            case GrpcWireType.Fixed32:
+                Fixed32();
+                break;
+            default:
+                throw Invalid("an end-group tag has no group");
         }
     }
 

@@ -6,7 +6,12 @@ namespace WpfStudio.Inspection.Tests;
 
 internal sealed class RuntimeEditingApplication : IAsyncDisposable
 {
-    private RuntimeEditingApplication(InspectionSession session, FixtureApplication app) { Session = session; App = app; }
+    private RuntimeEditingApplication(InspectionSession session, FixtureApplication app)
+    {
+        Session = session;
+        App = app;
+    }
+
     public InspectionSession Session { get; }
     public FixtureApplication App { get; }
     public InspectionTree Tree { get; private set; } = null!;
@@ -26,7 +31,11 @@ internal sealed class RuntimeEditingApplication : IAsyncDisposable
             await result.RefreshAsync(token);
             return result;
         }
-        catch { await result.DisposeAsync(); throw; }
+        catch
+        {
+            await result.DisposeAsync();
+            throw;
+        }
     }
 
     public async Task RefreshAsync(CancellationToken token) => Tree = await Session.SnapshotAsync(cancellationToken: token);

@@ -220,6 +220,9 @@ public sealed class BenchmarkDiscoveryTests
             Assert.False(BenchmarkDiscovery.NamesBenchmarkDotNet(project));
             Assert.False(BenchmarkDiscovery.NamesBenchmarkDotNet(Path.Combine(folder.FullName, "Missing.csproj")));
         }
-        finally { folder.Delete(recursive: true); }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
     }
 }

@@ -67,7 +67,12 @@ public static partial class CSharpMemberRefactorings
         if (type.InstanceConstructors.Any(constructor => !constructor.IsImplicitlyDeclared && constructor.Parameters.Select(parameter => parameter.Type).SequenceEqual(types, SymbolEqualityComparer.Default)))
             throw new InvalidOperationException($"{type.Name} already has a constructor that takes ({string.Join(", ", types.Select(t => t.ToDisplayString(ShortFormat)))}). Choose other members.");
         var taken = new HashSet<string>(StringComparer.Ordinal);
-        var parameters = chosen.Select(member => { var name = Unique(ParameterName(member.Name), taken); taken.Add(name); return name; }).ToArray();
+        var parameters = chosen.Select(member =>
+        {
+            var name = Unique(ParameterName(member.Name), taken);
+            taken.Add(name);
+            return name;
+        }).ToArray();
         var throwIfNull = nullChecks && site.Model.Compilation.GetTypeByMetadataName("System.ArgumentNullException")?.GetMembers("ThrowIfNull").Length > 0;
         var newline = NewLine(site.Root);
         var text = new StringBuilder();
@@ -256,7 +261,10 @@ public static partial class CSharpMemberRefactorings
             }
         return candidates;
 
-        void Cover(ISymbol member) { for (var overridden = Overridden(member); overridden is not null; overridden = Overridden(overridden)) covered.Add(overridden); }
+        void Cover(ISymbol member)
+        {
+            for (var overridden = Overridden(member); overridden is not null; overridden = Overridden(overridden)) covered.Add(overridden);
+        }
     }
 
     private static MemberRefactoringOffer? OverridesOffer(Site site)
@@ -333,7 +341,8 @@ public static partial class CSharpMemberRefactorings
                 }
                 return declaration;
             }
-            default: throw new InvalidOperationException($"{member.Name} cannot be overridden here.");
+            default:
+                throw new InvalidOperationException($"{member.Name} cannot be overridden here.");
         }
     }
 

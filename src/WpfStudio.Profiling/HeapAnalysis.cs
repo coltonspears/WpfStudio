@@ -34,7 +34,11 @@ public sealed partial class HeapAnalysis
         _graph = graph;
         var count = graph.Objects.Length;
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        void Stage(string name) { _timings.Add(new("Analysis: " + name, clock.Elapsed.TotalMilliseconds)); clock.Restart(); }
+        void Stage(string name)
+        {
+            _timings.Add(new("Analysis: " + name, clock.Elapsed.TotalMilliseconds));
+            clock.Restart();
+        }
         _staticLabel = new bool[graph.Labels.Length];
         for (var i = 0; i < _staticLabel.Length; i++) _staticLabel[i] = graph.Labels[i].StartsWith(MemoryLabels.StaticPrefix, StringComparison.Ordinal);
         _staticsHolder = new bool[count];
@@ -44,9 +48,17 @@ public sealed partial class HeapAnalysis
         (ImmediateDominators, RetainedBytes, RetainedObjects) = ComputeDominators(cancellationToken);
         Stage("dominators");
         foreach (var permanent in graph.Roots)
-            if (permanent.IsPermanent) { RetainedBytes[permanent.ObjectId] = 0; RetainedObjects[permanent.ObjectId] = 0; }
+            if (permanent.IsPermanent)
+            {
+                RetainedBytes[permanent.ObjectId] = 0;
+                RetainedObjects[permanent.ObjectId] = 0;
+            }
         foreach (var edge in graph.Edges)
-            if (IsFrozenReference(edge) && Reachable[edge.From]) { RetainedBytes[edge.To] = 0; RetainedObjects[edge.To] = 0; }
+            if (IsFrozenReference(edge) && Reachable[edge.From])
+            {
+                RetainedBytes[edge.To] = 0;
+                RetainedObjects[edge.To] = 0;
+            }
         _pinned = new bool[count];
         foreach (var root in graph.Roots) if (root.IsPinned) _pinned[root.ObjectId] = true;
         // Struct keys sort without a delegate or interface call per comparison; the index tie-break keeps the order
@@ -73,13 +85,23 @@ public sealed partial class HeapAnalysis
     public IReadOnlyList<MemoryTypeSummary> SummarizeTypes()
     {
         var types = _graph.Types.Length;
-        var counts = new int[types]; var reachable = new int[types];
-        var bytes = new long[types]; var reachableBytes = new long[types]; var largest = new long[types];
+        var counts = new int[types];
+        var reachable = new int[types];
+        var bytes = new long[types];
+        var reachableBytes = new long[types];
+        var largest = new long[types];
         for (var i = 0; i < _graph.Objects.Length; i++)
         {
-            var obj = _graph.Objects[i]; var t = obj.TypeId;
-            counts[t]++; bytes[t] += obj.Size; largest[t] = Math.Max(largest[t], RetainedBytes[i]);
-            if (Reachable[i]) { reachable[t]++; reachableBytes[t] += obj.Size; }
+            var obj = _graph.Objects[i];
+            var t = obj.TypeId;
+            counts[t]++;
+            bytes[t] += obj.Size;
+            largest[t] = Math.Max(largest[t], RetainedBytes[i]);
+            if (Reachable[i])
+            {
+                reachable[t]++;
+                reachableBytes[t] += obj.Size;
+            }
         }
         var result = new List<MemoryTypeSummary>(types);
         for (var t = 0; t < types; t++)
@@ -95,8 +117,13 @@ public sealed partial class HeapAnalysis
     public IReadOnlyList<MemoryGenerationSummary> SummarizeGenerations()
     {
         var generations = Enum.GetValues<HeapGeneration>();
-        var counts = new int[generations.Length]; var bytes = new long[generations.Length];
-        foreach (var obj in _graph.Objects) { counts[(int)obj.Generation]++; bytes[(int)obj.Generation] += obj.Size; }
+        var counts = new int[generations.Length];
+        var bytes = new long[generations.Length];
+        foreach (var obj in _graph.Objects)
+        {
+            counts[(int)obj.Generation]++;
+            bytes[(int)obj.Generation] += obj.Size;
+        }
         var result = new List<MemoryGenerationSummary>();
         foreach (var generation in generations)
             if (counts[(int)generation] > 0) result.Add(new(HeapGraph.GenerationName(generation), counts[(int)generation], bytes[(int)generation]));
@@ -110,13 +137,18 @@ public sealed partial class HeapAnalysis
     public MemoryObjectInfo Describe(int id)
     {
         ValidateObject(id);
-        var obj = _graph.Objects[id]; var type = _graph.Types[obj.TypeId];
+        var obj = _graph.Objects[id];
+        var type = _graph.Types[obj.TypeId];
         return new(id, $"0x{obj.Address:X}", type.Key, type.Name, type.Module, obj.Size,
             RetainedBytes[id], Reachable[id], HeapGraph.GenerationName(obj.Generation), _pinned[id], RetainedObjects[id]);
     }
 
     /// <summary>The object's address in the captured process.</summary>
-    public ulong AddressOf(int id) { ValidateObject(id); return _graph.Objects[id].Address; }
+    public ulong AddressOf(int id)
+    {
+        ValidateObject(id);
+        return _graph.Objects[id].Address;
+    }
 
     public MemoryReferenceInfo DescribeReference(int id)
     {
@@ -135,8 +167,10 @@ public sealed partial class HeapAnalysis
 
     public MemoryObjectPage GetObjects(MemoryObjectQuery query, CancellationToken token = default)
     {
-        var found = new List<MemoryObjectInfo>(); var total = 0;
-        var skip = Math.Max(0, query.Skip); var take = Math.Clamp(query.Take, 1, 500);
+        var found = new List<MemoryObjectInfo>();
+        var total = 0;
+        var skip = Math.Max(0, query.Skip);
+        var take = Math.Clamp(query.Take, 1, 500);
         var search = query.Search?.Trim() ?? ""; // The client's JSON can carry a null despite the record's default.
         ReadOnlySpan<int> candidates;
         if (query.TypeKey is null) candidates = _rankedObjects;
@@ -146,7 +180,8 @@ public sealed partial class HeapAnalysis
         var nameMatches = search.Length == 0 ? null : Array.ConvertAll(_graph.Types, t => t.Name.Contains(search, StringComparison.OrdinalIgnoreCase));
         var searchAddresses = search.Length is > 0 and <= 18 && CouldMatchAddress(search);
         Span<char> hex = stackalloc char[18];
-        hex[0] = '0'; hex[1] = 'x';
+        hex[0] = '0';
+        hex[1] = 'x';
         for (var n = 0; n < candidates.Length; n++)
         {
             if ((n & 1023) == 0) token.ThrowIfCancellationRequested();
@@ -182,7 +217,8 @@ public sealed partial class HeapAnalysis
         const int display = 8, candidates = 24;
         var paths = new List<MemoryRootPath>();
         var next = new Dictionary<int, int> { [objectId] = -1 };
-        var queue = new Queue<int>(); queue.Enqueue(objectId);
+        var queue = new Queue<int>();
+        queue.Enqueue(objectId);
         var truncated = false;
         while (queue.TryDequeue(out var node) && paths.Count < candidates)
         {
@@ -190,33 +226,61 @@ public sealed partial class HeapAnalysis
             foreach (var root in _graph.RootsOf(node))
             {
                 if (hiddenKinds is not null && hiddenKinds.Contains(_graph.Roots[root].Kind)) continue;
-                if (paths.Count == candidates) { truncated = true; break; }
+                if (paths.Count == candidates)
+                {
+                    truncated = true;
+                    break;
+                }
                 var refs = new List<MemoryReferenceInfo> { DescribeReference(_graph.Edges.Length + root) };
                 var at = node;
-                while (at != objectId && refs.Count < 128) { var e = next[at]; refs.Add(DescribeReference(e)); at = _graph.Edges[e].To; }
+                while (at != objectId && refs.Count < 128)
+                {
+                    var e = next[at];
+                    refs.Add(DescribeReference(e));
+                    at = _graph.Edges[e].To;
+                }
                 if (at == objectId) paths.Add(new(refs)); else truncated = true;
             }
             foreach (var edgeId in _graph.Incoming.For(node))
             {
-                var edge = _graph.Edges[edgeId]; var from = edge.From;
+                var edge = _graph.Edges[edgeId];
+                var from = edge.From;
                 if (!Reachable[from]) continue;
                 // A static field ends a path on its own, so two statics in the same runtime holder are two paths.
                 if (IsStaticEdge(edge) && _graph.IsRooted(from))
                 {
                     var holderRoot = -1;
                     foreach (var r in _graph.RootsOf(from))
-                        if (hiddenKinds is null || !hiddenKinds.Contains(_graph.Roots[r].Kind)) { holderRoot = r; break; }
+                        if (hiddenKinds is null || !hiddenKinds.Contains(_graph.Roots[r].Kind))
+                        {
+                            holderRoot = r;
+                            break;
+                        }
                     if (holderRoot < 0) continue;
-                    if (paths.Count == candidates) { truncated = true; continue; }
+                    if (paths.Count == candidates)
+                    {
+                        truncated = true;
+                        continue;
+                    }
                     var refs = new List<MemoryReferenceInfo> { DescribeReference(_graph.Edges.Length + holderRoot), DescribeReference(edgeId) };
                     var at = node;
-                    while (at != objectId && refs.Count < 128) { var e = next[at]; refs.Add(DescribeReference(e)); at = _graph.Edges[e].To; }
+                    while (at != objectId && refs.Count < 128)
+                    {
+                        var e = next[at];
+                        refs.Add(DescribeReference(e));
+                        at = _graph.Edges[e].To;
+                    }
                     if (at == objectId) paths.Add(new(refs)); else truncated = true;
                     continue;
                 }
                 if (next.ContainsKey(from)) continue;
-                if (next.Count >= 50_000) { truncated = true; continue; }
-                next.Add(from, edgeId); queue.Enqueue(from);
+                if (next.Count >= 50_000)
+                {
+                    truncated = true;
+                    continue;
+                }
+                next.Add(from, edgeId);
+                queue.Enqueue(from);
             }
         }
         var ordered = paths.OrderBy(PathPriority).ThenBy(p => p.References.Count).Take(display).ToArray();
@@ -231,7 +295,8 @@ public sealed partial class HeapAnalysis
         bool fieldsTruncated, CancellationToken token = default)
     {
         var obj = Describe(id);
-        var incoming = _graph.Incoming.For(id).ToArray(); var outgoing = _graph.Outgoing.For(id).ToArray();
+        var incoming = _graph.Incoming.For(id).ToArray();
+        var outgoing = _graph.Outgoing.For(id).ToArray();
         var directRoots = _graph.RootsOf(id).ToArray();
         var (paths, truncated) = GetRootPaths(id, token);
         var dominators = new List<MemoryObjectInfo>();
@@ -275,12 +340,14 @@ public sealed partial class HeapAnalysis
         // A single edge is removed by slot ID. Releasing an object models severing ALL incoming
         // references and roots to it, never mutating memory in the actual target.
         var (after, parent) = Walk(request.ReferenceId is null ? request.ObjectId : null, request.ReferenceId, null, token);
-        var released = new List<int>(); long bytes = 0;
+        var released = new List<int>();
+        long bytes = 0;
         for (var i = 0; i < after.Length; i++)
         {
             if ((i & 1023) == 0) token.ThrowIfCancellationRequested();
             if (!Reachable[i] || after[i]) continue;
-            released.Add(i); bytes = checked(bytes + _graph.Objects[i].Size);
+            released.Add(i);
+            bytes = checked(bytes + _graph.Objects[i].Size);
         }
         var types = released.GroupBy(i => _graph.Objects[i].TypeId).Select(g =>
             new MemoryReleasedType(_graph.Types[g.Key].Name, g.Count(), g.Sum(i => _graph.Objects[i].Size), _graph.Types[g.Key].Key))
@@ -310,14 +377,22 @@ public sealed partial class HeapAnalysis
             {
                 var id = path.References[i].ToId;
                 if (columns.ContainsKey(id)) continue;
-                if (columns.Count >= limit) { truncated = true; break; }
+                if (columns.Count >= limit)
+                {
+                    truncated = true;
+                    break;
+                }
                 columns.Add(id, Math.Max(-16, i - path.References.Count + 1));
             }
         var owners = Neighbors(request.ObjectId, incoming: true);
         foreach (var owner in owners.Largest.Take(Math.Clamp(request.MaxOwners, 0, 64)))
         {
             if (columns.ContainsKey(owner)) continue;
-            if (columns.Count >= limit) { truncated = true; break; }
+            if (columns.Count >= limit)
+            {
+                truncated = true;
+                break;
+            }
             columns.Add(owner, -1);
         }
         if (owners.Count > request.MaxOwners) truncated = true;
@@ -325,7 +400,11 @@ public sealed partial class HeapAnalysis
         foreach (var child in children.Largest.Take(Math.Clamp(request.MaxChildren, 0, 64)))
         {
             if (columns.ContainsKey(child)) continue;
-            if (columns.Count >= limit) { truncated = true; break; }
+            if (columns.Count >= limit)
+            {
+                truncated = true;
+                break;
+            }
             columns.Add(child, 1);
         }
         if (children.Count > request.MaxChildren) truncated = true;
@@ -372,7 +451,8 @@ public sealed partial class HeapAnalysis
         var set = new HashSet<int>();
         foreach (var edgeId in (incoming ? _graph.Incoming : _graph.Outgoing).For(id))
         {
-            var edge = _graph.Edges[edgeId]; var other = incoming ? edge.From : edge.To;
+            var edge = _graph.Edges[edgeId];
+            var other = incoming ? edge.From : edge.To;
             if (other != id) set.Add(other);
         }
         return (set.OrderByDescending(n => Reachable[n]).ThenByDescending(n => RetainedBytes[n]).ThenByDescending(n => _graph.Objects[n].Size), set.Count);
@@ -387,7 +467,9 @@ public sealed partial class HeapAnalysis
         {
             foreach (var edgeId in _graph.Outgoing.For(node))
                 if (lookup.Contains(_graph.Edges[edgeId].To))
-                { if (edgeIds.Count < 400) edgeIds.Add(edgeId); else truncated = true; }
+                {
+                    if (edgeIds.Count < 400) edgeIds.Add(edgeId); else truncated = true;
+                }
             foreach (var root in _graph.RootsOf(node))
             {
                 if (hiddenKinds is not null && hiddenKinds.Contains(_graph.Roots[root].Kind)) continue;
@@ -400,16 +482,21 @@ public sealed partial class HeapAnalysis
     private (bool[] Seen, int[] Parent) Walk(int? removedObject, int? removedReference, IReadOnlySet<string>? hiddenKinds, CancellationToken token)
     {
         var seen = new bool[_graph.Objects.Length];
-        var parent = new int[seen.Length]; Array.Fill(parent, -1);
+        var parent = new int[seen.Length];
+        Array.Fill(parent, -1);
         // Every object is enqueued at most once, so a flat array is the whole queue.
-        var queue = new int[seen.Length]; int head = 0, tail = 0;
+        var queue = new int[seen.Length];
+        int head = 0, tail = 0;
         // Visit longer-lived roots first so the shortest-path tree prefers statics and handles over stacks.
         foreach (var i in RootOrder)
         {
-            var root = _graph.Roots[i]; var id = root.ObjectId;
+            var root = _graph.Roots[i];
+            var id = root.ObjectId;
             if (hiddenKinds is not null && hiddenKinds.Contains(root.Kind)) continue;
             if ((!root.IsPermanent && (id == removedObject || _graph.Edges.Length + i == removedReference)) || seen[id]) continue;
-            seen[id] = true; parent[id] = _graph.Edges.Length + i; queue[tail++] = id;
+            seen[id] = true;
+            parent[id] = _graph.Edges.Length + i;
+            queue[tail++] = id;
         }
         while (head < tail)
         {
@@ -419,7 +506,9 @@ public sealed partial class HeapAnalysis
             {
                 var to = _graph.Edges[e].To;
                 if (e == removedReference || (to == removedObject && !IsFrozenReference(_graph.Edges[e])) || seen[to]) continue;
-                seen[to] = true; parent[to] = e; queue[tail++] = to;
+                seen[to] = true;
+                parent[to] = e;
+                queue[tail++] = to;
             }
         }
         return (seen, parent);
@@ -443,16 +532,28 @@ public sealed partial class HeapAnalysis
         }
     }
 
-    public MemoryRootPath? GetShortestRootPath(int objectId) { ValidateObject(objectId); return PathFromParents(objectId, _parentReference); }
+    public MemoryRootPath? GetShortestRootPath(int objectId)
+    {
+        ValidateObject(objectId);
+        return PathFromParents(objectId, _parentReference);
+    }
+
     internal int ParentReference(int objectId) => _parentReference[objectId];
+
     private MemoryRootPath? PathFromParents(int objectId, int[] parents)
     {
         if (parents[objectId] < 0) return null;
-        var refs = new List<MemoryReferenceInfo>(); var at = objectId;
+        var refs = new List<MemoryReferenceInfo>();
+        var at = objectId;
         while (refs.Count < 1024)
         {
-            var e = DescribeReference(parents[at]); refs.Add(e);
-            if (e.FromId is not int from) { refs.Reverse(); return new(refs); }
+            var e = DescribeReference(parents[at]);
+            refs.Add(e);
+            if (e.FromId is not int from)
+            {
+                refs.Reverse();
+                return new(refs);
+            }
             at = from;
         }
         return null; // Do not display an unrooted fragment as a complete root path.
@@ -487,27 +588,57 @@ public sealed partial class HeapAnalysis
             return Id.CompareTo(other.Id);
         }
     }
-    private void ValidateObject(int id) { if ((uint)id >= _graph.Objects.Length) throw new ArgumentOutOfRangeException(nameof(id)); }
+
+    private void ValidateObject(int id)
+    {
+        if ((uint)id >= _graph.Objects.Length) throw new ArgumentOutOfRangeException(nameof(id));
+    }
 
     private (int[] Dominators, long[] Bytes, int[] Counts) ComputeDominators(CancellationToken token)
     {
-        var count = _graph.Objects.Length; var root = count;
-        var number = new int[count + 1]; var vertex = new int[count + 2]; var parent = new int[count + 1];
-        var semi = new int[count + 1]; var ancestor = new int[count + 1]; var label = new int[count + 1];
-        var idom = new int[count + 1]; var bucketHead = new int[count + 1]; var bucketNext = new int[count + 1];
-        Array.Fill(ancestor, -1); Array.Fill(idom, -1); Array.Fill(bucketHead, -1); Array.Fill(bucketNext, -1);
-        var stackNodes = new int[count + 1]; var stackNext = new int[count + 1]; var top = 0; var visited = 1;
-        number[root] = 1; semi[root] = 1; label[root] = root; vertex[1] = root; stackNodes[0] = root;
+        var count = _graph.Objects.Length;
+        var root = count;
+        var number = new int[count + 1];
+        var vertex = new int[count + 2];
+        var parent = new int[count + 1];
+        var semi = new int[count + 1];
+        var ancestor = new int[count + 1];
+        var label = new int[count + 1];
+        var idom = new int[count + 1];
+        var bucketHead = new int[count + 1];
+        var bucketNext = new int[count + 1];
+        Array.Fill(ancestor, -1);
+        Array.Fill(idom, -1);
+        Array.Fill(bucketHead, -1);
+        Array.Fill(bucketNext, -1);
+        var stackNodes = new int[count + 1];
+        var stackNext = new int[count + 1];
+        var top = 0;
+        var visited = 1;
+        number[root] = 1;
+        semi[root] = 1;
+        label[root] = root;
+        vertex[1] = root;
+        stackNodes[0] = root;
         while (top >= 0)
         {
             if ((visited & 1023) == 0) token.ThrowIfCancellationRequested();
-            var node = stackNodes[top]; var next = stackNext[top]++;
+            var node = stackNodes[top];
+            var next = stackNext[top]++;
             var degree = node == root ? _graph.Roots.Length : _graph.Outgoing.Offsets[node + 1] - _graph.Outgoing.Offsets[node];
-            if (next >= degree) { top--; continue; }
+            if (next >= degree)
+            {
+                top--;
+                continue;
+            }
             var to = node == root ? _graph.Roots[next].ObjectId : _graph.Edges[_graph.Outgoing.Indexes[_graph.Outgoing.Offsets[node] + next]].To;
             if (number[to] != 0) continue;
-            number[to] = semi[to] = ++visited; vertex[visited] = to; label[to] = to; parent[to] = node;
-            stackNodes[++top] = to; stackNext[top] = 0;
+            number[to] = semi[to] = ++visited;
+            vertex[visited] = to;
+            label[to] = to;
+            parent[to] = node;
+            stackNodes[++top] = to;
+            stackNext[top] = 0;
         }
         var compression = stackNodes; // DFS is finished; reuse its storage for iterative path compression.
         for (var i = visited; i > 1; i--)
@@ -521,23 +652,33 @@ public sealed partial class HeapAnalysis
                 semi[w] = Math.Min(semi[w], semi[Evaluate(pred)]);
             }
             if (_graph.IsRooted(w)) semi[w] = 1;
-            var s = vertex[semi[w]]; bucketNext[w] = bucketHead[s]; bucketHead[s] = w;
+            var s = vertex[semi[w]];
+            bucketNext[w] = bucketHead[s];
+            bucketHead[s] = w;
             ancestor[w] = parent[w];
-            var v = bucketHead[parent[w]]; bucketHead[parent[w]] = -1;
+            var v = bucketHead[parent[w]];
+            bucketHead[parent[w]] = -1;
             while (v >= 0)
             {
-                var u = Evaluate(v); idom[v] = semi[u] < semi[v] ? u : parent[w]; v = bucketNext[v];
+                var u = Evaluate(v);
+                idom[v] = semi[u] < semi[v] ? u : parent[w];
+                v = bucketNext[v];
             }
         }
         for (var i = 2; i <= visited; i++)
         {
-            var w = vertex[i]; if (idom[w] != vertex[semi[w]]) idom[w] = idom[idom[w]];
+            var w = vertex[i];
+            if (idom[w] != vertex[semi[w]]) idom[w] = idom[idom[w]];
         }
-        var bytes = new long[count + 1]; var counts = new int[count + 1];
+        var bytes = new long[count + 1];
+        var counts = new int[count + 1];
         for (var i = visited; i > 1; i--)
         {
-            var w = vertex[i]; bytes[w] = checked(bytes[w] + _graph.Objects[w].Size); counts[w]++;
-            bytes[idom[w]] = checked(bytes[idom[w]] + bytes[w]); counts[idom[w]] += counts[w];
+            var w = vertex[i];
+            bytes[w] = checked(bytes[w] + _graph.Objects[w].Size);
+            counts[w]++;
+            bytes[idom[w]] = checked(bytes[idom[w]] + bytes[w]);
+            counts[idom[w]] += counts[w];
         }
         for (var i = 0; i < count; i++) if (idom[i] == root) idom[i] = -1;
         return (idom[..count], bytes[..count], counts[..count]);
@@ -545,11 +686,17 @@ public sealed partial class HeapAnalysis
         int Evaluate(int v)
         {
             if (ancestor[v] < 0) return label[v];
-            var at = v; var n = 0;
-            while (ancestor[at] >= 0 && ancestor[ancestor[at]] >= 0) { compression[n++] = at; at = ancestor[at]; }
+            var at = v;
+            var n = 0;
+            while (ancestor[at] >= 0 && ancestor[ancestor[at]] >= 0)
+            {
+                compression[n++] = at;
+                at = ancestor[at];
+            }
             for (var j = n - 1; j >= 0; j--)
             {
-                at = compression[j]; var a = ancestor[at];
+                at = compression[j];
+                var a = ancestor[at];
                 if (semi[label[a]] < semi[label[at]]) label[at] = label[a];
                 ancestor[at] = ancestor[a];
             }

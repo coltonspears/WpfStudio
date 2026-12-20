@@ -13,16 +13,22 @@ public sealed partial class ShellViewModel : ITestPlaylistHost
     Task<string?> ITestPlaylistHost.PickPlaylistAsync(string? folder) => _files.OpenFileAsync("Open a test playlist", "Test playlists|*.playlist|All files|*.*", folder);
 
     /// <summary>Build › Run selected tests until they fail…: the tests selected in the Tests pane, or its playlist when none is selected.</summary>
-    [RelayCommand] private Task RunTestsUntilFailureAsync() => RepeatTestsAsync(Tests.RunUntilFailureCommand);
+    [RelayCommand]
+    private Task RunTestsUntilFailureAsync() => RepeatTestsAsync(Tests.RunUntilFailureCommand);
 
     /// <summary>The flaky check of the tests selected in the Tests pane, or of its playlist when none is selected.</summary>
-    [RelayCommand] private Task CheckForFlakyTestsAsync() => RepeatTestsAsync(Tests.CheckForFlakyTestsCommand);
+    [RelayCommand]
+    private Task CheckForFlakyTestsAsync() => RepeatTestsAsync(Tests.CheckForFlakyTestsCommand);
 
     private Task RepeatTestsAsync(IAsyncRelayCommand<TestNode?> command)
     {
         // The pane shows the run, and says what to select when nothing is.
         ShowToolCommand.Execute(Workbenches.Tests);
-        if (!command.CanExecute(Tests.Selected)) { Status = "Wait for the current workspace operation to finish"; return Task.CompletedTask; }
+        if (!command.CanExecute(Tests.Selected))
+        {
+            Status = "Wait for the current workspace operation to finish";
+            return Task.CompletedTask;
+        }
         return command.ExecuteAsync(Tests.Selected);
     }
 
@@ -40,8 +46,14 @@ public sealed partial class ShellViewModel : ITestPlaylistHost
         }
         PropertyChanged += Narrate;
         (TestsViewModel.AgentRun Run, TestRepeatOutcome Repeat) result;
-        try { result = await Tests.RunRepeatedForAgentAsync(choices, failedOnly, repeat, stopOnFailure, token); }
-        finally { PropertyChanged -= Narrate; }
+        try
+        {
+            result = await Tests.RunRepeatedForAgentAsync(choices, failedOnly, repeat, stopOnFailure, token);
+        }
+        finally
+        {
+            PropertyChanged -= Narrate;
+        }
         token.ThrowIfCancellationRequested();
         var (run, repeated) = result;
         var buildErrors = run.Ran ? [] : BuildAndLaunch.BuildDiagnostics.Where(d => d.Severity.Equals("Error", StringComparison.OrdinalIgnoreCase)).ToArray();

@@ -22,7 +22,10 @@ public static class ProcessLaunch
     /// <summary>Ends a process without throwing: callers run this inside their own cleanup, which must finish.</summary>
     public static void TryKill(Process process, bool entireProcessTree = false)
     {
-        try { if (!process.HasExited) process.Kill(entireProcessTree); }
+        try
+        {
+            if (!process.HasExited) process.Kill(entireProcessTree);
+        }
         catch (Exception exception) when (exception is InvalidOperationException or Win32Exception or AggregateException) { /* Already gone, or exiting on its own. */ }
     }
 }

@@ -12,7 +12,8 @@ public sealed partial class ShellSmokeTests
     {
         var projectPath = Path.Combine(root, "samples/CounterApp/CounterApp.csproj");
         var before = File.ReadAllText(projectPath);
-        await shell.OpenProjectPropertiesCommand.ExecuteAsync(null); await Idle();
+        await shell.OpenProjectPropertiesCommand.ExecuteAsync(null);
+        await Idle();
         var properties = shell.ProjectProperties;
         Assert.True(properties.IsOpen);
         using (var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30)))
@@ -21,7 +22,8 @@ public sealed partial class ShellSmokeTests
         Assert.Equal("CounterApp", properties.SelectedProject?.Name);
         foreach (var page in properties.Pages)
         {
-            properties.SelectedPage = page; await Idle();
+            properties.SelectedPage = page;
+            await Idle();
             if (page != ProjectPropertyCatalog.DebugPage) Assert.NotEmpty(properties.PageRows);
             Screenshot((FrameworkElement)window.Content, Path.Combine(root, $"artifacts/screenshots/project-properties-{page.ToLowerInvariant()}.png"));
         }

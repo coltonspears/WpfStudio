@@ -17,34 +17,59 @@ public sealed partial class DebugVisualiserTableViewModel(DebugVisualiserCollect
     private readonly List<DebugVisualiserRow> loaded = [];
 
     /// <summary>Fixed by the first page: later pages fill the same columns, so rows never change shape under the user.</summary>
-    [ObservableProperty] public partial IReadOnlyList<string> Columns { get; private set; } = [];
+    [ObservableProperty]
+    public partial IReadOnlyList<string> Columns { get; private set; } = [];
+
     /// <summary>The rows read so far that match the filter, in the chosen order.</summary>
     public BulkObservableCollection<DebugVisualiserRow> Rows { get; } = [];
-    [ObservableProperty] public partial string Filter { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string Filter { get; set; } = "";
+
     partial void OnFilterChanged(string value) => Refresh();
+
     /// <summary>The column the rows are sorted by; null keeps the collection's own order.</summary>
-    [ObservableProperty] public partial int? SortColumn { get; private set; }
-    [ObservableProperty] public partial bool SortDescending { get; private set; }
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(LoadMoreCommand))] public partial bool IsLoading { get; private set; }
+    [ObservableProperty]
+    public partial int? SortColumn { get; private set; }
+
+    [ObservableProperty]
+    public partial bool SortDescending { get; private set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(LoadMoreCommand))]
+    public partial bool IsLoading { get; private set; }
+
     /// <summary>Why the items cannot be listed; empty when they can.</summary>
-    [ObservableProperty] public partial string Unsupported { get; private set; } = "";
+    [ObservableProperty]
+    public partial string Unsupported { get; private set; } = "";
+
     /// <summary>How many items are read and shown, and what sorting covers.</summary>
-    [ObservableProperty] public partial string Summary { get; private set; } = "";
+    [ObservableProperty]
+    public partial string Summary { get; private set; } = "";
+
     /// <summary>A message after Copy, Export or a failed read: what happened, or what went wrong and what to do.</summary>
-    [ObservableProperty] public partial string Notice { get; private set; } = "";
+    [ObservableProperty]
+    public partial string Notice { get; private set; } = "";
+
     public bool HasMore => reader.HasMore;
     public string LoadMoreText => "Load " + DebugVisualiserCollectionReader.PageSize.ToString(CultureInfo.CurrentCulture) + " more";
 
     private bool CanLoadMore() => !IsLoading && reader.HasMore;
+
     /// <summary>Reads the next page of items. The first call also finds where the collection keeps them and sets the columns.</summary>
-    [RelayCommand(CanExecute = nameof(CanLoadMore))] public async Task LoadMoreAsync()
+    [RelayCommand(CanExecute = nameof(CanLoadMore))]
+    public async Task LoadMoreAsync()
     {
         if (IsLoading || cancellation.IsCancellationRequested) return;
         IsLoading = true;
         try
         {
             await reader.OpenAsync(cancellation);
-            if (reader.Unsupported is { } reason) { Unsupported = reason; return; }
+            if (reader.Unsupported is { } reason)
+            {
+                Unsupported = reason;
+                return;
+            }
             var page = await reader.ReadPageAsync(cancellation);
             if (cancellation.IsCancellationRequested) return;
             // A page of only removed slots says nothing about the items' members: take the columns from the first page with items.
@@ -52,8 +77,14 @@ public sealed partial class DebugVisualiserTableViewModel(DebugVisualiserCollect
             foreach (var item in page) loaded.Add(DebugVisualiserTable.Row(item, Columns));
             Notice = "";
         }
-        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { return; }
-        catch (Exception ex) when (ex is not OperationCanceledException) { Notice = "Could not read more items: " + ex.Message; }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Notice = "Could not read more items: " + ex.Message;
+        }
         finally
         {
             IsLoading = false;
@@ -73,19 +104,28 @@ public sealed partial class DebugVisualiserTableViewModel(DebugVisualiserCollect
     }
 
     /// <summary>Opens a string cell whole in the text visualiser; other cells show all they have already.</summary>
-    [RelayCommand] private async Task OpenCellAsync(DebugVisualiserCell? cell)
+    [RelayCommand]
+    private async Task OpenCellAsync(DebugVisualiserCell? cell)
     {
         if (cell is not { IsString: true }) return;
-        try { await openText(cell); }
-        catch (Exception ex) when (ex is not OperationCanceledException) { Notice = "Could not read the text: " + ex.Message; }
+        try
+        {
+            await openText(cell);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Notice = "Could not read the text: " + ex.Message;
+        }
     }
 
     /// <summary>Copies the rows shown, with the column names, tab-separated for pasting into a spreadsheet.</summary>
-    [RelayCommand] private void Copy() => Notice = host.Clipboard.TrySetText(DebugVisualiserDelimited.ToTabSeparated(Columns, Rows.Select(Texts)))
+    [RelayCommand]
+    private void Copy() => Notice = host.Clipboard.TrySetText(DebugVisualiserDelimited.ToTabSeparated(Columns, Rows.Select(Texts)))
         ? "Copied " + DebugVisualiserTextViewModel.Count(Rows.Count, "row") + "." : "The clipboard is in use by another application. Try again.";
 
     /// <summary>Saves the rows shown as CSV, UTF-8 with a byte order mark so spreadsheets read it as UTF-8.</summary>
-    [RelayCommand] private async Task ExportAsync()
+    [RelayCommand]
+    private async Task ExportAsync()
     {
         var path = await host.Files.SaveFileAsync("Export the items as CSV", "CSV files (*.csv)|*.csv|All files (*.*)|*.*", DebugVisualiserFile.SuggestedName(name, ".csv"));
         if (string.IsNullOrEmpty(path)) return;
@@ -95,7 +135,10 @@ public sealed partial class DebugVisualiserTableViewModel(DebugVisualiserCollect
             await File.WriteAllTextAsync(path, text, new UTF8Encoding(true));
             Notice = "Exported " + DebugVisualiserTextViewModel.Count(Rows.Count, "row") + " to " + path + ".";
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Notice = "Could not save the file: " + ex.Message + " Choose another place."; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Notice = "Could not save the file: " + ex.Message + " Choose another place.";
+        }
     }
 
     private static IReadOnlyList<string> Texts(DebugVisualiserRow row) => [.. row.Cells.Select(cell => cell.Text)];

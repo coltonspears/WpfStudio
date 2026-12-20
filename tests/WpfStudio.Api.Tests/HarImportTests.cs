@@ -770,14 +770,17 @@ public sealed class HarImportTests
         public override bool CanWrite => false;
         public override long Length => length;
         public override long Position { get; set; }
+
         public override int Read(byte[] buffer, int offset, int count)
         {
             // Only a little is ever handed out: the stub stands for size, not content.
             var read = (int)Math.Min(Math.Min(count, 16), Math.Max(0, Math.Min(64, length) - Position));
             Array.Fill(buffer, (byte)'x', offset, read);
-            Position += read; BytesRead += read;
+            Position += read;
+            BytesRead += read;
             return read;
         }
+
         public override void Flush() { }
         public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
         public override void SetLength(long value) => throw new NotSupportedException();

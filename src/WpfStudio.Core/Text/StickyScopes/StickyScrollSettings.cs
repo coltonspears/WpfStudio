@@ -30,8 +30,14 @@ public sealed class StickyScrollSettingsStore(string directory)
             if (!File.Exists(Path)) return new();
             return (JsonSerializer.Deserialize<StickyScrollSettings>(await File.ReadAllTextAsync(Path, token).ConfigureAwait(false)) ?? new()).Normalized();
         }
-        catch (JsonException) { return new(); }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return new(); }
+        catch (JsonException)
+        {
+            return new();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return new();
+        }
     }
 
     public Task SaveAsync(StickyScrollSettings settings, CancellationToken token = default) =>

@@ -18,22 +18,50 @@ public sealed class NumberBox : TextBox
 
     public static readonly DependencyProperty ValueProperty = DependencyProperty.Register(nameof(Value), typeof(double), typeof(NumberBox),
         new FrameworkPropertyMetadata(0d, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, ValueChanged, CoerceValue));
+
     public static readonly DependencyProperty MinimumProperty = DependencyProperty.Register(nameof(Minimum), typeof(double), typeof(NumberBox),
         new FrameworkPropertyMetadata(0d, RangeChanged));
+
     public static readonly DependencyProperty MaximumProperty = DependencyProperty.Register(nameof(Maximum), typeof(double), typeof(NumberBox),
         new FrameworkPropertyMetadata((double)int.MaxValue, RangeChanged));
+
     public static readonly DependencyProperty StepProperty = DependencyProperty.Register(nameof(Step), typeof(double), typeof(NumberBox),
         new FrameworkPropertyMetadata(1d));
+
     public static readonly DependencyProperty DecimalsProperty = DependencyProperty.Register(nameof(Decimals), typeof(int), typeof(NumberBox),
         new FrameworkPropertyMetadata(0, RangeChanged), static value => value is >= 0 and <= 6);
 
-    public double Value { get => (double)GetValue(ValueProperty); set => SetValue(ValueProperty, value); }
-    public double Minimum { get => (double)GetValue(MinimumProperty); set => SetValue(MinimumProperty, value); }
-    public double Maximum { get => (double)GetValue(MaximumProperty); set => SetValue(MaximumProperty, value); }
+    public double Value
+    {
+        get => (double)GetValue(ValueProperty);
+        set => SetValue(ValueProperty, value);
+    }
+
+    public double Minimum
+    {
+        get => (double)GetValue(MinimumProperty);
+        set => SetValue(MinimumProperty, value);
+    }
+
+    public double Maximum
+    {
+        get => (double)GetValue(MaximumProperty);
+        set => SetValue(MaximumProperty, value);
+    }
+
     /// <summary>What one press of Up, Down or a spin button adds or takes away.</summary>
-    public double Step { get => (double)GetValue(StepProperty); set => SetValue(StepProperty, value); }
+    public double Step
+    {
+        get => (double)GetValue(StepProperty);
+        set => SetValue(StepProperty, value);
+    }
+
     /// <summary>Digits after the decimal point; 0 for a whole number.</summary>
-    public int Decimals { get => (int)GetValue(DecimalsProperty); set => SetValue(DecimalsProperty, value); }
+    public int Decimals
+    {
+        get => (int)GetValue(DecimalsProperty);
+        set => SetValue(DecimalsProperty, value);
+    }
 
     static NumberBox()
     {
@@ -49,7 +77,9 @@ public sealed class NumberBox : TextBox
         if (value is not double number || !double.IsFinite(number)) return box.Minimum;
         return Math.Round(Math.Clamp(number, box.Minimum, Math.Max(box.Minimum, box.Maximum)), box.Decimals, MidpointRounding.AwayFromZero);
     }
+
     private static void ValueChanged(DependencyObject owner, DependencyPropertyChangedEventArgs args) => ((NumberBox)owner).ShowValue();
+
     private static void RangeChanged(DependencyObject owner, DependencyPropertyChangedEventArgs args)
     {
         var box = (NumberBox)owner;
@@ -93,12 +123,26 @@ public sealed class NumberBox : TextBox
         if (e.Handled || IsReadOnly) return;
         switch (e.Key)
         {
-            case Key.Up: StepBy(1); e.Handled = true; break;
-            case Key.Down: StepBy(-1); e.Handled = true; break;
-            case Key.PageUp: StepBy(10); e.Handled = true; break;
-            case Key.PageDown: StepBy(-10); e.Handled = true; break;
+            case Key.Up:
+                StepBy(1);
+                e.Handled = true;
+                break;
+            case Key.Down:
+                StepBy(-1);
+                e.Handled = true;
+                break;
+            case Key.PageUp:
+                StepBy(10);
+                e.Handled = true;
+                break;
+            case Key.PageDown:
+                StepBy(-10);
+                e.Handled = true;
+                break;
             // Not handled: a default button or a key binding on Enter still runs, and sees the committed value.
-            case Key.Enter: Commit(); break;
+            case Key.Enter:
+                Commit();
+                break;
         }
     }
 
@@ -112,7 +156,11 @@ public sealed class NumberBox : TextBox
                 || format.NumberGroupSeparator.Contains(c, StringComparison.Ordinal)
                 || (Decimals > 0 && (format.NumberDecimalSeparator.Contains(c, StringComparison.Ordinal) || c == '.'))
                 || (Minimum < 0 && format.NegativeSign.Contains(c, StringComparison.Ordinal));
-            if (!allowed) { e.Handled = true; return; }
+            if (!allowed)
+            {
+                e.Handled = true;
+                return;
+            }
         }
     }
 

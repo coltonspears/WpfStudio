@@ -58,22 +58,31 @@ public sealed record MarkdownDocument(IReadOnlyList<MarkdownBlock> Blocks, IRead
         for (var index = 0; index < Blocks.Count; index++)
         {
             var weight = Weight(Blocks[index]);
-            if (weight <= pieces) { pieces -= weight; continue; }
+            if (weight <= pieces)
+            {
+                pieces -= weight;
+                continue;
+            }
             // A long table or list is shown as far as it goes; anything else that large is left out whole.
             var part = Shorten(Blocks[index], pieces);
             return part is null ? new([.. Blocks.Take(index)], [.. Keys.Take(index)], References) : new([.. Blocks.Take(index), part], [.. Keys.Take(index), Keys[index] + "\0" + pieces], References);
         }
         return this;
     }
+
     private static MarkdownBlock? Shorten(MarkdownBlock block, int pieces)
     {
         switch (block)
         {
-            case MarkdownTable table when table.Rows.TakeWhile(row => (pieces -= row.Sum(Weight) + row.Count) > 0).ToArray() is { Length: > 0 } rows: return table with { Rows = rows };
-            case MarkdownList list when list.Items.TakeWhile(item => (pieces -= 1 + item.Children.Sum(Weight)) > 0).ToArray() is { Length: > 0 } items: return list with { Items = items };
-            default: return null;
+            case MarkdownTable table when table.Rows.TakeWhile(row => (pieces -= row.Sum(Weight) + row.Count) > 0).ToArray() is { Length: > 0 } rows:
+                return table with { Rows = rows };
+            case MarkdownList list when list.Items.TakeWhile(item => (pieces -= 1 + item.Children.Sum(Weight)) > 0).ToArray() is { Length: > 0 } items:
+                return list with { Items = items };
+            default:
+                return null;
         }
     }
+
     private static int Weight(MarkdownBlock block) => 1 + block switch
     {
         MarkdownHeading heading => Weight(heading.Content),
@@ -85,6 +94,7 @@ public sealed record MarkdownDocument(IReadOnlyList<MarkdownBlock> Blocks, IRead
         MarkdownTable table => table.Header.Sum(Weight) + table.Rows.Sum(row => row.Count + row.Sum(Weight)),
         _ => 0
     };
+
     private static int Weight(IReadOnlyList<MarkdownInline> content) => content.Sum(inline => 1 + inline switch { MarkdownEmphasis emphasis => Weight(emphasis.Content), MarkdownLink link => Weight(link.Content), _ => 0 });
 
     /// <summary>The text of inlines without their formatting, as for a heading's anchor or an image's description.</summary>

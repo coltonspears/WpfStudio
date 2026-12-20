@@ -87,7 +87,12 @@ public static class EditorConfigTemplate
         foreach (var line in TextDiff.SplitLines(text))
         {
             if (line.Length == 0 || line.Trim().Length == 0) continue;
-            if (line[0] == '\t') { tabs++; previous = 0; continue; }
+            if (line[0] == '\t')
+            {
+                tabs++;
+                previous = 0;
+                continue;
+            }
             var width = 0;
             while (width < line.Length && line[width] == ' ') width++;
             // A line continuing a block comment or documentation (" * ...") is aligned, not indented.

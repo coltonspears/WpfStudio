@@ -16,11 +16,20 @@ public sealed partial class HotReloadViewModel(EditorPreferences editor) : Obser
     private string _project = "";
 
     /// <summary>True from the start of a run until dotnet watch has ended.</summary>
-    [ObservableProperty] public partial bool IsRunning { get; private set; }
-    [ObservableProperty] public partial string Chip { get; private set; } = "";
-    [ObservableProperty] public partial string ChipToolTip { get; private set; } = "";
+    [ObservableProperty]
+    public partial bool IsRunning { get; private set; }
+
+    [ObservableProperty]
+    public partial string Chip { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string ChipToolTip { get; private set; } = "";
+
     /// <summary>Why the app should be restarted, while that question is open; null otherwise.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasBanner))] public partial string? Banner { get; private set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasBanner))]
+    public partial string? Banner { get; private set; }
+
     public bool HasBanner => Banner is not null;
 
     /// <summary>What decides when an edit reaches the app: it has to be saved, by hand or by auto save.</summary>
@@ -33,7 +42,9 @@ public sealed partial class HotReloadViewModel(EditorPreferences editor) : Obser
 
     internal void Begin(string project)
     {
-        _project = project; _session = new(); IsRunning = true;
+        _project = project;
+        _session = new();
+        IsRunning = true;
         Refresh();
     }
 
@@ -58,7 +69,10 @@ public sealed partial class HotReloadViewModel(EditorPreferences editor) : Obser
 
     internal void End()
     {
-        IsRunning = false; Banner = null; Chip = ""; ChipToolTip = "";
+        IsRunning = false;
+        Banner = null;
+        Chip = "";
+        ChipToolTip = "";
         SetRestart(null);
     }
 
@@ -69,7 +83,9 @@ public sealed partial class HotReloadViewModel(EditorPreferences editor) : Obser
     private void Restart()
     {
         if (_restart is not { } restart) return;
-        _session.Dismiss(); Banner = null; Chip = "Hot Reload: restarting";
+        _session.Dismiss();
+        Banner = null;
+        Chip = "Hot Reload: restarting";
         restart.Cancel();
     }
 

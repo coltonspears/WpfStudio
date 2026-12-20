@@ -37,8 +37,14 @@ public sealed record InheritedProperties(string Path, IReadOnlyDictionary<string
         {
             var path = System.IO.Path.Combine(current.FullName, "Directory.Build.props");
             if (!File.Exists(path)) continue;
-            try { return Parse(path, File.ReadAllText(path)); }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or XmlException) { return null; }
+            try
+            {
+                return Parse(path, File.ReadAllText(path));
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or XmlException)
+            {
+                return null;
+            }
         }
         return null;
     }
@@ -99,11 +105,17 @@ public sealed class ProjectPropertyDocument
 
     public ProjectPropertyValue Read(string name)
     {
-        XElement? unconditioned = null; var conditioned = 0; XElement? firstConditioned = null;
+        XElement? unconditioned = null;
+        var conditioned = 0;
+        XElement? firstConditioned = null;
         foreach (var declaration in Declarations(name))
         {
             if (IsUnconditioned(declaration)) unconditioned = declaration;
-            else { conditioned++; firstConditioned ??= declaration; }
+            else
+            {
+                conditioned++;
+                firstConditioned ??= declaration;
+            }
         }
         if (conditioned > 0)
             return new(name, (unconditioned ?? firstConditioned)!.Value.Trim(), PropertySource.Conditioned,
@@ -252,11 +264,15 @@ public sealed class ProjectPropertyDocument
         while (nameEnd < Text.Length && !char.IsWhiteSpace(Text[nameEnd]) && Text[nameEnd] is not ('/' or '>')) nameEnd++;
         var qualifiedName = Text[(start + 1)..nameEnd];
         // The start tag ends at the first '>' outside an attribute value.
-        var position = nameEnd; char quote = '\0';
+        var position = nameEnd;
+        char quote = '\0';
         for (; position < Text.Length; position++)
         {
             var c = Text[position];
-            if (quote != '\0') { if (c == quote) quote = '\0'; }
+            if (quote != '\0')
+            {
+                if (c == quote) quote = '\0';
+            }
             else if (c is '"' or '\'') quote = c;
             else if (c == '>') break;
         }
@@ -295,7 +311,11 @@ public sealed class ProjectPropertyDocument
         var starts = new List<int> { offset };
         for (var i = offset; i < text.Length; i++)
         {
-            if (text[i] == '\r') { if (i + 1 < text.Length && text[i + 1] == '\n') i++; starts.Add(i + 1); }
+            if (text[i] == '\r')
+            {
+                if (i + 1 < text.Length && text[i + 1] == '\n') i++;
+                starts.Add(i + 1);
+            }
             else if (text[i] == '\n') starts.Add(i + 1);
         }
         return [.. starts];
@@ -309,8 +329,14 @@ public sealed class ProjectPropertyDocument
     public static string? Verify(string before, string after, IReadOnlyDictionary<string, string?> intended)
     {
         ProjectPropertyDocument parsed;
-        try { parsed = Parse(after); }
-        catch (Exception exception) when (exception is XmlException or InvalidOperationException) { return "The changed project file is not valid XML: " + exception.Message; }
+        try
+        {
+            parsed = Parse(after);
+        }
+        catch (Exception exception) when (exception is XmlException or InvalidOperationException)
+        {
+            return "The changed project file is not valid XML: " + exception.Message;
+        }
         foreach (var (name, value) in intended)
         {
             var declared = parsed.ReadDeclared(name);

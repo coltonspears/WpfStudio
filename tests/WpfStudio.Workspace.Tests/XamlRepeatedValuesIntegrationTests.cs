@@ -9,6 +9,7 @@ namespace WpfStudio.Workspace.Tests;
 public sealed class XamlRepeatedValuesIntegrationTests
 {
     private const string Presentation = "xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\"";
+
     private static readonly string View = $"""
         <Window x:Class="Fixture.MainWindow" {Presentation}>
             <Window.Resources>

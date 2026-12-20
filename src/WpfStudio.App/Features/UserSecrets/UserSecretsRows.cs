@@ -12,16 +12,22 @@ public abstract partial class UserSecretsMaskedValue : ObservableObject
     public const string Mask = "••••••••";
 
     /// <summary>Shown by its own Show button.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsRevealed), nameof(ShowLabel))] public partial bool IsShown { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsRevealed), nameof(ShowLabel))]
+    public partial bool IsShown { get; set; }
+
     /// <summary>Shown because Show all is ticked.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsRevealed))] public partial bool ShowAll { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsRevealed))]
+    public partial bool ShowAll { get; set; }
 
     /// <summary>False while the value must stay masked; masking can also be off for a value that does not look secret.</summary>
     public virtual bool IsMasked => true;
     public bool IsRevealed => !IsMasked || IsShown || ShowAll;
     public string ShowLabel => IsShown ? "Hide" : "Show";
 
-    [RelayCommand] private void ToggleShow() => IsShown = !IsShown;
+    [RelayCommand]
+    private void ToggleShow() => IsShown = !IsShown;
 }
 
 /// <summary>One secret of the table. <see cref="OriginalValue"/> is null for a secret added since the file was read.</summary>
@@ -33,7 +39,10 @@ public sealed partial class UserSecretsRowViewModel : UserSecretsMaskedValue
 
     public UserSecretsRowViewModel(string key, string value, string? originalValue, Action changed)
     {
-        Key = key; OriginalValue = originalValue; _changed = changed; _value = value;
+        Key = key;
+        OriginalValue = originalValue;
+        _changed = changed;
+        _value = value;
     }
 
     public string Key { get; }
@@ -49,15 +58,22 @@ public sealed partial class UserSecretsRowViewModel : UserSecretsMaskedValue
         get => _value;
         set
         {
-            if (IsLocked) { OnPropertyChanged(); return; }
+            if (IsLocked)
+            {
+                OnPropertyChanged();
+                return;
+            }
             if (!SetProperty(ref _value, value)) return;
-            OnPropertyChanged(nameof(IsChanged)); OnPropertyChanged(nameof(StateLabel));
+            OnPropertyChanged(nameof(IsChanged));
+            OnPropertyChanged(nameof(StateLabel));
             _changed();
         }
     }
 
     /// <summary>True while the overlay writes a file: the value cannot change until the write is finished.</summary>
-    [ObservableProperty] public partial bool IsLocked { get; set; }
+    [ObservableProperty]
+    public partial bool IsLocked { get; set; }
+
     public bool IsChanged => IsNew || !string.Equals(Value, OriginalValue, StringComparison.Ordinal);
     /// <summary>A word for the row's state that says nothing about the value.</summary>
     public string StateLabel => IsNew ? "New" : IsChanged ? "Changed" : "";

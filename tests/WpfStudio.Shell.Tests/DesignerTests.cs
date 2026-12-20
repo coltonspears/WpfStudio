@@ -12,7 +12,8 @@ public sealed partial class DesignerTests
     public async Task OlderRenderCannotReplaceNewDocument()
     {
         var client = new FakePreview();
-        var first = new TaskCompletionSource<PreviewSnapshot>(); var second = new TaskCompletionSource<PreviewSnapshot>();
+        var first = new TaskCompletionSource<PreviewSnapshot>();
+        var second = new TaskCompletionSource<PreviewSnapshot>();
         client.Render = request => client.Requests.Count == 1 ? first.Task : second.Task;
         await using var model = new DesignerViewModel(client, new InlineDispatcher());
         var oldRender = model.OpenAsync(Document("old.xaml"));
@@ -102,10 +103,13 @@ public sealed partial class DesignerTests
     {
         var client = new FakePreview();
         await using var model = new DesignerViewModel(client, new InlineDispatcher());
-        var document = Document("view.xaml"); var original = document.Content; var version = document.Version;
+        var document = Document("view.xaml");
+        var original = document.Content;
+        var version = document.Version;
         await model.OpenAsync(document);
         await model.PickAsync(0, 0);
-        model.SelectedProperty = model.Properties[0]; model.EditedValue = "Temporary";
+        model.SelectedProperty = model.Properties[0];
+        model.EditedValue = "Temporary";
         await model.ApplyPropertyCommand.ExecuteAsync(null);
         Assert.Equal("Temporary", Assert.Single(client.Edits).Value);
         Assert.Equal(client.Requests[0].Version, client.Edits[0].Version);
@@ -199,22 +203,26 @@ public sealed partial class DesignerTests
         var document = Document("view.xaml");
         client.Render = request => Task.FromResult(Snapshot(request.Version, source: new(document.Path, 2, 5, 1, 3)));
         await model.OpenAsync(document);
-        SourceLocation? destination = null; model.SourceRequested += value => destination = value;
+        SourceLocation? destination = null;
+        model.SourceRequested += value => destination = value;
         model.SelectSource(document.Path, 4);
         Assert.NotNull(model.SelectedNode);
         model.GoToSourceCommand.Execute(null);
         Assert.Equal(2, destination!.Start);
         destination = null;
         document.Content = "<Grid />";
-        model.SelectSource(document.Path, 4); model.GoToSourceCommand.Execute(null);
+        model.SelectSource(document.Path, 4);
+        model.GoToSourceCommand.Execute(null);
         Assert.Null(destination);
     }
 
     private static DocumentState Document(string name) => new(Path.Combine(Path.GetTempPath(), name), "<TextBlock Text=\"Hello\" />");
     private static PreviewNode Node(string name = "Greeting", SourceLocation? source = null) => new("1", null, null, "System.Windows.Controls.TextBlock", name, new(0, 0, 100, 30), source, true);
     private static PreviewSnapshot Snapshot(long version, string name = "Greeting", SourceLocation? source = null) => new(version, true, [1], 100, 30, [Node(name, source)], []);
+
     private static PreviewInspection Inspection(long version) => new(version, Node(),
         [new("Text", "System.String", "Hello", "Local", true, false, false, true, "Name", "Active", "Demo.ViewModel")], []);
+
     private sealed class FakePreview : IPreviewClient
     {
         public List<PreviewRequest> Requests { get; } = [];
@@ -226,10 +234,13 @@ public sealed partial class DesignerTests
         public List<AppearanceRequest> AppearanceRequests { get; } = [];
         public List<CancellationToken> AppearanceTokens { get; } = [];
         public List<BindingSourceRequest> BindingSourceRequests { get; } = [];
+
         public Func<BindingSourceRequest, Task<BindingSourceResponse>> BindingSource { get; set; } = request =>
             Task.FromResult(new BindingSourceResponse(request, false, Status: "Binding source is not configured in this test."));
+
         public Func<AppearanceRequest, Task<AppearanceResponse>> Appearance { get; set; } = request =>
             Task.FromResult(new AppearanceResponse(request, AppearanceSnapshot.Unavailable("Appearance is not configured in this test.")));
+
         public int Picks { get; private set; }
         public int Stops { get; private set; }
         public Func<PreviewSurfaceIdentity, IPreviewInteractionSession?> Interaction { get; set; } = _ => null;
@@ -238,24 +249,66 @@ public sealed partial class DesignerTests
         public Func<PreviewNodeRequest, Task<PreviewInspection>> Inspect { get; set; } = request => Task.FromResult(Inspection(request.Version));
         public Func<PreviewPickRequest, Task<PreviewInspection>> Pick { get; set; } = request => Task.FromResult(Inspection(request.Version));
         public Func<PreviewPropertyEdit, Task<PreviewPropertyValidation>> Validate { get; set; } = _ => Task.FromResult(new PreviewPropertyValidation(true));
+
         public Func<PreviewPropertyEdit, Task<PreviewEditResult>> Edit { get; set; } = request =>
             Task.FromResult(new PreviewEditResult(true, Snapshot(request.Version), Inspection(request.Version)));
+
         public event EventHandler<string>? Disconnected;
         public void Exit(string message) => Disconnected?.Invoke(this, message);
-        public Task<PreviewSnapshot> RenderAsync(PreviewRequest request, CancellationToken cancellationToken) { Requests.Add(request); return Render(request); }
-        public Task<PreviewSnapshot> CaptureAsync(PreviewCaptureRequest request, CancellationToken cancellationToken) { Captures.Add(request); return Capture(request); }
+
+        public Task<PreviewSnapshot> RenderAsync(PreviewRequest request, CancellationToken cancellationToken)
+        {
+            Requests.Add(request);
+            return Render(request);
+        }
+
+        public Task<PreviewSnapshot> CaptureAsync(PreviewCaptureRequest request, CancellationToken cancellationToken)
+        {
+            Captures.Add(request);
+            return Capture(request);
+        }
+
         public Task<PreviewInspection> InspectAsync(PreviewNodeRequest request, CancellationToken cancellationToken) => Inspect(request);
-        public Task<PreviewInspection> PickAsync(PreviewPickRequest request, CancellationToken cancellationToken) { Picks++; return Pick(request); }
+
+        public Task<PreviewInspection> PickAsync(PreviewPickRequest request, CancellationToken cancellationToken)
+        {
+            Picks++;
+            return Pick(request);
+        }
+
         public Task<PreviewEditResult> SetPropertyAsync(PreviewPropertyEdit request, CancellationToken cancellationToken)
-        { Edits.Add(request); return Edit(request); }
+        {
+            Edits.Add(request);
+            return Edit(request);
+        }
+
         public Task<PreviewPropertyValidation> ValidatePropertyAsync(PreviewPropertyEdit request, CancellationToken cancellationToken) => Validate(request);
+
         public Task<PreviewLayoutValidationResult> ValidateLayoutEditAsync(PreviewLayoutValidationRequest request, CancellationToken cancellationToken)
-        { LayoutValidations.Add(request); return ValidateLayout(request); }
+        {
+            LayoutValidations.Add(request);
+            return ValidateLayout(request);
+        }
+
         public Task<AppearanceResponse> GetAppearanceAsync(AppearanceRequest request, CancellationToken cancellationToken)
-        { AppearanceRequests.Add(request); AppearanceTokens.Add(cancellationToken); return Appearance(request); }
+        {
+            AppearanceRequests.Add(request);
+            AppearanceTokens.Add(cancellationToken);
+            return Appearance(request);
+        }
+
         public Task<BindingSourceResponse> GetBindingSourceAsync(BindingSourceRequest request, CancellationToken cancellationToken)
-        { BindingSourceRequests.Add(request); return BindingSource(request); }
-        public Task StopAsync(CancellationToken cancellationToken = default) { Stops++; return Task.CompletedTask; }
+        {
+            BindingSourceRequests.Add(request);
+            return BindingSource(request);
+        }
+
+        public Task StopAsync(CancellationToken cancellationToken = default)
+        {
+            Stops++;
+            return Task.CompletedTask;
+        }
+
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 }

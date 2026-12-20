@@ -38,8 +38,14 @@ public sealed partial class AppLogLevelChip(AppLogLevel level, Action changed) :
 {
     public AppLogLevel Level { get; } = level;
     public string Name { get; } = level switch { AppLogLevel.Information => "Info", _ => level.ToString() };
-    [ObservableProperty] public partial bool IsChecked { get; set; } = true;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Label))] public partial int Count { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsChecked { get; set; } = true;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Label))]
+    public partial int Count { get; set; }
+
     public string Label => $"{Name} {Count:N0}";
     partial void OnIsCheckedChanged(bool value) => changed();
 }
@@ -48,7 +54,11 @@ public sealed partial class AppLogLevelChip(AppLogLevel level, Action changed) :
 public sealed partial class AppLogCategoryChoice(string name) : ObservableObject
 {
     public string Name { get; } = name;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Label))] public partial int Count { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Label))]
+    public partial int Count { get; set; }
+
     public string Label => (Name.Length == 0 ? "All categories" : Name) + $" ({Count:N0})";
 }
 
@@ -67,8 +77,10 @@ public sealed class AppLogGroupViewModel(AppLogGroup group)
     public string LevelText { get; } = AppLogLevels.Short(group.Level);
     public int Count { get; } = group.Count;
     public string CountText { get; } = group.Count.ToString("N0", CultureInfo.CurrentCulture);
+
     public string When { get; } = group.First is { } first && group.Last is { } last
         ? (first == last ? AppLogText.Stamp(first) : $"{AppLogText.Stamp(first)} – {AppLogText.Stamp(last)}") : "";
+
     public bool IsOther => Key == AppLogSearch.OtherGroupKey;
 }
 
@@ -118,7 +130,10 @@ public sealed class AppLogDetailsViewModel
             using var document = JsonDocument.Parse(Entry.Raw);
             return JsonSerializer.Serialize(document.RootElement, Indented);
         }
-        catch (JsonException) { return Entry.Raw; }
+        catch (JsonException)
+        {
+            return Entry.Raw;
+        }
     }
 
     private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
@@ -169,7 +184,11 @@ public static class AppLogSourceMatch
             var parts = Parts(candidate);
             int score = 0;
             while (score < wanted.Length && score < parts.Length && string.Equals(wanted[^(score + 1)], parts[^(score + 1)], StringComparison.OrdinalIgnoreCase)) score++;
-            if (score > bestScore) { best = candidate; bestScore = score; }
+            if (score > bestScore)
+            {
+                best = candidate;
+                bestScore = score;
+            }
         }
         return best;
     }

@@ -34,7 +34,10 @@ public sealed class DebugThreadsViewModelTests
     {
         var (model, source, host, _) = Create(Deadlock());
         var progress = new List<string>();
-        model.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(DebugThreadsViewModel.ProgressText)) progress.Add(model.ProgressText); };
+        model.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(DebugThreadsViewModel.ProgressText)) progress.Add(model.ProgressText);
+        };
         await model.OpenAsync();
 
         Assert.True(model.IsOpen);
@@ -202,7 +205,8 @@ public sealed class DebugThreadsViewModelTests
     {
         var (model, source, _, _) = Create(Deadlock());
         await model.OpenAsync();
-        source.IsStopped = false; source.IsActive = false;
+        source.IsStopped = false;
+        source.IsActive = false;
         source.Raise();
         Assert.Equal(DebugThreadsPhase.Ended, model.Phase);
         Assert.Equal("The debugging session ended.", model.Message);
@@ -330,6 +334,7 @@ public sealed class DebugThreadsViewModelTests
         public void DebugThreadsOpenChanged() => OpenChanges++;
         /// <summary>Where the editor was sent, by the debugger (see <see cref="FakeSource"/>) or by the view.</summary>
         public List<(string Path, int Line)> Shown { get; } = [];
+
         public Task ShowSourceAsync(string path, int line)
         {
             Shown.Add((path, line));
@@ -360,7 +365,8 @@ public sealed class DebugThreadsViewModelTests
 
         private async Task<DebugThreadsSnapshot> ReadCoreAsync(int maxThreads, int maxFrames, Action<int, int> progress, CancellationToken cancellationToken)
         {
-            Reads++; Limits = (maxThreads, maxFrames);
+            Reads++;
+            Limits = (maxThreads, maxFrames);
             if (Failure is { } failure) throw failure;
             for (var index = 1; index <= Snapshot.Threads.Count; index++) progress(index, Snapshot.Threads.Count);
             if (Gate is { } gate) await gate.Task.WaitAsync(cancellationToken);
@@ -377,8 +383,18 @@ public sealed class DebugThreadsViewModelTests
             Selected.Add((threadId, frameIndex));
             var current = selection ?? (Snapshot.CurrentThreadId, 0);
             var changed = false;
-            if (current.ThreadId != threadId) { current = (threadId, 0); Show(current); changed = true; }
-            if (frameIndex >= 0 && current.FrameIndex != frameIndex) { current = (threadId, frameIndex); Show(current); changed = true; }
+            if (current.ThreadId != threadId)
+            {
+                current = (threadId, 0);
+                Show(current);
+                changed = true;
+            }
+            if (frameIndex >= 0 && current.FrameIndex != frameIndex)
+            {
+                current = (threadId, frameIndex);
+                Show(current);
+                changed = true;
+            }
             selection = current;
             return Task.FromResult(changed);
         }

@@ -43,7 +43,9 @@ public sealed class ApiContractRunner
     /// <param name="history">The latest response a saved request received, or null when it has none.</param>
     public ApiContractRunner(ApiSender? sender, Func<ApiRequest, CancellationToken, Task<ApiContractResponse?>>? history, TimeProvider? time = null)
     {
-        _sender = sender; _history = history; _time = time ?? TimeProvider.System;
+        _sender = sender;
+        _history = history;
+        _time = time ?? TimeProvider.System;
     }
 
     /// <summary>
@@ -61,7 +63,10 @@ public sealed class ApiContractRunner
             var file = await JsonSerializer.DeserializeAsync<ResponseHistoryFile>(stream, ApiJson.Options, cancellationToken).ConfigureAwait(false);
             return file?.Entries.Where(entry => entry is not null).MaxBy(entry => entry.ReceivedAt) is { } latest ? ApiContractResponse.From(latest) : null;
         }
-        catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException) { return null; }
+        catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     };
 
     /// <summary>Whether a method only reads, and so is sent without <see cref="ApiContractRunOptions.IncludeUnsafe"/>.</summary>
@@ -104,7 +109,10 @@ public sealed class ApiContractRunner
                 report.Results.Add(await CheckOneAsync(request, folder, socket, operation, path, collection, environment, target, checker, options, cancellationToken).ConfigureAwait(false));
             }
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { report.Cancelled = true; }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            report.Cancelled = true;
+        }
         progress?.Report(new ApiContractProgress(report.Results.Count, total, null));
         report.NotCalled.AddRange(document.OperationList.Where(operation => !called.Contains(operation)).Select(operation => operation.Info));
         report.DurationMilliseconds = (long)_time.GetElapsedTime(started).TotalMilliseconds;
@@ -145,7 +153,10 @@ public sealed class ApiContractRunner
             if (!IsSafe(method) && !options.IncludeUnsafe)
                 return Result([], notChecked: $"Not sent: a {method} can change data on its server. Tick Also send requests that change data to send it.");
             ApiResponse sent;
-            try { sent = await _sender!.SendAsync(request, collection, environment, cancellationToken).ConfigureAwait(false); }
+            try
+            {
+                sent = await _sender!.SendAsync(request, collection, environment, cancellationToken).ConfigureAwait(false);
+            }
             catch (Exception exception) when (exception is ApiRequestException or IOException or InvalidOperationException or UnauthorizedAccessException)
             {
                 redactor.LearnAfterSend(request, collection, collection.Variables, environment?.Variables, null, null);

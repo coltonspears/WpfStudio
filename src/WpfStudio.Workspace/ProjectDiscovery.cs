@@ -78,8 +78,14 @@ public static partial class ProjectDiscovery
 
     private static JsonDocument ParseEvaluation(string output)
     {
-        try { return ParseJsonOutput(output); }
-        catch (JsonException exception) { throw new InvalidOperationException("MSBuild did not return project evaluation data.", exception); }
+        try
+        {
+            return ParseJsonOutput(output);
+        }
+        catch (JsonException exception)
+        {
+            throw new InvalidOperationException("MSBuild did not return project evaluation data.", exception);
+        }
     }
 
     /// <summary>Reads a command's JSON from its standard output. The SDK can print a notice first, so the document starts at the
@@ -151,10 +157,14 @@ public static partial class ProjectDiscovery
                 return xml.Descendants().Where(element => element.Name.LocalName == "BuildType").Select(element => (string?)element.Attribute("Name")).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             return xml.Descendants().Where(element => element.Name.LocalName == "Configurations").SelectMany(element => element.Value.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)).Where(name => !name.Contains("$(", StringComparison.Ordinal)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         }
-        catch (Exception exception) when (exception is IOException or System.Xml.XmlException or InvalidDataException) { return []; }
+        catch (Exception exception) when (exception is IOException or System.Xml.XmlException or InvalidDataException)
+        {
+            return [];
+        }
     }
 
     internal sealed record EvaluatedXamlResource(string Path, string? ResourcePath, string Kind, string? Status);
+
     internal sealed record EvaluatedProject(string TargetFramework, string TargetFrameworks, string OutputPath, string OutputType, IReadOnlyList<WorkspaceFile> Files, string AssemblyName, string Configurations, IReadOnlyList<EvaluatedXamlResource> XamlResources, string? ProjectAssetsPath = null,
         string? TargetFrameworkMoniker = null, IReadOnlyList<ProjectDependency>? Dependencies = null);
 }

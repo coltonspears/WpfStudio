@@ -30,7 +30,9 @@ internal sealed class PeekCard : Border
     {
         _model = model;
         Width = Math.Max(320, width);
-        BorderThickness = new Thickness(1); CornerRadius = new CornerRadius(6); Margin = new Thickness(0, 2, 8, 10);
+        BorderThickness = new Thickness(1);
+        CornerRadius = new CornerRadius(6);
+        Margin = new Thickness(0, 2, 8, 10);
         Effect = new DropShadowEffect { BlurRadius = 12, ShadowDepth = 3, Opacity = 0.28, Direction = 270 };
         this.WithResource(BackgroundProperty, "EditorBrush").WithResource(BorderBrushProperty, "AccentBrush");
 
@@ -41,7 +43,8 @@ internal sealed class PeekCard : Border
         var open = new Button { Content = "Open", ToolTip = "Open this place in its tab (Enter)", Margin = new Thickness(0, 0, 6, 0), Padding = new Thickness(8, 1, 8, 1), Focusable = false };
         open.Click += (_, _) => _model.OpenCommand.Execute(null);
         var header = new DockPanel { Margin = new Thickness(10, 4, 4, 4) };
-        DockPanel.SetDock(close, Dock.Right); DockPanel.SetDock(open, Dock.Right);
+        DockPanel.SetDock(close, Dock.Right);
+        DockPanel.SetDock(open, Dock.Right);
         header.Children.Add(close);
         if (model.Info is null) header.Children.Add(open);
         _header.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
@@ -62,14 +65,19 @@ internal sealed class PeekCard : Border
                 _targets.ItemsSource = model.Targets;
                 _targets.DisplayMemberPath = nameof(PeekTarget.Title);
                 _targets.SelectedItem = model.Selected;
-                _targets.SelectionChanged += (_, _) => { if (_targets.SelectedItem is PeekTarget target) _model.Selected = target; };
+                _targets.SelectionChanged += (_, _) =>
+                {
+                    if (_targets.SelectedItem is PeekTarget target) _model.Selected = target;
+                };
                 _targets.MouseDoubleClick += (_, _) => _model.OpenCommand.Execute(null);
                 DockPanel.SetDock(_targets, Dock.Right);
                 body.Children.Add(_targets);
             }
-            _code.FontFamily = owner.FontFamily; _code.FontSize = owner.FontSize;
+            _code.FontFamily = owner.FontFamily;
+            _code.FontSize = owner.FontSize;
             _code.Height = Math.Ceiling(owner.TextArea.TextView.DefaultLineHeight * VisibleLines + 12);
-            _code.Options.EnableHyperlinks = false; _code.Options.EnableEmailHyperlinks = false;
+            _code.Options.EnableHyperlinks = false;
+            _code.Options.EnableEmailHyperlinks = false;
             _code.SetResourceReference(Control.BackgroundProperty, "EditorBrush");
             _code.SetResourceReference(Control.ForegroundProperty, "TextBrush");
             _code.SetResourceReference(TextEditor.LineNumbersForegroundProperty, "GutterTextBrush");
@@ -80,14 +88,22 @@ internal sealed class PeekCard : Border
             body.Children.Add(_code);
         }
         var layout = new DockPanel();
-        DockPanel.SetDock(header, Dock.Top); DockPanel.SetDock(rule, Dock.Top);
-        layout.Children.Add(header); layout.Children.Add(rule); layout.Children.Add(body);
+        DockPanel.SetDock(header, Dock.Top);
+        DockPanel.SetDock(rule, Dock.Top);
+        layout.Children.Add(header);
+        layout.Children.Add(rule);
+        layout.Children.Add(body);
         Child = layout;
 
         PreviewKeyDown += OnKeyDown;
         // The popup unloads the card each time it closes, as when its line scrolls out of view, and loads it again when it reopens:
         // listen while loaded, and catch up on what changed meanwhile.
-        Loaded += (_, _) => { model.PropertyChanged -= ModelChanged; model.PropertyChanged += ModelChanged; Show(); };
+        Loaded += (_, _) =>
+        {
+            model.PropertyChanged -= ModelChanged;
+            model.PropertyChanged += ModelChanged;
+            Show();
+        };
         Unloaded += (_, _) => model.PropertyChanged -= ModelChanged;
         Show();
     }
@@ -100,8 +116,16 @@ internal sealed class PeekCard : Border
 
     private void OnKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Escape) { e.Handled = true; _model.Close(); }
-        else if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.None && _model.Info is null) { e.Handled = true; _model.OpenCommand.Execute(null); }
+        if (e.Key == Key.Escape)
+        {
+            e.Handled = true;
+            _model.Close();
+        }
+        else if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.None && _model.Info is null)
+        {
+            e.Handled = true;
+            _model.OpenCommand.Execute(null);
+        }
         else if ((e.Key == Key.System ? e.SystemKey : e.Key) is Key.Up or Key.Down && Keyboard.Modifiers == ModifierKeys.Alt && _model.HasSeveral)
         {
             // Alt+Up and Alt+Down step through the definitions while the code keeps the plain arrows.
@@ -123,9 +147,20 @@ internal sealed class PeekCard : Border
         _shown = (_model.Selected, _model.Text, _model.Problem);
         _header.Text = _model.Info is null ? _model.Header : _model.Symbol + "  ·  no source in this workspace";
         if (_model.Info is not null) return;
-        if (_model.Problem is { } problem) { _problem.Text = problem; _problem.Visibility = Visibility.Visible; _code.Visibility = Visibility.Collapsed; return; }
-        _problem.Visibility = Visibility.Collapsed; _code.Visibility = Visibility.Visible;
-        if (_model.Text is not { } text || _model.Selected is not { } target) { _code.Document = new TextDocument(); return; }
+        if (_model.Problem is { } problem)
+        {
+            _problem.Text = problem;
+            _problem.Visibility = Visibility.Visible;
+            _code.Visibility = Visibility.Collapsed;
+            return;
+        }
+        _problem.Visibility = Visibility.Collapsed;
+        _code.Visibility = Visibility.Visible;
+        if (_model.Text is not { } text || _model.Selected is not { } target)
+        {
+            _code.Document = new TextDocument();
+            return;
+        }
         _code.SyntaxHighlighting = SyntaxHighlightingSelector.For(target.Path);
         _code.Document = new TextDocument(text);
         // The definition's line is near the top, with a little of what is above it.

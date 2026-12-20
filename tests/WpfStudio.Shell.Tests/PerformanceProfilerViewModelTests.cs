@@ -34,8 +34,10 @@ public sealed class PerformanceProfilerViewModelTests : IDisposable
         Assert.Equal("MyCompany-Orders:0xF:5, Microsoft-Extensions-Logging:0x4:2", model.ExtraProviders);
 
         model.ExtraProviders = "system.net.http:0x1:3 MyCompany-Orders";
-        Assert.True(http.IsChecked); Assert.Equal(3, http.Level);
-        Assert.False(logging.IsChecked); Assert.Equal(4, logging.Level);
+        Assert.True(http.IsChecked);
+        Assert.Equal(3, http.Level);
+        Assert.False(logging.IsChecked);
+        Assert.Equal(4, logging.Level);
         http.Level = 5;
         Assert.Equal("system.net.http:0x1:5, MyCompany-Orders", model.ExtraProviders);
         http.IsChecked = false;
@@ -48,7 +50,8 @@ public sealed class PerformanceProfilerViewModelTests : IDisposable
         await using var model = Model();
         Assert.False(model.HasTrace);
         await model.OpenAsync(@"C:\traces\shop.nettrace");
-        Assert.True(model.HasTrace); Assert.False(model.IsBusy);
+        Assert.True(model.HasTrace);
+        Assert.False(model.IsBusy);
         Assert.Equal(PerformanceProfilerViewModel.OverviewView, model.SelectedView);
         Assert.Equal("DURATION", model.Kpis[0].Label);
         Assert.Equal(TraceFormat.Ms(2000), model.Kpis[0].Value);
@@ -59,11 +62,14 @@ public sealed class PerformanceProfilerViewModelTests : IDisposable
         Assert.NotNull(model.Timeline);
         Assert.Contains("1 finding to review", model.Status);
         // The stack views are asked for when they are first looked at, not when the trace opens.
-        Assert.Empty(_profiler.HotSpotRequests); Assert.Empty(_profiler.FlameRequests); Assert.Empty(_profiler.CallTreeRequests);
+        Assert.Empty(_profiler.HotSpotRequests);
+        Assert.Empty(_profiler.FlameRequests);
+        Assert.Empty(_profiler.CallTreeRequests);
 
         // A file that is open is shown again rather than read a second time, however its path is cased.
         await model.OpenAsync(@"C:\TRACES\SHOP.NETTRACE");
-        Assert.Single(_profiler.OpenedPaths); Assert.Single(model.Traces);
+        Assert.Single(_profiler.OpenedPaths);
+        Assert.Single(model.Traces);
     }
 
     [Fact]
@@ -72,7 +78,8 @@ public sealed class PerformanceProfilerViewModelTests : IDisposable
         await using var model = Model();
         _profiler.Failure = new InvalidDataException("not an EventPipe trace");
         await model.OpenAsync("broken.nettrace");
-        Assert.False(model.HasTrace); Assert.False(model.IsBusy);
+        Assert.False(model.HasTrace);
+        Assert.False(model.IsBusy);
         Assert.Equal("The trace could not be opened: not an EventPipe trace", model.Status);
     }
 
@@ -95,19 +102,24 @@ public sealed class PerformanceProfilerViewModelTests : IDisposable
         Assert.Single(_profiler.HotSpotRequests);
 
         // A time range, a thread and "my code" each change what is counted; the view on screen follows, the others wait.
-        model.RangeStartMs = 500; model.RangeEndMs = 1500;
+        model.RangeStartMs = 500;
+        model.RangeEndMs = 1500;
         model.SelectedThreadId = 1;
         model.UserCodeOnly = false;
         Assert.Equal(new TraceQueryFilter(500, 1500, [1], TraceMetric.Time, TraceStates.Active, false), _profiler.HotSpotRequests[^1].Filter, FilterComparer.Instance);
-        Assert.True(model.HasRange); Assert.True(model.HasThread); Assert.True(model.ShowFilterBar);
+        Assert.True(model.HasRange);
+        Assert.True(model.HasThread);
+        Assert.True(model.ShowFilterBar);
         Assert.Equal("Main thread", model.ThreadText);
         Assert.Empty(_profiler.FlameRequests);
         model.SelectedView = PerformanceProfilerViewModel.FlameView;
         Assert.Equal(new TraceQueryFilter(500, 1500, [1], TraceMetric.Time, TraceStates.Active, false), Assert.Single(_profiler.FlameRequests).Filter, FilterComparer.Instance);
         Assert.Equal(2, model.Flame!.Nodes.Count);
 
-        model.ClearRangeCommand.Execute(null); model.ClearThreadCommand.Execute(null);
-        Assert.False(model.HasRange); Assert.False(model.HasThread);
+        model.ClearRangeCommand.Execute(null);
+        model.ClearThreadCommand.Execute(null);
+        Assert.False(model.HasRange);
+        Assert.False(model.HasThread);
         Assert.Equal(new TraceQueryFilter(States: TraceStates.Active, UserCodeOnly: false), _profiler.FlameRequests[^1].Filter, FilterComparer.Instance);
     }
 
@@ -123,7 +135,8 @@ public sealed class PerformanceProfilerViewModelTests : IDisposable
         var main = model.CallTree[0];
         Assert.True(main.IsExpanded);
         await model.ToggleCallTreeRowCommand.ExecuteAsync(main);
-        Assert.False(main.IsExpanded); Assert.Single(model.CallTree);
+        Assert.False(main.IsExpanded);
+        Assert.Single(model.CallTree);
         await model.ExpandCallTreeRowCommand.ExecuteAsync(main);
         Assert.Equal(3, model.CallTree.Count);
         Assert.Equal(1, _profiler.CallTreeRequests[^1].ParentNodeId);
@@ -155,7 +168,8 @@ public sealed class PerformanceProfilerViewModelTests : IDisposable
         await using var model = Model();
         await model.OpenAsync("shop.nettrace");
         model.ShowEvidenceCommand.Execute(model.Findings[0].Items[0]);
-        Assert.Equal(900, model.RangeStartMs); Assert.Equal(1200, model.RangeEndMs);
+        Assert.Equal(900, model.RangeStartMs);
+        Assert.Equal(1200, model.RangeEndMs);
         Assert.Equal(1, model.SelectedThreadId);
         Assert.Equal(PerformanceProfilerViewModel.EventsView, model.SelectedView);
         Assert.True(model.HasEventDetails);
@@ -185,7 +199,8 @@ public sealed class PerformanceProfilerViewModelTests : IDisposable
         await using var model = Model();
         await model.OpenAsync("shop.nettrace");
         Assert.False(model.ZoomToRangeCommand.CanExecute(null));
-        model.RangeStartMs = 500; model.RangeEndMs = 1500;
+        model.RangeStartMs = 500;
+        model.RangeEndMs = 1500;
         model.ZoomToRangeCommand.Execute(null);
         Assert.True(model.IsZoomed);
         Assert.Equal((500d, 1500d), (_profiler.TimelineRequests[^1].StartMs, _profiler.TimelineRequests[^1].EndMs));
@@ -204,18 +219,22 @@ public sealed class PerformanceProfilerViewModelTests : IDisposable
         await model.InitializeAsync();
         Assert.False(model.StartCommand.CanExecute(null));
         model.SelectedProcess = Assert.Single(model.Processes);
-        model.RecordAllocations = false; model.ExtraProviders = "MyCompany-MyApp, Microsoft-Extensions-Logging:4:4";
+        model.RecordAllocations = false;
+        model.ExtraProviders = "MyCompany-MyApp, Microsoft-Extensions-Logging:4:4";
         await model.StartCommand.ExecuteAsync(null);
         var request = Assert.Single(_profiler.Started);
         Assert.Equal(4242, request.ProcessId);
         Assert.Equal(Path.Combine(_data, "traces"), request.OutputDirectory);
-        Assert.False(request.Options!.Allocations); Assert.True(request.Options.Spans);
+        Assert.False(request.Options!.Allocations);
+        Assert.True(request.Options.Spans);
         Assert.Equal(["MyCompany-MyApp", "Microsoft-Extensions-Logging:4:4"], request.Options.Providers);
         var recording = Assert.Single(model.Recordings);
-        Assert.True(model.HasRecordings); Assert.False(model.HasTrace);
+        Assert.True(model.HasRecordings);
+        Assert.False(model.HasTrace);
 
         await model.StopCommand.ExecuteAsync(recording);
-        Assert.Empty(model.Recordings); Assert.False(model.HasRecordings);
+        Assert.Empty(model.Recordings);
+        Assert.False(model.HasRecordings);
         Assert.True(model.HasTrace);
         Assert.Equal("Shop", model.SelectedTrace!.Title);
     }
@@ -228,7 +247,8 @@ public sealed class PerformanceProfilerViewModelTests : IDisposable
         model.SelectedProcess = model.Processes[0];
         _profiler.Failure = new InvalidOperationException("The process has exited.");
         await model.StartCommand.ExecuteAsync(null);
-        Assert.Empty(model.Recordings); Assert.False(model.IsBusy);
+        Assert.Empty(model.Recordings);
+        Assert.False(model.IsBusy);
         Assert.Equal("Recording could not start: The process has exited.", model.Status);
     }
 
@@ -249,13 +269,15 @@ public sealed class PerformanceProfilerViewModelTests : IDisposable
         Assert.Equal(first.SessionId, model.SelectedTrace!.SessionId);
         var second = _profiler.OpenElsewhere("second.nettrace");
         _profiler.Raise(new(TraceChangeKind.TraceOpened, second.SessionId, Trace: second));
-        Assert.Equal(2, model.Traces.Count); Assert.True(model.HasSeveralTraces);
+        Assert.Equal(2, model.Traces.Count);
+        Assert.True(model.HasSeveralTraces);
         Assert.Equal(first.SessionId, model.SelectedTrace.SessionId);
 
         _profiler.Raise(new(TraceChangeKind.TraceClosed, first.SessionId));
         Assert.Equal(second.SessionId, model.SelectedTrace!.SessionId);
         _profiler.Raise(new(TraceChangeKind.Reset, ""));
-        Assert.Empty(model.Traces); Assert.False(model.HasTrace);
+        Assert.Empty(model.Traces);
+        Assert.False(model.HasTrace);
         Assert.Contains("profiling worker stopped", model.Status);
     }
 
@@ -297,7 +319,8 @@ public sealed class PerformanceProfilerViewModelTests : IDisposable
 
         // Closing the baseline ends the comparison rather than leaving numbers nothing stands behind.
         await model.CloseTraceCommand.ExecuteAsync(model.Traces.First(trace => trace.SessionId == before));
-        Assert.Null(model.Baseline); Assert.False(model.HasBaseline);
+        Assert.Null(model.Baseline);
+        Assert.False(model.HasBaseline);
         Assert.Contains(before, _profiler.Closed);
     }
 
@@ -372,22 +395,30 @@ public sealed class PerformanceProfilerViewModelTests : IDisposable
         string assembly = Path.Combine(_data, "Shop.dll"), host = Path.Combine(_data, "Shop.exe");
         File.WriteAllText(host, "");
         var request = PerformanceProfilerViewModel.LaunchRequest(assembly);
-        Assert.Equal(host, request.FileName); Assert.Null(request.Arguments);
+        Assert.Equal(host, request.FileName);
+        Assert.Null(request.Arguments);
     }
 
     /// <summary>Record equality compares the thread list by reference; here two filters are equal when they select the same samples.</summary>
     private sealed class FilterComparer : IEqualityComparer<TraceQueryFilter?>
     {
         public static FilterComparer Instance { get; } = new();
+
         public bool Equals(TraceQueryFilter? x, TraceQueryFilter? y) => x is null || y is null ? ReferenceEquals(x, y)
             : (x with { ThreadIds = null }) == (y with { ThreadIds = null }) && (x.ThreadIds ?? []).SequenceEqual(y.ThreadIds ?? []);
+
         public int GetHashCode(TraceQueryFilter? filter) => 0;
     }
 
     private sealed class Host : IPerformanceHost
     {
         public List<string> Methods { get; } = [];
-        public Task GoToMethodAsync(string method) { Methods.Add(method); return Task.CompletedTask; }
+
+        public Task GoToMethodAsync(string method)
+        {
+            Methods.Add(method);
+            return Task.CompletedTask;
+        }
     }
 
     private sealed class Files : IFileDialogService
@@ -397,6 +428,12 @@ public sealed class PerformanceProfilerViewModelTests : IDisposable
         public string? SaveFilter { get; private set; }
         public Task<string?> OpenFileAsync(string title, string filter, string? initialDirectory = null) => Task.FromResult<string?>(null);
         public Task<string?> OpenFolderAsync(string title, string? initialDirectory = null) => Task.FromResult<string?>(null);
-        public Task<string?> SaveFileAsync(string title, string filter, string? suggestedFileName = null) { SuggestedName = suggestedFileName; SaveFilter = filter; return Task.FromResult(SavePath); }
+
+        public Task<string?> SaveFileAsync(string title, string filter, string? suggestedFileName = null)
+        {
+            SuggestedName = suggestedFileName;
+            SaveFilter = filter;
+            return Task.FromResult(SavePath);
+        }
     }
 }

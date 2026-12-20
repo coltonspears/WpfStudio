@@ -105,6 +105,7 @@ public sealed class ProjectInsightToolProvider(IProjectInsightHost host, IStudio
     public string Id => "project-insight";
     public string Title => "Build timing and project structure";
     public string Summary => "Read the last build's timing report, the project graph with each project's references and why a package is there, and a project's settings.";
+
     public string Instructions =>
         """
         build_timing reads the timing report of the newest Build with timing report; it never builds. project_dependencies without a project lists the project graph; with one, its references, whether each is used, and with package, why that package is there. project_properties reads a project's settings as its Properties form shows them; it changes nothing.

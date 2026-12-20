@@ -15,6 +15,7 @@ public sealed class WorkspaceEditTransaction
     public event Action<IReadOnlyList<FileChange>>? Applying;
     /// <summary>How many applied transactions can be undone; a caller that applied several can take back exactly those.</summary>
     public int UndoDepth => _undo.Count;
+
     public async Task<IReadOnlyList<FileChange>> PrepareAsync(WorkspaceEditResult result, CancellationToken token = default)
     {
         var changes = new List<FileChange>();
@@ -34,6 +35,7 @@ public sealed class WorkspaceEditTransaction
         }
         return changes;
     }
+
     public async Task ApplyAsync(IReadOnlyList<FileChange> changes, CancellationToken token = default, Func<bool>? canApply = null)
     {
         var resolved = new List<(DocumentState? Document, FileChange Change)>();
@@ -75,6 +77,7 @@ public sealed class WorkspaceEditTransaction
         }
         if (applied.Count > 0) _undo.Push(applied);
     }
+
     /// <summary>Restores buffers and returns newly-created, never-saved documents removed from the store.</summary>
     public async Task<IReadOnlyList<string>> UndoAsync(CancellationToken cancellationToken = default)
     {
@@ -103,11 +106,15 @@ public sealed class WorkspaceEditTransaction
         _undo.Pop();
         foreach (var path in removed)
         {
-            try { await _store.DeleteRecoveryAsync(path, cancellationToken); }
+            try
+            {
+                await _store.DeleteRecoveryAsync(path, cancellationToken);
+            }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or OperationCanceledException) { }
         }
         return removed;
     }
+
     public static string ApplyTextEdits(string text, IReadOnlyList<TextEdit> edits)
     {
         if (edits.Count == 0) return text;

@@ -14,6 +14,7 @@ public sealed partial class ShellViewModel
 {
     public const string AppearancePage = "Appearance", EditorPage = "Editor", IntelligencePage = "Intelligence",
         FilesPage = "Files", DebuggingPage = "Debugging", SymbolsPage = "Symbols", NetworkPage = "Network", AgentsPage = "Agents", ExperimentalPage = "Experimental", ShortcutsPage = "Shortcuts";
+
     private SerialDebouncedWork? _settingsSave;
 
     public EditorPreferences Editor { get; }
@@ -22,16 +23,34 @@ public sealed partial class ShellViewModel
     public NetworkPreferences Network { get; }
     /// <summary>The folders searched for assemblies a project's own output and references do not provide; the XAML designer searches them.</summary>
     public SymbolPreferences Symbols { get; }
-    [ObservableProperty] public partial string SettingsPage { get; set; } = AppearancePage;
+
+    [ObservableProperty]
+    public partial string SettingsPage { get; set; } = AppearancePage;
+
     partial void OnSettingsPageChanged(string value) => RefreshShownSymbolDirectories();
+
     /// <summary>The page marks the folders that are gone as of the moment it is shown: a drive may have been plugged in since.</summary>
-    private void RefreshShownSymbolDirectories() { if (IsSettingsOpen && SettingsPage == SymbolsPage) Symbols.RefreshAsync().Forget(ReportBackgroundFault); }
-    [ObservableProperty] public partial bool ShowQuickInfo { get; set; } = true;
-    partial void OnShowQuickInfoChanged(bool value) { foreach (var document in Documents) document.ShowQuickInfo = value; ScheduleSettingsSave(); }
+    private void RefreshShownSymbolDirectories()
+    {
+        if (IsSettingsOpen && SettingsPage == SymbolsPage) Symbols.RefreshAsync().Forget(ReportBackgroundFault);
+    }
+
+    [ObservableProperty]
+    public partial bool ShowQuickInfo { get; set; } = true;
+
+    partial void OnShowQuickInfoChanged(bool value)
+    {
+        foreach (var document in Documents) document.ShowQuickInfo = value;
+        ScheduleSettingsSave();
+    }
+
     partial void OnShowInlayHintsChanged(bool oldValue, bool newValue) => ScheduleSettingsSave();
     partial void OnShowCodeLensChanged(bool oldValue, bool newValue) => ScheduleSettingsSave();
     partial void OnShowInlineBlameChanged(bool oldValue, bool newValue) => ScheduleSettingsSave();
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Shortcuts))] public partial string ShortcutFilter { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Shortcuts))]
+    public partial string ShortcutFilter { get; set; } = "";
 
     /// <summary>Commands with a keyboard shortcut, filtered by name, menu or keys.</summary>
     public IReadOnlyList<PaletteEntry> Shortcuts
@@ -68,7 +87,11 @@ public sealed partial class ShellViewModel
         yield return Key("Open a line above", "Ctrl+Shift+Enter");
     }
 
-    [RelayCommand] private void ShowSettingsPage(string? page) { if (!string.IsNullOrEmpty(page)) SettingsPage = page; }
+    [RelayCommand]
+    private void ShowSettingsPage(string? page)
+    {
+        if (!string.IsNullOrEmpty(page)) SettingsPage = page;
+    }
 
     private void InitializeSettings()
     {
@@ -81,6 +104,7 @@ public sealed partial class ShellViewModel
         Debugger.PropertyChanged += DebuggerPreferenceChanged;
         InitializeFormatting();
     }
+
     private void DisposeSettings()
     {
         Editor.PropertyChanged -= EditorPreferenceChanged;
@@ -89,16 +113,20 @@ public sealed partial class ShellViewModel
         Symbols.Changed -= ScheduleSettingsSave;
         Debugger.PropertyChanged -= DebuggerPreferenceChanged;
         DisposeFormatting();
-        _settingsSave?.Dispose(); _settingsSave = null;
+        _settingsSave?.Dispose();
+        _settingsSave = null;
     }
+
     private void CodeAssistPreferenceChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
     {
         if (args.PropertyName != nameof(CodeAssistPreferences.Status)) ScheduleSettingsSave();
     }
+
     private void DebuggerPreferenceChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
     {
         if (args.PropertyName is nameof(Debugger.JustMyCode) or nameof(Debugger.StepFiltering) or nameof(Debugger.StopAtEntry)) ScheduleSettingsSave();
     }
+
     private void LoadDebuggingSettings(WpfStudio.Core.DebuggingSettings settings)
     {
         Debugger.JustMyCode = settings.JustMyCode;
@@ -107,7 +135,9 @@ public sealed partial class ShellViewModel
         LiveInspection.XamlHotReload = settings.XamlHotReload;
         BuildBeforeRun = Enum.IsDefined(settings.BuildBeforeRun) ? settings.BuildBeforeRun : default;
     }
+
     private WpfStudio.Core.DebuggingSettings DebuggingSettings() => new() { JustMyCode = Debugger.JustMyCode, StepFiltering = Debugger.StepFiltering, StopAtEntry = Debugger.StopAtEntry, BuildBeforeRun = BuildBeforeRun, XamlHotReload = LiveInspection.XamlHotReload };
+
     private void EditorPreferenceChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
     {
         ScheduleSettingsSave();

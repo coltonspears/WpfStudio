@@ -27,7 +27,11 @@ public partial class QuickLookOverlay : UserControl
         Viewer.PreviewMouseLeftButtonDown += OnPressed;
         Viewer.PreviewMouseMove += OnMoved;
         Viewer.PreviewMouseLeftButtonUp += OnReleased;
-        Viewer.LostMouseCapture += (_, _) => { _pressed = false; _dragging = false; };
+        Viewer.LostMouseCapture += (_, _) =>
+        {
+            _pressed = false;
+            _dragging = false;
+        };
         Picture.MouseMove += (_, args) => ShowPixel(args.GetPosition(Picture));
         Picture.MouseLeave += (_, _) => Model?.ClearPointer();
         // The view is built when quick look first opens, after the model already holds a picture.
@@ -79,7 +83,8 @@ public partial class QuickLookOverlay : UserControl
     {
         // Leave the scroll bars to themselves.
         if (args.OriginalSource is DependencyObject source && FindAncestor<System.Windows.Controls.Primitives.ScrollBar>(source) is not null) return;
-        _pressed = true; _dragging = false;
+        _pressed = true;
+        _dragging = false;
         _pressedAt = args.GetPosition(Viewer);
         _pressedOffset = new Point(Viewer.HorizontalOffset, Viewer.VerticalOffset);
         Viewer.CaptureMouse();
@@ -103,7 +108,8 @@ public partial class QuickLookOverlay : UserControl
     {
         if (!_pressed) return;
         var wasClick = !_dragging;
-        _pressed = false; _dragging = false;
+        _pressed = false;
+        _dragging = false;
         Viewer.ReleaseMouseCapture();
         if (wasClick && IsOnPicture(args.GetPosition(Picture))) Model?.CopyColorCommand.Execute(null);
         args.Handled = true;
@@ -114,7 +120,11 @@ public partial class QuickLookOverlay : UserControl
     /// <summary>Reads the pixel under the pointer from the shown bitmap, which may be reduced, and reports it in the file's pixels.</summary>
     private void ShowPixel(Point point)
     {
-        if (Model is not { SelectedFrame: { } frame } model || !IsOnPicture(point)) { Model?.ClearPointer(); return; }
+        if (Model is not { SelectedFrame: { } frame } model || !IsOnPicture(point))
+        {
+            Model?.ClearPointer();
+            return;
+        }
         var x = Math.Min(frame.PixelWidth - 1, (int)(point.X / Picture.ActualWidth * frame.PixelWidth));
         var y = Math.Min(frame.PixelHeight - 1, (int)(point.Y / Picture.ActualHeight * frame.PixelHeight));
         var bitmap = frame.Image;
@@ -133,7 +143,10 @@ public partial class QuickLookOverlay : UserControl
             new FormatConvertedBitmap(new CroppedBitmap(bitmap, new Int32Rect(x, y, 1, 1)), PixelFormats.Bgra32, null, 0).CopyPixels(pixel, 4, 0);
             return Color.FromArgb(pixel[3], pixel[2], pixel[1], pixel[0]);
         }
-        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or NotSupportedException or System.Runtime.InteropServices.COMException) { return null; }
+        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or NotSupportedException or System.Runtime.InteropServices.COMException)
+        {
+            return null;
+        }
     }
 
     private static T? FindAncestor<T>(DependencyObject? element) where T : DependencyObject

@@ -153,7 +153,11 @@ public sealed class XamlToolboxShellTests
 
     private sealed class Host(EditorViewModel editor, params XamlToolboxControl[] projectControls) : IXamlToolboxHost, IDisposable
     {
-        public void Dispose() { if (Directory.Exists(DataDirectory)) Directory.Delete(DataDirectory, true); }
+        public void Dispose()
+        {
+            if (Directory.Exists(DataDirectory)) Directory.Delete(DataDirectory, true);
+        }
+
         public List<string> Statuses { get; } = [];
         public EditorViewModel? ActiveEditor => editor;
         public bool ShowsDocument(EditorViewModel document) => ReferenceEquals(document, editor);
@@ -174,9 +178,19 @@ public sealed class XamlToolboxShellTests
             SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(dispatcher));
             dispatcher.BeginInvoke(async () =>
             {
-                try { await action(); completion.SetResult(); }
-                catch (Exception exception) { completion.SetException(exception); }
-                finally { dispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
+                try
+                {
+                    await action();
+                    completion.SetResult();
+                }
+                catch (Exception exception)
+                {
+                    completion.SetException(exception);
+                }
+                finally
+                {
+                    dispatcher.BeginInvokeShutdown(DispatcherPriority.Background);
+                }
             });
             Dispatcher.Run();
         });

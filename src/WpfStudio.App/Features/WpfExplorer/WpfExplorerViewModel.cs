@@ -18,9 +18,16 @@ public sealed partial class WpfExplorerViewModel : ObservableObject
     public ObservableCollection<WpfItem> Items { get; } = [];
     public ObservableCollection<NavigationResult> References { get; } = [];
     public BulkObservableCollection<WorkspaceDiagnostic> Issues { get; } = [];
-    [ObservableProperty] public partial string Category { get; set; } = AllCategory;
-    [ObservableProperty] public partial string Filter { get; set; } = "";
-    [ObservableProperty] public partial WpfItem? SelectedItem { get; set; }
+
+    [ObservableProperty]
+    public partial string Category { get; set; } = AllCategory;
+
+    [ObservableProperty]
+    public partial string Filter { get; set; } = "";
+
+    [ObservableProperty]
+    public partial WpfItem? SelectedItem { get; set; }
+
     /// <summary>The last index the shell computed; null before a workspace is indexed.</summary>
     public WpfIndexSnapshot? Index { get; private set; }
 
@@ -30,6 +37,7 @@ public sealed partial class WpfExplorerViewModel : ObservableObject
     public bool HasSelection => SelectedItem != null;
     public bool HasAssetSelection => SelectedItem?.Kind == "Asset";
     public bool CanRenameResource => SelectedItem?.Key != null;
+
     public string SelectedDescription => SelectedItem?.Kind switch
     {
         null => "Select an item to see what it does and where it is used. Double-click an item to open its source.",
@@ -43,6 +51,7 @@ public sealed partial class WpfExplorerViewModel : ObservableObject
         "Asset" => "An image, font, or other project asset. Its build action determines how it is packaged and addressed.",
         _ => SelectedItem?.Key != null ? "A named XAML resource, referenced with StaticResource or DynamicResource. Lookup depends on the enclosing resource scope and merged dictionaries." : "A WPF component declared in this project. Open its source to inspect or edit it."
     };
+
     public string UsageSummary { get; private set; } = "";
 
     partial void OnCategoryChanged(string value) => RefreshItems();
@@ -98,7 +107,8 @@ public sealed partial class WpfExplorerViewModel : ObservableObject
 
     private void RefreshSelection()
     {
-        References.Clear(); UsageSummary = "";
+        References.Clear();
+        UsageSummary = "";
         if (SelectedItem is { Key: not null } item && Index is { } index)
         {
             var declaration = index.Resources.FirstOrDefault(r => r.Path == item.Path && r.Key == item.Key && r.Line == item.Line);

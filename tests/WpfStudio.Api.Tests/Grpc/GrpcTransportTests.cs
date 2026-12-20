@@ -90,7 +90,11 @@ public sealed class GrpcTransportTests : IAsyncLifetime
     public async Task AServerStreamHandsOverEachMessageAsItArrives()
     {
         var arrived = new List<string>();
-        var reply = await SendAsync(Request("Watch", """{"count":3}"""), message => { arrived.Add(message.Json!["customerName"]!.GetValue<string>()); return Task.CompletedTask; });
+        var reply = await SendAsync(Request("Watch", """{"count":3}"""), message =>
+        {
+            arrived.Add(message.Json!["customerName"]!.GetValue<string>());
+            return Task.CompletedTask;
+        });
         Assert.Equal(["Order 1", "Order 2", "Order 3"], arrived);
         Assert.True(reply.Status.IsOk);
         Assert.Equal(3, reply.MessageCount);

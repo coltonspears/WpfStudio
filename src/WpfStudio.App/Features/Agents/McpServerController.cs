@@ -86,7 +86,11 @@ public sealed class McpServerController(McpSettingsStore store, IEnumerable<IMcp
 
     private async Task RestartAsync(CancellationToken token)
     {
-        if (_server is { } old) { _server = null; await old.DisposeAsync(); }
+        if (_server is { } old)
+        {
+            _server = null;
+            await old.DisposeAsync();
+        }
         Error = null;
         if (!Configuration.Enabled || _disposed) return;
         try
@@ -110,8 +114,14 @@ public sealed class McpServerController(McpSettingsStore store, IEnumerable<IMcp
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         await _gate.WaitAsync(token);
-        try { await change(); }
-        finally { _gate.Release(); }
+        try
+        {
+            await change();
+        }
+        finally
+        {
+            _gate.Release();
+        }
         Changed?.Invoke();
     }
 
@@ -133,7 +143,17 @@ public sealed class McpServerController(McpSettingsStore store, IEnumerable<IMcp
         if (_disposed) return;
         _disposed = true;
         await _gate.WaitAsync();
-        try { if (_server is { } server) { _server = null; await server.DisposeAsync(); } }
-        finally { _gate.Release(); }
+        try
+        {
+            if (_server is { } server)
+            {
+                _server = null;
+                await server.DisposeAsync();
+            }
+        }
+        finally
+        {
+            _gate.Release();
+        }
     }
 }

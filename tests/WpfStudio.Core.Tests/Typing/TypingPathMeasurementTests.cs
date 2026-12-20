@@ -41,8 +41,14 @@ public sealed class TypingPathMeasurementTests(ITestOutputHelper output)
     public void RecentLocationsFindEachChangeWithoutAllocating()
     {
         var keystrokes = CSharpKeystrokes();
-        long before = TypingWorkload.Allocated(() => { foreach (var k in keystrokes) _ = OriginalTextHelpers.Between(k.Before, k.After); });
-        long after = TypingWorkload.Allocated(() => { foreach (var k in keystrokes) _ = TextChange.Between(k.Before, k.After); });
+        long before = TypingWorkload.Allocated(() =>
+        {
+            foreach (var k in keystrokes) _ = OriginalTextHelpers.Between(k.Before, k.After);
+        });
+        long after = TypingWorkload.Allocated(() =>
+        {
+            foreach (var k in keystrokes) _ = TextChange.Between(k.Before, k.After);
+        });
         Row("Recent locations: the change a keystroke made (C#)", before / Keystrokes, after / Keystrokes);
         Assert.Equal(0, after);
         foreach (var k in keystrokes) Assert.Equal(OriginalTextHelpers.Between(k.Before, k.After), TextChange.Between(k.Before, k.After));
@@ -72,8 +78,14 @@ public sealed class TypingPathMeasurementTests(ITestOutputHelper output)
     public void CSharpTypingPlansAllocateLittle()
     {
         var keystrokes = CSharpKeystrokes();
-        long before = TypingWorkload.Allocated(() => { foreach (var k in keystrokes) _ = OriginalCSharpTyping.GetEdit(k.Before, k.Caret, 0, k.Typed.ToString()); });
-        long after = TypingWorkload.Allocated(() => { foreach (var k in keystrokes) _ = CSharpTypingService.GetEdit(k.Before, k.Caret, 0, k.Typed.ToString()); });
+        long before = TypingWorkload.Allocated(() =>
+        {
+            foreach (var k in keystrokes) _ = OriginalCSharpTyping.GetEdit(k.Before, k.Caret, 0, k.Typed.ToString());
+        });
+        long after = TypingWorkload.Allocated(() =>
+        {
+            foreach (var k in keystrokes) _ = CSharpTypingService.GetEdit(k.Before, k.Caret, 0, k.Typed.ToString());
+        });
         Row("C# typing plan, 200 characters of code", before / Keystrokes, after / Keystrokes);
         Assert.True(after / Keystrokes <= 256, $"{after / Keystrokes:N0} bytes per keystroke");
         // A bracket, quote or Enter scans the file up to the caret to know whether it is in code, and what is open there.
@@ -98,9 +110,16 @@ public sealed class TypingPathMeasurementTests(ITestOutputHelper output)
         {
             var hits = keystrokes.Where(k => k.Typed == typed).ToArray();
             Assert.NotEmpty(hits);
-            OriginalXamlTyping.ScannedCharacters = 0; XamlTypingService.ScannedCharacters = 0;
-            long before = TypingWorkload.Allocated(() => { foreach (var k in hits) _ = OriginalXamlTyping.GetEdit(k.Before, k.Caret, 0, k.Typed.ToString()); });
-            long after = TypingWorkload.Allocated(() => { foreach (var k in hits) _ = XamlTypingService.GetEdit(k.Before, k.Caret, 0, k.Typed.ToString()); });
+            OriginalXamlTyping.ScannedCharacters = 0;
+            XamlTypingService.ScannedCharacters = 0;
+            long before = TypingWorkload.Allocated(() =>
+            {
+                foreach (var k in hits) _ = OriginalXamlTyping.GetEdit(k.Before, k.Caret, 0, k.Typed.ToString());
+            });
+            long after = TypingWorkload.Allocated(() =>
+            {
+                foreach (var k in hits) _ = XamlTypingService.GetEdit(k.Before, k.Caret, 0, k.Typed.ToString());
+            });
             long scannedBefore = OriginalXamlTyping.ScannedCharacters / hits.Length, scannedAfter = XamlTypingService.ScannedCharacters / hits.Length;
             Row($"XAML typing plan for {Name(typed.ToString())} ({hits.Length} of them)", before / hits.Length, after / hits.Length);
             Row($"XAML typing plan for {Name(typed.ToString())}, characters scanned", scannedBefore, scannedAfter, "characters per keystroke");
@@ -110,7 +129,10 @@ public sealed class TypingPathMeasurementTests(ITestOutputHelper output)
             foreach (var k in hits) Assert.Equal(OriginalXamlTyping.GetEdit(k.Before, k.Caret, 0, k.Typed.ToString()), XamlTypingService.GetEdit(k.Before, k.Caret, 0, k.Typed.ToString()));
         }
         // Other characters return at once.
-        long letters = TypingWorkload.Allocated(() => { foreach (var k in keystrokes.Where(k => char.IsLetter(k.Typed))) _ = XamlTypingService.GetEdit(k.Before, k.Caret, 0, k.Typed.ToString()); });
+        long letters = TypingWorkload.Allocated(() =>
+        {
+            foreach (var k in keystrokes.Where(k => char.IsLetter(k.Typed))) _ = XamlTypingService.GetEdit(k.Before, k.Caret, 0, k.Typed.ToString());
+        });
         Assert.True(letters <= 1_024 * 64, $"{letters:N0} bytes for the letters, which only make their one-character strings here");
     }
 
@@ -131,10 +153,18 @@ public sealed class TypingPathMeasurementTests(ITestOutputHelper output)
         var keystrokes = CSharpKeystrokes();
         // About one hint every other line, as parameter names and inferred types give a file of calls.
         var hints = Enumerable.Range(0, TypingWorkload.CSharpLines / 2).Select(index => new InlayHint(index * 80 + 7, index % 2 == 0 ? "count:" : ": int", index % 2 == 0 ? "Parameter" : "Type")).ToArray();
-        var original = new OriginalInlayHints(); original.Set(hints);
-        var points = new ShiftingPoints<InlayHint>(); points.Set(hints.Select(hint => (hint.Position, hint)));
-        long before = TypingWorkload.Allocated(() => { foreach (var k in keystrokes) original.Shift(k.Caret, 0, 1); });
-        long after = TypingWorkload.Allocated(() => { foreach (var k in keystrokes) points.Shift(k.Caret, 0, 1); });
+        var original = new OriginalInlayHints();
+        original.Set(hints);
+        var points = new ShiftingPoints<InlayHint>();
+        points.Set(hints.Select(hint => (hint.Position, hint)));
+        long before = TypingWorkload.Allocated(() =>
+        {
+            foreach (var k in keystrokes) original.Shift(k.Caret, 0, 1);
+        });
+        long after = TypingWorkload.Allocated(() =>
+        {
+            foreach (var k in keystrokes) points.Shift(k.Caret, 0, 1);
+        });
         Row($"Inline hints moved by an edit ({hints.Length:N0} hints)", before / Keystrokes, after / Keystrokes);
         Assert.Equal(0, after);
         Assert.Equal(original.Hints.Select(hint => hint.Position), Enumerable.Range(0, points.Count).Select(index => points[index].Position));
@@ -146,7 +176,15 @@ public sealed class TypingPathMeasurementTests(ITestOutputHelper output)
         // Unchanged, measured for the record: setting the text, and the dirty flag and title the tab reads.
         var keystrokes = CSharpKeystrokes();
         var state = new DocumentState(Path.Combine(Path.GetTempPath(), "Typing.cs"), keystrokes[0].Before, diskHash: "saved");
-        long bytes = TypingWorkload.Allocated(() => { foreach (var k in keystrokes) { state.Content = k.After; _ = state.IsDirty; _ = state.Title; } });
+        long bytes = TypingWorkload.Allocated(() =>
+        {
+            foreach (var k in keystrokes)
+            {
+                state.Content = k.After;
+                _ = state.IsDirty;
+                _ = state.Title;
+            }
+        });
         Row("Document text, dirty flag and tab title", bytes / Keystrokes, bytes / Keystrokes);
         Assert.True(bytes / Keystrokes <= 512, $"{bytes / Keystrokes:N0} bytes per keystroke");
     }

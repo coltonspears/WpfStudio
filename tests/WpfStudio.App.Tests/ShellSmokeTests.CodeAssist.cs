@@ -195,8 +195,14 @@ public sealed partial class ShellSmokeTests
         var quiet = Stopwatch.StartNew();
         void Changed(object? sender, System.ComponentModel.PropertyChangedEventArgs args) => quiet.Restart();
         document.PropertyChanged += Changed;
-        try { await UntilAsync(() => quiet.Elapsed > TimeSpan.FromSeconds(2), "the document to settle"); }
-        finally { document.PropertyChanged -= Changed; }
+        try
+        {
+            await UntilAsync(() => quiet.Elapsed > TimeSpan.FromSeconds(2), "the document to settle");
+        }
+        finally
+        {
+            document.PropertyChanged -= Changed;
+        }
         await Idle();
     }
 
@@ -206,7 +212,10 @@ public sealed partial class ShellSmokeTests
     private static async Task<CompletionWindow> PopupAsync()
     {
         // A popup needs the keyboard in the editor, which another program can take while the test runs.
-        try { await UntilAsync(() => Application.Current.Windows.OfType<CompletionWindow>().Any(), "the completion popup"); }
+        try
+        {
+            await UntilAsync(() => Application.Current.Windows.OfType<CompletionWindow>().Any(), "the completion popup");
+        }
         catch (Xunit.Sdk.XunitException exception)
         {
             var focused = Keyboard.FocusedElement;

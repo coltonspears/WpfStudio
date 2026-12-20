@@ -56,6 +56,7 @@ public sealed class BreakpointStore(string? directory = null)
             breakpoint.BoundLine = null;
         }
     }
+
     public void MarkPending()
     {
         foreach (var breakpoint in Breakpoints) breakpoint.Status = "Pending";
@@ -83,7 +84,10 @@ public sealed class BreakpointStore(string? directory = null)
             ExceptionSettings = state.Exceptions?.Normalized() ?? ExceptionBreakSettings.Default;
             foreach (var item in state.Functions ?? []) if (item.Name.Trim().Length > 0) FunctionBreakpoints.Add(new() { Name = item.Name.Trim(), Condition = item.Condition ?? "", Enabled = item.Enabled });
         }
-        finally { turn.Release(); }
+        finally
+        {
+            turn.Release();
+        }
     }
 
     public async Task SaveAsync()
@@ -102,9 +106,15 @@ public sealed class BreakpointStore(string? directory = null)
                 await WriteFile(temporary, JsonSerializer.Serialize(new DebugWorkspaceState(ToModels(), WatchExpressions.ToArray(), ExceptionSettings, [.. FunctionBreakpoints.Select(item => item.ToModel())])));
                 File.Move(temporary, statePath, true);
             }
-            finally { if (File.Exists(temporary)) File.Delete(temporary); }
+            finally
+            {
+                if (File.Exists(temporary)) File.Delete(temporary);
+            }
         }
-        finally { turn.Release(); }
+        finally
+        {
+            turn.Release();
+        }
     }
 
     private sealed record DebugWorkspaceState(SourceBreakpoint[] Breakpoints, string[] Watches, ExceptionBreakSettings? Exceptions = null, FunctionBreakpoint[]? Functions = null);

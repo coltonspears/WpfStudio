@@ -59,10 +59,12 @@ public sealed partial class MemoryProfilerViewModel
 
     [ObservableProperty]
     public partial IReadOnlyList<TimelineMarker> TimelineMarkers { get; set; } = [];
+
     public bool HasComparison => BaselineSnapshot is not null && CurrentSnapshot is not null && !ReferenceEquals(BaselineSnapshot, CurrentSnapshot);
     public bool HasSnapshotHistory => Snapshots.Count > 1;
     public bool IsLiveSource => SelectedProcess is not null;
     public string SnapshotsTabText => Snapshots.Count > 1 ? $"Snapshots ({Snapshots.Count})" : "Snapshots";
+
     /// <summary>Same-source snapshots up to the current one, oldest first; the series behind trends and steady growth.</summary>
     private IReadOnlyList<SnapshotCard> Series
     {
@@ -157,7 +159,10 @@ public sealed partial class MemoryProfilerViewModel
     }
 
     [RelayCommand]
-    private void SetComparisonFilter(string? filter) { if (filter is not null && ComparisonFilters.Contains(filter)) ComparisonFilter = filter; }
+    private void SetComparisonFilter(string? filter)
+    {
+        if (filter is not null && ComparisonFilters.Contains(filter)) ComparisonFilter = filter;
+    }
 
     private void RefreshSnapshotCards()
     {
@@ -328,6 +333,7 @@ public sealed partial class SnapshotCard(int number, HeapSummary summary, string
 
     [ObservableProperty]
     public partial bool IsGrowth { get; private set; }
+
     public bool CanCompare => !IsCurrent;
 
     internal void Update(bool current, bool baseline, double ratio, SnapshotCard? previous)
@@ -360,6 +366,7 @@ public sealed record ComparisonRow(string Key, string Name, string Module, int B
     public bool IsShrinking => BytesDelta < 0;
     public bool HasTrend => Trend.Count > 1;
     public string Badge => IsNew ? "New" : IsGone ? "Gone" : GrowsEveryTime && BytesDelta > 0 ? "Grows every time" : "";
+
     public string ToolTipText => $"{Name}\n{Module}\n{CountsText} objects ({CountDeltaText}) · {MemorySize.Format(BaselineBytes)} → {MemorySize.Format(Bytes)} ({BytesDeltaText})" +
         (GrowsEveryTime ? "\nGrew in every snapshot of this process" : "");
 }

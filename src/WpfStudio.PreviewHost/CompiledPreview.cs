@@ -87,7 +87,10 @@ internal static class CompiledPreview
         // supply that identity without running the project's Main or App.
         // The WPF setter also initializes its internal pack-URI resource identity.
         SetEntryAssembly(null);
-        try { Application.ResourceAssembly = assembly; }
+        try
+        {
+            Application.ResourceAssembly = assembly;
+        }
         catch (InvalidOperationException exception)
         {
             SetEntryAssembly(hostAssembly);

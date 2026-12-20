@@ -9,7 +9,10 @@ internal sealed class DesignMarkup
 {
     private DesignMarkup(string? prefix, string name, List<string> positional, Dictionary<string, string> named)
     {
-        Prefix = prefix; Name = name; Positional = positional; Named = named;
+        Prefix = prefix;
+        Name = name;
+        Positional = positional;
+        Named = named;
     }
 
     /// <summary>The XML prefix before the extension's name, or null for the default namespace.</summary>
@@ -68,11 +71,22 @@ internal sealed class DesignMarkup
         for (int index = 0; index < text.Length; index++)
         {
             char character = text[index];
-            if (character == '\\' && index + 1 < text.Length) { index++; continue; }
-            if (quote != '\0') { if (character == quote) quote = '\0'; continue; }
+            if (character == '\\' && index + 1 < text.Length)
+            {
+                index++;
+                continue;
+            }
+            if (quote != '\0')
+            {
+                if (character == quote) quote = '\0';
+                continue;
+            }
             if (character is '\'' or '"') quote = character;
             else if (character == '{') depth++;
-            else if (character == '}') { if (--depth < 0) return null; }
+            else if (character == '}')
+            {
+                if (--depth < 0) return null;
+            }
             else if (character == ',' && depth == 0)
             {
                 parts.Add(text.Substring(start, index - start));

@@ -13,7 +13,15 @@ public sealed class CompareInputTests : IDisposable
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "WpfStudio-Compare-" + Guid.NewGuid().ToString("N"));
 
     public CompareInputTests() => Directory.CreateDirectory(_folder);
-    public void Dispose() { try { Directory.Delete(_folder, recursive: true); } catch (IOException) { } }
+
+    public void Dispose()
+    {
+        try
+        {
+            Directory.Delete(_folder, recursive: true);
+        }
+        catch (IOException) { }
+    }
 
     private string Write(string name, byte[] bytes)
     {
@@ -116,7 +124,10 @@ public sealed class CompareInputTests : IDisposable
             Thread.CurrentThread.CurrentCulture = new System.Globalization.CultureInfo("de-DE");
             Assert.Equal(expected, CompareInput.Size(bytes));
         }
-        finally { Thread.CurrentThread.CurrentCulture = culture; }
+        finally
+        {
+            Thread.CurrentThread.CurrentCulture = culture;
+        }
     }
 
     [Fact]

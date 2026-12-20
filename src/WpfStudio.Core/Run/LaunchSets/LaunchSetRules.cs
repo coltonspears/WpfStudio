@@ -35,8 +35,14 @@ public static class LaunchSetRules
         {
             if (string.IsNullOrWhiteSpace(entry.Project)) continue;
             string path;
-            try { path = ToFull(workspaceDirectory, entry.Project); }
-            catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException) { continue; }
+            try
+            {
+                path = ToFull(workspaceDirectory, entry.Project);
+            }
+            catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+            {
+                continue;
+            }
             if (!seen.Add(path)) continue;
             items.Add(new(entry with { Project = ToRelative(workspaceDirectory, path) }, path, !present.Contains(path)));
         }

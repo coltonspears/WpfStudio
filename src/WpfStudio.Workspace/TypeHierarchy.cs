@@ -366,7 +366,10 @@ public static class TypeHierarchyRows
         int Count(TypeHierarchyRelation relation) => result.Nodes.Count(node => node.Relation == relation);
         bool contract = result.Nodes.Any(node => node.Relation == TypeHierarchyRelation.Self && node.Kind == "interface");
         var parts = new List<string>();
-        void Add(int count, string one, string many) { if (count > 0) parts.Add(count == 1 ? $"1 {one}" : $"{count} {many}"); }
+        void Add(int count, string one, string many)
+        {
+            if (count > 0) parts.Add(count == 1 ? $"1 {one}" : $"{count} {many}");
+        }
         Add(Count(TypeHierarchyRelation.Base), "base type", "base types");
         Add(Count(TypeHierarchyRelation.Interface), contract ? "base interface" : "interface", contract ? "base interfaces" : "interfaces");
         Add(Count(TypeHierarchyRelation.Derived), contract ? "derived type or implementation" : "derived type", contract ? "derived types and implementations" : "derived types");

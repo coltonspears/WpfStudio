@@ -17,7 +17,11 @@ public sealed class DebuggerFunctionSuggestionTests
     {
         await using var model = Create();
         var queries = new List<string>();
-        model.FunctionNameSource = (query, _) => { queries.Add(query); return Task.FromResult<IReadOnlyList<string>>(["Order.Save", "Order.SaveAll"]); };
+        model.FunctionNameSource = (query, _) =>
+        {
+            queries.Add(query);
+            return Task.FromResult<IReadOnlyList<string>>(["Order.Save", "Order.SaveAll"]);
+        };
 
         model.FunctionBreakpointName = "S";
         Assert.Empty(queries);
@@ -78,6 +82,11 @@ public sealed class DebuggerFunctionSuggestionTests
     private sealed class Inline : IUiDispatcher
     {
         public void Post(Action action) => action();
-        public Task InvokeAsync(Action action, CancellationToken cancellationToken = default) { action(); return Task.CompletedTask; }
+
+        public Task InvokeAsync(Action action, CancellationToken cancellationToken = default)
+        {
+            action();
+            return Task.CompletedTask;
+        }
     }
 }

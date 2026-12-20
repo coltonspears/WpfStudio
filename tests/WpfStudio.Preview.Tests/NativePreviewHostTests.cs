@@ -225,7 +225,10 @@ public sealed class NativePreviewHostTests
             await host.Process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(6));
             await Assert.ThrowsAnyAsync<Exception>(() => pending);
         }
-        finally { Directory.Delete(directory, recursive: true); }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
     }
 
     [Fact]
@@ -348,7 +351,10 @@ public sealed class NativePreviewHostTests
             Assert.True(File.Exists(marker), "The target reset callback must have run before the final process deadline.");
             Assert.Contains("TemporaryPropertyEdits", File.ReadAllText(marker), StringComparison.Ordinal);
         }
-        finally { Directory.Delete(directory, recursive: true); }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
     }
 
     private static void AssertRendered(PreviewSnapshot snapshot) => Assert.True(snapshot.Success,
@@ -361,14 +367,28 @@ public sealed class NativeFocusAttemptControl : FrameworkElement, IKeyboardInput
 {
     private static readonly DependencyPropertyKey EntryAttemptsKey = DependencyProperty.RegisterReadOnly(nameof(EntryAttempts), typeof(int),
         typeof(NativeFocusAttemptControl), new PropertyMetadata(0));
+
     public static readonly DependencyProperty EntryAttemptsProperty = EntryAttemptsKey.DependencyProperty;
     public int EntryAttempts => (int)GetValue(EntryAttemptsProperty);
+
     public static readonly DependencyProperty AcceptEntryProperty = DependencyProperty.Register(nameof(AcceptEntry), typeof(bool),
         typeof(NativeFocusAttemptControl), new PropertyMetadata(false));
-    public bool AcceptEntry { get => (bool)GetValue(AcceptEntryProperty); set => SetValue(AcceptEntryProperty, value); }
+
+    public bool AcceptEntry
+    {
+        get => (bool)GetValue(AcceptEntryProperty);
+        set => SetValue(AcceptEntryProperty, value);
+    }
+
     public NativeFocusAttemptControl() => Focusable = true;
     public IKeyboardInputSite? KeyboardInputSite { get; set; }
-    public bool TabInto(TraversalRequest request) { SetValue(EntryAttemptsKey, EntryAttempts + 1); return AcceptEntry; }
+
+    public bool TabInto(TraversalRequest request)
+    {
+        SetValue(EntryAttemptsKey, EntryAttempts + 1);
+        return AcceptEntry;
+    }
+
     public bool HasFocusWithin() => false;
     public bool TranslateAccelerator(ref MSG message, ModifierKeys modifiers) => false;
     public bool OnMnemonic(ref MSG message, ModifierKeys modifiers) => false;
@@ -379,9 +399,16 @@ public sealed class NativeFocusAttemptControl : FrameworkElement, IKeyboardInput
 public sealed class DisposalHangPreviewControl : FrameworkElement
 {
     private bool _overridden;
+
     public static readonly DependencyProperty MarkerPathProperty = DependencyProperty.Register(nameof(MarkerPath), typeof(string),
         typeof(DisposalHangPreviewControl), new PropertyMetadata(null));
-    public string? MarkerPath { get => (string?)GetValue(MarkerPathProperty); set => SetValue(MarkerPathProperty, value); }
+
+    public string? MarkerPath
+    {
+        get => (string?)GetValue(MarkerPathProperty);
+        set => SetValue(MarkerPathProperty, value);
+    }
+
     public static readonly DependencyProperty ProbeValueProperty = DependencyProperty.Register(nameof(ProbeValue), typeof(string),
         typeof(DisposalHangPreviewControl), new PropertyMetadata("original", (target, args) =>
         {
@@ -393,7 +420,12 @@ public sealed class DisposalHangPreviewControl : FrameworkElement
                 Thread.Sleep(Timeout.Infinite);
             }
         }));
-    public string ProbeValue { get => (string)GetValue(ProbeValueProperty); set => SetValue(ProbeValueProperty, value); }
+
+    public string ProbeValue
+    {
+        get => (string)GetValue(ProbeValueProperty);
+        set => SetValue(ProbeValueProperty, value);
+    }
 }
 
 /// <summary>Loaded only inside the child process. Native popup visibility is suppressed for unattended tests.</summary>
@@ -402,8 +434,10 @@ public sealed class NativePreviewFixtureControl : StackPanel
     private static int _constructions;
     private readonly Popup _popup;
     private readonly TextBox _input;
+
     private static readonly DependencyPropertyKey ObservationKey = DependencyProperty.RegisterReadOnly(nameof(Observation), typeof(string),
         typeof(NativePreviewFixtureControl), new PropertyMetadata(""));
+
     public static readonly DependencyProperty ObservationProperty = ObservationKey.DependencyProperty;
     public string Observation => (string)GetValue(ObservationProperty);
 
@@ -459,8 +493,17 @@ internal sealed class RawNativePreviewHost : IAsyncDisposable
 
     private RawNativePreviewHost(Process process, NamedPipeClientStream pipe, JsonRpc rpc, IPreviewRpc preview,
         string sessionId, Task<string> stderr, Task<string> stdout, string shadowDirectory, string shadowToken)
-    { Process = process; _pipe = pipe; _rpc = rpc; Rpc = preview; SessionId = sessionId; _stderr = stderr; _stdout = stdout;
-        _shadowDirectory = shadowDirectory; _shadowToken = shadowToken; }
+    {
+        Process = process;
+        _pipe = pipe;
+        _rpc = rpc;
+        Rpc = preview;
+        SessionId = sessionId;
+        _stderr = stderr;
+        _stdout = stdout;
+        _shadowDirectory = shadowDirectory;
+        _shadowToken = shadowToken;
+    }
 
     public static async Task<RawNativePreviewHost> StartAsync(string? hostPath = null)
     {
@@ -471,7 +514,11 @@ internal sealed class RawNativePreviewHost : IAsyncDisposable
             Assert.Equal(new PreviewHostSession(host.SessionId, host.Process.Id, Environment.ProcessId, PreviewNativeNavigation.ProtocolVersion, true), session);
             return host;
         }
-        catch { await host.DisposeAsync(); throw; }
+        catch
+        {
+            await host.DisposeAsync();
+            throw;
+        }
     }
 
     public static async Task<RawNativePreviewHost> LaunchAsync(int parentPid, string? hostPath = null)
@@ -508,12 +555,24 @@ internal sealed class RawNativePreviewHost : IAsyncDisposable
         }
     }
 
-    public void Disconnect() { _rpc.Dispose(); _pipe.Dispose(); }
+    public void Disconnect()
+    {
+        _rpc.Dispose();
+        _pipe.Dispose();
+    }
+
     public async ValueTask DisposeAsync()
     {
         Disconnect();
-        try { await Process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5)); }
-        catch (TimeoutException) { if (!Process.HasExited) Process.Kill(entireProcessTree: false); await Process.WaitForExitAsync(); }
+        try
+        {
+            await Process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        catch (TimeoutException)
+        {
+            if (!Process.HasExited) Process.Kill(entireProcessTree: false);
+            await Process.WaitForExitAsync();
+        }
         await Task.WhenAll(_stderr, _stdout);
         Process.Dispose();
         CleanupShadow(_shadowDirectory, _shadowToken);
@@ -591,7 +650,10 @@ internal sealed class HostNativeTestBridge : IDisposable
                 HostNativeTestMethods.DestroyWindow(child);
                 HostNativeTestMethods.DestroyWindow(owner);
             }
-            catch (Exception exception) { ready.TrySetException(exception); }
+            catch (Exception exception)
+            {
+                ready.TrySetException(exception);
+            }
         }) { IsBackground = true };
         _thread.SetApartmentState(ApartmentState.STA);
         _thread.Start();
@@ -615,15 +677,19 @@ internal sealed class HostNativeTestBridge : IDisposable
         _navigationCalls.Enqueue(new(sequence, direction == 2 ? PreviewSurfaceNavigation.Previous : PreviewSurfaceNavigation.Next, child));
         return Volatile.Read(ref _navigationReply);
     }
+
     public void Revoke() => _dispatcher.Invoke(() => HostNativeTestMethods.RemoveProp(Handle, "WpfStudio.PreviewBridge." + Token));
     public void Restore() => _dispatcher.Invoke(() => HostNativeTestMethods.SetProp(Handle, "WpfStudio.PreviewBridge." + Token, new nint(1)));
+
     public string GrantFocus()
     {
         string token = Guid.NewGuid().ToString("N");
         _dispatcher.Invoke(() => Assert.True(HostNativeTestMethods.SetProp(Handle, "WpfStudio.PreviewFocus." + token, new nint(1))));
         return token;
     }
+
     public void RevokeFocus(string token) => _dispatcher.Invoke(() => HostNativeTestMethods.RemoveProp(Handle, "WpfStudio.PreviewFocus." + token));
+
     public nint ChildFor(int pid)
     {
         nint result = 0;
@@ -636,16 +702,25 @@ internal sealed class HostNativeTestBridge : IDisposable
         }, 0);
         return result;
     }
+
     public HostNativeTestMethods.Rect ChildRectangle(nint hwnd)
     {
         Assert.True(HostNativeTestMethods.GetWindowRect(hwnd, out var rectangle));
         var origin = new HostNativeTestMethods.Point();
         Assert.True(HostNativeTestMethods.ClientToScreen(Handle, ref origin));
-        rectangle.Left -= origin.X; rectangle.Right -= origin.X;
-        rectangle.Top -= origin.Y; rectangle.Bottom -= origin.Y;
+        rectangle.Left -= origin.X;
+        rectangle.Right -= origin.X;
+        rectangle.Top -= origin.Y;
+        rectangle.Bottom -= origin.Y;
         return rectangle;
     }
-    public void Dispose() { _dispatcher.BeginInvokeShutdown(DispatcherPriority.Send); Assert.True(_thread.Join(TimeSpan.FromSeconds(10))); GC.KeepAlive(_owner); }
+
+    public void Dispose()
+    {
+        _dispatcher.BeginInvokeShutdown(DispatcherPriority.Send);
+        Assert.True(_thread.Join(TimeSpan.FromSeconds(10)));
+        GC.KeepAlive(_owner);
+    }
 }
 
 internal sealed record NativeBoundaryCall(long Sequence, PreviewSurfaceNavigation Direction, nint Child);
@@ -655,25 +730,73 @@ internal static class HostNativeTestMethods
     internal delegate bool EnumWindow(nint hwnd, nint parameter);
     internal delegate nint SubclassProcedure(nint hwnd, uint message, nuint wParam, nint lParam, nuint id, nuint data);
     internal static readonly uint NavigationMessage = RegisterWindowMessage(PreviewNativeNavigation.MessageName);
-    [StructLayout(LayoutKind.Sequential)] internal struct Rect { internal int Left, Top, Right, Bottom; }
-    [StructLayout(LayoutKind.Sequential)] internal struct Point { internal int X, Y; }
-    [DllImport("user32")] internal static extern nint SetThreadDpiAwarenessContext(nint context);
-    [DllImport("user32", CharSet = CharSet.Unicode)] internal static extern nint CreateWindowEx(int exStyle, string className, string name, int style, int x, int y, int width, int height, nint parent, nint menu, nint instance, nint parameter);
-    [DllImport("user32")] internal static extern bool DestroyWindow(nint hwnd);
-    [DllImport("user32")] internal static extern bool IsWindow(nint hwnd);
-    [DllImport("user32")] internal static extern bool IsWindowVisible(nint hwnd);
-    [DllImport("user32")] internal static extern nint GetParent(nint hwnd);
-    [DllImport("user32")] internal static extern bool ShowWindow(nint hwnd, int command);
-    [DllImport("user32")] internal static extern uint GetDpiForWindow(nint hwnd);
-    [DllImport("user32")] internal static extern uint GetWindowThreadProcessId(nint hwnd, out uint pid);
-    [DllImport("user32")] internal static extern bool EnumChildWindows(nint hwnd, EnumWindow callback, nint parameter);
-    [DllImport("user32")] internal static extern bool GetWindowRect(nint hwnd, out Rect rectangle);
-    [DllImport("user32")] internal static extern bool ClientToScreen(nint hwnd, ref Point point);
-    [DllImport("user32", CharSet = CharSet.Unicode)] internal static extern bool SetProp(nint hwnd, string name, nint value);
-    [DllImport("user32", CharSet = CharSet.Unicode)] internal static extern nint RemoveProp(nint hwnd, string name);
-    [DllImport("user32", CharSet = CharSet.Unicode)] internal static extern nint GetProp(nint hwnd, string name);
-    [DllImport("user32", CharSet = CharSet.Unicode)] private static extern uint RegisterWindowMessage(string name);
-    [DllImport("comctl32", SetLastError = true)] internal static extern bool SetWindowSubclass(nint hwnd, SubclassProcedure callback, nuint id, nuint data);
-    [DllImport("comctl32")] internal static extern bool RemoveWindowSubclass(nint hwnd, SubclassProcedure callback, nuint id);
-    [DllImport("comctl32")] internal static extern nint DefSubclassProc(nint hwnd, uint message, nuint wParam, nint lParam);
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct Rect
+    {
+        internal int Left, Top, Right, Bottom;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct Point
+    {
+        internal int X, Y;
+    }
+
+    [DllImport("user32")]
+    internal static extern nint SetThreadDpiAwarenessContext(nint context);
+
+    [DllImport("user32", CharSet = CharSet.Unicode)]
+    internal static extern nint CreateWindowEx(int exStyle, string className, string name, int style, int x, int y, int width, int height, nint parent, nint menu, nint instance, nint parameter);
+
+    [DllImport("user32")]
+    internal static extern bool DestroyWindow(nint hwnd);
+
+    [DllImport("user32")]
+    internal static extern bool IsWindow(nint hwnd);
+
+    [DllImport("user32")]
+    internal static extern bool IsWindowVisible(nint hwnd);
+
+    [DllImport("user32")]
+    internal static extern nint GetParent(nint hwnd);
+
+    [DllImport("user32")]
+    internal static extern bool ShowWindow(nint hwnd, int command);
+
+    [DllImport("user32")]
+    internal static extern uint GetDpiForWindow(nint hwnd);
+
+    [DllImport("user32")]
+    internal static extern uint GetWindowThreadProcessId(nint hwnd, out uint pid);
+
+    [DllImport("user32")]
+    internal static extern bool EnumChildWindows(nint hwnd, EnumWindow callback, nint parameter);
+
+    [DllImport("user32")]
+    internal static extern bool GetWindowRect(nint hwnd, out Rect rectangle);
+
+    [DllImport("user32")]
+    internal static extern bool ClientToScreen(nint hwnd, ref Point point);
+
+    [DllImport("user32", CharSet = CharSet.Unicode)]
+    internal static extern bool SetProp(nint hwnd, string name, nint value);
+
+    [DllImport("user32", CharSet = CharSet.Unicode)]
+    internal static extern nint RemoveProp(nint hwnd, string name);
+
+    [DllImport("user32", CharSet = CharSet.Unicode)]
+    internal static extern nint GetProp(nint hwnd, string name);
+
+    [DllImport("user32", CharSet = CharSet.Unicode)]
+    private static extern uint RegisterWindowMessage(string name);
+
+    [DllImport("comctl32", SetLastError = true)]
+    internal static extern bool SetWindowSubclass(nint hwnd, SubclassProcedure callback, nuint id, nuint data);
+
+    [DllImport("comctl32")]
+    internal static extern bool RemoveWindowSubclass(nint hwnd, SubclassProcedure callback, nuint id);
+
+    [DllImport("comctl32")]
+    internal static extern nint DefSubclassProc(nint hwnd, uint message, nuint wParam, nint lParam);
 }

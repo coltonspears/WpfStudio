@@ -148,9 +148,18 @@ public sealed partial class ScaffoldingService
             var relative = Path.GetRelativePath(rootDirectory, path).Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
             if (relative.Any(part => part.Equals("bin", StringComparison.OrdinalIgnoreCase) || part.Equals("obj", StringComparison.OrdinalIgnoreCase))) continue;
             string text;
-            try { text = File.ReadAllText(path); }
-            catch (IOException) { continue; }
-            catch (UnauthorizedAccessException) { continue; }
+            try
+            {
+                text = File.ReadAllText(path);
+            }
+            catch (IOException)
+            {
+                continue;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                continue;
+            }
             if (DeclaresThemeInfo(text)) return (path, text);
         }
         return null;

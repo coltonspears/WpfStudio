@@ -43,6 +43,7 @@ public sealed class StudioToolProvider(IStudioHost host) : IMcpToolProvider
     public string Id => "studio";
     public string Title => "Workspace and editor";
     public string Summary => "See the open solution and its projects, find where a symbol is declared, and show the user a file or a trace in the IDE.";
+
     public string Instructions =>
         """
         The user is looking at WpfStudio while you work. Use studio_open_file and studio_show_trace to show them what you found, at the line or the view that matters, instead of only describing it.

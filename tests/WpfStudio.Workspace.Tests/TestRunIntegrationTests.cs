@@ -17,6 +17,7 @@ public sealed class TestRunIntegrationTests
           </ItemGroup>
         </Project>
         """;
+
     private const string Source = """
         using Xunit;
         namespace Shop;
@@ -43,8 +44,10 @@ public sealed class TestRunIntegrationTests
         Directory.CreateDirectory(directory);
         try
         {
-            var project = Path.Combine(directory, "Shop.Tests.csproj"); var source = Path.Combine(directory, "Cart.cs");
-            await File.WriteAllTextAsync(project, Project); await File.WriteAllTextAsync(source, Source);
+            var project = Path.Combine(directory, "Shop.Tests.csproj");
+            var source = Path.Combine(directory, "Cart.cs");
+            await File.WriteAllTextAsync(project, Project);
+            await File.WriteAllTextAsync(source, Source);
             var build = new BuildService();
             var built = await build.RunAsync(new(project, BuildOperation.Build));
             Assert.True(built.ExitCode == 0, string.Join('\n', built.Diagnostics.Select(diagnostic => diagnostic.Message)));
@@ -88,7 +91,10 @@ public sealed class TestRunIntegrationTests
 
             TestResult Single(string method) => run.Results.Single(result => result.Method == method);
         }
-        finally { Directory.Delete(directory, recursive: true); }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
     }
 
     [Fact]
@@ -129,6 +135,9 @@ public sealed class TestRunIntegrationTests
             Assert.Equal(["Adds", "Inherited"], affected.Tests.Select(test => test.Method).Order(StringComparer.Ordinal));
             Assert.Equal((1, true), (affected.ChangedFiles, affected.IsNarrowed));
         }
-        finally { Directory.Delete(directory, recursive: true); }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
     }
 }

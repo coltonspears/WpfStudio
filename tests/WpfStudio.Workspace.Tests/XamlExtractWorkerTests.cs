@@ -15,7 +15,10 @@ public sealed class XamlExtractWorkerTests : IDisposable
 
     public void Dispose()
     {
-        try { Directory.Delete(_root, recursive: true); }
+        try
+        {
+            Directory.Delete(_root, recursive: true);
+        }
         catch (IOException) { }
     }
 

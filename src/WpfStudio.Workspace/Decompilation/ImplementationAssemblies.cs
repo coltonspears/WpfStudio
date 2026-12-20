@@ -54,7 +54,10 @@ internal static class ImplementationAssemblies
             }
             return false;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or BadImageFormatException or InvalidOperationException) { return false; }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or BadImageFormatException or InvalidOperationException)
+        {
+            return false;
+        }
     }
 
     /// <summary>Where the implementation may be, most likely first.</summary>
@@ -178,6 +181,9 @@ internal static class ImplementationAssemblies
             var reader = pe.GetMetadataReader();
             return reader.IsAssembly ? reader.GetString(reader.GetAssemblyDefinition().Name) : null;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or BadImageFormatException or InvalidOperationException) { return null; }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or BadImageFormatException or InvalidOperationException)
+        {
+            return null;
+        }
     }
 }

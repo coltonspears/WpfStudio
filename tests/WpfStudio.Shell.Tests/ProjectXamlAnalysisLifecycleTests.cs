@@ -12,10 +12,15 @@ public sealed class ProjectXamlAnalysisLifecycleTests
         var scans = new List<long>();
         var failures = new List<Exception>();
         using var scheduler = new ProjectXamlAnalysisScheduler((generation, _) =>
-        { scans.Add(generation); return Task.CompletedTask; }, (_, error) => failures.Add(error), TimeSpan.FromMilliseconds(25));
+        {
+            scans.Add(generation);
+            return Task.CompletedTask;
+        }, (_, error) => failures.Add(error), TimeSpan.FromMilliseconds(25));
         for (int index = 0; index < 15; index++) _ = scheduler.Schedule();
         await scheduler.Completion.WaitAsync(TimeSpan.FromSeconds(3));
-        Assert.Single(scans); Assert.Empty(failures); Assert.True(scheduler.IsCurrent(scans[0]));
+        Assert.Single(scans);
+        Assert.Empty(failures);
+        Assert.True(scheduler.IsCurrent(scans[0]));
     }
 
     [Fact]
@@ -29,7 +34,11 @@ public sealed class ProjectXamlAnalysisLifecycleTests
         using (scheduler = new(async (generation, _) =>
         {
             Assert.Equal(1, Interlocked.Increment(ref running));
-            if (Interlocked.Increment(ref calls) == 1) { entered.SetResult(); await release.Task; }
+            if (Interlocked.Increment(ref calls) == 1)
+            {
+                entered.SetResult();
+                await release.Task;
+            }
             if (scheduler!.IsCurrent(generation)) published.Add(generation);
             Interlocked.Decrement(ref running);
         }, (_, error) => throw new Xunit.Sdk.XunitException(error.ToString()), TimeSpan.Zero))
@@ -40,7 +49,9 @@ public sealed class ProjectXamlAnalysisLifecycleTests
             Assert.Equal(1, calls);
             release.SetResult();
             await Task.WhenAll(first, second).WaitAsync(TimeSpan.FromSeconds(3));
-            Assert.Equal(2, calls); Assert.Single(published); Assert.True(scheduler.IsCurrent(published[0]));
+            Assert.Equal(2, calls);
+            Assert.Single(published);
+            Assert.True(scheduler.IsCurrent(published[0]));
         }
     }
 
@@ -102,7 +113,11 @@ public sealed class ProjectXamlAnalysisLifecycleTests
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var failures = new List<Exception>();
-        var scheduler = new ProjectXamlAnalysisScheduler(async (_, _) => { entered.SetResult(); await release.Task; }, (_, error) => failures.Add(error), TimeSpan.Zero);
+        var scheduler = new ProjectXamlAnalysisScheduler(async (_, _) =>
+        {
+            entered.SetResult();
+            await release.Task;
+        }, (_, error) => failures.Add(error), TimeSpan.Zero);
         var run = scheduler.Schedule(immediate: true);
         await entered.Task.WaitAsync(TimeSpan.FromSeconds(3));
         scheduler.Dispose();
@@ -121,11 +136,16 @@ public sealed class ProjectXamlAnalysisLifecycleTests
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var errors = new List<Exception>();
         using var scheduler = new ProjectXamlAnalysisScheduler(async (_, _) =>
-        { entered.SetResult(); await release.Task; throw new IOException("old workspace"); }, (_, error) => errors.Add(error));
+        {
+            entered.SetResult();
+            await release.Task;
+            throw new IOException("old workspace");
+        }, (_, error) => errors.Add(error));
         var pending = scheduler.Schedule(immediate: true);
         await entered.Task.WaitAsync(TimeSpan.FromSeconds(3));
         scheduler.Invalidate();
-        release.SetResult(); await pending.WaitAsync(TimeSpan.FromSeconds(3));
+        release.SetResult();
+        await pending.WaitAsync(TimeSpan.FromSeconds(3));
         Assert.Empty(errors);
     }
 
@@ -133,8 +153,13 @@ public sealed class ProjectXamlAnalysisLifecycleTests
     public async Task DisposingCancelsQueuedAnalysis()
     {
         int calls = 0;
-        var scheduler = new ProjectXamlAnalysisScheduler((_, _) => { calls++; return Task.CompletedTask; }, (_, _) => { }, TimeSpan.FromSeconds(2));
-        var pending = scheduler.Schedule(); scheduler.Dispose();
+        var scheduler = new ProjectXamlAnalysisScheduler((_, _) =>
+        {
+            calls++;
+            return Task.CompletedTask;
+        }, (_, _) => { }, TimeSpan.FromSeconds(2));
+        var pending = scheduler.Schedule();
+        scheduler.Dispose();
         await pending.WaitAsync(TimeSpan.FromSeconds(3));
         Assert.Equal(0, calls);
     }
@@ -218,7 +243,8 @@ public sealed class ProjectXamlAnalysisLifecycleTests
         var events = new ConcurrentQueue<KnownSourceChange>();
         using var watcher = new KnownSourceFileWatcher([project], events.Enqueue, TimeSpan.Zero, contextFiles: [configuration]);
         await fixture.WriteAsync("unrelated/Other.cs", "class Other { }");
-        await Task.Delay(100); Assert.Empty(events);
+        await Task.Delay(100);
+        Assert.Empty(events);
         await File.WriteAllTextAsync(configuration, "<Project />");
         await WaitAsync(() => events.Any(change => change.Path == configuration && change.RequiresReload));
     }
@@ -231,7 +257,8 @@ public sealed class ProjectXamlAnalysisLifecycleTests
         var project = await test.CreateFileAsync("Fixture.csproj", "<Project />");
         test.Shell.Workspace = new(project, "Test", [new("id", "Fixture", project, null, null, false, [new(view, "Closed.xaml", "Page")])], []);
         await test.Shell.XamlAnalysis.RefreshAsync();
-        Assert.Empty(test.Shell.Documents); Assert.Null(test.Store.Find(view));
+        Assert.Empty(test.Shell.Documents);
+        Assert.Null(test.Store.Find(view));
         Assert.Contains("disconnected", test.Shell.XamlAnalysis.Status);
         Assert.False(test.Shell.XamlAnalysis.IsRunning);
     }
@@ -318,11 +345,19 @@ public sealed class ProjectXamlAnalysisLifecycleTests
     private sealed class WatcherFixture : IAsyncDisposable
     {
         public string Root { get; } = Path.Combine(Path.GetTempPath(), "WpfStudio-Watcher-" + Guid.NewGuid().ToString("N"));
+
         public async Task<string> WriteAsync(string relative, string text)
         {
-            var path = Path.GetFullPath(Path.Combine(Root, relative)); Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            await File.WriteAllTextAsync(path, text); return path;
+            var path = Path.GetFullPath(Path.Combine(Root, relative));
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            await File.WriteAllTextAsync(path, text);
+            return path;
         }
-        public ValueTask DisposeAsync() { if (Directory.Exists(Root)) Directory.Delete(Root, recursive: true); return ValueTask.CompletedTask; }
+
+        public ValueTask DisposeAsync()
+        {
+            if (Directory.Exists(Root)) Directory.Delete(Root, recursive: true);
+            return ValueTask.CompletedTask;
+        }
     }
 }

@@ -26,7 +26,13 @@ internal sealed class CachingDataReader(DataTarget owner, long maxCacheBytes) : 
     public int PointerSize => _inner.PointerSize;
     public IEnumerable<ModuleInfo> EnumerateModules() => _inner.EnumerateModules();
     public bool GetThreadContext(uint threadID, uint contextFlags, Span<byte> context) => _inner.GetThreadContext(threadID, contextFlags, context);
-    public void FlushCachedData() { _pages.Clear(); _order.Clear(); _inner.FlushCachedData(); }
+
+    public void FlushCachedData()
+    {
+        _pages.Clear();
+        _order.Clear();
+        _inner.FlushCachedData();
+    }
 
     public int Read(ulong address, Span<byte> buffer)
     {
@@ -60,7 +66,12 @@ internal sealed class CachingDataReader(DataTarget owner, long maxCacheBytes) : 
 
     public bool ReadPointer(ulong address, out ulong value)
     {
-        if (PointerSize == 4) { var ok = Read(address, out uint small); value = small; return ok; }
+        if (PointerSize == 4)
+        {
+            var ok = Read(address, out uint small);
+            value = small;
+            return ok;
+        }
         return Read(address, out value);
     }
 
@@ -73,14 +84,17 @@ internal sealed class CachingDataReader(DataTarget owner, long maxCacheBytes) : 
         var data = GC.AllocateUninitializedArray<byte>(PageSize);
         var valid = Math.Max(0, _inner.Read(pageBase, data));
         page = new(data, valid);
-        _pages.Add(pageBase, page); _order.Enqueue(pageBase);
+        _pages.Add(pageBase, page);
+        _order.Enqueue(pageBase);
         return page;
     }
 
     public void Dispose()
     {
         if (_disposed) return;
-        _disposed = true; _pages.Clear(); _order.Clear();
+        _disposed = true;
+        _pages.Clear();
+        _order.Clear();
         owner.Dispose();
     }
 }

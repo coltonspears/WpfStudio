@@ -653,12 +653,16 @@ internal sealed class FakeAnalysisHosts(FakeIde ide) : ITestImpactHost, ICodeIns
     public Task<StudioAffectedTests> GetAffectedTestsAsync(StudioAffectedBaseline? baseline, CancellationToken cancellationToken) => Answer("affected " + (baseline?.ToString() ?? "pane"), Affected);
     public Task<TypeHierarchyResult> GetTypeHierarchyAsync(CodePosition position, CancellationToken cancellationToken) => Answer($"hierarchy {position.Path}:{position.Line}:{position.Column}", Hierarchy);
     public Task<CallHierarchyResult> FindCallersAsync(CodePosition position, CancellationToken cancellationToken) => Answer($"callers {position.Path}:{position.Line}:{position.Column}", Callers);
+
     public Task<StudioCodeMetrics> GetCodeMetricsAsync(string? projectPath, string? filePath, bool hotspots, CancellationToken cancellationToken) =>
         Answer($"metrics {projectPath ?? "*"} {filePath ?? "*"} hotspots={hotspots}", Metrics);
+
     public Task<StudioBuildTiming?> GetBuildTimingAsync(CancellationToken cancellationToken) => Answer("timing", Timing);
     public Task<IReadOnlyList<StudioProjectNode>> GetProjectGraphAsync(CancellationToken cancellationToken) => Answer("graph", Graph);
+
     public Task<StudioProjectDependencies> GetProjectDependenciesAsync(string projectPath, bool check, string? why, CancellationToken cancellationToken) =>
         Answer($"dependencies {projectPath} check={check} why={why}", Dependencies ?? new(Path.GetFileNameWithoutExtension(projectPath), projectPath, [], [], [], false, null, null));
+
     public Task<StudioProjectProperties> GetProjectPropertiesAsync(string projectPath, CancellationToken cancellationToken) =>
         Answer($"properties {projectPath}", Properties ?? new(Path.GetFileNameWithoutExtension(projectPath), projectPath, true, [], [], null));
 

@@ -32,39 +32,80 @@ public sealed partial class XamlLocaliseViewModel(IResxEditingHost host, ResxEdi
     private bool _bulk;
     private bool _choosingScope;
 
-    [ObservableProperty] public partial bool IsOpen { get; private set; }
+    [ObservableProperty]
+    public partial bool IsOpen { get; private set; }
+
     /// <summary>Raised when the overlay opens or closes, so the designer's native preview can step aside.</summary>
     public event Action? OpenChanged;
     partial void OnIsOpenChanged(bool value) => OpenChanged?.Invoke();
 
-    [ObservableProperty] public partial IReadOnlyList<XamlLocaliseScope> Scopes { get; private set; } = [];
-    [ObservableProperty] public partial XamlLocaliseScope? Scope { get; set; }
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(CancelScanCommand), nameof(ApplyCommand))] public partial bool IsScanning { get; private set; }
+    [ObservableProperty]
+    public partial IReadOnlyList<XamlLocaliseScope> Scopes { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial XamlLocaliseScope? Scope { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CancelScanCommand), nameof(ApplyCommand))]
+    public partial bool IsScanning { get; private set; }
+
     /// <summary>"Reading file 12 of 40…" while scanning; what happened otherwise.</summary>
-    [ObservableProperty] public partial string Progress { get; private set; } = "";
-    [ObservableProperty] public partial IReadOnlyList<ResxMoveTarget> Targets { get; private set; } = [];
-    [ObservableProperty] public partial ResxMoveTarget? Target { get; set; }
+    [ObservableProperty]
+    public partial string Progress { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial IReadOnlyList<ResxMoveTarget> Targets { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial ResxMoveTarget? Target { get; set; }
+
     /// <summary>What to do when no .resx can take the texts; empty otherwise.</summary>
-    [ObservableProperty] public partial string TargetMessage { get; private set; } = "";
+    [ObservableProperty]
+    public partial string TargetMessage { get; private set; } = "";
+
     public System.Collections.ObjectModel.ObservableCollection<XamlLocaliseRowViewModel> Rows { get; } = [];
-    [ObservableProperty] public partial IReadOnlyList<XamlLocaliseRowViewModel> VisibleRows { get; private set; } = [];
-    [ObservableProperty] public partial XamlLocaliseRowViewModel? SelectedRow { get; set; }
-    [ObservableProperty] public partial string Filter { get; set; } = "";
+
+    [ObservableProperty]
+    public partial IReadOnlyList<XamlLocaliseRowViewModel> VisibleRows { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial XamlLocaliseRowViewModel? SelectedRow { get; set; }
+
+    [ObservableProperty]
+    public partial string Filter { get; set; } = "";
+
     /// <summary>Texts that are the same character for character get one resource name.</summary>
-    [ObservableProperty] public partial bool ShareIdenticalKeys { get; set; } = true;
+    [ObservableProperty]
+    public partial bool ShareIdenticalKeys { get; set; } = true;
+
     /// <summary>"42 texts in 9 files · 37 ticked · 5 use existing keys · 3 need a hand".</summary>
-    [ObservableProperty] public partial string Summary { get; private set; } = "";
+    [ObservableProperty]
+    public partial string Summary { get; private set; } = "";
+
     /// <summary>The files that were not read, one per line with the parser's message.</summary>
-    [ObservableProperty] public partial string Skipped { get; private set; } = "";
+    [ObservableProperty]
+    public partial string Skipped { get; private set; } = "";
+
     /// <summary>A file in the scope changed since the scan, so the list no longer says what is in the files.</summary>
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(ApplyCommand))] public partial bool IsOutOfDate { get; private set; }
-    [ObservableProperty] public partial bool HasResults { get; private set; }
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ApplyCommand))]
+    public partial bool IsOutOfDate { get; private set; }
+
+    [ObservableProperty]
+    public partial bool HasResults { get; private set; }
+
     /// <summary>Why the texts cannot be moved yet; empty when they can.</summary>
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(ApplyCommand))] public partial string ApplyError { get; private set; } = "";
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ApplyCommand))]
+    public partial string ApplyError { get; private set; } = "";
 
     private IReadOnlyList<ResxEntry> Existing => Target?.Neutral.Entries ?? [];
 
-    partial void OnScopeChanged(XamlLocaliseScope? value) { if (!_choosingScope && value is not null) host.GuardAsync(ScanAsync).Forget(host.ReportFault); }
+    partial void OnScopeChanged(XamlLocaliseScope? value)
+    {
+        if (!_choosingScope && value is not null) host.GuardAsync(ScanAsync).Forget(host.ReportFault);
+    }
+
     partial void OnTargetChanged(ResxMoveTarget? value) => Suggest();
     partial void OnShareIdenticalKeysChanged(bool value) => Suggest();
     partial void OnFilterChanged(string value) => UpdateVisible();
@@ -79,14 +120,24 @@ public sealed partial class XamlLocaliseViewModel(IResxEditingHost host, ResxEdi
     public async Task ShowAsync()
     {
         var scopes = ListScopes();
-        if (scopes.Count == 0) { host.ReportStatus("Open a XAML file, or a solution with XAML files, to find text to move to resources."); return; }
+        if (scopes.Count == 0)
+        {
+            host.ReportStatus("Open a XAML file, or a solution with XAML files, to find text to move to resources.");
+            return;
+        }
         var previous = _scannedScope;
         Scopes = scopes;
         var kept = HasResults && previous is not null ? scopes.FirstOrDefault(scope => SameScope(scope, previous)) : null;
         // Choosing a scope in the list scans it; here the scan, if any, follows below.
         _choosingScope = true;
-        try { Scope = kept ?? scopes[0]; }
-        finally { _choosingScope = false; }
+        try
+        {
+            Scope = kept ?? scopes[0];
+        }
+        finally
+        {
+            _choosingScope = false;
+        }
         IsOpen = true;
         if (kept is null) await ScanAsync();
         else
@@ -145,7 +196,10 @@ public sealed partial class XamlLocaliseViewModel(IResxEditingHost host, ResxEdi
                 {
                     token.ThrowIfCancellationRequested();
                     int number = i + 1;
-                    host.UiDispatcher.Post(() => { if (ReferenceEquals(_scan, scan)) Progress = $"Reading file {number} of {total}…"; });
+                    host.UiDispatcher.Post(() =>
+                    {
+                        if (ReferenceEquals(_scan, scan)) Progress = $"Reading file {number} of {total}…";
+                    });
                     var path = scope.Files[i];
                     var text = open.TryGetValue(path, out var content) ? content : await ReadDiskAsync(path, token);
                     results.Add(text is null ? new(path, "", [], "The file could not be read.") : XamlLocaliseScanner.Scan(path, text));
@@ -164,7 +218,11 @@ public sealed partial class XamlLocaliseViewModel(IResxEditingHost host, ResxEdi
         }
         finally
         {
-            if (ReferenceEquals(_scan, scan)) { _scan = null; IsScanning = false; }
+            if (ReferenceEquals(_scan, scan))
+            {
+                _scan = null;
+                IsScanning = false;
+            }
         }
     }
 
@@ -180,8 +238,14 @@ public sealed partial class XamlLocaliseViewModel(IResxEditingHost host, ResxEdi
 
     private static async Task<string?> ReadDiskAsync(string path, CancellationToken token)
     {
-        try { return File.Exists(path) ? TextEncoding.Decode(await File.ReadAllBytesAsync(path, token)).Text : null; }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+        try
+        {
+            return File.Exists(path) ? TextEncoding.Decode(await File.ReadAllBytesAsync(path, token)).Text : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     private void ShowResults(XamlLocaliseScope scope, IReadOnlyList<ResxMoveTarget> targets)
@@ -201,7 +265,10 @@ public sealed partial class XamlLocaliseViewModel(IResxEditingHost host, ResxEdi
             Skipped = string.Join(Environment.NewLine, _scans.Where(file => file.Skipped is not null).Select(file => $"{Path.GetFileName(file.Path)}: {file.Skipped}"));
             HasResults = true;
         }
-        finally { _bulk = false; }
+        finally
+        {
+            _bulk = false;
+        }
         Suggest();
         UpdateVisible();
         Progress = Rows.Count == 0 ? "No text to move was found." : "";
@@ -229,8 +296,14 @@ public sealed partial class XamlLocaliseViewModel(IResxEditingHost host, ResxEdi
         var previous = Target;
         var (targets, _) = await resx.FindTargetsAsync(scope.ProbePath, xaml: true, host.Lifetime);
         _bulk = true;
-        try { SetTargets(targets, previous?.ResxPath); }
-        finally { _bulk = false; }
+        try
+        {
+            SetTargets(targets, previous?.ResxPath);
+        }
+        finally
+        {
+            _bulk = false;
+        }
         Suggest();
         return previous is not null && (Target is null || !Target.ResxPath.Equals(previous.ResxPath, StringComparison.OrdinalIgnoreCase) || Target.Neutral.Text != previous.Neutral.Text);
     }
@@ -267,7 +340,11 @@ public sealed partial class XamlLocaliseViewModel(IResxEditingHost host, ResxEdi
         // With one name for identical text, a typed name is the name of every row with that text.
         if (property == nameof(XamlLocaliseRowViewModel.Key) && ShareIdenticalKeys)
             foreach (var other in Rows)
-                if (!ReferenceEquals(other, row) && other.CanMove && other.Finding.Text == row.Finding.Text) { other.Suggest(row.Key); other.KeyEdited = true; }
+                if (!ReferenceEquals(other, row) && other.CanMove && other.Finding.Text == row.Finding.Text)
+                {
+                    other.Suggest(row.Key);
+                    other.KeyEdited = true;
+                }
         Check();
     }
 
@@ -281,7 +358,11 @@ public sealed partial class XamlLocaliseViewModel(IResxEditingHost host, ResxEdi
         int errors = 0;
         foreach (var row in Rows)
         {
-            if (!row.IsTicked || !row.CanMove) { row.SetCheck("", false); continue; }
+            if (!row.IsTicked || !row.CanMove)
+            {
+                row.SetCheck("", false);
+                continue;
+            }
             var others = byKey[row.Key].Where(other => !ReferenceEquals(other, row)).Select(other => (other.Key, other.Finding.Text));
             var error = XamlLocaliseKeys.Validate(row.Key, row.Finding.Text, existing, others, out var usesExisting) ?? "";
             row.SetCheck(error, usesExisting);
@@ -317,9 +398,14 @@ public sealed partial class XamlLocaliseViewModel(IResxEditingHost host, ResxEdi
     }
 
     // ------------------------------------------------------------------ Ticks
-    [RelayCommand] private void TickAll() => Tick(_ => true);
-    [RelayCommand] private void TickNone() => Tick(_ => false);
-    [RelayCommand] private void TickSuggested() => Tick(row => row.Finding.IsSuggested);
+    [RelayCommand]
+    private void TickAll() => Tick(_ => true);
+
+    [RelayCommand]
+    private void TickNone() => Tick(_ => false);
+
+    [RelayCommand]
+    private void TickSuggested() => Tick(row => row.Finding.IsSuggested);
 
     /// <summary>Ticks the rows the filter shows; the others keep their ticks.</summary>
     private void Tick(Func<XamlLocaliseRowViewModel, bool> tick)
@@ -345,7 +431,11 @@ public sealed partial class XamlLocaliseViewModel(IResxEditingHost host, ResxEdi
             }
             return false;
         }, token);
-        if (ReferenceEquals(scans, _scans) && changed) { IsOutOfDate = true; Progress = "A file in the scope changed since the scan, so this list is out of date."; }
+        if (ReferenceEquals(scans, _scans) && changed)
+        {
+            IsOutOfDate = true;
+            Progress = "A file in the scope changed since the scan, so this list is out of date.";
+        }
     }
 
     // ------------------------------------------------------------------ Apply and go to

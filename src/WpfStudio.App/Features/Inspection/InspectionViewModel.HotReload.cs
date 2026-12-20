@@ -326,14 +326,20 @@ public sealed partial class InspectionViewModel
             }
             return current();
         }
-        catch (OperationCanceledException) { return false; }
+        catch (OperationCanceledException)
+        {
+            return false;
+        }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
             if (!current()) return false;
             batch[0].Failed.Add(exception.Message);
             return true;
         }
-        finally { if (generation == _generation) IsPropertyOperationRunning = false; }
+        finally
+        {
+            if (generation == _generation) IsPropertyOperationRunning = false;
+        }
     }
 
     /// <summary>
@@ -368,7 +374,10 @@ public sealed partial class InspectionViewModel
                 if (!current()) break;
                 outcome = await session.GetEditStatusAsync(new(edit.OperationId), token);
             }
-            catch (Exception exception) when (exception is not OutOfMemoryException) { break; }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                break;
+            }
         }
         // The application answers with the element's new observation: later changes to it need those tokens.
         if (outcome.Element is { } refreshed) observed[nodeId] = refreshed; else observed.Remove(nodeId);

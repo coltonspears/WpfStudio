@@ -52,7 +52,14 @@ public static class AgentLocator
             foreach (var name in names)
             {
                 string candidate;
-                try { candidate = Path.Combine(directory, name); } catch (ArgumentException) { continue; }
+                try
+                {
+                    candidate = Path.Combine(directory, name);
+                }
+                catch (ArgumentException)
+                {
+                    continue;
+                }
                 if (search.FileExists(candidate)) return candidate;
             }
         return null;
@@ -202,7 +209,11 @@ public static class AgentConnectionFileName
     {
         foreach (var name in fileNames)
         {
-            if (string.Equals(name, Shared, StringComparison.OrdinalIgnoreCase)) { yield return name; continue; }
+            if (string.Equals(name, Shared, StringComparison.OrdinalIgnoreCase))
+            {
+                yield return name;
+                continue;
+            }
             if (!name.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase) || !name.EndsWith(Suffix, StringComparison.OrdinalIgnoreCase)) continue;
             if (!int.TryParse(name.AsSpan(Prefix.Length, name.Length - Prefix.Length - Suffix.Length), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var id)) continue;
             if (id == currentProcessId || !isRunning(id)) yield return name;

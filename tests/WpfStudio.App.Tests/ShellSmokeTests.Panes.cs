@@ -28,7 +28,8 @@ public sealed partial class ShellSmokeTests
         LayoutContent Placed(string id) => manager.Layout.Descendents().OfType<LayoutContent>().Single(item => item.ContentId == id);
         async Task<FrameworkElement> ShowAsync(string id)
         {
-            shell.ShowToolCommand.Execute(id); await Idle();
+            shell.ShowToolCommand.Execute(id);
+            await Idle();
             return Assert.IsAssignableFrom<FrameworkElement>(Placed(id).Content);
         }
         Assert.Equal(["Packages", "Git", "DevOps", "Profiler", "Performance", "ApiClient", "Designer", "LiveInspection"], shell.RetainedPanes.Select(pane => pane.ContentId));
@@ -68,22 +69,29 @@ public sealed partial class ShellSmokeTests
                 Assert.Equal(hosts[id], Descendants<System.Windows.Interop.HwndHost>(views[id]));
                 if (built.TryGetValue(id, out var first)) Assert.Same(first, Descendants<UserControl>(views[id]).First());
             }
-            if (browser is not null) { await ShowAsync("Terminal"); Assert.NotNull(browser.CoreWebView2); }
+            if (browser is not null)
+            {
+                await ShowAsync("Terminal");
+                Assert.NotNull(browser.CoreWebView2);
+            }
         }
         await AssertUnchangedAsync("switching tabs");
 
         await ShowAsync("Git");
-        await shell.CloseActiveCommand.ExecuteAsync(null); await Idle();
+        await shell.CloseActiveCommand.ExecuteAsync(null);
+        await Idle();
         Assert.DoesNotContain(manager.Layout.Descendents().OfType<LayoutDocument>(), document => document.ContentId == "Git");
         await AssertUnchangedAsync("reopening a closed workbench");
 
         shell.SaveLayoutCommand.Execute(null);
         var saved = File.ReadAllText(layoutPath);
         foreach (var id in ids) Assert.Contains($"ContentId=\"{id}\"", saved);
-        DockingBehavior.RestoreLayout(manager); await Idle();
+        DockingBehavior.RestoreLayout(manager);
+        await Idle();
         await AssertUnchangedAsync("restoring the layout");
 
-        shell.ResetLayoutCommand.Execute(null); await Idle();
+        shell.ResetLayoutCommand.Execute(null);
+        await Idle();
         await AssertUnchangedAsync("resetting the layout");
         await shell.Terminal.CloseSessionCommand.ExecuteAsync(null);
     }
@@ -122,12 +130,14 @@ public sealed partial class ShellSmokeTests
     private static async Task VerifySelectionAndFocusRequestsAsync(Window window, ShellViewModel shell)
     {
         var node = shell.Explorer.Nodes[0];
-        node.IsSelected = true; await Idle();
+        node.IsSelected = true;
+        await Idle();
         Assert.Same(node, shell.Explorer.SelectedNode);
 
         // An editable box with the workspace's earlier searches; focusing it puts the caret in its text.
         var search = (ComboBox)window.FindName("SearchBox");
-        shell.FindInWorkspaceCommand.Execute(null); await Idle();
+        shell.FindInWorkspaceCommand.Execute(null);
+        await Idle();
         Assert.True(search.IsVisible);
         Assert.True(search.IsKeyboardFocusWithin);
         Assert.False(shell.IsSearchFocusRequested);
@@ -204,7 +214,10 @@ public sealed partial class ShellSmokeTests
             Assert.True(split.IsChecked);
             Assert.True(view.ShowsSplit);
         }
-        finally { host.Close(); }
+        finally
+        {
+            host.Close();
+        }
     }
 
     private static async Task VerifyLargeDiffsAsync()

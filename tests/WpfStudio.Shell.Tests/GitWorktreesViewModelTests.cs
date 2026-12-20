@@ -34,7 +34,10 @@ public sealed class GitWorktreesViewModelTests : IDisposable
             Ref("refs/remotes/origin/main", GitRefKind.Remote), Ref("refs/remotes/origin/remote-only", GitRefKind.Remote)];
     }
 
-    public void Dispose() { if (Directory.Exists(_container)) Directory.Delete(_container, recursive: true); }
+    public void Dispose()
+    {
+        if (Directory.Exists(_container)) Directory.Delete(_container, recursive: true);
+    }
 
     private static GitRefInfo Ref(string name, GitRefKind kind) => new(name, kind, Sha, null, "", "2026-01-01T00:00:00+00:00", "subject", name == "refs/heads/main");
 
@@ -333,7 +336,11 @@ public sealed class GitWorktreesViewModelTests : IDisposable
         public string? Failure { get; set; }
         public string Output { get; set; } = "";
 
-        public Task<IReadOnlyList<GitWorktreeInfo>> ListWorktreesAsync(string root, CancellationToken cancellationToken) { ListCalls++; return Task.FromResult(List); }
+        public Task<IReadOnlyList<GitWorktreeInfo>> ListWorktreesAsync(string root, CancellationToken cancellationToken)
+        {
+            ListCalls++;
+            return Task.FromResult(List);
+        }
 
         public Task<int> CountWorktreeChangesAsync(string worktreePath, CancellationToken cancellationToken)
         {
@@ -356,7 +363,13 @@ public sealed class GitWorktreesViewModelTests : IDisposable
         public string? WorkspacePath => null;
         public Task OpenWorktreeHereAsync(string workspacePath) => Task.CompletedTask;
         public void OpenWorktreeInNewWindow(string workspacePath) => NewWindows.Add(workspacePath);
-        public bool CopyWorktreeText(string text) { Copied.Add(text); return true; }
+
+        public bool CopyWorktreeText(string text)
+        {
+            Copied.Add(text);
+            return true;
+        }
+
         public Task<string?> BrowseWorktreeFolderAsync(string? initialDirectory) => Task.FromResult<string?>(null);
     }
 
@@ -364,8 +377,27 @@ public sealed class GitWorktreesViewModelTests : IDisposable
     private sealed class FakeHost(IMessenger messenger) : IGitOperationHost
     {
         private bool _busy;
-        public string? RepositoryRoot { get; set { field = value; Changed(); } }
-        public string Branch { get; set { field = value; Changed(); } } = "";
+
+        public string? RepositoryRoot
+        {
+            get;
+            set
+            {
+                field = value;
+                Changed();
+            }
+        }
+
+        public string Branch
+        {
+            get;
+            set
+            {
+                field = value;
+                Changed();
+            }
+        } = "";
+
         public GitRemote? Remote => null;
         public bool CanOperate => RepositoryRoot is not null && !_busy;
         public int WorkspaceVersion => 0;
@@ -377,7 +409,12 @@ public sealed class GitWorktreesViewModelTests : IDisposable
         public List<string> Titles { get; } = [];
         public List<string> Messages { get; } = [];
 
-        public void SetBusy(bool busy) { _busy = busy; Changed("IsBusy"); }
+        public void SetBusy(bool busy)
+        {
+            _busy = busy;
+            Changed("IsBusy");
+        }
+
         private void Changed([CallerMemberName] string? name = null) => messenger.Send(new GitRepositoryChangedMessage(this, name));
 
         public void ReportStatus(string status) { }
@@ -390,22 +427,33 @@ public sealed class GitWorktreesViewModelTests : IDisposable
             Labels.Add(label);
             Error = "";
             SetBusy(true);
-            try { await action(cancel); }
+            try
+            {
+                await action(cancel);
+            }
             catch (OperationCanceledException) { }
-            catch (InvalidOperationException exception) { Error = exception.Message; }
-            finally { SetBusy(false); }
+            catch (InvalidOperationException exception)
+            {
+                Error = exception.Message;
+            }
+            finally
+            {
+                SetBusy(false);
+            }
         }
 
         public Task<bool> SaveOpenDocumentsAsync(CancellationToken cancellationToken) => Task.FromResult(true);
         public void OpenFile(string path) { }
         public void OpenUrl(string url) { }
         public void ShowHistoryTab() { }
+
         public Task<bool> ConfirmAsync(string title, string message)
         {
             Titles.Add(title);
             Messages.Add(message);
             return Task.FromResult(Answers.Count > 0 && Answers.Dequeue());
         }
+
         public Task BeforeDiscardAsync(IReadOnlyList<string> fullPaths, CancellationToken cancellationToken) => Task.CompletedTask;
         public void ShowCompare(string reference, string? path) { }
     }

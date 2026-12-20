@@ -16,12 +16,24 @@ public sealed record SnapshotOutcome(SnapshotStatus Status, string Message, Snap
     {
         if (currentPng is null || currentPng.Length == 0) return new(SnapshotStatus.Failed, "The view did not render.");
         SnapshotImage current;
-        try { current = SnapshotPng.Decode(currentPng); }
-        catch (InvalidDataException exception) { return new(SnapshotStatus.Failed, "The render could not be read: " + exception.Message); }
+        try
+        {
+            current = SnapshotPng.Decode(currentPng);
+        }
+        catch (InvalidDataException exception)
+        {
+            return new(SnapshotStatus.Failed, "The render could not be read: " + exception.Message);
+        }
         if (approvedPng is null) return new(SnapshotStatus.New, "No approved snapshot yet.");
         SnapshotImage approved;
-        try { approved = SnapshotPng.Decode(approvedPng); }
-        catch (InvalidDataException exception) { return new(SnapshotStatus.Failed, "The approved snapshot could not be read: " + exception.Message); }
+        try
+        {
+            approved = SnapshotPng.Decode(approvedPng);
+        }
+        catch (InvalidDataException exception)
+        {
+            return new(SnapshotStatus.Failed, "The approved snapshot could not be read: " + exception.Message);
+        }
         var comparison = SnapshotComparer.Compare(approved, current, options, keepMask);
         return new(comparison.IsUnchanged ? SnapshotStatus.Unchanged : SnapshotStatus.Changed, comparison.Describe(culture), comparison);
     }
@@ -43,9 +55,18 @@ public sealed class SnapshotStore(string folder)
     public async Task<SnapshotIndex> LoadAsync(CancellationToken token = default)
     {
         byte[] bytes;
-        try { bytes = await File.ReadAllBytesAsync(IndexPath, token).ConfigureAwait(false); }
-        catch (FileNotFoundException) { return SnapshotIndex.Empty; }
-        catch (DirectoryNotFoundException) { return SnapshotIndex.Empty; }
+        try
+        {
+            bytes = await File.ReadAllBytesAsync(IndexPath, token).ConfigureAwait(false);
+        }
+        catch (FileNotFoundException)
+        {
+            return SnapshotIndex.Empty;
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return SnapshotIndex.Empty;
+        }
         return SnapshotIndex.Parse(bytes);
     }
 
@@ -56,9 +77,18 @@ public sealed class SnapshotStore(string folder)
     /// <summary>The approved picture, or null when its file is gone.</summary>
     public async Task<byte[]?> ReadAsync(SnapshotEntry entry, CancellationToken token = default)
     {
-        try { return await File.ReadAllBytesAsync(PathOf(entry), token).ConfigureAwait(false); }
-        catch (FileNotFoundException) { return null; }
-        catch (DirectoryNotFoundException) { return null; }
+        try
+        {
+            return await File.ReadAllBytesAsync(PathOf(entry), token).ConfigureAwait(false);
+        }
+        catch (FileNotFoundException)
+        {
+            return null;
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return null;
+        }
     }
 
     /// <summary>
@@ -82,6 +112,9 @@ public sealed class SnapshotStore(string folder)
             await AtomicFile.WriteAsync(IndexPath, index.With(entry).ToJson(), token).ConfigureAwait(false);
             return entry;
         }
-        finally { _gate.Release(); }
+        finally
+        {
+            _gate.Release();
+        }
     }
 }

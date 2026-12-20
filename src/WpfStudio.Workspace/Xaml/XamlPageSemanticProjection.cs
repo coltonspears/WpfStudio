@@ -27,8 +27,10 @@ internal static class XamlPageSemanticProjection
     private const int MaximumTotalCharacters = 16_000_000;
     private const int MaximumGeneratedCharacters = 2_000_000;
     private const string Provenance = "// WpfStudio editor-derived XAML declarations. Never compiler output or runtime evidence.\n";
+
     private sealed record Field(string Name, string Type, string TypeIdentity, string Modifier, int Start, int Length,
         int TypeStart, int TypeLength);
+
     private sealed class Page(XamlPageProjectionInput input)
     {
         internal XamlPageProjectionInput Input { get; } = input;
@@ -45,7 +47,12 @@ internal static class XamlPageSemanticProjection
         internal bool DelegateHelper { get; set; }
         internal bool IsComplete { get; set; } = true;
         internal string? Status { get; set; }
-        internal void Incomplete(string status) { IsComplete = false; Status ??= status; }
+
+        internal void Incomplete(string status)
+        {
+            IsComplete = false;
+            Status ??= status;
+        }
     }
 
     internal static async Task<XamlPageSemanticProjectionResult> BuildAsync(Solution authored,
@@ -59,9 +66,16 @@ internal static class XamlPageSemanticProjection
         foreach (var page in pages)
         {
             token.ThrowIfCancellationRequested();
-            if (duplicateInputs.Contains(page)) { page.Incomplete("The evaluated XAML page has duplicate project ownership."); continue; }
+            if (duplicateInputs.Contains(page))
+            {
+                page.Incomplete("The evaluated XAML page has duplicate project ownership.");
+                continue;
+            }
             if (page.Input.Text.Length > remainingCharacters)
-            { page.Incomplete("Live XAML page declarations exceeded their workspace text budget; stale compiler declarations are withheld."); continue; }
+            {
+                page.Incomplete("Live XAML page declarations exceeded their workspace text budget; stale compiler declarations are withheld.");
+                continue;
+            }
             remainingCharacters -= page.Input.Text.Length;
             Parse(page, token);
             if (page.Class is not null && ++classPages > MaximumClassPages)
@@ -78,7 +92,10 @@ internal static class XamlPageSemanticProjection
             token.ThrowIfCancellationRequested();
             var project = authored.GetProject(group.Key);
             if (project?.Language != LanguageNames.CSharp || await project.GetCompilationAsync(token).ConfigureAwait(false) is not { } compilation)
-            { foreach (var page in group) page.Incomplete("Live XAML page declarations require the current C# project compilation."); continue; }
+            {
+                foreach (var page in group) page.Incomplete("Live XAML page declarations require the current C# project compilation.");
+                continue;
+            }
             var byPath = group.ToDictionary(page => Normalize(page.Input.Path), StringComparer.OrdinalIgnoreCase);
             foreach (var document in project.Documents)
             {
@@ -119,7 +136,11 @@ internal static class XamlPageSemanticProjection
         foreach (var group in pages.Where(page => page.Document is not null).GroupBy(page => page.Input.ProjectId))
         {
             var compilation = await derived.GetProject(group.Key)!.GetCompilationAsync(token).ConfigureAwait(false);
-            if (compilation is null) { foreach (var page in group) page.Incomplete("The XAML page compilation is unavailable."); continue; }
+            if (compilation is null)
+            {
+                foreach (var page in group) page.Incomplete("The XAML page compilation is unavailable.");
+                continue;
+            }
             foreach (var page in group)
             {
                 token.ThrowIfCancellationRequested();
@@ -157,7 +178,8 @@ internal static class XamlPageSemanticProjection
             var before = previous.Pages[index].Input;
             // Another inventory, or another order of it, is another build.
             if (before.ProjectId != inputs[index].ProjectId || !string.Equals(before.Path, inputs[index].Path, StringComparison.OrdinalIgnoreCase)) return null;
-            totalBefore += before.Text.Length; totalAfter += inputs[index].Text.Length;
+            totalBefore += before.Text.Length;
+            totalAfter += inputs[index].Text.Length;
             if (!ReferenceEquals(before.Text, inputs[index].Text) && before.Text != inputs[index].Text) changed.Add(index);
         }
         // The text budget decides which pages are withheld, in order; near it, one page's growth can change another's outcome.
@@ -202,7 +224,10 @@ internal static class XamlPageSemanticProjection
     private static void Parse(Page page, CancellationToken token)
     {
         if (page.Input.Text.Length > XamlNameScopeIndex.MaximumCharacters)
-        { page.Incomplete("The XAML page exceeds the 1,000,000-character declaration budget."); return; }
+        {
+            page.Incomplete("The XAML page exceeds the 1,000,000-character declaration budget.");
+            return;
+        }
         bool wellFormed = true;
         try
         {
@@ -214,13 +239,24 @@ internal static class XamlPageSemanticProjection
                 token.ThrowIfCancellationRequested();
                 if (reader.Depth > 256 || reader.NodeType == XmlNodeType.Element &&
                     (++count > XamlNameScopeIndex.MaximumElements || (attributes += reader.AttributeCount) > 65536))
-                { page.Incomplete("The XAML page exceeds the declaration structure budget."); return; }
+                {
+                    page.Incomplete("The XAML page exceeds the declaration structure budget.");
+                    return;
+                }
             }
         }
-        catch (XmlException) { wellFormed = false; page.Incomplete("Live page fields await well-formed XAML; stale compiler fields are withheld."); }
+        catch (XmlException)
+        {
+            wellFormed = false;
+            page.Incomplete("Live page fields await well-formed XAML; stale compiler fields are withheld.");
+        }
         page.Elements = XamlSyntax.Read(page.Input.Text, token);
         var roots = page.Elements.Where(element => element.Parent is null).Take(2).ToArray();
-        if (roots.Length != 1) { page.Incomplete("A unique XAML page root is required."); return; }
+        if (roots.Length != 1)
+        {
+            page.Incomplete("A unique XAML page root is required.");
+            return;
+        }
         page.Root = roots[0];
         // Check depth before namespace lookups, which follow parent links in the forgiving parser.
         var depths = new Dictionary<XamlSyntax.Element, int>();
@@ -228,7 +264,10 @@ internal static class XamlPageSemanticProjection
         {
             int depth = element.Parent is null ? 0 : depths.GetValueOrDefault(element.Parent, 256) + 1;
             if (depth > 256 || page.Elements.Count > XamlNameScopeIndex.MaximumElements)
-            { page.Incomplete("The XAML page exceeds the declaration structure budget."); return; }
+            {
+                page.Incomplete("The XAML page exceeds the declaration structure budget.");
+                return;
+            }
             depths[element] = depth;
         }
         var classAttribute = page.Root.Attribute(XamlSyntax.Language, "Class");
@@ -236,15 +275,25 @@ internal static class XamlPageSemanticProjection
         string className = classAttribute.Value.Text;
         string[] parts = className.Split('.');
         if (className.Length > 1024 || parts.Any(part => !Identifier(part)))
-        { page.Incomplete("The XAML page class is not a supported C# namespace and class identifier."); return; }
+        {
+            page.Incomplete("The XAML page class is not a supported C# namespace and class identifier.");
+            return;
+        }
         if (page.Root.Attribute(XamlSyntax.Language, "Subclass") is not null
             || page.Elements.Any(element => element.Namespace == XamlSyntax.Language && element.LocalName == "Code"
                 || element.Attribute(XamlSyntax.Language, "TypeArguments") is not null))
-        { page.Incomplete("x:Code, x:Subclass, and generic XAML declarations require compiler support beyond live page projection."); return; }
+        {
+            page.Incomplete("x:Code, x:Subclass, and generic XAML declarations require compiler support beyond live page projection.");
+            return;
+        }
         page.Class = className;
         var modifier = page.Root.Attribute(XamlSyntax.Language, "ClassModifier")?.Value.Text;
         if (modifier is not null and not "public" and not "internal")
-        { page.Incomplete("The current x:ClassModifier is not supported for C# page declarations."); page.Class = null; return; }
+        {
+            page.Incomplete("The current x:ClassModifier is not supported for C# page declarations.");
+            page.Class = null;
+            return;
+        }
         page.Modifier = modifier ?? "public";
         // No fields are emitted for incomplete syntax, but a proven root header remains useful to authored C#.
         if (!wellFormed) page.Elements = [];
@@ -257,9 +306,15 @@ internal static class XamlPageSemanticProjection
         var actualRoot = compilation.Assembly.GetTypeByMetadataName(page.Class!);
         if (lexicalRoot is null || actualRoot is null || lexicalRoot.IsGenericType || !SchemaMembers.IsComplete(lexicalRoot)
             || !OrdinaryRoot(compilation, lexicalRoot))
-        { page.Incomplete("Live declarations require a resolved WPF element or resource dictionary root; this custom root is unsupported."); return; }
+        {
+            page.Incomplete("Live declarations require a resolved WPF element or resource dictionary root; this custom root is unsupported.");
+            return;
+        }
         if (actualRoot.IsGenericType || actualRoot.ContainingType is not null)
-        { page.Incomplete("Nested and generic page classes are not supported by live XAML declarations."); return; }
+        {
+            page.Incomplete("Nested and generic page classes are not supported by live XAML declarations.");
+            return;
+        }
         if (actualRoot.GetMembers("InitializeComponent").OfType<IMethodSymbol>().Any(method => method.DeclaringSyntaxReferences.Any(reference =>
                 !StringComparer.OrdinalIgnoreCase.Equals(reference.SyntaxTree.FilePath, SyntheticPath(page))
                 && (reference.SyntaxTree.FilePath.EndsWith(".g.cs", StringComparison.OrdinalIgnoreCase)
@@ -275,11 +330,22 @@ internal static class XamlPageSemanticProjection
             token.ThrowIfCancellationRequested();
             bool allowed = element.Parent is null || allowedChildren.GetValueOrDefault(element.Parent);
             if (!allowed || XamlSchemaService.IgnoredElement(element) || element.Namespace == XamlSyntax.Language && element.LocalName == "XData")
-            { allowedChildren[element] = false; continue; }
-            if (element.LocalName.Contains('.')) { allowedChildren[element] = true; continue; }
+            {
+                allowedChildren[element] = false;
+                continue;
+            }
+            if (element.LocalName.Contains('.'))
+            {
+                allowedChildren[element] = true;
+                continue;
+            }
             var type = ReferenceEquals(element, page.Root) ? actualRoot : resolver.Resolve(element, element.Name);
             if (type is null || !SchemaMembers.IsComplete(type) || type.IsGenericType)
-            { page.Incomplete("Some current element types are unresolved; live field coverage is partial."); allowedChildren[element] = false; continue; }
+            {
+                page.Incomplete("Some current element types are unresolved; live field coverage is partial.");
+                allowedChildren[element] = false;
+                continue;
+            }
             bool customSerializer = type.ContainingAssembly.Identity.Name != "PresentationFramework"
                 && HasMetadata(type, "System.Windows.Markup.XamlSerializerAttribute", "PresentationFramework", "WindowsBase", "System.Xaml");
             bool isScope = nameScope is not null && type.AllInterfaces.Any(item => SymbolEqualityComparer.Default.Equals(item, nameScope));
@@ -298,27 +364,47 @@ internal static class XamlPageSemanticProjection
                     page.Incomplete("x:FieldModifier requires a field-producing name on the same element.");
                 continue;
             }
-            if (names.Length != 1) { page.Incomplete("An element has competing name declarations; its field is withheld."); continue; }
+            if (names.Length != 1)
+            {
+                page.Incomplete("An element has competing name declarations; its field is withheld.");
+                continue;
+            }
             var attribute = names[0];
             string name = attribute.Value.Text;
             if (name.Length == 0) continue;
             if (name.Length > 512 || !XamlNameScopeIndex.ValidName(name) || !Identifier(name))
-            { page.Incomplete("A current XAML field name is incomplete or invalid."); continue; }
+            {
+                page.Incomplete("A current XAML field name is incomplete or invalid.");
+                continue;
+            }
             string modifier = element.Attribute(XamlSyntax.Language, "FieldModifier")?.Value.Text ?? "internal";
             if (modifier is not ("public" or "private" or "protected" or "internal" or "protected internal"))
-            { page.Incomplete("A current x:FieldModifier is not supported by the C# WPF compiler."); continue; }
+            {
+                page.Incomplete("A current x:FieldModifier is not supported by the C# WPF compiler.");
+                continue;
+            }
             var span = attribute.Value.Span(0, name.Length);
             fields.Add(new(name, type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat), TypeIdentity(type), modifier,
                 span.Start, span.Length, element.NameStart, element.NameLength));
             if (fields.Count > XamlNameScopeIndex.MaximumNames)
-            { page.Incomplete("The XAML page exceeds the 8,192-field declaration budget."); return; }
+            {
+                page.Incomplete("The XAML page exceeds the 8,192-field declaration budget.");
+                return;
+            }
         }
         foreach (var group in fields.GroupBy(field => field.Name, StringComparer.Ordinal))
         {
-            if (group.Count() != 1) { page.Incomplete("Duplicate XAML page field names are withheld from live declarations."); continue; }
+            if (group.Count() != 1)
+            {
+                page.Incomplete("Duplicate XAML page field names are withheld from live declarations.");
+                continue;
+            }
             var field = group.Single();
             if (field.Name == actualRoot.Name || field.Name == "InitializeComponent")
-            { page.Incomplete("A XAML field conflicts with its generated page class or initializer."); continue; }
+            {
+                page.Incomplete("A XAML field conflicts with its generated page class or initializer.");
+                continue;
+            }
             page.Fields.Add(field);
         }
     }
@@ -388,8 +474,14 @@ internal static class XamlPageSemanticProjection
                 _ => null
             };
             if (mapped is null || !mapped.EndsWith(".xaml", StringComparison.OrdinalIgnoreCase)) continue;
-            try { mappedPaths.Add(Normalize(System.IO.Path.IsPathRooted(mapped) ? mapped : System.IO.Path.Combine(System.IO.Path.GetDirectoryName(path)!, mapped))); }
-            catch (Exception exception) when (exception is ArgumentException or NotSupportedException or System.Security.SecurityException) { return null; }
+            try
+            {
+                mappedPaths.Add(Normalize(System.IO.Path.IsPathRooted(mapped) ? mapped : System.IO.Path.Combine(System.IO.Path.GetDirectoryName(path)!, mapped)));
+            }
+            catch (Exception exception) when (exception is ArgumentException or NotSupportedException or System.Security.SecurityException)
+            {
+                return null;
+            }
         }
         if (mappedPaths.Count != 1 || !pages.TryGetValue(mappedPaths.Single(), out var page)) return null;
         var styleConnector = Canonical(compilation, "System.Windows.Markup.IStyleConnector", "PresentationFramework", "System.Xaml");
@@ -424,9 +516,11 @@ internal static class XamlPageSemanticProjection
         }
         return null;
     }
+
     private static bool OrdinaryRoot(Compilation compilation, INamedTypeSymbol type) =>
         new[] { "System.Windows.FrameworkElement", "System.Windows.FrameworkContentElement", "System.Windows.ResourceDictionary" }
             .Any(name => Canonical(compilation, name, "PresentationFramework") is { } root && SchemaMembers.DerivesFrom(type, root));
+
     private static bool HasMetadata(INamedTypeSymbol type, string metadataName, params string[] assemblies)
     {
         int depth = 0;
@@ -435,6 +529,7 @@ internal static class XamlPageSemanticProjection
                 && assemblies.Contains(attribute.AttributeClass.ContainingAssembly.Identity.Name, StringComparer.Ordinal))) return true;
         return false;
     }
+
     private static INamedTypeSymbol? Canonical(Compilation compilation, string name, params string[] assemblies)
     {
         var matches = compilation.SourceModule.ReferencedAssemblySymbols.Where(assembly => assemblies.Contains(assembly.Identity.Name, StringComparer.Ordinal))
@@ -442,19 +537,25 @@ internal static class XamlPageSemanticProjection
             .Distinct<INamedTypeSymbol>(SymbolEqualityComparer.Default).Take(2).ToArray();
         return matches.Length == 1 ? matches[0] : null;
     }
+
     internal static string TypeIdentity(ITypeSymbol type) => type.ContainingAssembly.Identity.GetDisplayName() + "|" + type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+
     private static bool Identifier(string value) => value.Length != 0 && value[0] != '@' && (SyntaxFacts.IsValidIdentifier(value)
         || SyntaxFacts.GetKeywordKind(value) != SyntaxKind.None || SyntaxFacts.GetContextualKeywordKind(value) != SyntaxKind.None);
+
     private static string Escape(string value) => "@" + value;
     private static string Normalize(string path) => System.IO.Path.GetFullPath(path);
+
     // Shared authored XAML must not make these derived documents Roslyn-linked: each owning project has
     // independent symbols and can resolve different types, references, and conditional declarations.
     private static string SyntheticPath(Page page) => System.IO.Path.Combine(System.IO.Path.GetDirectoryName(page.Input.Path)!,
         ".wpfstudio", page.Input.ProjectId.Id.ToString("N"), System.IO.Path.GetFileName(page.Input.Path) + ".editor.g.cs");
+
     private sealed class ProjectPathComparer : IEqualityComparer<(ProjectId ProjectId, string Path)>
     {
         public bool Equals((ProjectId ProjectId, string Path) left, (ProjectId ProjectId, string Path) right) =>
             left.ProjectId == right.ProjectId && StringComparer.OrdinalIgnoreCase.Equals(left.Path, right.Path);
+
         public int GetHashCode((ProjectId ProjectId, string Path) value) => HashCode.Combine(value.ProjectId, StringComparer.OrdinalIgnoreCase.GetHashCode(value.Path));
     }
 }

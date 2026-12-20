@@ -74,7 +74,10 @@ public class WorkspaceIntegrationTests
         await File.WriteAllTextAsync(Path.Combine(directory, "Properties", "launchSettings.json"), "{\"profiles\":{\"Desktop\":{\"commandName\":\"Project\",\"commandLineArgs\":\"--label \\\"two words\\\"\",\"workingDirectory\":\".\",\"environmentVariables\":{\"FIXTURE_ENV\":\"ready\"}}}}");
         var build = new BuildService();
         var messages = new List<string>();
-        var result = await build.RunAsync(new BuildRequest(project), new SynchronousProgress<BuildOutputEvent>(e => { lock (messages) messages.Add(e.Text); }));
+        var result = await build.RunAsync(new BuildRequest(project), new SynchronousProgress<BuildOutputEvent>(e =>
+        {
+            lock (messages) messages.Add(e.Text);
+        }));
         Assert.True(result.ExitCode == 0, string.Join(Environment.NewLine, messages));
         await using var client = new WorkspaceClient();
         var snapshot = await client.LoadAsync(new LoadWorkspaceRequest(project));
@@ -193,7 +196,10 @@ public class WorkspaceIntegrationTests
         var source = Path.Combine(directory, "Sample.cs");
         await File.WriteAllTextAsync(source, "public class Sample { public string Name => \"pinned\"; }");
         var buildOutput = new List<string>();
-        var buildResult = await new BuildService().RunAsync(new BuildRequest(project), new SynchronousProgress<BuildOutputEvent>(line => { lock (buildOutput) buildOutput.Add(line.Text); }));
+        var buildResult = await new BuildService().RunAsync(new BuildRequest(project), new SynchronousProgress<BuildOutputEvent>(line =>
+        {
+            lock (buildOutput) buildOutput.Add(line.Text);
+        }));
         Assert.True(buildResult.ExitCode == 0, string.Join(Environment.NewLine, buildOutput));
         await using var client = new WorkspaceClient();
         var snapshot = await client.LoadAsync(new LoadWorkspaceRequest(project));
@@ -215,12 +221,19 @@ public class WorkspaceIntegrationTests
         var watch = System.Diagnostics.Stopwatch.StartNew();
         var result = await new BuildService().RunAsync(new BuildRequest(project), new SynchronousProgress<BuildOutputEvent>(output =>
         {
-            if (output.Text.Contains("WAIT_STARTED", StringComparison.Ordinal)) { observedWait = true; cancellation.CancelAfter(300); }
+            if (output.Text.Contains("WAIT_STARTED", StringComparison.Ordinal))
+            {
+                observedWait = true;
+                cancellation.CancelAfter(300);
+            }
         }), cancellation.Token);
         Assert.True(observedWait);
         Assert.True(result.Cancelled);
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(15));
     }
 
-    private sealed class SynchronousProgress<T>(Action<T> action) : IProgress<T> { public void Report(T value) => action(value); }
+    private sealed class SynchronousProgress<T>(Action<T> action) : IProgress<T>
+    {
+        public void Report(T value) => action(value);
+    }
 }

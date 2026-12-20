@@ -90,5 +90,6 @@ public static class FileTypes
         Filter("Images", [.. Types.Where(type => type.Value.Opening == FileOpening.Image).Select(type => "*" + type.Key)]),
         Filter("Markdown and tables", [.. Types.Where(type => type.Value.Preview != PreviewKind.None).Select(type => "*" + type.Key)]),
         "All files|*.*");
+
     private static string Filter(string name, params string[] patterns) => name + "|" + string.Join(';', patterns);
 }

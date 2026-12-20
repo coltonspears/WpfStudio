@@ -102,7 +102,11 @@ public static partial class BindingPathStateReader
                     stateName = kind == "Direct" ? "Direct" : accessorKind is "DependencyProperty" or "RuntimeProperty"
                         or "PropertyDescriptor (metadata not invoked)" or "Custom PropertyInfo (metadata not invoked)" ? "Resolved" : "UnsupportedAccessor";
                     if (shape.StateType.GetValue(state) is Type cachedType) valueType = BindingDiagnosticText.TypeName(cachedType);
-                    if (kind == "Unsupported") { stateName = "NotObserved"; blocked = true; }
+                    if (kind == "Unsupported")
+                    {
+                        stateName = "NotObserved";
+                        blocked = true;
+                    }
                 }
                 rows.Add(new(level, kind, name, stateName, ownerType, accessorKind, valueType, view));
             }
@@ -115,7 +119,9 @@ public static partial class BindingPathStateReader
                 targetType, fallback);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
-        { return Unavailable("WPF's cached path fields could not be read safely; no source path was evaluated."); }
+        {
+            return Unavailable("WPF's cached path fields could not be read safely; no source path was evaluated.");
+        }
     }
 
     private static string AccessorKind(object accessor)
@@ -180,7 +186,10 @@ public static partial class BindingPathStateReader
                     Fallback = Bits(flags.FieldType, "iUsingFallbackValue")
                 };
             }
-            catch (Exception exception) when (exception is not OutOfMemoryException) { return null; }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                return null;
+            }
         }
 
         private static FieldInfo Require(Type owner, string name, Type? expected = null)
@@ -189,6 +198,7 @@ public static partial class BindingPathStateReader
             if (expected is not null && field.FieldType != expected) throw new MissingFieldException();
             return field;
         }
+
         private static object Static(Type owner, string name) => Require(owner, name, typeof(object)).GetValue(null) ?? throw new MissingFieldException();
         private static int Number(Type type, string name) => Convert.ToInt32(Require(type, name).GetRawConstantValue());
         private static uint Bits(Type type, params string[] names) => names.Aggregate(0u, (bits, name) => bits | Convert.ToUInt32(Require(type, name).GetRawConstantValue()));

@@ -11,6 +11,7 @@ namespace WpfStudio.Workspace.Tests;
 public sealed class LensDeclarationTests
 {
     private static readonly CSharpParseOptions Options = new(LanguageVersion.Preview, preprocessorSymbols: ["DEBUG", "TRACE", "NET", "NET10_0", "NET10_0_OR_GREATER", "WINDOWS"]);
+
     private static int[] Sent(SyntaxTree tree) =>
         [.. WorkspaceEngine.LensDeclarations(tree.GetRoot()).Select(found => WorkspaceEngine.DeclarationSpan(found.Identifier).Start)];
 
@@ -47,7 +48,8 @@ public sealed class LensDeclarationTests
             var tree = CSharpSyntaxTree.ParseText(text, Options);
             var sent = Sent(tree);
             var found = CSharpDeclarations.Find(text);
-            files++; declarations += sent.Length;
+            files++;
+            declarations += sent.Length;
             wrong.AddRange(sent.Except(found).Select(start => $"missed {Place(start)}"));
             wrong.AddRange(found.Except(sent).Select(start => $"extra {Place(start)}"));
             string Place(int start) => $"{path}({tree.GetText().Lines.GetLinePosition(start).Line + 1})";

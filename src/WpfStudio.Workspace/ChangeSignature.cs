@@ -142,12 +142,22 @@ public static class ChangeSignature
             }
             var model = await call.Document.GetSemanticModelAsync(token).ConfigureAwait(false) ?? throw new InvalidOperationException("The C# semantic model is unavailable.");
             var site = MapArguments(call, model, original.Count, token);
-            if (site is null) { byHand.Add(where + ": the compiler could not match its arguments to the parameters"); continue; }
+            if (site is null)
+            {
+                byHand.Add(where + ": the compiler could not match its arguments to the parameters");
+                continue;
+            }
             string? custom = null;
             if (extension?.CallSiteValue is { } value)
             {
-                try { custom = value(site, model); }
-                catch (InvalidOperationException problem) { throw new InvalidOperationException(problem.Message + " (" + where + ")"); }
+                try
+                {
+                    custom = value(site, model);
+                }
+                catch (InvalidOperationException problem)
+                {
+                    throw new InvalidOperationException(problem.Message + " (" + where + ")");
+                }
             }
             var arrangement = Arrange(site, plan, custom);
             if (arrangement is null) continue;
@@ -311,7 +321,14 @@ public static class ChangeSignature
         var family = new List<ISymbol>();
         var seen = new HashSet<ISymbol>(SymbolEqualityComparer.Default);
         var queue = new Queue<ISymbol>();
-        void Add(ISymbol? member) { if (member is not null && seen.Add(member.OriginalDefinition)) { queue.Enqueue(member.OriginalDefinition); family.Add(member.OriginalDefinition); } }
+        void Add(ISymbol? member)
+        {
+            if (member is not null && seen.Add(member.OriginalDefinition))
+            {
+                queue.Enqueue(member.OriginalDefinition);
+                family.Add(member.OriginalDefinition);
+            }
+        }
         Add(target.Symbol);
         while (queue.Count > 0)
         {
@@ -380,7 +397,11 @@ public static class ChangeSignature
         var calls = new List<CallSite>();
         foreach (var site in found.Values)
         {
-            if (site.Kind != CallKind.Call) { calls.Add(site); continue; }
+            if (site.Kind != CallKind.Call)
+            {
+                calls.Add(site);
+                continue;
+            }
             var model = await site.Document.GetSemanticModelAsync(token).ConfigureAwait(false);
             var bound = model is null ? null : Normalize(BoundSymbol(site.Node, model, token));
             if (bound is not null && members.Contains(bound)) calls.Add(site);
@@ -654,10 +675,20 @@ public static class ChangeSignature
         ImmutableArray<IParameterSymbol> parameters;
         switch (operation)
         {
-            case IInvocationOperation invocation: arguments = invocation.Arguments; parameters = invocation.TargetMethod.Parameters; break;
-            case IObjectCreationOperation { Constructor: { } constructor } creation: arguments = creation.Arguments; parameters = constructor.Parameters; break;
-            case IPropertyReferenceOperation property: arguments = property.Arguments; parameters = property.Property.Parameters; break;
-            default: return null;
+            case IInvocationOperation invocation:
+                arguments = invocation.Arguments;
+                parameters = invocation.TargetMethod.Parameters;
+                break;
+            case IObjectCreationOperation { Constructor: { } constructor } creation:
+                arguments = creation.Arguments;
+                parameters = constructor.Parameters;
+                break;
+            case IPropertyReferenceOperation property:
+                arguments = property.Arguments;
+                parameters = property.Property.Parameters;
+                break;
+            default:
+                return null;
         }
         var list = ArgumentListOf(call.Node);
         var syntax = list switch
@@ -679,9 +710,17 @@ public static class ChangeSignature
             if (argument.Parameter is not { } parameter) return null;
             if (argument.ArgumentKind == ArgumentKind.DefaultValue) continue;
             // A params argument the compiler built from the elements written one by one: those are the elements.
-            if (argument.ArgumentKind is ArgumentKind.ParamArray or ArgumentKind.ParamCollection) { expanded = parameter.Ordinal; continue; }
+            if (argument.ArgumentKind is ArgumentKind.ParamArray or ArgumentKind.ParamCollection)
+            {
+                expanded = parameter.Ordinal;
+                continue;
+            }
             var node = argument.Syntax is ArgumentSyntax or AttributeArgumentSyntax ? argument.Syntax : argument.Syntax.Parent as AttributeArgumentSyntax;
-            if (node is not null && positions.TryGetValue(node, out var at)) { byParameter[parameter.Ordinal] = [at]; claimed.Add(at); }
+            if (node is not null && positions.TryGetValue(node, out var at))
+            {
+                byParameter[parameter.Ordinal] = [at];
+                claimed.Add(at);
+            }
             else if (reduced && parameter.Ordinal == 0) continue;
             else return null;
         }
@@ -708,7 +747,11 @@ public static class ChangeSignature
             var parameter = plan.Parameters[index];
             if (parameter.Original is int at)
             {
-                if (!site.ByParameter.TryGetValue(at, out var given)) { gap = true; continue; }
+                if (!site.ByParameter.TryGetValue(at, out var given))
+                {
+                    gap = true;
+                    continue;
+                }
                 // An override or implementation may name its parameters differently: a named argument takes the name of the member
                 // the call binds to, which keeps it unless this change renames it.
                 var argumentName = plan.Renamed.TryGetValue(at, out var renamed) ? renamed : site.Parameters.ElementAtOrDefault(at)?.Name ?? parameter.Name;
@@ -721,7 +764,11 @@ public static class ChangeSignature
                     slots.Add(new(null, null, argumentName, element, given));
                     continue;
                 }
-                if (expandedHere) { foreach (var element in given) slots.Add(new(element, null, null)); continue; }
+                if (expandedHere)
+                {
+                    foreach (var element in given) slots.Add(new(element, null, null));
+                    continue;
+                }
                 var existing = site.Arguments[given[0]];
                 var asNamed = gap || NameOf(existing) is not null;
                 named |= asNamed;
@@ -730,7 +777,11 @@ public static class ChangeSignature
             else
             {
                 var value = custom ?? parameter.CallSiteValue;
-                if (string.IsNullOrWhiteSpace(value)) { gap = true; continue; }
+                if (string.IsNullOrWhiteSpace(value))
+                {
+                    gap = true;
+                    continue;
+                }
                 // After a named argument a new one is named too, which reads better and stays valid wherever the others move.
                 slots.Add(new(null, value.Trim(), parameter.Named || gap || named ? parameter.Name : null));
                 named |= parameter.Named || gap;
@@ -991,10 +1042,21 @@ public static class ChangeSignature
         for (var index = 0; index < content.Count; index++)
         {
             var node = content[index];
-            if (removeNextBreak && node is XmlTextSyntax next && IsLineBreak(next)) { removeNextBreak = false; continue; }
+            if (removeNextBreak && node is XmlTextSyntax next && IsLineBreak(next))
+            {
+                removeNextBreak = false;
+                continue;
+            }
             removeNextBreak = false;
-            if (!slots.Contains(index)) { result.Add(node); continue; }
-            if (used < wanted.Count) { result.Add(wanted[used++]); }
+            if (!slots.Contains(index))
+            {
+                result.Add(node);
+                continue;
+            }
+            if (used < wanted.Count)
+            {
+                result.Add(wanted[used++]);
+            }
             else
             {
                 // A removed tag goes with the line break before it, or after it when it opens the comment.

@@ -14,7 +14,10 @@ public sealed class UnhandledFaultReporter(Dispatcher dispatcher, string directo
 {
     public bool Report(Exception exception, string source)
     {
-        try { logger()?.LogError(exception, "Unhandled exception on {Source}", source); }
+        try
+        {
+            logger()?.LogError(exception, "Unhandled exception on {Source}", source);
+        }
         catch { /* The host may already be disposed during shutdown; the file below still records the fault. */ }
         try
         {
@@ -26,8 +29,18 @@ public sealed class UnhandledFaultReporter(Dispatcher dispatcher, string directo
         _ = dispatcher.BeginInvoke(() =>
         {
             // A failure to display this fault must not be reported as another fault, which would never end.
-            try { show("Unexpected error: " + exception.Message, $"[{source}] {exception}"); }
-            catch (Exception ex) { try { logger()?.LogError(ex, "Could not show an unhandled exception"); } catch { } }
+            try
+            {
+                show("Unexpected error: " + exception.Message, $"[{source}] {exception}");
+            }
+            catch (Exception ex)
+            {
+                try
+                {
+                    logger()?.LogError(ex, "Could not show an unhandled exception");
+                }
+                catch { }
+            }
         });
         return true;
     }

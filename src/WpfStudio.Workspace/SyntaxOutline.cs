@@ -16,7 +16,10 @@ internal static class SyntaxOutline
     {
         if (root.FullSpan.IsEmpty) return [];
         var spans = new SortedSet<TextSpan>(Comparer<TextSpan>.Create((first, second) => first.Length != second.Length ? first.Length.CompareTo(second.Length) : first.Start.CompareTo(second.Start)));
-        void Add(TextSpan span) { if (span.Contains(selection) && span.Length > selection.Length) spans.Add(span); }
+        void Add(TextSpan span)
+        {
+            if (span.Contains(selection) && span.Length > selection.Length) spans.Add(span);
+        }
 
         var trivia = root.FindTrivia(selection.Start, findInsideTrivia: false);
         if (trivia.RawKind != 0 && !trivia.IsKind(SyntaxKind.WhitespaceTrivia) && !trivia.IsKind(SyntaxKind.EndOfLineTrivia) && trivia.Span.Contains(selection.Start))
@@ -73,6 +76,7 @@ internal static class SyntaxOutline
         AccessorListSyntax accessors => Span(accessors.Accessors),
         _ => null
     };
+
     private static TextSpan? Span<T>(SyntaxList<T> list) where T : SyntaxNode => list.Count == 0 ? null : TextSpan.FromBounds(list[0].SpanStart, list[^1].Span.End);
     private static TextSpan? Span<T>(SeparatedSyntaxList<T> list) where T : SyntaxNode => list.Count == 0 ? null : TextSpan.FromBounds(list[0].SpanStart, list[^1].Span.End);
 
@@ -103,11 +107,19 @@ internal static class SyntaxOutline
         int start = comment.Start, end = comment.End;
         for (int i = at - 1, breaks = 0; i >= 0 && breaks < 2; i--)
             if (list[i].IsKind(SyntaxKind.EndOfLineTrivia)) breaks++;
-            else if (list[i].IsKind(SyntaxKind.SingleLineCommentTrivia)) { start = list[i].SpanStart; breaks = 0; }
+            else if (list[i].IsKind(SyntaxKind.SingleLineCommentTrivia))
+            {
+                start = list[i].SpanStart;
+                breaks = 0;
+            }
             else if (!list[i].IsKind(SyntaxKind.WhitespaceTrivia)) break;
         for (int i = at + 1, breaks = 0; i < list.Count && breaks < 2; i++)
             if (list[i].IsKind(SyntaxKind.EndOfLineTrivia)) breaks++;
-            else if (list[i].IsKind(SyntaxKind.SingleLineCommentTrivia)) { end = list[i].Span.End; breaks = 0; }
+            else if (list[i].IsKind(SyntaxKind.SingleLineCommentTrivia))
+            {
+                end = list[i].Span.End;
+                breaks = 0;
+            }
             else if (!list[i].IsKind(SyntaxKind.WhitespaceTrivia)) break;
         return TextSpan.FromBounds(start, end);
     }
@@ -133,20 +145,45 @@ internal static class SyntaxOutline
             if (entries.Count >= MaximumDeclarations) break;
             switch (node)
             {
-                case TypeDeclarationSyntax type: Add(type.Identifier, type.Identifier.Text + type.TypeParameterList, Kind(type), null); break;
-                case EnumDeclarationSyntax type: Add(type.Identifier, type.Identifier.Text, "Enum", null); break;
-                case DelegateDeclarationSyntax type: Add(type.Identifier, type.Identifier.Text + type.TypeParameterList + Parameters(type.ParameterList), "Delegate", type.ReturnType); break;
-                case EnumMemberDeclarationSyntax member: Add(member.Identifier, member.Identifier.Text, "Enum member", null); break;
-                case MethodDeclarationSyntax member: Add(member.Identifier, member.Identifier.Text + member.TypeParameterList + Parameters(member.ParameterList), "Method", member.ReturnType); break;
-                case ConstructorDeclarationSyntax member: Add(member.Identifier, member.Identifier.Text + Parameters(member.ParameterList), "Constructor", null); break;
+                case TypeDeclarationSyntax type:
+                    Add(type.Identifier, type.Identifier.Text + type.TypeParameterList, Kind(type), null);
+                    break;
+                case EnumDeclarationSyntax type:
+                    Add(type.Identifier, type.Identifier.Text, "Enum", null);
+                    break;
+                case DelegateDeclarationSyntax type:
+                    Add(type.Identifier, type.Identifier.Text + type.TypeParameterList + Parameters(type.ParameterList), "Delegate", type.ReturnType);
+                    break;
+                case EnumMemberDeclarationSyntax member:
+                    Add(member.Identifier, member.Identifier.Text, "Enum member", null);
+                    break;
+                case MethodDeclarationSyntax member:
+                    Add(member.Identifier, member.Identifier.Text + member.TypeParameterList + Parameters(member.ParameterList), "Method", member.ReturnType);
+                    break;
+                case ConstructorDeclarationSyntax member:
+                    Add(member.Identifier, member.Identifier.Text + Parameters(member.ParameterList), "Constructor", null);
+                    break;
                 case LocalFunctionStatementSyntax member when member.Parent is GlobalStatementSyntax:
-                    Add(member.Identifier, member.Identifier.Text + member.TypeParameterList + Parameters(member.ParameterList), "Method", member.ReturnType); break;
-                case DestructorDeclarationSyntax member: Add(member.Identifier, "~" + member.Identifier.Text + "()", "Method", null); break;
-                case PropertyDeclarationSyntax member: Add(member.Identifier, member.Identifier.Text, "Property", member.Type); break;
-                case IndexerDeclarationSyntax member: Add(member.ThisKeyword, "this" + Parameters(member.ParameterList), "Property", member.Type); break;
-                case EventDeclarationSyntax member: Add(member.Identifier, member.Identifier.Text, "Event", member.Type); break;
-                case OperatorDeclarationSyntax member: Add(member.OperatorToken, "operator " + member.OperatorToken.Text + Parameters(member.ParameterList), "Method", member.ReturnType); break;
-                case ConversionOperatorDeclarationSyntax member: Add(member.Type.GetFirstToken(), "operator " + Compact(member.Type) + Parameters(member.ParameterList), "Method", member.Type); break;
+                    Add(member.Identifier, member.Identifier.Text + member.TypeParameterList + Parameters(member.ParameterList), "Method", member.ReturnType);
+                    break;
+                case DestructorDeclarationSyntax member:
+                    Add(member.Identifier, "~" + member.Identifier.Text + "()", "Method", null);
+                    break;
+                case PropertyDeclarationSyntax member:
+                    Add(member.Identifier, member.Identifier.Text, "Property", member.Type);
+                    break;
+                case IndexerDeclarationSyntax member:
+                    Add(member.ThisKeyword, "this" + Parameters(member.ParameterList), "Property", member.Type);
+                    break;
+                case EventDeclarationSyntax member:
+                    Add(member.Identifier, member.Identifier.Text, "Event", member.Type);
+                    break;
+                case OperatorDeclarationSyntax member:
+                    Add(member.OperatorToken, "operator " + member.OperatorToken.Text + Parameters(member.ParameterList), "Method", member.ReturnType);
+                    break;
+                case ConversionOperatorDeclarationSyntax member:
+                    Add(member.Type.GetFirstToken(), "operator " + Compact(member.Type) + Parameters(member.ParameterList), "Method", member.Type);
+                    break;
                 case BaseFieldDeclarationSyntax field:
                     var kind = field is EventFieldDeclarationSyntax ? "Event" : field.Modifiers.Any(SyntaxKind.ConstKeyword) ? "Constant" : "Field";
                     foreach (var variable in field.Declaration.Variables) Add(variable.Identifier, variable.Identifier.Text, kind, field.Declaration.Type);

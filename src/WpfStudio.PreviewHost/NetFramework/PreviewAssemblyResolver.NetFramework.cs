@@ -22,8 +22,14 @@ internal sealed partial class PreviewAssemblyResolver
     {
         PrependNativeSearchPath();
         // By name, so it lands in the same context as everything else the runtime binds. A real run loads it this way too.
-        try { return Assembly.Load(AssemblyName.GetAssemblyName(shadowAssembly)); }
-        catch (FileNotFoundException) { return LoadFromPath(shadowAssembly); }
+        try
+        {
+            return Assembly.Load(AssemblyName.GetAssemblyName(shadowAssembly));
+        }
+        catch (FileNotFoundException)
+        {
+            return LoadFromPath(shadowAssembly);
+        }
     }
 
     /// <summary>UnsafeLoadFrom because a vendor's library copied from a download keeps its mark of the web, and this is a build the user asked to preview.</summary>

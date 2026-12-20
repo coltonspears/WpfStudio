@@ -10,7 +10,14 @@ public sealed class GrpcExportAndStorageTests : IDisposable
 {
     private readonly string _folder = Path.Combine(Path.GetTempPath(), "wpfstudio-grpc-store-" + Guid.NewGuid().ToString("N")[..8]);
 
-    public void Dispose() { try { Directory.Delete(_folder, recursive: true); } catch (IOException) { } }
+    public void Dispose()
+    {
+        try
+        {
+            Directory.Delete(_folder, recursive: true);
+        }
+        catch (IOException) { }
+    }
 
     private static ApiRequest Request(string url) => new()
     {

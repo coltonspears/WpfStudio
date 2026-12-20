@@ -86,8 +86,14 @@ public sealed class ConPtySession : IAsyncDisposable
             var block = options.Environment is { } variables ? Marshal.StringToHGlobalUni(EnvironmentBlock(variables)) : 0;
             // Suspended (0x4): the program runs only once it is held below. One that ends at once, such as `cmd /c echo`, could
             // otherwise end before it is looked up by id, and that lookup fails for a process that is no longer running.
-            try { Check(Native.CreateProcess(executable, command, 0, 0, false, 0x00080000 | 0x00000400 | 0x00000004, block, workingDirectory, ref startup, out information)); }
-            finally { if (block != 0) Marshal.FreeHGlobal(block); }
+            try
+            {
+                Check(Native.CreateProcess(executable, command, 0, 0, false, 0x00080000 | 0x00000400 | 0x00000004, block, workingDirectory, ref startup, out information));
+            }
+            finally
+            {
+                if (block != 0) Marshal.FreeHGlobal(block);
+            }
             // Opening Handle while the creation handle is still open retains the OS process object, so the id cannot be
             // reused by an unrelated process before Kill(entireProcessTree) looks it up on close.
             try
@@ -123,7 +129,10 @@ public sealed class ConPtySession : IAsyncDisposable
             if (startedProcess is not null)
             {
                 startedProcess.Exited -= OnProcessExited;
-                try { if (!startedProcess.HasExited) startedProcess.Kill(entireProcessTree: true); }
+                try
+                {
+                    if (!startedProcess.HasExited) startedProcess.Kill(entireProcessTree: true);
+                }
                 catch (InvalidOperationException) { }
                 catch (Win32Exception) { }
                 startedProcess.Dispose();
@@ -139,33 +148,52 @@ public sealed class ConPtySession : IAsyncDisposable
         }
         finally
         {
-            readInput.Dispose(); writeOutput?.Dispose();
+            readInput.Dispose();
+            writeOutput?.Dispose();
             if (attributesInitialized) Native.DeleteProcThreadAttributeList(attributes);
             if (attributes != 0) Marshal.FreeHGlobal(attributes);
         }
     }
+
     private void OnProcessExited(object? sender, EventArgs args)
     {
-        try { exited.TrySetResult(process.ExitCode); }
-        catch (Exception ex) when (ex is InvalidOperationException or Win32Exception) { exited.TrySetResult(-1); }
+        try
+        {
+            exited.TrySetResult(process.ExitCode);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or Win32Exception)
+        {
+            exited.TrySetResult(-1);
+        }
     }
+
     /// <summary>The IDE's environment with <paramref name="variables"/> set over it, sorted as Windows expects, in CreateProcess's block format.</summary>
     internal static string EnvironmentBlock(IReadOnlyDictionary<string, string> variables)
     {
         var merged = new SortedDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (System.Collections.DictionaryEntry entry in System.Environment.GetEnvironmentVariables()) merged[(string)entry.Key] = (string?)entry.Value ?? "";
-        foreach (var (name, value) in variables) { if (name.Length > 0 && !name.Contains('=', StringComparison.Ordinal)) merged[name] = value; }
+        foreach (var (name, value) in variables)
+        {
+            if (name.Length > 0 && !name.Contains('=', StringComparison.Ordinal)) merged[name] = value;
+        }
         var block = new StringBuilder();
         foreach (var (name, value) in merged) block.Append(name).Append('=').Append(value).Append('\0');
         return block.Append('\0').ToString();
     }
+
     /// <summary>Ends the program and everything it started, but leaves the pseudoconsole open, so its output can still be read.</summary>
     public void Terminate()
     {
         if (Volatile.Read(ref disposed) != 0) return;
-        try { if (!process.HasExited) process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { } catch (Win32Exception) { }
+        try
+        {
+            if (!process.HasExited) process.Kill(entireProcessTree: true);
+        }
+        catch (InvalidOperationException) { } catch (Win32Exception) { }
     }
+
     public ValueTask WriteAsync(string text, CancellationToken cancellationToken = default) => input.Writer.WriteAsync(Encoding.UTF8.GetBytes(text), cancellationToken);
+
     public void Resize(int columns, int rows)
     {
         if (Volatile.Read(ref disposed) != 0 || Volatile.Read(ref pseudoConsole) is not { IsInvalid: false } handle) return;
@@ -182,6 +210,7 @@ public sealed class ConPtySession : IAsyncDisposable
             if (addedRef) handle.DangerousRelease();
         }
     }
+
     private void ReadOutput()
     {
         var buffer = new byte[16384];
@@ -193,33 +222,61 @@ public sealed class ConPtySession : IAsyncDisposable
                 if (Volatile.Read(ref disposed) != 0) continue; // Drain the final ConPTY frame during teardown.
                 var chunk = buffer.AsSpan(0, count).ToArray();
                 // An observer that fails stops observing; the terminal itself keeps reading.
-                try { observeOutput?.Invoke(chunk); }
-                catch (Exception ex) when (ex is not OutOfMemoryException) { observeOutput = null; Error?.Invoke("Reading the output stopped: " + ex.Message); }
+                try
+                {
+                    observeOutput?.Invoke(chunk);
+                }
+                catch (Exception ex) when (ex is not OutOfMemoryException)
+                {
+                    observeOutput = null;
+                    Error?.Invoke("Reading the output stopped: " + ex.Message);
+                }
 #pragma warning disable VSTHRD002 // This thread exists to block, and waits on nothing that needs it; a full channel is what pauses reading.
-                try { output.Writer.WriteAsync(chunk, lifetime.Token).AsTask().GetAwaiter().GetResult(); }
+                try
+                {
+                    output.Writer.WriteAsync(chunk, lifetime.Token).AsTask().GetAwaiter().GetResult();
+                }
 #pragma warning restore VSTHRD002
                 catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
             }
         }
-        catch (Exception ex) when (ex is IOException or ObjectDisposedException) { if (Volatile.Read(ref disposed) == 0 && ex is not IOException) Error?.Invoke(ex.Message); }
-        finally { output.Writer.TryComplete(); }
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException)
+        {
+            if (Volatile.Read(ref disposed) == 0 && ex is not IOException) Error?.Invoke(ex.Message);
+        }
+        finally
+        {
+            output.Writer.TryComplete();
+        }
     }
+
     private async Task WriteInputAsync()
     {
         try
         {
             await foreach (var bytes in input.Reader.ReadAllAsync(lifetime.Token).ConfigureAwait(false))
-            { inputStream.Write(bytes); inputStream.Flush(); }
+            {
+                inputStream.Write(bytes);
+                inputStream.Flush();
+            }
         }
-        catch (Exception ex) when (ex is IOException or ObjectDisposedException or OperationCanceledException) { if (!lifetime.IsCancellationRequested) Error?.Invoke(ex.Message); }
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException or OperationCanceledException)
+        {
+            if (!lifetime.IsCancellationRequested) Error?.Invoke(ex.Message);
+        }
     }
+
     public async ValueTask DisposeAsync()
     {
         if (Interlocked.Exchange(ref disposed, 1) != 0) return;
         Closed?.Invoke();
         await lifetime.CancelAsync().ConfigureAwait(false);
         input.Writer.TryComplete();
-        try { if (!process.HasExited) process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { } catch (Win32Exception) { }
+        try
+        {
+            if (!process.HasExited) process.Kill(entireProcessTree: true);
+        }
+        catch (InvalidOperationException) { } catch (Win32Exception) { }
         var console = Interlocked.Exchange(ref pseudoConsole, null);
         if (console is not null) await Task.Run(console.Dispose).ConfigureAwait(false);
         // Closing the pseudoconsole ends the reader at the end of its output and the writer at its broken pipe. The streams are
@@ -231,43 +288,101 @@ public sealed class ConPtySession : IAsyncDisposable
         if (!exited.Task.IsCompleted)
         {
             using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(2));
-            try { await process.WaitForExitAsync(deadline.Token).ConfigureAwait(false); OnProcessExited(null, EventArgs.Empty); }
+            try
+            {
+                await process.WaitForExitAsync(deadline.Token).ConfigureAwait(false);
+                OnProcessExited(null, EventArgs.Empty);
+            }
             catch (Exception ex) when (ex is OperationCanceledException or InvalidOperationException or Win32Exception) { }
         }
         exited.TrySetResult(-1);
         process.Exited -= OnProcessExited;
-        process.Dispose(); lifetime.Dispose();
+        process.Dispose();
+        lifetime.Dispose();
     }
-    private static void Check(bool success) { if (!success) throw new Win32Exception(Marshal.GetLastWin32Error()); }
+
+    private static void Check(bool success)
+    {
+        if (!success) throw new Win32Exception(Marshal.GetLastWin32Error());
+    }
+
     private sealed class SafePseudoConsoleHandle() : SafeHandleZeroOrMinusOneIsInvalid(ownsHandle: true)
     {
         internal SafePseudoConsoleHandle(nint handle) : this() => SetHandle(handle);
+
         protected override bool ReleaseHandle()
         {
             Native.ClosePseudoConsole(handle);
             return true;
         }
     }
-    [StructLayout(LayoutKind.Sequential)] private readonly record struct Coord(short X, short Y);
-    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] private struct StartupInfo
+
+    [StructLayout(LayoutKind.Sequential)]
+    private readonly record struct Coord(short X, short Y);
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct StartupInfo
     {
-        public int cb; public nint lpReserved, lpDesktop, lpTitle; public int dwX, dwY, dwXSize, dwYSize, dwXCountChars, dwYCountChars, dwFillAttribute, dwFlags;
-        public short wShowWindow, cbReserved2; public nint lpReserved2, hStdInput, hStdOutput, hStdError;
+        public int cb;
+        public nint lpReserved, lpDesktop, lpTitle;
+        public int dwX, dwY, dwXSize, dwYSize, dwXCountChars, dwYCountChars, dwFillAttribute, dwFlags;
+        public short wShowWindow, cbReserved2;
+        public nint lpReserved2, hStdInput, hStdOutput, hStdError;
     }
-    [StructLayout(LayoutKind.Sequential)] private struct StartupInfoEx { public StartupInfo StartupInfo; public nint AttributeList; }
-    [StructLayout(LayoutKind.Sequential)] private struct ProcessInformation { public nint Process, Thread; public int ProcessId, ThreadId; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct StartupInfoEx
+    {
+        public StartupInfo StartupInfo;
+        public nint AttributeList;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ProcessInformation
+    {
+        public nint Process, Thread;
+        public int ProcessId, ThreadId;
+    }
+
     private static class Native
     {
-        [DllImport("kernel32.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)] internal static extern bool CreatePipe(out SafeFileHandle read, out SafeFileHandle write, nint attributes, int size);
-        [DllImport("kernel32.dll")] internal static extern int CreatePseudoConsole(Coord size, SafeFileHandle input, SafeFileHandle output, uint flags, out nint console);
-        [DllImport("kernel32.dll")] internal static extern int ResizePseudoConsole(nint console, Coord size);
-        [DllImport("kernel32.dll")] internal static extern void ClosePseudoConsole(nint console);
-        [DllImport("kernel32.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)] internal static extern bool InitializeProcThreadAttributeList(nint list, int count, int flags, ref nuint size);
-        [DllImport("kernel32.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)] internal static extern bool UpdateProcThreadAttribute(nint list, uint flags, nuint attribute, nint value, nuint size, nint previous, nint returnSize);
-        [DllImport("kernel32.dll")] internal static extern void DeleteProcThreadAttributeList(nint list);
-        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "CreateProcessW")] [return: MarshalAs(UnmanagedType.Bool)] internal static extern bool CreateProcess(string? application, StringBuilder command, nint processAttributes, nint threadAttributes, [MarshalAs(UnmanagedType.Bool)] bool inherit, uint flags, nint environment, string directory, ref StartupInfoEx startup, out ProcessInformation process);
-        [DllImport("kernel32.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)] internal static extern bool TerminateProcess(nint process, uint exitCode);
-        [DllImport("kernel32.dll", SetLastError = true)] internal static extern uint ResumeThread(nint thread);
-        [DllImport("kernel32.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)] internal static extern bool CloseHandle(nint handle);
+        [DllImport("kernel32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool CreatePipe(out SafeFileHandle read, out SafeFileHandle write, nint attributes, int size);
+
+        [DllImport("kernel32.dll")]
+        internal static extern int CreatePseudoConsole(Coord size, SafeFileHandle input, SafeFileHandle output, uint flags, out nint console);
+
+        [DllImport("kernel32.dll")]
+        internal static extern int ResizePseudoConsole(nint console, Coord size);
+
+        [DllImport("kernel32.dll")]
+        internal static extern void ClosePseudoConsole(nint console);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool InitializeProcThreadAttributeList(nint list, int count, int flags, ref nuint size);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool UpdateProcThreadAttribute(nint list, uint flags, nuint attribute, nint value, nuint size, nint previous, nint returnSize);
+
+        [DllImport("kernel32.dll")]
+        internal static extern void DeleteProcThreadAttributeList(nint list);
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "CreateProcessW")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool CreateProcess(string? application, StringBuilder command, nint processAttributes, nint threadAttributes, [MarshalAs(UnmanagedType.Bool)] bool inherit, uint flags, nint environment, string directory, ref StartupInfoEx startup, out ProcessInformation process);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool TerminateProcess(nint process, uint exitCode);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        internal static extern uint ResumeThread(nint thread);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool CloseHandle(nint handle);
     }
 }

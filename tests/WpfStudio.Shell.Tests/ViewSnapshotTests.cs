@@ -173,7 +173,11 @@ public sealed class ViewSnapshotTests : IAsyncLifetime
         source = source with { Settings = source.Settings with { Width = 320, Height = 200 } };
         await model.ApproveFromDesignerAsync(source);
         var requests = new List<PreviewRequest>();
-        renderer.Draw = request => { lock (requests) requests.Add(request); return Picture(); };
+        renderer.Draw = request =>
+        {
+            lock (requests) requests.Add(request);
+            return Picture();
+        };
 
         await model.CompareAllAsync();
 
@@ -189,7 +193,11 @@ public sealed class ViewSnapshotTests : IAsyncLifetime
         var (model, _, renderer) = Create();
         for (int view = 0; view < 3; view++) await model.ApproveFromDesignerAsync(await ViewAsync($"Views/View{view}.xaml"));
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        renderer.Wait = async token => { started.TrySetResult(); await Task.Delay(Timeout.Infinite, token); };
+        renderer.Wait = async token =>
+        {
+            started.TrySetResult();
+            await Task.Delay(Timeout.Infinite, token);
+        };
 
         var run = model.CompareAllAsync();
         await started.Task.WaitAsync(TimeSpan.FromMinutes(1));
@@ -329,7 +337,10 @@ public sealed class ViewSnapshotTests : IAsyncLifetime
             for (int x = 20; x < 30; x++)
             {
                 int offset = y * image.Stride + x * 4;
-                image.Pixels[offset] = blue; image.Pixels[offset + 1] = green; image.Pixels[offset + 2] = red; image.Pixels[offset + 3] = 255;
+                image.Pixels[offset] = blue;
+                image.Pixels[offset + 1] = green;
+                image.Pixels[offset + 2] = red;
+                image.Pixels[offset + 3] = 255;
             }
         return image;
     }
@@ -337,7 +348,12 @@ public sealed class ViewSnapshotTests : IAsyncLifetime
     private sealed class FakeRenderer : IViewSnapshotRenderer
     {
         private int _renders;
-        public SnapshotImage Picture { set => Draw = _ => value; }
+
+        public SnapshotImage Picture
+        {
+            set => Draw = _ => value;
+        }
+
         public Func<PreviewRequest, SnapshotImage> Draw { get; set; } = _ => ViewSnapshotTests.Picture();
         public Func<CancellationToken, Task>? Wait { get; set; }
         public string? Error { get; set; }
@@ -370,12 +386,23 @@ public sealed class ViewSnapshotTests : IAsyncLifetime
         public CancellationToken Lifetime => CancellationToken.None;
         public IReadOnlyList<ViewSnapshotProject> SnapshotProjects() => [new(project)];
         public IReadOnlyDictionary<string, string> OpenXamlTexts() => new Dictionary<string, string>(OpenTexts, StringComparer.OrdinalIgnoreCase);
-        public Task<bool> ConfirmAsync(string title, string message) { Confirmations.Add(title); return Task.FromResult(Confirm); }
+
+        public Task<bool> ConfirmAsync(string title, string message)
+        {
+            Confirmations.Add(title);
+            return Task.FromResult(Confirm);
+        }
+
         public Task OpenViewAsync(string path) => Task.CompletedTask;
         public void RevealFolder(string path) { }
         public void ReportStatus(string status) => Statuses.Add(status);
         public void SnapshotOverlayChanged(bool isOpen) { }
         public Task<SnapshotLocation> LoadSnapshotLocationAsync(string workspacePath, CancellationToken token) => Task.FromResult(SavedLocation ?? SnapshotLocation.ProjectFolder);
-        public Task SaveSnapshotLocationAsync(string workspacePath, SnapshotLocation location, CancellationToken token) { SavedLocation = location; return Task.CompletedTask; }
+
+        public Task SaveSnapshotLocationAsync(string workspacePath, SnapshotLocation location, CancellationToken token)
+        {
+            SavedLocation = location;
+            return Task.CompletedTask;
+        }
     }
 }

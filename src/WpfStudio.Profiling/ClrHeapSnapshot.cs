@@ -11,6 +11,7 @@ public sealed partial class ClrHeapSnapshot : IDisposable
 {
     private static readonly string[] DisposedFieldNames =
         ["_disposed", "disposed", "_isDisposed", "isDisposed", "m_disposed", "m_isDisposed", "_disposedValue", "disposedValue", "<IsDisposed>k__BackingField", "<Disposed>k__BackingField"];
+
     private readonly DataTarget _target;
     private readonly ClrRuntime _runtime;
     private readonly Dictionary<ulong, int> _addresses;
@@ -23,7 +24,13 @@ public sealed partial class ClrHeapSnapshot : IDisposable
 
     private ClrHeapSnapshot(DataTarget target, ClrRuntime runtime, Dictionary<ulong, int> addresses,
         HeapAnalysis analysis, HeapSummary summary)
-    { _target = target; _runtime = runtime; _addresses = addresses; Analysis = analysis; Summary = summary; }
+    {
+        _target = target;
+        _runtime = runtime;
+        _addresses = addresses;
+        Analysis = analysis;
+        Summary = summary;
+    }
 
     public static ClrHeapSnapshot Open(HeapCaptureRequest request, CancellationToken token = default) =>
         Open(request, HeapBudget.For(request), token);
@@ -39,11 +46,13 @@ public sealed partial class ClrHeapSnapshot : IDisposable
             SymbolCachePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WpfStudio", "Symbols"),
             Limits = new DataTargetLimits()
         };
-        DataTarget target; string source;
+        DataTarget target;
+        string source;
         if (request.DumpPath is string path)
         {
             path = Path.GetFullPath(path);
-            target = DataTarget.LoadDump(path, options); source = path;
+            target = DataTarget.LoadDump(path, options);
+            source = path;
         }
         else
         {
@@ -55,8 +64,15 @@ public sealed partial class ClrHeapSnapshot : IDisposable
             source = $"{process.ProcessName} (PID {process.Id})";
             var snapshot = DataTarget.CreateSnapshotAndAttach(process.Id, options);
             // The snapshot is immutable, so its memory is read in cached pages instead of one system call per read.
-            try { target = new DataTarget(new CachingDataReader(snapshot, Environment.Is64BitProcess ? 512L << 20 : 96L << 20), options); }
-            catch { snapshot.Dispose(); throw; }
+            try
+            {
+                target = new DataTarget(new CachingDataReader(snapshot, Environment.Is64BitProcess ? 512L << 20 : 96L << 20), options);
+            }
+            catch
+            {
+                snapshot.Dispose();
+                throw;
+            }
         }
         ClrRuntime? runtime = null;
         try
@@ -68,7 +84,10 @@ public sealed partial class ClrHeapSnapshot : IDisposable
             if ((uint)request.RuntimeIndex >= target.ClrVersions.Length) throw new ArgumentException("The requested CLR runtime index is not present in this capture.");
             var info = target.ClrVersions[request.RuntimeIndex];
             if (request.DumpPath is not null) ValidateDumpArchitecture(target, info);
-            try { runtime = string.IsNullOrWhiteSpace(request.DacPath) ? info.CreateRuntime() : info.CreateRuntime(Path.GetFullPath(request.DacPath)); }
+            try
+            {
+                runtime = string.IsNullOrWhiteSpace(request.DacPath) ? info.CreateRuntime() : info.CreateRuntime(Path.GetFullPath(request.DacPath));
+            }
             catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
             {
                 throw new InvalidDataException($"Could not load the matching DAC for {info.Flavor} {info.Version} ({target.DataReader.Architecture}). " +
@@ -76,37 +95,55 @@ public sealed partial class ClrHeapSnapshot : IDisposable
                     ex.Message, ex);
             }
             var heap = runtime.Heap;
-            var timings = new List<KeyValuePair<string, double>>(); var clock = Stopwatch.StartNew();
-            void Stage(string name) { timings.Add(new(name, clock.Elapsed.TotalMilliseconds)); clock.Restart(); }
+            var timings = new List<KeyValuePair<string, double>>();
+            var clock = Stopwatch.StartNew();
+            void Stage(string name)
+            {
+                timings.Add(new(name, clock.Elapsed.TotalMilliseconds));
+                clock.Restart();
+            }
             Stage("Open runtime");
             if (!heap.CanWalkHeap) throw new InvalidDataException("The CLR heap is not walkable in this capture. Capture a full dump when the runtime is in a consistent state.");
-            var notes = new HashSet<string>(StringComparer.Ordinal); var complete = true;
+            var notes = new HashSet<string>(StringComparer.Ordinal);
+            var complete = true;
             if (target.ClrVersions.Length > 1)
                 notes.Add($"This capture contains {target.ClrVersions.Length} runtimes. The analysis covers runtime index {request.RuntimeIndex} only.");
-            var types = new List<HeapType>(); var typeIds = new Dictionary<string, int>(StringComparer.Ordinal);
+            var types = new List<HeapType>();
+            var typeIds = new Dictionary<string, int>(StringComparer.Ordinal);
             var typeByMethodTable = new Dictionary<ulong, int>();
-            var objects = new List<HeapObject>(); var addresses = new Dictionary<ulong, int>();
+            var objects = new List<HeapObject>();
+            var addresses = new Dictionary<ulong, int>();
             var extras = new HeapExtras { PointerSize = target.DataReader.PointerSize };
             var probes = new Dictionary<ulong, TypeProbe>();
-            long stringChars = 0; var stringsScanned = 0;
-            var pointerSize = target.DataReader.PointerSize; var reader = target.DataReader;
+            long stringChars = 0;
+            var stringsScanned = 0;
+            var pointerSize = target.DataReader.PointerSize;
+            var reader = target.DataReader;
             // Static names label reference slots while the heap is walked, so they are resolved first.
             var staticNames = ReadStaticNames(runtime, token, notes);
             var dependents = ReadDependentHandles(runtime, out var handlesComplete);
             // Missing key -> value edges can make reachable objects look collectible, so a partial handle table is incomplete data.
             if (!handlesComplete) Incomplete("Some dependent handles could not be read. Values kept alive by ConditionalWeakTable may appear unrooted.");
             Stage("Static names and handles");
-            var labels = new List<string>(); var labelIds = new Dictionary<string, int>(StringComparer.Ordinal);
+            var labels = new List<string>();
+            var labelIds = new Dictionary<string, int>(StringComparer.Ordinal);
             var fieldLabels = new Dictionary<(ulong MethodTable, int Offset), int>();
             // Targets are resolved after the walk: a reference can point at an object that has not been enumerated yet.
-            var edges = new List<HeapEdge>(); var edgeTargets = new List<ulong>();
-            var buffer = new byte[64 * 1024]; var referencesFull = false;
-            var stringBuffer = new byte[4096]; var stringLookup = extras.Strings.GetAlternateLookup<ReadOnlySpan<char>>();
+            var edges = new List<HeapEdge>();
+            var edgeTargets = new List<ulong>();
+            var buffer = new byte[64 * 1024];
+            var referencesFull = false;
+            var stringBuffer = new byte[4096];
+            var stringLookup = extras.Strings.GetAlternateLookup<ReadOnlySpan<char>>();
             ClrSegment? segment = null;
             foreach (var obj in heap.EnumerateObjects(carefully: true))
             {
                 token.ThrowIfCancellationRequested();
-                if (!obj.IsValid) { Incomplete("Some object headers are missing or invalid."); continue; }
+                if (!obj.IsValid)
+                {
+                    Incomplete("Some object headers are missing or invalid.");
+                    continue;
+                }
                 if (segment is null || !segment.ObjectRange.Contains(obj.Address)) segment = heap.GetSegmentByAddress(obj.Address);
                 if (obj.IsFree)
                 {
@@ -114,15 +151,29 @@ public sealed partial class ClrHeapSnapshot : IDisposable
                     if (segment?.GetGeneration(obj.Address) == Generation.Large) extras.LargeFreeBytes += (long)obj.Size;
                     continue;
                 }
-                if (objects.Count >= budget.Objects) { Incomplete(budget.ObjectLimitNote()); break; }
-                if (budget.Exceeds(objects.Count + 1L, edges.Count)) { Incomplete(budget.MemoryLimitNote()); break; }
+                if (objects.Count >= budget.Objects)
+                {
+                    Incomplete(budget.ObjectLimitNote());
+                    break;
+                }
+                if (budget.Exceeds(objects.Count + 1L, edges.Count))
+                {
+                    Incomplete(budget.MemoryLimitNote());
+                    break;
+                }
                 var type = obj.Type!;
                 if (!typeByMethodTable.TryGetValue(type.MethodTable, out var typeId))
                 {
                     var name = type.Name ?? "<unknown type>";
-                    var module = Path.GetFileName(type.Module.Name ?? "<unknown module>"); var key = module + "|" + name;
+                    var module = Path.GetFileName(type.Module.Name ?? "<unknown module>");
+                    var key = module + "|" + name;
                     // Distinct method tables can share a name (an assembly loaded twice); they stay one type, as before.
-                    if (!typeIds.TryGetValue(key, out typeId)) { typeId = types.Count; typeIds.Add(key, typeId); types.Add(new(key, name, module, obj.IsDelegate)); }
+                    if (!typeIds.TryGetValue(key, out typeId))
+                    {
+                        typeId = types.Count;
+                        typeIds.Add(key, typeId);
+                        types.Add(new(key, name, module, obj.IsDelegate));
+                    }
                     typeByMethodTable.Add(type.MethodTable, typeId);
                 }
                 var id = objects.Count;
@@ -133,7 +184,10 @@ public sealed partial class ClrHeapSnapshot : IDisposable
                 }
                 objects.Add(new(obj.Address, typeId, checked((long)obj.Size), segment is null ? HeapGeneration.Unknown : ToGeneration(segment.GetGeneration(obj.Address))));
                 if (!probes.TryGetValue(type.MethodTable, out var probe)) probes[type.MethodTable] = probe = TypeProbe.For(type, pointerSize);
-                try { Observe(obj, id, probe); }
+                try
+                {
+                    Observe(obj, id, probe);
+                }
                 catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException) { }
                 var readable = referencesFull || ReadReferences(obj, type, id);
                 if (!readable || heap.IsObjectCorrupted(obj.Address, out _))
@@ -142,21 +196,31 @@ public sealed partial class ClrHeapSnapshot : IDisposable
             if (objects.Count == 0) notes.Add("No allocated managed objects were enumerated.");
             Stage("Objects and references");
             // Resolve and compact: references outside the enumerated heap are dropped.
-            var referencesRead = edges.Count; var kept = 0;
+            var referencesRead = edges.Count;
+            var kept = 0;
             for (var i = 0; i < edges.Count; i++)
             {
-                if (!addresses.TryGetValue(edgeTargets[i], out var to)) { Incomplete("Some referenced objects were outside the enumerated heap."); continue; }
+                if (!addresses.TryGetValue(edgeTargets[i], out var to))
+                {
+                    Incomplete("Some referenced objects were outside the enumerated heap.");
+                    continue;
+                }
                 edges[kept++] = edges[i] with { To = to };
             }
             edges.RemoveRange(kept, edges.Count - kept);
-            edgeTargets.Clear(); edgeTargets.TrimExcess();
+            edgeTargets.Clear();
+            edgeTargets.TrimExcess();
             Stage("Resolve references");
             var roots = new List<HeapRoot>();
             for (var i = 0; i < objects.Count; i++)
             {
                 token.ThrowIfCancellationRequested();
                 if (objects[i].Generation != HeapGeneration.Frozen) continue;
-                if (roots.Count >= budget.Roots) { Incomplete("The frozen-object root analysis budget was reached."); break; }
+                if (roots.Count >= budget.Roots)
+                {
+                    Incomplete("The frozen-object root analysis budget was reached.");
+                    break;
+                }
                 // Frozen segments are intrinsically alive; ClrMD's handle/stack root list excludes them.
                 roots.Add(new(i, $"Frozen segment @ 0x{objects[i].Address:X}", "Frozen segment", IsPermanent: true));
             }
@@ -164,9 +228,17 @@ public sealed partial class ClrHeapSnapshot : IDisposable
             foreach (var root in heap.EnumerateRoots())
             {
                 token.ThrowIfCancellationRequested();
-                if (roots.Count >= budget.Roots) { Incomplete("The GC-root analysis budget was reached."); break; }
+                if (roots.Count >= budget.Roots)
+                {
+                    Incomplete("The GC-root analysis budget was reached.");
+                    break;
+                }
                 if (root.Object.Address == 0) continue;
-                if (!addresses.TryGetValue(root.Object.Address, out var objectId)) { Incomplete("Some GC roots point outside the enumerated heap."); continue; }
+                if (!addresses.TryGetValue(root.Object.Address, out var objectId))
+                {
+                    Incomplete("Some GC roots point outside the enumerated heap.");
+                    continue;
+                }
                 var label = staticNames.TryGetValue(root.Address, out var name) ? name : root is ClrStackRoot stack
                     ? $"Stack: {stack.StackFrame?.ToString() ?? "managed frame"} (slot 0x{root.Address:X})"
                     : $"{root.RootKind} (slot 0x{root.Address:X})";
@@ -179,12 +251,17 @@ public sealed partial class ClrHeapSnapshot : IDisposable
             Stage("Roots");
             // Each list is released as soon as its array exists: on a whole-heap capture the two copies of the objects and
             // references would otherwise coexist through the analysis, the most memory-hungry stage.
-            var objectArray = objects.ToArray(); objects.Clear(); objects.TrimExcess();
-            var edgeArray = edges.ToArray(); edges.Clear(); edges.TrimExcess();
+            var objectArray = objects.ToArray();
+            objects.Clear();
+            objects.TrimExcess();
+            var edgeArray = edges.ToArray();
+            edges.Clear();
+            edges.TrimExcess();
             var graph = new HeapGraph(objectArray, types.ToArray(), edgeArray, labels.ToArray(), roots.ToArray(), complete);
             Stage("Graph");
             var analysis = new HeapAnalysis(graph, token);
-            timings.AddRange(analysis.Timings); clock.Restart();
+            timings.AddRange(analysis.Timings);
+            clock.Restart();
             long reachableBytes = 0, unreachableBytes = 0;
             for (var i = 0; i < objectArray.Length; i++)
                 if (analysis.Reachable[i]) reachableBytes = checked(reachableBytes + objectArray[i].Size);
@@ -199,23 +276,33 @@ public sealed partial class ClrHeapSnapshot : IDisposable
             Stage("Summaries");
             return new(target, runtime, addresses, analysis, summary) { LoadTimings = timings, ReferencesRead = referencesRead };
 
-            void Incomplete(string note) { complete = false; notes.Add(note); }
+            void Incomplete(string note)
+            {
+                complete = false;
+                notes.Add(note);
+            }
 
             void Observe(ClrObject obj, int id, TypeProbe probe)
             {
                 if (probe.IsString)
                 {
                     if (obj.Size > 4096 || stringsScanned >= 2_000_000 || stringChars > 64_000_000 || extras.Strings.Count >= 500_000)
-                    { if (obj.Size > 4096 || extras.Strings.Count >= 500_000 || stringsScanned >= 2_000_000) extras.StringsTruncated = true; return; }
+                    {
+                        if (obj.Size > 4096 || extras.Strings.Count >= 500_000 || stringsScanned >= 2_000_000) extras.StringsTruncated = true;
+                        return;
+                    }
                     // Compare the captured characters in place; only the first copy of each value becomes a string.
-                    var size = (int)obj.Size; var header = pointerSize + sizeof(int);
+                    var size = (int)obj.Size;
+                    var header = pointerSize + sizeof(int);
                     if (size < header || reader.Read(obj.Address, stringBuffer.AsSpan(0, size)) != size) return;
                     var length = BitConverter.ToInt32(stringBuffer, pointerSize);
                     if (length < 0 || header + 2L * length > size) return;
                     var text = MemoryMarshal.Cast<byte, char>(stringBuffer.AsSpan(header, 2 * Math.Min(length, 2048)));
-                    stringsScanned++; stringChars += text.Length;
+                    stringsScanned++;
+                    stringChars += text.Length;
                     if (!stringLookup.TryGetValue(text, out var group)) extras.Strings[new string(text)] = group = new() { Sample = id };
-                    group.Count++; group.Bytes += (long)obj.Size;
+                    group.Count++;
+                    group.Bytes += (long)obj.Size;
                 }
                 else if (probe.IsReferenceArray)
                 {
@@ -246,7 +333,10 @@ public sealed partial class ClrHeapSnapshot : IDisposable
                             foreach (var (address, offset) in type.GCDesc.WalkObject(buffer, (int)size))
                                 if (address != 0 && !Add(from, address, LabelFor(obj, type, offset), false)) return true;
                         }
-                        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException) { return false; }
+                        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+                        {
+                            return false;
+                        }
                     }
                     else
                     {
@@ -261,7 +351,10 @@ public sealed partial class ClrHeapSnapshot : IDisposable
                                 if (!Add(from, reference.Object.Address, label, false)) return true;
                             }
                         }
-                        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException) { return false; }
+                        catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
+                        {
+                            return false;
+                        }
                     }
                 }
                 if (dependents.TryGetValue(obj.Address, out var values))
@@ -275,7 +368,8 @@ public sealed partial class ClrHeapSnapshot : IDisposable
                 if (edges.Count >= budget.References) return Full(budget.ReferenceLimitNote());
                 // Memory is checked per reference, not only per object: one reference array can hold millions of them.
                 if (budget.Exceeds(objects.Count, edges.Count + 1L)) return Full(budget.MemoryLimitNote());
-                edges.Add(new(from, -1, label, dependent)); edgeTargets.Add(to);
+                edges.Add(new(from, -1, label, dependent));
+                edgeTargets.Add(to);
                 return true;
             }
 
@@ -308,11 +402,21 @@ public sealed partial class ClrHeapSnapshot : IDisposable
 
             int Intern(string label)
             {
-                if (!labelIds.TryGetValue(label, out var labelId)) { labelId = labels.Count; labelIds.Add(label, labelId); labels.Add(label); }
+                if (!labelIds.TryGetValue(label, out var labelId))
+                {
+                    labelId = labels.Count;
+                    labelIds.Add(label, labelId);
+                    labels.Add(label);
+                }
                 return labelId;
             }
         }
-        catch { runtime?.Dispose(); DisposeTarget(target); throw; }
+        catch
+        {
+            runtime?.Dispose();
+            DisposeTarget(target);
+            throw;
+        }
     }
 
     private const int MaxDirectReadBytes = 8 << 20;
@@ -332,7 +436,8 @@ public sealed partial class ClrHeapSnapshot : IDisposable
     /// <summary>Dependent handles keep their value alive while the key (primary) is alive: key address -> values.</summary>
     private static Dictionary<ulong, List<ulong>> ReadDependentHandles(ClrRuntime runtime, out bool complete)
     {
-        var result = new Dictionary<ulong, List<ulong>>(); complete = true;
+        var result = new Dictionary<ulong, List<ulong>>();
+        complete = true;
         try
         {
             foreach (var handle in runtime.EnumerateHandles())
@@ -343,7 +448,9 @@ public sealed partial class ClrHeapSnapshot : IDisposable
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
-        { complete = false; }
+        {
+            complete = false;
+        }
         return result;
     }
 
@@ -361,7 +468,11 @@ public sealed partial class ClrHeapSnapshot : IDisposable
                 return new() { IsReferenceArray = type.ComponentType?.IsObjectReference ?? (type.ContainsPointers && type.ComponentSize == pointerSize) };
             ClrInstanceField? disposed = null;
             foreach (var name in DisposedFieldNames)
-                if (FindField(type, name) is { ElementType: ClrElementType.Boolean } field) { disposed = field; break; }
+                if (FindField(type, name) is { ElementType: ClrElementType.Boolean } field)
+                {
+                    disposed = field;
+                    break;
+                }
             var window = false;
             for (var t = type; t is not null && !window; t = t.BaseType) window = t.Name == "System.Windows.Window";
             return new() { Disposed = disposed, IsWindow = window };
@@ -377,7 +488,8 @@ public sealed partial class ClrHeapSnapshot : IDisposable
 
     private static void ValidateDumpArchitecture(DataTarget target, ClrInfo info)
     {
-        var reader = target.DataReader; var image = info.ModuleInfo.ImageBase;
+        var reader = target.DataReader;
+        var image = info.ModuleInfo.ImageBase;
         // Native WOW64 dumps describe the 64-bit subsystem, even when the CLR is 32-bit.
         // Their thread contexts cannot be read as x86 contexts by ClrMD's dump reader.
         if (reader.Architecture == System.Runtime.InteropServices.Architecture.X64 &&
@@ -391,7 +503,9 @@ public sealed partial class ClrHeapSnapshot : IDisposable
 
     private static Dictionary<ulong, string> ReadStaticNames(ClrRuntime runtime, CancellationToken token, HashSet<string> notes)
     {
-        var names = new Dictionary<ulong, string>(); var visited = new HashSet<ulong>(); var inspected = 0;
+        var names = new Dictionary<ulong, string>();
+        var visited = new HashSet<ulong>();
+        var inspected = 0;
         try
         {
             foreach (var module in runtime.EnumerateModules())
@@ -399,7 +513,11 @@ public sealed partial class ClrHeapSnapshot : IDisposable
                 {
                     token.ThrowIfCancellationRequested();
                     if (!visited.Add(map.MethodTable)) continue;
-                    if (++inspected > 250_000) { notes.Add("Static-field names were limited to 250,000 loaded types; GC-root analysis still uses the runtime's root enumeration."); return names; }
+                    if (++inspected > 250_000)
+                    {
+                        notes.Add("Static-field names were limited to 250,000 loaded types; GC-root analysis still uses the runtime's root enumeration.");
+                        return names;
+                    }
                     var type = runtime.Heap.GetTypeByMethodTable(map.MethodTable);
                     if (type is null) continue;
                     foreach (var field in type.StaticFields.Where(f => f.IsObjectReference))
@@ -411,7 +529,9 @@ public sealed partial class ClrHeapSnapshot : IDisposable
                 }
         }
         catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
-        { notes.Add("Some static-field names could not be resolved. GC-root paths still show the underlying runtime slots."); }
+        {
+            notes.Add("Some static-field names could not be resolved. GC-root paths still show the underlying runtime slots.");
+        }
         return names;
     }
 
@@ -422,16 +542,23 @@ public sealed partial class ClrHeapSnapshot : IDisposable
         if (reference.Field is null && isArray && reference.Offset >= pointerSize && (reference.Offset - pointerSize) % pointerSize == 0)
             return $"[{(reference.Offset - pointerSize) / pointerSize}]";
         if (reference.Field is null) return $"Array/reference slot +0x{reference.Offset:X}";
-        var names = new List<string> { reference.Field.Name ?? "<field>" }; var inner = reference.InnerField;
+        var names = new List<string> { reference.Field.Name ?? "<field>" };
+        var inner = reference.InnerField;
         while (inner is ClrReference child && names.Count < 8)
-        { names.Add(child.Field?.Name ?? "<field>"); inner = child.InnerField; }
+        {
+            names.Add(child.Field?.Name ?? "<field>");
+            inner = child.InnerField;
+        }
         return string.Join(".", names);
     }
 
     public MemoryObjectDetails Inspect(int id, CancellationToken token = default)
     {
-        var description = Analysis.Describe(id); var address = Analysis.AddressOf(id);
-        var obj = _runtime.Heap.GetObject(address); var fields = new List<MemoryFieldInfo>(); var preview = description.Type;
+        var description = Analysis.Describe(id);
+        var address = Analysis.AddressOf(id);
+        var obj = _runtime.Heap.GetObject(address);
+        var fields = new List<MemoryFieldInfo>();
+        var preview = description.Type;
         if (obj.IsArray) preview = $"{description.Type} · {obj.AsArray().Length:N0} elements";
         else if (obj.Type?.IsString == true) preview = '"' + (obj.AsString(256) ?? "<unreadable>") + '"';
         if (obj.IsDelegate)
@@ -454,7 +581,9 @@ public sealed partial class ClrHeapSnapshot : IDisposable
                 else fields.Add(new(field.Name ?? "<field>", field.Type?.Name ?? field.ElementType.ToString(), ReadScalar(field, obj.Address, false)));
             }
             catch (Exception ex) when (ex is not OutOfMemoryException and not OperationCanceledException)
-            { fields.Add(new(field.Name ?? "<field>", field.ElementType.ToString(), "<unreadable in this capture>")); }
+            {
+                fields.Add(new(field.Name ?? "<field>", field.ElementType.ToString(), "<unreadable in this capture>"));
+            }
         }
         return Analysis.Inspect(id, preview, fields, allFields.Length > 128, token);
     }
@@ -494,8 +623,17 @@ public sealed partial class ClrHeapSnapshot : IDisposable
         return numeric;
     }
 
-    public void Dispose() { _runtime.Dispose(); DisposeTarget(_target); }
+    public void Dispose()
+    {
+        _runtime.Dispose();
+        DisposeTarget(_target);
+    }
 
     /// <summary>Also releases a caching reader's snapshot, whether or not the data target disposes its reader.</summary>
-    private static void DisposeTarget(DataTarget target) { var reader = target.DataReader; target.Dispose(); (reader as IDisposable)?.Dispose(); }
+    private static void DisposeTarget(DataTarget target)
+    {
+        var reader = target.DataReader;
+        target.Dispose();
+        (reader as IDisposable)?.Dispose();
+    }
 }

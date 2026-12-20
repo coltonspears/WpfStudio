@@ -29,7 +29,11 @@ public static class GraphQLLexer
         while (i < text.Length)
         {
             var c = text[i];
-            if (c is ' ' or '\t' or '\r' or '\n' or ',' or '\uFEFF') { i++; continue; }
+            if (c is ' ' or '\t' or '\r' or '\n' or ',' or '\uFEFF')
+            {
+                i++;
+                continue;
+            }
             int start = i;
             if (c == '#')
             {
@@ -45,7 +49,12 @@ public static class GraphQLLexer
             }
             if (c == '.')
             {
-                if (i + 2 < text.Length && text[i + 1] == '.' && text[i + 2] == '.') { tokens.Add(new(GraphQLTokenKind.Punctuator, start, 3, "...")); i += 3; continue; }
+                if (i + 2 < text.Length && text[i + 1] == '.' && text[i + 2] == '.')
+                {
+                    tokens.Add(new(GraphQLTokenKind.Punctuator, start, 3, "..."));
+                    i += 3;
+                    continue;
+                }
                 // Two dots while typing the third: one token, so the parser reports one problem.
                 while (i < text.Length && text[i] == '.') i++;
                 errors?.Add(new("Expected ... (three dots).", start, i - start));
@@ -78,8 +87,17 @@ public static class GraphQLLexer
                     var closed = false;
                     while (i < text.Length)
                     {
-                        if (text[i] == '\\' && i + 3 < text.Length && text[i + 1] == '"' && text[i + 2] == '"' && text[i + 3] == '"') { i += 4; continue; }
-                        if (text[i] == '"' && i + 2 < text.Length && text[i + 1] == '"' && text[i + 2] == '"') { i += 3; closed = true; break; }
+                        if (text[i] == '\\' && i + 3 < text.Length && text[i + 1] == '"' && text[i + 2] == '"' && text[i + 3] == '"')
+                        {
+                            i += 4;
+                            continue;
+                        }
+                        if (text[i] == '"' && i + 2 < text.Length && text[i + 1] == '"' && text[i + 2] == '"')
+                        {
+                            i += 3;
+                            closed = true;
+                            break;
+                        }
                         i++;
                     }
                     if (!closed) errors?.Add(new("This block string is not closed with \"\"\".", start, 3));
@@ -90,8 +108,17 @@ public static class GraphQLLexer
                 var ended = false;
                 while (i < text.Length && text[i] is not ('\r' or '\n'))
                 {
-                    if (text[i] == '\\' && i + 1 < text.Length && text[i + 1] is not ('\r' or '\n')) { i += 2; continue; }
-                    if (text[i] == '"') { i++; ended = true; break; }
+                    if (text[i] == '\\' && i + 1 < text.Length && text[i + 1] is not ('\r' or '\n'))
+                    {
+                        i += 2;
+                        continue;
+                    }
+                    if (text[i] == '"')
+                    {
+                        i++;
+                        ended = true;
+                        break;
+                    }
                     i++;
                 }
                 if (!ended) errors?.Add(new("This string is not closed with \".", start, i - start));
@@ -149,18 +176,36 @@ public static class GraphQLLexer
         var builder = new System.Text.StringBuilder(body.Length);
         for (int i = 0; i < body.Length; i++)
         {
-            if (body[i] != '\\' || i + 1 >= body.Length) { builder.Append(body[i]); continue; }
+            if (body[i] != '\\' || i + 1 >= body.Length)
+            {
+                builder.Append(body[i]);
+                continue;
+            }
             var next = body[++i];
             switch (next)
             {
-                case 'n': builder.Append('\n'); break;
-                case 't': builder.Append('\t'); break;
-                case 'r': builder.Append('\r'); break;
-                case 'b': builder.Append('\b'); break;
-                case 'f': builder.Append('\f'); break;
+                case 'n':
+                    builder.Append('\n');
+                    break;
+                case 't':
+                    builder.Append('\t');
+                    break;
+                case 'r':
+                    builder.Append('\r');
+                    break;
+                case 'b':
+                    builder.Append('\b');
+                    break;
+                case 'f':
+                    builder.Append('\f');
+                    break;
                 case 'u' when i + 4 < body.Length && int.TryParse(body.AsSpan(i + 1, 4), System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture, out var code):
-                    builder.Append((char)code); i += 4; break;
-                default: builder.Append(next); break;
+                    builder.Append((char)code);
+                    i += 4;
+                    break;
+                default:
+                    builder.Append(next);
+                    break;
             }
         }
         return builder.ToString();

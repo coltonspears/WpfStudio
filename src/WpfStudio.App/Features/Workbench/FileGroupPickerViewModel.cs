@@ -16,6 +16,7 @@ public sealed record FileGroupChoice(FileGroupViewModel? Group, int AlreadyInclu
     public bool IsNew => Group is null;
     public string Name => Group?.Name ?? "New group";
     public string Icon => IsNew ? "Plus" : "Pin";
+
     public string Detail => Group is null ? "Name it below"
         : AlreadyIncluded == 0 ? Group.Summary
         : AlreadyIncluded == Adding ? Group.Summary + " · has all of these"
@@ -33,15 +34,32 @@ public sealed partial class FileGroupPickerViewModel : ObservableObject
 
     public FileGroupPickerViewModel(Func<FileGroupPickerViewModel, Task> add) => _add = add;
 
-    [ObservableProperty] public partial bool IsOpen { get; private set; }
-    [ObservableProperty] public partial string Title { get; private set; } = "";
-    [ObservableProperty] public partial IReadOnlyList<FileGroupCandidate> Files { get; private set; } = [];
-    [ObservableProperty] public partial IReadOnlyList<FileGroupChoice> Choices { get; private set; } = [];
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsNewGroup), nameof(AddLabel))] public partial FileGroupChoice? Selected { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(AddLabel))] public partial string NewGroupName { get; set; } = "";
-    [ObservableProperty] public partial string Error { get; set; } = "";
+    [ObservableProperty]
+    public partial bool IsOpen { get; private set; }
+
+    [ObservableProperty]
+    public partial string Title { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial IReadOnlyList<FileGroupCandidate> Files { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial IReadOnlyList<FileGroupChoice> Choices { get; private set; } = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsNewGroup), nameof(AddLabel))]
+    public partial FileGroupChoice? Selected { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AddLabel))]
+    public partial string NewGroupName { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string Error { get; set; } = "";
+
     /// <summary>Asks the view to focus the name box; the view clears it once done.</summary>
-    [ObservableProperty] public partial bool FocusNewName { get; set; }
+    [ObservableProperty]
+    public partial bool FocusNewName { get; set; }
 
     public bool IsNewGroup => Selected?.IsNew == true;
     public string FilesSummary => Files.Count == 1 ? "1 file" : $"{Files.Count} files";
@@ -58,8 +76,15 @@ public sealed partial class FileGroupPickerViewModel : ObservableObject
         var adding = new HashSet<string>(paths, StringComparer.OrdinalIgnoreCase);
         Choices = [.. groups.Select(group => new FileGroupChoice(group, group.Files.Count(file => adding.Contains(file.Path)), adding.Count)), new FileGroupChoice(null, 0, adding.Count)];
         _naming = true;
-        try { NewGroupName = ""; Selected = Choices.FirstOrDefault(choice => preferred is { Length: > 0 } && choice.Group?.Name.Equals(preferred, StringComparison.OrdinalIgnoreCase) == true) ?? Choices[^1]; }
-        finally { _naming = false; }
+        try
+        {
+            NewGroupName = "";
+            Selected = Choices.FirstOrDefault(choice => preferred is { Length: > 0 } && choice.Group?.Name.Equals(preferred, StringComparison.OrdinalIgnoreCase) == true) ?? Choices[^1];
+        }
+        finally
+        {
+            _naming = false;
+        }
         Error = "";
         // Enter adds to the chosen group; typing names a new one instead.
         FocusNewName = true;
@@ -78,19 +103,35 @@ public sealed partial class FileGroupPickerViewModel : ObservableObject
         if (value.Length == 0 || Selected?.IsNew == true || Choices.Count == 0) return;
         // Typing a name chooses the new group, without moving the caret out of the box.
         _naming = true;
-        try { Selected = Choices[^1]; }
-        finally { _naming = false; }
+        try
+        {
+            Selected = Choices[^1];
+        }
+        finally
+        {
+            _naming = false;
+        }
     }
 
     [RelayCommand]
     private async Task AddAsync()
     {
         if (!IsOpen) return;
-        if (Selected is null) { Error = "Choose a group, or name a new one."; return; }
-        if (GroupName.Length == 0) { Error = "Name the new group."; FocusNewName = true; return; }
+        if (Selected is null)
+        {
+            Error = "Choose a group, or name a new one.";
+            return;
+        }
+        if (GroupName.Length == 0)
+        {
+            Error = "Name the new group.";
+            FocusNewName = true;
+            return;
+        }
         IsOpen = false;
         await _add(this);
     }
 
-    [RelayCommand] private void Cancel() => IsOpen = false;
+    [RelayCommand]
+    private void Cancel() => IsOpen = false;
 }

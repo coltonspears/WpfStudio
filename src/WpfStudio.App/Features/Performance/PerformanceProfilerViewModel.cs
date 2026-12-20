@@ -100,6 +100,7 @@ public sealed partial class PerformanceProfilerViewModel : ObservableObject, IAs
     [NotifyCanExecuteChangedFor(nameof(StartCommand))]
     [NotifyCanExecuteChangedFor(nameof(LaunchCommand))]
     public partial string ExtraProviders { get; set; } = "";
+
     /// <summary>The first provider entry the recorder could not read, said while it is typed; recording waits until it is fixed.</summary>
     public string? ProvidersProblem => ChoiceInputProviders.Problem(ExtraProviders);
     public bool IsIdle => !IsBusy;
@@ -149,7 +150,10 @@ public sealed partial class PerformanceProfilerViewModel : ObservableObject, IAs
             SelectedProcess = Processes.FirstOrDefault(process => process.Id == selected);
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) when (IsExpected(ex)) { Status = ex.Message; }
+        catch (Exception ex) when (IsExpected(ex))
+        {
+            Status = ex.Message;
+        }
     }
 
     /// <summary>Records the selected running process.</summary>
@@ -194,7 +198,10 @@ public sealed partial class PerformanceProfilerViewModel : ObservableObject, IAs
             Status = $"Recording {status.ProcessName}. Use the application, then stop to see where the time went.";
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) when (IsExpected(ex)) { Status = "Recording could not start: " + ex.Message; }
+        catch (Exception ex) when (IsExpected(ex))
+        {
+            Status = "Recording could not start: " + ex.Message;
+        }
         finally
         {
             IsBusy = false;
@@ -237,7 +244,10 @@ public sealed partial class PerformanceProfilerViewModel : ObservableObject, IAs
             Status = "Recording discarded.";
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) when (IsExpected(ex)) { Status = ex.Message; }
+        catch (Exception ex) when (IsExpected(ex))
+        {
+            Status = ex.Message;
+        }
         RemoveRecording(recording.Id);
     }
 
@@ -251,7 +261,11 @@ public sealed partial class PerformanceProfilerViewModel : ObservableObject, IAs
     /// <summary>Opens a trace file; a file that is already open is shown again instead.</summary>
     public async Task OpenAsync(string path)
     {
-        if (Traces.FirstOrDefault(trace => trace.Path.Equals(path, StringComparison.OrdinalIgnoreCase)) is { } open) { SelectedTrace = open; return; }
+        if (Traces.FirstOrDefault(trace => trace.Path.Equals(path, StringComparison.OrdinalIgnoreCase)) is { } open)
+        {
+            SelectedTrace = open;
+            return;
+        }
         IsBusy = true;
         BusyMessage = "Reading " + Path.GetFileName(path) + "…";
         try
@@ -261,7 +275,10 @@ public sealed partial class PerformanceProfilerViewModel : ObservableObject, IAs
             Status = Describe(summary);
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) when (IsExpected(ex)) { Status = "The trace could not be opened: " + ex.Message; }
+        catch (Exception ex) when (IsExpected(ex))
+        {
+            Status = "The trace could not be opened: " + ex.Message;
+        }
         finally
         {
             IsBusy = false;
@@ -274,7 +291,10 @@ public sealed partial class PerformanceProfilerViewModel : ObservableObject, IAs
     {
         trace ??= SelectedTrace;
         if (trace is null) return;
-        try { await _profiler.CloseTraceAsync(trace.SessionId, _lifetime.Token); }
+        try
+        {
+            await _profiler.CloseTraceAsync(trace.SessionId, _lifetime.Token);
+        }
         catch (OperationCanceledException) { }
         // Closed already, by an agent or with the worker: the tab goes either way.
         catch (Exception ex) when (IsExpected(ex)) { }
@@ -299,7 +319,10 @@ public sealed partial class PerformanceProfilerViewModel : ObservableObject, IAs
             Status = speedscope ? $"Exported to {written}. Open it at speedscope.app or in any viewer that reads the format." : "Saved to " + written;
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) when (IsExpected(ex)) { Status = "Export failed: " + ex.Message; }
+        catch (Exception ex) when (IsExpected(ex))
+        {
+            Status = "Export failed: " + ex.Message;
+        }
     }
 
     [RelayCommand]
@@ -314,13 +337,15 @@ public sealed partial class PerformanceProfilerViewModel : ObservableObject, IAs
             case TraceChangeKind.RecordingStarted when change.Recording is { } recording:
                 AddRecording(recording);
                 break;
-            case TraceChangeKind.RecordingEnded: RemoveRecording(change.Id);
+            case TraceChangeKind.RecordingEnded:
+                RemoveRecording(change.Id);
             break;
             case TraceChangeKind.TraceOpened when change.Trace is { } trace:
                 AddTrace(Tab(trace));
                 if (_pendingSession == trace.SessionId || SelectedTrace is null) Select(trace);
                 break;
-            case TraceChangeKind.TraceClosed: RemoveTrace(change.Id);
+            case TraceChangeKind.TraceClosed:
+                RemoveTrace(change.Id);
             break;
             case TraceChangeKind.Reset:
                 Recordings.Clear();
@@ -397,7 +422,10 @@ public sealed partial class PerformanceProfilerViewModel : ObservableObject, IAs
                 await Task.Delay(1000, _lifetime.Token);
                 foreach (var recording in Recordings.Where(recording => !recording.IsStopping).ToArray())
                 {
-                    try { recording.Update(await _profiler.GetRecordingStatusAsync(recording.Id, _lifetime.Token)); }
+                    try
+                    {
+                        recording.Update(await _profiler.GetRecordingStatusAsync(recording.Id, _lifetime.Token));
+                    }
                     // Stopped by an agent between the listing and the question; its end is reported separately.
                     catch (Exception ex) when (IsExpected(ex)) { }
                 }

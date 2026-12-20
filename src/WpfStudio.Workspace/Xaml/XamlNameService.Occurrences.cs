@@ -44,7 +44,8 @@ public sealed partial class XamlNameService
         bool complete = true, limited = false;
         void Warn(string message, bool coverageLimited = false)
         {
-            complete = false; limited |= coverageLimited;
+            complete = false;
+            limited |= coverageLimited;
             if (warnings.Count < 16) warnings.Add(message);
         }
 
@@ -63,7 +64,8 @@ public sealed partial class XamlNameService
                 declaration.Scope.Kind == "page" && declaration.Scope.Owner.Parent is null,
                 declaration.Attribute.Name, root.Attribute(Language, "Class")?.Value.Text.Trim(),
                 index.GetElementType(root), declaration.Type);
-            declarations.Add(item); known[declaration] = item;
+            declarations.Add(item);
+            known[declaration] = item;
             occurrences.Add(new(item, item.Start, item.Length, "Declaration"));
         }
         foreach (var reference in snapshot.References)
@@ -77,7 +79,10 @@ public sealed partial class XamlNameService
                 continue;
             }
             if (occurrences.Count >= MaximumNameOccurrences)
-            { Warn("Name references reached the bounded occurrence limit.", true); break; }
+            {
+                Warn("Name references reached the bounded occurrence limit.", true);
+                break;
+            }
             occurrences.Add(new(item, reference.Start, reference.Length, "ElementName"));
         }
 
@@ -120,12 +125,17 @@ public sealed partial class XamlNameService
                 if (QualifiedBindingNameMember(element, attribute.Name, index, types))
                     Warn("Qualified Binding name/source attributes are not included in name refactoring.");
                 if (ParseExtension(attribute.Value.Text) is not { } extension) continue;
-                var pending = new Stack<(Extension Extension, int Depth)>(); pending.Push((extension, 0));
+                var pending = new Stack<(Extension Extension, int Depth)>();
+                pending.Push((extension, 0));
                 while (pending.TryPop(out var current))
                 {
                     token.ThrowIfCancellationRequested();
                     if (--extensionWork < 0 || current.Depth > 64)
-                    { Warn("Name-consumer analysis reached its markup-extension budget.", true); pending.Clear(); break; }
+                    {
+                        Warn("Name-consumer analysis reached its markup-extension budget.", true);
+                        pending.Clear();
+                        break;
+                    }
                     if (IsExtension(element, current.Extension, Language, "Reference"))
                         Warn("x:Reference uses a different name-resolution mechanism and is not included in name refactoring.");
                     bool isBinding = index.IsBindingExtension(element, current.Extension);

@@ -9,6 +9,7 @@ public sealed class PreviewArtboardTests(PreviewFixture fixture)
 {
     private const string Namespace = "xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'";
     private PreviewEngine Engine => fixture.Engine;
+
     private static PreviewRequest Request(string text, bool sizeToRoot, long version = 1) =>
         new("C:/preview/Artboard.xaml", text, version, 400, 300, SizeToRoot: sizeToRoot);
 

@@ -47,8 +47,14 @@ internal sealed class TestServer : IAsyncDisposable
         while (!_stop.IsCancellationRequested)
         {
             TcpClient client;
-            try { client = await _listener.AcceptTcpClientAsync(_stop.Token); }
-            catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException or SocketException) { return; }
+            try
+            {
+                client = await _listener.AcceptTcpClientAsync(_stop.Token);
+            }
+            catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException or SocketException)
+            {
+                return;
+            }
             _ = Task.Run(() => ServeAsync(client));
         }
     }

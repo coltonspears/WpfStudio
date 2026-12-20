@@ -18,6 +18,7 @@ public sealed class TestCaseRowTests
           </ItemGroup>
         </Project>
         """;
+
     // The second case passes only when the run setup gives the test process the variable.
     private const string Cart = """
         using Xunit;
@@ -35,7 +36,8 @@ public sealed class TestCaseRowTests
     [Fact]
     public Task OneCaseRunsAloneWithTheVariablesOfTheRunSetup() => ShellTestContext.OnUiThreadAsync(async test =>
     {
-        var shell = test.Shell; var tests = shell.Tests;
+        var shell = test.Shell;
+        var tests = shell.Tests;
         string project = await test.CreateFileAsync(@"Shop\Shop.Tests.csproj", Project);
         await test.CreateFileAsync(@"Shop\CartTests.cs", Cart);
         Assert.Equal(0, (await new BuildService().RunAsync(new(project, BuildOperation.Restore))).ExitCode);

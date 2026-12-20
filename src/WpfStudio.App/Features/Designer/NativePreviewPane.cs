@@ -41,12 +41,43 @@ public sealed class NativePreviewPane : Grid
     private string? _focusBridge;
     private IPreviewInteractionSession? _focusSession;
     public NativePreviewSurface Surface { get; } = new();
-    public IPreviewInteractionSession? Session { get => (IPreviewInteractionSession?)GetValue(SessionProperty); set => SetValue(SessionProperty, value); }
-    public bool IsActive { get => (bool)GetValue(IsActiveProperty); set => SetValue(IsActiveProperty, value); }
-    public bool IsSuppressed { get => (bool)GetValue(IsSuppressedProperty); set => SetValue(IsSuppressedProperty, value); }
-    public double ContentWidth { get => (double)GetValue(ContentWidthProperty); set => SetValue(ContentWidthProperty, value); }
-    public double ContentHeight { get => (double)GetValue(ContentHeightProperty); set => SetValue(ContentHeightProperty, value); }
-    public ICommand? ExitInteractionCommand { get => (ICommand?)GetValue(ExitInteractionCommandProperty); set => SetValue(ExitInteractionCommandProperty, value); }
+
+    public IPreviewInteractionSession? Session
+    {
+        get => (IPreviewInteractionSession?)GetValue(SessionProperty);
+        set => SetValue(SessionProperty, value);
+    }
+
+    public bool IsActive
+    {
+        get => (bool)GetValue(IsActiveProperty);
+        set => SetValue(IsActiveProperty, value);
+    }
+
+    public bool IsSuppressed
+    {
+        get => (bool)GetValue(IsSuppressedProperty);
+        set => SetValue(IsSuppressedProperty, value);
+    }
+
+    public double ContentWidth
+    {
+        get => (double)GetValue(ContentWidthProperty);
+        set => SetValue(ContentWidthProperty, value);
+    }
+
+    public double ContentHeight
+    {
+        get => (double)GetValue(ContentHeightProperty);
+        set => SetValue(ContentHeightProperty, value);
+    }
+
+    public ICommand? ExitInteractionCommand
+    {
+        get => (ICommand?)GetValue(ExitInteractionCommandProperty);
+        set => SetValue(ExitInteractionCommandProperty, value);
+    }
+
     public bool IsAttached => (bool)GetValue(IsAttachedProperty);
     public string Status => (string)GetValue(StatusProperty);
 
@@ -64,8 +95,14 @@ public sealed class NativePreviewPane : Grid
         RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         ColumnDefinitions.Add(new ColumnDefinition());
         ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        SetColumn(_vertical, 1); SetRow(_horizontal, 1); SetRow(_status, 2); SetColumnSpan(_status, 2);
-        Children.Add(Surface); Children.Add(_vertical); Children.Add(_horizontal); Children.Add(_status);
+        SetColumn(_vertical, 1);
+        SetRow(_horizontal, 1);
+        SetRow(_status, 2);
+        SetColumnSpan(_status, 2);
+        Children.Add(Surface);
+        Children.Add(_vertical);
+        Children.Add(_horizontal);
+        Children.Add(_status);
         _horizontal.ValueChanged += ScrollValueChanged;
         _vertical.ValueChanged += ScrollValueChanged;
         Surface.ViewportChanged += (_, _) => UpdateScrollbars();
@@ -77,16 +114,21 @@ public sealed class NativePreviewPane : Grid
         };
         Loaded += (_, _) =>
         {
-            AttachWindow(); BindDockingState(); Update();
+            AttachWindow();
+            BindDockingState();
+            Update();
         };
         Unloaded += (_, _) =>
         {
-            DetachWindow(); BindingOperations.ClearBinding(this, DockSuppressedProperty); Surface.SetActive(false);
+            DetachWindow();
+            BindingOperations.ClearBinding(this, DockSuppressedProperty);
+            Surface.SetActive(false);
         };
         IsVisibleChanged += (_, _) => Update();
     }
 
     private static void Changed(DependencyObject owner, DependencyPropertyChangedEventArgs args) => ((NativePreviewPane)owner).Update();
+
     private void Update()
     {
         if (!ReferenceEquals(_focusSession, Session))
@@ -117,7 +159,10 @@ public sealed class NativePreviewPane : Grid
             _vertical.Maximum = Math.Max(0, height - Surface.ViewportHeight);
             _vertical.IsEnabled = _vertical.Maximum > 0;
         }
-        finally { _updatingScrollbars = false; }
+        finally
+        {
+            _updatingScrollbars = false;
+        }
         // Range coercion also clamps offsets after resizing or changing the view.
         UpdateOffsets();
     }
@@ -147,8 +192,15 @@ public sealed class NativePreviewPane : Grid
         double x = FocusOffset(_horizontal.Value, Surface.ViewportWidth, _horizontal.Maximum, bounds.X, bounds.Width);
         double y = FocusOffset(_vertical.Value, Surface.ViewportHeight, _vertical.Maximum, bounds.Y, bounds.Height);
         _applyingFocusScroll = true;
-        try { _horizontal.Value = x; _vertical.Value = y; }
-        finally { _applyingFocusScroll = false; }
+        try
+        {
+            _horizontal.Value = x;
+            _vertical.Value = y;
+        }
+        finally
+        {
+            _applyingFocusScroll = false;
+        }
         UpdateOffsets();
     }
 
@@ -166,6 +218,7 @@ public sealed class NativePreviewPane : Grid
         else if (end > offset + viewport) offset = end - viewport;
         return Math.Clamp(offset, 0, maximum);
     }
+
     private void UpdateStatus()
     {
         SetValue(IsAttachedPropertyKey, Surface.IsAttached);
@@ -217,17 +270,29 @@ public sealed class NativePreviewPane : Grid
             _window.Activated -= Activated;
             _window.Closing -= Closing;
         }
-        _window = null; _deactivated = false;
+        _window = null;
+        _deactivated = false;
     }
 
-    private void Activated(object? sender, EventArgs args) { _deactivated = false; Update(); }
-    private void Deactivated(object? sender, EventArgs args) { _deactivated = true; Update(); }
+    private void Activated(object? sender, EventArgs args)
+    {
+        _deactivated = false;
+        Update();
+    }
+
+    private void Deactivated(object? sender, EventArgs args)
+    {
+        _deactivated = true;
+        Update();
+    }
+
     private void Closing(object? sender, CancelEventArgs args)
     {
         // Do not dispose the control: another Closing handler may cancel, and
         // a fresh preview must remain possible in that still-open window.
         if (!args.Cancel && !Surface.ReleaseForRemoval()) args.Cancel = true;
     }
+
     private static double SafeSize(double value) => double.IsFinite(value) ? Math.Clamp(value, 0, 32768) : 0;
 }
 

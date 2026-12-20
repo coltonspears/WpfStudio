@@ -48,7 +48,11 @@ public sealed class PerformanceTracingTests
         var reported = new List<SlowOperation>();
         perf.Slow += reported.Add;
         int described = 0;
-        string? Detail() { described++; return "GC paused 80 ms (1 gen2)"; }
+        string? Detail()
+        {
+            described++;
+            return "GC paused 80 ms (1 gen2)";
+        }
         perf.Record(PerfAreas.Input, "TextInput", Ms(49), Detail);
         Assert.Empty(reported);
         Assert.Equal(0, described);
@@ -99,7 +103,11 @@ public sealed class PerformanceTracingTests
         Assert.Equal(["Abandoned (cancelled)", "Answered", "Broken (failed)", "Untyped"], perf.Snapshot().Select(stat => stat.Name).Order(StringComparer.Ordinal));
         Assert.Equal(2, perf.Snapshot().Single(stat => stat.Name == "Answered").Count);
 
-        static async Task<int> Later(int value) { await Task.Delay(5); return value; }
+        static async Task<int> Later(int value)
+        {
+            await Task.Delay(5);
+            return value;
+        }
     }
 
     [Fact]
@@ -124,7 +132,10 @@ public sealed class PerformanceTracingTests
         for (int round = 0; round < 200; round++)
         {
             bool stop = false;
-            var recorders = Enumerable.Range(0, 3).Select(_ => new Thread(() => { while (!Volatile.Read(ref stop)) counter.Record(one); })).ToArray();
+            var recorders = Enumerable.Range(0, 3).Select(_ => new Thread(() =>
+            {
+                while (!Volatile.Read(ref stop)) counter.Record(one);
+            })).ToArray();
             foreach (var recorder in recorders) recorder.Start();
             Thread.SpinWait(20_000);
             perf.Reset();
@@ -211,7 +222,9 @@ public sealed class PerformanceTracingTests
 
         static async Task LocalAsync(Suspended awaited) => await awaited;
     }
+
     private static async Task ResumeLaterAsync(Suspended suspended) => await suspended;
+
     private sealed class Suspended : INotifyCompletion
     {
         public Action? Continuation { get; private set; }
@@ -308,6 +321,9 @@ public sealed class PerformanceTracingTests
             Assert.Equal("fresh" + Environment.NewLine, File.ReadAllText(log.Path));
             Assert.Equal(2 * 1024 * 1024 + 1, new FileInfo(log.Path + ".previous").Length);
         }
-        finally { Directory.Delete(directory, true); }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
     }
 }

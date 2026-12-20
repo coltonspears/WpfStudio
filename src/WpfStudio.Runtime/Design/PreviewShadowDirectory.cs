@@ -9,7 +9,11 @@ internal sealed class PreviewShadowDirectory
     public string Path { get; }
     public string Token { get; }
 
-    private PreviewShadowDirectory(string path, string token) { Path = path; Token = token; }
+    private PreviewShadowDirectory(string path, string token)
+    {
+        Path = path;
+        Token = token;
+    }
 
     public static PreviewShadowDirectory Create()
     {
@@ -48,7 +52,10 @@ internal sealed class PreviewShadowDirectory
                 }
             }
         }
-        finally { _cleanup.Release(); }
+        finally
+        {
+            _cleanup.Release();
+        }
     }
 
     private static void DeleteContents(string directory, string root, string marker)

@@ -42,13 +42,25 @@ public static partial class PreviewVariantDiscovery
                 token.ThrowIfCancellationRequested();
                 string folder = folders.Pop();
                 IEnumerable<string> entries;
-                try { entries = Directory.EnumerateFileSystemEntries(folder).ToArray(); }
-                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { continue; }
+                try
+                {
+                    entries = Directory.EnumerateFileSystemEntries(folder).ToArray();
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    continue;
+                }
                 foreach (string entry in entries)
                 {
                     FileAttributes attributes;
-                    try { attributes = File.GetAttributes(entry); }
-                    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { continue; }
+                    try
+                    {
+                        attributes = File.GetAttributes(entry);
+                    }
+                    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                    {
+                        continue;
+                    }
                     string name = Path.GetFileName(entry);
                     if ((attributes & FileAttributes.Directory) != 0)
                     {
@@ -122,14 +134,23 @@ public static partial class PreviewVariantDiscovery
             return reader.MoveToContent() == XmlNodeType.Element && reader.LocalName == "ResourceDictionary"
                 && reader.NamespaceURI == "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
         }
-        catch (XmlException) { return false; }
+        catch (XmlException)
+        {
+            return false;
+        }
     }
 
     private static string? ReadText(string path, IReadOnlyDictionary<string, string>? openTexts)
     {
         if (openTexts is not null && openTexts.TryGetValue(Path.GetFullPath(path), out string? open)) return open;
-        try { return new FileInfo(path).Length > MaximumThemeBytes ? null : File.ReadAllText(path); }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return null; }
+        try
+        {
+            return new FileInfo(path).Length > MaximumThemeBytes ? null : File.ReadAllText(path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     /// <summary>The words of a file name: runs of capitals, a capital and its lower-case letters, or lower-case letters and digits.</summary>

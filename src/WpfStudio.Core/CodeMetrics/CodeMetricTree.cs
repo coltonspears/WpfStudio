@@ -12,7 +12,12 @@ public sealed class CodeMetricNode
 {
     internal CodeMetricNode(CodeMetricLevel level, string name, string kind, string? path, int line, int column)
     {
-        Level = level; Name = name; Kind = kind; Path = path; Line = line; Column = column;
+        Level = level;
+        Name = name;
+        Kind = kind;
+        Path = path;
+        Line = line;
+        Column = column;
     }
 
     public CodeMetricLevel Level { get; }
@@ -37,7 +42,12 @@ public sealed class CodeMetricNode
     public bool HasDeclaration => Level is CodeMetricLevel.Type or CodeMetricLevel.Member && Path is not null && Line > 0;
 
     private readonly List<CodeMetricNode> _children = [];
-    internal void Add(CodeMetricNode child) { child.Parent = this; _children.Add(child); }
+
+    internal void Add(CodeMetricNode child)
+    {
+        child.Parent = this;
+        _children.Add(child);
+    }
 
     /// <summary>The row and every row under it, parents first.</summary>
     public IEnumerable<CodeMetricNode> DescendantsAndSelf()
@@ -138,7 +148,11 @@ public static class CodeMetricMath
     {
         long total = 0;
         int count = 0;
-        foreach (var value in values) { total += value; count++; }
+        foreach (var value in values)
+        {
+            total += value;
+            count++;
+        }
         return count == 0 ? 100 : (int)Math.Round((double)total / count, MidpointRounding.AwayFromZero);
     }
 

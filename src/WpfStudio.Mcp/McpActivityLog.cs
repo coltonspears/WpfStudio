@@ -15,7 +15,13 @@ public sealed class McpActivityLog
     /// <summary>Raised on the thread that served the call.</summary>
     public event Action<McpActivity>? Added;
 
-    public IReadOnlyList<McpActivity> Recent { get { lock (_entries) return [.. _entries]; } }
+    public IReadOnlyList<McpActivity> Recent
+    {
+        get
+        {
+            lock (_entries) return [.. _entries];
+        }
+    }
 
     public void Add(McpActivity activity)
     {

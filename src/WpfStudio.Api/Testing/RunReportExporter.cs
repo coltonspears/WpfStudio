@@ -26,7 +26,11 @@ public static class RunReportExporter
             foreach (var test in result.Tests)
             {
                 var entry = new JsonObject { ["test"] = test.Description, ["passed"] = test.Passed };
-                if (!test.Passed) { entry["actual"] = test.Actual; entry["message"] = test.Message; }
+                if (!test.Passed)
+                {
+                    entry["actual"] = test.Actual;
+                    entry["message"] = test.Message;
+                }
                 tests.Add(entry);
             }
             var captures = new JsonArray();
@@ -48,7 +52,13 @@ public static class RunReportExporter
                 for (var column = 0; column < report.Data!.Columns.Count; column++) values[report.Data.Columns[column]] = report.Data.ReportValue(row, column);
                 item["data"] = values;
             }
-            if (result.StatusCode is { } status) { item["status"] = status; item["reason"] = result.ReasonPhrase; item["milliseconds"] = result.ElapsedMilliseconds; item["bytes"] = result.BodyBytes; }
+            if (result.StatusCode is { } status)
+            {
+                item["status"] = status;
+                item["reason"] = result.ReasonPhrase;
+                item["milliseconds"] = result.ElapsedMilliseconds;
+                item["bytes"] = result.BodyBytes;
+            }
             if (result.Error is not null) item["error"] = result.Error;
             item["tests"] = tests;
             if (captures.Count > 0) item["captures"] = captures;

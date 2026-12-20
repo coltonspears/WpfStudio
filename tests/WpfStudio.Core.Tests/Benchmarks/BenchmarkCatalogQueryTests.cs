@@ -13,10 +13,13 @@ public sealed class BenchmarkCatalogQueryTests
 
     private static readonly BenchmarkClassEntry Outer = new(Project, "Shop.Bench.Outer", "Shop.Bench.Outer", File, 3, 14, 3, 30,
         [Method("Plain", 5, 6, baseline: true), Method("Fancy", 8, 9)]);
+
     private static readonly BenchmarkClassEntry Inner = new(Project, "Shop.Bench.Outer+Inner", "Shop.Bench.Outer.Inner", File, 12, 18, 12, 20, [Method("Deep", 14, 15)]);
     private static readonly BenchmarkClassEntry Cache = new(Project, "Shop.Bench.Cache`1", "Shop.Bench.Cache<*>", File, 32, 14, 32, 40, [Method("Get", 34, 35)]);
+
     private static readonly BenchmarkClassEntry Other = new("/src/Other/Other.csproj", "Other.Bench", "Other.Bench", "/src/Other/Bench.cs", 1, 1, 1, 9,
         [new("Run", "/src/Other/Bench.cs", 3, 1, 3, 4, IsBaseline: true)]);
+
     private static readonly BenchmarkCatalog Catalog = new([new(Project, "Shop.Bench"), new("/src/Other/Other.csproj", "Other")], [Outer, Inner, Cache, Other]);
 
     [Fact]

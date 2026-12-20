@@ -32,26 +32,59 @@ public sealed partial class MoveToResourceViewModel : ObservableObject
     private bool _keyEdited;
     private bool _suggesting;
 
-    [ObservableProperty] public partial bool IsOpen { get; private set; }
+    [ObservableProperty]
+    public partial bool IsOpen { get; private set; }
+
     /// <summary>Raised when the form opens or closes, so the designer's native preview can step aside.</summary>
     public event Action? OpenChanged;
     partial void OnIsOpenChanged(bool value) => OpenChanged?.Invoke();
-    [ObservableProperty] public partial string Source { get; private set; } = "";
-    [ObservableProperty] public partial IReadOnlyList<ResxMoveTarget> Targets { get; private set; } = [];
-    [ObservableProperty] public partial ResxMoveTarget? Target { get; set; }
-    [ObservableProperty] public partial string Key { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string Source { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial IReadOnlyList<ResxMoveTarget> Targets { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial ResxMoveTarget? Target { get; set; }
+
+    [ObservableProperty]
+    public partial string Key { get; set; } = "";
+
     /// <summary>The text as the literal holds it, carriage returns included, so the generated property returns the same string.</summary>
-    [ObservableProperty] public partial string Value { get; set; } = "";
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(AcceptCommand))] public partial string Error { get; private set; } = "";
+    [ObservableProperty]
+    public partial string Value { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(AcceptCommand))]
+    public partial string Error { get; private set; } = "";
+
     /// <summary>A name that already holds the same text in the target; empty when none does.</summary>
-    [ObservableProperty] public partial string ExistingKey { get; private set; } = "";
+    [ObservableProperty]
+    public partial string ExistingKey { get; private set; } = "";
+
     public string ExistingNote => ExistingKey.Length == 0 ? "" : $"{ExistingKey} already holds this text.";
     public string AcceptLabel => IsExisting ? $"Use {Key}" : "Move";
     private bool IsExisting => Target?.Neutral.Find(Key) is { IsString: true } entry && entry.Value == Value;
 
-    partial void OnTargetChanged(ResxMoveTarget? value) { if (!_keyEdited) Suggest(); Validate(); }
-    partial void OnKeyChanged(string value) { if (!_suggesting) _keyEdited = true; Validate(); }
-    partial void OnValueChanged(string value) { if (!_keyEdited) Suggest(); Validate(); }
+    partial void OnTargetChanged(ResxMoveTarget? value)
+    {
+        if (!_keyEdited) Suggest();
+        Validate();
+    }
+
+    partial void OnKeyChanged(string value)
+    {
+        if (!_suggesting) _keyEdited = true;
+        Validate();
+    }
+
+    partial void OnValueChanged(string value)
+    {
+        if (!_keyEdited) Suggest();
+        Validate();
+    }
+
     partial void OnExistingKeyChanged(string value) => OnPropertyChanged(nameof(ExistingNote));
 
     /// <summary>Opens the form and completes with the choice, or null when it was cancelled.</summary>
@@ -60,10 +93,12 @@ public sealed partial class MoveToResourceViewModel : ObservableObject
         _completion?.TrySetResult(null);
         _completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _keyEdited = false;
-        Source = source; Targets = targets;
+        Source = source;
+        Targets = targets;
         Value = value;
         Target = targets.FirstOrDefault(target => target.IsAvailable) ?? targets.FirstOrDefault();
-        Suggest(); Validate();
+        Suggest();
+        Validate();
         IsOpen = true;
         return _completion.Task;
     }
@@ -72,8 +107,14 @@ public sealed partial class MoveToResourceViewModel : ObservableObject
     {
         if (Target is null) return;
         _suggesting = true;
-        try { Key = ResxNames.Suggest(Value, Target.Neutral.Entries.Select(entry => entry.Name)); }
-        finally { _suggesting = false; }
+        try
+        {
+            Key = ResxNames.Suggest(Value, Target.Neutral.Entries.Select(entry => entry.Name));
+        }
+        finally
+        {
+            _suggesting = false;
+        }
     }
 
     private void Validate()
@@ -95,8 +136,14 @@ public sealed partial class MoveToResourceViewModel : ObservableObject
     {
         if (ExistingKey.Length == 0) return;
         _suggesting = true;
-        try { Key = ExistingKey; }
-        finally { _suggesting = false; }
+        try
+        {
+            Key = ExistingKey;
+        }
+        finally
+        {
+            _suggesting = false;
+        }
         _keyEdited = true;
         Validate();
     }

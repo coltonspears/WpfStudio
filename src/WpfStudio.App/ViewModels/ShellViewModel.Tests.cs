@@ -14,29 +14,49 @@ public sealed partial class ShellViewModel : ITestHost
 
     Task ITestHost.RunTestsAsync(Func<CancellationToken, Task<IReadOnlyList<string>>> targets, Func<string, CancellationToken, Task<string>> run, CancellationToken cancel, string? configuration) =>
         BuildAndLaunch.RunTestsAsync(targets, run, cancel, configuration);
+
     IReadOnlyList<string> ITestHost.Configurations => Configurations;
     string ITestHost.DataDirectory => _paths.DataDirectory;
     Task<string?> ITestHost.PickRunSettingsAsync(string? folder) => _files.OpenFileAsync("Choose a test settings file", "Test settings|*.runsettings|All files|*.*", folder);
+
     async Task<bool> ITestHost.PrepareDebuggerAsync()
     {
-        if (Debugger.IsActive) { Status = "The debugger is already running"; return false; }
+        if (Debugger.IsActive)
+        {
+            Status = "The debugger is already running";
+            return false;
+        }
         return await BuildAndLaunch.EnsureDebuggerAsync();
     }
+
     Task ITestHost.AttachDebuggerAsync(int processId, CancellationToken cancel) => Debugger.AttachToAsync(processId, cancel);
     void ITestHost.AppendOutput(string text) => AppendOutput(text);
-    async Task ITestHost.SyncEditorsAsync(CancellationToken cancel) { foreach (var document in Documents.Where(document => document.IsCSharp).ToArray()) await document.SyncAsync(cancel); }
+
+    async Task ITestHost.SyncEditorsAsync(CancellationToken cancel)
+    {
+        foreach (var document in Documents.Where(document => document.IsCSharp).ToArray()) await document.SyncAsync(cancel);
+    }
+
     async Task ITestHost.OpenFrameAsync(StackFrameText frame)
     {
         if ((InWorkspace(frame) ?? await DeclarationAsync(frame)) is { } place) await NavigateAsync(place.Path, place.Line, place.Column);
         else Status = $"{frame.Type}.{frame.Method} is not in this solution";
     }
-    void ITestHost.TestResultsChanged() { foreach (var document in Documents) document.RefreshTestOutcomes(); }
+
+    void ITestHost.TestResultsChanged()
+    {
+        foreach (var document in Documents) document.RefreshTestOutcomes();
+    }
 
     TestOutcome IDocumentSessionHost.OutcomeOfTest(CodeLensEntry entry) => entry.Test is { } test ? Tests.OutcomeOf(test.ClassName, test.Method) : TestOutcome.NotRun;
     Task IDocumentSessionHost.RunTestOfLensAsync(CodeLensEntry entry, bool debug) => entry.Test is { } test ? Tests.RunDeclaredAsync(test.ClassName, test.Method, debug) : Task.CompletedTask;
 
-    [RelayCommand(CanExecute = nameof(CanRunWorkspaceOperation))] private Task RunTestAtCaretAsync() => TestAtCaretAsync(debug: false);
-    [RelayCommand(CanExecute = nameof(CanRunWorkspaceOperation))] private Task DebugTestAtCaretAsync() => TestAtCaretAsync(debug: true);
+    [RelayCommand(CanExecute = nameof(CanRunWorkspaceOperation))]
+    private Task RunTestAtCaretAsync() => TestAtCaretAsync(debug: false);
+
+    [RelayCommand(CanExecute = nameof(CanRunWorkspaceOperation))]
+    private Task DebugTestAtCaretAsync() => TestAtCaretAsync(debug: true);
+
     private Task TestAtCaretAsync(bool debug)
     {
         if (ActiveDocument is { IsCSharp: true } document) return Tests.RunAtAsync(document.State.Path, document.State.CaretLine, debug);

@@ -39,8 +39,14 @@ public static class AppKeysSolution
 
     private static async Task<string?> ReadAsync(string path, CancellationToken token)
     {
-        try { return File.Exists(path) ? TextEncoding.Decode(await File.ReadAllBytesAsync(path, token).ConfigureAwait(false)).Text : null; }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+        try
+        {
+            return File.Exists(path) ? TextEncoding.Decode(await File.ReadAllBytesAsync(path, token).ConfigureAwait(false)).Text : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     /// <summary>A project of the map by its name, or its project file's name with or without the extension, ignoring case.</summary>

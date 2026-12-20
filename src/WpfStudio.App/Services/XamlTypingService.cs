@@ -12,13 +12,16 @@ internal static class XamlTypingService
 {
     internal const int MaximumCharacters = 1_000_000;
     private enum PendingKind { Name, Attributes, AttributeName, Value, QuotedValue, SelfClosing, Closing }
+
     // The name is kept as where it is in the scanned text: a scan passes every element before the caret, and only the innermost name is ever read.
     private readonly record struct OpenTag(int NameStart, int NameLength, int Start, int End, bool PreserveSpace)
     {
         public string Name(string text) => text.Substring(NameStart, NameLength);
         public ReadOnlySpan<char> NameIn(string text) => text.AsSpan(NameStart, NameLength);
     }
+
     private sealed record PendingTag(string Name, int Start, PendingKind Kind, char Quote = '\0', int ValueStart = 0);
+
     private sealed class ScanResult
     {
         public bool Valid { get; set; } = true;
@@ -95,7 +98,8 @@ internal static class XamlTypingService
     private static ScanResult Scan(string text, int limit) => Scan(text, 0, limit, new());
 
     /// <summary>Characters handed to scans on this thread, for the typing-path measurements in the tests.</summary>
-    [ThreadStatic] internal static long ScannedCharacters;
+    [ThreadStatic]
+    internal static long ScannedCharacters;
 
     /// <summary>Scans from <paramref name="from"/>, a place between tags, on from the state in <paramref name="result"/>.</summary>
     private static ScanResult Scan(string text, int from, int limit, ScanResult result)
@@ -103,76 +107,162 @@ internal static class XamlTypingService
         ScannedCharacters += limit - from;
         for (int i = from; i < limit;)
         {
-            if (text[i] != '<') { i++; continue; }
+            if (text[i] != '<')
+            {
+                i++;
+                continue;
+            }
             int start = i;
             string? terminator = text.AsSpan(i, limit - i).StartsWith("<!--") ? "-->" :
                 text.AsSpan(i, limit - i).StartsWith("<![CDATA[") ? "]]>" : text.AsSpan(i, limit - i).StartsWith("<?") ? "?>" : null;
             if (terminator is not null)
             {
                 int end = text.IndexOf(terminator, i + 2, StringComparison.Ordinal);
-                if (end < 0 || end + terminator.Length > limit) { result.Blocked = true; return result; }
-                i = end + terminator.Length; continue;
+                if (end < 0 || end + terminator.Length > limit)
+                {
+                    result.Blocked = true;
+                    return result;
+                }
+                i = end + terminator.Length;
+                continue;
             }
             i++;
-            if (i == limit) { result.Pending = new("", start, PendingKind.Name); return result; }
-            if (text[i] == '!') { result.Valid = false; return result; }
+            if (i == limit)
+            {
+                result.Pending = new("", start, PendingKind.Name);
+                return result;
+            }
+            if (text[i] == '!')
+            {
+                result.Valid = false;
+                return result;
+            }
             bool closing = text[i] == '/';
             if (closing) i++;
             int nameStart = i;
             while (i < limit && NameCharacter(text[i])) i++;
             var name = text.AsSpan(nameStart, i - nameStart);
-            if (name.Length == 0 || !QualifiedName(name)) { result.Valid = false; return result; }
-            if (i == limit) { result.Pending = new(name.ToString(), start, closing ? PendingKind.Closing : PendingKind.Name); return result; }
+            if (name.Length == 0 || !QualifiedName(name))
+            {
+                result.Valid = false;
+                return result;
+            }
+            if (i == limit)
+            {
+                result.Pending = new(name.ToString(), start, closing ? PendingKind.Closing : PendingKind.Name);
+                return result;
+            }
             bool? preserve = null;
             bool requireWhitespace = true;
             while (true)
             {
                 int beforeSpace = i;
                 while (i < limit && char.IsWhiteSpace(text[i])) i++;
-                if (i == limit) { result.Pending = new(name.ToString(), start, closing ? PendingKind.Closing : PendingKind.Attributes); return result; }
+                if (i == limit)
+                {
+                    result.Pending = new(name.ToString(), start, closing ? PendingKind.Closing : PendingKind.Attributes);
+                    return result;
+                }
                 if (text[i] == '>')
                 {
                     i++;
                     if (closing)
                     {
-                        if (result.Open.Count == 0 || !result.Open[^1].NameIn(text).SequenceEqual(name)) { result.Valid = false; return result; }
+                        if (result.Open.Count == 0 || !result.Open[^1].NameIn(text).SequenceEqual(name))
+                        {
+                            result.Valid = false;
+                            return result;
+                        }
                         if (result.Open[^1].Start == result.Watched) result.WatchedClosed = true;
                         result.Open.RemoveAt(result.Open.Count - 1);
                     }
                     else
                     {
-                        if (++result.Elements > 8192 || result.Open.Count >= 256) { result.Valid = false; return result; }
+                        if (++result.Elements > 8192 || result.Open.Count >= 256)
+                        {
+                            result.Valid = false;
+                            return result;
+                        }
                         result.Open.Add(new(nameStart, name.Length, start, i, preserve ?? (result.Open.Count > 0 && result.Open[^1].PreserveSpace)));
                     }
                     break;
                 }
-                if (closing) { result.Valid = false; return result; }
+                if (closing)
+                {
+                    result.Valid = false;
+                    return result;
+                }
                 if (text[i] == '/')
                 {
-                    if (++i == limit) { result.Pending = new(name.ToString(), start, PendingKind.SelfClosing); return result; }
-                    if (text[i] != '>') { result.Valid = false; return result; }
-                    if (++result.Elements > 8192) { result.Valid = false; return result; }
-                    i++; break;
+                    if (++i == limit)
+                    {
+                        result.Pending = new(name.ToString(), start, PendingKind.SelfClosing);
+                        return result;
+                    }
+                    if (text[i] != '>')
+                    {
+                        result.Valid = false;
+                        return result;
+                    }
+                    if (++result.Elements > 8192)
+                    {
+                        result.Valid = false;
+                        return result;
+                    }
+                    i++;
+                    break;
                 }
-                if (requireWhitespace && i == beforeSpace) { result.Valid = false; return result; }
+                if (requireWhitespace && i == beforeSpace)
+                {
+                    result.Valid = false;
+                    return result;
+                }
                 int attributeStart = i;
                 while (i < limit && NameCharacter(text[i])) i++;
                 var attribute = text.AsSpan(attributeStart, i - attributeStart);
-                if (!QualifiedName(attribute)) { result.Valid = false; return result; }
+                if (!QualifiedName(attribute))
+                {
+                    result.Valid = false;
+                    return result;
+                }
                 while (i < limit && char.IsWhiteSpace(text[i])) i++;
-                if (i == limit) { result.Pending = new(name.ToString(), start, PendingKind.AttributeName); return result; }
-                if (text[i++] != '=') { result.Valid = false; return result; }
+                if (i == limit)
+                {
+                    result.Pending = new(name.ToString(), start, PendingKind.AttributeName);
+                    return result;
+                }
+                if (text[i++] != '=')
+                {
+                    result.Valid = false;
+                    return result;
+                }
                 while (i < limit && char.IsWhiteSpace(text[i])) i++;
-                if (i == limit) { result.Pending = new(name.ToString(), start, PendingKind.Value); return result; }
+                if (i == limit)
+                {
+                    result.Pending = new(name.ToString(), start, PendingKind.Value);
+                    return result;
+                }
                 char quote = text[i++];
-                if (quote is not ('\'' or '"')) { result.Valid = false; return result; }
+                if (quote is not ('\'' or '"'))
+                {
+                    result.Valid = false;
+                    return result;
+                }
                 int valueStart = i;
                 while (i < limit && text[i] != quote)
                 {
-                    if (text[i] == '<') { result.Valid = false; return result; }
+                    if (text[i] == '<')
+                    {
+                        result.Valid = false;
+                        return result;
+                    }
                     i++;
                 }
-                if (i == limit) { result.Pending = new(name.ToString(), start, PendingKind.QuotedValue, quote, valueStart); return result; }
+                if (i == limit)
+                {
+                    result.Pending = new(name.ToString(), start, PendingKind.QuotedValue, quote, valueStart);
+                    return result;
+                }
                 if (attribute.SequenceEqual("xml:space")) preserve = !text.AsSpan(valueStart, i - valueStart).SequenceEqual("default");
                 i++;
             }
@@ -188,6 +278,7 @@ internal static class XamlTypingService
         while (offset < text.Length && char.IsWhiteSpace(text[offset])) offset++;
         return offset < text.Length && text[offset] == '>';
     }
+
     private static bool InsideMarkupExtension(ReadOnlySpan<char> value)
     {
         // XAML parses the XML-decoded attribute. An encoded quote can delimit
@@ -199,29 +290,51 @@ internal static class XamlTypingService
         }
         value = value.TrimStart();
         if (value.StartsWith("{}") || value.IsEmpty || value[0] != '{') return false;
-        int depth = 0; char quote = '\0';
+        int depth = 0;
+        char quote = '\0';
         for (int i = 0; i < value.Length; i++)
         {
             char character = value[i];
-            if (character == '\\') { i++; continue; }
-            if (quote != '\0') { if (character == quote) quote = '\0'; continue; }
-            if (depth > 0 && character is '\'' or '"') { quote = character; continue; }
+            if (character == '\\')
+            {
+                i++;
+                continue;
+            }
+            if (quote != '\0')
+            {
+                if (character == quote) quote = '\0';
+                continue;
+            }
+            if (depth > 0 && character is '\'' or '"')
+            {
+                quote = character;
+                continue;
+            }
             if (character == '{') depth++;
             else if (character == '}' && depth > 0) depth--;
         }
         return depth > 0 || quote != '\0';
     }
+
     private static bool TryDecodeXmlCharacters(ReadOnlySpan<char> value, out string decoded)
     {
         var result = new StringBuilder(value.Length);
         while (!value.IsEmpty)
         {
             int ampersand = value.IndexOf('&');
-            if (ampersand < 0) { result.Append(value); break; }
+            if (ampersand < 0)
+            {
+                result.Append(value);
+                break;
+            }
             result.Append(value[..ampersand]);
             value = value[(ampersand + 1)..];
             int end = value.IndexOf(';');
-            if (end < 0) { decoded = ""; return false; }
+            if (end < 0)
+            {
+                decoded = "";
+                return false;
+            }
             var entity = value[..end];
             if (entity.SequenceEqual("amp")) result.Append('&');
             else if (entity.SequenceEqual("lt")) result.Append('<');
@@ -236,28 +349,40 @@ internal static class XamlTypingService
                     !uint.TryParse(entity[prefix..], hexadecimal ? NumberStyles.AllowHexSpecifier : NumberStyles.None,
                         CultureInfo.InvariantCulture, out uint scalar) ||
                     !(scalar is 9 or 10 or 13 or >= 0x20 and <= 0xD7FF or >= 0xE000 and <= 0xFFFD or >= 0x10000 and <= 0x10FFFF))
-                { decoded = ""; return false; }
+                {
+                    decoded = "";
+                    return false;
+                }
                 result.Append(char.ConvertFromUtf32((int)scalar));
             }
             value = value[(end + 1)..];
         }
-        decoded = result.ToString(); return true;
+        decoded = result.ToString();
+        return true;
     }
+
     // What XmlConvert.VerifyNCName accepts for each part, without making a string of each name the scan passes.
     private static bool QualifiedName(ReadOnlySpan<char> name)
     {
         int colon = name.IndexOf(':');
         return colon < 0 ? NCName(name) : NCName(name[..colon]) && NCName(name[(colon + 1)..]);
     }
+
     private static bool NCName(ReadOnlySpan<char> part)
     {
         if (part.IsEmpty || !XmlConvert.IsStartNCNameChar(part[0])) return false;
         foreach (char character in part[1..]) if (!XmlConvert.IsNCNameChar(character)) return false;
         return true;
     }
+
     private static bool NameCharacter(char character) => char.IsLetterOrDigit(character) || character is '_' or ':' or '.' or '-' || char.IsSurrogate(character);
+
     private static bool HorizontalWhitespace(ReadOnlySpan<char> value)
-    { foreach (char character in value) if (character is not (' ' or '\t')) return false; return true; }
+    {
+        foreach (char character in value) if (character is not (' ' or '\t')) return false;
+        return true;
+    }
+
     private static string DetectNewLine(string text)
     {
         int newline = text.IndexOfAny(['\r', '\n']);

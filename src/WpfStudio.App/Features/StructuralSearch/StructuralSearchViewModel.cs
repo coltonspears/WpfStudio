@@ -66,25 +66,53 @@ public sealed partial class StructuralSearchPlaceholderRow : ObservableObject
 
     private readonly Action _changed;
 
-    public StructuralSearchPlaceholderRow(string name, Action changed) { Name = name; _changed = changed; Literal = LiteralChoices[0]; }
+    public StructuralSearchPlaceholderRow(string name, Action changed)
+    {
+        Name = name;
+        _changed = changed;
+        Literal = LiteralChoices[0];
+    }
 
     public string Name { get; }
     public string Display => "$" + Name + "$";
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasChoice))] public partial IReadOnlyList<StructuralSearchKindChoice> Kinds { get; private set; } = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasChoice))]
+    public partial IReadOnlyList<StructuralSearchKindChoice> Kinds { get; private set; } = [];
+
     /// <summary>More than one thing can stand where the placeholder stands, so the dropdown offers a choice.</summary>
     public bool HasChoice => Kinds.Count > 1;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsExpression))] public partial StructuralSearchKindChoice? Kind { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsExpression))]
+    public partial StructuralSearchKindChoice? Kind { get; set; }
+
     /// <summary>Only an expression can be constrained by its type or by being a literal.</summary>
     public bool IsExpression => Kind?.Kind == StructuralSearchPlaceholderKind.Expression;
-    [ObservableProperty] public partial bool InReplacement { get; set; }
+
+    [ObservableProperty]
+    public partial bool InReplacement { get; set; }
+
     /// <summary>A regular expression the bound text must match; empty for none.</summary>
-    [ObservableProperty] public partial string TextPattern { get; set; } = "";
-    [ObservableProperty] public partial string? TextPatternError { get; private set; }
+    [ObservableProperty]
+    public partial string TextPattern { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string? TextPatternError { get; private set; }
+
     /// <summary>A type the expression's type must be or derive from; empty for none.</summary>
-    [ObservableProperty] public partial string TypeName { get; set; } = "";
-    [ObservableProperty] public partial string? TypeStatus { get; set; }
-    [ObservableProperty] public partial bool TypeResolved { get; set; }
-    [ObservableProperty] public partial StructuralSearchLiteralChoice Literal { get; set; }
+    [ObservableProperty]
+    public partial string TypeName { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string? TypeStatus { get; set; }
+
+    [ObservableProperty]
+    public partial bool TypeResolved { get; set; }
+
+    [ObservableProperty]
+    public partial StructuralSearchLiteralChoice Literal { get; set; }
+
     /// <summary>Set while the table is filled from an analysis, so the change does not ask for another.</summary>
     internal bool Applying { get; set; }
 
@@ -94,14 +122,33 @@ public sealed partial class StructuralSearchPlaceholderRow : ObservableObject
         if (Kind?.Kind != kind) Kind = Kinds.FirstOrDefault(choice => choice.Kind == kind);
     }
 
-    partial void OnKindChanged(StructuralSearchKindChoice? value) { if (!Applying) _changed(); }
-    partial void OnTypeNameChanged(string value) { if (!Applying) _changed(); }
+    partial void OnKindChanged(StructuralSearchKindChoice? value)
+    {
+        if (!Applying) _changed();
+    }
+
+    partial void OnTypeNameChanged(string value)
+    {
+        if (!Applying) _changed();
+    }
+
     partial void OnTextPatternChanged(string value)
     {
         // Checked as typed: the worker would refuse the search with the same message.
-        if (value.Length == 0) { TextPatternError = null; return; }
-        try { _ = new Regex(value, RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(250)); TextPatternError = null; }
-        catch (ArgumentException exception) { TextPatternError = exception.Message; }
+        if (value.Length == 0)
+        {
+            TextPatternError = null;
+            return;
+        }
+        try
+        {
+            _ = new Regex(value, RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(250));
+            TextPatternError = null;
+        }
+        catch (ArgumentException exception)
+        {
+            TextPatternError = exception.Message;
+        }
     }
 
     internal StructuralSearchPlaceholder ToContract() => new(Name, Kind?.Kind ?? StructuralSearchPlaceholderKind.Expression,
@@ -117,7 +164,10 @@ public sealed partial class StructuralSearchPlaceholderRow : ObservableObject
             TypeName = saved.TypeName ?? "";
             Literal = LiteralChoices.FirstOrDefault(choice => choice.Literal == saved.Literal) ?? LiteralChoices[0];
         }
-        finally { Applying = false; }
+        finally
+        {
+            Applying = false;
+        }
     }
 }
 
@@ -173,7 +223,9 @@ public sealed partial class StructuralSearchViewModel : ObservableObject
 
     // ------------------------------------------------------------------ the overlay
 
-    [ObservableProperty] public partial bool IsOpen { get; set; }
+    [ObservableProperty]
+    public partial bool IsOpen { get; set; }
+
     partial void OnIsOpenChanged(bool value) => _host.StructuralSearchOverlayChanged();
 
     [RelayCommand]
@@ -197,15 +249,30 @@ public sealed partial class StructuralSearchViewModel : ObservableObject
 
     // ------------------------------------------------------------------ pattern, replacement and placeholders
 
-    [ObservableProperty] public partial string Pattern { get; set; } = "";
-    [ObservableProperty] public partial string Replacement { get; set; } = "";
+    [ObservableProperty]
+    public partial string Pattern { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string Replacement { get; set; } = "";
+
     /// <summary>What the pattern was read as, or why it could not be read.</summary>
-    [ObservableProperty] public partial string PatternStatus { get; private set; } = "Write C# with $name$ where anything may stand, such as $x$ == null.";
-    [ObservableProperty] public partial bool PatternFailed { get; private set; }
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(ReplaceAllCommand), nameof(ReplaceSelectedCommand))] public partial string? ReplacementError { get; private set; }
+    [ObservableProperty]
+    public partial string PatternStatus { get; private set; } = "Write C# with $name$ where anything may stand, such as $x$ == null.";
+
+    [ObservableProperty]
+    public partial bool PatternFailed { get; private set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ReplaceAllCommand), nameof(ReplaceSelectedCommand))]
+    public partial string? ReplacementError { get; private set; }
+
     public ObservableCollection<StructuralSearchPlaceholderRow> Placeholders { get; } = [];
-    [ObservableProperty] public partial StructuralSearchScopeChoice Scope { get; set; } = Scopes[2];
-    [ObservableProperty] public partial StructuralSearchExample? Example { get; set; }
+
+    [ObservableProperty]
+    public partial StructuralSearchScopeChoice Scope { get; set; } = Scopes[2];
+
+    [ObservableProperty]
+    public partial StructuralSearchExample? Example { get; set; }
 
     /// <summary>How long typing pauses before the pattern is read; tests shorten it.</summary>
     internal TimeSpan AnalysisDelay { get; set; } = TimeSpan.FromMilliseconds(300);
@@ -221,7 +288,8 @@ public sealed partial class StructuralSearchViewModel : ObservableObject
     partial void OnReplacementChanged(string value)
     {
         if (!_applyingExample) Example = null;
-        ReplaceAllCommand.NotifyCanExecuteChanged(); ReplaceSelectedCommand.NotifyCanExecuteChanged();
+        ReplaceAllCommand.NotifyCanExecuteChanged();
+        ReplaceSelectedCommand.NotifyCanExecuteChanged();
         ScheduleAnalysis(AnalysisDelay);
     }
 
@@ -238,8 +306,15 @@ public sealed partial class StructuralSearchViewModel : ObservableObject
         // The table is rebuilt for the new pattern; the settings that came with it are taken up as its rows appear.
         Placeholders.Clear();
         _applyingExample = true;
-        try { Pattern = pattern; Replacement = replacement ?? ""; }
-        finally { _applyingExample = false; }
+        try
+        {
+            Pattern = pattern;
+            Replacement = replacement ?? "";
+        }
+        finally
+        {
+            _applyingExample = false;
+        }
     }
 
     private IReadOnlyList<StructuralSearchPlaceholder> PlaceholderSettings() =>
@@ -263,7 +338,8 @@ public sealed partial class StructuralSearchViewModel : ObservableObject
             if (string.IsNullOrWhiteSpace(Pattern))
             {
                 PatternStatus = "Write C# with $name$ where anything may stand, such as $x$ == null.";
-                PatternFailed = false; ReplacementError = null;
+                PatternFailed = false;
+                ReplacementError = null;
                 Placeholders.Clear();
                 return;
             }
@@ -300,7 +376,10 @@ public sealed partial class StructuralSearchViewModel : ObservableObject
                 row.TypeStatus = info.TypeStatus;
                 row.TypeResolved = info.TypeResolved;
             }
-            finally { row.Applying = false; }
+            finally
+            {
+                row.Applying = false;
+            }
             if (created && _pending.Remove(info.Name, out var saved))
             {
                 row.Restore(saved);
@@ -319,25 +398,49 @@ public sealed partial class StructuralSearchViewModel : ObservableObject
     // ------------------------------------------------------------------ find
 
     public BulkObservableCollection<StructuralSearchResultRow> Results { get; } = [];
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(ReplaceAllCommand), nameof(ReplaceSelectedCommand))] public partial bool IsSearching { get; private set; }
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(ReplaceAllCommand), nameof(ReplaceSelectedCommand))] public partial bool IsReplacing { get; private set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ReplaceAllCommand), nameof(ReplaceSelectedCommand))]
+    public partial bool IsSearching { get; private set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ReplaceAllCommand), nameof(ReplaceSelectedCommand))]
+    public partial bool IsReplacing { get; private set; }
+
     /// <summary>The line above the results: the count as the search goes, then the summary.</summary>
-    [ObservableProperty] public partial string Summary { get; private set; } = "";
+    [ObservableProperty]
+    public partial string Summary { get; private set; } = "";
+
     /// <summary>Every match the last search counted, listed or not.</summary>
-    [ObservableProperty] public partial int Total { get; private set; }
+    [ObservableProperty]
+    public partial int Total { get; private set; }
 
     [RelayCommand(IncludeCancelCommand = true)]
     private async Task FindAsync(CancellationToken token)
     {
-        if (_host.Workspace is not { } workspace) { _host.ShowStatus("Open a solution or project to search its code."); return; }
-        if (!_host.IsLanguageServiceConnected) { Summary = "The language service is not running. Reload the workspace and try again."; return; }
-        if (string.IsNullOrWhiteSpace(Pattern)) { Summary = "Write a pattern to search for."; return; }
+        if (_host.Workspace is not { } workspace)
+        {
+            _host.ShowStatus("Open a solution or project to search its code.");
+            return;
+        }
+        if (!_host.IsLanguageServiceConnected)
+        {
+            Summary = "The language service is not running. Reload the workspace and try again.";
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(Pattern))
+        {
+            Summary = "Write a pattern to search for.";
+            return;
+        }
         var targets = Targets(workspace);
         if (targets is null) return;
         long generation = ++_searchGeneration;
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, _host.Lifetime);
         IsSearching = true;
-        Results.Clear(); Total = 0; _searched = null;
+        Results.Clear();
+        Total = 0;
+        _searched = null;
         Summary = "Searching…";
         var rows = new List<StructuralSearchResultRow>();
         var seen = new HashSet<(string, int)>();
@@ -353,7 +456,11 @@ public sealed partial class StructuralSearchViewModel : ObservableObject
                 var asked = request with { Path = path, ProjectPath = project, Limit = Math.Max(0, ResultLimit - rows.Count) };
                 var result = await _host.FindStructuralAsync(asked, linked.Token);
                 if (generation != _searchGeneration) return;
-                if (result.Status is { } status) { Summary = status; return; }
+                if (result.Status is { } status)
+                {
+                    Summary = status;
+                    return;
+                }
                 if (!result.Analysis.CanSearch || result.Analysis.ReplacementError is not null)
                 {
                     ApplyAnalysis(result.Analysis);
@@ -364,7 +471,10 @@ public sealed partial class StructuralSearchViewModel : ObservableObject
                 foreach (var match in result.Matches)
                     if (seen.Add((match.Path.ToUpperInvariant(), match.Start))) rows.Add(new(match, RelativeFolder(workspace.Path, match.Path)));
                     else total--;
-                total += result.Total; searched += result.FilesSearched; skipped += result.FilesSkipped; done++;
+                total += result.Total;
+                searched += result.FilesSearched;
+                skipped += result.FilesSkipped;
+                done++;
                 Results.ReplaceAll(rows);
                 Total = total;
                 if (targets.Count > 1) Summary = $"Searching… {Count(total, "match", "matches")} so far, {done} of {targets.Count} projects searched";
@@ -448,7 +558,11 @@ public sealed partial class StructuralSearchViewModel : ObservableObject
     private Task ReplaceSelectedAsync(IList? selected)
     {
         var rows = selected?.OfType<StructuralSearchResultRow>().ToArray() ?? [];
-        if (rows.Length == 0) { Summary = "Select the matches to replace in the list first (Ctrl+click or Shift+click for several)."; return Task.CompletedTask; }
+        if (rows.Length == 0)
+        {
+            Summary = "Select the matches to replace in the list first (Ctrl+click or Shift+click for several).";
+            return Task.CompletedTask;
+        }
         return ReplaceAsync(rows);
     }
 
@@ -458,7 +572,11 @@ public sealed partial class StructuralSearchViewModel : ObservableObject
     /// </summary>
     private async Task ReplaceAsync(IReadOnlyList<StructuralSearchResultRow>? rows)
     {
-        if (_searched is not { } searched) { Summary = "Find first: the replace works on the matches of a finished search."; return; }
+        if (_searched is not { } searched)
+        {
+            Summary = "Find first: the replace works on the matches of a finished search.";
+            return;
+        }
         if (searched.Pattern != Pattern || !SamePlaceholders(searched.Placeholders, PlaceholderSettings()))
         {
             Summary = "The pattern or its placeholders changed since the search. Find again first.";
@@ -472,7 +590,11 @@ public sealed partial class StructuralSearchViewModel : ObservableObject
         {
             var note = await _host.SynchronizeAsync(_host.Lifetime);
             var result = await _host.ReplaceStructuralAsync(new(searched with { Replacement = Replacement }, targets), _host.Lifetime);
-            if (result.Error is { } error) { Summary = error; return; }
+            if (result.Error is { } error)
+            {
+                Summary = error;
+                return;
+            }
             if (result.Edit is not { Documents.Count: > 0 } edit)
             {
                 Summary = "Nothing to replace." + (result.Edit?.Warnings is { Count: > 0 } warnings ? " " + string.Join(" ", warnings) : "");
@@ -488,7 +610,9 @@ public sealed partial class StructuralSearchViewModel : ObservableObject
                 return;
             }
             // The listed places have moved or gone: the list would only mislead.
-            Results.Clear(); _searched = null; Total = 0;
+            Results.Clear();
+            _searched = null;
+            Total = 0;
             Summary = $"Replaced {Count(result.Replaced, "match", "matches")} in {Count(files, "file", "files")}. The changed files are open and unsaved; Find again to see what is left."
                 + (edit.Warnings.Count == 0 ? "" : " " + string.Join(" ", edit.Warnings));
             _host.ShowStatus($"Structural replace changed {Count(files, "file", "files")}.");
@@ -498,7 +622,10 @@ public sealed partial class StructuralSearchViewModel : ObservableObject
             // A file changed after the edit was computed, or the worker refused: nothing was applied.
             Summary = "Nothing was replaced: " + exception.Message;
         }
-        finally { IsReplacing = false; }
+        finally
+        {
+            IsReplacing = false;
+        }
     }
 
     private static bool SamePlaceholders(IReadOnlyList<StructuralSearchPlaceholder>? left, IReadOnlyList<StructuralSearchPlaceholder> right) =>
@@ -507,8 +634,14 @@ public sealed partial class StructuralSearchViewModel : ObservableObject
     // ------------------------------------------------------------------ saved searches
 
     public ObservableCollection<StructuralSearchSavedSearch> SavedSearches { get; } = [];
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(SaveSearchCommand))] public partial string SaveName { get; set; } = "";
-    [ObservableProperty] public partial StructuralSearchSavedSearch? SelectedSaved { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SaveSearchCommand))]
+    public partial string SaveName { get; set; } = "";
+
+    [ObservableProperty]
+    public partial StructuralSearchSavedSearch? SelectedSaved { get; set; }
+
     partial void OnSelectedSavedChanged(StructuralSearchSavedSearch? value)
     {
         if (value is null) return;
@@ -522,11 +655,23 @@ public sealed partial class StructuralSearchViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanSaveSearch))]
     private async Task SaveSearchAsync()
     {
-        if (_host.Workspace?.Path is not { } workspace) { _host.ShowStatus("Open a solution to keep searches for it."); return; }
-        if (string.IsNullOrWhiteSpace(Pattern)) { Summary = "Write a pattern to save."; return; }
+        if (_host.Workspace?.Path is not { } workspace)
+        {
+            _host.ShowStatus("Open a solution to keep searches for it.");
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(Pattern))
+        {
+            Summary = "Write a pattern to save.";
+            return;
+        }
         var name = SaveName.Trim();
         int existing = SavedSearches.ToList().FindIndex(item => string.Equals(item.Name, name, StringComparison.OrdinalIgnoreCase));
-        if (existing < 0 && SavedSearches.Count >= SavedLimit) { Summary = $"{SavedLimit} searches are kept at most. Delete one to save another."; return; }
+        if (existing < 0 && SavedSearches.Count >= SavedLimit)
+        {
+            Summary = $"{SavedLimit} searches are kept at most. Delete one to save another.";
+            return;
+        }
         var saved = new StructuralSearchSavedSearch(name, Pattern, Replacement.Length == 0 ? null : Replacement, Scope.Scope, PlaceholderSettings());
         if (existing >= 0) SavedSearches[existing] = saved;
         else SavedSearches.Add(saved);
@@ -563,7 +708,10 @@ public sealed partial class StructuralSearchViewModel : ObservableObject
     private async Task PersistAsync(string workspace)
     {
         var last = new StructuralSearchSavedSearch("", Pattern, Replacement.Length == 0 ? null : Replacement, Scope.Scope, PlaceholderSettings());
-        try { await _host.SaveSearchesAsync(workspace, [last, .. SavedSearches], _host.Lifetime); }
+        try
+        {
+            await _host.SaveSearchesAsync(workspace, [last, .. SavedSearches], _host.Lifetime);
+        }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             _host.ShowStatus("Structural searches could not be saved: " + exception.Message);

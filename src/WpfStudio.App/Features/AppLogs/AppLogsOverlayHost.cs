@@ -25,6 +25,7 @@ public static class AppLogsOverlayHost
         public PropertyChangedEventHandler? Handler;
         public FrameworkElement? Host;
     }
+
     private static readonly ConditionalWeakTable<FrameworkElement, AppLogsAttachment> Attachments = [];
 
     private static void ModelChanged(DependencyObject element, DependencyPropertyChangedEventArgs e)
