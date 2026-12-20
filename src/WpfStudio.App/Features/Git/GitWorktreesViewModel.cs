@@ -82,7 +82,7 @@ public sealed partial class GitWorktreesViewModel : ObservableObject, IRecipient
     {
         _git = git;
         _host = host;
-        _messenger = messenger ?? (host as GitViewModel)?.Messenger ?? new WeakReferenceMessenger();
+        _messenger = messenger ?? host.Messenger;
         // The Git pane's view model announces when a repository opens and when an action starts or ends.
         _messenger.RegisterAll(this);
     }

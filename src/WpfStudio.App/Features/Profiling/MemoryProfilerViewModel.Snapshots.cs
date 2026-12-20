@@ -20,10 +20,14 @@ public sealed partial class MemoryProfilerViewModel
     public ObservableCollection<SnapshotCard> Snapshots { get; } = [];
     public IReadOnlyList<string> ComparisonFilters { get; } = ["Changed", "Growing", "New", "All"];
 
+    // BaselineDescription reads both cards and the current Summary, so each of them refreshes it: a pinned baseline keeps
+    // the same Baseline summary from one capture to the next, so that property alone would leave the pill on the old text.
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BaselineDescription))]
     public partial SnapshotCard? CurrentSnapshot { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BaselineDescription))]
     public partial SnapshotCard? BaselineSnapshot { get; set; }
 
     [ObservableProperty]

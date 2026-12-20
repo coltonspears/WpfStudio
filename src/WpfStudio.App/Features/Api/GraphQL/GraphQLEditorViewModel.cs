@@ -101,10 +101,11 @@ public sealed partial class GraphQLEditorViewModel :
         {
             _messenger.RegisterAll(this);
             _registered = true;
-            _lastBody = _tab.BodyEditor.Body;
             _lastOperation = _tab.BodyEditor.GraphQLOperation;
             OnPropertyChanged(nameof(SelectedOperation));
         }
+        // The check below reads the body as it is now, so later edits are compared with that text.
+        _lastBody = _tab.BodyEditor.Body;
         _active = true;
         LookUpSchema(TimeSpan.Zero);
         ScheduleAnalysis(TimeSpan.Zero);
@@ -161,10 +162,14 @@ public sealed partial class GraphQLEditorViewModel :
                 Explorer?.RefreshTicks(document, SelectedOperation);
             }
         }
-        if (_active && _tab.BodyEditor.Body != _lastBody)
+        // Other body edits (mode, file) arrive as the same message, so only a change of text starts a check.
+        if (_tab.BodyEditor.Body != _lastBody)
         {
             _lastBody = _tab.BodyEditor.Body;
-            ScheduleAnalysis(AnalysisDelay);
+            if (_active)
+            {
+                ScheduleAnalysis(AnalysisDelay);
+            }
         }
     }
 

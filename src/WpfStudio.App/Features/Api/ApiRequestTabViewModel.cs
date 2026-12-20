@@ -333,6 +333,13 @@ public sealed partial class ApiRequestTabViewModel : ObservableObject, IDisposab
         _messenger.Send(new RequestTabUrlChangedMessage(this));
     }
 
+    // The resolved address also changes without typing: a collection's variables are saved, or the environment is pointed
+    // at the mock server. The GraphQL editor looks its schema up again either way.
+    partial void OnUrlPreviewChanged(string value)
+    {
+        _messenger.Send(new RequestTabUrlChangedMessage(this));
+    }
+
     partial void OnResponseChanged(ApiResponseViewModel? value)
     {
         if (value?.Response is { } response

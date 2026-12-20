@@ -52,7 +52,7 @@ public sealed partial class GitViewModel : ObservableObject, IDisposable, IGitOp
         Resolver = new(service, this);
     }
 
-    internal IMessenger Messenger => _messenger;
+    public IMessenger Messenger => _messenger;
 
     public CommitHistoryViewModel CommitHistory { get; }
     public ConflictResolverViewModel Resolver { get; }

@@ -223,8 +223,19 @@ public sealed class MemoryProfilerViewModelTests
         // A baseline picked by the user sticks for later captures.
         model.CompareWithCommand.Execute(model.Snapshots[0]);
         Assert.Same(model.Snapshots[0], model.BaselineSnapshot);
+        // The baseline pill follows each new capture even though the pinned baseline itself does not change.
+        var pillChanges = 0;
+        model.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(MemoryProfilerViewModel.BaselineDescription))
+            {
+                pillChanges++;
+            }
+        };
         await model.OpenDumpCommand.ExecuteAsync(null);
         Assert.Same(model.Snapshots[0], model.BaselineSnapshot);
+        Assert.NotEqual(0, pillChanges);
+        Assert.StartsWith("vs ", model.BaselineDescription, StringComparison.Ordinal);
         Assert.Contains(model.ComparisonRows, r => r.Key == "Fresh" && r.IsNew);
         Assert.Contains(model.ComparisonRows, r => r.Key == "Stable" && r.IsGone);
         model.ComparisonFilter = "New";

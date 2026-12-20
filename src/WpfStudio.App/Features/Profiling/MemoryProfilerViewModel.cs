@@ -41,6 +41,7 @@ public sealed partial class MemoryProfilerViewModel(IMemoryProfiler profiler, IF
     [NotifyPropertyChangedFor(nameof(ReachableSize))]
     [NotifyPropertyChangedFor(nameof(UnreachableSize))]
     [NotifyPropertyChangedFor(nameof(IsBrowserVisible))]
+    [NotifyPropertyChangedFor(nameof(BaselineDescription))]
     [NotifyCanExecuteChangedFor(nameof(SetBaselineCommand))]
     [NotifyCanExecuteChangedFor(nameof(CloseCaptureCommand))]
     [NotifyCanExecuteChangedFor(nameof(ExportReportCommand))]

@@ -279,8 +279,9 @@ public sealed class ApiClientTests : IAsyncLifetime
         var messenger = new WeakReferenceMessenger();
         using var checks = new ChecksEditorViewModel(messenger);
         var edits = 0;
-        var listener = new object();
-        messenger.Register<object, ChecksChangedMessage>(listener, (_, message) =>
+        // The test itself is the recipient: the messenger holds recipients weakly, and a local nobody reads again can be
+        // collected, which would leave the assertions below passing without a listener.
+        messenger.Register<ApiClientTests, ChecksChangedMessage>(this, (_, message) =>
         {
             if (ReferenceEquals(message.Source, checks))
             {
@@ -288,6 +289,7 @@ public sealed class ApiClientTests : IAsyncLifetime
             }
         });
         checks.Add(new ResponseTest { Subject = TestSubject.Header, Target = "", Operator = TestOperator.Exists });
+        Assert.NotEqual(0, edits);
         var row = checks.Tests[0];
         edits = 0;
         // Before any response, common headers are offered.

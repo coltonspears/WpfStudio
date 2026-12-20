@@ -40,7 +40,8 @@ public sealed class GitWorktreesViewModelTests : IDisposable
 
     private async Task<GitWorktreesViewModel> ShownAsync(bool withShell = true)
     {
-        var model = new GitWorktreesViewModel(_git, _host, _messenger) { Shell = withShell ? _shell : null };
+        // No messenger passed: the section uses the host's, as GitBranchesViewModel builds it in the app.
+        var model = new GitWorktreesViewModel(_git, _host) { Shell = withShell ? _shell : null };
         model.Activate();
         await model.WhenLoadedAsync();
         return model;
@@ -369,6 +370,7 @@ public sealed class GitWorktreesViewModelTests : IDisposable
         public bool CanOperate => RepositoryRoot is not null && !_busy;
         public int WorkspaceVersion => 0;
         public IReadOnlyList<GitRefInfo> Refs { get; set; } = [];
+        public IMessenger Messenger => messenger;
         public string Error { get; private set; } = "";
         public List<string> Labels { get; } = [];
         public Queue<bool> Answers { get; } = [];

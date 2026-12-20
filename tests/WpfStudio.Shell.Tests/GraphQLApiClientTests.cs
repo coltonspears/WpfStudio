@@ -125,6 +125,28 @@ public sealed class GraphQLApiClientTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AVariableChangedWithoutTypingLooksTheSchemaUpForTheNewEndpoint()
+    {
+        await using var server = new GraphQLTestServer(Introspection);
+        var client = await ClientAsync();
+        var local = new ApiEnvironment { Name = "Local", Variables = [new KeyValue("baseUrl", server.Address)] };
+        client.Environments.Add(local);
+        client.ActiveEnvironment = local;
+        var tab = await GraphQLTabAsync(client, "{{baseUrl}}/graphql");
+        await tab.BodyEditor.GraphQL.FetchSchemaCommand.ExecuteAsync(null);
+        Assert.True(tab.BodyEditor.GraphQL.HasSchema, tab.BodyEditor.GraphQL.SchemaStatus);
+
+        // As when the mock server points the environment at itself: the variable changes and the previews are resolved again.
+        local.Variables[0].Value = "http://127.0.0.1:9";
+        tab.PreviewVariables();
+        await WaitForAsync(() => !tab.BodyEditor.GraphQL.HasSchema);
+        local.Variables[0].Value = server.Address;
+        tab.PreviewVariables();
+        await WaitForAsync(() => tab.BodyEditor.GraphQL.HasSchema);
+        Assert.Single(server.Requests);
+    }
+
+    [Fact]
     public async Task AServerWithIntrospectionTurnedOffSaysWhatToDoInstead()
     {
         await using var server = new GraphQLTestServer("""{"errors":[{"message":"GraphQL introspection is not allowed"}]}""");
