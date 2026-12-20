@@ -30,7 +30,7 @@ This guide covers the IDE through **0.1.54**. Check **Help › About WpfStudio**
 
 ## Reading the clips
 
-In the offline player, press **/** to search for a command, shortcut or phrase, then **Enter** to open the first match. **Esc** clears the search while the search box has focus. Choose **Added after 0.1.19** to explore newer topics. Select a numbered time beside the video to play from that step. On a narrow screen, use **Topics** to open the chapter list.
+In the offline player, press **/** to search for a command, shortcut or phrase, then **Enter** to open the first match. **Esc** clears the search while the search box has focus. Choose **Added after 0.1.19** to explore newer topics. A chapter's full demo counts as newer when any of its topics is, and marks those topics in its list. Select a numbered time beside the video to play from that step. On a narrow screen, use **Topics** to open the chapter list.
 
 Each chapter opens with a **full demo**: all of its clips in one video, with a short spoken link before each topic. Select a topic beside the video to jump to it. Desktop players such as VLC also list the topics as chapters.
 

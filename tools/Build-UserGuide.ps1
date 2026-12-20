@@ -27,6 +27,11 @@ $pages = foreach ($chapter in $chapters) {
     $file = Join-Path $guide $chapter.Groups[2].Value
     $parts = (Get-Content -LiteralPath $file -Raw) -split '(?m)^## '
     if ($parts.Count - 1 -ne [int]$chapter.Groups[3].Value) { throw "Update the chapter count for $name." }
+    # The version filter reads data-build: a topic is base (in 0.1.19) or later; a demo is later if any of its topics is.
+    $newer = @{}
+    foreach ($m in [regex]::Matches(($parts[1..($parts.Count - 1)] -join "`n"), '(?m)^\[Watch the clip\]\(clips/([a-z-]+)\.mp4\) · (.+)$')) {
+        $newer[$m.Groups[1].Value] = $m.Groups[2].Value -match '(^| · )Requires a newer build'
+    }
     $demoLine = [regex]::Match($parts[0], '(?m)^\[Watch the full demo\]\(walkthroughs/([a-z-]+)\.mp4\) · (.+)$')
     if ($demoLine.Success) {
         $stem = $demoLine.Groups[1].Value
@@ -44,13 +49,18 @@ $pages = foreach ($chapter in $chapters) {
         $cues = [Net.WebUtility]::HtmlEncode((ConvertTo-Json -InputObject @($demo.cues) -Compress -Depth 3))
         $transcript = [Net.WebUtility]::HtmlEncode((@($demo.cues | ForEach-Object { $_.text }) -join ' '))
         $section = [Net.WebUtility]::HtmlEncode($name)
-        $items = ($demo.topics | ForEach-Object { '<li>' + [Net.WebUtility]::HtmlEncode($_.title) + '</li>' }) -join "`n"
+        $items = ($demo.topics | ForEach-Object {
+            '<li>' + [Net.WebUtility]::HtmlEncode($_.title) + $(if ($newer[$_.id]) { ' <span class="newer">Newer build</span>' }) + '</li>'
+        }) -join "`n"
+        $later = @($demo.topics | Where-Object { $newer[$_.id] }).Count
+        $build = if ($later) { 'later' } else { 'base' }
+        $versions = if ($later) { " · $later of $($demo.topics.Count) topics require a newer build than 0.1.19" } else { ' · Available in 0.1.19' }
         @"
-<article id="$stem-demo" data-section="$section" class="demo">
+<article id="$stem-demo" data-section="$section" data-build="$build" class="demo">
 <h1>${section}: full demo</h1>
 <p>Every topic in this chapter in one narrated video, with a short spoken link between each. Choose a topic to jump to it in the video, or open its own page for the written steps.</p>
 <div class="lesson">
-<figure data-steps="$times" data-cues="$cues"><figcaption><a href="walkthroughs/$stem.mp4">Open MP4</a> · $demoMeta</figcaption>
+<figure data-steps="$times" data-cues="$cues"><figcaption><a href="walkthroughs/$stem.mp4">Open MP4</a> · $demoMeta$versions</figcaption>
 <details class="transcript"><summary>Narration transcript</summary><p>$transcript</p></details></figure>
 <div class="notes">
 <ol>
@@ -83,8 +93,9 @@ $items
         $intro = (ConvertFrom-Markdown -InputObject $blocks[2]).Html.Trim().Replace('href="examples/README.md"', 'href="#exercises"')
         $body = (ConvertFrom-Markdown -InputObject $blocks[3]).Html.Trim()
         if ([regex]::Matches($body,'<li>').Count -ne 3) { throw "$id needs three timed instructions." }
+        $build = if ($newer[$id]) { 'later' } else { 'base' }
         @"
-<article id="$id" data-section="$section">
+<article id="$id" data-section="$section" data-build="$build">
 <h1>$title</h1>
 $intro
 <div class="lesson">

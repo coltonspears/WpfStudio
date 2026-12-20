@@ -52,7 +52,7 @@ for (const topic of topics) {
   link.textContent = topic.querySelector('h1').textContent;
   link.href = '#' + topic.id;
   link.dataset.search = (name + ' ' + topic.textContent).toLowerCase();
-  link.dataset.new = String(topic.querySelector('figcaption').textContent.includes('Requires a newer build'));
+  link.dataset.build = topic.dataset.build;
   groups.get(name).append(link);
 }
 const links = [...contents.querySelectorAll('a')];
@@ -69,7 +69,8 @@ function filter() {
   const words = search.value.toLowerCase().trim().split(/\s+/);
   matches = topics.filter((topic, i) => {
     const link = links[i];
-    const newer = link.dataset.new === 'true';
+    // A full demo counts as newer when any of its topics is, since it shows that feature.
+    const newer = link.dataset.build === 'later';
     const eligible = version.value === 'all' || (version.value === 'later') === newer;
     link.hidden = !eligible || !words.every(word => link.dataset.search.includes(word));
     return !link.hidden;
