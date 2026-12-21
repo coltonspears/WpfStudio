@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;
+using WpfStudio.Contracts;
 
 namespace WpfStudio.Core.Scratchpad;
 
@@ -105,14 +106,20 @@ public sealed class ScratchpadRunner : IScratchpadRunner
         state.Begin();
         var output = ReadLinesAsync(process.StandardOutput, line => state.Add(line, false));
         var error = ReadLinesAsync(process.StandardError, line => state.Add(line, true));
-        using (cancellationToken.Register(() => ScratchpadProcess.Kill(process)))
+        using var cancellation = new ProcessCancellation(process, cancellationToken);
+        try
         {
-            await process.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false);
-            var readers = Task.WhenAll(output, error);
-            // A program can leave a process behind that holds the output open after dotnet has exited; Stop still ends the run.
-            try { await readers.WaitAsync(cancellationToken).ConfigureAwait(false); }
-            catch (OperationCanceledException) { await Task.WhenAny(readers, Task.Delay(TimeSpan.FromSeconds(2), CancellationToken.None)).ConfigureAwait(false); }
+            await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
         }
+        catch (OperationCanceledException)
+        {
+            // dotnet and the program it runs, which both work in the scratchpad's folder.
+            await cancellation.EndAsync().ConfigureAwait(false);
+        }
+        var readers = Task.WhenAll(output, error);
+        // A program can leave a process behind that holds the output open after dotnet has exited; Stop still ends the run.
+        try { await readers.WaitAsync(cancellationToken).ConfigureAwait(false); }
+        catch (OperationCanceledException) { await Task.WhenAny(readers, Task.Delay(TimeSpan.FromSeconds(2), CancellationToken.None)).ConfigureAwait(false); }
         return state.Finish(cancellationToken.IsCancellationRequested ? null : process.ExitCode, cancellationToken.IsCancellationRequested);
     }
 
@@ -224,21 +231,21 @@ internal static class ScratchpadProcess
         using var process = Process.Start(start) ?? throw new InvalidOperationException("Could not start " + start.FileName + ".");
         var output = process.StandardOutput.ReadToEndAsync(CancellationToken.None);
         var error = process.StandardError.ReadToEndAsync(CancellationToken.None);
-        using (cancellationToken.Register(() => Kill(process)))
+        using var cancellation = new ProcessCancellation(process, cancellationToken);
+        try
         {
-            await process.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false);
-            var text = await output.ConfigureAwait(false);
-            var errorText = await error.ConfigureAwait(false);
-            cancellationToken.ThrowIfCancellationRequested();
-            return (process.ExitCode, text, errorText);
+            await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
         }
-    }
-
-    public static void Kill(Process process)
-    {
-        try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
-        catch (InvalidOperationException) { }
-        catch (Win32Exception) { }
-        catch (NotSupportedException) { }
+        catch (OperationCanceledException)
+        {
+            await cancellation.EndAsync().ConfigureAwait(false);
+            output.Forget();
+            error.Forget();
+            throw;
+        }
+        var text = await output.ConfigureAwait(false);
+        var errorText = await error.ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        return (process.ExitCode, text, errorText);
     }
 }

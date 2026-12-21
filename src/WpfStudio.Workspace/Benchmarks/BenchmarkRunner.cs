@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Text.RegularExpressions;
+using WpfStudio.Contracts;
 using WpfStudio.Core.Benchmarks;
 
 namespace WpfStudio.Workspace.Benchmarks;
@@ -214,18 +215,26 @@ public sealed class BenchmarkProcessStarter : IBenchmarkProcessStarter
     private sealed class Running : IBenchmarkProcess
     {
         private readonly Process _process;
+        private readonly CancellationTokenSource _stop = new();
+        private readonly ProcessCancellation _cancellation;
 
         public Running(Process process, Action<string> line)
         {
             _process = process;
+            _cancellation = new ProcessCancellation(process, _stop.Token);
             Completion = WaitAsync(line);
         }
 
         public Task<int> Completion { get; }
 
-        public void Kill() => ProcessRunner.Kill(_process);
+        public void Kill() => _stop.Cancel();
 
-        public void Dispose() => _process.Dispose();
+        public void Dispose()
+        {
+            _cancellation.Dispose();
+            _process.Dispose();
+            _stop.Dispose();
+        }
 
         private async Task<int> WaitAsync(Action<string> line)
         {
@@ -236,9 +245,17 @@ public sealed class BenchmarkProcessStarter : IBenchmarkProcessStarter
             }
             var output = PumpAsync(_process.StandardOutput);
             var error = PumpAsync(_process.StandardError);
-            await _process.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false);
+            try
+            {
+                await _process.WaitForExitAsync(_stop.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                // The benchmarks run as programs of their own, which hold the project's output until they have ended.
+                await _cancellation.EndAsync().ConfigureAwait(false);
+            }
             await Task.WhenAll(output, error).ConfigureAwait(false);
-            return _process.ExitCode;
+            return _stop.IsCancellationRequested ? -1 : _process.ExitCode;
         }
     }
 }
