@@ -77,7 +77,8 @@ jobs:
           fi
           if [ -n "$base" ]; then
             code=false
-            files=$(git diff --name-only "$base" HEAD)
+            # A moved file counts under both names, so moving code into docs is a change to the code.
+            files=$(git diff --name-only --no-renames "$base" HEAD)
             while IFS= read -r file; do
               [ -z "$file" ] && continue
               case "$file" in
