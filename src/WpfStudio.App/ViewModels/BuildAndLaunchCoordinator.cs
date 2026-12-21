@@ -37,6 +37,8 @@ internal interface IBuildAndLaunchHost
     InspectionViewModel LiveInspection { get; }
     InspectionSourceVerifier InspectionSources { get; }
     IAsyncRelayCommand RunCommand { get; }
+    /// <summary>Cancelled when the shell closes.</summary>
+    CancellationToken Lifetime { get; }
     Task GuardAsync(Func<Task> action);
     void RequestTool(string name);
     void AppendOutput(string line);
@@ -59,18 +61,44 @@ internal sealed partial class BuildAndLaunchCoordinator(
 {
     private readonly List<WorkspaceDiagnostic> _buildDiagnostics = [];
     private int _launchChoicesGeneration;
+    // The discovery evaluates the startup project with `dotnet msbuild`, a process whose working directory is the project's
+    // folder. It is ended when a newer refresh, a closed solution or the closed shell makes its answer useless, and the
+    // shell waits for it, so that the folder is free once the shell has closed.
+    private CancellationTokenSource? _launchChoicesStop;
+    private Task _launchChoicesDiscovery = Task.CompletedTask;
 
     public IReadOnlyList<WorkspaceDiagnostic> BuildDiagnostics => _buildDiagnostics;
 
     public void ClearBuildDiagnostics() => _buildDiagnostics.Clear();
 
+    /// <summary>Lists the startup project's frameworks and launch profiles, first ending a listing still running for an earlier choice.</summary>
     public async Task RefreshLaunchChoicesAsync()
     {
+        CancelLaunchChoices();
         if (host.StartupProject == null) return;
         var path = host.StartupProject.ProjectPath;
         var configuration = host.Configuration;
         var generation = ++_launchChoicesGeneration;
-        var targets = await host.Build.DiscoverLaunchTargetsAsync(path, configuration: configuration);
+        IReadOnlyList<LaunchTarget> targets;
+        using (var stop = CancellationTokenSource.CreateLinkedTokenSource(host.Lifetime))
+        {
+            _launchChoicesStop = stop;
+            try
+            {
+                var discovery = host.Build.DiscoverLaunchTargetsAsync(path, stop.Token, configuration);
+                _launchChoicesDiscovery = discovery;
+                targets = await discovery;
+            }
+            // A newer refresh or the closing shell ended it; neither is a failure worth reporting.
+            catch (OperationCanceledException) when (stop.IsCancellationRequested)
+            {
+                return;
+            }
+            finally
+            {
+                Interlocked.CompareExchange(ref _launchChoicesStop, null, stop);
+            }
+        }
         if (generation != _launchChoicesGeneration || host.StartupProject?.ProjectPath != path || host.Configuration != configuration) return;
         var previousFramework = host.TargetFramework; var previousProfile = host.LaunchProfile;
         using (lifecycle.BeginUpdatingChoices())
@@ -84,6 +112,35 @@ internal sealed partial class BuildAndLaunchCoordinator(
             }
             host.TargetFramework = previousFramework != null && host.TargetFrameworks.Contains(previousFramework) ? previousFramework : host.TargetFrameworks.FirstOrDefault() ?? host.StartupProject.TargetFramework;
             host.LaunchProfile = previousProfile != null && host.LaunchProfiles.Contains(previousProfile) ? previousProfile : host.LaunchProfiles.FirstOrDefault();
+        }
+    }
+
+    /// <summary>
+    /// Ends the launch-choice listing still running and waits until its MSBuild process has exited, so the startup project's
+    /// folder is no longer the working directory of a process the shell started.
+    /// </summary>
+    public async Task StopLaunchChoicesAsync()
+    {
+        CancelLaunchChoices();
+        try
+        {
+            await _launchChoicesDiscovery.ConfigureAwait(false);
+        }
+        // The refresh that started it reports its own failures; only the end of its process matters here.
+        catch (Exception)
+        {
+        }
+    }
+
+    private void CancelLaunchChoices()
+    {
+        try
+        {
+            Volatile.Read(ref _launchChoicesStop)?.Cancel();
+        }
+        // Its refresh finished in the meantime, and nothing is left to end.
+        catch (ObjectDisposedException)
+        {
         }
     }
 

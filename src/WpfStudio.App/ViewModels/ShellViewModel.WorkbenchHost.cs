@@ -276,6 +276,7 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
 
     // ------------------------------------------------------------------ IBuildAndLaunchHost
     BuildService IBuildAndLaunchHost.Build => _build;
+    CancellationToken IBuildAndLaunchHost.Lifetime => _lifetime.Token;
     IUiDispatcher IBuildAndLaunchHost.Dispatcher => _dispatcher;
     IUserDialogService IBuildAndLaunchHost.Dialogs => _dialogs;
     Task IBuildAndLaunchHost.GuardAsync(Func<Task> action) => GuardAsync(action);

@@ -66,6 +66,28 @@ public sealed class ShellLifecycleHardeningTests
     }
 
     [Fact]
+    public async Task ClosingTheShellEndsTheLaunchChoiceListingThatRunsInTheProjectFolder()
+    {
+        await using var test = new ShellTestContext();
+        string project = await test.CreateFileAsync(Path.Combine("Listed", "Listed.csproj"), "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType></PropertyGroup></Project>");
+        // Choosing a startup project lists its frameworks and launch profiles, which evaluates it with `dotnet msbuild` in its folder.
+        test.Shell.StartupProject = new WorkspaceProject(
+            "listed",
+            "Listed",
+            project,
+            "net10.0",
+            null,
+            true,
+            []);
+
+        await test.Shell.DisposeAsync();
+
+        // Closing the shell ended that evaluation and waited for its exit, so no process the shell started still has the
+        // folder as its working directory, and it can go at once.
+        Directory.Delete(Path.GetDirectoryName(project)!, recursive: true);
+    }
+
+    [Fact]
     public async Task RenameResourceCommandHandlesMissingResourceWithoutThrowing()
     {
         await using var test = new ShellTestContext();

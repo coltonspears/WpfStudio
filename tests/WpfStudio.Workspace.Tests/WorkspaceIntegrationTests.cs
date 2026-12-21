@@ -5,6 +5,24 @@ namespace WpfStudio.Workspace.Tests;
 public class WorkspaceIntegrationTests
 {
     [Fact]
+    public async Task ACancelledLaunchChoiceListingEndsOnlyOnceItsEvaluationHasLetGoOfTheProjectFolder()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "WpfStudio.Workspace.Tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        var project = Path.Combine(directory, "Listed.csproj");
+        await File.WriteAllTextAsync(project, "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType></PropertyGroup></Project>");
+        using var cancel = new CancellationTokenSource();
+        // `dotnet msbuild` is started, in the project's folder, before the call returns; cancelling now ends it long before it is done.
+        var listing = new BuildService().DiscoverLaunchTargetsAsync(project, cancel.Token);
+        cancel.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => listing);
+
+        // A process that has the folder as its working directory keeps it from being deleted until it has exited.
+        Directory.Delete(directory, recursive: true);
+    }
+
+    [Fact]
     public async Task LaunchChoicesHonorConfigurationAndBuildDiagnosticsStayBounded()
     {
         var directory = Path.Combine(Path.GetTempPath(), "WpfStudio.Workspace.Tests", Guid.NewGuid().ToString("N"));
