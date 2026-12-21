@@ -3388,7 +3388,7 @@
   ]
  },
  "debugging": {
-  "seconds": 245.97,
+  "seconds": 411.05,
   "title": "Debugging and diagnostics",
   "topics": [
    {
@@ -3402,24 +3402,29 @@
     "start": 36.27
    },
    {
+    "id": "stepping",
+    "title": "Step through code in a running app",
+    "start": 70.68
+   },
+   {
     "id": "threads",
     "title": "Trace a blocked UI thread",
-    "start": 70.68
+    "start": 235.77
    },
    {
     "id": "visualiser",
     "title": "Inspect a JSON string",
-    "start": 139.4
+    "start": 304.48
    },
    {
     "id": "logs",
     "title": "Group recurring log messages",
-    "start": 173.9
+    "start": 338.98
    },
    {
     "id": "hot-reload",
     "title": "Run C# with Hot Reload",
-    "start": 205.83
+    "start": 370.92
    }
   ],
   "cues": [
@@ -3509,213 +3514,423 @@
     "text": "When paused, read the values from the signature down to the stopped line."
    },
    {
-    "start": 71.08,
-    "end": 75.8,
+    "start": 71.21,
+    "end": 76.64,
+    "text": "Now put it together: follow a wrong value through a running app, one line at a time."
+   },
+   {
+    "start": 77.72,
+    "end": 79.83,
+    "text": "Step through code in a running app."
+   },
+   {
+    "start": 79.83,
+    "end": 82.9,
+    "text": "Attach the debugger, stop where a value goes wrong,"
+   },
+   {
+    "start": 82.9,
+    "end": 86.21,
+    "text": "and follow it line by line, without restarting the app."
+   },
+   {
+    "start": 87.01,
+    "end": 92.09,
+    "text": "A customer says order S O 1042 came to exactly 500, and got no discount."
+   },
+   {
+    "start": 92.09,
+    "end": 96.04,
+    "text": "The practice app that made the invoice is still running."
+   },
+   {
+    "start": 96.04,
+    "end": 101.96,
+    "text": "Choose Debug, then Attach to process, pick the app from the list, and choose Attach."
+   },
+   {
+    "start": 102.76,
+    "end": 108.84,
+    "text": "In Invoices.cs, click the margin beside the line that works out the discount, or press F9 on it."
+   },
+   {
+    "start": 108.84,
+    "end": 112.9,
+    "text": "The circle is solid: the breakpoint is bound in the running app."
+   },
+   {
+    "start": 113.7,
+    "end": 116.38,
+    "text": "Now the app builds that order's invoice again,"
+   },
+   {
+    "start": 116.38,
+    "end": 119.3,
+    "text": "and stops on the breakpoint, before the line runs."
+   },
+   {
+    "start": 119.3,
+    "end": 122.27,
+    "text": "The arrow in the margin marks the next line to run."
+   },
+   {
+    "start": 123.07,
+    "end": 128.43,
+    "text": "Each variable's value shows after the lines that use it, and Locals lists them all."
+   },
+   {
+    "start": 128.43,
+    "end": 130.82,
+    "text": "The subtotal is 500, as it should be."
+   },
+   {
+    "start": 130.82,
+    "end": 134.63,
+    "text": "The discount is still 0, because this line has not run yet."
+   },
+   {
+    "start": 135.43,
+    "end": 140.49,
+    "text": "Choose Step into, or press F11, to follow the call into VolumeDiscount."
+   },
+   {
+    "start": 141.29,
+    "end": 143.75,
+    "text": "Step over runs one line at a time."
+   },
+   {
+    "start": 143.75,
+    "end": 148.08,
+    "text": "The comment says orders of 500 or more get five percent off,"
+   },
+   {
+    "start": 148.08,
+    "end": 150.68,
+    "text": "but the code asks for more than 500."
+   },
+   {
+    "start": 150.68,
+    "end": 152.92,
+    "text": "So for this order it returns 0."
+   },
+   {
+    "start": 153.72,
+    "end": 155.62,
+    "text": "Step out returns to Build."
+   },
+   {
+    "start": 155.62,
+    "end": 161.23,
+    "text": "In the Immediate window you can call the method yourself: for 500 it gives 0,"
+   },
+   {
+    "start": 161.23,
+    "end": 163.56,
+    "text": "and for 501 it gives a discount."
+   },
+   {
+    "start": 164.36,
+    "end": 172.19,
+    "text": "Add a watch to keep an expression in view as you step: subtotal times 0.05 is the 25 this order should get off."
+   },
+   {
+    "start": 172.99,
+    "end": 175.81,
+    "text": "Step over the call, and the discount is 0."
+   },
+   {
+    "start": 175.81,
+    "end": 180.18,
+    "text": "To see what the rest of the invoice does with the right discount,"
+   },
+   {
+    "start": 180.18,
+    "end": 185.69,
+    "text": "assign it in the Immediate window, then step on: the tax is now worked out on 475."
+   },
+   {
+    "start": 186.49,
+    "end": 189.26,
+    "text": "The call stack shows how the program got here."
+   },
+   {
+    "start": 189.26,
+    "end": 192.26,
+    "text": "Choose Desk Run to see the line that called Build,"
+   },
+   {
+    "start": 192.26,
+    "end": 195.33,
+    "text": "with its own locals: the command the app was given."
+   },
+   {
+    "start": 195.33,
+    "end": 197.19,
+    "text": "Then choose Build to come back."
+   },
+   {
+    "start": 197.99,
+    "end": 203.02,
+    "text": "Give the breakpoint a condition, so it stops only for the orders that matter."
+   },
+   {
+    "start": 203.02,
+    "end": 205.7,
+    "text": "With the caret on its line, choose Debug,"
+   },
+   {
+    "start": 205.7,
+    "end": 209.5,
+    "text": "then Breakpoint condition, and type subtotal at least 500."
+   },
+   {
+    "start": 209.5,
+    "end": 212.11,
+    "text": "A dot in the circle marks the condition."
+   },
+   {
+    "start": 212.91,
+    "end": 215.16,
+    "text": "Choose Continue, or press F5."
+   },
+   {
+    "start": 215.16,
+    "end": 216.4,
+    "text": "The app runs on."
+   },
+   {
+    "start": 216.4,
+    "end": 219.88,
+    "text": "It builds an invoice of 120 without stopping,"
+   },
+   {
+    "start": 219.88,
+    "end": 224.53,
+    "text": "then stops for an order of 750, which should get a discount."
+   },
+   {
+    "start": 225.33,
+    "end": 227.75,
+    "text": "The fix is to ask for 500 or more."
+   },
+   {
+    "start": 227.75,
+    "end": 231.17,
+    "text": "When you are done, choose Continue, then Detach."
+   },
+   {
+    "start": 231.17,
+    "end": 234.31,
+    "text": "The app keeps running, without the debugger."
+   },
+   {
+    "start": 236.17,
+    "end": 240.89,
     "text": "Sometimes the problem isn't a wrong value, but a thread that's waiting."
    },
    {
-    "start": 77.08,
-    "end": 78.65,
+    "start": 242.17,
+    "end": 243.74,
     "text": "Trace a blocked UI thread."
    },
    {
-    "start": 78.65,
-    "end": 80.39,
+    "start": 243.74,
+    "end": 245.48,
     "text": "When an app stops responding,"
    },
    {
-    "start": 80.39,
-    "end": 85.69,
+    "start": 245.48,
+    "end": 250.78,
     "text": "Threads and stacks shows what each of its threads was doing at the moment you paused it."
    },
    {
-    "start": 86.49,
-    "end": 90.76,
+    "start": 251.58,
+    "end": 255.85,
     "text": "Here the debugger is attached to an app that stopped responding."
    },
    {
-    "start": 90.76,
-    "end": 92.43,
+    "start": 255.85,
+    "end": 257.52,
     "text": "Choose Debug, then Pause."
    },
    {
-    "start": 93.23,
-    "end": 95.82,
+    "start": 258.32,
+    "end": 260.91,
     "text": "Choose Debug, then Threads and stacks."
    },
    {
-    "start": 95.82,
-    "end": 99.09,
+    "start": 260.91,
+    "end": 264.18,
     "text": "The summary says the UI thread waits for a task,"
    },
    {
-    "start": 99.09,
-    "end": 104.82,
+    "start": 264.18,
+    "end": 269.91,
     "text": "while another thread waits for the UI thread: a possible deadlock, not a proven one."
    },
    {
-    "start": 105.62,
-    "end": 107.09,
+    "start": 270.71,
+    "end": 272.18,
     "text": "Select the UI thread."
    },
    {
-    "start": 107.09,
-    "end": 113.81,
+    "start": 272.18,
+    "end": 278.9,
     "text": "Its stack shows Task Wait, and under it LoadSalesReport, the method of your own code that waits."
    },
    {
-    "start": 114.61,
-    "end": 117.63,
+    "start": 279.7,
+    "end": 282.72,
     "text": "Now select the thread that waits for the UI thread."
    },
    {
-    "start": 117.63,
-    "end": 120.64,
+    "start": 282.72,
+    "end": 285.73,
     "text": "It is in Dispatcher Invoke, called from QuerySales,"
    },
    {
-    "start": 120.64,
-    "end": 123.36,
+    "start": 285.73,
+    "end": 288.45,
     "text": "and the UI thread is waiting for it to finish."
    },
    {
-    "start": 124.16,
-    "end": 129.3,
+    "start": 289.25,
+    "end": 294.39,
     "text": "Choose Stacks to merge the threads by the frames they share, read from where each one started."
    },
    {
-    "start": 130.1,
-    "end": 133.42,
+    "start": 295.19,
+    "end": 298.51,
     "text": "Back on Threads, double-click a frame of your own code,"
    },
    {
-    "start": 133.42,
-    "end": 137.94,
+    "start": 298.51,
+    "end": 303.03,
     "text": "such as LoadSalesReport, to open its line in the editor, where the wait is."
    },
    {
-    "start": 139.8,
-    "end": 143.79,
+    "start": 304.88,
+    "end": 308.87,
     "text": "Some values are too long for a tooltip, like a JSON string."
    },
    {
-    "start": 145.23,
-    "end": 146.63,
+    "start": 310.32,
+    "end": 311.72,
     "text": "Inspect a JSON string."
    },
    {
-    "start": 146.63,
-    "end": 151.77,
+    "start": 311.72,
+    "end": 316.86,
     "text": "The debugger viewer here uses a sample reply containing an order and a line item."
    },
    {
-    "start": 151.77,
-    "end": 156.91,
+    "start": 316.86,
+    "end": 322.0,
     "text": "Check the formatted value against the debugger text if escaping looks unexpected."
    },
    {
-    "start": 158.67,
-    "end": 162.82,
+    "start": 323.76,
+    "end": 327.91,
     "text": "While paused, click View beside a string in Locals or Watches."
    },
    {
-    "start": 164.15,
-    "end": 167.39,
+    "start": 329.24,
+    "end": 332.48,
     "text": "Choose JSON to inspect nested properties and arrays."
    },
    {
-    "start": 168.73,
-    "end": 172.59,
+    "start": 333.82,
+    "end": 337.68,
     "text": "Find a value or copy the text before you resume execution."
    },
    {
-    "start": 174.3,
-    "end": 178.74,
+    "start": 339.38,
+    "end": 343.83,
     "text": "Next, make a noisy log readable by grouping repeated messages."
    },
    {
-    "start": 180.13,
-    "end": 182.05,
+    "start": 345.22,
+    "end": 347.14,
     "text": "Group recurring log messages."
    },
    {
-    "start": 182.05,
-    "end": 183.7,
+    "start": 347.14,
+    "end": 348.79,
     "text": "Open the demo orders log."
    },
    {
-    "start": 183.7,
-    "end": 186.87,
+    "start": 348.79,
+    "end": 351.96,
     "text": "Two customer lookups time out among six entries."
    },
    {
-    "start": 186.87,
-    "end": 191.17,
+    "start": 351.96,
+    "end": 356.26,
     "text": "Match a noisy message before narrowing the time range to one run."
    },
    {
-    "start": 192.76,
-    "end": 196.25,
+    "start": 357.85,
+    "end": 361.34,
     "text": "Open App logs and choose the log file, then check the levels."
    },
    {
-    "start": 197.61,
-    "end": 200.24,
+    "start": 362.7,
+    "end": 365.33,
     "text": "Search for lookup to leave two matching warnings."
    },
    {
-    "start": 201.36,
-    "end": 204.53,
+    "start": 366.45,
+    "end": 369.62,
     "text": "Switch to Top messages to see the count for that message."
    },
    {
-    "start": 206.43,
-    "end": 210.38,
+    "start": 371.51,
+    "end": 375.46,
     "text": "And to try a fix without restarting, apply it while the app runs."
    },
    {
-    "start": 211.73,
-    "end": 213.22,
+    "start": 376.82,
+    "end": 378.31,
     "text": "Run C# with Hot Reload."
    },
    {
-    "start": 213.22,
-    "end": 214.9,
+    "start": 378.31,
+    "end": 379.99,
     "text": "Choose a runnable project."
    },
    {
-    "start": 214.9,
-    "end": 217.3,
+    "start": 379.99,
+    "end": 382.39,
     "text": "Change the body of a method and save."
    },
    {
-    "start": 217.3,
-    "end": 223.26,
+    "start": 382.39,
+    "end": 388.35,
     "text": "Try an edit that does not change a type's shape first, so you can check that state survives."
    },
    {
-    "start": 224.99,
-    "end": 227.87,
+    "start": 390.08,
+    "end": 392.96,
     "text": "Press Alt+F10 for Run with Hot Reload."
    },
    {
-    "start": 229.53,
-    "end": 232.42,
+    "start": 394.62,
+    "end": 397.51,
     "text": "Edit a method body, and save it with Ctrl+S."
    },
    {
-    "start": 233.88,
-    "end": 237.09,
+    "start": 398.97,
+    "end": 402.18,
     "text": "Check the toolbar status before you test the changed method."
    },
    {
-    "start": 238.8,
-    "end": 239.82,
+    "start": 403.88,
+    "end": 404.9,
     "text": "That's debugging."
    },
    {
-    "start": 239.82,
-    "end": 244.26,
+    "start": 404.9,
+    "end": 409.35,
     "text": "Each topic also has its own page in the guide, with the steps written out."
    }
   ]

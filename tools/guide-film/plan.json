@@ -2595,6 +2595,10 @@
    ]
   }
  },
+ "stepping": {
+  "title": "Step through code in a running app",
+  "recording": "stepping"
+ },
  "threads": {
   "title": "Trace a blocked UI thread",
   "recording": "threads"
