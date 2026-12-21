@@ -3725,364 +3725,36 @@
   }
  },
  "http": {
-  "title": "Build an HTTP request",
-  "aspect": {
-   "api": 0.6214,
-   "get": 0.6214,
-   "params": 0.6214
-  },
-  "steps": [
-   {
-    "shot": "api",
-    "view": [
-     663.0,
-     429.0,
-     793.0
-    ],
-    "caption": "Open Tools › API client and start a new request."
-   },
-   {
-    "shot": "get",
-    "view": [
-     670.0,
-     334.0,
-     850.0
-    ],
-    "caption": "Enter a GET address with ?region=North. Check Params."
-   },
-   {
-    "shot": "params",
-    "view": [
-     742.0,
-     376.0,
-     947.0
-    ],
-    "caption": "Add limit=10. Confirm both values in the URL before Ctrl+Enter."
-   }
-  ],
-  "narration": {
-   "intro": "Build an HTTP request. If you have no endpoint, use the local mock server walkthrough first. Start with a GET, and check the resolved host before sending.",
-   "steps": [
-    "Open Tools, then API client, and start a new request.",
-    "Enter a GET address with a region query of North. Then check Params.",
-    "Add a limit of 10. Confirm both values in the URL before you press Control, Enter."
-   ]
-  }
+  "title": "Send requests",
+  "recording": "http"
  },
  "openapi": {
   "title": "Build a collection from OpenAPI",
-  "aspect": {
-   "api": 0.6214,
-   "imported": 0.6214,
-   "list": 0.6214
-  },
-  "steps": [
-   {
-    "shot": "api",
-    "view": [
-     325.0,
-     387.0,
-     641.0
-    ],
-    "caption": "Choose Import a file in the API client."
-   },
-   {
-    "shot": "imported",
-    "view": [
-     332.0,
-     306.0,
-     648.0
-    ],
-    "caption": "Expand Order desk to find the List orders request."
-   },
-   {
-    "shot": "list",
-    "view": [
-     636.0,
-     290.0,
-     820.0
-    ],
-    "caption": "Open it. Check the method, path and resolved baseUrl."
-   }
-  ],
-  "narration": {
-   "intro": "Build a collection from OpenAPI. Try the included orders dot JSON contract. It defines a list orders operation, a schema and one example. You can explore the imported operation without contacting a server.",
-   "steps": [
-    "Choose Import a file in the API client.",
-    "Expand Order desk to find the List orders request.",
-    "Open it. Check the method, the path, and the resolved base URL."
-   ]
-  }
+  "recording": "openapi"
  },
  "mock": {
   "title": "Run a local mock server",
-  "aspect": {
-   "mock": 0.6214,
-   "mock2": 0.6214,
-   "running": 0.6214
-  },
-  "steps": [
-   {
-    "shot": "mock",
-    "view": [
-     580.0,
-     320.0,
-     1080.0
-    ],
-    "caption": "Open Mock server. Choose the collection and Mock from OpenAPI."
-   },
-   {
-    "shot": "mock2",
-    "view": [
-     730.0,
-     375.0,
-     1331.0
-    ],
-    "caption": "Verify GET /orders and its 200 response before starting."
-   },
-   {
-    "shot": "running",
-    "view": [
-     470.0,
-     264.0,
-     925.0
-    ],
-    "caption": "Select Start. Use the displayed address as your request base URL."
-   }
-  ],
-  "narration": {
-   "intro": "Run a local mock server. Use the imported Order desk collection, and choose a free port. Only use a port that is available on your computer. Stop the mock when you finish.",
-   "steps": [
-    "Open Mock server. Choose the collection, then Mock from OpenAPI.",
-    "Verify the GET orders endpoint and its 200 response before starting.",
-    "Select Start. Use the displayed address as your request base URL."
-   ]
-  }
+  "recording": "mock"
  },
  "checks": {
   "title": "Test a response and capture a value",
-  "aspect": {
-   "capture": 0.6214,
-   "check": 0.6214,
-   "response": 0.6214
-  },
-  "steps": [
-   {
-    "shot": "check",
-    "view": [
-     807.0,
-     384.0,
-     1084.0
-    ],
-    "caption": "Open Tests. Add a status check that expects 200."
-   },
-   {
-    "shot": "response",
-    "view": [
-     680.0,
-     538.0,
-     970.0
-    ],
-    "caption": "Send the request. Check the pass count beside the response."
-   },
-   {
-    "shot": "capture",
-    "view": [
-     784.0,
-     420.0,
-     1045.0
-    ],
-    "caption": "Add a capture. Enter a variable name and a JSON path, then send again."
-   }
-  ],
-  "narration": {
-   "intro": "Test a response and capture a value. With the mock running, expect a 200 status. Then reference the captured order ID in a later request, and choose the environment that should receive it.",
-   "steps": [
-    "Open Tests, and add a status check that expects 200.",
-    "Send the request, and check the pass count beside the response.",
-    "Add a capture. Enter a variable name and a JSON path, then send again."
-   ]
-  }
+  "recording": "checks"
  },
  "history": {
   "title": "Compare saved responses",
-  "aspect": {
-   "response": 0.6214,
-   "responses": 0.6214,
-   "tree": 0.6214
-  },
-  "steps": [
-   {
-    "shot": "response",
-    "view": [
-     701.0,
-     644.0,
-     851.0
-    ],
-    "caption": "Check the status and JSON returned by the server."
-   },
-   {
-    "shot": "tree",
-    "view": [
-     689.0,
-     646.0,
-     801.0
-    ],
-    "caption": "Use Tree to inspect the structure before comparing versions."
-   },
-   {
-    "shot": "responses",
-    "view": [
-     751.0,
-     653.0,
-     960.0
-    ],
-    "caption": "Open History. Choose a second response under Compare with."
-   }
-  ],
-  "narration": {
-   "intro": "Compare saved responses. Send the same saved request twice after editing the sample body. Check the sent request as well as the body. Select one response in History, and choose the other for comparison.",
-   "steps": [
-    "Check the status and the JSON returned by the server.",
-    "Use Tree to inspect the structure before comparing versions.",
-    "Open History, and choose a second response under Compare with."
-   ]
-  }
+  "recording": "history"
  },
  "runner": {
   "title": "Run a request collection",
-  "aspect": {
-   "imported": 0.6214,
-   "runner": 0.6214,
-   "runresult": 0.6214
-  },
-  "steps": [
-   {
-    "shot": "imported",
-    "view": [
-     342.0,
-     255.0,
-     683.0
-    ],
-    "caption": "Select the collection or folder to exercise."
-   },
-   {
-    "shot": "runner",
-    "view": [
-     689.0,
-     297.0,
-     1004.0
-    ],
-    "caption": "Choose Run. Check iterations, delay and Stop at the first failure."
-   },
-   {
-    "shot": "runresult",
-    "view": [
-     694.0,
-     569.0,
-     1026.0
-    ],
-    "caption": "Read each result. Export JSON or JUnit XML for the test report."
-   }
-  ],
-  "narration": {
-   "intro": "Run a request collection. Order requests so that producers come before consumers, because a missing capture on the first request can cause several later failures. Rerun a small folder first.",
-   "steps": [
-    "Select the collection or folder to exercise.",
-    "Choose Run. Check the iterations, the delay, and Stop at the first failure.",
-    "Read each result. Export JSON or JUnit XML for the test report."
-   ]
-  }
+  "recording": "runner"
  },
  "data": {
   "title": "Repeat a run for rows of data",
-  "aspect": {
-   "data": 0.6214,
-   "runner": 0.6214,
-   "runresult": 0.6214
-  },
-  "steps": [
-   {
-    "shot": "runner",
-    "view": [
-     703.0,
-     312.0,
-     1000.0
-    ],
-    "caption": "In the runner, use Browse on the Data row."
-   },
-   {
-    "shot": "data",
-    "view": [
-     681.0,
-     352.0,
-     971.0
-    ],
-    "caption": "Check the two rows and the unused column notice before Run."
-   },
-   {
-    "shot": "runresult",
-    "view": [
-     706.0,
-     548.0,
-     1028.0
-    ],
-    "caption": "Verify both row results and the expected 200 statuses."
-   }
-  ],
-  "narration": {
-   "intro": "Repeat a run for rows of data. Use the included regions dot CSV file. Its two expected status values check the same endpoint. The demo reports the region column as unused.",
-   "steps": [
-    "In the runner, use Browse on the Data row.",
-    "Check the two rows and the unused column notice before you choose Run.",
-    "Verify both row results, and the expected 200 statuses."
-   ]
-  }
+  "recording": "data"
  },
  "contract": {
   "title": "Check responses against a contract",
-  "aspect": {
-   "contract": 0.6214,
-   "contract2": 0.6214,
-   "verified": 0.6214
-  },
-  "steps": [
-   {
-    "shot": "contract",
-    "view": [
-     704.0,
-     250.0,
-     1120.0
-    ],
-    "caption": "Choose the collection, its OpenAPI document and latest history."
-   },
-   {
-    "shot": "contract2",
-    "view": [
-     740.0,
-     435.0,
-     1105.0
-    ],
-    "caption": "Check before sending. The report flags a missing response."
-   },
-   {
-    "shot": "verified",
-    "view": [
-     727.0,
-     407.0,
-     1081.0
-    ],
-    "caption": "After a local send, check again. The example now passes."
-   }
-  ],
-  "narration": {
-   "intro": "Check responses against a contract. Start with recorded responses. A missing history entry means there is no evidence for that operation yet. After sending a sample request, check again and inspect the schema findings.",
-   "steps": [
-    "Choose the collection, its OpenAPI document, and the latest history.",
-    "Check before sending. The report flags a missing response.",
-    "After a local send, check again. The example now passes."
-   ]
-  }
+  "recording": "contract"
  },
  "load": {
   "title": "Plan a bounded load run",
@@ -4393,93 +4065,12 @@
   }
  },
  "oauth": {
-  "title": "Set up OAuth for a request",
-  "aspect": {
-   "auth": 0.6214,
-   "oauth": 0.6214
-  },
-  "steps": [
-   {
-    "shot": "auth",
-    "view": [
-     728.0,
-     380.0,
-     881.0
-    ],
-    "caption": "Open Auth. Check whether the collection supplies credentials."
-   },
-   {
-    "shot": "oauth",
-    "view": [
-     660.0,
-     383.0,
-     703.0
-    ],
-    "caption": "Choose OAuth 2.0 and the grant required by your provider."
-   },
-   {
-    "shot": "oauth",
-    "view": [
-     660.0,
-     476.0,
-     690.0
-    ],
-    "caption": "Check the authorization URL before requesting a token."
-   }
-  ],
-  "narration": {
-   "intro": "Set up OAuth for a request. Use the grant and registered redirect address provided for your development client. This clip covers the setup form only. Keep tokens and client secrets out of examples.",
-   "steps": [
-    "Open Auth, and check whether the collection supplies credentials.",
-    "Choose OAuth 2.0, and the grant your provider requires.",
-    "Check the authorization URL before you request a token."
-   ]
-  }
+  "title": "Sign in with tokens and API keys",
+  "recording": "auth"
  },
  "models": {
   "title": "Generate C# from JSON",
-  "aspect": {
-   "models": 0.6214,
-   "models2": 0.6214,
-   "response": 0.6214
-  },
-  "steps": [
-   {
-    "shot": "response",
-    "view": [
-     613.0,
-     652.0,
-     684.0
-    ],
-    "caption": "Inspect the JSON you want to model."
-   },
-   {
-    "shot": "models",
-    "view": [
-     442.0,
-     394.0,
-     862.0
-    ],
-    "caption": "Choose Generate C#, select JSON sample and name the type Order."
-   },
-   {
-    "shot": "models2",
-    "view": [
-     892.0,
-     431.0,
-     946.0
-    ],
-    "caption": "Check property types and record syntax before saving."
-   }
-  ],
-  "narration": {
-   "intro": "Generate C sharp from JSON. Use the mock response as input. One sample cannot show every nullable or optional field, so check the result against a second response.",
-   "steps": [
-    "Inspect the JSON you want to model.",
-    "Choose Generate C sharp, select JSON sample, and name the type Order.",
-    "Check the property types and the record syntax before saving."
-   ]
-  }
+  "recording": "models"
  },
  "tasks": {
   "title": "Set up a repeatable task",

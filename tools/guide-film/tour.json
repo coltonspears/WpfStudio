@@ -149,10 +149,11 @@
  {
   "chapter": "api",
   "title": "API client",
-  "open": "This tour covers the API client from end to end: building requests, testing them, running whole collections, and the other protocols it speaks.",
+  "open": "This tour covers the API client from end to end, with a practice API called Order desk: importing its contract, mocking it, sending requests and signing in, then testing, running whole collections, and the other protocols the client speaks.",
   "links": {
-   "openapi": "One request at a time works. With an OpenAPI contract, you get the whole API at once.",
    "mock": "No server yet? Mock one from that contract.",
+   "http": "With the mock running, send some requests.",
+   "oauth": "Most real APIs need sign-in, and Order desk is no exception.",
    "checks": "With the mock running, turn its responses into tests.",
    "history": "Every response is kept, so you can compare them.",
    "runner": "Now run the whole collection in order.",
@@ -165,7 +166,6 @@
    "grpc": "Then gRPC.",
    "streams": "Not every API is request and response. Some keep a connection open.",
    "signalr": "SignalR hubs work the same way.",
-   "oauth": "Most real APIs need sign-in, so set up OAuth.",
    "models": "And finally, turn a response into C sharp types."
   },
   "close": "That's the API client. Each topic also has its own page in the guide, and the practice files include the contracts used here."
