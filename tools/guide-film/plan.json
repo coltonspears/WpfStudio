@@ -3047,49 +3047,8 @@
   }
  },
  "benchmarks": {
-  "title": "Configure a benchmark comparison",
-  "aspect": {
-   "cost": 0.6214,
-   "cost2": 0.6214,
-   "qbench": 0.6214
-  },
-  "steps": [
-   {
-    "shot": "qbench",
-    "view": [
-     701.0,
-     192.0,
-     831.0
-    ],
-    "caption": "Open Benchmarks and check the project list."
-   },
-   {
-    "shot": "cost",
-    "view": [
-     444.0,
-     200.0,
-     875.0
-    ],
-    "caption": "Choose a job and decide whether to measure allocations."
-   },
-   {
-    "shot": "cost2",
-    "view": [
-     695.0,
-     235.0,
-     993.0
-    ],
-    "caption": "Set a regression threshold and comparison run before measuring."
-   }
-  ],
-  "narration": {
-   "intro": "Configure a benchmark comparison. Use a project with BenchmarkDotNet and a command-line entry point that accepts its switches. If no project references it, the catalog explains the missing prerequisite.",
-   "steps": [
-    "Open Benchmarks and check the project list.",
-    "Choose a job, and decide whether to measure allocations.",
-    "Set a regression threshold and a comparison run before measuring."
-   ]
-  }
+  "title": "Compare benchmark runs",
+  "recording": "benchmarks"
  },
  "changes": {
   "title": "Review a Git diff before staging",
