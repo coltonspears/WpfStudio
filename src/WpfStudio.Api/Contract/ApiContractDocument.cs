@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using WpfStudio.Api.Import;
+using WpfStudio.Core.IO;
 
 namespace WpfStudio.Api.Contract;
 
@@ -100,7 +101,7 @@ public sealed class ApiContractDocument
         var info = new FileInfo(full);
         if (!info.Exists) throw new FileNotFoundException($"{full} does not exist.", full);
         if (info.Length > MaxBytes) throw new FormatException($"{info.Name} is larger than {MaxBytes / (1024 * 1024)} MB.");
-        return new ApiContractDocument(StructuredText.Parse(File.ReadAllText(full)), info.Name, full);
+        return new ApiContractDocument(StructuredText.Parse(SharedFile.ReadAllText(full)), info.Name, full);
     }
 
     /// <summary>A description held as text, such as the copy kept with a collection. References to other files cannot be followed from it.</summary>
@@ -241,7 +242,7 @@ public sealed class ApiContractDocument
             var info = new FileInfo(path);
             if (!info.Exists) return $"{info.Name} does not exist.";
             if (info.Length > MaxReferencedFileBytes) return $"{info.Name} is larger than {MaxReferencedFileBytes / (1024 * 1024)} MB.";
-            file = new ApiContractFile(StructuredText.Parse(File.ReadAllText(path)), path, depth);
+            file = new ApiContractFile(StructuredText.Parse(SharedFile.ReadAllText(path)), path, depth);
             return null;
         }
         catch (FormatException exception) { return $"{System.IO.Path.GetFileName(path)} could not be read: {exception.Message}"; }

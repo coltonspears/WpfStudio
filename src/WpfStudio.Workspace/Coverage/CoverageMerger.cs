@@ -1,3 +1,5 @@
+using WpfStudio.Core.IO;
+
 namespace WpfStudio.Workspace.Coverage;
 
 /// <summary>
@@ -85,7 +87,7 @@ public static class CoverageMerger
         {
             var info = new FileInfo(path);
             if (!info.Exists) return null;
-            return new(info.Length, info.LastWriteTimeUtc.Ticks, CoverageText.Hash(File.ReadAllText(path)));
+            return new(info.Length, info.LastWriteTimeUtc.Ticks, CoverageText.Hash(SharedFile.ReadAllText(path)));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return null; }
     }

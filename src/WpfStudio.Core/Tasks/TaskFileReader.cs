@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using WpfStudio.Core.IO;
 
 namespace WpfStudio.Core.Tasks;
 
@@ -15,7 +16,7 @@ public static class TaskFileReader
 
     public static async Task<TaskFile> ReadFileAsync(string path, TaskSource source, CancellationToken token = default)
     {
-        try { return File.Exists(path) ? Read(path, await File.ReadAllTextAsync(path, token).ConfigureAwait(false), source) : TaskFile.Empty(path, source); }
+        try { return File.Exists(path) ? Read(path, await SharedFile.ReadAllTextAsync(path, token).ConfigureAwait(false), source) : TaskFile.Empty(path, source); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return new(path, source, [], [new(path, "The file could not be read: " + ex.Message)]); }
     }
 

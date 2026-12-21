@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using WpfStudio.App.Features.Inspection;
 using WpfStudio.App.Features.UiTestRecord;
 using WpfStudio.Contracts;
+using WpfStudio.Core.IO;
 using WpfStudio.Core;
 using WpfStudio.Core.UiTestRecord;
 using WpfStudio.Core.Wpf;
@@ -73,7 +74,7 @@ public sealed partial class ShellViewModel : IUiTestRecordHost, IUiTestRecordAge
             string? text = _store.Find(project.ProjectPath)?.Content;
             if (text is null)
             {
-                try { text = await File.ReadAllTextAsync(project.ProjectPath, token); }
+                try { text = await SharedFile.ReadAllTextAsync(project.ProjectPath, token); }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
             }
             if (UiTestRecordTestProjects.Describe(project, text) is { } test) found.Add(test);
@@ -127,7 +128,7 @@ public sealed partial class ShellViewModel : IUiTestRecordHost, IUiTestRecordAge
         {
             token.ThrowIfCancellationRequested();
             if (open.TryGetValue(path, out var text)) return text;
-            try { return File.ReadAllText(path); }
+            try { return SharedFile.ReadAllText(path); }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return ""; }
         }
     }

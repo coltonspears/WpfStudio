@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using WpfStudio.Contracts;
+using WpfStudio.Core.IO;
 
 namespace WpfStudio.Workspace;
 
@@ -142,7 +143,7 @@ public static partial class ProjectDiscovery
             if (IsSolutionFilter(workspacePath)) workspacePath = ReadSolutionFilter(System.IO.Path.GetFullPath(workspacePath)).SolutionPath;
             if (workspacePath.EndsWith(".sln", StringComparison.OrdinalIgnoreCase))
             {
-                var match = Regex.Match(File.ReadAllText(workspacePath), @"GlobalSection\(SolutionConfigurationPlatforms\)[^\r\n]*\r?\n(?<entries>.*?)EndGlobalSection", RegexOptions.Singleline);
+                var match = Regex.Match(SharedFile.ReadAllText(workspacePath), @"GlobalSection\(SolutionConfigurationPlatforms\)[^\r\n]*\r?\n(?<entries>.*?)EndGlobalSection", RegexOptions.Singleline);
                 return match.Groups["entries"].Value.Split('\n').Where(line => line.Contains('='))
                     .Select(line => line.Split('=')[0].Trim().Split('|')[0]).Where(name => name.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             }

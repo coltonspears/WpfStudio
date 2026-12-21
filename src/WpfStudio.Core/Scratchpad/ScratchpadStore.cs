@@ -1,4 +1,5 @@
 using System.Text;
+using WpfStudio.Core.IO;
 
 namespace WpfStudio.Core.Scratchpad;
 
@@ -136,7 +137,7 @@ public sealed class ScratchpadStore(string folder)
         try
         {
             // The first lines are enough: a scratchpad's code starts near the top, and a huge file must not slow the list.
-            using var reader = new StreamReader(path, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+            using var reader = new StreamReader(SharedFile.OpenRead(path), Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
             var buffer = new char[8192];
             var read = reader.ReadBlock(buffer, 0, buffer.Length);
             return FirstCodeLine(new string(buffer, 0, read));

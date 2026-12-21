@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using WpfStudio.Contracts;
+using WpfStudio.Core.IO;
 using WpfStudio.Core.Run;
 
 namespace WpfStudio.Workspace;
@@ -248,7 +249,7 @@ public sealed partial class BuildService
     {
         var path = Path.Combine(Path.GetDirectoryName(projectPath)!, "Properties", "launchSettings.json");
         if (!File.Exists(path)) return [];
-        using var json = JsonDocument.Parse(File.ReadAllText(path), new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
+        using var json = JsonDocument.Parse(SharedFile.ReadAllText(path), new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
         // Hand-edited values of an unexpected type must not cost the whole project its launch targets.
         if (json.RootElement.ValueKind != JsonValueKind.Object || !json.RootElement.TryGetProperty("profiles", out var profiles) || profiles.ValueKind != JsonValueKind.Object) return [];
         return profiles.EnumerateObject().Where(profile => profile.Value.ValueKind == JsonValueKind.Object).Select(profile =>

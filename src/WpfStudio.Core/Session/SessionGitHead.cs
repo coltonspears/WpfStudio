@@ -1,3 +1,5 @@
+using WpfStudio.Core.IO;
+
 namespace WpfStudio.Core.Session;
 
 /// <summary>
@@ -26,7 +28,7 @@ public static class SessionGitHead
     /// <summary>A <c>.git</c> file says <c>gitdir: &lt;path&gt;</c>, absolute or relative to the file's folder.</summary>
     private static string? FollowGitFile(string dotGit)
     {
-        var line = File.ReadLines(dotGit).FirstOrDefault()?.Trim();
+        var line = SharedFile.ReadAllText(dotGit).Split('\n').FirstOrDefault()?.Trim();
         if (line is null || !line.StartsWith("gitdir:", StringComparison.OrdinalIgnoreCase)) return null;
         var target = line["gitdir:".Length..].Trim();
         if (target.Length == 0) return null;
@@ -37,7 +39,7 @@ public static class SessionGitHead
     /// <summary>The branch <paramref name="headFile"/> names, or null for a detached HEAD or a file that cannot be read.</summary>
     public static string? ReadBranch(string headFile)
     {
-        try { return BranchOf(File.ReadAllText(headFile)); }
+        try { return BranchOf(SharedFile.ReadAllText(headFile)); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
     }
 

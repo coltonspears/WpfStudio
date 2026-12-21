@@ -2,6 +2,7 @@ using System.IO;
 using System.Text.RegularExpressions;
 using CommunityToolkit.Mvvm.Input;
 using WpfStudio.Contracts;
+using WpfStudio.Core.IO;
 
 namespace WpfStudio.App.ViewModels;
 
@@ -116,7 +117,7 @@ public sealed partial class ShellViewModel
             {
                 token.ThrowIfCancellationRequested();
                 string text;
-                try { text = buffers.GetValueOrDefault(path) ?? await File.ReadAllTextAsync(path, token); }
+                try { text = buffers.GetValueOrDefault(path) ?? await SharedFile.ReadAllTextAsync(path, token); }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { continue; }
                 if (!text.Contains(name, StringComparison.Ordinal)) continue;
                 foreach (Match match in declaration.Matches(text))

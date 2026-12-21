@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
+using WpfStudio.Core.IO;
 
 namespace WpfStudio.Core.AppLogs;
 
@@ -129,7 +130,7 @@ public static partial class AppLogDiscovery
         var paths = new List<string>();
         try
         {
-            using var stream = File.OpenRead(settingsFile);
+            using var stream = SharedFile.OpenRead(settingsFile);
             if (stream.Length > 1024 * 1024) return paths;
             using var document = JsonDocument.Parse(stream, new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
             if (Property(document.RootElement, "Serilog") is { } serilog && Property(serilog, "WriteTo") is { } writeTo) Sinks(writeTo, paths, 0);
@@ -214,7 +215,7 @@ public static partial class AppLogDiscovery
         {
             var info = new FileInfo(projectPath);
             if (!info.Exists || info.Length > 1024 * 1024) return null;
-            var match = Regex.Match(File.ReadAllText(projectPath), $@"<{name}>\s*([^<$]+?)\s*</{name}>", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+            var match = Regex.Match(SharedFile.ReadAllText(projectPath), $@"<{name}>\s*([^<$]+?)\s*</{name}>", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
             return match.Success && match.Groups[1].Value.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 ? match.Groups[1].Value : null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or RegexMatchTimeoutException) { return null; }

@@ -32,7 +32,7 @@ public sealed class McpSettingsStore(string directory)
     public async Task<McpConfiguration> LoadAsync(CancellationToken token = default)
     {
         if (!File.Exists(_path)) return new();
-        try { return JsonSerializer.Deserialize<McpConfiguration>(await File.ReadAllTextAsync(_path, token)) ?? new(); }
+        try { return JsonSerializer.Deserialize<McpConfiguration>(await SharedFile.ReadAllTextAsync(_path, token)) ?? new(); }
         catch (JsonException) { return new(); }
     }
 

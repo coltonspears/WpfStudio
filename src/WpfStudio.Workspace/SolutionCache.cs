@@ -9,6 +9,7 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Host.Mef;
 using WpfStudio.Contracts;
+using WpfStudio.Core.IO;
 
 namespace WpfStudio.Workspace;
 
@@ -66,7 +67,7 @@ internal static class SolutionCache
         Entry? entry;
         try
         {
-            await using var stream = File.OpenRead(file);
+            await using var stream = SharedFile.OpenRead(file);
             entry = await JsonSerializer.DeserializeAsync<Entry>(stream, Json, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException or NotSupportedException) { return null; }
@@ -329,7 +330,7 @@ internal static class SolutionCache
 
             public Assembly LoadFile(string path) => _loaded.GetOrAdd(Path.GetFullPath(path), file =>
             {
-                using var stream = new MemoryStream(File.ReadAllBytes(file));
+                using var stream = new MemoryStream(SharedFile.ReadAllBytes(file));
                 return LoadFromStream(stream);
             });
 

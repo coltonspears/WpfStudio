@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using WpfStudio.Core.IO;
 using WpfStudio.Core.Text;
 
 namespace WpfStudio.Core.Projects.UserSecrets;
@@ -47,7 +48,7 @@ public static class UserSecretsAppSettings
             try
             {
                 if (new FileInfo(path).Length > MaxFileBytes) { problems.Add($"{Path.GetFileName(path)} is too large to read here."); continue; }
-                var (text, _) = TextEncoding.Decode(File.ReadAllBytes(path));
+                var (text, _) = TextEncoding.Decode(SharedFile.ReadAllBytes(path));
                 var parsed = UserSecretsJson.Parse(text, Path.GetFileName(path));
                 if (parsed.Problem is { } problem) { problems.Add(problem); continue; }
                 keys.AddRange(parsed.Pairs.Select(pair => new UserSecretsConfigKey(pair.Key, pair.Value, path)));

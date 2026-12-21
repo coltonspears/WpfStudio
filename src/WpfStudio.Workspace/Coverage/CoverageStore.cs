@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Xml;
+using WpfStudio.Core.IO;
 
 namespace WpfStudio.Workspace.Coverage;
 
@@ -47,7 +48,7 @@ public sealed class CoverageStore(string dataDirectory)
         {
             if (!File.Exists(metadata) || !File.Exists(report)) return null;
             Saved? saved;
-            await using (var stream = File.OpenRead(metadata)) saved = await JsonSerializer.DeserializeAsync<Saved>(stream, Options, cancellationToken).ConfigureAwait(false);
+            await using (var stream = SharedFile.OpenRead(metadata)) saved = await JsonSerializer.DeserializeAsync<Saved>(stream, Options, cancellationToken).ConfigureAwait(false);
             if (saved is not { Version: CurrentVersion }) return null;
             var stamps = (saved.Files ?? []).ToDictionary(file => file.Path, file => new FileStamp(file.Length, file.LastWriteUtcTicks, file.TextHash), StringComparer.OrdinalIgnoreCase);
             var read = CoberturaReader.Read(report, cancellationToken);

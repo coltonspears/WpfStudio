@@ -1,3 +1,5 @@
+using WpfStudio.Core.IO;
+
 namespace WpfStudio.Core.EditorConfig;
 
 /// <summary>
@@ -68,7 +70,7 @@ public sealed class EditorConfigResolver(bool? ignoreCase = null)
             if (_files.TryGetValue(path, out var cached) && cached.Written == info.LastWriteTimeUtc && cached.Length == info.Length) return cached.File;
         }
         string text;
-        try { text = File.ReadAllText(path); }
+        try { text = SharedFile.ReadAllText(path); }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return null; }
         var file = EditorConfigFile.Parse(path, text, _ignoreCase);
         lock (_gate) _files[path] = (info.LastWriteTimeUtc, info.Length, file);

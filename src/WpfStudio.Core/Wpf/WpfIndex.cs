@@ -3,6 +3,7 @@ using System.Xml;
 using System.Xml.Linq;
 using WpfStudio.Contracts;
 using WpfStudio.Core.Documents;
+using WpfStudio.Core.IO;
 
 namespace WpfStudio.Core.Wpf;
 
@@ -53,7 +54,7 @@ public sealed partial class WpfIndexService
             { items.Add(new("Asset", file.Name, file.Path, 1)); continue; }
             if (extension is not (".xaml" or ".cs")) continue;
             string text;
-            try { text = buffers?.GetValueOrDefault(file.Path) ?? await File.ReadAllTextAsync(file.Path, token); }
+            try { text = buffers?.GetValueOrDefault(file.Path) ?? await SharedFile.ReadAllTextAsync(file.Path, token); }
             catch (IOException) { continue; }
             texts[file.Path] = text;
             if (extension == ".cs")

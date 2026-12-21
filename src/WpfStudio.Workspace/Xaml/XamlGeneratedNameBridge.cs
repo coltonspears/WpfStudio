@@ -5,6 +5,7 @@ using System.Xml;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Text;
+using WpfStudio.Core.IO;
 
 namespace WpfStudio.Workspace.Xaml;
 
@@ -190,7 +191,7 @@ internal static class XamlGeneratedNameBridge
 
     internal static async Task<byte[]> ReadSourceBytesAsync(string path, CancellationToken token)
     {
-        await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 16_384, FileOptions.Asynchronous | FileOptions.SequentialScan);
+        await using var stream = SharedFile.OpenRead(path, FileOptions.Asynchronous | FileOptions.SequentialScan, 16_384);
         if (stream.Length > MaximumSourceBytes) throw new IOException("The XAML byte budget was exceeded.");
         using var output = new MemoryStream((int)stream.Length);
         byte[] buffer = new byte[16_384];

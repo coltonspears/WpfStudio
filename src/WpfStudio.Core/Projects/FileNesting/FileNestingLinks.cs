@@ -1,5 +1,6 @@
 using System.Xml;
 using System.Xml.Linq;
+using WpfStudio.Core.IO;
 
 namespace WpfStudio.Core.Projects.FileNesting;
 
@@ -38,7 +39,7 @@ public sealed class FileNestingLinks
             var stamp = (file.LastWriteTimeUtc, file.Length);
             lock (Cache)
                 if (Cache.TryGetValue(file.FullName, out var known) && known.Stamp == stamp) return known.Links;
-            var links = Parse(projectPath, File.ReadAllText(projectPath));
+            var links = Parse(projectPath, SharedFile.ReadAllText(projectPath));
             lock (Cache)
             {
                 if (Cache.Count >= CachedProjects) Cache.Clear();

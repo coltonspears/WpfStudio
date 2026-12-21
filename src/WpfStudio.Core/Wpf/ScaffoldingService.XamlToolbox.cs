@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using WpfStudio.Core.Documents;
+using WpfStudio.Core.IO;
 using WpfStudio.Core.Wpf.XamlToolbox;
 
 namespace WpfStudio.Core.Wpf;
@@ -52,7 +53,7 @@ public sealed partial class ScaffoldingService
         var generic = Path.Combine(rootDirectory, "Themes", "Generic.xaml");
         if (File.Exists(generic))
         {
-            var text = await File.ReadAllTextAsync(generic, token);
+            var text = await SharedFile.ReadAllTextAsync(generic, token);
             var merged = MergeGenericStyle(text, ns, name) ?? throw new InvalidOperationException("Themes/Generic.xaml has no root ResourceDictionary to add the style to. Fix the file, then try again.");
             changes.Add(new(generic, text, merged, $"Add the {name} style to Themes/Generic.xaml"));
         }
@@ -148,7 +149,7 @@ public sealed partial class ScaffoldingService
             var relative = Path.GetRelativePath(rootDirectory, path).Split(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
             if (relative.Any(part => part.Equals("bin", StringComparison.OrdinalIgnoreCase) || part.Equals("obj", StringComparison.OrdinalIgnoreCase))) continue;
             string text;
-            try { text = File.ReadAllText(path); }
+            try { text = SharedFile.ReadAllText(path); }
             catch (IOException) { continue; }
             catch (UnauthorizedAccessException) { continue; }
             if (DeclaresThemeInfo(text)) return (path, text);

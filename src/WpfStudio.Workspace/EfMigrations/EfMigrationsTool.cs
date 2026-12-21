@@ -1,5 +1,6 @@
 using System.Text.Json;
 using WpfStudio.Contracts;
+using WpfStudio.Core.IO;
 
 namespace WpfStudio.Workspace.EfMigrations;
 
@@ -59,7 +60,7 @@ public static class EfMigrationsTool
     {
         try
         {
-            using var json = JsonDocument.Parse(File.ReadAllText(manifestPath), new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
+            using var json = JsonDocument.Parse(SharedFile.ReadAllText(manifestPath), new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
             if (json.RootElement.ValueKind != JsonValueKind.Object || !json.RootElement.TryGetProperty("tools", out var tools) || tools.ValueKind != JsonValueKind.Object) return null;
             foreach (var tool in tools.EnumerateObject())
                 if (tool.Name.Equals(EfMigrationsCommandLine.ToolPackage, StringComparison.OrdinalIgnoreCase))

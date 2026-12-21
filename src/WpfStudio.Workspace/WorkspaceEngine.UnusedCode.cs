@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Microsoft.CodeAnalysis;
 using WpfStudio.Contracts;
+using WpfStudio.Core.IO;
 
 namespace WpfStudio.Workspace;
 
@@ -138,7 +139,7 @@ public sealed partial class WorkspaceEngine
                     {
                         if (!seen.Add(Path.GetFullPath(path))) continue;
                         string? text;
-                        try { text = File.ReadAllText(path); }
+                        try { text = SharedFile.ReadAllText(path); }
                         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { text = null; }
                         found.Add(new(project.Id, path, text, []));
                     }

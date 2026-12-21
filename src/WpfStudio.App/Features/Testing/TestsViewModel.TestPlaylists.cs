@@ -394,7 +394,7 @@ public sealed partial class TestsViewModel
         {
             change = await Task.Run(async () =>
             {
-                var text = await File.ReadAllTextAsync(path, _host.Lifetime);
+                var text = await SharedFile.ReadAllTextAsync(path, _host.Lifetime);
                 var before = TestPlaylistFile.Parse(path, text);
                 var edited = TestPlaylistFile.Edit(before, text, add, removeKeys);
                 var after = TestPlaylistFile.Parse(path, edited);

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using WpfStudio.Core.IO;
 
 namespace WpfStudio.Core.Wpf.XamlToolbox;
 
@@ -119,7 +120,7 @@ public sealed class XamlToolboxRecent(string path)
         try
         {
             if (!File.Exists(path)) return;
-            await using var stream = File.OpenRead(path);
+            await using var stream = SharedFile.OpenRead(path);
             _ids = (await JsonSerializer.DeserializeAsync<List<string>>(stream, cancellationToken: token).ConfigureAwait(false) ?? []).Where(id => !string.IsNullOrWhiteSpace(id)).Distinct(StringComparer.Ordinal).Take(Capacity).ToList();
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException) { _ids = []; }

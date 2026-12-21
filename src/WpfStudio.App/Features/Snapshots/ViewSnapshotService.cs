@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using System.IO;
 using WpfStudio.Contracts;
+using WpfStudio.Core.IO;
 using WpfStudio.Core.Imaging.SnapshotCompare;
 using WpfStudio.Core.Wpf;
 
@@ -129,7 +130,7 @@ public sealed class ViewSnapshotService(IViewSnapshotHost host, Func<IViewSnapsh
                 }
                 var catalog = await PreviewScenarioCatalog.LoadAsync(project.Directory, path, token).ConfigureAwait(false);
                 string text;
-                try { text = openTexts.TryGetValue(path, out var open) ? open : await File.ReadAllTextAsync(path, token).ConfigureAwait(false); }
+                try { text = openTexts.TryGetValue(path, out var open) ? open : await SharedFile.ReadAllTextAsync(path, token).ConfigureAwait(false); }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
                 {
                     foreach (var entry in entries)

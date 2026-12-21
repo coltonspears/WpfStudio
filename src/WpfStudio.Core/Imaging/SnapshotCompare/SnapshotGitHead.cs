@@ -1,3 +1,5 @@
+using WpfStudio.Core.IO;
+
 namespace WpfStudio.Core.Imaging.SnapshotCompare;
 
 /// <summary>
@@ -25,7 +27,7 @@ public static class SnapshotGitHead
     /// <summary>A worktree or submodule has a <c>.git</c> file that names its real Git folder.</summary>
     private static string? LinkedDirectory(string file, string folder)
     {
-        string text = File.ReadAllText(file).Trim();
+        string text = SharedFile.ReadAllText(file).Trim();
         const string prefix = "gitdir:";
         if (!text.StartsWith(prefix, StringComparison.Ordinal)) return null;
         string path = text[prefix.Length..].Trim();
@@ -36,7 +38,7 @@ public static class SnapshotGitHead
     {
         string headFile = Path.Combine(gitDirectory, "HEAD");
         if (!File.Exists(headFile)) return null;
-        string head = File.ReadAllText(headFile).Trim();
+        string head = SharedFile.ReadAllText(headFile).Trim();
         if (IsCommit(head)) return head.ToLowerInvariant();
         const string prefix = "ref:";
         if (!head.StartsWith(prefix, StringComparison.Ordinal)) return null;
@@ -47,18 +49,18 @@ public static class SnapshotGitHead
         string commonFile = Path.Combine(gitDirectory, "commondir");
         if (File.Exists(commonFile))
         {
-            string named = File.ReadAllText(commonFile).Trim();
+            string named = SharedFile.ReadAllText(commonFile).Trim();
             common = Path.GetFullPath(Path.IsPathRooted(named) ? named : Path.Combine(gitDirectory, named));
         }
         string[] folders = gitDirectory == common ? [gitDirectory] : [gitDirectory, common];
         foreach (string folder in folders)
         {
             string loose = Path.Combine(folder, reference.Replace('/', Path.DirectorySeparatorChar));
-            if (File.Exists(loose) && File.ReadAllText(loose).Trim() is { } value && IsCommit(value)) return value.ToLowerInvariant();
+            if (File.Exists(loose) && SharedFile.ReadAllText(loose).Trim() is { } value && IsCommit(value)) return value.ToLowerInvariant();
         }
         string packed = Path.Combine(common, "packed-refs");
         if (!File.Exists(packed)) return null;
-        foreach (string line in File.ReadLines(packed))
+        foreach (string line in SharedFile.ReadAllText(packed).Split('\n'))
         {
             if (line.Length == 0 || line[0] is '#' or '^') continue;
             int space = line.IndexOf(' ');

@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WpfStudio.App.ViewModels;
 using WpfStudio.Contracts;
+using WpfStudio.Core.IO;
 using WpfStudio.Core.Scratchpad;
 using WpfStudio.Core.Text;
 
@@ -358,7 +359,7 @@ public sealed partial class ScratchpadViewModel : ObservableObject, IDisposable
             _host.ShowStatus("Open a solution and select a project in Solution Explorer (or set a startup project) to reference it from the scratchpad");
             return;
         }
-        var projectText = string.IsNullOrWhiteSpace(project.TargetFramework) && File.Exists(project.ProjectPath) ? await File.ReadAllTextAsync(project.ProjectPath) : null;
+        var projectText = string.IsNullOrWhiteSpace(project.TargetFramework) && File.Exists(project.ProjectPath) ? await SharedFile.ReadAllTextAsync(project.ProjectPath) : null;
         var frameworks = ScratchpadProjects.Frameworks(project.TargetFramework, projectText);
         ScratchpadProjectChange change;
         try { change = ScratchpadProjects.Toggle(editor.State.Content, editor.State.Path, project.ProjectPath, project.Name, frameworks, project.IsSdkStyle); }

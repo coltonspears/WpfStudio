@@ -52,7 +52,7 @@ public sealed class AgentSettingsStore(string directory)
         try
         {
             if (!File.Exists(_path)) { _keepCopy = false; return new(new(), null); }
-            var settings = JsonSerializer.Deserialize<AgentSettings>(await File.ReadAllTextAsync(_path, token).ConfigureAwait(false));
+            var settings = JsonSerializer.Deserialize<AgentSettings>(await SharedFile.ReadAllTextAsync(_path, token).ConfigureAwait(false));
             if (settings is not null) { _keepCopy = false; return new(settings, null); }
             problem = "it holds no settings";
         }
@@ -76,13 +76,13 @@ public sealed class AgentSettingsStore(string directory)
     /// <summary>agents.json.bak, or the first free agents.json.N.bak when an earlier copy with other content is there.</summary>
     private string KeepCopy()
     {
-        var content = File.ReadAllBytes(_path);
+        var content = SharedFile.ReadAllBytes(_path);
         for (var number = 1; ; number++)
         {
             var copy = number == 1 ? _path + ".bak" : $"{_path}.{number}.bak";
             if (File.Exists(copy))
             {
-                if (File.ReadAllBytes(copy).AsSpan().SequenceEqual(content)) return copy;
+                if (SharedFile.ReadAllBytes(copy).AsSpan().SequenceEqual(content)) return copy;
                 continue;
             }
             File.Copy(_path, copy, overwrite: false);

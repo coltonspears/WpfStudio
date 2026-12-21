@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using WpfStudio.Core.IO;
 using WpfStudio.Workspace.Testing;
 
 namespace WpfStudio.Workspace.Coverage;
@@ -29,7 +30,7 @@ public static partial class CoverageCollectors
         if (!projectPath.EndsWith("proj", StringComparison.OrdinalIgnoreCase)) return new(CoverageCollector.Microsoft);
         var name = Path.GetFileNameWithoutExtension(projectPath);
         string text;
-        try { text = File.ReadAllText(projectPath); }
+        try { text = SharedFile.ReadAllText(projectPath); }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return new(CoverageCollector.Microsoft); }
         if (!IsSdkStyle(text)) return new(null, $"{name} is an older, non-SDK-style project, so its tests ran without coverage. Coverage needs an SDK-style test project.");
         var packages = ReadAssets(Path.Combine(Path.GetDirectoryName(projectPath)!, "obj", "project.assets.json")) ?? ReadReferences(text);
@@ -52,7 +53,7 @@ public static partial class CoverageCollectors
         try
         {
             if (!File.Exists(path)) return null;
-            using var stream = File.OpenRead(path);
+            using var stream = SharedFile.OpenRead(path);
             using var assets = JsonDocument.Parse(stream);
             if (!assets.RootElement.TryGetProperty("libraries", out var libraries) || libraries.ValueKind != JsonValueKind.Object) return null;
             var packages = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);

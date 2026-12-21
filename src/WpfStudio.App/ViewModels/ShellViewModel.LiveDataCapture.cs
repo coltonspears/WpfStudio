@@ -4,6 +4,7 @@ using WpfStudio.App.Features.Documents;
 using WpfStudio.App.Features.Inspection;
 using WpfStudio.Contracts;
 using WpfStudio.Core.Documents;
+using WpfStudio.Core.IO;
 using WpfStudio.Core.Wpf;
 using WpfStudio.Core.Wpf.PreviewData;
 
@@ -34,7 +35,7 @@ public sealed partial class ShellViewModel : ILiveDataCaptureHost
                 .DistinctBy(project => project.ProjectPath, StringComparer.OrdinalIgnoreCase).ToArray();
             if (owners.Length != 1) { skipped.Add($"{Path.GetFileName(path)} belongs to {owners.Length} projects"); continue; }
             var project = owners[0];
-            string text = _store.Find(path)?.Content ?? await File.ReadAllTextAsync(path, token);
+            string text = _store.Find(path)?.Content ?? await SharedFile.ReadAllTextAsync(path, token);
             string? existing = XamlDesignDataEditService.DesignDataSource(text);
             string projectDirectory = Path.GetDirectoryName(project.ProjectPath)!;
             targets.Add(new(viewType, path, project.ProjectPath, project.AssemblyName ?? Path.GetFileNameWithoutExtension(project.ProjectPath), existing,
@@ -53,7 +54,7 @@ public sealed partial class ShellViewModel : ILiveDataCaptureHost
         {
             token.ThrowIfCancellationRequested();
             string text;
-            try { text = _store.Find(file)?.Content ?? await File.ReadAllTextAsync(file, token); }
+            try { text = _store.Find(file)?.Content ?? await SharedFile.ReadAllTextAsync(file, token); }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { continue; }
             if (pattern.IsMatch(text)) return file;
         }

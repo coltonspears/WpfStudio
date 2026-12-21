@@ -5,6 +5,7 @@ using WpfStudio.App.Features.Inspection;
 using WpfStudio.App.Services;
 using WpfStudio.Contracts;
 using WpfStudio.Contracts.Diagnostics;
+using WpfStudio.Core.IO;
 using WpfStudio.Core.Wpf;
 using WpfStudio.Mcp.Tools;
 using WpfStudio.Runtime.Design;
@@ -56,7 +57,7 @@ public sealed class IdeWpfMcpHost(IUiDispatcher dispatcher, StudioMcpHost studio
             symbolPaths = [.. symbols.Paths];
             return Task.FromResult(Shell.PreviewSourceForAgent(call.Path));
         }, cancellationToken).ConfigureAwait(false);
-        string text = source.EditorText ?? await File.ReadAllTextAsync(call.Path, cancellationToken).ConfigureAwait(false);
+        string text = source.EditorText ?? await SharedFile.ReadAllTextAsync(call.Path, cancellationToken).ConfigureAwait(false);
         var project = source.Project;
         string? projectDirectory = project is null ? Path.GetDirectoryName(call.Path) : Path.GetDirectoryName(project.ProjectPath);
         string? assembly = project is null ? null : BuiltAssembly(project, source.Configuration);

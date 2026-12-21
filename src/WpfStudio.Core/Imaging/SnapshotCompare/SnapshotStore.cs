@@ -43,7 +43,7 @@ public sealed class SnapshotStore(string folder)
     public async Task<SnapshotIndex> LoadAsync(CancellationToken token = default)
     {
         byte[] bytes;
-        try { bytes = await File.ReadAllBytesAsync(IndexPath, token).ConfigureAwait(false); }
+        try { bytes = await SharedFile.ReadAllBytesAsync(IndexPath, token).ConfigureAwait(false); }
         catch (FileNotFoundException) { return SnapshotIndex.Empty; }
         catch (DirectoryNotFoundException) { return SnapshotIndex.Empty; }
         return SnapshotIndex.Parse(bytes);
@@ -56,7 +56,7 @@ public sealed class SnapshotStore(string folder)
     /// <summary>The approved picture, or null when its file is gone.</summary>
     public async Task<byte[]?> ReadAsync(SnapshotEntry entry, CancellationToken token = default)
     {
-        try { return await File.ReadAllBytesAsync(PathOf(entry), token).ConfigureAwait(false); }
+        try { return await SharedFile.ReadAllBytesAsync(PathOf(entry), token).ConfigureAwait(false); }
         catch (FileNotFoundException) { return null; }
         catch (DirectoryNotFoundException) { return null; }
     }

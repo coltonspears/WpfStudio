@@ -355,7 +355,7 @@ public sealed partial class TasksViewModel : ObservableObject, IDisposable
         var personal = Editor.SaveToPersonal || SharedFile is null;
         var path = personal ? PersonalFile : SharedFile!;
         var source = personal ? TaskSource.Personal : TaskSource.Shared;
-        var before = _host.OpenDocumentTexts().TryGetValue(path, out var open) ? open : File.Exists(path) ? await File.ReadAllTextAsync(path, _host.Lifetime) : "";
+        var before = _host.OpenDocumentTexts().TryGetValue(path, out var open) ? open : File.Exists(path) ? await Core.IO.SharedFile.ReadAllTextAsync(path, _host.Lifetime) : "";
         if (TaskFileReader.Read(path, before, source).Tasks.Any(task => task.Label == draft.Label)) { Editor.Error = $"{Path.GetFileName(Path.GetDirectoryName(path))}/{Path.GetFileName(path)} already has a task labelled '{draft.Label}'."; return; }
         string after;
         try { after = TaskFileWriter.AddTask(before, draft, source); }

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using WpfStudio.Core.IO;
 
 namespace WpfStudio.Core.Text;
 
@@ -56,7 +57,7 @@ public static class UserSnippets
                 {
                     var info = new FileInfo(path);
                     if (info.Length > MaximumFileSize) { problems.Add($"Snippets: skipped {path}: larger than {MaximumFileSize / 1024} KB"); continue; }
-                    result = Read(File.ReadAllText(path), folder.Source, relative);
+                    result = Read(SharedFile.ReadAllText(path), folder.Source, relative);
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
                 { problems.Add($"Snippets: skipped {path}: {exception.Message}"); continue; }
