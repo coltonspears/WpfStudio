@@ -228,9 +228,9 @@ public sealed class LocalHistoryStoreTests
         const string Text = "// Café, naïve\nclass A { }\n";
         var original = WpfStudio.Core.Text.TextEncoding.Encode(Text, encoding).Bytes;
         var path = setup.File("A.cs");
-        await File.WriteAllBytesAsync(path, original);
+        var (opened, read) = WpfStudio.Core.Text.TextEncoding.Decode(original);
         var recorder = new LocalHistoryRecorder(setup.Store(), _ => { });
-        recorder.RecordFromDisk(path, LocalHistoryReason.Opened);
+        recorder.Record(path, opened, LocalHistoryReason.Opened, encoding: read);
         await recorder.FlushAsync();
         await recorder.DisposeAsync();
 
@@ -496,8 +496,7 @@ public sealed class LocalHistoryStoreTests
         await using (var recorder = new LocalHistoryRecorder(store, failures.Add))
         {
             var path = setup.File("A.cs");
-            await File.WriteAllTextAsync(path, "\uFEFFon disk", new UTF8Encoding(true));
-            recorder.RecordFromDisk(path, LocalHistoryReason.Opened);
+            recorder.Record(path, "on disk", LocalHistoryReason.Opened);
             recorder.Record(path, "edited", LocalHistoryReason.Saved, coalesce: true);
             recorder.Record(setup.File("bin/A.dll"), "ignored", LocalHistoryReason.Saved);
             await recorder.FlushAsync().WaitAsync(TimeSpan.FromSeconds(30));
