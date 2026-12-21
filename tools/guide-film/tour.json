@@ -1,0 +1,189 @@
+[
+ {
+  "chapter": "workspace",
+  "title": "Workspace and navigation",
+  "open": "Welcome to WpfStudio. This tour covers the workspace: opening a project, moving around the code, and previewing the files you don't edit.",
+  "links": {
+   "navigation": "With the project open, let's move around the code.",
+   "bookmarks": "Once you've found a spot, you can mark it and come straight back.",
+   "sessions": "A bookmark holds one line. A workspace holds your whole set of open tabs.",
+   "layouts": "Tabs are half of a workspace. The window layout is the other half.",
+   "shortcuts": "If a key combination doesn't suit you, change it.",
+   "nesting": "Next, tidy the explorer by grouping files that belong together.",
+   "markdown": "Some files are better read than edited, starting with Markdown.",
+   "tables": "Data files get a preview of their own.",
+   "pictures": "And finally, images."
+  },
+  "close": "That's the workspace. Each topic also has its own page in the guide, with the steps written out."
+ },
+ {
+  "chapter": "editor",
+  "title": "Editing and C# analysis",
+  "open": "This tour covers editing C sharp, from quick edits in several places at once to refactoring and code analysis.",
+  "links": {
+   "clipboard": "Editing several places at once is quick. Pasting from elsewhere can be just as quick.",
+   "signature": "Now for changes that ripple through a project, starting with a method signature.",
+   "members": "Refactoring can also write code for you.",
+   "structural": "To find code by its shape rather than its text, use structural search.",
+   "unused": "Search finds code that's used. Next, find code that nothing uses.",
+   "metrics": "For a wider view of the code, measure its complexity.",
+   "regex": "Regular expressions get a test bench of their own.",
+   "scratchpad": "And to try an idea without touching the project, open a scratchpad."
+  },
+  "close": "That's editing and analysis. Each topic also has its own page in the guide, with the steps written out."
+ },
+ {
+  "chapter": "code-tools",
+  "title": "More editor tools",
+  "open": "This tour covers more of the editor: reading code, writing it faster, and keeping it tidy.",
+  "links": {
+   "external": "A hierarchy can lead into the framework itself. Here's how to read that source.",
+   "sticky": "In a long method, it's easy to lose your place.",
+   "snippets": "Now for writing code faster, starting with snippets.",
+   "assist": "Snippets are fixed. Local suggestions adapt to what you're writing.",
+   "format": "Before you save, decide what formatting is allowed to change.",
+   "diagnostics": "When an analyzer flags a problem, you can fix it or suppress it.",
+   "files": "Some fixes reorganize files, like moving a type into a file of its own.",
+   "wpf-refactor": "There are refactorings just for WPF code as well.",
+   "events": "And finally, connect zammel to code with an event handler."
+  },
+  "close": "That's the rest of the editor. Each topic also has its own page in the guide, with the steps written out."
+ },
+ {
+  "chapter": "xaml",
+  "title": "Authoring XAML",
+  "open": "This tour covers writing zammel, from inserting a control to cleaning up the resources of a whole project.",
+  "links": {
+   "abbreviations": "The toolbox is one way in. Typing an abbreviation is faster.",
+   "properties": "With a control in place, set its properties.",
+   "binding": "Next, connect a property to your data with a binding.",
+   "grid": "Now for layout. A grid is easier to change one row at a time.",
+   "extract": "When a view grows too large, move part of it into a control of its own.",
+   "template": "To change how a control looks entirely, customize its template.",
+   "colour": "Styles and templates can hide where a colour comes from. Here's how to trace it.",
+   "svg": "Artwork can come straight from an SVG file.",
+   "localise": "Before you ship, move visible text into resources so it can be translated.",
+   "cleanup-xaml": "Over time resources pile up. Find the repeats, and the ones nothing uses.",
+   "names": "Renaming an element has to update everything that refers to it.",
+   "app-keys": "And last, check the keyboard shortcuts your app defines."
+  },
+  "close": "That's zammel authoring. Each topic also has its own page in the guide, with the steps written out."
+ },
+ {
+  "chapter": "preview",
+  "title": "Preview and live inspection",
+  "open": "This tour covers previews: seeing your zammel as you write it, and inspecting the app while it runs.",
+  "links": {
+   "scenarios": "A preview is only as good as its data, so try a few states.",
+   "variants": "Culture changes text and layout too. Compare several side by side.",
+   "layout": "The preview isn't read-only. You can move controls on the canvas.",
+   "snapshots": "To catch changes you didn't mean to make, keep visual snapshots.",
+   "accessibility": "Next, check accessibility across the project, not just the open file.",
+   "live": "Now let's switch to a running app, and pick an element in it.",
+   "bindings": "A running app also shows which bindings failed.",
+   "appearance": "To try a fix without restarting, change a property value for now.",
+   "xaml-hot-reload": "And to keep your edits, update the running view in place."
+  },
+  "close": "That's previews and live inspection. Each topic also has its own page in the guide, with the steps written out."
+ },
+ {
+  "chapter": "projects",
+  "title": "Projects, packages and builds",
+  "open": "This tour covers projects: their settings, packages and services, then builds and publishing.",
+  "links": {
+   "startup": "With one project set up, decide which projects start together.",
+   "dependencies": "Next, trace how the projects depend on each other.",
+   "packages": "Dependencies also come from packages, so search the package sources.",
+   "secrets": "Keep credentials out of source control with user secrets.",
+   "services": "At run time, dependency injection wires everything up. Here's how to inspect it.",
+   "migrations": "If the app uses a database, check what its migrations need.",
+   "timing": "When a build feels slow, find out where the time went.",
+   "publish": "And when the app is ready to ship, prepare a folder publish."
+  },
+  "close": "That's projects and builds. Each topic also has its own page in the guide, with the steps written out."
+ },
+ {
+  "chapter": "debugging",
+  "title": "Debugging and diagnostics",
+  "open": "This tour covers debugging, from a first breakpoint to tracing a frozen UI thread.",
+  "links": {
+   "inline": "Once you're stopped, the values are right there in the editor.",
+   "threads": "Sometimes the problem isn't a wrong value, but a thread that's waiting.",
+   "visualiser": "Some values are too long for a tooltip, like a JSON string.",
+   "logs": "Next, make a noisy log readable by grouping repeated messages.",
+   "hot-reload": "And to try a fix without restarting, apply it while the app runs."
+  },
+  "close": "That's debugging. Each topic also has its own page in the guide, with the steps written out."
+ },
+ {
+  "chapter": "testing",
+  "title": "Tests and benchmarks",
+  "open": "This tour covers tests and benchmarks, from running a suite to comparing performance.",
+  "links": {
+   "affected": "After an edit, you rarely need the whole suite. Run only what the change touched.",
+   "test-setup": "Next, choose how a test run is configured.",
+   "playlist": "A playlist keeps a set of tests you run often.",
+   "repeat": "Some failures only happen now and then. Repeat a test to catch one.",
+   "coverage": "Passing tests can still miss code. Coverage shows which branches.",
+   "recorder": "UI tests can be recorded instead of written by hand.",
+   "benchmarks": "And for performance, compare benchmark runs."
+  },
+  "close": "That's tests and benchmarks. Each topic also has its own page in the guide, with the steps written out."
+ },
+ {
+  "chapter": "git",
+  "title": "Git and collaboration",
+  "open": "This tour covers Git and collaboration, from reviewing your own change to following a pull request.",
+  "links": {
+   "blame": "Your own change is one part of history. Blame shows where the existing lines came from.",
+   "worktrees": "To work on two branches at once, use a second worktree.",
+   "rebase": "Before you share a branch, tidy its commits.",
+   "recover": "If a rebase or a reset goes wrong, the work isn't lost.",
+   "compare": "Comparing doesn't need a commit at all.",
+   "local-history": "WpfStudio also keeps a history of its own for every file.",
+   "reviews": "Now to collaboration, starting with a pull request.",
+   "work-items": "And to finish, follow the work and the builds behind it."
+  },
+  "close": "That's Git and collaboration. Each topic also has its own page in the guide, with the steps written out."
+ },
+ {
+  "chapter": "api",
+  "title": "API client",
+  "open": "This tour covers the API client from end to end: building requests, testing them, running whole collections, and the other protocols it speaks.",
+  "links": {
+   "openapi": "One request at a time works. With an OpenAPI contract, you get the whole API at once.",
+   "mock": "No server yet? Mock one from that contract.",
+   "checks": "With the mock running, turn its responses into tests.",
+   "history": "Every response is kept, so you can compare them.",
+   "runner": "Now run the whole collection in order.",
+   "data": "A run can repeat for every row of a data file.",
+   "contract": "Tests check what you expect. A contract check covers everything the API promises.",
+   "load": "Before you put the API under load, set limits on the run.",
+   "soap": "The client speaks more than REST. First, SOAP.",
+   "har": "Requests can also come from browser traffic, or from another tool.",
+   "graphql": "Next, GraphQL.",
+   "grpc": "Then gRPC.",
+   "streams": "Not every API is request and response. Some keep a connection open.",
+   "signalr": "SignalR hubs work the same way.",
+   "oauth": "Most real APIs need sign-in, so set up OAuth.",
+   "models": "And finally, turn a response into C sharp types."
+  },
+  "close": "That's the API client. Each topic also has its own page in the guide, and the practice files include the contracts used here."
+ },
+ {
+  "chapter": "tools",
+  "title": "Tools and profiling",
+  "open": "This tour covers tools and profiling: tasks, coding agents and databases, then finding memory and speed problems.",
+  "links": {
+   "agents": "Tasks run your own commands. A coding agent can work alongside you.",
+   "mcp": "Next, decide what an agent is allowed to do.",
+   "proxy": "Agents and the API client both go through the network settings, so check the proxy.",
+   "sql": "Now to databases.",
+   "memory": "Then profiling, starting with memory.",
+   "memory-diff": "One snapshot shows what's alive. Two show what's growing.",
+   "performance": "From memory to speed: find a slow operation.",
+   "performance-diff": "And to check a fix, compare two traces."
+  },
+  "close": "That's tools and profiling. Each topic also has its own page in the guide, with the steps written out."
+ }
+]
