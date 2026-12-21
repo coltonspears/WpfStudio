@@ -49,7 +49,13 @@ public sealed partial class ResxTableViewModel : ObservableObject, IDisposable
     private ResxFile? _neutral;
     private string _openPaths = "";
     private bool _stale = true;
-    private bool _rediscover = true;
+    // Requests to look for the family's files again are counted. One stays open until a refresh that saw it is shown, so a
+    // refresh that reads the files while another is still looking for them looks too, instead of reading the family as it was.
+    private int _rediscoverRequests = 1;
+    private int _rediscovered;
+    // Refreshes are numbered when they read the files, so one that finishes after a newer one was shown is dropped.
+    private int _snapshots;
+    private int _shown;
     private bool _disposed;
 
     private sealed record ResxTableEdit(string Description, IReadOnlyList<(DocumentState Document, string Before, string After)> Changes);
@@ -108,19 +114,21 @@ public sealed partial class ResxTableViewModel : ObservableObject, IDisposable
     [RelayCommand]
     public Task RefreshAsync()
     {
-        _rediscover = true;
+        _rediscoverRequests++;
         return RefreshCoreAsync(_lifetime.Token);
     }
 
     private void ScheduleRefresh(TimeSpan delay, bool rediscover = false)
     {
-        _rediscover |= rediscover;
+        if (rediscover)
+            _rediscoverRequests++;
         if (_disposed) return;
         if (!IsActive) { _stale = true; return; }
         _refresh.RunAsync(delay, RefreshCoreAsync).Forget(_host.ReportFault);
     }
 
-    private sealed record Snapshot(ResxFamily Family, bool Rediscover, IReadOnlyDictionary<string, string> OpenTexts, IReadOnlyList<string> OpenPaths);
+    /// <summary>What a refresh read on the UI thread. <see cref="Requests"/> is how many rediscoveries had been asked for by then.</summary>
+    private sealed record Snapshot(int Number, ResxFamily Family, bool Rediscover, int Requests, IReadOnlyDictionary<string, string> OpenTexts, IReadOnlyList<string> OpenPaths);
 
     private async Task RefreshCoreAsync(CancellationToken token)
     {
@@ -150,20 +158,25 @@ public sealed partial class ResxTableViewModel : ObservableObject, IDisposable
             var info = snapshot.Rediscover ? await _host.DescribeClassAsync(family.NeutralPath, token) : null;
             return (family, files, info);
         }, token);
-        await _host.Dispatcher.InvokeAsync(() => { if (!token.IsCancellationRequested && !_disposed) Apply(family, files, info); }, token);
+        await _host.Dispatcher.InvokeAsync(() => { if (!token.IsCancellationRequested && !_disposed) Apply(snapshot, family, files, info); }, token);
     }
 
     private Snapshot TakeSnapshot()
     {
         _stale = false;
-        var rediscover = _rediscover; _rediscover = false;
         var directory = Path.GetDirectoryName(_path) ?? "";
         var open = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var paths = _host.OpenDocumentPaths.Where(path => path.EndsWith(".resx", StringComparison.OrdinalIgnoreCase)).ToArray();
         foreach (var path in paths.Append(_path).Concat(Family.Files.Select(file => file.Path)))
             if (string.Equals(Path.GetDirectoryName(path), directory, StringComparison.OrdinalIgnoreCase) && _host.FindDocument(path) is { } document)
                 open[document.Path] = document.Content;
-        return new(Family, rediscover, open, paths);
+        return new(
+            ++_snapshots,
+            Family,
+            _rediscovered != _rediscoverRequests,
+            _rediscoverRequests,
+            open,
+            paths);
     }
 
     private static async Task<string?> ReadDiskAsync(string path, CancellationToken token)
@@ -172,8 +185,16 @@ public sealed partial class ResxTableViewModel : ObservableObject, IDisposable
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
     }
 
-    private void Apply(ResxFamily family, IReadOnlyList<(ResxCultureFile File, ResxFile? Parsed, string? Error)> files, ResxClassInfo? info)
+    private void Apply(Snapshot snapshot, ResxFamily family, IReadOnlyList<(ResxCultureFile File, ResxFile? Parsed, string? Error)> files, ResxClassInfo? info)
     {
+        // Refreshes overlap: the table's own, after an edit or a new language, and the scheduled ones after a tab or a file
+        // changes. One that read the files before another and finishes after it would bring back what they were then, such as
+        // the family without the culture just added, and no later refresh would put it right.
+        if (snapshot.Number <= _shown)
+            return;
+        _shown = snapshot.Number;
+        if (snapshot.Rediscover)
+            _rediscovered = snapshot.Requests;
         Family = family;
         if (info is not null) ClassInfo = info;
         _neutral = files.FirstOrDefault(file => file.File.IsNeutral).Parsed;
@@ -538,7 +559,7 @@ public sealed partial class ResxTableViewModel : ObservableObject, IDisposable
         _host.CreateDocument(path, ResxEdits.EmptyCopy(parsed));
         IsLanguageFormOpen = false;
         _host.ReportStatus($"Added {ResxCultures.DisplayName(culture)} as {Path.GetFileName(path)}. Save it to keep it.");
-        _rediscover = true;
+        _rediscoverRequests++;
         await RefreshCoreAsync(_lifetime.Token);
     }
 
@@ -547,8 +568,7 @@ public sealed partial class ResxTableViewModel : ObservableObject, IDisposable
     {
         if (column is null) return;
         await _host.RemoveLanguageAsync(new ResxCultureFile(column.Culture, column.Path));
-        _rediscover = true;
-        ScheduleRefresh(TimeSpan.Zero);
+        ScheduleRefresh(TimeSpan.Zero, rediscover: true);
     }
 
     // ------------------------------------------------------------------ Strongly typed class
@@ -556,8 +576,7 @@ public sealed partial class ResxTableViewModel : ObservableObject, IDisposable
     private async Task CreateClassAsync()
     {
         await _host.CreateClassAsync(Family.NeutralPath, CreatePublicClass);
-        _rediscover = true;
-        ScheduleRefresh(TimeSpan.FromMilliseconds(100));
+        ScheduleRefresh(TimeSpan.FromMilliseconds(100), rediscover: true);
     }
 
     public void Dispose()
