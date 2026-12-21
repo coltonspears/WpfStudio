@@ -86,7 +86,9 @@ internal sealed partial class BuildAndLaunchCoordinator(
             try
             {
                 var discovery = host.Build.DiscoverLaunchTargetsAsync(path, stop.Token, configuration);
-                _launchChoicesDiscovery = discovery;
+                // The listing cancelled above may still be ending its process, and the shell waits for that one too.
+                var previous = _launchChoicesDiscovery;
+                _launchChoicesDiscovery = previous.IsCompleted ? discovery : Task.WhenAll(previous, discovery);
                 targets = await discovery;
             }
             // A newer refresh or the closing shell ended it; neither is a failure worth reporting.
