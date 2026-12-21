@@ -54,13 +54,15 @@ public sealed class ResxEditorTests
         table.NewLanguage = "fr";
         await table.AcceptLanguageCommand.ExecuteAsync(null);
 
+        // Accepting reads the family before it returns. The refresh that the new tab schedules 100 ms later must not take the
+        // column away again; ResxTableRefreshTests makes that refresh finish last every time.
+        Assert.Contains(table.Columns, column => column.Culture == "fr");
         var french = Path.Combine(Path.GetDirectoryName(resx)!, "Strings.fr.resx");
         var document = test.Store.Find(french);
         Assert.NotNull(document);
         var parsed = ResxFile.Parse(document.Content);
         Assert.Empty(parsed.Entries);
         Assert.Contains("text/microsoft-resx", document.Content);
-        await WaitUntilAsync(() => table.Columns.Any(column => column.Culture == "fr"), "the French column");
 
         Assert.True(await table.SetValueAsync("Greeting", "fr", "Bonjour"));
         Assert.Equal("Bonjour", ResxFile.Parse(document.Content).Find("Greeting")!.Value);
