@@ -178,6 +178,7 @@
   "links": {
    "agents": "Tasks run your own commands. A coding agent can work alongside you.",
    "mcp": "Next, decide what an agent is allowed to do.",
+   "agent-tools": "Then watch an agent use those tools: a rename, a check and a test run.",
    "proxy": "Agents and the API client both go through the network settings, so check the proxy.",
    "sql": "Now to databases.",
    "memory": "Then profiling, starting with memory.",
