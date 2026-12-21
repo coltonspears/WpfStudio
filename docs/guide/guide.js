@@ -154,6 +154,29 @@ function show() {
   title.focus({preventScroll: true});
 }
 
+// The page follows the system's theme. A choice that differs from it is kept until the reader switches back, and
+// the script in the page's head applies it before the first paint.
+const theme = byId('theme');
+const systemDark = matchMedia('(prefers-color-scheme: dark)');
+const themeKey = 'wpfstudio-guide-theme';
+const isDark = () => document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : systemDark.matches;
+const syncTheme = () => theme.setAttribute('aria-pressed', String(isDark()));
+theme.onclick = () => {
+  const dark = !isDark();
+  if (dark === systemDark.matches) delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  try {
+    if (document.documentElement.dataset.theme) localStorage.setItem(themeKey, document.documentElement.dataset.theme);
+    else localStorage.removeItem(themeKey);
+  } catch {
+    // Storage can be off, as for some pages opened from disk; the choice then lasts until the page closes.
+  }
+  syncTheme();
+};
+systemDark.addEventListener('change', syncTheme);
+syncTheme();
+theme.hidden = false;
+
 player.addEventListener('timeupdate', syncStep);
 window.addEventListener('hashchange', show);
 browse.onclick = () => expand(!contents.classList.contains('open'));

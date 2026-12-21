@@ -1,0 +1,65 @@
+name: Pages
+
+# Publishes the user guide in docs/guide to GitHub Pages at each push to main that changes it. A pull request that
+# changes it builds the site the same way without publishing it, so a broken link or a video left as a Git LFS pointer
+# fails before the merge. The repository's Pages source must be GitHub Actions.
+on:
+  push:
+    branches: [main]
+    paths: [docs/guide/**, docs/images/**, tools/Build-GuideSite.ps1, .github/workflows/pages.yml]
+  pull_request:
+    paths: [docs/guide/**, docs/images/**, tools/Build-GuideSite.ps1, .github/workflows/pages.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Publishing runs one at a time and to the end. A newer push to a pull request makes its build pointless.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('pages-pr-{0}', github.event.pull_request.number) || 'pages' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Build the guide site
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      # The videos are in Git LFS, and every download counts against the repository's LFS bandwidth. Fetch only the
+      # guide's, and keep them in the cache under a key that changes only when one of them does.
+      - name: List the guide's videos
+        run: git lfs ls-files --long --include 'docs/guide/**' | cut -d ' ' -f 1 | sort > guide-lfs-objects.txt
+
+      - uses: actions/cache@v6
+        with:
+          path: .git/lfs/objects
+          key: guide-lfs-${{ hashFiles('guide-lfs-objects.txt') }}
+
+      - name: Fetch the guide's videos
+        run: git lfs pull --include 'docs/guide/**'
+
+      - name: Lay out the site
+        shell: pwsh
+        run: ./tools/Build-GuideSite.ps1 -Output "$env:RUNNER_TEMP/site" -SourceUrl '${{ github.server_url }}/${{ github.repository }}/blob/${{ github.sha }}'
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: ${{ runner.temp }}/site
+
+  deploy:
+    name: Publish to GitHub Pages
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}guide/
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
