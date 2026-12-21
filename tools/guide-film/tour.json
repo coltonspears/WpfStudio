@@ -57,6 +57,7 @@
    "abbreviations": "The toolbox is one way in. Typing an abbreviation is faster.",
    "properties": "With a control in place, set its properties.",
    "binding": "Next, connect a property to your data with a binding.",
+   "bindsource": "A binding can also read from another element, not only the data context.",
    "grid": "Now for layout. A grid is easier to change one row at a time.",
    "extract": "When a view grows too large, move part of it into a control of its own.",
    "template": "To change how a control looks entirely, customize its template.",
@@ -80,7 +81,7 @@
    "snapshots": "To catch changes you didn't mean to make, keep visual snapshots.",
    "accessibility": "Next, check accessibility across the project, not just the open file.",
    "live": "Now let's switch to a running app, and pick an element in it.",
-   "bindings": "A running app also shows which bindings failed.",
+   "bindings": "Bindings fail quietly, so the preview shows you where one breaks.",
    "appearance": "To try a fix without restarting, change a property value for now.",
    "xaml-hot-reload": "And to keep your edits, update the running view in place."
   },

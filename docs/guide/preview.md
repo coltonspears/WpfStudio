@@ -19,15 +19,16 @@
 
 ## Preview XAML beside its source
 
-[Watch the clip](clips/split.mp4) · 25 seconds · Walkthrough · Available in 0.1.19
+[Watch the clip](clips/split.mp4) · 38 seconds · Walkthrough · Available in 0.1.19
 
-Build the project once, then open its XAML. If a vendor control cannot load, read the missing assembly name in Diagnostics and refresh after rebuilding the library.
+Build the project once, so its types are known, then open its XAML. If a vendor control cannot load, read the missing assembly name in Diagnostics and refresh after rebuilding the library.
 
-1. Open the project’s MainWindow.xaml.
-2. Press Shift+F7 to split the active document.
-3. Compare the count and buttons with the markup. Open designer for details.
+1. Build the project once, then press Shift+F7 to split the document.
+2. Compare the view with its markup: the heading, the count and the two buttons.
+3. Edit the markup, and the view follows: rename the heading Orders to ship.
+4. Choose Turn the split to stack them. Open designer adds the outline and inspector.
 
-Adjust the split direction and zoom without leaving the document. Use **Open designer** for the full outline and inspector. Only one split owns the active preview at a time.
+Adjust the split direction and zoom without leaving the document. Only one split owns the active preview at a time.
 
 If the preview reports missing dependencies, confirm that the file belongs to a loaded project and the project can build. See [assembly and resource lookup](../xaml-preview-dependencies.md).
 
@@ -117,17 +118,19 @@ A generated template instance may have no single editable declaration. Check the
 
 ## Locate a broken binding
 
-[Watch the clip](clips/bindings.mp4) · 25 seconds · Walkthrough · Available in 0.1.19
+[Watch the clip](clips/bindings.mp4) · 65 seconds · Walkthrough · Available in 0.1.19
 
-Compare the path in the designer with the object supplied at runtime. Follow each step until the value or type differs from the one you expect.
+A path that matches nothing fails quietly in the running app. WpfStudio checks each binding path against its source while you edit, and the designer's preview shows where a path stops.
 
-1. Check the preview binding steps for the selected property.
-2. Inspect the corresponding path under Live XAML.
-3. Follow the declaration and correct the failing segment.
+1. Misspell Count as Cuont in the count's Text binding. A warning underlines it.
+2. Point at it: Cuont isn't a property of CounterViewModel. Did you mean Count?
+3. Problems lists it with its file and line. Double-click it to go there.
+4. Open View › XAML Designer. The preview has no count, and Diagnostics says why.
+5. Choose Explain binding. The steps show where the path stops: Cuont.
+6. Choose Show binding XAML to select it in the editor, and correct it to Count.
+7. The warning clears, and the preview shows the count again.
 
-In Binding issues, expand a grouped failure and choose an instance. Check the source object, property spelling and intermediate values before changing a converter or fallback.
-
-A null intermediate object and a missing property require different fixes. For runtime-only contexts, compare another instance of the same view. See [binding diagnostics](../xaml-binding-diagnostics.md).
+A null intermediate object and a missing property need different fixes: the steps say which one stopped the path. In a running app, **Binding issues** groups the failures WPF reported; expand one and choose an instance to inspect its source object. See [binding diagnostics](../xaml-binding-diagnostics.md).
 
 ## Try a temporary property value
 

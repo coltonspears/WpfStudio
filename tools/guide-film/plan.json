@@ -1283,48 +1283,7 @@
  },
  "toolbox": {
   "title": "Insert a control",
-  "aspect": {
-   "tool": 0.6214,
-   "tool2": 0.6214,
-   "tool3": 0.6214
-  },
-  "steps": [
-   {
-    "shot": "tool",
-    "view": [
-     685.0,
-     305.0,
-     980.0
-    ],
-    "caption": "Choose WPF › Insert control with the caret between elements."
-   },
-   {
-    "shot": "tool2",
-    "view": [
-     693.0,
-     210.0,
-     1010.0
-    ],
-    "caption": "Search for TextBox and check the proposed binding."
-   },
-   {
-    "shot": "tool3",
-    "view": [
-     715.0,
-     418.0,
-     800.0
-    ],
-    "caption": "Press Enter to insert. Tab moves through the editable values."
-   }
-  ],
-  "narration": {
-   "intro": "Insert a control. Add a TextBox to a StackPanel. Move the caret just before the closing tag. If you get a message about a start tag, move past the preceding greater-than sign first.",
-   "steps": [
-    "Choose WPF, Insert control, with the caret between elements.",
-    "Search for TextBox, and check the proposed binding.",
-    "Press Enter to insert. Tab moves through the editable values."
-   ]
-  }
+  "recording": "toolbox"
  },
  "abbreviations": {
   "title": "Expand a XAML abbreviation",
@@ -1417,48 +1376,11 @@
  },
  "binding": {
   "title": "Build a binding",
-  "aspect": {
-   "bind": 0.6214,
-   "bind2": 0.6214,
-   "view": 0.6214
-  },
-  "steps": [
-   {
-    "shot": "view",
-    "view": [
-     674.0,
-     358.0,
-     782.0
-    ],
-    "caption": "Place the caret in the Text attribute and choose Edit binding."
-   },
-   {
-    "shot": "bind",
-    "view": [
-     700.0,
-     300.0,
-     690.0
-    ],
-    "caption": "Keep Data context and choose Count for the path."
-   },
-   {
-    "shot": "bind2",
-    "view": [
-     704.0,
-     594.0,
-     690.0
-    ],
-    "caption": "Enter Orders: {0} as StringFormat. Check the preview before Apply."
-   }
-  ],
-  "narration": {
-   "intro": "Edit a binding without memorizing its syntax. This example starts with Text bound to Count. Check the inferred source type before you pick a path. A correct path on the wrong data context still shows a blank value.",
-   "steps": [
-    "Place the caret in the Text attribute, and choose Edit binding.",
-    "Keep Data context as the source, and choose Count for the path.",
-    "Enter Orders, colon, then zero in braces, as the string format. Check the preview before you apply it."
-   ]
-  }
+  "recording": "binding"
+ },
+ "bindsource": {
+  "title": "Bind to another element",
+  "recording": "bindsource"
  },
  "grid": {
   "title": "Insert a grid row",
@@ -1863,43 +1785,7 @@
  },
  "split": {
   "title": "Preview XAML beside its source",
-  "aspect": {
-   "split": 0.6214,
-   "view": 0.6214
-  },
-  "steps": [
-   {
-    "shot": "view",
-    "view": null,
-    "caption": "Open the project’s MainWindow.xaml."
-   },
-   {
-    "shot": "split",
-    "view": [
-     729.0,
-     304.0,
-     878.0
-    ],
-    "caption": "Press Shift+F7 to split the active document."
-   },
-   {
-    "shot": "split",
-    "view": [
-     889.0,
-     378.0,
-     592.0
-    ],
-    "caption": "Compare the count and buttons with the markup. Open designer for details."
-   }
-  ],
-  "narration": {
-   "intro": "Preview zammel beside its source. Build the project once, then open the file. Read the missing assembly name in Diagnostics if a vendor control cannot load.",
-   "steps": [
-    "Open the project's MainWindow dot zammel.",
-    "Press Shift, F7 to split the active document.",
-    "Compare the count and buttons with the markup. Open designer for details."
-   ]
-  }
+  "recording": "split"
  },
  "scenarios": {
   "title": "Preview different data states",
@@ -2170,48 +2056,7 @@
  },
  "bindings": {
   "title": "Locate a broken binding",
-  "aspect": {
-   "live-binding-source": 0.6214,
-   "live-binding-steps": 0.6214,
-   "preview-binding-steps": 0.635
-  },
-  "steps": [
-   {
-    "shot": "preview-binding-steps",
-    "view": [
-     998.0,
-     591.0,
-     790.0
-    ],
-    "caption": "Check the preview binding steps for the selected property."
-   },
-   {
-    "shot": "live-binding-steps",
-    "view": [
-     747.0,
-     605.0,
-     1040.0
-    ],
-    "caption": "Inspect the corresponding path under Live XAML."
-   },
-   {
-    "shot": "live-binding-source",
-    "view": [
-     859.0,
-     599.0,
-     990.0
-    ],
-    "caption": "Follow the declaration and correct the failing segment."
-   }
-  ],
-  "narration": {
-   "intro": "Locate a broken binding. Compare the path in the designer with the object supplied at runtime. Follow each step until the value or type differs from what you expect.",
-   "steps": [
-    "Check the preview binding steps for the selected property.",
-    "Inspect the corresponding path under Live zammel.",
-    "Follow the declaration, and correct the failing segment."
-   ]
-  }
+  "recording": "bindings"
  },
  "appearance": {
   "title": "Try a temporary property value",
