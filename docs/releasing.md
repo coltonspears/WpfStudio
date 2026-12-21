@@ -12,7 +12,15 @@ WpfStudio's version lives in one place, `Version.props`, and every project under
 
 ## Checks on every pull request
 
-**CI** restores, downloads the pinned debugger (`tools/Get-Debugger.ps1`), builds `WpfStudio.sln` in Release and runs every test project on `windows-latest`, for each pull request and each push to `main`. A newer push to the same pull request cancels the check still running. When tests fail, their `.trx` results are kept as the run's `test-results` artifact for two weeks.
+**CI** runs on `windows-latest` for each pull request and each push to `main`. One job builds `WpfStudio.sln` in Release with every analyzer. Beside it, the test projects run in seven groups, each on a runner of its own that builds only what its tests need. A newer push to the same pull request cancels the check still running. A change to nothing but the user guide skips the tests; on `main`, that means nothing else changed since the last push that passed.
+
+**A failed test runs once more, alone.** If it fails again, the run fails. If it passes, the run passes and the test is reported as flaky: a warning on the run, with what the test said, in the job's summary too. A flaky test is worth fixing, but it no longer stops a pull request that has nothing to do with it. A test process that crashes, an error outside a test, and more than five failures in one project are not run again. The `.trx` results of a failed or flaky run are kept as its `test-results-<group>` artifact for two weeks.
+
+**The groups are in `.github/test-groups.json`.** Add a new test project to one, or CI fails and names it. The Workspace and Shell tests are in two groups each: one lists class names by how they start, the other takes the rest, so a new class always runs. A pull request waits for the longest group, so move a class or project when one becomes much longer than the others. To run a group here as CI does, build it and run:
+
+```powershell
+./tools/Invoke-TestGroup.ps1 -Group workspace -Configuration Debug
+```
 
 ## The version rises with each merged pull request
 
@@ -49,7 +57,7 @@ gh workflow run release.yml --ref main
 
 The workflow reads the version from `Version.props` and refuses to run when the tag `v<version>` or a release of that name exists already; merge a pull request, or raise the version by hand, first. Then it:
 
-1. runs every test suite as CI does, one at a time on a 1920x1080 desktop (unless **run-tests** is off);
+1. runs the CI jobs above (unless **run-tests** is off);
 2. runs `tools/Publish.ps1 -Zip -SkipTests`, which publishes the portable package for the installed .NET 10 Desktop runtime and checks it is complete;
 3. runs it again with `-SelfContained`;
 4. writes `SHA256SUMS.txt` with the hash of each zip;
