@@ -3884,408 +3884,784 @@
    }
   ]
  },
- "http": {
-  "seconds": 30.04,
-  "steps": [
-   11.35,
-   16.66,
-   22.39
-  ],
-  "cues": [
-   {
-    "start": 0.5,
-    "end": 1.95,
-    "text": "Build an HTTP request."
-   },
-   {
-    "start": 1.95,
-    "end": 6.51,
-    "text": "If you have no endpoint, use the local mock server walkthrough first."
-   },
-   {
-    "start": 6.51,
-    "end": 10.54,
-    "text": "Start with a GET, and check the resolved host before sending."
-   },
-   {
-    "start": 12.2,
-    "end": 16.06,
-    "text": "Open Tools, then API client, and start a new request."
-   },
-   {
-    "start": 17.51,
-    "end": 20.76,
-    "text": "Enter a GET address with a region query of North."
-   },
-   {
-    "start": 20.76,
-    "end": 21.96,
-    "text": "Then check Params."
-   },
-   {
-    "start": 23.24,
-    "end": 24.53,
-    "text": "Add a limit of 10."
-   },
-   {
-    "start": 24.53,
-    "end": 28.74,
-    "text": "Confirm both values in the URL before you press Ctrl+Enter."
-   }
-  ]
- },
  "openapi": {
-  "seconds": 30.52,
+  "seconds": 47.5,
   "steps": [
-   15.37,
-   19.61,
-   23.8
+   12.02,
+   17.35,
+   26.66,
+   38.88
   ],
   "cues": [
    {
-    "start": 0.5,
-    "end": 2.68,
+    "start": 0.35,
+    "end": 2.57,
     "text": "Build a collection from OpenAPI."
    },
    {
-    "start": 2.68,
-    "end": 5.28,
-    "text": "Try the included orders.json contract."
+    "start": 2.57,
+    "end": 8.45,
+    "text": "The practice files include orders.json: a small order service with eleven operations,"
    },
    {
-    "start": 5.28,
-    "end": 9.44,
-    "text": "It defines a list orders operation, a schema and one example."
+    "start": 8.45,
+    "end": 11.57,
+    "text": "an example for each, and two ways to sign in."
    },
    {
-    "start": 9.44,
-    "end": 14.01,
-    "text": "You can explore the imported operation without contacting a server."
+    "start": 12.37,
+    "end": 16.9,
+    "text": "Choose Import a file, and pick orders.json from the practice files."
    },
    {
-    "start": 16.22,
-    "end": 18.79,
-    "text": "Choose Import a file in the API client."
+    "start": 17.7,
+    "end": 20.98,
+    "text": "Each tag in the contract becomes a folder."
    },
    {
-    "start": 20.46,
-    "end": 23.56,
-    "text": "Expand Order desk to find the List orders request."
+    "start": 20.98,
+    "end": 26.21,
+    "text": "Orders holds five operations: list, create, get, change and cancel."
    },
    {
-    "start": 24.65,
-    "end": 25.24,
-    "text": "Open it."
+    "start": 27.01,
+    "end": 28.23,
+    "text": "Open Get an order."
    },
    {
-    "start": 25.24,
-    "end": 29.22,
-    "text": "Check the method, the path, and the resolved base URL."
+    "start": 28.23,
+    "end": 34.04,
+    "text": "The address starts with baseUrl, a collection variable set from the contract's server,"
+   },
+   {
+    "start": 34.04,
+    "end": 38.43,
+    "text": "and id is a path parameter, already filled with the example: 104."
+   },
+   {
+    "start": 39.23,
+    "end": 40.62,
+    "text": "Open Create an order."
+   },
+   {
+    "start": 40.62,
+    "end": 46.05,
+    "text": "Its body is the contract's example: a customer and two order lines, ready to send."
    }
   ]
  },
  "mock": {
-  "seconds": 30.36,
+  "seconds": 45.68,
   "steps": [
-   11.88,
-   17.93,
-   23.49
+   10.91,
+   17.61,
+   30.43,
+   38.47
   ],
   "cues": [
    {
-    "start": 0.5,
-    "end": 2.01,
+    "start": 0.35,
+    "end": 1.89,
     "text": "Run a local mock server."
    },
    {
-    "start": 2.01,
-    "end": 5.99,
-    "text": "Use the imported Order desk collection, and choose a free port."
+    "start": 1.89,
+    "end": 5.79,
+    "text": "It answers every operation in the contract from its examples,"
    },
    {
-    "start": 5.99,
-    "end": 9.21,
-    "text": "Only use a port that is available on your computer."
+    "start": 5.79,
+    "end": 10.46,
+    "text": "on this computer only, so you can try the API before its back end exists."
    },
    {
-    "start": 9.21,
-    "end": 11.1,
-    "text": "Stop the mock when you finish."
+    "start": 11.26,
+    "end": 16.16,
+    "text": "Choose Mock server, pick Order desk, then Mock from OpenAPI."
    },
    {
-    "start": 12.73,
-    "end": 13.96,
-    "text": "Open Mock server."
+    "start": 17.96,
+    "end": 20.11,
+    "text": "Each operation is now a route."
    },
    {
-    "start": 13.96,
-    "end": 17.3,
-    "text": "Choose the collection, then Mock from OpenAPI."
+    "start": 20.11,
+    "end": 23.33,
+    "text": "Select Get an order: it answers with its 200,"
    },
    {
-    "start": 18.78,
-    "end": 22.9,
-    "text": "Verify the GET orders endpoint and its 200 response before starting."
+    "start": 23.33,
+    "end": 29.98,
+    "text": "and keeps the 401 and the 404 for requests that ask for them with the x-mock-response header."
    },
    {
-    "start": 24.34,
-    "end": 25.3,
-    "text": "Select Start."
+    "start": 30.78,
+    "end": 36.66,
+    "text": "Clear Free port, and set the port to 48623, the one in the contract's address."
    },
    {
-    "start": 25.3,
-    "end": 29.06,
-    "text": "Use the displayed address as your request base URL."
+    "start": 36.66,
+    "end": 38.02,
+    "text": "Then choose Start."
+   },
+   {
+    "start": 38.82,
+    "end": 39.7,
+    "text": "Close the panel."
+   },
+   {
+    "start": 39.7,
+    "end": 44.23,
+    "text": "The server keeps running, and the toolbar button shows its port until you stop it."
+   }
+  ]
+ },
+ "http": {
+  "seconds": 52.55,
+  "steps": [
+   10.36,
+   16.73,
+   25.06,
+   31.08,
+   39.33,
+   46.66
+  ],
+  "cues": [
+   {
+    "start": 0.35,
+    "end": 1.15,
+    "text": "Send requests."
+   },
+   {
+    "start": 1.15,
+    "end": 5.64,
+    "text": "With the mock running, every operation in Order desk has a server to answer it."
+   },
+   {
+    "start": 5.64,
+    "end": 9.91,
+    "text": "The mock doesn't check credentials, so sign-in can wait for the next topic."
+   },
+   {
+    "start": 10.71,
+    "end": 13.3,
+    "text": "Open Check the service, and choose Send."
+   },
+   {
+    "start": 13.3,
+    "end": 16.28,
+    "text": "It is the one operation that needs no sign-in."
+   },
+   {
+    "start": 17.08,
+    "end": 18.22,
+    "text": "Open List orders."
+   },
+   {
+    "start": 18.22,
+    "end": 22.12,
+    "text": "Its query parameters come from the contract, switched off."
+   },
+   {
+    "start": 22.12,
+    "end": 24.61,
+    "text": "Tick region, and the address follows."
+   },
+   {
+    "start": 25.41,
+    "end": 25.88,
+    "text": "Send it."
+   },
+   {
+    "start": 25.88,
+    "end": 30.63,
+    "text": "The mock answers with the contract's example: three orders from the North region."
+   },
+   {
+    "start": 31.43,
+    "end": 33.67,
+    "text": "Open Get an order, and send it."
+   },
+   {
+    "start": 33.67,
+    "end": 38.88,
+    "text": "Its path parameter is already 104, so you get that order with its lines."
+   },
+   {
+    "start": 39.68,
+    "end": 42.91,
+    "text": "Open Create an order, and send its example body."
+   },
+   {
+    "start": 42.91,
+    "end": 46.21,
+    "text": "The mock answers 201 Created, with the new order."
+   },
+   {
+    "start": 47.01,
+    "end": 51.1,
+    "text": "History keeps every request you send, to open again or to compare."
+   }
+  ]
+ },
+ "oauth": {
+  "seconds": 91.75,
+  "steps": [
+   9.95,
+   19.02,
+   28.17,
+   38.97,
+   49.18,
+   58.33,
+   64.97,
+   73.3,
+   83.88
+  ],
+  "cues": [
+   {
+    "start": 0.35,
+    "end": 1.53,
+    "text": "Sign in to an API."
+   },
+   {
+    "start": 1.53,
+    "end": 6.93,
+    "text": "Order desk wants a bearer token on most operations, and an API key on its reports."
+   },
+   {
+    "start": 6.93,
+    "end": 9.5,
+    "text": "The import read both from the contract."
+   },
+   {
+    "start": 10.3,
+    "end": 13.8,
+    "text": "Right-click Order desk, and choose Collection settings."
+   },
+   {
+    "start": 13.8,
+    "end": 18.57,
+    "text": "The bearer token and the API key are variables of their own, marked secret."
+   },
+   {
+    "start": 19.37,
+    "end": 21.46,
+    "text": "Type the practice key into apiKey."
+   },
+   {
+    "start": 21.46,
+    "end": 25.94,
+    "text": "A secret is hidden on screen, protected for your Windows account on disk,"
+   },
+   {
+    "start": 25.94,
+    "end": 27.72,
+    "text": "and left out when you export."
+   },
+   {
+    "start": 28.52,
+    "end": 32.28,
+    "text": "Under Auth, the collection sends the bearer token variable."
+   },
+   {
+    "start": 32.28,
+    "end": 35.97,
+    "text": "Switch it to OAuth 2.0, with the client credentials grant,"
+   },
+   {
+    "start": 35.97,
+    "end": 38.52,
+    "text": "and WpfStudio fetches the token for you."
+   },
+   {
+    "start": 39.32,
+    "end": 47.03,
+    "text": "Point the token URL at the mock's /oauth/token, and enter a client ID, a secret and the scopes."
+   },
+   {
+    "start": 47.03,
+    "end": 48.73,
+    "text": "The mock accepts any."
+   },
+   {
+    "start": 49.53,
+    "end": 51.02,
+    "text": "Choose Get new token."
+   },
+   {
+    "start": 51.02,
+    "end": 57.17,
+    "text": "The mock hands back a token that lasts an hour, and sending renews it when it runs out."
+   },
+   {
+    "start": 57.17,
+    "end": 57.88,
+    "text": "Then save."
+   },
+   {
+    "start": 58.68,
+    "end": 59.75,
+    "text": "Send List orders."
+   },
+   {
+    "start": 59.75,
+    "end": 64.52,
+    "text": "Every request set to inherit the collection's sign-in now carries the token."
+   },
+   {
+    "start": 65.32,
+    "end": 67.34,
+    "text": "The mock's log shows what arrived."
+   },
+   {
+    "start": 67.34,
+    "end": 72.85,
+    "text": "First the token request, then List orders, with the bearer token in its Authorization header."
+   },
+   {
+    "start": 73.65,
+    "end": 76.01,
+    "text": "Daily sales signs in its own way."
+   },
+   {
+    "start": 76.01,
+    "end": 79.0,
+    "text": "The contract gives the reports an API key,"
+   },
+   {
+    "start": 79.0,
+    "end": 83.43,
+    "text": "sent in the X-API-Key header, from the variable you filled in."
+   },
+   {
+    "start": 84.23,
+    "end": 88.61,
+    "text": "In the mock's log, the key arrived in its header, and the report came back."
    }
   ]
  },
  "checks": {
-  "seconds": 29.32,
+  "seconds": 73.0,
   "steps": [
-   12.78,
-   17.86,
-   22.25
+   9.53,
+   17.76,
+   24.46,
+   31.77,
+   40.09,
+   46.97,
+   56.47,
+   64.94
   ],
   "cues": [
    {
-    "start": 0.5,
-    "end": 2.71,
+    "start": 0.35,
+    "end": 2.58,
     "text": "Test a response and capture a value."
    },
    {
-    "start": 2.71,
-    "end": 5.35,
-    "text": "With the mock running, expect a 200 status."
+    "start": 2.58,
+    "end": 5.06,
+    "text": "Tests check each response as it arrives,"
    },
    {
-    "start": 5.35,
-    "end": 8.79,
-    "text": "Then reference the captured order ID in a later request,"
+    "start": 5.06,
+    "end": 9.08,
+    "text": "and a capture keeps a value from it for the requests that follow."
    },
    {
-    "start": 8.79,
-    "end": 11.86,
-    "text": "and choose the environment that should receive it."
+    "start": 9.88,
+    "end": 12.77,
+    "text": "Open List orders, and its Tests section."
    },
    {
-    "start": 13.63,
-    "end": 17.2,
-    "text": "Open Tests, and add a status check that expects 200."
+    "start": 12.77,
+    "end": 17.31,
+    "text": "Choose Add test, and the new test expects the status to be 200."
    },
    {
-    "start": 18.71,
-    "end": 21.92,
-    "text": "Send the request, and check the pass count beside the response."
+    "start": 18.11,
+    "end": 21.01,
+    "text": "Send it, and open the response's Tree view."
    },
    {
-    "start": 23.1,
-    "end": 24.1,
-    "text": "Add a capture."
+    "start": 21.01,
+    "end": 23.77,
+    "text": "Expand the first order to see its values."
    },
    {
-    "start": 24.1,
-    "end": 28.02,
-    "text": "Enter a variable name and a JSON path, then send again."
+    "start": 24.81,
+    "end": 28.69,
+    "text": "Right-click its region, and choose Add test for this value."
+   },
+   {
+    "start": 28.69,
+    "end": 31.32,
+    "text": "The new test expects North at that path."
+   },
+   {
+    "start": 32.12,
+    "end": 33.07,
+    "text": "Send it again."
+   },
+   {
+    "start": 33.07,
+    "end": 36.93,
+    "text": "Both tests pass, and the count beside the status says so."
+   },
+   {
+    "start": 36.93,
+    "end": 39.64,
+    "text": "The response's Tests tab lists each one."
+   },
+   {
+    "start": 40.44,
+    "end": 41.82,
+    "text": "Choose Add capture."
+   },
+   {
+    "start": 41.82,
+    "end": 46.52,
+    "text": "Name the variable orderId, and take it from the first order's id."
+   },
+   {
+    "start": 47.32,
+    "end": 49.33,
+    "text": "Send it, and save the request."
+   },
+   {
+    "start": 49.33,
+    "end": 51.6,
+    "text": "The capture stores 104 in orderId."
+   },
+   {
+    "start": 51.6,
+    "end": 56.02,
+    "text": "With no environment chosen, it goes to the collection's variables."
+   },
+   {
+    "start": 56.82,
+    "end": 63.36,
+    "text": "Open Get an order, and type {{orderId}} as its id, in place of the example."
+   },
+   {
+    "start": 63.36,
+    "end": 64.49,
+    "text": "Then save it."
+   },
+   {
+    "start": 65.29,
+    "end": 65.81,
+    "text": "Send it."
+   },
+   {
+    "start": 65.81,
+    "end": 71.55,
+    "text": "The response's details show the address it went to, with 104 filled in from the variable."
    }
   ]
  },
  "history": {
-  "seconds": 29.4,
+  "seconds": 55.95,
   "steps": [
-   14.17,
-   18.58,
-   23.51
+   8.73,
+   16.29,
+   27.79,
+   35.6,
+   41.03,
+   48.71
   ],
   "cues": [
    {
-    "start": 0.5,
-    "end": 2.04,
+    "start": 0.35,
+    "end": 1.91,
     "text": "Compare saved responses."
    },
    {
-    "start": 2.04,
-    "end": 6.16,
-    "text": "Send the same saved request twice after editing the sample body."
+    "start": 1.91,
+    "end": 4.77,
+    "text": "A saved request keeps the responses it gets,"
    },
    {
-    "start": 6.16,
-    "end": 8.93,
-    "text": "Check the sent request as well as the body."
+    "start": 4.77,
+    "end": 8.28,
+    "text": "so you can see what changed from one send to the next."
    },
    {
-    "start": 8.93,
-    "end": 13.3,
-    "text": "Select one response in History, and choose the other for comparison."
+    "start": 9.08,
+    "end": 11.64,
+    "text": "Open Get an order, and send it."
    },
    {
-    "start": 15.02,
-    "end": 17.88,
-    "text": "Check the status and the JSON returned by the server."
+    "start": 11.64,
+    "end": 15.84,
+    "text": "The mock answers 200, with order 104 and its lines."
    },
    {
-    "start": 19.43,
-    "end": 22.93,
-    "text": "Use Tree to inspect the structure before comparing versions."
+    "start": 16.64,
+    "end": 23.49,
+    "text": "Under Headers, add x-mock-response with the value 404, and send it again."
    },
    {
-    "start": 24.36,
-    "end": 28.1,
-    "text": "Open History, and choose a second response under Compare with."
+    "start": 23.49,
+    "end": 27.34,
+    "text": "This time the mock answers 404 Not Found."
+   },
+   {
+    "start": 28.14,
+    "end": 30.11,
+    "text": "Open History in the response."
+   },
+   {
+    "start": 30.11,
+    "end": 35.15,
+    "text": "Each response is kept there, newest first, with its status, time and size."
+   },
+   {
+    "start": 35.95,
+    "end": 40.06,
+    "text": "Choose the 404, then pick the 200 under Compare with."
+   },
+   {
+    "start": 41.38,
+    "end": 45.46,
+    "text": "The comparison lists what changed, here the status and the body,"
+   },
+   {
+    "start": 45.46,
+    "end": 48.26,
+    "text": "and the diff shows their lines side by side."
+   },
+   {
+    "start": 49.06,
+    "end": 54.5,
+    "text": "Point at a kept response to see the request it answered, with its method and full address."
    }
   ]
  },
  "runner": {
-  "seconds": 30.52,
+  "seconds": 50.2,
   "steps": [
-   13.27,
-   17.07,
-   23.28
+   9.4,
+   16.46,
+   23.89,
+   31.46,
+   40.33
   ],
   "cues": [
    {
-    "start": 0.5,
-    "end": 2.1,
+    "start": 0.35,
+    "end": 1.9,
     "text": "Run a request collection."
    },
    {
-    "start": 2.1,
-    "end": 5.63,
-    "text": "Order requests so that producers come before consumers,"
+    "start": 1.9,
+    "end": 6.1,
+    "text": "The runner sends every request of a folder or a collection in order,"
    },
    {
-    "start": 5.63,
-    "end": 10.75,
-    "text": "because a missing capture on the first request can cause several later failures."
+    "start": 6.1,
+    "end": 8.95,
+    "text": "with their tests, and lists how each one went."
    },
    {
-    "start": 10.75,
-    "end": 12.48,
-    "text": "Rerun a small folder first."
+    "start": 9.75,
+    "end": 12.52,
+    "text": "Right-click the Orders folder, and choose Run."
    },
    {
-    "start": 14.12,
-    "end": 16.67,
-    "text": "Select the collection or folder to exercise."
+    "start": 12.52,
+    "end": 16.01,
+    "text": "Its five requests run in the order the sidebar shows them."
    },
    {
-    "start": 17.92,
-    "end": 18.68,
+    "start": 16.81,
+    "end": 23.44,
+    "text": "Set the iterations to 2 and the delay to 200 milliseconds, and tick Stop at the first failure."
+   },
+   {
+    "start": 24.24,
+    "end": 25.02,
     "text": "Choose Run."
    },
    {
-    "start": 18.68,
-    "end": 23.06,
-    "text": "Check the iterations, the delay, and Stop at the first failure."
+    "start": 25.02,
+    "end": 31.01,
+    "text": "Each result appears as its response arrives, with its status, its time and its tests."
    },
    {
-    "start": 24.13,
-    "end": 25.53,
-    "text": "Read each result."
+    "start": 31.81,
+    "end": 34.28,
+    "text": "List orders passes both of its tests."
    },
    {
-    "start": 25.53,
-    "end": 29.22,
-    "text": "Export JSON or JUnit XML for the test report."
+    "start": 34.28,
+    "end": 39.88,
+    "text": "Get an order gets 200 OK, because it asks for the orderId that List orders captured."
+   },
+   {
+    "start": 40.68,
+    "end": 44.47,
+    "text": "The summary counts the requests and tests that passed."
+   },
+   {
+    "start": 44.47,
+    "end": 48.75,
+    "text": "Save the results as JSON, or as JUnit XML for a build server."
    }
   ]
  },
  "data": {
-  "seconds": 28.44,
+  "seconds": 52.23,
   "steps": [
-   12.95,
-   16.97,
-   22.14
+   9.95,
+   18.21,
+   27.29,
+   36.62,
+   43.29
   ],
   "cues": [
    {
-    "start": 0.5,
-    "end": 2.63,
+    "start": 0.35,
+    "end": 2.49,
     "text": "Repeat a run for rows of data."
    },
    {
-    "start": 2.63,
-    "end": 5.04,
-    "text": "Use the included regions.csv file."
+    "start": 2.49,
+    "end": 6.35,
+    "text": "Each row of a CSV or JSON file is one pass of the run,"
    },
    {
-    "start": 5.04,
-    "end": 8.94,
-    "text": "Its two expected status values check the same endpoint."
+    "start": 6.35,
+    "end": 9.5,
+    "text": "and its columns are variables for that pass."
    },
    {
-    "start": 8.94,
-    "end": 12.13,
-    "text": "The demo reports the region column as unused."
+    "start": 10.3,
+    "end": 15.25,
+    "text": "In List orders, set the region parameter to {{region}}, and save."
    },
    {
-    "start": 13.8,
-    "end": 16.48,
-    "text": "In the runner, use Browse on the Data row."
+    "start": 15.25,
+    "end": 17.76,
+    "text": "Each row of the file fills it in."
    },
    {
-    "start": 17.82,
-    "end": 21.64,
-    "text": "Check the two rows and the unused column notice before you choose Run."
+    "start": 18.56,
+    "end": 21.15,
+    "text": "Right-click Orders, and choose Run."
    },
    {
-    "start": 22.99,
-    "end": 27.14,
-    "text": "Verify both row results, and the expected 200 statuses."
+    "start": 21.15,
+    "end": 26.84,
+    "text": "On the Data row, choose Browse, and pick regions.csv from the practice files."
+   },
+   {
+    "start": 27.64,
+    "end": 30.77,
+    "text": "The preview shows its two rows, North and West."
+   },
+   {
+    "start": 30.77,
+    "end": 36.17,
+    "text": "List orders uses the region column, and expectedStatus checks the status it gets."
+   },
+   {
+    "start": 36.97,
+    "end": 37.68,
+    "text": "Choose Run."
+   },
+   {
+    "start": 37.68,
+    "end": 42.84,
+    "text": "Each row is one pass of the folder, listed under a header with the row's values."
+   },
+   {
+    "start": 43.64,
+    "end": 44.66,
+    "text": "Both rows pass."
+   },
+   {
+    "start": 44.66,
+    "end": 50.78,
+    "text": "List orders was sent once for North and once for West, and got the expected 200 each time."
    }
   ]
  },
  "contract": {
-  "seconds": 31.32,
+  "seconds": 58.04,
   "steps": [
-   14.4,
-   20.08,
-   24.97
+   8.88,
+   13.68,
+   23.1,
+   30.75,
+   40.58,
+   47.88
   ],
   "cues": [
    {
-    "start": 0.5,
-    "end": 2.63,
+    "start": 0.35,
+    "end": 2.46,
     "text": "Check responses against a contract."
    },
    {
-    "start": 2.63,
-    "end": 4.45,
-    "text": "Start with recorded responses."
+    "start": 2.46,
+    "end": 8.43,
+    "text": "The check holds each request's latest response against what the OpenAPI document says it should be."
    },
    {
-    "start": 4.45,
-    "end": 8.94,
-    "text": "A missing history entry means there is no evidence for that operation yet."
+    "start": 9.23,
+    "end": 13.23,
+    "text": "Choose Tools, then Check API against OpenAPI."
    },
    {
-    "start": 8.94,
-    "end": 13.56,
-    "text": "After sending a sample request, check again and inspect the schema findings."
+    "start": 14.03,
+    "end": 18.5,
+    "text": "Pick the Order desk collection, the orders.json it was imported from,"
    },
    {
-    "start": 15.25,
-    "end": 19.53,
-    "text": "Choose the collection, its OpenAPI document, and the latest history."
+    "start": 18.5,
+    "end": 20.96,
+    "text": "and the latest responses from history."
    },
    {
-    "start": 20.93,
-    "end": 22.27,
-    "text": "Check before sending."
+    "start": 20.96,
+    "end": 22.65,
+    "text": "That choice sends nothing."
    },
    {
-    "start": 22.27,
-    "end": 24.58,
-    "text": "The report flags a missing response."
+    "start": 23.45,
+    "end": 24.27,
+    "text": "Choose Check."
    },
    {
-    "start": 25.82,
-    "end": 28.26,
-    "text": "After a local send, check again."
+    "start": 24.27,
+    "end": 30.3,
+    "text": "A request that was never sent has no response in its history, so there is nothing to check yet."
    },
    {
-    "start": 28.26,
-    "end": 30.02,
-    "text": "The example now passes."
+    "start": 31.1,
+    "end": 35.94,
+    "text": "Not called is empty, because every operation in the contract has a request."
+   },
+   {
+    "start": 35.94,
+    "end": 40.13,
+    "text": "One without a request would be listed here, as a gap in coverage."
+   },
+   {
+    "start": 40.93,
+    "end": 44.71,
+    "text": "Close the check, open Get a customer, and send it to the mock."
+   },
+   {
+    "start": 48.23,
+    "end": 50.86,
+    "text": "Open the check again, and choose Check."
+   },
+   {
+    "start": 50.86,
+    "end": 54.76,
+    "text": "Get a customer now passes: its response fits the contract."
    }
   ]
  },
@@ -4629,93 +5005,86 @@
    }
   ]
  },
- "oauth": {
-  "seconds": 29.64,
-  "steps": [
-   13.71,
-   18.77,
-   24.0
-  ],
-  "cues": [
-   {
-    "start": 0.5,
-    "end": 2.22,
-    "text": "Set up OAuth for a request."
-   },
-   {
-    "start": 2.22,
-    "end": 7.51,
-    "text": "Use the grant and registered redirect address provided for your development client."
-   },
-   {
-    "start": 7.51,
-    "end": 9.87,
-    "text": "This clip covers the setup form only."
-   },
-   {
-    "start": 9.87,
-    "end": 12.86,
-    "text": "Keep tokens and client secrets out of examples."
-   },
-   {
-    "start": 14.56,
-    "end": 18.07,
-    "text": "Open Auth, and check whether the collection supplies credentials."
-   },
-   {
-    "start": 19.62,
-    "end": 23.44,
-    "text": "Choose OAuth 2.0, and the grant your provider requires."
-   },
-   {
-    "start": 24.85,
-    "end": 28.34,
-    "text": "Check the authorization URL before you request a token."
-   }
-  ]
- },
  "models": {
-  "seconds": 26.76,
+  "seconds": 57.84,
   "steps": [
-   11.91,
-   15.24,
-   21.21
+   11.75,
+   18.87,
+   26.04,
+   34.39,
+   42.18,
+   47.38
   ],
   "cues": [
    {
-    "start": 0.5,
-    "end": 2.03,
+    "start": 0.35,
+    "end": 2.31,
     "text": "Generate C# from JSON."
    },
    {
-    "start": 2.03,
-    "end": 4.18,
-    "text": "Use the mock response as input."
+    "start": 2.31,
+    "end": 5.07,
+    "text": "A response, or any JSON sample,"
    },
    {
-    "start": 4.18,
-    "end": 8.06,
-    "text": "One sample cannot show every nullable or optional field,"
+    "start": 5.07,
+    "end": 11.3,
+    "text": "becomes C# classes or records for System.Text.Json or Newtonsoft.Json."
    },
    {
-    "start": 8.06,
-    "end": 11.25,
-    "text": "so check the result against a second response."
+    "start": 12.1,
+    "end": 14.4,
+    "text": "Open Get an order, and send it."
    },
    {
-    "start": 12.76,
-    "end": 14.78,
-    "text": "Inspect the JSON you want to model."
+    "start": 14.4,
+    "end": 18.42,
+    "text": "The response is order 104, with its lines in an array."
    },
    {
-    "start": 16.09,
-    "end": 20.88,
-    "text": "Choose Generate C#, select JSON sample, and name the type Order."
+    "start": 19.22,
+    "end": 21.81,
+    "text": "Choose Generate C# beside the response."
    },
    {
-    "start": 22.06,
-    "end": 25.46,
-    "text": "Check the property types and the record syntax before saving."
+    "start": 21.81,
+    "end": 25.59,
+    "text": "The source is a JSON sample, filled in with the response."
+   },
+   {
+    "start": 26.39,
+    "end": 28.51,
+    "text": "Name the top-level type Order."
+   },
+   {
+    "start": 28.51,
+    "end": 33.94,
+    "text": "The preview follows, and each item of lines becomes a class of its own: Line."
+   },
+   {
+    "start": 34.74,
+    "end": 38.91,
+    "text": "Choose the serializer and the C# version your project uses."
+   },
+   {
+    "start": 38.91,
+    "end": 41.73,
+    "text": "Newtonsoft.Json gets its own attributes."
+   },
+   {
+    "start": 42.53,
+    "end": 46.93,
+    "text": "Tick Records instead of classes, and Order and Line become records."
+   },
+   {
+    "start": 47.73,
+    "end": 53.14,
+    "text": "Choose OpenAPI schemas, and tick Order, to use the contract's own types instead."
+   },
+   {
+    "start": 53.14,
+    "end": 56.39,
+    "text": "The schemas it uses come too, such as OrderLine."
    }
   ]
  },
