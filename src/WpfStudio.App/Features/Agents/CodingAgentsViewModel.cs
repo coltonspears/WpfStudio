@@ -421,10 +421,12 @@ public sealed partial class CodingAgentsViewModel : ObservableObject, IAsyncDisp
     {
         if (_disposed) return null;
         await InitializeAsync();
-        // Not found before may mean installed since: look once more before saying it is missing.
+        // Not found before may mean installed since: look once more before saying it is missing. After a change to the agent's
+        // command the path is still the previous program's until the search for the new one has finished.
         var command = item.Agent.Command;
-        var program = item.Path ?? await Task.Run(() => AgentLocator.Find(command, AgentSearchPath.Current()), _lifetime.Token);
-        if (program is not null && item.Path is null && item.Agent.Command == command)
+        var known = item.IsDetected ? item.Path : null;
+        var program = known ?? await Task.Run(() => AgentLocator.Find(command, AgentSearchPath.Current()), _lifetime.Token);
+        if (program is not null && known is null && item.Agent.Command == command)
         {
             _found[command] = program; ApplyDetection(item); HasInstalledAgent = true;
         }
