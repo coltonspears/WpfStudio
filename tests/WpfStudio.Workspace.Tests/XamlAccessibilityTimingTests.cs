@@ -7,48 +7,90 @@ using Xunit.Abstractions;
 namespace WpfStudio.Workspace.Tests;
 
 /// <summary>
-/// How long the rules take on a file that is already parsed, which is the cost they add to every analysis pass. The medians
-/// printed are the figures that matter; the fastest run is what is asserted, because other tests share the processor.
+/// How long the rules take on a file that is already parsed, which is the cost they add to every analysis pass. The times
+/// printed are for people. What is asserted are proportions of times taken side by side in one process, because the times
+/// themselves differ several times over between machines: a bound in milliseconds failed on a slow one with nothing wrong.
 /// </summary>
 public sealed class XamlAccessibilityTimingTests(ITestOutputHelper output)
 {
     /// <summary>
     /// A typical form has a problem in one section out of ten; a dense one has nearly every element wrong, so that most of the
-    /// time goes into writing messages. An optimized build takes about 0.4 ms for 300 elements and 5 ms for 3,000; the bounds
-    /// here leave room for a debug build on a busy machine, and only catch a rule that has become quadratic.
+    /// time goes into writing messages. An optimized build takes about 0.4 ms for 300 elements and 5 ms for 3,000. Ten times
+    /// the elements take 10 to 14 times as long, and would take a hundred times as long with a rule that looks at every element
+    /// for each element. The rules take 3 to 5 times as long as reading the file, in debug and optimized builds alike, so a limit on
+    /// that catches one that has become slow without becoming quadratic.
     /// </summary>
     [Theory]
-    [InlineData(300, false, 3.0)]
-    [InlineData(3000, false, 40.0)]
-    [InlineData(300, true, 5.0)]
-    [InlineData(3000, true, 50.0)]
-    public void TheRulesTakeUnderAMillisecondForEveryThreeHundredElements(int elements, bool dense, double boundMilliseconds)
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheRulesTakeTimeInProportionToTheFileAndToReadingIt(bool dense)
     {
-        var text = View(elements, dense);
-        var parsed = XamlSyntax.Read(text, CancellationToken.None);
-        Assert.InRange(parsed.Count, elements - 10, elements + 10);
-        var context = new XamlAccessibilityContext(new XamlAccessibilitySettings());
-        int found = XamlAccessibility.Inspect(parsed, text, context, CancellationToken.None).Count();
-        Assert.True(found > 0);
+        var small = new Timing(View(300, dense), 300);
+        var large = new Timing(View(3000, dense), 3000);
 
         // Long enough for the runtime to finish optimizing the code, as it has in a worker that has been running for a while.
         var warming = Stopwatch.StartNew();
-        while (warming.ElapsedMilliseconds < 1000) _ = XamlAccessibility.Inspect(XamlSyntax.Read(text, CancellationToken.None), text, context, CancellationToken.None).Count();
-        var runs = new double[200];
-        for (int run = 0; run < runs.Length; run++)
+        while (warming.ElapsedMilliseconds < 1000) small.Run();
+        small.Forget();
+        // In turns, so that whatever else the processor is doing meets both sizes alike.
+        for (int round = 0; round < 100; round++)
+        {
+            small.Run();
+            small.Run();
+            large.Run();
+        }
+
+        output.WriteLine($"{(dense ? "Dense" : "Typical")}: {small}; {large}.");
+        // The fastest run is the cost of the rules themselves. A median also counts the time this thread waited for a processor
+        // that other tests were using, which says nothing about the rules.
+        double growth = large.Rules.Min() / small.Rules.Min(), share = large.Rules.Min() / large.Reading.Min();
+        output.WriteLine($"Ten times the elements take {growth:0.0} times as long; the rules take {share:0.00} times as long as reading the file.");
+        Assert.True(growth < 30, $"Ten times the elements take {growth:0.0} times as long: {small}; {large}.");
+        Assert.True(share < 12, $"The rules take {share:0.0} times as long as reading the file: {large}.");
+    }
+
+    /// <summary>One file, and how long each run of reading it and of the rules over it took, in milliseconds.</summary>
+    private sealed class Timing
+    {
+        private readonly string _text;
+        private readonly int _elements;
+        private readonly int _found;
+
+        public Timing(string text, int elements)
+        {
+            _text = text;
+            var parsed = XamlSyntax.Read(text, CancellationToken.None);
+            _elements = parsed.Count;
+            Assert.InRange(_elements, elements - 10, elements + 10);
+            _found = Inspect(parsed);
+            Assert.True(_found > 0);
+        }
+
+        public List<double> Reading { get; } = [];
+        public List<double> Rules { get; } = [];
+
+        public void Run()
         {
             // A fresh parse each time, as every analysis has, so nothing worked out for an earlier run is reused.
-            var fresh = XamlSyntax.Read(text, CancellationToken.None);
             var watch = Stopwatch.StartNew();
-            _ = XamlAccessibility.Inspect(fresh, text, new XamlAccessibilityContext(new XamlAccessibilitySettings()), CancellationToken.None).Count();
-            runs[run] = watch.Elapsed.TotalMilliseconds;
+            var parsed = XamlSyntax.Read(_text, CancellationToken.None);
+            Reading.Add(watch.Elapsed.TotalMilliseconds);
+            watch.Restart();
+            Inspect(parsed);
+            Rules.Add(watch.Elapsed.TotalMilliseconds);
         }
-        Array.Sort(runs);
-        double median = (runs[99] + runs[100]) / 2;
-        output.WriteLine($"{(dense ? "Dense" : "Typical")}: {parsed.Count} elements, {found} findings: median {median:0.000} ms, fastest {runs[0]:0.000} ms, slowest {runs[^1]:0.000} ms over 200 runs.");
-        // The fastest run is the cost of the rules themselves. A median also counts the time this thread waited for a processor
-        // that other tests were using, which says nothing about the rules and fails on a busy machine.
-        Assert.True(runs[0] < boundMilliseconds, $"Fastest {runs[0]:0.000} ms, median {median:0.000} ms");
+
+        public void Forget()
+        {
+            Reading.Clear();
+            Rules.Clear();
+        }
+
+        public override string ToString() =>
+            $"{_elements} elements, {_found} findings, median {Rules.Order().ElementAt(Rules.Count / 2):0.000} ms, fastest {Rules.Min():0.000} ms, slowest {Rules.Max():0.000} ms, reading {Reading.Min():0.000} ms";
+
+        private int Inspect(IReadOnlyList<XamlSyntax.Element> parsed) =>
+            XamlAccessibility.Inspect(parsed, _text, new XamlAccessibilityContext(new XamlAccessibilitySettings()), CancellationToken.None).Count();
     }
 
     /// <summary>
