@@ -24,7 +24,7 @@
     {
       "id": "workspace-xaml",
       "name": "Workspace, XAML names and symbols",
-      "minutes": 5,
+      "minutes": 6,
       "projects": [
         { "path": "tests/WpfStudio.Workspace.Tests", "classes": ["XamlLive", "XamlName", "XamlProject", "XamlSymbol"] }
       ]
@@ -32,17 +32,17 @@
     {
       "id": "workspace",
       "name": "Workspace, the rest",
-      "minutes": 5,
+      "minutes": 6,
       "projects": [
         { "path": "tests/WpfStudio.Workspace.Tests", "classes": "rest" }
       ]
     },
     {
       "id": "shell-git-xaml",
-      "name": "Shell, Git, XAML and projects",
+      "name": "Shell, Git, XAML, projects and types",
       "minutes": 4,
       "projects": [
-        { "path": "tests/WpfStudio.Shell.Tests", "classes": ["Git", "Project", "Xaml"] }
+        { "path": "tests/WpfStudio.Shell.Tests", "classes": ["Git", "Project", "Type", "Xaml"] }
       ]
     },
     {
@@ -57,7 +57,7 @@
       "id": "app",
       "name": "App and native view",
       "about": "The native view first: the shell smoke test in App keeps its five-second start budget only once WPF has been used on the runner.",
-      "minutes": 5,
+      "minutes": 6,
       "projects": [
         { "path": "tests/WpfStudio.NativeView.Tests" },
         { "path": "tests/WpfStudio.App.Tests" }
