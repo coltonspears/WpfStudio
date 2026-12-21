@@ -109,6 +109,7 @@
   "open": "This tour covers debugging, from a first breakpoint to tracing a frozen UI thread.",
   "links": {
    "inline": "Once you're stopped, the values are right there in the editor.",
+   "stepping": "Now put it together: follow a wrong value through a running app, one line at a time.",
    "threads": "Sometimes the problem isn't a wrong value, but a thread that's waiting.",
    "visualiser": "Some values are too long for a tooltip, like a JSON string.",
    "logs": "Next, make a noisy log readable by grouping repeated messages.",

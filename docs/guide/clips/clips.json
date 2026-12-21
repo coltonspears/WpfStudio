@@ -3301,6 +3301,231 @@
    }
   ]
  },
+ "stepping": {
+  "seconds": 158.39,
+  "steps": [
+   9.29,
+   25.04,
+   35.98,
+   45.35,
+   57.71,
+   63.57,
+   76.0,
+   86.64,
+   95.27,
+   108.77,
+   120.27,
+   135.19,
+   147.61
+  ],
+  "cues": [
+   {
+    "start": 0.35,
+    "end": 2.46,
+    "text": "Step through code in a running app."
+   },
+   {
+    "start": 2.46,
+    "end": 5.53,
+    "text": "Attach the debugger, stop where a value goes wrong,"
+   },
+   {
+    "start": 5.53,
+    "end": 8.84,
+    "text": "and follow it line by line, without restarting the app."
+   },
+   {
+    "start": 9.64,
+    "end": 14.72,
+    "text": "A customer says order S O 1042 came to exactly 500, and got no discount."
+   },
+   {
+    "start": 14.72,
+    "end": 18.67,
+    "text": "The practice app that made the invoice is still running."
+   },
+   {
+    "start": 18.67,
+    "end": 24.59,
+    "text": "Choose Debug, then Attach to process, pick the app from the list, and choose Attach."
+   },
+   {
+    "start": 25.39,
+    "end": 31.47,
+    "text": "In Invoices.cs, click the margin beside the line that works out the discount, or press F9 on it."
+   },
+   {
+    "start": 31.47,
+    "end": 35.53,
+    "text": "The circle is solid: the breakpoint is bound in the running app."
+   },
+   {
+    "start": 36.33,
+    "end": 39.01,
+    "text": "Now the app builds that order's invoice again,"
+   },
+   {
+    "start": 39.01,
+    "end": 41.93,
+    "text": "and stops on the breakpoint, before the line runs."
+   },
+   {
+    "start": 41.93,
+    "end": 44.9,
+    "text": "The arrow in the margin marks the next line to run."
+   },
+   {
+    "start": 45.7,
+    "end": 51.06,
+    "text": "Each variable's value shows after the lines that use it, and Locals lists them all."
+   },
+   {
+    "start": 51.06,
+    "end": 53.45,
+    "text": "The subtotal is 500, as it should be."
+   },
+   {
+    "start": 53.45,
+    "end": 57.26,
+    "text": "The discount is still 0, because this line has not run yet."
+   },
+   {
+    "start": 58.06,
+    "end": 63.12,
+    "text": "Choose Step into, or press F11, to follow the call into VolumeDiscount."
+   },
+   {
+    "start": 63.92,
+    "end": 66.38,
+    "text": "Step over runs one line at a time."
+   },
+   {
+    "start": 66.38,
+    "end": 70.71,
+    "text": "The comment says orders of 500 or more get five percent off,"
+   },
+   {
+    "start": 70.71,
+    "end": 73.31,
+    "text": "but the code asks for more than 500."
+   },
+   {
+    "start": 73.31,
+    "end": 75.55,
+    "text": "So for this order it returns 0."
+   },
+   {
+    "start": 76.35,
+    "end": 78.25,
+    "text": "Step out returns to Build."
+   },
+   {
+    "start": 78.25,
+    "end": 83.86,
+    "text": "In the Immediate window you can call the method yourself: for 500 it gives 0,"
+   },
+   {
+    "start": 83.86,
+    "end": 86.19,
+    "text": "and for 501 it gives a discount."
+   },
+   {
+    "start": 86.99,
+    "end": 94.82,
+    "text": "Add a watch to keep an expression in view as you step: subtotal times 0.05 is the 25 this order should get off."
+   },
+   {
+    "start": 95.62,
+    "end": 98.44,
+    "text": "Step over the call, and the discount is 0."
+   },
+   {
+    "start": 98.44,
+    "end": 102.81,
+    "text": "To see what the rest of the invoice does with the right discount,"
+   },
+   {
+    "start": 102.81,
+    "end": 108.32,
+    "text": "assign it in the Immediate window, then step on: the tax is now worked out on 475."
+   },
+   {
+    "start": 109.12,
+    "end": 111.89,
+    "text": "The call stack shows how the program got here."
+   },
+   {
+    "start": 111.89,
+    "end": 114.89,
+    "text": "Choose Desk Run to see the line that called Build,"
+   },
+   {
+    "start": 114.89,
+    "end": 117.96,
+    "text": "with its own locals: the command the app was given."
+   },
+   {
+    "start": 117.96,
+    "end": 119.82,
+    "text": "Then choose Build to come back."
+   },
+   {
+    "start": 120.62,
+    "end": 125.65,
+    "text": "Give the breakpoint a condition, so it stops only for the orders that matter."
+   },
+   {
+    "start": 125.65,
+    "end": 128.33,
+    "text": "With the caret on its line, choose Debug,"
+   },
+   {
+    "start": 128.33,
+    "end": 132.13,
+    "text": "then Breakpoint condition, and type subtotal at least 500."
+   },
+   {
+    "start": 132.13,
+    "end": 134.74,
+    "text": "A dot in the circle marks the condition."
+   },
+   {
+    "start": 135.54,
+    "end": 137.79,
+    "text": "Choose Continue, or press F5."
+   },
+   {
+    "start": 137.79,
+    "end": 139.03,
+    "text": "The app runs on."
+   },
+   {
+    "start": 139.03,
+    "end": 142.51,
+    "text": "It builds an invoice of 120 without stopping,"
+   },
+   {
+    "start": 142.51,
+    "end": 147.16,
+    "text": "then stops for an order of 750, which should get a discount."
+   },
+   {
+    "start": 147.96,
+    "end": 150.38,
+    "text": "The fix is to ask for 500 or more."
+   },
+   {
+    "start": 150.38,
+    "end": 153.8,
+    "text": "When you are done, choose Continue, then Detach."
+   },
+   {
+    "start": 153.8,
+    "end": 156.94,
+    "text": "The app keeps running, without the debugger."
+   }
+  ]
+ },
  "threads": {
   "seconds": 62.66,
   "steps": [

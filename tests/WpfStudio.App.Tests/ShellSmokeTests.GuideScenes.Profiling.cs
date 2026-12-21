@@ -829,6 +829,7 @@ public sealed partial class ShellSmokeTests
         ("Orders.cs", GuideDeskOrders),
         ("TaxTable.cs", indexed ? GuideDeskTaxTableIndexed : GuideDeskTaxTable),
         ("Reports.cs", GuideDeskReports),
+        ("Invoices.cs", GuideDeskInvoices),
     ];
 
     private const string GuideDeskProject = """
@@ -878,6 +879,9 @@ public sealed partial class ShellSmokeTests
             private readonly ReportsViewModel _reports = new(dispatcher);
             private int _customers;
 
+            /// <summary>The invoice the invoice command built last.</summary>
+            public Invoice? LastInvoice { get; private set; }
+
             public void Run(string command)
             {
                 var words = command.Split(' ');
@@ -891,6 +895,9 @@ public sealed partial class ShellSmokeTests
                         break;
                     case "report":
                         _reports.LoadSalesReport();
+                        break;
+                    case "invoice":
+                        LastInvoice = Invoices.Build(words[1], TaxTable.Region(42));
                         break;
                 }
             }
