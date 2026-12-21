@@ -25,7 +25,10 @@ public sealed partial class ShellSmokeTests
         ["benchmarks"] = RecordBenchmarksAsync,
     };
 
-    /// <summary>The longest one Medium run of the practice benchmarks may take.</summary>
+    /// <summary>
+    /// The longest one Medium run of the practice benchmarks may take. The scene makes two, about eleven minutes in all, which
+    /// is more than the ten minutes the smoke test waits before it calls the shell hung: raise that guard to record this scene.
+    /// </summary>
     private const double GuideBenchmarkRunSeconds = 25 * 60;
 
     /// <summary>BestCustomer as the practice project starts: every order is scanned once for each customer.</summary>

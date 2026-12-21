@@ -58,9 +58,7 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         }) { IsBackground = true, Name = "WpfStudio UI smoke" };
         thread.SetApartmentState(ApartmentState.STA); thread.Start();
         // A guard against a hang, not a time budget. The checks take about four minutes on CI's faster runners and over five on its slowest.
-        // A guide recording takes longer: its benchmark scene alone runs real benchmarks for about ten minutes.
-        var guard = Environment.GetEnvironmentVariable("WPFSTUDIO_GUIDE_RECORD") is { Length: > 0 } ? TimeSpan.FromMinutes(60) : TimeSpan.FromMinutes(10);
-        await completion.Task.WaitAsync(guard);
+        await completion.Task.WaitAsync(TimeSpan.FromMinutes(10));
     }
 
     private async Task VerifyAsync()
