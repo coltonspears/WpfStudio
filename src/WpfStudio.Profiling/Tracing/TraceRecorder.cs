@@ -5,6 +5,7 @@ using System.Globalization;
 using Microsoft.Diagnostics.NETCore.Client;
 using Microsoft.Diagnostics.Tracing;
 using WpfStudio.Contracts.Profiling;
+using WpfStudio.Contracts;
 
 namespace WpfStudio.Profiling.Tracing;
 
@@ -180,10 +181,14 @@ internal sealed class TraceRecorder : ITraceRecording
         }
         catch (OperationCanceledException) when (!token.IsCancellationRequested)
         {
-            Abandon(process);
+            await AbandonAsync(process).ConfigureAwait(false);
             throw new InvalidOperationException($"{System.IO.Path.GetFileName(launch.FileName)} started, but no .NET runtime connected within {ConnectTimeout.TotalSeconds:N0} seconds. Startup recording needs a .NET 5 or later program, or the .exe of a .NET Framework one.");
         }
-        catch (Exception) { Abandon(process); throw; }
+        catch (Exception)
+        {
+            await AbandonAsync(process).ConfigureAwait(false);
+            throw;
+        }
         try
         {
             // A managed .dll runs inside the dotnet host, whose name says nothing about which program this is.
@@ -198,7 +203,7 @@ internal sealed class TraceRecorder : ITraceRecording
         catch (Exception)
         {
             // The runtime is still suspended at its port: nothing of the program has run, and nothing will.
-            Abandon(process);
+            await AbandonAsync(process).ConfigureAwait(false);
             await connector.DisposeAsync().ConfigureAwait(false);
             throw;
         }
@@ -217,10 +222,9 @@ internal sealed class TraceRecorder : ITraceRecording
         catch (Exception ex) when (ex is OperationCanceledException or IOException or InvalidOperationException) { }
     }
 
-    private static void Abandon(Process process)
+    private static async Task AbandonAsync(Process process)
     {
-        try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
-        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException) { }
+        await ProcessEnding.KillTreeAsync(process).ConfigureAwait(false);
         process.Dispose();
     }
 

@@ -590,9 +590,8 @@ public sealed partial class GitService
         }
         catch
         {
-            try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
-            catch (Exception kill) when (kill is InvalidOperationException or System.ComponentModel.Win32Exception) { /* Exited meanwhile; the original failure is what matters. */ }
-            await process.WaitForExitAsync(CancellationToken.None);
+            // The program started here only runs the real git, which works in the repository's folder and may hold its index.
+            await ProcessEnding.KillTreeAsync(process);
             // A hook's MSYS children are not in the tree Kill walks, and they can hold these pipes until they finish. Cancelling does not wait for them.
             try { await Task.WhenAll(outputTask, errorTask).WaitAsync(TimeSpan.FromSeconds(2)); }
             catch (TimeoutException) { outputTask.Forget(); errorTask.Forget(); }

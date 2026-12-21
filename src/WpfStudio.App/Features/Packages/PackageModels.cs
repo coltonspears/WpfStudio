@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using WpfStudio.Contracts;
 using WpfStudio.Core.Packages;
 
 namespace WpfStudio.App.Features.Packages;
@@ -124,7 +125,7 @@ public sealed class PackageProcessRunner : IPackageProcessRunner
                 output?.Report(line.Length > 32768 ? line[..32768] : line);
             }
         }
-        using var registration = cancellationToken.Register(() => Kill(process));
+        using var cancellation = new ProcessCancellation(process, cancellationToken);
         var readers = Task.WhenAll(PumpAsync(process.StandardOutput, standardOutput), PumpAsync(process.StandardError, standardError));
         try
         {
@@ -134,17 +135,9 @@ public sealed class PackageProcessRunner : IPackageProcessRunner
         }
         catch
         {
-            Kill(process);
-            await process.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false);
+            await cancellation.EndAsync().ConfigureAwait(false);
             try { await readers.ConfigureAwait(false); } catch (OperationCanceledException) { }
             throw;
         }
-    }
-
-    private static void Kill(Process process)
-    {
-        try { if (!process.HasExited) process.Kill(true); }
-        catch (InvalidOperationException) { }
-        catch (System.ComponentModel.Win32Exception) { }
     }
 }

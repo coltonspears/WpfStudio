@@ -145,7 +145,7 @@ public sealed partial class BuildService
         using var process = new Process { StartInfo = start, EnableRaisingEvents = true };
         cancellationToken.ThrowIfCancellationRequested();
         if (!process.Start()) throw new InvalidOperationException($"Could not start {Path.GetFileName(start.FileName)}.");
-        using var registration = cancellationToken.Register(() => ProcessRunner.Kill(process));
+        using var cancellation = new ProcessCancellation(process, cancellationToken);
         async Task PumpAsync(StreamReader reader, bool error)
         {
             // Killing the process ends these streams; cancelling the read would lose the last lines and fault the wait that drains them.
@@ -161,8 +161,7 @@ public sealed partial class BuildService
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            ProcessRunner.Kill(process);
-            await process.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false);
+            await cancellation.EndAsync().ConfigureAwait(false);
             await Task.WhenAll(stdout, stderr).ConfigureAwait(false);
             return new BuildResult(-1, true, output.Diagnostics);
         }

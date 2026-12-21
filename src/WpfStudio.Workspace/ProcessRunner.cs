@@ -29,9 +29,9 @@ internal static class ProcessRunner
     public static async Task<(int ExitCode, string Output, string Error)> CaptureAsync(ProcessStartInfo start, CancellationToken cancellationToken)
     {
         using var process = Process.Start(start) ?? throw new InvalidOperationException($"Could not start {start.FileName}.");
+        using var cancellation = new WpfStudio.Contracts.ProcessCancellation(process, cancellationToken);
         var output = process.StandardOutput.ReadToEndAsync(cancellationToken);
         var error = process.StandardError.ReadToEndAsync(cancellationToken);
-        using var registration = cancellationToken.Register(() => Kill(process));
         try
         {
             await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
@@ -39,18 +39,12 @@ internal static class ProcessRunner
         }
         catch
         {
-            Kill(process);
             // A cancelled capture ends only once its process has. Until then the process holds its working directory, often
             // the project's folder, which the caller may be about to delete, or the person to move, once the work is cancelled.
-            await WpfStudio.Hosting.ProcessLaunch.WaitForEndAsync(process, KilledExitWait).ConfigureAwait(false);
+            await cancellation.EndAsync().ConfigureAwait(false);
             WpfStudio.Contracts.TaskObservation.Forget(output);
             WpfStudio.Contracts.TaskObservation.Forget(error);
             throw;
         }
     }
-
-    // A killed process needs no time of its own to end, so this is only a bound for one the system cannot end.
-    private static readonly TimeSpan KilledExitWait = TimeSpan.FromSeconds(5);
-
-    internal static void Kill(Process process) => WpfStudio.Hosting.ProcessLaunch.TryKill(process, entireProcessTree: true);
 }

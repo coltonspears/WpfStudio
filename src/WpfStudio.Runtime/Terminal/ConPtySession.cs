@@ -5,6 +5,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading.Channels;
 using Microsoft.Win32.SafeHandles;
+using WpfStudio.Contracts;
 
 namespace WpfStudio.Runtime.Terminal;
 
@@ -219,7 +220,8 @@ public sealed class ConPtySession : IAsyncDisposable
         Closed?.Invoke();
         await lifetime.CancelAsync().ConfigureAwait(false);
         input.Writer.TryComplete();
-        try { if (!process.HasExited) process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { } catch (Win32Exception) { }
+        // Its folder is often the workspace, or one the person is about to delete.
+        var ended = await ProcessEnding.KillTreeAsync(process, TimeSpan.FromSeconds(2)).ConfigureAwait(false);
         var console = Interlocked.Exchange(ref pseudoConsole, null);
         if (console is not null) await Task.Run(console.Dispose).ConfigureAwait(false);
         // Closing the pseudoconsole ends the reader at the end of its output and the writer at its broken pipe. The streams are
@@ -228,12 +230,7 @@ public sealed class ConPtySession : IAsyncDisposable
         await Task.WhenAll(reader, writer).ConfigureAwait(false);
         inputStream.Dispose();
         outputStream.Dispose();
-        if (!exited.Task.IsCompleted)
-        {
-            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(2));
-            try { await process.WaitForExitAsync(deadline.Token).ConfigureAwait(false); OnProcessExited(null, EventArgs.Empty); }
-            catch (Exception ex) when (ex is OperationCanceledException or InvalidOperationException or Win32Exception) { }
-        }
+        if (ended && !exited.Task.IsCompleted) OnProcessExited(null, EventArgs.Empty);
         exited.TrySetResult(-1);
         process.Exited -= OnProcessExited;
         process.Dispose(); lifetime.Dispose();
