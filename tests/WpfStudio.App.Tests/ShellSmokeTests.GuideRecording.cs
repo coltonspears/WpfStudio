@@ -38,7 +38,7 @@ public sealed partial class ShellSmokeTests
         var practice = Environment.GetEnvironmentVariable("WPFSTUDIO_GUIDE_PRACTICE") is { Length: > 0 } elsewhere
             ? elsewhere
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonDocuments), "Order desk");
-        Directory.CreateDirectory(practice);
+        var claim = ClaimPracticeFolder(practice);
         var examples = Path.Combine(root, "docs", "guide", "examples");
         foreach (var file in Directory.EnumerateFiles(examples, "*", SearchOption.AllDirectories))
         {
@@ -64,10 +64,41 @@ public sealed partial class ShellSmokeTests
         }
         finally
         {
-            try { Directory.Delete(practice, recursive: true); }
-            catch (IOException) { }
-            catch (UnauthorizedAccessException) { }
+            try
+            {
+                Directory.Delete(practice, recursive: true);
+                // Only once the folder is gone: a copy left behind, say while a file in it is still open, stays claimed.
+                File.Delete(claim);
+            }
+            catch (IOException)
+            {
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
         }
+    }
+
+    /// <summary>
+    /// Makes the practice folder, or takes back one an earlier recording made and could not remove, and returns the file
+    /// that records the claim. The recording removes the folder when it ends, so a folder the recorder did not make is
+    /// refused rather than emptied. The claim is kept in the temp folder, not in the practice folder, where the scenes
+    /// would show it.
+    /// </summary>
+    private static string ClaimPracticeFolder(string practice)
+    {
+        var full = Path.GetFullPath(practice);
+        var key = Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(full.ToUpperInvariant())))[..16];
+        var claim = Path.Combine(Path.GetTempPath(), $"wpfstudio-guide-practice-{key}.txt");
+        if (Directory.Exists(full) && !File.Exists(claim))
+        {
+            throw new InvalidOperationException(
+                $"The practice folder {full} already exists, and no guide recording made it. A recording removes its practice folder when it ends, "
+                + "so move that folder away, or set WPFSTUDIO_GUIDE_PRACTICE to a folder that does not exist yet.");
+        }
+        File.WriteAllText(claim, full);
+        Directory.CreateDirectory(full);
+        return claim;
     }
 
     /// <summary>What a scene works with; <paramref name="Practice"/> holds a copy of docs/guide/examples, the OrderDesk WPF project included, without build output.</summary>
