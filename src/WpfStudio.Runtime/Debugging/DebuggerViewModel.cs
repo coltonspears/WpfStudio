@@ -21,6 +21,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
     private int stopVersion;
     private int watchRefresh;
     private int sessionEnds;
+    private int shownStops;
     private int applyingBreakpoints;
     private readonly List<DapBreakpoint> changesWhileApplying = [];
     public DebuggerViewModel(DebugSession session, IUiDispatcher dispatcher, IDebugAdapterProvider adapters, IMessenger messenger) : this(session, dispatcher, adapters, messenger, new BreakpointStore()) { }
@@ -172,7 +173,21 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
         try { foreach (var path in BreakpointFiles()) await ApplyFileBreakpointsAsync(path); await ApplyFunctionBreakpointsAsync(); }
         catch (Exception) when (ends != sessionEnds) { } // The session ending is why this failed, and the pane already says it ended.
     }
-    [RelayCommand] private Task ContinueAsync() => GuardAsync(async () => { await session.ContinueAsync(threadId); IsStopped = false; Status = "Running"; });
+    [RelayCommand] private Task ContinueAsync() => GuardAsync(() => ContinueSessionAsync("Running"));
+
+    /// <summary>
+    /// Lets the paused program run on and shows <paramref name="status"/>. The program can stop again, or end, before the
+    /// adapter's answer is handled here; what is shown by then is newer than this answer and stays.
+    /// </summary>
+    private async Task ContinueSessionAsync(string status)
+    {
+        // Only a stop that was shown counts: a tracepoint's hit resumes by itself, and the program is running after it.
+        var (stops, ends) = (shownStops, sessionEnds);
+        await session.ContinueAsync(threadId);
+        if (stops != shownStops || ends != sessionEnds) return;
+        IsStopped = false;
+        Status = status;
+    }
     [RelayCommand] private Task PauseAsync() => GuardAsync(() => session.PauseAsync(threadId));
     [RelayCommand] private Task StepOverAsync() => GuardAsync(() => session.StepAsync("next", threadId));
     [RelayCommand] private Task StepIntoAsync() => GuardAsync(() => session.StepAsync("stepIn", threadId));
@@ -304,7 +319,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
 
     private void EnterStopped(DapStopped stopped)
     {
-        IsActive = true; IsStopped = true; threadId = stopped.ThreadId; stopVersion++;
+        IsActive = true; IsStopped = true; threadId = stopped.ThreadId; stopVersion++; shownStops++;
         Status = "Paused · " + (stopped.Reason ?? "breakpoint");
         EndRunToCursor(stopped);
         if (stopped.Reason != "exception") ExceptionReport = null;

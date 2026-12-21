@@ -113,6 +113,15 @@ while (ReadFrame(input) is { } request)
             Reply(sequence);
             EventWith("stopped", ++continues == 1 ? """{"reason":"breakpoint","threadId":7,"hitBreakpointIds":[100]}""" : """{"reason":"step","threadId":7}""");
             break;
+        case ("debug-stop-before-answer", "configurationDone"):
+            Reply(sequence);
+            EventWith("stopped", """{"reason":"step","threadId":7}""");
+            break;
+        // The program reaches the breakpoint before the answer to the first continue is sent, and runs on after the next one.
+        case ("debug-stop-before-answer", "continue"):
+            if (++continues == 1) EventWith("stopped", """{"reason":"breakpoint","threadId":7,"hitBreakpointIds":[100]}""");
+            Reply(sequence);
+            break;
         case ("debug-events", "configurationDone"):
             Reply(sequence);
             EventWith("output", """{"category":"stdout","output":"hello from the debuggee\n"}""");

@@ -110,6 +110,30 @@ public sealed class DebuggerFlowTests
     }, breakpoint => breakpoint.LogMessage = "{answer} in $FUNCTION at $FILEPOS on $TID hit $HITCOUNT");
 
     [Fact]
+    public Task AStopThatArrivesBeforeTheAnswerToContinueStaysShown() => WithAttachedModelAsync("debug-stop-before-answer", async model =>
+    {
+        await Until(() => model.IsStopped && model.SelectedFrame is not null);
+        Assert.Equal("Paused · step", model.Status);
+
+        await model.ContinueCommand.ExecuteAsync(null);
+
+        Assert.True(model.IsStopped, model.Status);
+        Assert.Equal("Paused · breakpoint", model.Status);
+    });
+
+    [Fact]
+    public Task ATracepointHitBeforeTheAnswerToContinueDoesNotLeaveTheProgramShownAsPaused() => WithAttachedModelAsync("debug-stop-before-answer", async model =>
+    {
+        await Until(() => model.IsStopped && model.SelectedFrame is not null);
+
+        await model.ContinueCommand.ExecuteAsync(null);
+        await Until(() => model.Output.Contains("hit 1", StringComparison.Ordinal));
+
+        Assert.False(model.IsStopped, model.Status);
+        Assert.Equal("Running", model.Status);
+    }, breakpoint => breakpoint.LogMessage = "hit $HITCOUNT");
+
+    [Fact]
     public Task AdapterEventsReachOutputAndBreakpoints() => WithAttachedModelAsync("debug-events", async model =>
     {
         var breakpoint = model.Breakpoints.Single();
