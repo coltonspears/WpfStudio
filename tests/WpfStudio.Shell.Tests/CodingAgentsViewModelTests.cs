@@ -116,6 +116,26 @@ public sealed class CodingAgentsViewModelTests
         Assert.Equal("npm install -g @openai/codex", context.Desktop.Copied.Last());
     }
 
+    [Fact]
+    public Task ASessionStartedRightAfterItsAgentsProgramChangedRunsTheNewProgram()
+    {
+        var starter = new FakeAgentStarter();
+        return ShellTestContext.OnUiThreadAsync(async context =>
+        {
+            var agents = context.Shell.CodingAgents;
+            await agents.InitializeAsync();
+            var item = await AddFakeAgentAsync(context, agents);
+            var replacement = await context.CreateFileAsync(Path.Combine("bin", "replacement.exe"), "");
+
+            // No wait in between: what the search for the new program finds waits for this thread, so the session starts first.
+            item.Command = replacement;
+            await agents.NewSessionCommand.ExecuteAsync(null);
+
+            Assert.Equal(replacement, Assert.Single(starter.Started).Launch.Executable);
+            Assert.Equal(replacement, item.Path);
+        }, services => services.AddSingleton<IAgentProcessStarter>(starter));
+    }
+
     /// <summary>The file dialog of the Browse buttons: it answers with the program queued (none: cancelled) and notes the folder it was asked to open in.</summary>
     private sealed class ProgramPicker : IFileDialogService
     {
