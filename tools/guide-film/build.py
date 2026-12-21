@@ -20,6 +20,8 @@ REPO = HERE.parent.parent
 GUIDE = REPO / 'docs' / 'guide'
 CAPTURES = HERE / 'sources' / 'captures'
 NARRATION = HERE / 'sources' / 'narration'
+RECORDINGS = HERE / 'sources' / 'recordings'      # recorded.py's input: the window's frames and timeline.json
+RECORDED = NARRATION / 'recorded'                 # their narration: <scene>/beat-00.mp3, one file per beat
 WORK = REPO / 'artifacts' / 'guide-film'
 CLIP_LINK = re.compile(r'(\[Watch the clip\]\(clips/([a-z-]+)\.mp4\) · )\d+ seconds')
 
@@ -31,6 +33,27 @@ def chapters(tour):
         page = (GUIDE / f"{p['chapter']}.md").read_text('utf-8')
         out[p['chapter']] = (re.search(r'(?m)^# (.+)$', page).group(1), [m.group(2) for m in CLIP_LINK.finditer(page)])
     return out
+
+
+def recorded_audio(scene):
+    return sorted((RECORDED / scene).glob('beat-*.mp3'))
+
+
+def recorded_beats(scene):
+    return json.loads((RECORDINGS / scene / 'timeline.json').read_text('utf-8'))['beats']
+
+
+def clip_sources(c, p):
+    """The files a clip is rendered from: a capture and its narration, or a recording and one narration file per beat."""
+    if 'recording' not in p:
+        return [CAPTURES / f'{c}.mp4', NARRATION / f'{c}.mp3']
+    rec = RECORDINGS / p['recording']
+    if not (rec / 'timeline.json').exists():
+        raise SystemExit(f'missing {(rec / "timeline.json").relative_to(REPO)}')
+    audio, beats = recorded_audio(p['recording']), recorded_beats(p['recording'])
+    if len(audio) != len(beats):
+        raise SystemExit(f'{c}: {len(beats)} beats in {rec.relative_to(REPO)} but {len(audio)} narration files in {(RECORDED / p["recording"]).relative_to(REPO)}')
+    return [rec / 'timeline.json', *sorted(rec.glob('*.png')), *audio]
 
 
 def check_sources(paths):
@@ -56,16 +79,22 @@ def verify(path, seconds):
 
 def render_clips(ids, plan, titles, workers):
     from render import render
+    from recorded import render_recorded
     jobs = []
     for c in ids:
         p = plan[c]
-        jobs.append({'clip': c, 'capture': str(CAPTURES / f'{c}.mp4'), 'audio': str(NARRATION / f'{c}.mp3'),
-                     'out': str(GUIDE / 'clips' / f'{c}.mp4'), 'title': p['title'], 'chapter': titles[c],
-                     'steps': p['steps'], 'aspect': p['aspect'], 'texts': [p['narration']['intro']] + p['narration']['steps']})
+        out = str(GUIDE / 'clips' / f'{c}.mp4')
+        if 'recording' in p:
+            jobs.append((render_recorded, {'clip': c, 'recording': str(RECORDINGS / p['recording']), 'out': out, 'title': p['title'],
+                                           'chapter': titles[c], 'audio': [str(a) for a in recorded_audio(p['recording'])], 'threads': 6}))
+            continue
+        jobs.append((render, {'clip': c, 'capture': str(CAPTURES / f'{c}.mp4'), 'audio': str(NARRATION / f'{c}.mp3'),
+                              'out': out, 'title': p['title'], 'chapter': titles[c],
+                              'steps': p['steps'], 'aspect': p['aspect'], 'texts': [p['narration']['intro']] + p['narration']['steps']}))
     results, failed = {}, []
     # Each worker holds a clip's frames and float layers: 16 to 20 at once fit in 64 GB, 40 did not.
     with ProcessPoolExecutor(max_workers=min(workers, len(jobs))) as ex:
-        running = {ex.submit(render, j): j['clip'] for j in jobs}
+        running = {ex.submit(fn, j): j['clip'] for fn, j in jobs}
         for f in as_completed(running):
             c = running[f]
             try:
@@ -88,8 +117,9 @@ def write_clips_json(results, plan, order):
     index = GUIDE / 'clips' / 'clips.json'
     clips = json.loads(index.read_text('utf-8')) if index.exists() else {}
     for c, r in results.items():
-        n = plan[c]['narration']
-        clips[c] = {'seconds': r['duration'], 'steps': r['steps'], 'cues': cues(r['segments'], [n['intro']] + n['steps'])}
+        p = plan[c]
+        texts = [b['say'] for b in recorded_beats(p['recording'])] if 'recording' in p else [p['narration']['intro']] + p['narration']['steps']
+        clips[c] = {'seconds': r['duration'], 'steps': r['steps'], 'cues': cues(r['segments'], texts)}
     missing = [c for c in order if c not in clips]
     if missing:
         raise SystemExit(f'clips.json has no entry for {" ".join(missing)}: render them with --clips')
@@ -134,7 +164,7 @@ def main():
         demo_chapters = [ch for ch, (_, cs) in pages.items() if set(cs) & set(ids)]
 
     if ids:
-        check_sources([CAPTURES / f'{c}.mp4' for c in ids] + [NARRATION / f'{c}.mp3' for c in ids])
+        check_sources([f for c in ids for f in clip_sources(c, plan[c])])
         print(f'Rendering {len(ids)} clips', flush=True)
         results = render_clips(ids, plan, titles, args.workers)
         write_clips_json(results, plan, order)
@@ -142,11 +172,12 @@ def main():
     demo_plans = [p for p in tour if p['chapter'] in demo_chapters]
     keys = [k for p in demo_plans for k in ['open', *p['links'], 'close']]
     chs = [p['chapter'] for p in demo_plans for _ in ['open', *p['links'], 'close']]
-    check_sources([NARRATION / f'{c}.mp3' for ch in demo_chapters for c in pages[ch][1]]
+    recorded = {c for c, p in plan.items() if 'recording' in p}
+    check_sources([NARRATION / f'{c}.mp3' for ch in demo_chapters for c in pages[ch][1] if c not in recorded]
                   + [NARRATION / 'demos' / f'{ch}-{k}.mp3' for ch, k in zip(chs, keys)])
     print(f'Building {len(demo_chapters)} demos', flush=True)
     import demos
-    demos.main(GUIDE, tour, set(demo_chapters), NARRATION, WORK)
+    demos.main(GUIDE, tour, set(demo_chapters), NARRATION, WORK, recorded)
 
     build = REPO / 'tools' / 'Build-UserGuide.ps1'
     subprocess.run(['pwsh', '-NoProfile', '-File', str(build)], check=True)

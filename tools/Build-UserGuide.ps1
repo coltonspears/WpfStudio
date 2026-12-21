@@ -1,8 +1,9 @@
 #Requires -Version 7.0
 # Run after editing a guide chapter. The generated HTML opens directly from disk.
 # Each level-two heading starts a topic. Follow it with the clip link and metadata,
-# an introduction, three steps, then supporting notes. clips/clips.json gives each clip's
-# length, the time each step starts and the narration captions. A chapter can also link a full
+# an introduction, the numbered steps, then supporting notes. A clip rendered from captures has
+# three steps; one recorded from the window has a step for each of its beats after the first.
+# clips/clips.json gives each clip's length, the time each step starts and the narration captions. A chapter can also link a full
 # demo, walkthroughs/<chapter>.mp4, after its navigation line; walkthroughs/walkthroughs.json
 # gives its length, the time each topic starts and its captions. tools/guide-film/build.py
 # writes both files. The MP4 filename supplies the topic's permanent fragment identifier.
@@ -82,7 +83,7 @@ $items
         $topics[$id] = $true
         if (!(Test-Path -LiteralPath (Join-Path $guide "clips/$id.mp4") -PathType Leaf)) { throw "Missing clip $id." }
         $clip = $clips[$id]
-        if (!$clip -or $clip.steps.Count -ne 3) { throw "Add the length and three step times of clip $id to clips/clips.json." }
+        if (!$clip -or $clip.steps.Count -lt 3) { throw "Add the length and step times of clip $id to clips/clips.json." }
         $seconds = [int][math]::Round($clip.seconds)
         if ($meta -notmatch "(^| · )$seconds seconds( · |$)") { throw "Clip $id lasts $seconds seconds. Update its length in $file." }
         $times = ($clip.steps | ForEach-Object { ([double]$_).ToString('0.##', $invariant) }) -join ' '
@@ -92,7 +93,8 @@ $items
         $section = [Net.WebUtility]::HtmlEncode($name)
         $intro = (ConvertFrom-Markdown -InputObject $blocks[2]).Html.Trim().Replace('href="examples/README.md"', 'href="#exercises"')
         $body = (ConvertFrom-Markdown -InputObject $blocks[3]).Html.Trim()
-        if ([regex]::Matches($body,'<li>').Count -ne 3) { throw "$id needs three timed instructions." }
+        $listed = [regex]::Matches($body, '<li>').Count
+        if ($listed -ne $clip.steps.Count) { throw "$id needs $($clip.steps.Count) timed instructions, one for each step of its clip; it has $listed." }
         $build = if ($newer[$id]) { 'later' } else { 'base' }
         @"
 <article id="$id" data-section="$section" data-build="$build">

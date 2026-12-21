@@ -2,7 +2,7 @@
 
 [All chapters](README.md) · [Practice files](examples/README.md) · [Offline viewer](index.html#toolbox)
 
-[Watch the full demo](walkthroughs/xaml.mp4) · 8 minutes · All 13 topics in one narrated video
+[Watch the full demo](walkthroughs/xaml.mp4) · 10 minutes · All 14 topics in one narrated video
 
 **In this chapter**
 
@@ -10,6 +10,7 @@
 - [Expand a XAML abbreviation](#expand-a-xaml-abbreviation)
 - [Set padding on a button](#set-padding-on-a-button)
 - [Build a binding](#build-a-binding)
+- [Bind to another element](#bind-to-another-element)
 - [Insert a grid row](#insert-a-grid-row)
 - [Extract a UserControl](#extract-a-usercontrol)
 - [Customize a control template](#customize-a-control-template)
@@ -22,15 +23,17 @@
 
 ## Insert a control
 
-[Watch the clip](clips/toolbox.mp4) · 29 seconds · Walkthrough · Available in 0.1.19
+[Watch the clip](clips/toolbox.mp4) · 49 seconds · Walkthrough · Available in 0.1.19
 
-Add a TextBox to a StackPanel. Move the caret just before the closing tag. If you get a message about a start tag, move past the preceding > first.
+Add a button to the StackPanel that holds Add order and Review. Put the caret at the end of the last element's line inside the panel, so the new element gets the panel's indent.
 
-1. Choose WPF › Insert control with the caret between elements.
-2. Search for TextBox and check the proposed binding.
-3. Press Enter to insert. Tab moves through the editable values.
+1. Put the caret after the Review button, and choose WPF › Insert control.
+2. Type button. The right side shows the XAML it will insert.
+3. The command is CounterViewModel's IncrementCommand, not a placeholder.
+4. Press Enter. Its text is selected: type Add another, then press Tab.
+5. Press Enter to finish. Shift+F7 shows the new button beside the others.
 
-The list includes project controls and common layouts. The preview uses binding suggestions when the data type is known. Check each placeholder when it is unknown. Enter finishes the snippet.
+The list includes project controls and common layouts. When the view's data type is known, the inserted markup binds to its properties; when it is not, check each placeholder. Enter finishes the snippet.
 
 If a custom control is missing, build its project and refresh the WPF index. For a new file, use **New WPF item** with Ctrl+Shift+N.
 
@@ -64,17 +67,37 @@ The grid edits the file as you go. Use Ctrl+Z in the editor to undo a change. Fo
 
 ## Build a binding
 
-[Watch the clip](clips/binding.mp4) · 35 seconds · Walkthrough · Requires a newer build than 0.1.19
+[Watch the clip](clips/binding.mp4) · 90 seconds · Walkthrough · Requires a newer build than 0.1.19
 
-Start with `Text="{Binding Count}"`. Check the inferred source type before picking a path. A correct path on the wrong data context still produces a blank value.
+Start with `Text="{Binding Count}"` in the practice project's MainWindow.xaml. The form reads the source type from the declared data context, so a wrong data context shows up as the wrong type or as missing suggestions.
 
-1. Place the caret in the Text attribute and choose Edit binding.
-2. Keep Data context and choose Count for the path.
-3. Enter Orders: {0} as StringFormat. Check the preview before Apply.
+1. Put the caret in the count's Text binding, and choose WPF › Edit binding.
+2. The form reads the binding as written: its source, its path and the path's type.
+3. Open Source to see where a value can come from. Keep Data context.
+4. Open Path: the suggestions are CounterViewModel's properties, each with its type.
+5. Mode and Update source start at the property's defaults. Keep them for a count.
+6. Type Orders: {0} as String format. The line below formats a sample number.
+7. Check Preview: it is the attribute exactly as Apply writes it. Choose Apply.
+8. The binding is written as one change; Ctrl+Z undoes it. Shift+F7 shows the result.
 
-Use ElementName for a named peer, Self for the control itself or an ancestor for a containing object. A resource can supply a binding source or converter. Check Mode and UpdateSourceTrigger separately when edits do not flow back.
+Use Element by name for a named peer, Relative source for the element itself or an ancestor, and Resource for a keyed source. Check Mode and Update source separately when edits do not flow back.
 
-For a read-only count, verify the generated markup contains Path=Count or the equivalent short path. For a missing suggestion, inspect the declared data context and the owning project.
+For a read-only count, the generated markup holds Path=Count or the equivalent short path. For a missing suggestion, inspect the declared data context and the owning project.
+
+## Bind to another element
+
+[Watch the clip](clips/bindsource.mp4) · 67 seconds · Walkthrough · Requires a newer build than 0.1.19
+
+Bind the heading's text to the window's title. The source decides which properties Path suggests, so choose the source first.
+
+1. Put the caret in the heading's Text, Open orders, and choose WPF › Edit binding.
+2. Choose Relative source. An ancestor of type… is ready, with the window.
+3. Open Ancestor type: the elements above the heading, nearest first. Keep Window.
+4. Open Path: now the suggestions are Window's properties. Type Title.
+5. Check Preview, and choose Apply.
+6. Press Shift+F7: the heading now shows the window's title, Order desk.
+
+On a plain value, the form starts a new binding and says which value Apply replaces. Choose **This element (Self)** to bind to another property of the same element, or Element by name for a named peer. Level picks a farther ancestor of the same type.
 
 ## Insert a grid row
 

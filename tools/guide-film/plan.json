@@ -1283,48 +1283,7 @@
  },
  "toolbox": {
   "title": "Insert a control",
-  "aspect": {
-   "tool": 0.6214,
-   "tool2": 0.6214,
-   "tool3": 0.6214
-  },
-  "steps": [
-   {
-    "shot": "tool",
-    "view": [
-     685.0,
-     305.0,
-     980.0
-    ],
-    "caption": "Choose WPF › Insert control with the caret between elements."
-   },
-   {
-    "shot": "tool2",
-    "view": [
-     693.0,
-     210.0,
-     1010.0
-    ],
-    "caption": "Search for TextBox and check the proposed binding."
-   },
-   {
-    "shot": "tool3",
-    "view": [
-     715.0,
-     418.0,
-     800.0
-    ],
-    "caption": "Press Enter to insert. Tab moves through the editable values."
-   }
-  ],
-  "narration": {
-   "intro": "Insert a control. Add a TextBox to a StackPanel. Move the caret just before the closing tag. If you get a message about a start tag, move past the preceding greater-than sign first.",
-   "steps": [
-    "Choose WPF, Insert control, with the caret between elements.",
-    "Search for TextBox, and check the proposed binding.",
-    "Press Enter to insert. Tab moves through the editable values."
-   ]
-  }
+  "recording": "toolbox"
  },
  "abbreviations": {
   "title": "Expand a XAML abbreviation",
@@ -1417,48 +1376,11 @@
  },
  "binding": {
   "title": "Build a binding",
-  "aspect": {
-   "bind": 0.6214,
-   "bind2": 0.6214,
-   "view": 0.6214
-  },
-  "steps": [
-   {
-    "shot": "view",
-    "view": [
-     674.0,
-     358.0,
-     782.0
-    ],
-    "caption": "Place the caret in the Text attribute and choose Edit binding."
-   },
-   {
-    "shot": "bind",
-    "view": [
-     700.0,
-     300.0,
-     690.0
-    ],
-    "caption": "Keep Data context and choose Count for the path."
-   },
-   {
-    "shot": "bind2",
-    "view": [
-     704.0,
-     594.0,
-     690.0
-    ],
-    "caption": "Enter Orders: {0} as StringFormat. Check the preview before Apply."
-   }
-  ],
-  "narration": {
-   "intro": "Edit a binding without memorizing its syntax. This example starts with Text bound to Count. Check the inferred source type before you pick a path. A correct path on the wrong data context still shows a blank value.",
-   "steps": [
-    "Place the caret in the Text attribute, and choose Edit binding.",
-    "Keep Data context as the source, and choose Count for the path.",
-    "Enter Orders, colon, then zero in braces, as the string format. Check the preview before you apply it."
-   ]
-  }
+  "recording": "binding"
+ },
+ "bindsource": {
+  "title": "Bind to another element",
+  "recording": "bindsource"
  },
  "grid": {
   "title": "Insert a grid row",
@@ -1863,43 +1785,7 @@
  },
  "split": {
   "title": "Preview XAML beside its source",
-  "aspect": {
-   "split": 0.6214,
-   "view": 0.6214
-  },
-  "steps": [
-   {
-    "shot": "view",
-    "view": null,
-    "caption": "Open the project’s MainWindow.xaml."
-   },
-   {
-    "shot": "split",
-    "view": [
-     729.0,
-     304.0,
-     878.0
-    ],
-    "caption": "Press Shift+F7 to split the active document."
-   },
-   {
-    "shot": "split",
-    "view": [
-     889.0,
-     378.0,
-     592.0
-    ],
-    "caption": "Compare the count and buttons with the markup. Open designer for details."
-   }
-  ],
-  "narration": {
-   "intro": "Preview zammel beside its source. Build the project once, then open the file. Read the missing assembly name in Diagnostics if a vendor control cannot load.",
-   "steps": [
-    "Open the project's MainWindow dot zammel.",
-    "Press Shift, F7 to split the active document.",
-    "Compare the count and buttons with the markup. Open designer for details."
-   ]
-  }
+  "recording": "split"
  },
  "scenarios": {
   "title": "Preview different data states",
@@ -2170,48 +2056,7 @@
  },
  "bindings": {
   "title": "Locate a broken binding",
-  "aspect": {
-   "live-binding-source": 0.6214,
-   "live-binding-steps": 0.6214,
-   "preview-binding-steps": 0.635
-  },
-  "steps": [
-   {
-    "shot": "preview-binding-steps",
-    "view": [
-     998.0,
-     591.0,
-     790.0
-    ],
-    "caption": "Check the preview binding steps for the selected property."
-   },
-   {
-    "shot": "live-binding-steps",
-    "view": [
-     747.0,
-     605.0,
-     1040.0
-    ],
-    "caption": "Inspect the corresponding path under Live XAML."
-   },
-   {
-    "shot": "live-binding-source",
-    "view": [
-     859.0,
-     599.0,
-     990.0
-    ],
-    "caption": "Follow the declaration and correct the failing segment."
-   }
-  ],
-  "narration": {
-   "intro": "Locate a broken binding. Compare the path in the designer with the object supplied at runtime. Follow each step until the value or type differs from what you expect.",
-   "steps": [
-    "Check the preview binding steps for the selected property.",
-    "Inspect the corresponding path under Live zammel.",
-    "Follow the declaration, and correct the failing segment."
-   ]
-  }
+  "recording": "bindings"
  },
  "appearance": {
   "title": "Try a temporary property value",
@@ -2615,47 +2460,7 @@
  },
  "timing": {
   "title": "Find where build time went",
-  "aspect": {
-   "qtiming": 0.6214,
-   "time": 0.6214
-  },
-  "steps": [
-   {
-    "shot": "qtiming",
-    "view": [
-     700.0,
-     181.0,
-     826.0
-    ],
-    "caption": "Choose Build with timing report."
-   },
-   {
-    "shot": "time",
-    "view": [
-     510.0,
-     261.0,
-     1007.0
-    ],
-    "caption": "Check the result and the Projects table for up-to-date work."
-   },
-   {
-    "shot": "time",
-    "view": [
-     772.0,
-     287.0,
-     1206.0
-    ],
-    "caption": "Inspect Targets and Tasks, then compare with the previous run."
-   }
-  ],
-  "narration": {
-   "intro": "Find where build time went. Use the same scope and configuration twice. Compare a build with a build, or a rebuild with a rebuild. An up-to-date project makes a poor baseline for a full compile.",
-   "steps": [
-    "Choose Build with timing report from the build menu.",
-    "Check the result, and look in the Projects table for up-to-date work.",
-    "Inspect Targets and Tasks, then compare with the previous run."
-   ]
-  }
+  "recording": "timing"
  },
  "publish": {
   "title": "Prepare a folder publish",
@@ -2792,48 +2597,7 @@
  },
  "threads": {
   "title": "Trace a blocked UI thread",
-  "aspect": {
-   "qthreads": 0.6214,
-   "stacks": 0.6214,
-   "threads": 0.6214
-  },
-  "steps": [
-   {
-    "shot": "qthreads",
-    "view": [
-     688.0,
-     185.0,
-     819.0
-    ],
-    "caption": "Pause the program and choose Threads and stacks."
-   },
-   {
-    "shot": "threads",
-    "view": [
-     611.0,
-     243.0,
-     1217.0
-    ],
-    "caption": "Check the UI thread’s wait and follow its application frame."
-   },
-   {
-    "shot": "stacks",
-    "view": [
-     387.0,
-     231.0,
-     774.0
-    ],
-    "caption": "Switch to Stacks to see the calls grouped by path."
-   }
-  ],
-  "narration": {
-   "intro": "Trace a blocked UI thread. This example uses sample stacks in the thread viewer. Task dot Wait on the UI thread is a clue. Check what needs that thread to continue before concluding there is a deadlock.",
-   "steps": [
-    "Pause the program and choose Threads and stacks.",
-    "Check the UI thread's wait, and follow its application frame.",
-    "Switch to Stacks to see the calls grouped by path."
-   ]
-  }
+  "recording": "threads"
  },
  "visualiser": {
   "title": "Inspect a JSON string",
@@ -3725,364 +3489,36 @@
   }
  },
  "http": {
-  "title": "Build an HTTP request",
-  "aspect": {
-   "api": 0.6214,
-   "get": 0.6214,
-   "params": 0.6214
-  },
-  "steps": [
-   {
-    "shot": "api",
-    "view": [
-     663.0,
-     429.0,
-     793.0
-    ],
-    "caption": "Open Tools › API client and start a new request."
-   },
-   {
-    "shot": "get",
-    "view": [
-     670.0,
-     334.0,
-     850.0
-    ],
-    "caption": "Enter a GET address with ?region=North. Check Params."
-   },
-   {
-    "shot": "params",
-    "view": [
-     742.0,
-     376.0,
-     947.0
-    ],
-    "caption": "Add limit=10. Confirm both values in the URL before Ctrl+Enter."
-   }
-  ],
-  "narration": {
-   "intro": "Build an HTTP request. If you have no endpoint, use the local mock server walkthrough first. Start with a GET, and check the resolved host before sending.",
-   "steps": [
-    "Open Tools, then API client, and start a new request.",
-    "Enter a GET address with a region query of North. Then check Params.",
-    "Add a limit of 10. Confirm both values in the URL before you press Control, Enter."
-   ]
-  }
+  "title": "Send requests",
+  "recording": "http"
  },
  "openapi": {
   "title": "Build a collection from OpenAPI",
-  "aspect": {
-   "api": 0.6214,
-   "imported": 0.6214,
-   "list": 0.6214
-  },
-  "steps": [
-   {
-    "shot": "api",
-    "view": [
-     325.0,
-     387.0,
-     641.0
-    ],
-    "caption": "Choose Import a file in the API client."
-   },
-   {
-    "shot": "imported",
-    "view": [
-     332.0,
-     306.0,
-     648.0
-    ],
-    "caption": "Expand Order desk to find the List orders request."
-   },
-   {
-    "shot": "list",
-    "view": [
-     636.0,
-     290.0,
-     820.0
-    ],
-    "caption": "Open it. Check the method, path and resolved baseUrl."
-   }
-  ],
-  "narration": {
-   "intro": "Build a collection from OpenAPI. Try the included orders dot JSON contract. It defines a list orders operation, a schema and one example. You can explore the imported operation without contacting a server.",
-   "steps": [
-    "Choose Import a file in the API client.",
-    "Expand Order desk to find the List orders request.",
-    "Open it. Check the method, the path, and the resolved base URL."
-   ]
-  }
+  "recording": "openapi"
  },
  "mock": {
   "title": "Run a local mock server",
-  "aspect": {
-   "mock": 0.6214,
-   "mock2": 0.6214,
-   "running": 0.6214
-  },
-  "steps": [
-   {
-    "shot": "mock",
-    "view": [
-     580.0,
-     320.0,
-     1080.0
-    ],
-    "caption": "Open Mock server. Choose the collection and Mock from OpenAPI."
-   },
-   {
-    "shot": "mock2",
-    "view": [
-     730.0,
-     375.0,
-     1331.0
-    ],
-    "caption": "Verify GET /orders and its 200 response before starting."
-   },
-   {
-    "shot": "running",
-    "view": [
-     470.0,
-     264.0,
-     925.0
-    ],
-    "caption": "Select Start. Use the displayed address as your request base URL."
-   }
-  ],
-  "narration": {
-   "intro": "Run a local mock server. Use the imported Order desk collection, and choose a free port. Only use a port that is available on your computer. Stop the mock when you finish.",
-   "steps": [
-    "Open Mock server. Choose the collection, then Mock from OpenAPI.",
-    "Verify the GET orders endpoint and its 200 response before starting.",
-    "Select Start. Use the displayed address as your request base URL."
-   ]
-  }
+  "recording": "mock"
  },
  "checks": {
   "title": "Test a response and capture a value",
-  "aspect": {
-   "capture": 0.6214,
-   "check": 0.6214,
-   "response": 0.6214
-  },
-  "steps": [
-   {
-    "shot": "check",
-    "view": [
-     807.0,
-     384.0,
-     1084.0
-    ],
-    "caption": "Open Tests. Add a status check that expects 200."
-   },
-   {
-    "shot": "response",
-    "view": [
-     680.0,
-     538.0,
-     970.0
-    ],
-    "caption": "Send the request. Check the pass count beside the response."
-   },
-   {
-    "shot": "capture",
-    "view": [
-     784.0,
-     420.0,
-     1045.0
-    ],
-    "caption": "Add a capture. Enter a variable name and a JSON path, then send again."
-   }
-  ],
-  "narration": {
-   "intro": "Test a response and capture a value. With the mock running, expect a 200 status. Then reference the captured order ID in a later request, and choose the environment that should receive it.",
-   "steps": [
-    "Open Tests, and add a status check that expects 200.",
-    "Send the request, and check the pass count beside the response.",
-    "Add a capture. Enter a variable name and a JSON path, then send again."
-   ]
-  }
+  "recording": "checks"
  },
  "history": {
   "title": "Compare saved responses",
-  "aspect": {
-   "response": 0.6214,
-   "responses": 0.6214,
-   "tree": 0.6214
-  },
-  "steps": [
-   {
-    "shot": "response",
-    "view": [
-     701.0,
-     644.0,
-     851.0
-    ],
-    "caption": "Check the status and JSON returned by the server."
-   },
-   {
-    "shot": "tree",
-    "view": [
-     689.0,
-     646.0,
-     801.0
-    ],
-    "caption": "Use Tree to inspect the structure before comparing versions."
-   },
-   {
-    "shot": "responses",
-    "view": [
-     751.0,
-     653.0,
-     960.0
-    ],
-    "caption": "Open History. Choose a second response under Compare with."
-   }
-  ],
-  "narration": {
-   "intro": "Compare saved responses. Send the same saved request twice after editing the sample body. Check the sent request as well as the body. Select one response in History, and choose the other for comparison.",
-   "steps": [
-    "Check the status and the JSON returned by the server.",
-    "Use Tree to inspect the structure before comparing versions.",
-    "Open History, and choose a second response under Compare with."
-   ]
-  }
+  "recording": "history"
  },
  "runner": {
   "title": "Run a request collection",
-  "aspect": {
-   "imported": 0.6214,
-   "runner": 0.6214,
-   "runresult": 0.6214
-  },
-  "steps": [
-   {
-    "shot": "imported",
-    "view": [
-     342.0,
-     255.0,
-     683.0
-    ],
-    "caption": "Select the collection or folder to exercise."
-   },
-   {
-    "shot": "runner",
-    "view": [
-     689.0,
-     297.0,
-     1004.0
-    ],
-    "caption": "Choose Run. Check iterations, delay and Stop at the first failure."
-   },
-   {
-    "shot": "runresult",
-    "view": [
-     694.0,
-     569.0,
-     1026.0
-    ],
-    "caption": "Read each result. Export JSON or JUnit XML for the test report."
-   }
-  ],
-  "narration": {
-   "intro": "Run a request collection. Order requests so that producers come before consumers, because a missing capture on the first request can cause several later failures. Rerun a small folder first.",
-   "steps": [
-    "Select the collection or folder to exercise.",
-    "Choose Run. Check the iterations, the delay, and Stop at the first failure.",
-    "Read each result. Export JSON or JUnit XML for the test report."
-   ]
-  }
+  "recording": "runner"
  },
  "data": {
   "title": "Repeat a run for rows of data",
-  "aspect": {
-   "data": 0.6214,
-   "runner": 0.6214,
-   "runresult": 0.6214
-  },
-  "steps": [
-   {
-    "shot": "runner",
-    "view": [
-     703.0,
-     312.0,
-     1000.0
-    ],
-    "caption": "In the runner, use Browse on the Data row."
-   },
-   {
-    "shot": "data",
-    "view": [
-     681.0,
-     352.0,
-     971.0
-    ],
-    "caption": "Check the two rows and the unused column notice before Run."
-   },
-   {
-    "shot": "runresult",
-    "view": [
-     706.0,
-     548.0,
-     1028.0
-    ],
-    "caption": "Verify both row results and the expected 200 statuses."
-   }
-  ],
-  "narration": {
-   "intro": "Repeat a run for rows of data. Use the included regions dot CSV file. Its two expected status values check the same endpoint. The demo reports the region column as unused.",
-   "steps": [
-    "In the runner, use Browse on the Data row.",
-    "Check the two rows and the unused column notice before you choose Run.",
-    "Verify both row results, and the expected 200 statuses."
-   ]
-  }
+  "recording": "data"
  },
  "contract": {
   "title": "Check responses against a contract",
-  "aspect": {
-   "contract": 0.6214,
-   "contract2": 0.6214,
-   "verified": 0.6214
-  },
-  "steps": [
-   {
-    "shot": "contract",
-    "view": [
-     704.0,
-     250.0,
-     1120.0
-    ],
-    "caption": "Choose the collection, its OpenAPI document and latest history."
-   },
-   {
-    "shot": "contract2",
-    "view": [
-     740.0,
-     435.0,
-     1105.0
-    ],
-    "caption": "Check before sending. The report flags a missing response."
-   },
-   {
-    "shot": "verified",
-    "view": [
-     727.0,
-     407.0,
-     1081.0
-    ],
-    "caption": "After a local send, check again. The example now passes."
-   }
-  ],
-  "narration": {
-   "intro": "Check responses against a contract. Start with recorded responses. A missing history entry means there is no evidence for that operation yet. After sending a sample request, check again and inspect the schema findings.",
-   "steps": [
-    "Choose the collection, its OpenAPI document, and the latest history.",
-    "Check before sending. The report flags a missing response.",
-    "After a local send, check again. The example now passes."
-   ]
-  }
+  "recording": "contract"
  },
  "load": {
   "title": "Plan a bounded load run",
@@ -4393,93 +3829,12 @@
   }
  },
  "oauth": {
-  "title": "Set up OAuth for a request",
-  "aspect": {
-   "auth": 0.6214,
-   "oauth": 0.6214
-  },
-  "steps": [
-   {
-    "shot": "auth",
-    "view": [
-     728.0,
-     380.0,
-     881.0
-    ],
-    "caption": "Open Auth. Check whether the collection supplies credentials."
-   },
-   {
-    "shot": "oauth",
-    "view": [
-     660.0,
-     383.0,
-     703.0
-    ],
-    "caption": "Choose OAuth 2.0 and the grant required by your provider."
-   },
-   {
-    "shot": "oauth",
-    "view": [
-     660.0,
-     476.0,
-     690.0
-    ],
-    "caption": "Check the authorization URL before requesting a token."
-   }
-  ],
-  "narration": {
-   "intro": "Set up OAuth for a request. Use the grant and registered redirect address provided for your development client. This clip covers the setup form only. Keep tokens and client secrets out of examples.",
-   "steps": [
-    "Open Auth, and check whether the collection supplies credentials.",
-    "Choose OAuth 2.0, and the grant your provider requires.",
-    "Check the authorization URL before you request a token."
-   ]
-  }
+  "title": "Sign in with tokens and API keys",
+  "recording": "auth"
  },
  "models": {
   "title": "Generate C# from JSON",
-  "aspect": {
-   "models": 0.6214,
-   "models2": 0.6214,
-   "response": 0.6214
-  },
-  "steps": [
-   {
-    "shot": "response",
-    "view": [
-     613.0,
-     652.0,
-     684.0
-    ],
-    "caption": "Inspect the JSON you want to model."
-   },
-   {
-    "shot": "models",
-    "view": [
-     442.0,
-     394.0,
-     862.0
-    ],
-    "caption": "Choose Generate C#, select JSON sample and name the type Order."
-   },
-   {
-    "shot": "models2",
-    "view": [
-     892.0,
-     431.0,
-     946.0
-    ],
-    "caption": "Check property types and record syntax before saving."
-   }
-  ],
-  "narration": {
-   "intro": "Generate C sharp from JSON. Use the mock response as input. One sample cannot show every nullable or optional field, so check the result against a second response.",
-   "steps": [
-    "Inspect the JSON you want to model.",
-    "Choose Generate C sharp, select JSON sample, and name the type Order.",
-    "Check the property types and the record syntax before saving."
-   ]
-  }
+  "recording": "models"
  },
  "tasks": {
   "title": "Set up a repeatable task",
@@ -4528,91 +3883,11 @@
  },
  "agents": {
   "title": "Configure a coding agent",
-  "aspect": {
-   "agent": 0.6214,
-   "qagents": 0.6214
-  },
-  "steps": [
-   {
-    "shot": "agent",
-    "view": [
-     665.0,
-     297.0,
-     971.0
-    ],
-    "caption": "Open Settings › Agents and choose the default program."
-   },
-   {
-    "shot": "agent",
-    "view": [
-     783.0,
-     513.0,
-     838.0
-    ],
-    "caption": "Check its executable, arguments and recent session settings."
-   },
-   {
-    "shot": "qagents",
-    "view": [
-     700.0,
-     221.0,
-     818.0
-    ],
-    "caption": "Open Agents and start a new session for this workspace."
-   }
-  ],
-  "narration": {
-   "intro": "Configure a coding agent. Install and sign in to your chosen CLI first. Open the intended solution before starting a session, and review any file content or diagnostics before sharing them.",
-   "steps": [
-    "Open Settings, then Agents, and choose the default program.",
-    "Check its executable, arguments and recent session settings.",
-    "Open Agents and start a new session for this workspace."
-   ]
-  }
+  "recording": "agents"
  },
  "mcp": {
   "title": "Choose what an agent can do",
-  "aspect": {
-   "agent": 0.6214,
-   "agents-settings": 0.635
-  },
-  "steps": [
-   {
-    "shot": "agent",
-    "view": [
-     595.0,
-     338.0,
-     924.0
-    ],
-    "caption": "Open the Agents settings and locate the MCP server options."
-   },
-   {
-    "shot": "agents-settings",
-    "view": [
-     704.0,
-     274.0,
-     1096.0
-    ],
-    "caption": "Check the local address and token controls before connecting."
-   },
-   {
-    "shot": "agents-settings",
-    "view": [
-     691.0,
-     539.0,
-     1090.0
-    ],
-    "caption": "Review access levels before allowing builds or program launches."
-   }
-  ],
-  "narration": {
-   "intro": "Choose what an agent can do. Use a trusted client and start with the minimum access your task requires. An agent can read unsaved work. Keep the token private, and turn off the server when finished.",
-   "steps": [
-    "Open the Agents settings and locate the MCP server options.",
-    "Check the local address and token controls before connecting.",
-    "Review access levels before allowing builds or program launches."
-   ]
-  }
+  "recording": "mcp"
  },
  "proxy": {
   "title": "Check the IDE proxy",
@@ -4704,134 +3979,18 @@
  },
  "memory": {
   "title": "Find what keeps an object alive",
-  "aspect": {
-   "memory-graph": 0.6214,
-   "memory-overview": 0.54,
-   "memory-roots": 0.54
-  },
-  "steps": [
-   {
-    "shot": "memory-overview",
-    "view": null,
-    "caption": "Capture a snapshot and check the heap overview."
-   },
-   {
-    "shot": "memory-roots",
-    "view": null,
-    "caption": "Choose a surviving instance. Inspect Why alive for retaining paths."
-   },
-   {
-    "shot": "memory-graph",
-    "view": null,
-    "caption": "Open Graph to follow the references back to a root."
-   }
-  ],
-  "narration": {
-   "intro": "Find what keeps an object alive. Capture after closing a view. Locate a surviving view model and compare its own size with the memory it retains. A path to a root explains why it can survive collection.",
-   "steps": [
-    "Capture a snapshot, and check the heap overview.",
-    "Choose a surviving instance. Inspect Why alive for retaining paths.",
-    "Open Graph to follow the references back to a root."
-   ]
-  }
+  "recording": "memory"
  },
  "memory-diff": {
   "title": "Compare two heap snapshots",
-  "aspect": {
-   "memory-comparison": 0.54,
-   "memory-roots": 0.54,
-   "memory-snapshots": 0.54
-  },
-  "steps": [
-   {
-    "shot": "memory-snapshots",
-    "view": null,
-    "caption": "Select a baseline and the later capture."
-   },
-   {
-    "shot": "memory-comparison",
-    "view": null,
-    "caption": "Compare retained memory and inspect the change for a type."
-   },
-   {
-    "shot": "memory-roots",
-    "view": null,
-    "caption": "Check the surviving instances and their ownership paths."
-   }
-  ],
-  "narration": {
-   "intro": "Compare two heap snapshots. Take a baseline after startup settles. Exercise the same workflow several times and capture again. Repeat after a suspected fix to see whether retained memory still grows.",
-   "steps": [
-    "Select a baseline and the later capture.",
-    "Compare retained memory, and inspect the change for a type.",
-    "Check the surviving instances and their ownership paths."
-   ]
-  }
+  "recording": "memory-diff"
  },
  "performance": {
   "title": "Locate a slow operation",
-  "aspect": {
-   "flame-graph": 0.6214,
-   "overview": 0.6214,
-   "timeline-range": 0.6214
-  },
-  "steps": [
-   {
-    "shot": "overview",
-    "view": null,
-    "caption": "Record the operation and look for a finding on the timeline."
-   },
-   {
-    "shot": "timeline-range",
-    "view": null,
-    "caption": "Narrow the range to the interval where the delay occurred."
-   },
-   {
-    "shot": "flame-graph",
-    "view": null,
-    "caption": "Open the flame graph and select a wide frame to inspect its stack."
-   }
-  ],
-  "narration": {
-   "intro": "Locate a slow operation. Record a short interval around the slow action. Inspect thread activity before assuming the delay is CPU time. Sampled stacks can miss very brief work.",
-   "steps": [
-    "Record the operation, and look for a finding on the timeline.",
-    "Narrow the range to the interval where the delay occurred.",
-    "Open the flame graph, and select a wide frame to inspect its stack."
-   ]
-  }
+  "recording": "performance"
  },
  "performance-diff": {
   "title": "Compare two performance traces",
-  "aspect": {
-   "compare": 0.6214,
-   "events": 0.6214,
-   "hot-spots": 0.6214
-  },
-  "steps": [
-   {
-    "shot": "hot-spots",
-    "view": null,
-    "caption": "Sort Hot spots and inspect callers for an expensive method."
-   },
-   {
-    "shot": "events",
-    "view": null,
-    "caption": "Check events in that interval for waits or exceptions."
-   },
-   {
-    "shot": "compare",
-    "view": null,
-    "caption": "Compare equivalent recordings and inspect the largest changes."
-   }
-  ],
-  "narration": {
-   "intro": "Compare two performance traces. Record the same input, build configuration and interval on both sides. Check events as well as CPU samples when a method seems faster but the UI still stalls.",
-   "steps": [
-    "Sort Hot spots, and inspect callers for an expensive method.",
-    "Check events in that interval for waits or exceptions.",
-    "Compare equivalent recordings, and inspect the largest changes."
-   ]
-  }
+  "recording": "performance-diff"
  }
 }

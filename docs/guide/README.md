@@ -19,7 +19,7 @@ This guide covers the IDE through **0.1.54**. Check **Help › About WpfStudio**
 | [Workspace and navigation](workspace.md) | 10 | Organize tabs, customize keys and preview Markdown, images and tables |
 | [Editing and C# analysis](editor.md) | 9 | Use multiple carets, refactor methods, measure complexity and test a regex |
 | [More editor tools](code-tools.md) | 10 | Trace types, read decompiled code, insert snippets and fix diagnostics |
-| [Authoring XAML](xaml.md) | 13 | Add controls, edit bindings, restructure a grid and extract a view |
+| [Authoring XAML](xaml.md) | 14 | Add controls, edit bindings, restructure a grid and extract a view |
 | [Preview and live inspection](preview.md) | 10 | Check variants, compare snapshots and follow a failing binding |
 | [Projects, packages and builds](projects.md) | 9 | Set launch order, inspect services, manage secrets, time builds and publish |
 | [Debugging and diagnostics](debugging.md) | 6 | Inspect values and stacks, filter logs and use Hot Reload |

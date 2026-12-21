@@ -43,17 +43,18 @@ If no values appear, confirm that execution is paused in the open C# method. Che
 
 ## Trace a blocked UI thread
 
-[Watch the clip](clips/threads.mp4) · 28 seconds · Sample debugger data · Requires a newer build than 0.1.19
+[Watch the clip](clips/threads.mp4) · 63 seconds · Walkthrough · Requires a newer build than 0.1.19
 
-This example uses sample stacks in the IDE’s thread viewer. Task.Wait on the UI thread is a clue. Check what needs that thread to continue before concluding that there is a deadlock.
+Task.Wait on the UI thread is a clue. Check what needs that thread to continue before concluding that there is a deadlock. In this clip the debugger is attached to a practice app whose UI thread waits for a task, while that task waits for the UI thread.
 
-1. Pause the program and choose Threads and stacks.
-2. Check the UI thread’s wait and follow its application frame.
-3. Switch to Stacks to see the calls grouped by path.
+1. With the debugger attached to the frozen app, choose Debug › Pause.
+2. Choose Debug › Threads and stacks. The summary says what stands out.
+3. Select the UI thread: its stack shows the wait, under it your code.
+4. Select the thread that waits for the UI thread: the other half.
+5. Choose Stacks to merge the threads by the frames they share.
+6. Back on Threads, double-click your frame to open its line in the editor.
 
-Switch between individual Threads and merged Stacks. Filter by name and inspect the first application frame above a runtime wait. Up to 200 threads and 100 frames per thread are read.
-
-A possible deadlock warning is evidence to investigate. It does not identify a lock owner. Resume and pause again for a new sample. Stale stacks clear while the application runs.
+Filter by name and inspect the first application frame above a runtime wait. Up to 200 threads and 100 frames per thread are read. A possible deadlock warning is evidence to investigate; it does not identify a lock owner. Resume and pause again for a new sample. Stale stacks clear while the application runs.
 
 ## Inspect a JSON string
 
