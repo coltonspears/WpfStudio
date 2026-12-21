@@ -34,7 +34,10 @@ public sealed partial class ShellSmokeTests
         // "all" means the guide's scenes; probe only checks the recorder itself.
         var wanted = names.Trim() == "all" ? GuideScenes.Keys.Where(name => name != "probe").ToArray() : names.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
         // The scenes open the practice files from a neutral folder, so no path of this computer appears on screen.
-        var practice = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonDocuments), "Order desk");
+        // WPFSTUDIO_GUIDE_PRACTICE names another, for two recordings at once; the published ones use the default.
+        var practice = Environment.GetEnvironmentVariable("WPFSTUDIO_GUIDE_PRACTICE") is { Length: > 0 } elsewhere
+            ? elsewhere
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonDocuments), "Order desk");
         Directory.CreateDirectory(practice);
         var examples = Path.Combine(root, "docs", "guide", "examples");
         foreach (var file in Directory.EnumerateFiles(examples, "*", SearchOption.AllDirectories))
