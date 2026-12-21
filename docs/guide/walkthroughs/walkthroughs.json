@@ -1449,7 +1449,7 @@
   ]
  },
  "xaml": {
-  "seconds": 464.8,
+  "seconds": 613.22,
   "title": "Authoring XAML",
   "topics": [
    {
@@ -1460,62 +1460,67 @@
    {
     "id": "abbreviations",
     "title": "Expand a XAML abbreviation",
-    "start": 37.47
+    "start": 57.47
    },
    {
     "id": "properties",
     "title": "Set padding on a button",
-    "start": 70.6
+    "start": 90.6
    },
    {
     "id": "binding",
     "title": "Build a binding",
-    "start": 104.05
+    "start": 124.05
+   },
+   {
+    "id": "bindsource",
+    "title": "Bind to another element",
+    "start": 219.18
    },
    {
     "id": "grid",
     "title": "Insert a grid row",
-    "start": 143.67
+    "start": 292.08
    },
    {
     "id": "extract",
     "title": "Extract a UserControl",
-    "start": 178.25
+    "start": 326.67
    },
    {
     "id": "template",
     "title": "Customize a control template",
-    "start": 213.93
+    "start": 362.35
    },
    {
     "id": "colour",
     "title": "Trace a colour to its source",
-    "start": 248.67
+    "start": 397.08
    },
    {
     "id": "svg",
     "title": "Turn SVG into a WPF resource",
-    "start": 280.83
+    "start": 429.25
    },
    {
     "id": "localise",
     "title": "Move visible text into resources",
-    "start": 315.73
+    "start": 464.15
    },
    {
     "id": "cleanup-xaml",
     "title": "Find repeated values and unused resources",
-    "start": 349.5
+    "start": 497.92
    },
    {
     "id": "names",
     "title": "Rename a named element",
-    "start": 384.97
+    "start": 533.38
    },
    {
     "id": "app-keys",
     "title": "Audit the app’s keyboard shortcuts",
-    "start": 423.13
+    "start": 571.55
    }
   ],
   "cues": [
@@ -1530,599 +1535,804 @@
     "text": "from inserting a control to cleaning up the resources of a whole project."
    },
    {
-    "start": 8.63,
-    "end": 9.75,
+    "start": 8.48,
+    "end": 9.49,
     "text": "Insert a control."
    },
    {
-    "start": 9.75,
-    "end": 11.72,
-    "text": "Add a TextBox to a StackPanel."
+    "start": 9.49,
+    "end": 12.74,
+    "text": "Insert control lists WPF's controls and common layouts,"
    },
    {
-    "start": 11.72,
-    "end": 14.55,
-    "text": "Move the caret just before the closing tag."
+    "start": 12.74,
+    "end": 17.3,
+    "text": "and writes the one you pick with its bindings filled in from your view model."
    },
    {
-    "start": 14.55,
-    "end": 20.34,
-    "text": "If you get a message about a start tag, move past the preceding greater-than sign first."
+    "start": 18.1,
+    "end": 21.43,
+    "text": "Put the caret at the end of the Review button's line,"
    },
    {
-    "start": 22.08,
-    "end": 26.67,
-    "text": "Choose WPF, Insert control, with the caret between elements."
+    "start": 21.43,
+    "end": 26.57,
+    "text": "inside the StackPanel that holds the buttons, and choose WPF, then Insert control."
    },
    {
-    "start": 28.2,
-    "end": 30.95,
-    "text": "Search for TextBox, and check the proposed binding."
+    "start": 27.37,
+    "end": 29.24,
+    "text": "Type button to narrow the list."
    },
    {
-    "start": 31.99,
-    "end": 33.52,
-    "text": "Press Enter to insert."
+    "start": 29.24,
+    "end": 31.95,
+    "text": "The right side shows the XAML it will insert."
    },
    {
-    "start": 33.52,
-    "end": 36.15,
-    "text": "Tab moves through the editable values."
+    "start": 32.75,
+    "end": 34.28,
+    "text": "Check the proposed binding."
    },
    {
-    "start": 37.87,
-    "end": 39.63,
+    "start": 34.28,
+    "end": 38.82,
+    "text": "The note at the bottom says the bindings use the properties of CounterViewModel,"
+   },
+   {
+    "start": 38.82,
+    "end": 41.88,
+    "text": "so the command is IncrementCommand, not a placeholder."
+   },
+   {
+    "start": 42.68,
+    "end": 44.35,
+    "text": "Press Enter to insert it."
+   },
+   {
+    "start": 44.35,
+    "end": 49.97,
+    "text": "Its text is selected, so type Add another, then press Tab to move on to the command."
+   },
+   {
+    "start": 50.77,
+    "end": 56.0,
+    "text": "Press Enter to finish, and press Shift+F7 to see the new button beside the others."
+   },
+   {
+    "start": 57.87,
+    "end": 59.63,
     "text": "The toolbox is one way in."
    },
    {
-    "start": 39.63,
-    "end": 41.88,
+    "start": 59.63,
+    "end": 61.88,
     "text": "Typing an abbreviation is faster."
    },
    {
-    "start": 43.3,
-    "end": 45.69,
+    "start": 63.3,
+    "end": 65.69,
     "text": "Expand an abbreviation into markup."
    },
    {
-    "start": 45.69,
-    "end": 47.74,
+    "start": 65.69,
+    "end": 67.74,
     "text": "Try one in an empty container."
    },
    {
-    "start": 47.74,
-    "end": 51.97,
+    "start": 67.74,
+    "end": 71.97,
     "text": "The greater-than sign nests controls, and plus adds a sibling."
    },
    {
-    "start": 51.97,
-    "end": 54.84,
+    "start": 71.97,
+    "end": 74.84,
     "text": "Undo once if the expanded layout is wrong."
    },
    {
-    "start": 56.49,
-    "end": 59.45,
+    "start": 76.49,
+    "end": 79.45,
     "text": "Type the abbreviation between tags, and select it."
    },
    {
-    "start": 60.88,
-    "end": 64.15,
+    "start": 80.88,
+    "end": 84.15,
     "text": "Press Alt+Shift+E to expand the StackPanel."
    },
    {
-    "start": 65.38,
-    "end": 66.71,
+    "start": 85.38,
+    "end": 86.71,
     "text": "Check both buttons."
    },
    {
-    "start": 66.71,
-    "end": 69.3,
+    "start": 86.71,
+    "end": 89.3,
     "text": "Edit the labels, and format the file."
    },
    {
-    "start": 71.0,
-    "end": 73.67,
+    "start": 91.0,
+    "end": 93.67,
     "text": "With a control in place, set its properties."
    },
    {
-    "start": 75.07,
-    "end": 76.92,
+    "start": 95.07,
+    "end": 96.92,
     "text": "Set padding on a button."
    },
    {
-    "start": 76.92,
-    "end": 79.01,
+    "start": 96.92,
+    "end": 99.01,
     "text": "Put the caret on Add order."
    },
    {
-    "start": 79.01,
-    "end": 85.57,
+    "start": 99.01,
+    "end": 105.57,
     "text": "In the grid, 16 comma 6 means 16 on each horizontal side and 6 on each vertical side."
    },
    {
-    "start": 85.57,
-    "end": 88.43,
+    "start": 105.57,
+    "end": 108.43,
     "text": "Check the markup after experimenting."
    },
    {
-    "start": 90.15,
-    "end": 93.75,
+    "start": 110.15,
+    "end": 113.75,
     "text": "Put the caret inside the Button start tag, and press F4."
    },
    {
-    "start": 95.2,
-    "end": 97.66,
+    "start": 115.2,
+    "end": 117.66,
     "text": "Look at the properties the element already sets."
    },
    {
-    "start": 98.85,
-    "end": 100.13,
+    "start": 118.85,
+    "end": 120.13,
     "text": "Filter by Padding."
    },
    {
-    "start": 100.13,
-    "end": 102.75,
+    "start": 120.13,
+    "end": 122.75,
     "text": "Edit the sides, and check the source."
    },
    {
-    "start": 104.58,
-    "end": 107.8,
+    "start": 124.58,
+    "end": 127.8,
     "text": "Next, connect a property to your data with a binding."
    },
    {
-    "start": 109.23,
-    "end": 112.17,
-    "text": "Edit a binding without memorizing its syntax."
+    "start": 129.08,
+    "end": 130.14,
+    "text": "Build a binding."
    },
    {
-    "start": 112.17,
-    "end": 115.12,
-    "text": "This example starts with Text bound to Count."
+    "start": 130.14,
+    "end": 135.35,
+    "text": "The binding builder turns a binding into a form: you pick its source, its path,"
    },
    {
-    "start": 115.12,
-    "end": 118.65,
-    "text": "Check the inferred source type before you pick a path."
+    "start": 135.35,
+    "end": 140.37,
+    "text": "its mode and its format from lists, and see the markup before it is written."
    },
    {
-    "start": 118.65,
-    "end": 123.03,
-    "text": "A correct path on the wrong data context still shows a blank value."
+    "start": 141.17,
+    "end": 146.07,
+    "text": "Put the caret in the Text binding of the TextBlock that shows the count,"
    },
    {
-    "start": 124.99,
-    "end": 128.47,
-    "text": "Place the caret in the Text attribute, and choose Edit binding."
+    "start": 146.07,
+    "end": 148.39,
+    "text": "and choose WPF, then Edit binding."
    },
    {
-    "start": 130.18,
-    "end": 133.64,
-    "text": "Keep Data context as the source, and choose Count for the path."
+    "start": 149.19,
+    "end": 151.95,
+    "text": "The form reads the binding as it is written."
    },
    {
-    "start": 135.3,
-    "end": 139.7,
-    "text": "Enter Orders, colon, then zero in braces, as the string format."
+    "start": 151.95,
+    "end": 155.08,
+    "text": "Its source is the data context, its path is Count,"
    },
    {
-    "start": 139.7,
-    "end": 142.35,
-    "text": "Check the preview before you apply it."
+    "start": 155.08,
+    "end": 158.72,
+    "text": "and the type underneath, int, comes from CounterViewModel."
    },
    {
-    "start": 144.22,
-    "end": 145.32,
+    "start": 159.52,
+    "end": 164.02,
+    "text": "Open Source to see where a value can come from: the data context,"
+   },
+   {
+    "start": 164.02,
+    "end": 169.69,
+    "text": "another element by its name, a relative source such as an ancestor, or a resource."
+   },
+   {
+    "start": 169.69,
+    "end": 171.21,
+    "text": "Keep the data context."
+   },
+   {
+    "start": 172.01,
+    "end": 172.66,
+    "text": "Open Path."
+   },
+   {
+    "start": 172.66,
+    "end": 176.21,
+    "text": "The suggestions are the properties of CounterViewModel,"
+   },
+   {
+    "start": 176.21,
+    "end": 179.63,
+    "text": "each with its type, read from your code as it is now."
+   },
+   {
+    "start": 179.63,
+    "end": 180.47,
+    "text": "Choose Count."
+   },
+   {
+    "start": 181.27,
+    "end": 185.05,
+    "text": "Mode and Update source start at the property's own defaults."
+   },
+   {
+    "start": 185.05,
+    "end": 187.63,
+    "text": "A TextBlock's Text is one way by default,"
+   },
+   {
+    "start": 187.63,
+    "end": 191.35,
+    "text": "and a count you only show needs nothing more, so keep them."
+   },
+   {
+    "start": 192.15,
+    "end": 195.89,
+    "text": "Type Orders, a colon, and zero in braces as the string format."
+   },
+   {
+    "start": 195.89,
+    "end": 201.37,
+    "text": "The line below it formats a sample number, so you can check the format before you apply it."
+   },
+   {
+    "start": 202.17,
+    "end": 205.89,
+    "text": "The preview is the attribute exactly as Apply will write it."
+   },
+   {
+    "start": 205.89,
+    "end": 206.7,
+    "text": "Choose Apply."
+   },
+   {
+    "start": 207.5,
+    "end": 212.91,
+    "text": "The binding is written into the file as one change, so Ctrl+Z undoes it."
+   },
+   {
+    "start": 212.91,
+    "end": 217.72,
+    "text": "Press Shift+F7 to see the result: the count now reads Orders: 0."
+   },
+   {
+    "start": 219.78,
+    "end": 224.04,
+    "text": "A binding can also read from another element, not only the data context."
+   },
+   {
+    "start": 225.18,
+    "end": 226.68,
+    "text": "Bind to another element."
+   },
+   {
+    "start": 226.68,
+    "end": 232.06,
+    "text": "A binding can read from something other than the data context: an element by its name,"
+   },
+   {
+    "start": 232.06,
+    "end": 236.07,
+    "text": "the element itself, or one that contains it, such as the window."
+   },
+   {
+    "start": 236.87,
+    "end": 242.73,
+    "text": "Put the caret in the heading's text, Open orders, and choose WPF, then Edit binding."
+   },
+   {
+    "start": 242.73,
+    "end": 248.18,
+    "text": "A plain value starts a new binding, and the form says what Apply will replace."
+   },
+   {
+    "start": 248.98,
+    "end": 250.45,
+    "text": "Choose Relative source."
+   },
+   {
+    "start": 250.45,
+    "end": 254.33,
+    "text": "It can be the element itself, or an ancestor of a given type,"
+   },
+   {
+    "start": 254.33,
+    "end": 258.22,
+    "text": "and the ancestor starts as the outermost element: the window."
+   },
+   {
+    "start": 259.02,
+    "end": 260.37,
+    "text": "Open Ancestor type."
+   },
+   {
+    "start": 260.37,
+    "end": 265.21,
+    "text": "It lists the elements above the heading in this file, nearest first."
+   },
+   {
+    "start": 265.21,
+    "end": 268.49,
+    "text": "Keep Window, at level one: the nearest window."
+   },
+   {
+    "start": 269.29,
+    "end": 270.01,
+    "text": "Open Path."
+   },
+   {
+    "start": 270.01,
+    "end": 272.45,
+    "text": "The suggestions follow the source,"
+   },
+   {
+    "start": 272.45,
+    "end": 277.05,
+    "text": "so now they are the window's own properties, each with its type."
+   },
+   {
+    "start": 277.05,
+    "end": 278.56,
+    "text": "Type Title, a string."
+   },
+   {
+    "start": 279.36,
+    "end": 282.71,
+    "text": "The preview shows the binding with its relative source."
+   },
+   {
+    "start": 282.71,
+    "end": 283.5,
+    "text": "Choose Apply."
+   },
+   {
+    "start": 284.3,
+    "end": 285.43,
+    "text": "Press Shift+F7."
+   },
+   {
+    "start": 285.43,
+    "end": 290.63,
+    "text": "In the preview, the heading now shows the window's title, Order desk."
+   },
+   {
+    "start": 292.63,
+    "end": 293.74,
     "text": "Now for layout."
    },
    {
-    "start": 145.32,
-    "end": 148.64,
+    "start": 293.74,
+    "end": 297.06,
     "text": "A grid is easier to change one row at a time."
    },
    {
-    "start": 149.9,
-    "end": 151.18,
+    "start": 298.32,
+    "end": 299.6,
     "text": "Insert a grid row."
    },
    {
-    "start": 151.18,
-    "end": 153.52,
+    "start": 299.6,
+    "end": 301.94,
     "text": "Make space above the order count."
    },
    {
-    "start": 153.52,
-    "end": 155.44,
+    "start": 301.94,
+    "end": 303.86,
     "text": "Grid indices start at zero."
    },
    {
-    "start": 155.44,
-    "end": 160.12,
+    "start": 303.86,
+    "end": 308.54,
     "text": "Watch the child list to see why a button moved after an insertion."
    },
    {
-    "start": 161.94,
-    "end": 166.36,
+    "start": 310.36,
+    "end": 314.78,
     "text": "Put the caret on the child in row 1, and choose Edit grid rows and columns."
    },
    {
-    "start": 167.95,
-    "end": 170.56,
+    "start": 316.37,
+    "end": 318.98,
     "text": "Select row 1, and click Insert above."
    },
    {
-    "start": 172.12,
-    "end": 173.34,
+    "start": 320.54,
+    "end": 321.76,
     "text": "Read What moves."
    },
    {
-    "start": 173.34,
-    "end": 176.94,
+    "start": 321.76,
+    "end": 325.36,
     "text": "Apply once, or cancel to leave the file intact."
    },
    {
-    "start": 178.65,
-    "end": 182.88,
+    "start": 327.07,
+    "end": 331.3,
     "text": "When a view grows too large, move part of it into a control of its own."
    },
    {
-    "start": 184.15,
-    "end": 185.58,
+    "start": 332.57,
+    "end": 334.0,
     "text": "Extract a UserControl."
    },
    {
-    "start": 185.58,
-    "end": 188.31,
+    "start": 334.0,
+    "end": 336.73,
     "text": "Move the action buttons into OrderActions."
    },
    {
-    "start": 188.31,
-    "end": 194.22,
+    "start": 336.73,
+    "end": 342.64,
     "text": "Check any references to names outside the selected panel before you accept a new namescope."
    },
    {
-    "start": 194.22,
-    "end": 196.76,
+    "start": 342.64,
+    "end": 345.18,
     "text": "Save the new XAML and code-behind tabs."
    },
    {
-    "start": 198.56,
-    "end": 201.8,
+    "start": 346.98,
+    "end": 350.22,
     "text": "Place the caret on the StackPanel that contains both buttons."
    },
    {
-    "start": 203.24,
-    "end": 206.66,
+    "start": 351.66,
+    "end": 355.08,
     "text": "Run Extract to UserControl, and choose a destination folder."
    },
    {
-    "start": 207.93,
-    "end": 209.38,
+    "start": 356.35,
+    "end": 357.8,
     "text": "Name it OrderActions."
    },
    {
-    "start": 209.38,
-    "end": 212.63,
+    "start": 357.8,
+    "end": 361.05,
     "text": "Review the two new files and the original view."
    },
    {
-    "start": 214.33,
-    "end": 218.02,
+    "start": 362.75,
+    "end": 366.44,
     "text": "To change how a control looks entirely, customize its template."
    },
    {
-    "start": 219.52,
-    "end": 221.3,
+    "start": 367.93,
+    "end": 369.71,
     "text": "Customize a control template."
    },
    {
-    "start": 221.3,
-    "end": 225.77,
+    "start": 369.71,
+    "end": 374.18,
     "text": "Use an explicit key to restrict the change to controls that reference it."
    },
    {
-    "start": 225.77,
-    "end": 229.02,
+    "start": 374.18,
+    "end": 377.43,
     "text": "Check disabled, pressed and focused states afterward."
    },
    {
-    "start": 229.02,
-    "end": 232.7,
+    "start": 377.43,
+    "end": 381.11,
     "text": "Check whether the destination dictionary is actually merged."
    },
    {
-    "start": 234.39,
-    "end": 237.62,
+    "start": 382.8,
+    "end": 386.03,
     "text": "Select the Button tag, and run Edit a copy of the template."
    },
    {
-    "start": 239.17,
-    "end": 241.8,
+    "start": 387.58,
+    "end": 390.21,
     "text": "Pick the source theme and the destination dictionary."
    },
    {
-    "start": 243.04,
-    "end": 245.02,
+    "start": 391.45,
+    "end": 393.43,
     "text": "Use OrderButton as the key."
    },
    {
-    "start": 245.02,
-    "end": 247.36,
+    "start": 393.43,
+    "end": 395.77,
     "text": "Review the resource and its use."
    },
    {
-    "start": 249.07,
-    "end": 252.15,
+    "start": 397.48,
+    "end": 400.57,
     "text": "Styles and templates can hide where a colour comes from."
    },
    {
-    "start": 252.15,
-    "end": 253.42,
+    "start": 400.57,
+    "end": 401.84,
     "text": "Here's how to trace it."
    },
    {
-    "start": 254.65,
-    "end": 256.42,
+    "start": 403.07,
+    "end": 404.84,
     "text": "Trace a colour to its source."
    },
    {
-    "start": 256.42,
-    "end": 260.74,
+    "start": 404.84,
+    "end": 409.16,
     "text": "Find a foreground colour in XAML, and try a different hue on a literal."
    },
    {
-    "start": 260.74,
-    "end": 265.68,
+    "start": 409.16,
+    "end": 414.1,
     "text": "If the swatch takes you to a resource, check the other uses before you change it."
    },
    {
-    "start": 267.31,
-    "end": 269.51,
+    "start": 415.73,
+    "end": 417.93,
     "text": "Locate the Foreground value on the heading."
    },
    {
-    "start": 270.92,
-    "end": 273.45,
+    "start": 419.34,
+    "end": 421.87,
     "text": "Run Pick colour with the caret in the literal."
    },
    {
-    "start": 274.82,
-    "end": 277.02,
+    "start": 423.24,
+    "end": 425.44,
     "text": "Enter accepts the new colour."
    },
    {
-    "start": 277.02,
-    "end": 279.53,
+    "start": 425.44,
+    "end": 427.95,
     "text": "Esc keeps the original hex value."
    },
    {
-    "start": 281.23,
-    "end": 283.95,
+    "start": 429.65,
+    "end": 432.37,
     "text": "Artwork can come straight from an SVG file."
    },
    {
-    "start": 285.38,
-    "end": 287.68,
+    "start": 433.8,
+    "end": 436.1,
     "text": "Turn an SVG into a WPF resource."
    },
    {
-    "start": 287.68,
-    "end": 290.85,
+    "start": 436.1,
+    "end": 439.27,
     "text": "Try a small check mark with one filled path."
    },
    {
-    "start": 290.85,
-    "end": 293.15,
+    "start": 439.27,
+    "end": 441.57,
     "text": "Pick a descriptive resource key."
    },
    {
-    "start": 293.15,
-    "end": 298.12,
+    "start": 441.57,
+    "end": 446.54,
     "text": "Check thin edges against both background colours before inserting it."
    },
    {
-    "start": 299.94,
-    "end": 304.29,
+    "start": 448.36,
+    "end": 452.71,
     "text": "Choose Import SVG as XAML, and supply the SVG source."
    },
    {
-    "start": 305.78,
-    "end": 309.39,
+    "start": 454.2,
+    "end": 457.81,
     "text": "Choose DrawingImage resource, and set the key to DoneIcon."
    },
    {
-    "start": 310.82,
-    "end": 314.42,
+    "start": 459.24,
+    "end": 462.84,
     "text": "Compare the small and large previews before you copy the result."
    },
    {
-    "start": 316.13,
-    "end": 320.74,
+    "start": 464.55,
+    "end": 469.16,
     "text": "Before you ship, move visible text into resources so it can be translated."
    },
    {
-    "start": 322.12,
-    "end": 324.35,
+    "start": 470.53,
+    "end": 472.76,
     "text": "Move visible text into resources."
    },
    {
-    "start": 324.35,
-    "end": 328.39,
+    "start": 472.76,
+    "end": 476.8,
     "text": "Select a resx file with a public strongly typed class first,"
    },
    {
-    "start": 328.39,
-    "end": 331.56,
+    "start": 476.8,
+    "end": 479.97,
     "text": "because the scan does not create a missing one."
    },
    {
-    "start": 333.19,
-    "end": 337.13,
+    "start": 481.6,
+    "end": 485.54,
     "text": "Run Find XAML text to move to resources, and choose the scope."
    },
    {
-    "start": 338.51,
-    "end": 339.63,
+    "start": 486.92,
+    "end": 488.04,
     "text": "Filter by Review."
    },
    {
-    "start": 339.63,
-    "end": 342.53,
+    "start": 488.04,
+    "end": 490.94,
     "text": "Check the suggested key and the target file."
    },
    {
-    "start": 343.59,
-    "end": 345.45,
+    "start": 492.0,
+    "end": 493.86,
     "text": "Resolve any target warning."
    },
    {
-    "start": 345.45,
-    "end": 348.2,
+    "start": 493.86,
+    "end": 496.61,
     "text": "Review the changes before you move text."
    },
    {
-    "start": 349.9,
-    "end": 351.98,
+    "start": 498.32,
+    "end": 500.39,
     "text": "Over time resources pile up."
    },
    {
-    "start": 351.98,
-    "end": 355.24,
+    "start": 500.39,
+    "end": 503.66,
     "text": "Find the repeats, and the ones nothing uses."
    },
    {
-    "start": 356.53,
-    "end": 359.23,
+    "start": 504.95,
+    "end": 507.65,
     "text": "Find repeated values and unused resources."
    },
    {
-    "start": 359.23,
-    "end": 363.14,
+    "start": 507.65,
+    "end": 511.56,
     "text": "Lower the minimum occurrence count if you expect two matches."
    },
    {
-    "start": 363.14,
-    "end": 366.67,
+    "start": 511.56,
+    "end": 515.09,
     "text": "Look for dynamic resource use before removing anything."
    },
    {
-    "start": 366.67,
-    "end": 369.24,
+    "start": 515.09,
+    "end": 517.66,
     "text": "The default minimum is four occurrences."
    },
    {
-    "start": 370.86,
-    "end": 373.5,
+    "start": 519.28,
+    "end": 521.92,
     "text": "Run Find repeated XAML values from the palette."
    },
    {
-    "start": 375.0,
-    "end": 378.11,
+    "start": 523.42,
+    "end": 526.53,
     "text": "In Cleanup, choose a scope, and set the minimum count."
    },
    {
-    "start": 379.11,
-    "end": 379.94,
+    "start": 527.53,
+    "end": 528.36,
     "text": "Select Find."
    },
    {
-    "start": 379.94,
-    "end": 383.65,
+    "start": 528.36,
+    "end": 532.07,
     "text": "Inspect the occurrences before you extract a resource."
    },
    {
-    "start": 385.37,
-    "end": 389.1,
+    "start": 533.78,
+    "end": 537.51,
     "text": "Renaming an element has to update everything that refers to it."
    },
    {
-    "start": 390.47,
-    "end": 391.91,
+    "start": 538.88,
+    "end": 540.32,
     "text": "Rename a named element."
    },
    {
-    "start": 391.91,
-    "end": 396.37,
+    "start": 540.32,
+    "end": 544.78,
     "text": "Look for the declaration, its ElementName bindings and the code-behind."
    },
    {
-    "start": 396.37,
-    "end": 399.45,
+    "start": 544.78,
+    "end": 547.86,
     "text": "Rebuild before you test the compiled application."
    },
    {
-    "start": 399.45,
-    "end": 405.22,
+    "start": 547.86,
+    "end": 553.63,
     "text": "A template has its own namescope and can contain a different element with the same spelling."
    },
    {
-    "start": 406.92,
-    "end": 410.38,
+    "start": 555.33,
+    "end": 558.79,
     "text": "Find the x:Name declaration, and check its namescope."
    },
    {
-    "start": 412.07,
-    "end": 413.72,
+    "start": 560.48,
+    "end": 562.13,
     "text": "Press Shift+F12."
    },
    {
-    "start": 413.72,
-    "end": 416.8,
+    "start": 562.13,
+    "end": 565.21,
     "text": "Inspect both XAML and C# uses."
    },
    {
-    "start": 418.23,
-    "end": 421.83,
+    "start": 566.64,
+    "end": 570.24,
     "text": "Press F2, and review the proposed edits in both files."
    },
    {
-    "start": 423.53,
-    "end": 426.88,
+    "start": 571.95,
+    "end": 575.3,
     "text": "And last, check the keyboard shortcuts your app defines."
    },
    {
-    "start": 428.23,
-    "end": 430.58,
+    "start": 576.65,
+    "end": 579.0,
     "text": "Audit your app's keyboard shortcuts."
    },
    {
-    "start": 430.58,
-    "end": 435.09,
+    "start": 579.0,
+    "end": 583.51,
     "text": "To reassign a command in the IDE, use Keyboard shortcuts in Settings."
    },
    {
-    "start": 435.09,
-    "end": 438.81,
+    "start": 583.51,
+    "end": 587.23,
     "text": "Check the selected window before you copy a free gesture."
    },
    {
-    "start": 440.72,
-    "end": 444.12,
+    "start": 589.14,
+    "end": 592.54,
     "text": "Run Keyboard map of this app in a WPF workspace."
    },
    {
-    "start": 445.78,
-    "end": 449.92,
+    "start": 594.2,
+    "end": 598.34,
     "text": "Find Ctrl+N and its command in MainWindow.xaml."
    },
    {
-    "start": 451.63,
-    "end": 455.35,
+    "start": 600.05,
+    "end": 603.77,
     "text": "Add Alt, and compare the available keys in the selected scope."
    },
    {
-    "start": 457.07,
-    "end": 458.44,
+    "start": 605.48,
+    "end": 606.86,
     "text": "That's XAML authoring."
    },
    {
-    "start": 458.44,
-    "end": 463.05,
+    "start": 606.86,
+    "end": 611.47,
     "text": "Each topic also has its own page in the guide, with the steps written out."
    }
   ]
  },
  "preview": {
-  "seconds": 335.28,
+  "seconds": 389.6,
   "title": "Preview and live inspection",
   "topics": [
    {
@@ -2133,47 +2343,47 @@
    {
     "id": "scenarios",
     "title": "Preview different data states",
-    "start": 33.15
+    "start": 45.9
    },
    {
     "id": "variants",
     "title": "Check several cultures side by side",
-    "start": 65.0
+    "start": 77.75
    },
    {
     "id": "layout",
     "title": "Move a control on the canvas",
-    "start": 101.5
+    "start": 114.25
    },
    {
     "id": "snapshots",
     "title": "Catch visual regressions",
-    "start": 134.08
+    "start": 146.83
    },
    {
     "id": "accessibility",
     "title": "Check XAML beyond the open tab",
-    "start": 166.5
+    "start": 179.25
    },
    {
     "id": "live",
     "title": "Pick a running element",
-    "start": 198.68
+    "start": 211.43
    },
    {
     "id": "bindings",
     "title": "Locate a broken binding",
-    "start": 233.27
+    "start": 246.02
    },
    {
     "id": "appearance",
     "title": "Try a temporary property value",
-    "start": 262.15
+    "start": 316.47
    },
    {
     "id": "xaml-hot-reload",
     "title": "Update a running view",
-    "start": 294.82
+    "start": 349.13
    }
   ],
   "cues": [
@@ -2188,433 +2398,513 @@
     "text": "and inspecting the app while it runs."
    },
    {
-    "start": 8.23,
-    "end": 10.16,
+    "start": 8.08,
+    "end": 10.06,
     "text": "Preview XAML beside its source."
    },
    {
-    "start": 10.16,
-    "end": 12.84,
-    "text": "Build the project once, then open the file."
+    "start": 10.06,
+    "end": 14.35,
+    "text": "A split shows the view your markup makes next to the markup itself,"
    },
    {
-    "start": 12.84,
-    "end": 17.7,
-    "text": "Read the missing assembly name in Diagnostics if a vendor control cannot load."
+    "start": 14.35,
+    "end": 16.4,
+    "text": "and the view follows your edits."
    },
    {
-    "start": 19.29,
-    "end": 21.69,
-    "text": "Open the project's MainWindow.xaml."
+    "start": 17.2,
+    "end": 23.79,
+    "text": "Build the project once, so that its types are known, then press Shift+F7 to split the document."
    },
    {
-    "start": 23.01,
-    "end": 26.22,
-    "text": "Press Shift+F7 to split the active document."
+    "start": 24.59,
+    "end": 27.19,
+    "text": "Compare the view with its markup: the heading,"
    },
    {
-    "start": 27.49,
-    "end": 30.26,
-    "text": "Compare the count and buttons with the markup."
+    "start": 27.19,
+    "end": 30.08,
+    "text": "the count from the view model, and the two buttons."
    },
    {
-    "start": 30.26,
-    "end": 31.83,
-    "text": "Open designer for details."
+    "start": 30.88,
+    "end": 33.78,
+    "text": "Edit the markup, and the view follows it."
    },
    {
-    "start": 33.55,
-    "end": 37.66,
+    "start": 33.78,
+    "end": 36.18,
+    "text": "Rename the heading Orders to ship."
+   },
+   {
+    "start": 36.98,
+    "end": 40.49,
+    "text": "Choose Turn the split to put the view under the markup."
+   },
+   {
+    "start": 40.49,
+    "end": 44.44,
+    "text": "Open designer, beside it, adds the full outline and inspector."
+   },
+   {
+    "start": 46.3,
+    "end": 50.41,
     "text": "A preview is only as good as its data, so try a few states."
    },
    {
-    "start": 38.9,
-    "end": 40.81,
+    "start": 51.65,
+    "end": 53.56,
     "text": "Preview different data states."
    },
    {
-    "start": 40.81,
-    "end": 43.75,
+    "start": 53.56,
+    "end": 56.5,
     "text": "Use CounterApp to compare Initial and Counted."
    },
    {
-    "start": 43.75,
-    "end": 47.77,
+    "start": 56.5,
+    "end": 60.52,
     "text": "For an error state, choose a scenario supplied by that project."
    },
    {
-    "start": 47.77,
-    "end": 50.07,
+    "start": 60.52,
+    "end": 62.82,
     "text": "Build factories before you run them."
    },
    {
-    "start": 51.79,
-    "end": 54.48,
+    "start": 64.54,
+    "end": 67.23,
     "text": "Open the XAML designer, and choose a source preview."
    },
    {
-    "start": 55.91,
-    "end": 57.84,
+    "start": 68.66,
+    "end": 70.59,
     "text": "Select a scenario, and refresh."
    },
    {
-    "start": 57.84,
-    "end": 59.53,
+    "start": 70.59,
+    "end": 72.28,
     "text": "Check the text in the view."
    },
    {
-    "start": 60.92,
-    "end": 63.7,
+    "start": 73.67,
+    "end": 76.45,
     "text": "Switch to a compiled preview to check the built view."
    },
    {
-    "start": 65.4,
-    "end": 67.84,
+    "start": 78.15,
+    "end": 80.59,
     "text": "Culture changes text and layout too."
    },
    {
-    "start": 67.84,
-    "end": 69.8,
+    "start": 80.59,
+    "end": 82.55,
     "text": "Compare several side by side."
    },
    {
-    "start": 71.07,
-    "end": 73.42,
+    "start": 83.82,
+    "end": 86.17,
     "text": "Check several cultures side by side."
    },
    {
-    "start": 73.42,
-    "end": 76.82,
+    "start": 86.17,
+    "end": 89.57,
     "text": "Compare text lengths and alignment before a release."
    },
    {
-    "start": 76.82,
-    "end": 81.13,
+    "start": 89.57,
+    "end": 93.88,
     "text": "A culture changes resources only when matching translations exist."
    },
    {
-    "start": 81.13,
-    "end": 84.33,
+    "start": 93.88,
+    "end": 97.08,
     "text": "Identical labels can be correct for literal text."
    },
    {
-    "start": 85.91,
-    "end": 87.38,
+    "start": 98.66,
+    "end": 100.13,
     "text": "Open Preview variants."
    },
    {
-    "start": 87.38,
-    "end": 89.46,
+    "start": 100.13,
+    "end": 102.21,
     "text": "Choose Culture across the grid."
    },
    {
-    "start": 90.94,
-    "end": 94.46,
+    "start": 103.69,
+    "end": 107.21,
     "text": "Select cultures, check the tile count, and choose Render."
    },
    {
-    "start": 95.77,
-    "end": 97.17,
+    "start": 108.52,
+    "end": 109.92,
     "text": "Compare the tiles."
    },
    {
-    "start": 97.17,
-    "end": 100.19,
+    "start": 109.92,
+    "end": 112.94,
     "text": "Open one at 100% to check for clipping."
    },
    {
-    "start": 101.9,
-    "end": 103.61,
+    "start": 114.65,
+    "end": 116.36,
     "text": "The preview isn't read-only."
    },
    {
-    "start": 103.61,
-    "end": 105.81,
+    "start": 116.36,
+    "end": 118.56,
     "text": "You can move controls on the canvas."
    },
    {
-    "start": 107.17,
-    "end": 109.05,
+    "start": 119.92,
+    "end": 121.8,
     "text": "Move a control on the canvas."
    },
    {
-    "start": 109.05,
-    "end": 113.33,
+    "start": 121.8,
+    "end": 126.08,
     "text": "Work on a supported child and inspect the proposed layout changes."
    },
    {
-    "start": 113.33,
-    "end": 116.39,
+    "start": 126.08,
+    "end": 129.14,
     "text": "Margins and alignment can both affect position."
    },
    {
-    "start": 116.39,
-    "end": 119.5,
+    "start": 129.14,
+    "end": 132.25,
     "text": "Cancel if the edit moves a sibling unexpectedly."
    },
    {
-    "start": 121.13,
-    "end": 124.18,
+    "start": 133.88,
+    "end": 136.93,
     "text": "Select the element, and inspect its Layout details."
    },
    {
-    "start": 125.59,
-    "end": 128.62,
+    "start": 138.34,
+    "end": 141.37,
     "text": "Choose Edit layout, and adjust the selected bounds."
    },
    {
-    "start": 129.79,
-    "end": 132.77,
+    "start": 142.54,
+    "end": 145.52,
     "text": "Compare the XAML on both sides before you apply."
    },
    {
-    "start": 134.48,
-    "end": 138.44,
+    "start": 147.23,
+    "end": 151.19,
     "text": "To catch changes you didn't mean to make, keep visual snapshots."
    },
    {
-    "start": 139.67,
-    "end": 141.35,
+    "start": 152.42,
+    "end": 154.1,
     "text": "Catch visual regressions."
    },
    {
-    "start": 141.35,
-    "end": 144.5,
+    "start": 154.1,
+    "end": 157.25,
     "text": "Use a stable scenario, artboard size and theme."
    },
    {
-    "start": 144.5,
-    "end": 146.78,
+    "start": 157.25,
+    "end": 159.53,
     "text": "Approve a known-good render first."
    },
    {
-    "start": 146.78,
-    "end": 151.81,
+    "start": 159.53,
+    "end": 164.56,
     "text": "Keep the baseline unchanged while you investigate an unexpected difference."
    },
    {
-    "start": 153.54,
-    "end": 156.26,
+    "start": 166.29,
+    "end": 169.01,
     "text": "Open the view, and choose the scenario to preserve."
    },
    {
-    "start": 157.82,
-    "end": 160.42,
+    "start": 170.57,
+    "end": 173.17,
     "text": "Use Approve snapshot in the designer controls."
    },
    {
-    "start": 161.86,
-    "end": 165.19,
+    "start": 174.61,
+    "end": 177.94,
     "text": "Run Compare all view snapshots after you edit the view."
    },
    {
-    "start": 166.9,
-    "end": 171.61,
+    "start": 179.65,
+    "end": 184.36,
     "text": "Next, check accessibility across the project, not just the open file."
    },
    {
-    "start": 173.05,
-    "end": 174.86,
+    "start": 185.8,
+    "end": 187.61,
     "text": "Check XAML beyond the open tab."
    },
    {
-    "start": 174.86,
-    "end": 177.84,
+    "start": 187.61,
+    "end": 190.59,
     "text": "Treat the accessibility report as a starting point."
    },
    {
-    "start": 177.84,
-    "end": 182.57,
+    "start": 190.59,
+    "end": 195.32,
     "text": "Test keyboard navigation and screen reader output in the running application too."
    },
    {
-    "start": 184.06,
-    "end": 188.5,
+    "start": 196.81,
+    "end": 201.25,
     "text": "In Problems, choose Check XAML, and inspect the project column."
    },
    {
-    "start": 189.71,
-    "end": 192.94,
+    "start": 202.46,
+    "end": 205.69,
     "text": "Run Accessibility report, and read the finding counts."
    },
    {
-    "start": 194.03,
-    "end": 197.37,
+    "start": 206.78,
+    "end": 210.12,
     "text": "Use Copy as Markdown to share the report with a reviewer."
    },
    {
-    "start": 199.08,
-    "end": 202.67,
+    "start": 211.83,
+    "end": 215.42,
     "text": "Now let's switch to a running app, and pick an element in it."
    },
    {
-    "start": 204.12,
-    "end": 205.58,
+    "start": 216.87,
+    "end": 218.33,
     "text": "Pick a running element."
    },
    {
-    "start": 205.58,
-    "end": 208.39,
+    "start": 218.33,
+    "end": 221.14,
     "text": "Start a trusted WPF project with inspection."
    },
    {
-    "start": 208.39,
-    "end": 212.01,
+    "start": 221.14,
+    "end": 224.76,
     "text": "Use the picker when several controls share the same text."
    },
    {
-    "start": 212.01,
-    "end": 216.28,
+    "start": 224.76,
+    "end": 229.03,
     "text": "Confirm the selected instance in the tree before tracing a binding."
    },
    {
-    "start": 218.09,
-    "end": 221.9,
+    "start": 230.84,
+    "end": 234.65,
     "text": "Start Run with XAML inspection, and open Live XAML."
    },
    {
-    "start": 223.47,
-    "end": 224.74,
+    "start": 236.22,
+    "end": 237.49,
     "text": "Choose Pick from app."
    },
    {
-    "start": 224.74,
-    "end": 227.21,
+    "start": 237.49,
+    "end": 239.96,
     "text": "Select the control in the running window."
    },
    {
-    "start": 228.69,
-    "end": 231.96,
+    "start": 241.44,
+    "end": 244.71,
     "text": "Read its binding source, and open the matching declaration."
    },
    {
-    "start": 233.67,
-    "end": 236.55,
-    "text": "A running app also shows which bindings failed."
+    "start": 246.42,
+    "end": 250.78,
+    "text": "Bindings fail quietly, so the preview shows you where one breaks."
    },
    {
-    "start": 237.97,
-    "end": 239.45,
+    "start": 251.93,
+    "end": 253.48,
     "text": "Locate a broken binding."
    },
    {
-    "start": 239.45,
-    "end": 243.72,
-    "text": "Compare the path in the designer with the object supplied at runtime."
+    "start": 253.48,
+    "end": 257.43,
+    "text": "A path that matches nothing fails quietly in the running app,"
    },
    {
-    "start": 243.72,
-    "end": 248.05,
-    "text": "Follow each step until the value or type differs from what you expect."
+    "start": 257.43,
+    "end": 261.58,
+    "text": "so WpfStudio checks each path against its source while you edit,"
    },
    {
-    "start": 249.58,
-    "end": 252.32,
-    "text": "Check the preview binding steps for the selected property."
+    "start": 261.58,
+    "end": 264.04,
+    "text": "and the preview shows where it breaks."
    },
    {
-    "start": 253.59,
-    "end": 256.32,
-    "text": "Inspect the corresponding path under Live XAML."
+    "start": 264.84,
+    "end": 268.2,
+    "text": "Misspell Count as Cuont in the count's Text binding."
    },
    {
-    "start": 257.7,
-    "end": 260.85,
-    "text": "Follow the declaration, and correct the failing segment."
+    "start": 268.2,
+    "end": 271.23,
+    "text": "Within a moment, a warning underlines the name."
    },
    {
-    "start": 262.55,
-    "end": 266.51,
+    "start": 272.03,
+    "end": 272.78,
+    "text": "Point at it."
+   },
+   {
+    "start": 272.78,
+    "end": 275.36,
+    "text": "The binding's source is CounterViewModel,"
+   },
+   {
+    "start": 275.36,
+    "end": 279.58,
+    "text": "which has no property called Cuont, and the warning suggests Count."
+   },
+   {
+    "start": 280.38,
+    "end": 285.09,
+    "text": "Problems lists the warning with its file and line, and a double-click takes you to it."
+   },
+   {
+    "start": 285.89,
+    "end": 287.48,
+    "text": "Open the XAML designer."
+   },
+   {
+    "start": 287.48,
+    "end": 289.97,
+    "text": "In its preview the count is missing,"
+   },
+   {
+    "start": 289.97,
+    "end": 294.61,
+    "text": "and the Diagnostics tab has the error WPF reported for the binding."
+   },
+   {
+    "start": 295.41,
+    "end": 297.03,
+    "text": "Choose Explain binding."
+   },
+   {
+    "start": 297.03,
+    "end": 300.61,
+    "text": "The Bindings tab shows the path one step at a time,"
+   },
+   {
+    "start": 300.61,
+    "end": 303.92,
+    "text": "and where it stops: Cuont, on CounterViewModel."
+   },
+   {
+    "start": 304.72,
+    "end": 309.46,
+    "text": "Choose Show binding XAML, and the editor selects the binding the preview used."
+   },
+   {
+    "start": 309.46,
+    "end": 311.04,
+    "text": "Correct the name to Count."
+   },
+   {
+    "start": 311.84,
+    "end": 315.0,
+    "text": "The warning clears, and the preview shows the count again."
+   },
+   {
+    "start": 316.87,
+    "end": 320.83,
     "text": "To try a fix without restarting, change a property value for now."
    },
    {
-    "start": 267.9,
-    "end": 269.96,
+    "start": 322.22,
+    "end": 324.28,
     "text": "Try a temporary property value."
    },
    {
-    "start": 269.96,
-    "end": 273.42,
+    "start": 324.28,
+    "end": 327.74,
     "text": "Use a temporary override to isolate a style problem."
    },
    {
-    "start": 273.42,
-    "end": 277.55,
+    "start": 327.74,
+    "end": 331.87,
     "text": "Applying a literal to source can replace the original binding."
    },
    {
-    "start": 277.55,
-    "end": 279.28,
+    "start": 331.87,
+    "end": 333.6,
     "text": "Keep that binding in mind."
    },
    {
-    "start": 280.92,
-    "end": 283.29,
+    "start": 335.24,
+    "end": 337.61,
     "text": "Check Appearance to see which value wins."
    },
    {
-    "start": 284.87,
-    "end": 288.17,
+    "start": 339.19,
+    "end": 342.49,
     "text": "In Live XAML, validate a temporary value, and try it."
    },
    {
-    "start": 289.65,
-    "end": 293.5,
+    "start": 343.97,
+    "end": 347.82,
     "text": "Reset the override, or review the source diff before you apply."
    },
    {
-    "start": 295.22,
-    "end": 298.4,
+    "start": 349.53,
+    "end": 352.72,
     "text": "And to keep your edits, update the running view in place."
    },
    {
-    "start": 299.77,
-    "end": 301.19,
+    "start": 354.08,
+    "end": 355.5,
     "text": "Update a running view."
    },
    {
-    "start": 301.19,
-    "end": 304.37,
+    "start": 355.5,
+    "end": 358.68,
     "text": "Build and launch with inspection before you edit."
    },
    {
-    "start": 304.37,
-    "end": 309.61,
+    "start": 358.68,
+    "end": 363.92,
     "text": "Change the heading text or margin first, and keep Verify source on build enabled."
    },
    {
-    "start": 311.28,
-    "end": 313.19,
+    "start": 365.59,
+    "end": 367.5,
     "text": "Start with XAML inspection."
    },
    {
-    "start": 313.19,
-    "end": 315.24,
+    "start": 367.5,
+    "end": 369.55,
     "text": "Keep XAML Hot Reload enabled."
    },
    {
-    "start": 316.54,
-    "end": 319.88,
+    "start": 370.85,
+    "end": 374.19,
     "text": "Edit a supported property, and pause or save the file."
    },
    {
-    "start": 320.99,
-    "end": 322.88,
+    "start": 375.3,
+    "end": 377.19,
     "text": "Verify the running instance."
    },
    {
-    "start": 322.88,
-    "end": 325.37,
+    "start": 377.19,
+    "end": 379.68,
     "text": "Rebuild if source verification fails."
    },
    {
-    "start": 327.08,
-    "end": 329.21,
+    "start": 381.4,
+    "end": 383.53,
     "text": "That's previews and live inspection."
    },
    {
-    "start": 329.21,
-    "end": 333.59,
+    "start": 383.53,
+    "end": 387.9,
     "text": "Each topic also has its own page in the guide, with the steps written out."
    }
   ]

@@ -1350,52 +1350,79 @@
   ]
  },
  "toolbox": {
-  "seconds": 29.32,
+  "seconds": 49.32,
   "steps": [
-   13.1,
-   19.22,
-   23.01
+   9.62,
+   18.89,
+   24.27,
+   34.2,
+   42.29
   ],
   "cues": [
    {
-    "start": 0.5,
-    "end": 1.62,
+    "start": 0.35,
+    "end": 1.36,
     "text": "Insert a control."
    },
    {
-    "start": 1.62,
-    "end": 3.59,
-    "text": "Add a TextBox to a StackPanel."
+    "start": 1.36,
+    "end": 4.61,
+    "text": "Insert control lists WPF's controls and common layouts,"
    },
    {
-    "start": 3.59,
-    "end": 6.42,
-    "text": "Move the caret just before the closing tag."
+    "start": 4.61,
+    "end": 9.17,
+    "text": "and writes the one you pick with its bindings filled in from your view model."
    },
    {
-    "start": 6.42,
-    "end": 12.21,
-    "text": "If you get a message about a start tag, move past the preceding greater-than sign first."
+    "start": 9.97,
+    "end": 13.3,
+    "text": "Put the caret at the end of the Review button's line,"
    },
    {
-    "start": 13.95,
-    "end": 18.54,
-    "text": "Choose WPF, Insert control, with the caret between elements."
+    "start": 13.3,
+    "end": 18.44,
+    "text": "inside the StackPanel that holds the buttons, and choose WPF, then Insert control."
    },
    {
-    "start": 20.07,
-    "end": 22.82,
-    "text": "Search for TextBox, and check the proposed binding."
+    "start": 19.24,
+    "end": 21.11,
+    "text": "Type button to narrow the list."
    },
    {
-    "start": 23.86,
-    "end": 25.39,
-    "text": "Press Enter to insert."
+    "start": 21.11,
+    "end": 23.82,
+    "text": "The right side shows the XAML it will insert."
    },
    {
-    "start": 25.39,
-    "end": 28.02,
-    "text": "Tab moves through the editable values."
+    "start": 24.62,
+    "end": 26.15,
+    "text": "Check the proposed binding."
+   },
+   {
+    "start": 26.15,
+    "end": 30.69,
+    "text": "The note at the bottom says the bindings use the properties of CounterViewModel,"
+   },
+   {
+    "start": 30.69,
+    "end": 33.75,
+    "text": "so the command is IncrementCommand, not a placeholder."
+   },
+   {
+    "start": 34.55,
+    "end": 36.22,
+    "text": "Press Enter to insert it."
+   },
+   {
+    "start": 36.22,
+    "end": 41.84,
+    "text": "Its text is selected, so type Add another, then press Tab to move on to the command."
+   },
+   {
+    "start": 42.64,
+    "end": 47.87,
+    "text": "Press Enter to finish, and press Shift+F7 to see the new button beside the others."
    }
   ]
  },
@@ -1500,52 +1527,245 @@
   ]
  },
  "binding": {
-  "seconds": 34.92,
+  "seconds": 90.44,
   "steps": [
-   15.41,
-   20.6,
-   25.72
+   12.09,
+   20.11,
+   30.44,
+   42.93,
+   52.19,
+   63.07,
+   73.09,
+   78.42
   ],
   "cues": [
    {
-    "start": 0.5,
-    "end": 3.44,
-    "text": "Edit a binding without memorizing its syntax."
+    "start": 0.35,
+    "end": 1.41,
+    "text": "Build a binding."
    },
    {
-    "start": 3.44,
-    "end": 6.39,
-    "text": "This example starts with Text bound to Count."
+    "start": 1.41,
+    "end": 6.62,
+    "text": "The binding builder turns a binding into a form: you pick its source, its path,"
    },
    {
-    "start": 6.39,
-    "end": 9.92,
-    "text": "Check the inferred source type before you pick a path."
+    "start": 6.62,
+    "end": 11.64,
+    "text": "its mode and its format from lists, and see the markup before it is written."
    },
    {
-    "start": 9.92,
-    "end": 14.3,
-    "text": "A correct path on the wrong data context still shows a blank value."
+    "start": 12.44,
+    "end": 17.34,
+    "text": "Put the caret in the Text binding of the TextBlock that shows the count,"
    },
    {
-    "start": 16.26,
-    "end": 19.74,
-    "text": "Place the caret in the Text attribute, and choose Edit binding."
+    "start": 17.34,
+    "end": 19.66,
+    "text": "and choose WPF, then Edit binding."
    },
    {
-    "start": 21.45,
-    "end": 24.91,
-    "text": "Keep Data context as the source, and choose Count for the path."
+    "start": 20.46,
+    "end": 23.22,
+    "text": "The form reads the binding as it is written."
    },
    {
-    "start": 26.57,
-    "end": 30.97,
-    "text": "Enter Orders, colon, then zero in braces, as the string format."
+    "start": 23.22,
+    "end": 26.35,
+    "text": "Its source is the data context, its path is Count,"
    },
    {
-    "start": 30.97,
-    "end": 33.62,
-    "text": "Check the preview before you apply it."
+    "start": 26.35,
+    "end": 29.99,
+    "text": "and the type underneath, int, comes from CounterViewModel."
+   },
+   {
+    "start": 30.79,
+    "end": 35.29,
+    "text": "Open Source to see where a value can come from: the data context,"
+   },
+   {
+    "start": 35.29,
+    "end": 40.96,
+    "text": "another element by its name, a relative source such as an ancestor, or a resource."
+   },
+   {
+    "start": 40.96,
+    "end": 42.48,
+    "text": "Keep the data context."
+   },
+   {
+    "start": 43.28,
+    "end": 43.93,
+    "text": "Open Path."
+   },
+   {
+    "start": 43.93,
+    "end": 47.48,
+    "text": "The suggestions are the properties of CounterViewModel,"
+   },
+   {
+    "start": 47.48,
+    "end": 50.9,
+    "text": "each with its type, read from your code as it is now."
+   },
+   {
+    "start": 50.9,
+    "end": 51.74,
+    "text": "Choose Count."
+   },
+   {
+    "start": 52.54,
+    "end": 56.32,
+    "text": "Mode and Update source start at the property's own defaults."
+   },
+   {
+    "start": 56.32,
+    "end": 58.9,
+    "text": "A TextBlock's Text is one way by default,"
+   },
+   {
+    "start": 58.9,
+    "end": 62.62,
+    "text": "and a count you only show needs nothing more, so keep them."
+   },
+   {
+    "start": 63.42,
+    "end": 67.16,
+    "text": "Type Orders, a colon, and zero in braces as the string format."
+   },
+   {
+    "start": 67.16,
+    "end": 72.64,
+    "text": "The line below it formats a sample number, so you can check the format before you apply it."
+   },
+   {
+    "start": 73.44,
+    "end": 77.16,
+    "text": "The preview is the attribute exactly as Apply will write it."
+   },
+   {
+    "start": 77.16,
+    "end": 77.97,
+    "text": "Choose Apply."
+   },
+   {
+    "start": 78.77,
+    "end": 84.18,
+    "text": "The binding is written into the file as one change, so Ctrl+Z undoes it."
+   },
+   {
+    "start": 84.18,
+    "end": 88.99,
+    "text": "Press Shift+F7 to see the result: the count now reads Orders: 0."
+   }
+  ]
+ },
+ "bindsource": {
+  "seconds": 67.25,
+  "steps": [
+   11.69,
+   23.8,
+   33.84,
+   44.11,
+   54.18,
+   59.12
+  ],
+  "cues": [
+   {
+    "start": 0.35,
+    "end": 1.85,
+    "text": "Bind to another element."
+   },
+   {
+    "start": 1.85,
+    "end": 7.23,
+    "text": "A binding can read from something other than the data context: an element by its name,"
+   },
+   {
+    "start": 7.23,
+    "end": 11.24,
+    "text": "the element itself, or one that contains it, such as the window."
+   },
+   {
+    "start": 12.04,
+    "end": 17.9,
+    "text": "Put the caret in the heading's text, Open orders, and choose WPF, then Edit binding."
+   },
+   {
+    "start": 17.9,
+    "end": 23.35,
+    "text": "A plain value starts a new binding, and the form says what Apply will replace."
+   },
+   {
+    "start": 24.15,
+    "end": 25.62,
+    "text": "Choose Relative source."
+   },
+   {
+    "start": 25.62,
+    "end": 29.5,
+    "text": "It can be the element itself, or an ancestor of a given type,"
+   },
+   {
+    "start": 29.5,
+    "end": 33.39,
+    "text": "and the ancestor starts as the outermost element: the window."
+   },
+   {
+    "start": 34.19,
+    "end": 35.54,
+    "text": "Open Ancestor type."
+   },
+   {
+    "start": 35.54,
+    "end": 40.38,
+    "text": "It lists the elements above the heading in this file, nearest first."
+   },
+   {
+    "start": 40.38,
+    "end": 43.66,
+    "text": "Keep Window, at level one: the nearest window."
+   },
+   {
+    "start": 44.46,
+    "end": 45.18,
+    "text": "Open Path."
+   },
+   {
+    "start": 45.18,
+    "end": 47.62,
+    "text": "The suggestions follow the source,"
+   },
+   {
+    "start": 47.62,
+    "end": 52.22,
+    "text": "so now they are the window's own properties, each with its type."
+   },
+   {
+    "start": 52.22,
+    "end": 53.73,
+    "text": "Type Title, a string."
+   },
+   {
+    "start": 54.53,
+    "end": 57.88,
+    "text": "The preview shows the binding with its relative source."
+   },
+   {
+    "start": 57.88,
+    "end": 58.67,
+    "text": "Choose Apply."
+   },
+   {
+    "start": 59.47,
+    "end": 60.6,
+    "text": "Press Shift+F7."
+   },
+   {
+    "start": 60.6,
+    "end": 65.8,
+    "text": "In the preview, the heading now shows the window's title, Order desk."
    }
   ]
  },
@@ -1980,47 +2200,63 @@
   ]
  },
  "split": {
-  "seconds": 25.4,
+  "seconds": 38.16,
   "steps": [
-   10.71,
-   14.43,
-   18.91
+   9.12,
+   16.51,
+   22.8,
+   28.9
   ],
   "cues": [
    {
-    "start": 0.5,
-    "end": 2.43,
+    "start": 0.35,
+    "end": 2.33,
     "text": "Preview XAML beside its source."
    },
    {
-    "start": 2.43,
-    "end": 5.11,
-    "text": "Build the project once, then open the file."
+    "start": 2.33,
+    "end": 6.62,
+    "text": "A split shows the view your markup makes next to the markup itself,"
    },
    {
-    "start": 5.11,
-    "end": 9.97,
-    "text": "Read the missing assembly name in Diagnostics if a vendor control cannot load."
+    "start": 6.62,
+    "end": 8.67,
+    "text": "and the view follows your edits."
    },
    {
-    "start": 11.56,
-    "end": 13.96,
-    "text": "Open the project's MainWindow.xaml."
+    "start": 9.47,
+    "end": 16.06,
+    "text": "Build the project once, so that its types are known, then press Shift+F7 to split the document."
    },
    {
-    "start": 15.28,
-    "end": 18.49,
-    "text": "Press Shift+F7 to split the active document."
+    "start": 16.86,
+    "end": 19.46,
+    "text": "Compare the view with its markup: the heading,"
    },
    {
-    "start": 19.76,
-    "end": 22.53,
-    "text": "Compare the count and buttons with the markup."
+    "start": 19.46,
+    "end": 22.35,
+    "text": "the count from the view model, and the two buttons."
    },
    {
-    "start": 22.53,
-    "end": 24.1,
-    "text": "Open designer for details."
+    "start": 23.15,
+    "end": 26.05,
+    "text": "Edit the markup, and the view follows it."
+   },
+   {
+    "start": 26.05,
+    "end": 28.45,
+    "text": "Rename the heading Orders to ship."
+   },
+   {
+    "start": 29.25,
+    "end": 32.76,
+    "text": "Choose Turn the split to put the view under the markup."
+   },
+   {
+    "start": 32.76,
+    "end": 36.71,
+    "text": "Open designer, beside it, adds the full outline and inspector."
    }
   ]
  },
@@ -2310,42 +2546,111 @@
   ]
  },
  "bindings": {
-  "seconds": 24.68,
+  "seconds": 64.87,
   "steps": [
-   11.26,
-   15.27,
-   19.38
+   12.91,
+   20.1,
+   28.45,
+   33.96,
+   43.48,
+   52.79,
+   59.91
   ],
   "cues": [
    {
-    "start": 0.5,
-    "end": 1.98,
+    "start": 0.35,
+    "end": 1.9,
     "text": "Locate a broken binding."
    },
    {
-    "start": 1.98,
-    "end": 6.25,
-    "text": "Compare the path in the designer with the object supplied at runtime."
+    "start": 1.9,
+    "end": 5.85,
+    "text": "A path that matches nothing fails quietly in the running app,"
    },
    {
-    "start": 6.25,
-    "end": 10.58,
-    "text": "Follow each step until the value or type differs from what you expect."
+    "start": 5.85,
+    "end": 10.0,
+    "text": "so WpfStudio checks each path against its source while you edit,"
    },
    {
-    "start": 12.11,
-    "end": 14.85,
-    "text": "Check the preview binding steps for the selected property."
+    "start": 10.0,
+    "end": 12.46,
+    "text": "and the preview shows where it breaks."
    },
    {
-    "start": 16.12,
-    "end": 18.85,
-    "text": "Inspect the corresponding path under Live XAML."
+    "start": 13.26,
+    "end": 16.62,
+    "text": "Misspell Count as Cuont in the count's Text binding."
    },
    {
-    "start": 20.23,
-    "end": 23.38,
-    "text": "Follow the declaration, and correct the failing segment."
+    "start": 16.62,
+    "end": 19.65,
+    "text": "Within a moment, a warning underlines the name."
+   },
+   {
+    "start": 20.45,
+    "end": 21.2,
+    "text": "Point at it."
+   },
+   {
+    "start": 21.2,
+    "end": 23.78,
+    "text": "The binding's source is CounterViewModel,"
+   },
+   {
+    "start": 23.78,
+    "end": 28.0,
+    "text": "which has no property called Cuont, and the warning suggests Count."
+   },
+   {
+    "start": 28.8,
+    "end": 33.51,
+    "text": "Problems lists the warning with its file and line, and a double-click takes you to it."
+   },
+   {
+    "start": 34.31,
+    "end": 35.9,
+    "text": "Open the XAML designer."
+   },
+   {
+    "start": 35.9,
+    "end": 38.39,
+    "text": "In its preview the count is missing,"
+   },
+   {
+    "start": 38.39,
+    "end": 43.03,
+    "text": "and the Diagnostics tab has the error WPF reported for the binding."
+   },
+   {
+    "start": 43.83,
+    "end": 45.45,
+    "text": "Choose Explain binding."
+   },
+   {
+    "start": 45.45,
+    "end": 49.03,
+    "text": "The Bindings tab shows the path one step at a time,"
+   },
+   {
+    "start": 49.03,
+    "end": 52.34,
+    "text": "and where it stops: Cuont, on CounterViewModel."
+   },
+   {
+    "start": 53.14,
+    "end": 57.88,
+    "text": "Choose Show binding XAML, and the editor selects the binding the preview used."
+   },
+   {
+    "start": 57.88,
+    "end": 59.46,
+    "text": "Correct the name to Count."
+   },
+   {
+    "start": 60.26,
+    "end": 63.42,
+    "text": "The warning clears, and the preview shows the count again."
    }
   ]
  },
