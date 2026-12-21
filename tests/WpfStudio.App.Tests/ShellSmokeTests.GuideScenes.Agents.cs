@@ -53,8 +53,8 @@ public sealed partial class ShellSmokeTests
             "Configure a coding agent. WpfStudio runs Claude Code, Codex, Cursor or a terminal program of your own in its Agents pane, in the folder of the solution you have open.");
         await recorder.Hold(2.5);
 
-        recorder.Beat("Open Settings › Agents. Each agent shows where its program is, or how to install it.",
-            "Open Settings, then Agents. Each built-in agent shows where its program was found, or the command that installs it.");
+        recorder.Beat("Choose Tools › Settings › Agents. Each agent shows its program, or how to install it.",
+            "Choose Tools, then Settings, then Agents. Each built-in agent shows where its program was found, or the command that installs it.");
         var settings = await GuideAgentsSettingsAsync(stage, recorder);
         var programs = GuideAgentsHeading(settings, "PROGRAMS");
         GuideAgentsScrollTo(settings, programs, 90);

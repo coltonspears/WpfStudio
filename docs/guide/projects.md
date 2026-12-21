@@ -2,7 +2,7 @@
 
 [All chapters](README.md) · [Practice files](examples/README.md) · [Offline viewer](index.html#project)
 
-[Watch the full demo](walkthroughs/projects.mp4) · 5 minutes · All 9 topics in one narrated video
+[Watch the full demo](walkthroughs/projects.mp4) · 6 minutes · All 9 topics in one narrated video
 
 **In this chapter**
 
@@ -116,17 +116,17 @@ If discovery fails, verify tool availability, the design-time context and the se
 
 ## Find where build time went
 
-[Watch the clip](clips/timing.mp4) · 29 seconds · Walkthrough · Available in 0.1.19
+[Watch the clip](clips/timing.mp4) · 63 seconds · Walkthrough · Available in 0.1.19
 
-Use the same scope and configuration twice. Compare a build with a build or a rebuild with a rebuild. An up-to-date project makes a poor baseline for a full compile.
+Use the same scope and configuration twice: compare a build with a build, or a rebuild with a rebuild. An up-to-date project makes a poor baseline for a full compile.
 
-1. Choose Build with timing report.
-2. Check the result and the Projects table for up-to-date work.
-3. Inspect Targets and Tasks, then compare with the previous run.
+1. Choose Build › Rebuild with timing report: it rebuilds as usual, then reports.
+2. Read the headline, then What stands out: any work that took an unusual share.
+3. Projects shows each project's time, its share, and whether it was built.
+4. Open Targets, then Tasks: what each step does, how long it took, and how often.
+5. Open Compared with the previous run to see what got faster or slower.
 
-A normal build does not create a timing report. Use Show last timing report or History to revisit one. Check warnings, errors and project shares. Copy the table as text or save CSV.
-
-A project’s time includes waiting on dependencies. Do not add project durations to infer elapsed time. A cancelled build may lack timings because MSBuild emits the summary at the end.
+A normal build does not create a timing report; Build with timing report times a build instead of a rebuild. Use Show last timing report or History to revisit one, and copy the table as text or save CSV. A project's time includes waiting on dependencies, so do not add project durations to infer elapsed time. A cancelled build may lack timings because MSBuild emits the summary at the end.
 
 ## Prepare a folder publish
 
