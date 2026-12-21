@@ -270,7 +270,10 @@ public sealed class FormatOnSaveShellTests
             Assert.Contains("B.cs", shell.ChangeReview.Warnings, StringComparison.Ordinal);
             Assert.Contains("Undo last workspace edit cannot restore them", shell.ChangeReview.Warnings, StringComparison.Ordinal);
 
-            // C.cs is held open elsewhere while the changes are written.
+            // C.cs is held open elsewhere while the changes are written. Local history cannot read it then either, and what it
+            // says about that can follow the cleanup's own line in the status bar.
+            var statuses = new List<string>();
+            shell.PropertyChanged += (_, change) => { if (change.PropertyName == nameof(shell.Status)) statuses.Add(shell.Status); };
             using (await OpenAloneAsync(locked))
             {
                 shell.ChangeReview.AcceptCommand.Execute(null);
@@ -284,7 +287,7 @@ public sealed class FormatOnSaveShellTests
             var tab = Assert.Single(shell.Documents, document => Path.GetFullPath(document.State.Path).Equals(locked, StringComparison.OrdinalIgnoreCase));
             Assert.True(tab.State.IsDirty);
             Assert.DoesNotContain("using System.Text;", tab.State.Content, StringComparison.Ordinal);
-            Assert.Contains("could not be saved: C.cs", shell.Status, StringComparison.Ordinal);
+            Assert.Contains(statuses, status => status.Contains("could not be saved: C.cs", StringComparison.Ordinal));
             Assert.Contains("Code cleanup saved " + first, shell.Output, StringComparison.Ordinal);
             Assert.Contains("Code cleanup could not save " + locked, shell.Output, StringComparison.Ordinal);
         }

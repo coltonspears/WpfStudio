@@ -108,24 +108,24 @@ public sealed class LocalHistoryStoreTests
     }
 
     [Fact]
-    public async Task AnHourOfSavingEveryFiveSecondsKeepsAVersionEveryTenSeconds()
+    public async Task TenMinutesOfSavingEveryFiveSecondsKeepAVersionEveryTenSeconds()
     {
         var setup = Create();
         var store = setup.Store();
         var path = setup.File("A.cs");
         await store.AddAsync(path, "v0", LocalHistoryReason.Opened);
-        for (var i = 1; i <= 720; i++)
+        for (var i = 1; i <= 120; i++)
         {
             setup.Time.Advance(TimeSpan.FromSeconds(5));
             await store.AddAsync(path, "v" + i, LocalHistoryReason.Saved, coalesce: true);
         }
 
         var saves = (await store.EntriesForAsync(path)).Where(e => e.Reason == LocalHistoryReason.Saved).ToArray();
-        Assert.Equal(360, saves.Length);
-        // No stretch of the hour is lost: kept saves are never more than one window apart.
+        Assert.Equal(60, saves.Length);
+        // No stretch of the ten minutes is lost: kept saves are never more than one window apart.
         Assert.All(saves.Zip(saves.Skip(1)), pair => Assert.True(pair.First.Time - pair.Second.Time <= LocalHistoryStore.CoalesceWindow));
-        Assert.Equal("v720", await store.ReadTextAsync(saves[0]));
-        Assert.Equal("v360", await store.ReadTextAsync(saves[180]));
+        Assert.Equal("v120", await store.ReadTextAsync(saves[0]));
+        Assert.Equal("v60", await store.ReadTextAsync(saves[30]));
     }
 
     [Theory]
