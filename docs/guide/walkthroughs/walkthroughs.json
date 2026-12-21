@@ -3721,7 +3721,7 @@
   ]
  },
  "testing": {
-  "seconds": 275.07,
+  "seconds": 414.75,
   "title": "Tests and benchmarks",
   "topics": [
    {
@@ -3761,7 +3761,7 @@
    },
    {
     "id": "benchmarks",
-    "title": "Configure a benchmark comparison",
+    "title": "Compare benchmark runs",
     "start": 236.05
    }
   ],
@@ -4067,43 +4067,223 @@
     "text": "And for performance, compare benchmark runs."
    },
    {
-    "start": 240.6,
-    "end": 242.52,
-    "text": "Configure a benchmark comparison."
+    "start": 240.45,
+    "end": 241.86,
+    "text": "Compare benchmark runs."
    },
    {
-    "start": 242.52,
-    "end": 247.86,
-    "text": "Use a project with BenchmarkDotNet and a command-line entry point that accepts its switches."
+    "start": 241.86,
+    "end": 246.59,
+    "text": "The Benchmarks window runs a project's BenchmarkDotNet benchmarks in Release,"
    },
    {
-    "start": 247.86,
-    "end": 252.22,
-    "text": "If no project references it, the catalog explains the missing prerequisite."
+    "start": 246.59,
+    "end": 251.8,
+    "text": "keeps each run, and shows which benchmarks got slower or faster since an earlier one."
    },
    {
-    "start": 254.02,
-    "end": 256.44,
-    "text": "Open Benchmarks and check the project list."
+    "start": 252.6,
+    "end": 258.42,
+    "text": "Each method marked Benchmark is measured, and the baseline is the one the others are divided by."
    },
    {
-    "start": 257.84,
-    "end": 260.95,
-    "text": "Choose a job, and decide whether to measure allocations."
+    "start": 258.42,
+    "end": 261.5,
+    "text": "Params runs every method once for each order count,"
    },
    {
-    "start": 262.24,
-    "end": 265.88,
-    "text": "Set a regression threshold and a comparison run before measuring."
+    "start": 261.5,
+    "end": 264.72,
+    "text": "and Memory diagnoser counts what each call allocates."
    },
    {
-    "start": 267.58,
-    "end": 269.18,
+    "start": 264.72,
+    "end": 270.47,
+    "text": "The project's Main passes its arguments to Benchmark switcher, so the IDE can choose what runs."
+   },
+   {
+    "start": 271.27,
+    "end": 273.29,
+    "text": "Choose Tools, then Benchmarks."
+   },
+   {
+    "start": 273.29,
+    "end": 275.85,
+    "text": "The tree lists each benchmark project,"
+   },
+   {
+    "start": 275.85,
+    "end": 279.96,
+    "text": "its classes and its methods, with the parameters beside them."
+   },
+   {
+    "start": 279.96,
+    "end": 281.65,
+    "text": "The baseline is in color."
+   },
+   {
+    "start": 282.45,
+    "end": 283.32,
+    "text": "Choose a job."
+   },
+   {
+    "start": 283.32,
+    "end": 288.84,
+    "text": "Dry only checks that each benchmark runs, and Short gives rough numbers in seconds."
+   },
+   {
+    "start": 288.84,
+    "end": 295.77,
+    "text": "To compare runs, choose Medium or Default: their error is small enough to tell a real change from noise."
+   },
+   {
+    "start": 296.57,
+    "end": 300.79,
+    "text": "Keep Measure allocations on, to count the bytes each call allocates."
+   },
+   {
+    "start": 300.79,
+    "end": 306.0,
+    "text": "The regression threshold says how far a mean must move to count as slower or faster,"
+   },
+   {
+    "start": 306.0,
+    "end": 308.86,
+    "text": "and it must also move beyond both runs' error."
+   },
+   {
+    "start": 309.66,
+    "end": 311.39,
+    "text": "Choose Run beside the class."
+   },
+   {
+    "start": 311.39,
+    "end": 314.85,
+    "text": "The IDE saves your files, builds the project in Release,"
+   },
+   {
+    "start": 314.85,
+    "end": 319.42,
+    "text": "and runs each benchmark, with BenchmarkDotNet's output in the Output pane."
+   },
+   {
+    "start": 319.42,
+    "end": 321.46,
+    "text": "A Medium run takes a few minutes."
+   },
+   {
+    "start": 322.26,
+    "end": 325.83,
+    "text": "The results list each benchmark's mean time, its error,"
+   },
+   {
+    "start": 325.83,
+    "end": 329.4,
+    "text": "what one call allocates, and its ratio to the baseline."
+   },
+   {
+    "start": 329.4,
+    "end": 332.45,
+    "text": "This first run has nothing to compare with yet."
+   },
+   {
+    "start": 333.25,
+    "end": 339.0,
+    "text": "Choose Pin as baseline, so this run stays the one to beat, however many runs come after it."
+   },
+   {
+    "start": 339.0,
+    "end": 341.4,
+    "text": "The run list marks it as the baseline."
+   },
+   {
+    "start": 342.2,
+    "end": 343.96,
+    "text": "Now make a benchmark faster."
+   },
+   {
+    "start": 343.96,
+    "end": 346.34,
+    "text": "Double-click Best customer to open it."
+   },
+   {
+    "start": 346.34,
+    "end": 349.1,
+    "text": "It scans every order once for each customer."
+   },
+   {
+    "start": 349.1,
+    "end": 353.11,
+    "text": "Grouping the orders once gives the same answer in a single pass."
+   },
+   {
+    "start": 353.91,
+    "end": 357.89,
+    "text": "Open Benchmarks again, and run the class once more with the same job."
+   },
+   {
+    "start": 359.82,
+    "end": 365.49,
+    "text": "Set Compare with to Pinned baseline, and each benchmark is compared with the run you pinned."
+   },
+   {
+    "start": 365.49,
+    "end": 367.59,
+    "text": "Best customer is faster, in green."
+   },
+   {
+    "start": 367.59,
+    "end": 372.58,
+    "text": "The others count as the same: none moved beyond both the threshold and its error."
+   },
+   {
+    "start": 373.38,
+    "end": 375.36,
+    "text": "Alloc change shows the other side."
+   },
+   {
+    "start": 375.36,
+    "end": 378.84,
+    "text": "For a thousand orders, the new Best customer allocates more,"
+   },
+   {
+    "start": 378.84,
+    "end": 381.45,
+    "text": "because grouping keeps every order in a list."
+   },
+   {
+    "start": 381.45,
+    "end": 386.45,
+    "text": "Any increase in allocations is shown, so that you can weigh it against the time saved."
+   },
+   {
+    "start": 387.25,
+    "end": 391.82,
+    "text": "Select a result to chart its mean across the runs, with the error shaded."
+   },
+   {
+    "start": 391.82,
+    "end": 396.02,
+    "text": "A square marks the pinned baseline, and a ring the run shown above."
+   },
+   {
+    "start": 396.82,
+    "end": 402.06,
+    "text": "Copy Markdown copies the results and their changes as a table for a pull request,"
+   },
+   {
+    "start": 402.06,
+    "end": 405.42,
+    "text": "and Save CSV writes every number, for a spreadsheet."
+   },
+   {
+    "start": 407.27,
+    "end": 408.87,
     "text": "That's tests and benchmarks."
    },
    {
-    "start": 269.18,
-    "end": 273.41,
+    "start": 408.87,
+    "end": 413.09,
     "text": "Each topic also has its own page in the guide, with the steps written out."
    }
   ]

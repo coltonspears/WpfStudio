@@ -3840,42 +3840,232 @@
   ]
  },
  "benchmarks": {
-  "seconds": 27.08,
+  "seconds": 166.77,
   "steps": [
-   13.07,
-   16.89,
-   21.29
+   12.15,
+   30.82,
+   42.0,
+   56.12,
+   69.21,
+   81.81,
+   92.8,
+   101.75,
+   113.46,
+   119.37,
+   132.93,
+   146.8,
+   156.37
   ],
   "cues": [
    {
-    "start": 0.5,
-    "end": 2.42,
-    "text": "Configure a benchmark comparison."
+    "start": 0.35,
+    "end": 1.76,
+    "text": "Compare benchmark runs."
    },
    {
-    "start": 2.42,
-    "end": 7.76,
-    "text": "Use a project with BenchmarkDotNet and a command-line entry point that accepts its switches."
+    "start": 1.76,
+    "end": 6.49,
+    "text": "The Benchmarks window runs a project's BenchmarkDotNet benchmarks in Release,"
    },
    {
-    "start": 7.76,
-    "end": 12.12,
-    "text": "If no project references it, the catalog explains the missing prerequisite."
+    "start": 6.49,
+    "end": 11.7,
+    "text": "keeps each run, and shows which benchmarks got slower or faster since an earlier one."
    },
    {
-    "start": 13.92,
-    "end": 16.34,
-    "text": "Open Benchmarks and check the project list."
+    "start": 12.5,
+    "end": 18.32,
+    "text": "Each method marked Benchmark is measured, and the baseline is the one the others are divided by."
    },
    {
-    "start": 17.74,
-    "end": 20.85,
-    "text": "Choose a job, and decide whether to measure allocations."
+    "start": 18.32,
+    "end": 21.4,
+    "text": "Params runs every method once for each order count,"
    },
    {
-    "start": 22.14,
-    "end": 25.78,
-    "text": "Set a regression threshold and a comparison run before measuring."
+    "start": 21.4,
+    "end": 24.62,
+    "text": "and Memory diagnoser counts what each call allocates."
+   },
+   {
+    "start": 24.62,
+    "end": 30.37,
+    "text": "The project's Main passes its arguments to Benchmark switcher, so the IDE can choose what runs."
+   },
+   {
+    "start": 31.17,
+    "end": 33.19,
+    "text": "Choose Tools, then Benchmarks."
+   },
+   {
+    "start": 33.19,
+    "end": 35.75,
+    "text": "The tree lists each benchmark project,"
+   },
+   {
+    "start": 35.75,
+    "end": 39.86,
+    "text": "its classes and its methods, with the parameters beside them."
+   },
+   {
+    "start": 39.86,
+    "end": 41.55,
+    "text": "The baseline is in color."
+   },
+   {
+    "start": 42.35,
+    "end": 43.22,
+    "text": "Choose a job."
+   },
+   {
+    "start": 43.22,
+    "end": 48.74,
+    "text": "Dry only checks that each benchmark runs, and Short gives rough numbers in seconds."
+   },
+   {
+    "start": 48.74,
+    "end": 55.67,
+    "text": "To compare runs, choose Medium or Default: their error is small enough to tell a real change from noise."
+   },
+   {
+    "start": 56.47,
+    "end": 60.69,
+    "text": "Keep Measure allocations on, to count the bytes each call allocates."
+   },
+   {
+    "start": 60.69,
+    "end": 65.9,
+    "text": "The regression threshold says how far a mean must move to count as slower or faster,"
+   },
+   {
+    "start": 65.9,
+    "end": 68.76,
+    "text": "and it must also move beyond both runs' error."
+   },
+   {
+    "start": 69.56,
+    "end": 71.29,
+    "text": "Choose Run beside the class."
+   },
+   {
+    "start": 71.29,
+    "end": 74.75,
+    "text": "The IDE saves your files, builds the project in Release,"
+   },
+   {
+    "start": 74.75,
+    "end": 79.32,
+    "text": "and runs each benchmark, with BenchmarkDotNet's output in the Output pane."
+   },
+   {
+    "start": 79.32,
+    "end": 81.36,
+    "text": "A Medium run takes a few minutes."
+   },
+   {
+    "start": 82.16,
+    "end": 85.73,
+    "text": "The results list each benchmark's mean time, its error,"
+   },
+   {
+    "start": 85.73,
+    "end": 89.3,
+    "text": "what one call allocates, and its ratio to the baseline."
+   },
+   {
+    "start": 89.3,
+    "end": 92.35,
+    "text": "This first run has nothing to compare with yet."
+   },
+   {
+    "start": 93.15,
+    "end": 98.9,
+    "text": "Choose Pin as baseline, so this run stays the one to beat, however many runs come after it."
+   },
+   {
+    "start": 98.9,
+    "end": 101.3,
+    "text": "The run list marks it as the baseline."
+   },
+   {
+    "start": 102.1,
+    "end": 103.86,
+    "text": "Now make a benchmark faster."
+   },
+   {
+    "start": 103.86,
+    "end": 106.24,
+    "text": "Double-click Best customer to open it."
+   },
+   {
+    "start": 106.24,
+    "end": 109.0,
+    "text": "It scans every order once for each customer."
+   },
+   {
+    "start": 109.0,
+    "end": 113.01,
+    "text": "Grouping the orders once gives the same answer in a single pass."
+   },
+   {
+    "start": 113.81,
+    "end": 117.79,
+    "text": "Open Benchmarks again, and run the class once more with the same job."
+   },
+   {
+    "start": 119.72,
+    "end": 125.39,
+    "text": "Set Compare with to Pinned baseline, and each benchmark is compared with the run you pinned."
+   },
+   {
+    "start": 125.39,
+    "end": 127.49,
+    "text": "Best customer is faster, in green."
+   },
+   {
+    "start": 127.49,
+    "end": 132.48,
+    "text": "The others count as the same: none moved beyond both the threshold and its error."
+   },
+   {
+    "start": 133.28,
+    "end": 135.26,
+    "text": "Alloc change shows the other side."
+   },
+   {
+    "start": 135.26,
+    "end": 138.74,
+    "text": "For a thousand orders, the new Best customer allocates more,"
+   },
+   {
+    "start": 138.74,
+    "end": 141.35,
+    "text": "because grouping keeps every order in a list."
+   },
+   {
+    "start": 141.35,
+    "end": 146.35,
+    "text": "Any increase in allocations is shown, so that you can weigh it against the time saved."
+   },
+   {
+    "start": 147.15,
+    "end": 151.72,
+    "text": "Select a result to chart its mean across the runs, with the error shaded."
+   },
+   {
+    "start": 151.72,
+    "end": 155.92,
+    "text": "A square marks the pinned baseline, and a ring the run shown above."
+   },
+   {
+    "start": 156.72,
+    "end": 161.96,
+    "text": "Copy Markdown copies the results and their changes as a table for a pull request,"
+   },
+   {
+    "start": 161.96,
+    "end": 165.32,
+    "text": "and Save CSV writes every number, for a spreadsheet."
    }
   ]
  },
