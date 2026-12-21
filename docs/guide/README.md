@@ -1,6 +1,6 @@
 # WpfStudio user guide
 
-**[Open the offline player](index.html)** to search 110 narrated clips, each about half a minute long, by topic, command or version, or watch a whole chapter as one narrated demo. Open `docs/guide/index.html` in a browser from a local copy of the repository. Keep this folder together. No server or sign-in is needed. The videos are stored with [Git LFS](https://git-lfs.com/): install it before you clone, or run `git lfs pull` in an existing copy. On GitHub, open the chapters below and play or download the MP4 linked beside each task, or the full demo at the top of each chapter.
+**[Watch the guide online](https://coltonspears.github.io/WpfStudio/guide/)** to search 110 narrated clips, each about half a minute long, by topic, command or version, or watch a whole chapter as one narrated demo. The same player works offline: open `docs/guide/index.html` in a browser from a local copy of the repository. Keep this folder together. No server or sign-in is needed. The videos are stored with [Git LFS](https://git-lfs.com/): install it before you clone, or run `git lfs pull` in an existing copy. On GitHub, open the chapters below and play or download the MP4 linked beside each task, or the full demo at the top of each chapter.
 
 This guide covers the IDE through **0.1.54**. Check **Help › About WpfStudio** before following a newer feature. The guide flags tools absent from **0.1.19** and tools with additional options in 0.1.54. Shortcuts assume the default keymap. **Ctrl+Shift+P** opens the command palette even if a menu has moved.
 
@@ -30,12 +30,14 @@ This guide covers the IDE through **0.1.54**. Check **Help › About WpfStudio**
 
 ## Reading the clips
 
-In the offline player, press **/** to search for a command, shortcut or phrase, then **Enter** to open the first match. **Esc** clears the search while the search box has focus. Choose **Added after 0.1.19** to explore newer topics. A chapter's full demo counts as newer when any of its topics is, and marks those topics in its list. Select a numbered time beside the video to play from that step. On a narrow screen, use **Topics** to open the chapter list.
+In the player, online or offline, press **/** to search for a command, shortcut or phrase, then **Enter** to open the first match. **Esc** clears the search while the search box has focus. Choose **Added after 0.1.19** to explore newer topics. A chapter's full demo counts as newer when any of its topics is, and marks those topics in its list. Select a numbered time beside the video to play from that step. On a narrow screen, use **Topics** to open the chapter list. The player follows your system's light or dark theme; the round button at the top right switches it, and the browser remembers the choice.
 
 Each chapter opens with a **full demo**: all of its clips in one video, with a short spoken link before each topic. Select a topic beside the video to jump to it. Desktop players such as VLC also list the topics as chapters.
 
 Clips are narrated sequences of WpfStudio screens with on-screen steps and close-ups. Turn on captions in the player, or open **Narration transcript** below a clip, to read the narration. Numbered steps cover the workflow without video. A **Setup tour** shows how to locate or configure a command and can stop before execution, for example before publishing or changing Git history. Thread and value inspection use sample debugger data. Some preview, profiler and DevOps clips use earlier WpfStudio captures, so labels and sample projects can differ.
 
 Use a copy of a project for editing exercises. Check the target before running a task, sending requests, publishing, executing SQL or applying a workspace edit. To try an operation without keeping it, cancel the review before applying.
+
+Each change to this folder on `main` publishes it to GitHub Pages through [the Pages workflow](../../.github/workflows/pages.yml). To see the site as Pages serves it, run `tools/Build-GuideSite.ps1 -Output <empty folder>` and serve that folder.
 
 For deeper investigations, see [XAML inspection](../xaml-feature-tour.md), [memory investigations](../memory-profiler.md), [performance traces](../performance-profiler.md), [DevOps](../devops.md) and [agents and MCP](../mcp.md).

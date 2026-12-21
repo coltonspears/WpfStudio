@@ -133,6 +133,8 @@ $html = @"
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>WpfStudio user guide</title>
+<meta name="color-scheme" content="light dark">
+<script>try { const theme = localStorage.getItem('wpfstudio-guide-theme'); if (theme) document.documentElement.dataset.theme = theme; } catch {}</script>
 <link rel="stylesheet" href="guide.css">
 <script defer src="guide.js"></script>
 </head>
@@ -140,6 +142,7 @@ $html = @"
 <header>
 <a class="brand" href="#start"><img width="34" height="34" src="../images/icon/WpfStudio-256.png" alt="">WpfStudio <span>User guide</span></a>
 <a href="#exercises">Practice files</a>
+<button id="theme" type="button" aria-label="Dark theme" aria-pressed="false" title="Dark theme" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg></button>
 </header>
 <div class="shell">
 <aside>
