@@ -437,9 +437,9 @@ public sealed partial class ShellSmokeTests
             var clock = System.Diagnostics.Stopwatch.StartNew();
             while (true)
             {
-                var shown = await core.ExecuteScriptAsync(BufferScript);
-                if (JsonSerializer.Deserialize<string>(shown)?.Contains(text, StringComparison.Ordinal) == true) break;
-                if (clock.Elapsed > TimeSpan.FromSeconds(seconds)) throw new TimeoutException($"The terminal did not show '{text}'.");
+                var shown = JsonSerializer.Deserialize<string>(await core.ExecuteScriptAsync(BufferScript)) ?? "";
+                if (shown.Contains(text, StringComparison.Ordinal)) break;
+                if (clock.Elapsed > TimeSpan.FromSeconds(seconds)) throw new TimeoutException($"The terminal did not show '{text}'. It ends with:\n{string.Join('\n', shown.TrimEnd().Split('\n').TakeLast(15))}");
                 await Task.Delay(100);
             }
             await core.ExecuteScriptAsync("terminal.options.cursorBlink = false");

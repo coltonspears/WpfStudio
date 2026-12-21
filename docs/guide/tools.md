@@ -2,13 +2,14 @@
 
 [All chapters](README.md) · [Practice files](examples/README.md) · [Offline viewer](index.html#tasks)
 
-[Watch the full demo](walkthroughs/tools.mp4) · 9 minutes · All 9 topics in one narrated video
+[Watch the full demo](walkthroughs/tools.mp4) · 11 minutes · All 10 topics in one narrated video
 
 **In this chapter**
 
 - [Set up a repeatable task](#set-up-a-repeatable-task)
 - [Configure a coding agent](#configure-a-coding-agent)
 - [Choose what an agent can do](#choose-what-an-agent-can-do)
+- [Watch an agent use WpfStudio's tools](#watch-an-agent-use-wpfstudios-tools)
 - [Check the IDE proxy](#check-the-ide-proxy)
 - [Run only the selected SQL](#run-only-the-selected-sql)
 - [Find what keeps an object alive](#find-what-keeps-an-object-alive)
@@ -63,6 +64,27 @@ Use a trusted client and start with the minimum access your task requires. An ag
 7. In the Agents pane, the dot turns green: new sessions get WpfStudio's tools.
 
 Build and test and Start programs also require Control. When a tool is unavailable, check the client's address, its token and the permitted level. Build 0.1.54 exposes affected tests, type relationships, build timing and code metrics. See the [permission guide](../mcp.md).
+
+## Watch an agent use WpfStudio's tools
+
+[Watch the clip](clips/agent-tools.mp4) · 140 seconds · Walkthrough · Requires a newer build than 0.1.19
+
+An agent connected to the MCP server works through the IDE. The language service finds and renames code for it, the Problems list tells it whether a change compiles, the Tests pane runs its tests, and the editor shows what it did. The clip uses a stand-in agent: a script that makes real calls to the server for one fixed task, one call each time you press Enter. A real agent chooses its own calls, and they show up in the same places.
+
+1. Choose Tools › Agents (MCP server), and turn on Run the MCP server.
+2. This task runs the tests: allow Build and test, and let agents save what they change.
+3. Close Settings, and choose New session: the agent gets the server's address and token.
+4. Give it the task. code_references finds every use of Count, in C# and in XAML.
+5. code_rename without apply returns the plan: the files, and the edits in each.
+6. With apply, the IDE's change review opens, and nothing changes until you accept.
+7. problems_list: no errors. The language service checked the change, with no build.
+8. tests_run runs them in the Tests pane, where you watch the same run.
+9. debug_set_breakpoint sets a breakpoint in the code it changed, as you would.
+10. studio_open_file brings a file and line in front of you: here, the new breakpoint.
+11. Under Recent activity, Settings lists every call: the tool, the client and how long it took.
+12. When the task is done, turn the server off.
+
+A tool whose level is off is not offered to the agent at all. A rename always waits for you in the change review, whatever the levels allow, and Undo last workspace edit takes all of it back. Without Agents may save open documents, a rename stays unsaved in the editor, and a test run is refused while a document has unsaved edits. An agent removes only the breakpoints it set, unless it passes `force`. See [every tool and the level it needs](../mcp.md#the-tools).
 
 ## Check the IDE proxy
 

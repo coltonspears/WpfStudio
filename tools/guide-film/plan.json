@@ -3848,6 +3848,10 @@
   "title": "Choose what an agent can do",
   "recording": "mcp"
  },
+ "agent-tools": {
+  "title": "Watch an agent use WpfStudio's tools",
+  "recording": "agent-tools"
+ },
  "proxy": {
   "title": "Check the IDE proxy",
   "aspect": {

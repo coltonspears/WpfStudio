@@ -29,7 +29,7 @@ public sealed partial class ShellSmokeTests
 {
     /// <summary>Every scene, in the order "all" records them: this file's API client scenes, then each chapter's file.</summary>
     private static readonly Dictionary<string, Func<GuideStage, GuideRecorder, Task>> GuideScenes =
-        new(ApiGuideScenes().Concat(XamlGuideScenes()).Concat(AgentGuideScenes()).Concat(ProfilingGuideScenes()).Concat(BenchmarkGuideScenes()));
+        new(ApiGuideScenes().Concat(XamlGuideScenes()).Concat(AgentGuideScenes()).Concat(AgentToolsGuideScenes()).Concat(ProfilingGuideScenes()).Concat(BenchmarkGuideScenes()));
 
     private static Dictionary<string, Func<GuideStage, GuideRecorder, Task>> ApiGuideScenes() => new()
     {

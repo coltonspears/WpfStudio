@@ -5945,7 +5945,7 @@
   ]
  },
  "tools": {
-  "seconds": 536.48,
+  "seconds": 682.22,
   "title": "Tools and profiling",
   "topics": [
    {
@@ -5964,34 +5964,39 @@
     "start": 119.77
    },
    {
+    "id": "agent-tools",
+    "title": "Watch an agent use WpfStudio's tools",
+    "start": 209.37
+   },
+   {
     "id": "proxy",
     "title": "Check the IDE proxy",
-    "start": 209.37
+    "start": 355.1
    },
    {
     "id": "sql",
     "title": "Run only the selected SQL",
-    "start": 243.07
+    "start": 388.8
    },
    {
     "id": "memory",
     "title": "Find what keeps an object alive",
-    "start": 274.92
+    "start": 420.65
    },
    {
     "id": "memory-diff",
     "title": "Compare two heap snapshots",
-    "start": 349.62
+    "start": 495.35
    },
    {
     "id": "performance",
     "title": "Locate a slow operation",
-    "start": 414.72
+    "start": 560.45
    },
    {
     "id": "performance-diff",
     "title": "Compare two performance traces",
-    "start": 481.0
+    "start": 626.73
    }
   ],
   "cues": [
@@ -6247,447 +6252,627 @@
    },
    {
     "start": 209.77,
-    "end": 214.85,
+    "end": 214.6,
+    "text": "Then watch an agent use those tools: a rename, a check and a test run."
+   },
+   {
+    "start": 215.85,
+    "end": 218.38,
+    "text": "Watch an agent use WpfStudio's tools."
+   },
+   {
+    "start": 218.38,
+    "end": 222.55,
+    "text": "Connected to the MCP server, an agent finds code, renames it,"
+   },
+   {
+    "start": 222.55,
+    "end": 227.88,
+    "text": "checks it and tests it through the IDE, and each step shows up where you work."
+   },
+   {
+    "start": 228.68,
+    "end": 233.23,
+    "text": "Choose Tools, then Agents, MCP server, and turn the server on."
+   },
+   {
+    "start": 233.23,
+    "end": 238.23,
+    "text": "It listens on this computer only, and every request needs its token."
+   },
+   {
+    "start": 239.03,
+    "end": 242.75,
+    "text": "This task ends with the tests, so allow Build and test."
+   },
+   {
+    "start": 242.75,
+    "end": 249.05,
+    "text": "Let agents save open documents too, so a rename is written to disk before the tests build it."
+   },
+   {
+    "start": 249.85,
+    "end": 253.3,
+    "text": "Close Settings, and choose New session in the Agents pane."
+   },
+   {
+    "start": 253.3,
+    "end": 256.15,
+    "text": "The session gets the server's address and token,"
+   },
+   {
+    "start": 256.15,
+    "end": 259.78,
+    "text": "so the agent connects at once and lists the tools it may use."
+   },
+   {
+    "start": 259.78,
+    "end": 264.18,
+    "text": "This one is a stand-in that makes one real call each time you press Enter."
+   },
+   {
+    "start": 264.98,
+    "end": 269.43,
+    "text": "Give it the task: rename Count to OpenOrders, then run the tests."
+   },
+   {
+    "start": 269.43,
+    "end": 271.76,
+    "text": "First it asks where Count is used."
+   },
+   {
+    "start": 271.76,
+    "end": 277.58,
+    "text": "The language service answers with every use, the binding in MainWindow.xaml included."
+   },
+   {
+    "start": 278.38,
+    "end": 280.44,
+    "text": "Next it asks for a rename plan."
+   },
+   {
+    "start": 280.44,
+    "end": 285.7,
+    "text": "Nothing changes yet: the plan lists the files and how many edits each one gets."
+   },
+   {
+    "start": 286.5,
+    "end": 288.65,
+    "text": "Then it asks to make the rename."
+   },
+   {
+    "start": 288.65,
+    "end": 293.09,
+    "text": "WpfStudio opens its own change review, and the call waits for you."
+   },
+   {
+    "start": 293.09,
+    "end": 296.92,
+    "text": "Check each file, the binding in MainWindow.xaml included,"
+   },
+   {
+    "start": 296.92,
+    "end": 301.15,
+    "text": "and choose Apply changes: the editor shows the renamed binding."
+   },
+   {
+    "start": 301.95,
+    "end": 304.28,
+    "text": "It checks its work in the Problems list."
+   },
+   {
+    "start": 304.28,
+    "end": 309.35,
+    "text": "The language service has already analysed the change, files that are not open included,"
+   },
+   {
+    "start": 309.35,
+    "end": 312.67,
+    "text": "so the agent knows it compiles without building anything."
+   },
+   {
+    "start": 313.47,
+    "end": 314.91,
+    "text": "Then it runs the tests."
+   },
+   {
+    "start": 314.91,
+    "end": 318.22,
+    "text": "They run in the Tests pane, where you can watch them,"
+   },
+   {
+    "start": 318.22,
+    "end": 321.16,
+    "text": "and the agent gets the totals and any failures."
+   },
+   {
+    "start": 321.96,
+    "end": 323.49,
+    "text": "It can use the debugger too."
+   },
+   {
+    "start": 323.49,
+    "end": 327.2,
+    "text": "Here it sets a breakpoint on the line where Increment adds an order,"
+   },
+   {
+    "start": 327.2,
+    "end": 329.11,
+    "text": "just as you would set one yourself."
+   },
+   {
+    "start": 329.91,
+    "end": 333.58,
+    "text": "Then it brings CounterViewModel.cs in front of you, at that line."
+   },
+   {
+    "start": 333.58,
+    "end": 336.74,
+    "text": "The breakpoint shows in the editor like one of your own."
+   },
+   {
+    "start": 337.54,
+    "end": 341.68,
+    "text": "Every call is listed under Recent activity on the settings page: the tool,"
+   },
+   {
+    "start": 341.68,
+    "end": 346.26,
+    "text": "the client that made it, and how long it took, with the error whenever one failed."
+   },
+   {
+    "start": 347.06,
+    "end": 349.73,
+    "text": "When the task is done, turn the server off."
+   },
+   {
+    "start": 349.73,
+    "end": 353.64,
+    "text": "Nothing can reach WpfStudio's tools until you turn it on again."
+   },
+   {
+    "start": 355.5,
+    "end": 360.58,
     "text": "Agents and the API client both go through the network settings, so check the proxy."
    },
    {
-    "start": 216.23,
-    "end": 217.56,
+    "start": 361.97,
+    "end": 363.3,
     "text": "Check the IDE proxy."
    },
    {
-    "start": 217.56,
-    "end": 220.56,
+    "start": 363.3,
+    "end": 366.3,
     "text": "Use an endpoint you are permitted to contact."
    },
    {
-    "start": 220.56,
-    "end": 225.42,
+    "start": 366.3,
+    "end": 371.16,
     "text": "Test the route before diagnosing authentication errors in the API client."
    },
    {
-    "start": 225.42,
-    "end": 228.09,
+    "start": 371.16,
+    "end": 373.83,
     "text": "Check the agent proxy switch separately."
    },
    {
-    "start": 229.85,
-    "end": 232.6,
+    "start": 375.59,
+    "end": 378.34,
     "text": "Open Settings, then select the Network section."
    },
    {
-    "start": 233.9,
-    "end": 236.77,
+    "start": 379.64,
+    "end": 382.51,
     "text": "Choose a proxy mode, and review the sign-in options."
    },
    {
-    "start": 237.88,
-    "end": 241.75,
+    "start": 383.62,
+    "end": 387.49,
     "text": "Check the agent settings, and use Test connection to verify the route."
    },
    {
-    "start": 243.61,
-    "end": 244.99,
+    "start": 389.34,
+    "end": 390.73,
     "text": "Now to databases."
    },
    {
-    "start": 246.42,
-    "end": 248.15,
+    "start": 392.15,
+    "end": 393.88,
     "text": "Run only the selected SQL."
    },
    {
-    "start": 248.15,
-    "end": 250.81,
+    "start": 393.88,
+    "end": 396.54,
     "text": "Connect to a development database first."
    },
    {
-    "start": 250.81,
-    "end": 256.73,
+    "start": 396.54,
+    "end": 402.46,
     "text": "Run a query that returns the database name, and verify it before running a longer script."
    },
    {
-    "start": 256.73,
-    "end": 258.93,
+    "start": 402.46,
+    "end": 404.66,
     "text": "This tour stops before executing."
    },
    {
-    "start": 260.64,
-    "end": 263.15,
+    "start": 406.37,
+    "end": 408.88,
     "text": "Open SQL Server and choose a connection."
    },
    {
-    "start": 264.47,
-    "end": 267.75,
+    "start": 410.2,
+    "end": 413.48,
     "text": "Check the server, the database and the authentication method."
    },
    {
-    "start": 268.93,
-    "end": 270.91,
+    "start": 414.66,
+    "end": 416.64,
     "text": "Select a query before Execute."
    },
    {
-    "start": 270.91,
-    "end": 273.62,
+    "start": 416.64,
+    "end": 419.35,
     "text": "An empty selection runs the whole script."
    },
    {
-    "start": 275.32,
-    "end": 277.88,
+    "start": 421.05,
+    "end": 423.61,
     "text": "Then profiling, starting with memory."
    },
    {
-    "start": 279.15,
-    "end": 281.09,
+    "start": 424.88,
+    "end": 426.82,
     "text": "Find what keeps an object alive."
    },
    {
-    "start": 281.09,
-    "end": 285.27,
+    "start": 426.82,
+    "end": 431.0,
     "text": "The memory profiler takes a snapshot of a running app's managed heap,"
    },
    {
-    "start": 285.27,
-    "end": 287.76,
+    "start": 431.0,
+    "end": 433.49,
     "text": "and shows why each object is still there."
    },
    {
-    "start": 288.56,
-    "end": 290.89,
+    "start": 434.29,
+    "end": 436.62,
     "text": "Choose Tools, then Memory profiler."
    },
    {
-    "start": 290.89,
-    "end": 297.95,
+    "start": 436.62,
+    "end": 443.68,
     "text": "Pick the running app, here a practice app that opened and closed a few customer pages, and choose Capture."
    },
    {
-    "start": 297.95,
-    "end": 299.42,
+    "start": 443.68,
+    "end": 445.15,
     "text": "The app keeps running."
    },
    {
-    "start": 300.22,
-    "end": 301.58,
+    "start": 445.95,
+    "end": 447.31,
     "text": "Start with Findings."
    },
    {
-    "start": 301.58,
-    "end": 305.44,
+    "start": 447.31,
+    "end": 451.17,
     "text": "Here, some objects are kept alive only by event handlers."
    },
    {
-    "start": 305.44,
-    "end": 310.59,
+    "start": 451.17,
+    "end": 456.32,
     "text": "That is a common leak: a page that subscribed to an event that lives longer,"
    },
    {
-    "start": 310.59,
-    "end": 312.15,
+    "start": 456.32,
+    "end": 457.88,
     "text": "and never unsubscribed."
    },
    {
-    "start": 312.95,
-    "end": 314.71,
+    "start": 458.68,
+    "end": 460.44,
     "text": "Open Details and next steps."
    },
    {
-    "start": 314.71,
-    "end": 317.97,
+    "start": 460.44,
+    "end": 463.7,
     "text": "It says what to check, and lists the types involved."
    },
    {
-    "start": 317.97,
-    "end": 321.29,
+    "start": 463.7,
+    "end": 467.02,
     "text": "Choose one to open an instance in the object browser."
    },
    {
-    "start": 322.09,
-    "end": 324.62,
+    "start": 467.82,
+    "end": 470.35,
     "text": "Compare its own size with what it retains."
    },
    {
-    "start": 324.62,
-    "end": 329.32,
+    "start": 470.35,
+    "end": 475.05,
     "text": "The page itself is small, but it keeps its whole list of orders alive with it."
    },
    {
-    "start": 330.12,
-    "end": 331.19,
+    "start": 475.85,
+    "end": 476.92,
     "text": "Open Why alive."
    },
    {
-    "start": 331.19,
-    "end": 336.02,
+    "start": 476.92,
+    "end": 481.75,
     "text": "Each path runs from a root down to this object: here a static event,"
    },
    {
-    "start": 336.02,
-    "end": 340.5,
+    "start": 481.75,
+    "end": 486.23,
     "text": "its list of handlers, and the handler that points at this page."
    },
    {
-    "start": 341.3,
-    "end": 344.09,
+    "start": 487.03,
+    "end": 489.82,
     "text": "Choose Graph to see the same owners drawn as a graph,"
    },
    {
-    "start": 344.09,
-    "end": 348.15,
+    "start": 489.82,
+    "end": 493.88,
     "text": "with the roots at the top, and follow each reference back to where it starts."
    },
    {
-    "start": 350.02,
-    "end": 352.43,
+    "start": 495.75,
+    "end": 498.16,
     "text": "One snapshot shows what's alive."
    },
    {
-    "start": 352.43,
-    "end": 354.24,
+    "start": 498.16,
+    "end": 499.98,
     "text": "Two show what's growing."
    },
    {
-    "start": 355.37,
-    "end": 357.07,
+    "start": 501.1,
+    "end": 502.8,
     "text": "Compare two heap snapshots."
    },
    {
-    "start": 357.07,
-    "end": 361.1,
+    "start": 502.8,
+    "end": 506.83,
     "text": "Capture once the app has settled, repeat what you suspect leaks,"
    },
    {
-    "start": 361.1,
-    "end": 363.3,
+    "start": 506.83,
+    "end": 509.03,
     "text": "and capture again to see what grew."
    },
    {
-    "start": 364.1,
-    "end": 366.39,
+    "start": 509.83,
+    "end": 512.12,
     "text": "Open Tools, then Memory profiler."
    },
    {
-    "start": 366.39,
-    "end": 370.42,
+    "start": 512.12,
+    "end": 516.15,
     "text": "Pick the app, and capture once it has started and settled."
    },
    {
-    "start": 372.61,
-    "end": 374.02,
+    "start": 518.34,
+    "end": 519.75,
     "text": "Choose Set baseline."
    },
    {
-    "start": 374.02,
-    "end": 377.96,
+    "start": 519.75,
+    "end": 523.69,
     "text": "Later captures are compared with this one, type by type."
    },
    {
-    "start": 378.76,
-    "end": 381.74,
+    "start": 524.49,
+    "end": 527.47,
     "text": "Repeat the same workflow a few times in the app,"
    },
    {
-    "start": 381.74,
-    "end": 385.72,
+    "start": 527.47,
+    "end": 531.45,
     "text": "here opening and closing customer pages, and then capture again."
    },
    {
-    "start": 386.52,
-    "end": 387.44,
+    "start": 532.25,
+    "end": 533.17,
     "text": "Open Snapshots."
    },
    {
-    "start": 387.44,
-    "end": 389.35,
+    "start": 533.17,
+    "end": 535.08,
     "text": "The history shows each capture,"
    },
    {
-    "start": 389.35,
-    "end": 394.51,
+    "start": 535.08,
+    "end": 540.24,
     "text": "and the table shows how the count and size of every type changed since the baseline."
    },
    {
-    "start": 395.31,
-    "end": 400.15,
+    "start": 541.04,
+    "end": 545.88,
     "text": "Choose Growing, and My code, to keep only the types of your own code that grew."
    },
    {
-    "start": 400.15,
-    "end": 404.13,
+    "start": 545.88,
+    "end": 549.86,
     "text": "The page type grew by one instance for each page that was closed."
    },
    {
-    "start": 404.93,
-    "end": 407.32,
+    "start": 550.66,
+    "end": 553.05,
     "text": "Double-click a type that keeps growing."
    },
    {
-    "start": 407.32,
-    "end": 409.52,
+    "start": 553.05,
+    "end": 555.25,
     "text": "Types lists its surviving instances,"
    },
    {
-    "start": 409.52,
-    "end": 413.26,
+    "start": 555.25,
+    "end": 558.99,
     "text": "and shows that all of them are kept by the same static event."
    },
    {
-    "start": 415.12,
-    "end": 418.75,
+    "start": 560.85,
+    "end": 564.48,
     "text": "From memory to speed: find a slow operation."
    },
    {
-    "start": 420.0,
-    "end": 421.57,
+    "start": 565.73,
+    "end": 567.3,
     "text": "Locate a slow operation."
    },
    {
-    "start": 421.57,
-    "end": 427.78,
+    "start": 567.3,
+    "end": 573.51,
     "text": "Record the app while you make the delay happen once, then narrow the trace down to that moment."
    },
    {
-    "start": 428.58,
-    "end": 431.31,
+    "start": 574.31,
+    "end": 577.04,
     "text": "Choose Tools, then Performance profiler."
    },
    {
-    "start": 431.31,
-    "end": 434.05,
+    "start": 577.04,
+    "end": 579.78,
     "text": "Pick the running app, and choose Record."
    },
    {
-    "start": 436.19,
-    "end": 438.7,
+    "start": 581.92,
+    "end": 584.43,
     "text": "Make the delay happen once in the app,"
    },
    {
-    "start": 438.7,
-    "end": 443.05,
+    "start": 584.43,
+    "end": 588.78,
     "text": "here recalculating the order totals, then choose Stop and analyze."
    },
    {
-    "start": 443.85,
-    "end": 445.22,
+    "start": 589.58,
+    "end": 590.95,
     "text": "Read Findings first."
    },
    {
-    "start": 445.22,
-    "end": 449.53,
+    "start": 590.95,
+    "end": 595.26,
     "text": "A UI freeze says which thread was busy, when, and for how long."
    },
    {
-    "start": 449.53,
-    "end": 452.48,
+    "start": 595.26,
+    "end": 598.21,
     "text": "The thread timeline shows the same stretch."
    },
    {
-    "start": 453.28,
-    "end": 454.52,
+    "start": 599.01,
+    "end": 600.25,
     "text": "Choose the evidence."
    },
    {
-    "start": 454.52,
-    "end": 457.38,
+    "start": 600.25,
+    "end": 603.11,
     "text": "The timeline selects that time on that thread,"
    },
    {
-    "start": 457.38,
-    "end": 460.54,
+    "start": 603.11,
+    "end": 606.27,
     "text": "and every view now counts only what happened there."
    },
    {
-    "start": 461.34,
-    "end": 462.77,
+    "start": 607.07,
+    "end": 608.5,
     "text": "Open the flame graph."
    },
    {
-    "start": 462.77,
-    "end": 468.42,
+    "start": 608.5,
+    "end": 614.15,
     "text": "Width is time, so the widest box of your own code is where the time went: FindRate,"
    },
    {
-    "start": 468.42,
-    "end": 469.98,
+    "start": 614.15,
+    "end": 615.71,
     "text": "called for every order."
    },
    {
-    "start": 470.78,
-    "end": 474.07,
+    "start": 616.51,
+    "end": 619.8,
     "text": "Open Hot spots, which ranks methods by their own time."
    },
    {
-    "start": 474.07,
-    "end": 479.55,
+    "start": 619.8,
+    "end": 625.28,
     "text": "Select FindRate, and the inspector shows which method calls it, and what it calls in turn."
    },
    {
-    "start": 481.4,
-    "end": 484.08,
+    "start": 627.13,
+    "end": 629.82,
     "text": "And to check a fix, compare two traces."
    },
    {
-    "start": 485.32,
-    "end": 487.42,
+    "start": 631.05,
+    "end": 633.15,
     "text": "Compare two performance traces."
    },
    {
-    "start": 487.42,
-    "end": 490.67,
+    "start": 633.15,
+    "end": 636.4,
     "text": "Record the same steps before and after a change,"
    },
    {
-    "start": 490.67,
-    "end": 494.47,
+    "start": 636.4,
+    "end": 640.2,
     "text": "and WpfStudio lines the two traces up, method by method."
    },
    {
-    "start": 495.27,
-    "end": 497.95,
+    "start": 641.0,
+    "end": 643.68,
     "text": "Start from the trace of the slow version."
    },
    {
-    "start": 497.95,
-    "end": 499.91,
+    "start": 643.68,
+    "end": 645.64,
     "text": "Hot spots puts FindRate first,"
    },
    {
-    "start": 499.91,
-    "end": 504.88,
+    "start": 645.64,
+    "end": 650.61,
     "text": "and its callers show RecalculateTotals asks for a rate once for every order."
    },
    {
-    "start": 505.68,
-    "end": 508.71,
+    "start": 651.41,
+    "end": 654.44,
     "text": "After changing FindRate to look the rate up by region,"
    },
    {
-    "start": 508.71,
-    "end": 513.3,
+    "start": 654.44,
+    "end": 659.03,
     "text": "record the same steps again, with the same input and the same build configuration."
    },
    {
-    "start": 514.1,
-    "end": 518.05,
+    "start": 659.83,
+    "end": 663.78,
     "text": "Open Compare, and choose the earlier trace as the one to compare with."
    },
    {
-    "start": 518.85,
-    "end": 520.79,
+    "start": 664.58,
+    "end": 666.52,
     "text": "The largest changes come first."
    },
    {
-    "start": 520.79,
-    "end": 526.81,
+    "start": 666.52,
+    "end": 672.54,
     "text": "FindRate's own time fell the most, and the summary shows how much less time the same steps took."
    },
    {
-    "start": 528.67,
-    "end": 530.31,
+    "start": 674.4,
+    "end": 676.04,
     "text": "That's tools and profiling."
    },
    {
-    "start": 530.31,
-    "end": 534.81,
+    "start": 676.04,
+    "end": 680.54,
     "text": "Each topic also has its own page in the guide, with the steps written out."
    }
   ]
