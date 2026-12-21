@@ -1,0 +1,77 @@
+{
+  "about": [
+    "The groups CI runs the test projects in, each on a runner of its own (.github/workflows/ci.yml, tools/Get-TestGroup.ps1).",
+    "Every test project of WpfStudio.sln is in one group, or CI fails. A group runs its projects one at a time, in this order:",
+    "on one four-core runner, several at once start more hosts, workers and databases than it serves within the tests' time budgets.",
+    "A project too long for one runner is in several groups. Each names the test classes it takes by the start of their names,",
+    "and exactly one says \"rest\", which takes every class the others do not name, so a new class is never left out.",
+    "The minutes are the tests' own on a runner of middling speed. Keep the groups about equal: the longest one is what a pull request waits for."
+  ],
+  "groups": [
+    {
+      "id": "core",
+      "name": "Core, API, MCP, profiling, database, code assist",
+      "minutes": 4,
+      "projects": [
+        { "path": "tests/WpfStudio.Core.Tests" },
+        { "path": "tests/WpfStudio.Database.Tests" },
+        { "path": "tests/WpfStudio.Profiling.Tests" },
+        { "path": "tests/WpfStudio.CodeAssist.Tests" },
+        { "path": "tests/WpfStudio.Api.Tests" },
+        { "path": "tests/WpfStudio.Mcp.Tests" }
+      ]
+    },
+    {
+      "id": "workspace-xaml",
+      "name": "Workspace, XAML names and symbols",
+      "minutes": 5,
+      "projects": [
+        { "path": "tests/WpfStudio.Workspace.Tests", "classes": ["XamlLive", "XamlName", "XamlProject", "XamlSymbol"] }
+      ]
+    },
+    {
+      "id": "workspace",
+      "name": "Workspace, the rest",
+      "minutes": 5,
+      "projects": [
+        { "path": "tests/WpfStudio.Workspace.Tests", "classes": "rest" }
+      ]
+    },
+    {
+      "id": "shell-git-xaml",
+      "name": "Shell, Git, XAML and projects",
+      "minutes": 4,
+      "projects": [
+        { "path": "tests/WpfStudio.Shell.Tests", "classes": ["Git", "Project", "Xaml"] }
+      ]
+    },
+    {
+      "id": "shell",
+      "name": "Shell, the rest",
+      "minutes": 4,
+      "projects": [
+        { "path": "tests/WpfStudio.Shell.Tests", "classes": "rest" }
+      ]
+    },
+    {
+      "id": "app",
+      "name": "App and native view",
+      "about": "The native view first: the shell smoke test in App keeps its five-second start budget only once WPF has been used on the runner.",
+      "minutes": 5,
+      "projects": [
+        { "path": "tests/WpfStudio.NativeView.Tests" },
+        { "path": "tests/WpfStudio.App.Tests" }
+      ]
+    },
+    {
+      "id": "hosts",
+      "name": "Runtime, preview and inspection",
+      "minutes": 4,
+      "projects": [
+        { "path": "tests/WpfStudio.Runtime.Tests" },
+        { "path": "tests/WpfStudio.Preview.Tests" },
+        { "path": "tests/WpfStudio.Inspection.Tests" }
+      ]
+    }
+  ]
+}
