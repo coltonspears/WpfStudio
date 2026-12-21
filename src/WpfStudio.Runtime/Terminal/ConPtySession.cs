@@ -85,6 +85,9 @@ public sealed class ConPtySession : IAsyncDisposable
             var command = new StringBuilder('"' + executable + '"' + (string.IsNullOrWhiteSpace(arguments) ? "" : " " + arguments));
             ProcessInformation information;
             var block = options.Environment is { } variables ? Marshal.StringToHGlobalUni(EnvironmentBlock(variables)) : 0;
+            // Whether Ctrl+C is ignored passes from a process to those it starts. A WpfStudio started by a shell that ignores it,
+            // as Git Bash does for what it runs in the background, would pass that on, and Ctrl+C would do nothing in the terminal.
+            _ = Native.SetConsoleCtrlHandler(0, false);
             // Suspended (0x4): the program runs only once it is held below. One that ends at once, such as `cmd /c echo`, could
             // otherwise end before it is looked up by id, and that lookup fails for a process that is no longer running.
             try { Check(Native.CreateProcess(executable, command, 0, 0, false, 0x00080000 | 0x00000400 | 0x00000004, block, workingDirectory, ref startup, out information)); }
@@ -265,6 +268,7 @@ public sealed class ConPtySession : IAsyncDisposable
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "CreateProcessW")] [return: MarshalAs(UnmanagedType.Bool)] internal static extern bool CreateProcess(string? application, StringBuilder command, nint processAttributes, nint threadAttributes, [MarshalAs(UnmanagedType.Bool)] bool inherit, uint flags, nint environment, string directory, ref StartupInfoEx startup, out ProcessInformation process);
         [DllImport("kernel32.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)] internal static extern bool TerminateProcess(nint process, uint exitCode);
         [DllImport("kernel32.dll", SetLastError = true)] internal static extern uint ResumeThread(nint thread);
+        [DllImport("kernel32.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)] internal static extern bool SetConsoleCtrlHandler(nint handler, [MarshalAs(UnmanagedType.Bool)] bool add);
         [DllImport("kernel32.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)] internal static extern bool CloseHandle(nint handle);
     }
 }

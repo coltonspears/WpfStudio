@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Text;
 using WpfStudio.Runtime.Terminal;
 
@@ -5,9 +6,16 @@ namespace WpfStudio.Runtime.Tests;
 
 public sealed class TerminalIntegrationTests
 {
-    [Fact]
-    public async Task UnicodeAndControlCTravelThroughThePseudoconsole()
+    /// <param name="ignored">
+    /// Whether this process ignores Ctrl+C, as one started by Git Bash in the background does and as the programs it starts
+    /// would then do too. The terminal's program must not, whatever started the tests or WpfStudio.
+    /// </param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UnicodeAndControlCTravelThroughThePseudoconsole(bool ignored)
     {
+        Assert.True(SetConsoleCtrlHandler(0, ignored));
         await using var session = new ConPtySession(Environment.GetEnvironmentVariable("COMSPEC")!, "/Q", Path.GetTempPath());
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         var text = new StringBuilder();
@@ -55,4 +63,8 @@ public sealed class TerminalIntegrationTests
         await session.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(10));
         Assert.Contains("CONPTY_RUNTIME_TEST_OK", text.ToString());
     }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetConsoleCtrlHandler(nint handler, [MarshalAs(UnmanagedType.Bool)] bool add);
 }
