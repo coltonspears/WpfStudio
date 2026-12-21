@@ -246,6 +246,27 @@ public sealed class DebuggerFlowTests
     });
 
     [Fact]
+    public Task AStopSeenBeforeContinueIsAnsweredStaysPaused() => WithAttachedModelAsync("debug-stop-before-answer", async model =>
+    {
+        await Until(() => model.IsStopped);
+        await model.ContinueCommand.ExecuteAsync(null);
+        await Until(() => model.Status == "Paused · breakpoint");
+        Assert.True(model.IsStopped);
+        Assert.Equal("", model.Error);
+    });
+
+    [Fact]
+    public Task ATracepointHitBeforeContinueIsAnsweredLeavesTheProgramRunning() => WithAttachedModelAsync("debug-stop-before-answer", async model =>
+    {
+        await Until(() => model.IsStopped && model.Breakpoints.Single().AdapterId == 100);
+        await model.ContinueCommand.ExecuteAsync(null);
+        await Until(() => model.Output.Contains("hit 1", StringComparison.Ordinal));
+        Assert.False(model.IsStopped);
+        Assert.Equal("Running", model.Status);
+        Assert.Equal("", model.Error);
+    }, breakpoint => breakpoint.LogMessage = "hit $HITCOUNT");
+
+    [Fact]
     public Task LaunchSendsTheChosenOptions() => WithAttachedModelAsync("debug-modules", async model =>
     {
         await Until(() => model.Output.Contains("launch ", StringComparison.Ordinal));
