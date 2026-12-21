@@ -30,21 +30,16 @@ public static class ProcessEnding
     /// each of those has the same working directory.
     /// </summary>
     /// <param name="timeout">How long to wait after the kill; <see cref="KillWait"/> when null.</param>
+    /// <param name="leftovers">
+    /// Also end what the process started when it has already ended by itself. Otherwise that is left alone: a command that is
+    /// done may have started a program that is meant to go on.
+    /// </param>
     /// <returns>Whether all of them ended in time. Never throws: callers run this inside their own cleanup, which must finish.</returns>
     /// <remarks>The kill is made before this returns; only the wait is left to the task.</remarks>
-    public static Task<bool> KillTreeAsync(Process process, TimeSpan? timeout = null)
+    public static Task<bool> KillTreeAsync(Process process, TimeSpan? timeout = null, bool leftovers = false)
     {
         var wait = timeout ?? KillWait;
-        // Found before the kill, which leaves no way from the root to them once those between have ended.
-        var descendants = Descendants.Of(process);
-        // What a process that ended by itself left running is not part of the kill, so it is not waited for either.
-        if (!TryKill(process, entireProcessTree: true))
-        {
-            descendants.Dispose();
-            return WaitAsync(process, wait);
-        }
-        // One started while the kill was going through the tree was ended by it as well.
-        descendants.Find();
+        if (Kill(process, leftovers) is not { } descendants) return WaitAsync(process, wait);
         return Task.Run(() =>
         {
             using (descendants)
@@ -55,6 +50,10 @@ public static class ProcessEnding
             }
         });
     }
+
+    /// <summary>The kill of <see cref="KillTreeAsync"/> without its wait, for a caller that cannot await.</summary>
+    /// <inheritdoc cref="KillTreeAsync" path="/param"/>
+    public static void KillTree(Process process, bool leftovers = false) => Kill(process, leftovers)?.Dispose();
 
     /// <summary>Asks the system to end a process, or with <paramref name="entireProcessTree"/> everything it started too, without waiting or throwing.</summary>
     /// <returns>Whether it was still running.</returns>
@@ -71,6 +70,25 @@ public static class ProcessEnding
         {
             return exception is AggregateException;
         }
+    }
+
+    /// <summary>Kills the tree and returns its descendants, to wait for; null when the root had ended and what it left stays.</summary>
+    private static Descendants? Kill(Process process, bool leftovers)
+    {
+        // Found before the kill, which leaves no way from the root to them once those between have ended.
+        var descendants = Descendants.Of(process);
+        if (!TryKill(process, entireProcessTree: true) && !leftovers)
+        {
+            descendants.Dispose();
+            return null;
+        }
+        // One started while the kill was going through the tree was ended by it as well.
+        descendants.Find();
+        if (!leftovers) return descendants;
+        // Each can start another until it is ended itself.
+        do descendants.Kill();
+        while (descendants.Find());
+        return descendants;
     }
 
     private static bool Wait(Process process, TimeSpan timeout)
@@ -108,9 +126,11 @@ public static class ProcessEnding
             return descendants;
         }
 
-        public void Find()
+        /// <returns>Whether there were any that were not known before.</returns>
+        public bool Find()
         {
-            if (_started.Count == 0) return;
+            if (_started.Count == 0) return false;
+            var known = _handles.Count;
             var running = Native.Processes();
             // A child can be listed before its parent, so the list is gone through until nothing is added.
             for (var found = true; found;)
@@ -119,11 +139,18 @@ public static class ProcessEnding
                 foreach (var (id, parent) in running)
                     if (!_started.ContainsKey(id) && _started.TryGetValue(parent, out var parentStarted)) found |= Add(id, parentStarted);
             }
+            return _handles.Count > known;
+        }
+
+        // One that has ended already refuses, and that is all right.
+        public void Kill()
+        {
+            foreach (var handle in _handles) _ = Native.TerminateProcess(handle, -1);
         }
 
         private bool Add(int id, long parentStarted)
         {
-            var handle = Native.OpenProcess(Native.Synchronize | Native.QueryLimitedInformation, false, id);
+            var handle = Native.OpenProcess(Native.Terminate | Native.Synchronize | Native.QueryLimitedInformation, false, id);
             // A process keeps its parent's id after the parent has ended, and the id can then belong to a newer process.
             if (handle.IsInvalid || !Native.GetProcessTimes(handle, out var started, out _, out _, out _) || started < parentStarted)
             {
@@ -153,6 +180,7 @@ public static class ProcessEnding
 
     private static class Native
     {
+        public const int Terminate = 0x1;
         public const int Synchronize = 0x00100000;
         public const int QueryLimitedInformation = 0x1000;
         private const uint SnapshotOfProcesses = 0x2;
@@ -202,6 +230,10 @@ public static class ProcessEnding
         [DllImport("kernel32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
         public static extern bool GetProcessTimes(SafeProcessHandle process, out long created, out long exited, out long kernel, out long user);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool TerminateProcess(SafeProcessHandle process, int exitCode);
 
         [DllImport("kernel32.dll", SetLastError = true)]
         public static extern uint WaitForSingleObject(SafeProcessHandle handle, uint milliseconds);

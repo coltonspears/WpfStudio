@@ -42,6 +42,23 @@ public sealed class ProcessEndingTests
         }
     }
 
+    /// <summary>A command prompt that starts PowerShell and ends at once, as a language worker does when its connection closes.</summary>
+    [Fact]
+    public async Task WhatAnEndedProcessLeftRunningIsEndedOnlyWhenAsked()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        using var ended = Start(Path.GetTempPath(), "/d /c start /b powershell.exe -NoProfile -NonInteractive -Command \"$PID; Start-Sleep -Seconds 120\"");
+        var id = await ended.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(60));
+        using var left = Process.GetProcessById(int.Parse(id!, CultureInfo.InvariantCulture));
+        await ended.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(30));
+
+        Assert.True(await ProcessEnding.KillTreeAsync(ended));
+        Assert.False(left.HasExited);
+
+        Assert.True(await ProcessEnding.KillTreeAsync(ended, leftovers: true));
+        Assert.True(left.WaitForExit(0));
+    }
+
     /// <summary>WpfStudio may end right after it cancels what is running, so the kill cannot be left to another thread.</summary>
     [Fact]
     public async Task CancellingKillsTheProcessBeforeTheCallReturns()

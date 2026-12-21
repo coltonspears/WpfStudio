@@ -132,7 +132,8 @@ public sealed class WorkerProcessHost(WorkerProcessOptions options) : IDisposabl
     public void Kill(TimeSpan? waitForExit = null)
     {
         if (_process is not { } process) return;
-        ProcessEnding.TryKill(process, options.KillProcessTree);
+        if (options.KillProcessTree) ProcessEnding.KillTree(process, leftovers: true);
+        else ProcessEnding.TryKill(process);
         if (waitForExit is not { } wait) return;
         try { process.WaitForExit(wait); }
         catch (Exception exception) when (exception is InvalidOperationException or Win32Exception) { }
@@ -145,14 +146,16 @@ public sealed class WorkerProcessHost(WorkerProcessOptions options) : IDisposabl
         {
             _pipe?.Dispose();
             if (_process is not { } process) return;
-            // Its working directory is often the workspace, which is free only once the process has really ended, and with it
-            // any it started, such as an evaluation that runs in a project's folder.
-            if (grace > TimeSpan.Zero && await ProcessEnding.WaitAsync(process, grace).ConfigureAwait(false)) return;
+            // Its working directory is often the workspace, which is free only once the process has really ended.
+            var ended = grace > TimeSpan.Zero && await ProcessEnding.WaitAsync(process, grace).ConfigureAwait(false);
             if (options.KillProcessTree)
             {
-                await ProcessEnding.KillTreeAsync(process, ExitWait).ConfigureAwait(false);
+                // The closed pipe can make the worker end by itself, before it is killed. What it started then goes on without
+                // it in the same folder: Roslyn's build host and MSBuild, for as long as the project takes to load.
+                await ProcessEnding.KillTreeAsync(process, ExitWait, leftovers: true).ConfigureAwait(false);
                 return;
             }
+            if (ended) return;
             ProcessEnding.TryKill(process);
             await ProcessEnding.WaitAsync(process, ExitWait).ConfigureAwait(false);
         }
