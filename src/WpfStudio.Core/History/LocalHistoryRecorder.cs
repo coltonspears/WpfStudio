@@ -1,6 +1,5 @@
 using System.Text;
 using System.Threading.Channels;
-using WpfStudio.Core.Text;
 
 namespace WpfStudio.Core.History;
 
@@ -36,27 +35,6 @@ public sealed class LocalHistoryRecorder : IAsyncDisposable
     {
         if (Store.RelativePath(path) is not { } relative || LocalHistoryRules.IsExcluded(relative)) return;
         Enqueue(async token => { await Store.AddAsync(path, text, reason, label, coalesce, token, encoding).ConfigureAwait(false); AfterWrite(); });
-    }
-
-    /// <summary>Queues the file's text as it is on disk when the queue reaches it; nothing when it is missing or too large.</summary>
-    public void RecordFromDisk(string path, LocalHistoryReason reason, bool coalesce = false)
-    {
-        if (Store.RelativePath(path) is not { } relative || LocalHistoryRules.IsExcluded(relative)) return;
-        Enqueue(async token =>
-        {
-            var file = new FileInfo(path);
-            if (!file.Exists || file.Length > Store.Limits.MaxFileBytes) return;
-            byte[] bytes;
-            // Shared, as the document store reads: another program may be writing the file at this moment.
-            await using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 4096, FileOptions.Asynchronous))
-            {
-                bytes = new byte[stream.Length];
-                await stream.ReadExactlyAsync(bytes, token).ConfigureAwait(false);
-            }
-            var (text, encoding) = TextEncoding.Decode(bytes);
-            await Store.AddAsync(path, text, reason, coalesce: coalesce, cancellationToken: token, encoding: encoding).ConfigureAwait(false);
-            AfterWrite();
-        });
     }
 
     /// <summary>Queues the last text of a file that is gone; nothing when the file still exists once the queue reaches it.</summary>

@@ -121,10 +121,10 @@ public sealed class LocalHistoryCapture : IDisposable
 
     private void Opened(EditorViewModel document)
     {
-        if (Recorder is not { } recorder || document.IsReadOnly) return;
-        // A recovered document opens with unsaved text; the baseline is the file on disk.
-        if (!document.State.IsDirty) recorder.Record(document.State.Path, document.State.Content, LocalHistoryReason.Opened, encoding: document.State.Encoding);
-        else if (document.State.DiskHash is not null) recorder.RecordFromDisk(document.State.Path, LocalHistoryReason.Opened);
+        if (Recorder is not { } recorder || document.IsReadOnly || document.State.DiskHash is null) return;
+        // The baseline is the file on disk, as the document read it. One that opens with unsaved text, recovered or left by a
+        // cleanup that could not write it, still has that text, and the file itself may be held by another program just now.
+        recorder.Record(document.State.Path, document.State.SavedText, LocalHistoryReason.Opened, encoding: document.State.Encoding);
     }
 
     private void DocumentsChanged(object? sender, NotifyCollectionChangedEventArgs args)
