@@ -292,7 +292,9 @@ public sealed class FormatOnSaveShellTests
             Assert.Contains("Code cleanup saved " + first, shell.Output, StringComparison.Ordinal);
             Assert.Contains("Code cleanup could not save " + locked, shell.Output, StringComparison.Ordinal);
 
-            // Its tab opened while the file was still held, and the history has the text on disk all the same.
+            // Its tab opened while the file was still held, and the history has the text on disk all the same: the document
+            // has it, so the file is not read again, and nothing follows the cleanup's line in the status bar.
+            Assert.Contains("could not be saved: C.cs", shell.Status, StringComparison.Ordinal);
             await shell.History.ShowFileAsync(locked);
             Assert.Contains(shell.History.Items, item => item.Entry.Reason == LocalHistoryReason.Opened);
             Assert.DoesNotContain("Local history could not keep a version", shell.Output, StringComparison.Ordinal);

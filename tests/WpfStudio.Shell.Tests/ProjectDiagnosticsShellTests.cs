@@ -51,7 +51,8 @@ public sealed class ProjectDiagnosticsShellTests
         editor.State.Content = Source.Replace("private int _unused;", "private int _unused; private int _second;", StringComparison.Ordinal);
         await WaitForAsync(() => Ids(editor).Count(id => id == "CS0169") == 2);
         Assert.True(before > 0, "The push did not arrive with diagnostics on screen.");
-        Assert.Equal(before, after);
+        // Never fewer. The edit's own results can arrive between the two handlers, and they only add to what was there.
+        Assert.True(after >= before, $"The push took {before - after} of {before} diagnostics off the screen.");
         Assert.True(symbolContextHeld, "The push invalidated a symbol operation in progress.");
 
         // Settled, with lenses current. A push must leave those lenses and every revision alone, and must not loop.

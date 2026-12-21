@@ -185,7 +185,8 @@ public sealed class MemoryLeakAndSamplerTests
         timeline.IsMonitorActive = true;
         timeline.Watch(new ProfileProcess(100, "Target", 1024, 42, "10.0"));
 
-        var workerThread = await sampledOnThread.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        // Only against a hang: the sample waits for a thread of the pool, which other tests can keep busy for seconds.
+        var workerThread = await sampledOnThread.Task.WaitAsync(TimeSpan.FromMinutes(1));
         Assert.NotEqual(callingThread, workerThread);
 
         // Rapid Watch/Stop cycles must not throw or leave stale CTS references.

@@ -58,7 +58,7 @@ public sealed class XamlResourceEditorTests
         var consumer = test.Shell.ActiveDocument!;
         int position = Position(consumer.State.Content);
         // The files were written a moment ago, and word of that can still arrive and overtake a request.
-        var disk = await UndisturbedAsync(consumer, async token => (
+        var disk = await consumer.AskAsync(async token => (
             Completion: await consumer.CompleteAsync(position, token),
             Hover: await consumer.HoverAsync(position + 1, token),
             Definition: await consumer.XamlDefinitionAsync(position + 1, token)));
@@ -75,12 +75,12 @@ public sealed class XamlResourceEditorTests
         // rescheduled by the resource overlay notification.
         await UntilAsync(() => consumer.Diagnostics.Any(item => item.Id == "XAMLBIND001"));
         Assert.Equal(consumerVersion, consumer.State.Version);
-        var completion = await UndisturbedAsync(consumer, token => consumer.CompleteAsync(position, token));
+        var completion = await consumer.AskAsync(token => consumer.CompleteAsync(position, token));
         Assert.Contains(completion.Items, item => item.DisplayText == "Title");
         Assert.DoesNotContain(completion.Items, item => item.DisplayText == "Name");
         consumer.State.Content = View("Title");
         position = Position(consumer.State.Content);
-        var unsaved = await UndisturbedAsync(consumer, async token => (
+        var unsaved = await consumer.AskAsync(async token => (
             Hover: await consumer.HoverAsync(position + 1, token),
             Definition: await consumer.XamlDefinitionAsync(position + 1, token)));
         Assert.Contains("Order", Assert.IsType<XamlHoverInfo>(unsaved.Hover).Text);
@@ -172,25 +172,12 @@ public sealed class XamlResourceEditorTests
     /// superseded resources, as the case above checks, so the observation is repeated until nothing overtakes it.
     /// </summary>
     private static Task<(WorkspaceDiagnostic[] Diagnostics, CompletionResult Completion)> SettledAsync(EditorViewModel editor, int position) =>
-        UndisturbedAsync(editor, async token =>
+        editor.AskAsync(async token =>
         {
             await editor.RefreshAnalysisAsync(token);
             var diagnostics = editor.Diagnostics.ToArray();
             return (diagnostics, await editor.CompleteAsync(position, token));
         });
-
-    /// <summary>What an editor answers when no resource change overtakes the question, which is asked again until none does.</summary>
-    private static async Task<T> UndisturbedAsync<T>(EditorViewModel editor, Func<CancellationToken, Task<T>> ask)
-    {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
-        while (true)
-        {
-            long revision = editor.XamlContextRevision;
-            var answer = await ask(timeout.Token);
-            if (editor.XamlContextRevision == revision) return answer;
-            await Task.Delay(30, timeout.Token);
-        }
-    }
 
     [Fact]
     public async Task ResourceInvalidationRejectsQueuedAnalysisBeforeDispatcherNotification()
