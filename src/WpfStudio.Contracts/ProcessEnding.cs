@@ -21,8 +21,31 @@ public static class ProcessEnding
     /// <see cref="Process.WaitForExit(TimeSpan)"/> waits for that.
     /// </summary>
     /// <returns>Whether it ended within <paramref name="timeout"/>. Never throws.</returns>
-    // It holds a pool thread while it waits: after a kill only for milliseconds, and for a grace period only while a worker is closed.
-    public static Task<bool> WaitAsync(Process process, TimeSpan timeout) => Task.Run(() => Wait(process, timeout));
+    public static async Task<bool> WaitAsync(Process process, TimeSpan timeout)
+    {
+        if (!OperatingSystem.IsWindows()) return await Task.Run(() => Wait(process, timeout)).ConfigureAwait(false);
+        SafeProcessHandle handle;
+        var held = false;
+        try
+        {
+            handle = process.SafeHandle;
+            // A concurrent stop can dispose the process; the handle stays open for as long as it is waited for.
+            handle.DangerousAddRef(ref held);
+        }
+        // Disposed already, never started, or not this user's to look at: nothing is left to wait for.
+        catch (Exception exception) when (exception is InvalidOperationException or Win32Exception)
+        {
+            return true;
+        }
+        try
+        {
+            return await SignalledAsync(handle, timeout).ConfigureAwait(false);
+        }
+        finally
+        {
+            if (held) handle.DangerousRelease();
+        }
+    }
 
     /// <summary>
     /// Ends a process and everything it started, and waits until all of them have really ended. The root alone is not
@@ -39,16 +62,38 @@ public static class ProcessEnding
     public static Task<bool> KillTreeAsync(Process process, TimeSpan? timeout = null, bool leftovers = false)
     {
         var wait = timeout ?? KillWait;
-        if (Kill(process, leftovers) is not { } descendants) return WaitAsync(process, wait);
-        return Task.Run(() =>
+        return Kill(process, leftovers) is { } descendants ? WaitForAllAsync(process, descendants, wait) : WaitAsync(process, wait);
+    }
+
+    private static async Task<bool> WaitForAllAsync(Process process, Descendants descendants, TimeSpan timeout)
+    {
+        using (descendants)
         {
-            using (descendants)
-            {
-                var clock = Stopwatch.StartNew();
-                var ended = Wait(process, wait);
-                return descendants.Wait(clock, wait) && ended;
-            }
-        });
+            var clock = Stopwatch.StartNew();
+            var ended = await WaitAsync(process, timeout).ConfigureAwait(false);
+            return await descendants.WaitAsync(clock, timeout).ConfigureAwait(false) && ended;
+        }
+    }
+
+    /// <summary>
+    /// Waits for a process handle without holding a thread of the pool, which on a small machine starts with one for each
+    /// processor: the work a killed program was cancelled for often waits for one.
+    /// </summary>
+    private static async Task<bool> SignalledAsync(SafeProcessHandle handle, TimeSpan timeout)
+    {
+        using var ended = new ManualResetEvent(false);
+        ended.SafeWaitHandle.Dispose();
+        ended.SafeWaitHandle = new SafeWaitHandle(handle.DangerousGetHandle(), ownsHandle: false);
+        var result = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var registration = ThreadPool.RegisterWaitForSingleObject(ended, (_, timedOut) => result.TrySetResult(!timedOut), null, timeout, executeOnlyOnce: true);
+        try
+        {
+            return await result.Task.ConfigureAwait(false);
+        }
+        finally
+        {
+            registration.Unregister(null);
+        }
     }
 
     /// <summary>The kill of <see cref="KillTreeAsync"/> without its wait, for a caller that cannot await.</summary>
@@ -162,12 +207,12 @@ public static class ProcessEnding
             return true;
         }
 
-        public bool Wait(Stopwatch clock, TimeSpan timeout)
+        public async Task<bool> WaitAsync(Stopwatch clock, TimeSpan timeout)
         {
             foreach (var handle in _handles)
             {
-                var left = Math.Max(0, (timeout - clock.Elapsed).TotalMilliseconds);
-                if (Native.WaitForSingleObject(handle, (uint)left) != 0) return false;
+                var left = timeout - clock.Elapsed;
+                if (!await SignalledAsync(handle, left > TimeSpan.Zero ? left : TimeSpan.Zero).ConfigureAwait(false)) return false;
             }
             return true;
         }
@@ -234,8 +279,5 @@ public static class ProcessEnding
         [DllImport("kernel32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
         public static extern bool TerminateProcess(SafeProcessHandle process, int exitCode);
-
-        [DllImport("kernel32.dll", SetLastError = true)]
-        public static extern uint WaitForSingleObject(SafeProcessHandle handle, uint milliseconds);
     }
 }
