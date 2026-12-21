@@ -3070,47 +3070,89 @@
   ]
  },
  "timing": {
-  "seconds": 28.92,
+  "seconds": 63.07,
   "steps": [
-   14.03,
-   18.2,
-   23.03
+   8.43,
+   20.01,
+   32.57,
+   43.6,
+   53.1
   ],
   "cues": [
    {
-    "start": 0.5,
-    "end": 2.27,
+    "start": 0.35,
+    "end": 2.05,
     "text": "Find where build time went."
    },
    {
-    "start": 2.27,
-    "end": 5.09,
-    "text": "Use the same scope and configuration twice."
+    "start": 2.05,
+    "end": 7.98,
+    "text": "A timing report breaks one build down into the projects, targets and tasks that took its time."
    },
    {
-    "start": 5.09,
-    "end": 8.89,
-    "text": "Compare a build with a build, or a rebuild with a rebuild."
+    "start": 8.78,
+    "end": 11.75,
+    "text": "Choose Build, then Rebuild with timing report."
    },
    {
-    "start": 8.89,
-    "end": 13.02,
-    "text": "An up-to-date project makes a poor baseline for a full compile."
+    "start": 11.75,
+    "end": 15.75,
+    "text": "It rebuilds exactly what Rebuild would, then opens the report."
    },
    {
-    "start": 14.88,
-    "end": 17.52,
-    "text": "Choose Build with timing report from the build menu."
+    "start": 15.75,
+    "end": 19.56,
+    "text": "Compare a rebuild with a rebuild, and a build with a build."
    },
    {
-    "start": 19.05,
-    "end": 22.48,
-    "text": "Check the result, and look in the Projects table for up-to-date work."
+    "start": 20.36,
+    "end": 24.21,
+    "text": "Read the headline: what was built, and how long it took."
    },
    {
-    "start": 23.88,
-    "end": 27.62,
-    "text": "Inspect Targets and Tasks, then compare with the previous run."
+    "start": 24.21,
+    "end": 30.4,
+    "text": "Then What stands out: it names any project or step that took an unusual share of the time,"
+   },
+   {
+    "start": 30.4,
+    "end": 32.12,
+    "text": "or says that nothing did."
+   },
+   {
+    "start": 32.92,
+    "end": 36.45,
+    "text": "Projects shows each project's time, its share of the build,"
+   },
+   {
+    "start": 36.45,
+    "end": 39.26,
+    "text": "and whether it was built or already up to date."
+   },
+   {
+    "start": 39.26,
+    "end": 43.15,
+    "text": "A project's time includes waiting for the projects it references."
+   },
+   {
+    "start": 43.95,
+    "end": 45.76,
+    "text": "Open Targets, then Tasks."
+   },
+   {
+    "start": 45.76,
+    "end": 52.65,
+    "text": "Each row is a step MSBuild ran, with what it does, how long it took, and how many times it ran."
+   },
+   {
+    "start": 53.45,
+    "end": 55.51,
+    "text": "Open Compared with the previous run."
+   },
+   {
+    "start": 55.51,
+    "end": 61.62,
+    "text": "It lists the projects and targets whose time changed the most since the last timed build of the same scope."
    }
   ]
  },
@@ -3260,47 +3302,95 @@
   ]
  },
  "threads": {
-  "seconds": 28.2,
+  "seconds": 62.66,
   "steps": [
-   13.95,
-   18.31,
-   23.08
+   9.41,
+   16.15,
+   28.54,
+   37.53,
+   47.08,
+   53.02
   ],
   "cues": [
    {
-    "start": 0.5,
-    "end": 2.18,
+    "start": 0.35,
+    "end": 1.92,
     "text": "Trace a blocked UI thread."
    },
    {
-    "start": 2.18,
-    "end": 5.61,
-    "text": "This example uses sample stacks in the thread viewer."
+    "start": 1.92,
+    "end": 3.66,
+    "text": "When an app stops responding,"
    },
    {
-    "start": 5.61,
-    "end": 8.0,
-    "text": "Task.Wait on the UI thread is a clue."
+    "start": 3.66,
+    "end": 8.96,
+    "text": "Threads and stacks shows what each of its threads was doing at the moment you paused it."
    },
    {
-    "start": 8.0,
-    "end": 13.11,
-    "text": "Check what needs that thread to continue before concluding there is a deadlock."
+    "start": 9.76,
+    "end": 14.03,
+    "text": "Here the debugger is attached to an app that stopped responding."
    },
    {
-    "start": 14.8,
-    "end": 17.49,
-    "text": "Pause the program and choose Threads and stacks."
+    "start": 14.03,
+    "end": 15.7,
+    "text": "Choose Debug, then Pause."
    },
    {
-    "start": 19.16,
-    "end": 22.45,
-    "text": "Check the UI thread's wait, and follow its application frame."
+    "start": 16.5,
+    "end": 19.09,
+    "text": "Choose Debug, then Threads and stacks."
    },
    {
-    "start": 23.93,
-    "end": 26.9,
-    "text": "Switch to Stacks to see the calls grouped by path."
+    "start": 19.09,
+    "end": 22.36,
+    "text": "The summary says the UI thread waits for a task,"
+   },
+   {
+    "start": 22.36,
+    "end": 28.09,
+    "text": "while another thread waits for the UI thread: a possible deadlock, not a proven one."
+   },
+   {
+    "start": 28.89,
+    "end": 30.36,
+    "text": "Select the UI thread."
+   },
+   {
+    "start": 30.36,
+    "end": 37.08,
+    "text": "Its stack shows Task Wait, and under it LoadSalesReport, the method of your own code that waits."
+   },
+   {
+    "start": 37.88,
+    "end": 40.9,
+    "text": "Now select the thread that waits for the UI thread."
+   },
+   {
+    "start": 40.9,
+    "end": 43.91,
+    "text": "It is in Dispatcher Invoke, called from QuerySales,"
+   },
+   {
+    "start": 43.91,
+    "end": 46.63,
+    "text": "and the UI thread is waiting for it to finish."
+   },
+   {
+    "start": 47.43,
+    "end": 52.57,
+    "text": "Choose Stacks to merge the threads by the frames they share, read from where each one started."
+   },
+   {
+    "start": 53.37,
+    "end": 56.69,
+    "text": "Back on Threads, double-click a frame of your own code,"
+   },
+   {
+    "start": 56.69,
+    "end": 61.21,
+    "text": "such as LoadSalesReport, to open its line in the editor, where the wait is."
    }
   ]
  },
@@ -5439,92 +5529,220 @@
   ]
  },
  "agents": {
-  "seconds": 28.44,
+  "seconds": 75.69,
   "steps": [
-   13.1,
-   18.1,
-   22.99
+   11.83,
+   21.09,
+   30.73,
+   40.72,
+   49.1,
+   57.18,
+   66.37
   ],
   "cues": [
    {
-    "start": 0.5,
-    "end": 2.1,
+    "start": 0.35,
+    "end": 2.03,
     "text": "Configure a coding agent."
    },
    {
-    "start": 2.1,
-    "end": 4.97,
-    "text": "Install and sign in to your chosen CLI first."
+    "start": 2.03,
+    "end": 8.42,
+    "text": "WpfStudio runs Claude Code, Codex, Cursor or a terminal program of your own in its Agents pane,"
    },
    {
-    "start": 4.97,
-    "end": 8.35,
-    "text": "Open the intended solution before starting a session,"
+    "start": 8.42,
+    "end": 11.38,
+    "text": "in the folder of the solution you have open."
    },
    {
-    "start": 8.35,
-    "end": 12.37,
-    "text": "and review any file content or diagnostics before sharing them."
+    "start": 12.18,
+    "end": 14.89,
+    "text": "Choose Tools, then Settings, then Agents."
    },
    {
-    "start": 13.95,
-    "end": 17.64,
-    "text": "Open Settings, then Agents, and choose the default program."
+    "start": 14.89,
+    "end": 20.64,
+    "text": "Each built-in agent shows where its program was found, or the command that installs it."
    },
    {
-    "start": 18.95,
-    "end": 22.55,
-    "text": "Check its executable, arguments and recent session settings."
+    "start": 21.44,
+    "end": 24.74,
+    "text": "This recording uses a harmless stand-in for an agent."
    },
    {
-    "start": 23.84,
-    "end": 27.14,
-    "text": "Open Agents and start a new session for this workspace."
+    "start": 24.74,
+    "end": 30.28,
+    "text": "Under Add your own agent, give it a name and the program that starts it, then choose Add."
+   },
+   {
+    "start": 31.08,
+    "end": 36.17,
+    "text": "Its row in the list shows where the program was found, the arguments every session gets,"
+   },
+   {
+    "start": 36.17,
+    "end": 40.27,
+    "text": "and the arguments added only when it is connected to WpfStudio's tools."
+   },
+   {
+    "start": 41.07,
+    "end": 43.13,
+    "text": "Choose it as the default agent."
+   },
+   {
+    "start": 43.13,
+    "end": 48.65,
+    "text": "New session, and Send to agent, start the default agent when no session is running."
+   },
+   {
+    "start": 49.45,
+    "end": 52.34,
+    "text": "Close Settings, and open View, then Agents."
+   },
+   {
+    "start": 52.34,
+    "end": 56.5,
+    "text": "New session starts the default agent in the solution's folder."
+   },
+   {
+    "start": 57.53,
+    "end": 62.21,
+    "text": "The session's tab shows how it is going and the command line it started with."
+   },
+   {
+    "start": 62.21,
+    "end": 65.92,
+    "text": "Stop, restart or close a session without touching the others."
+   },
+   {
+    "start": 66.72,
+    "end": 68.54,
+    "text": "Choose Prompts, and pick one."
+   },
+   {
+    "start": 68.54,
+    "end": 74.24,
+    "text": "It is typed into the agent's prompt, and nothing is sent until you read it and press Enter."
    }
   ]
  },
  "mcp": {
-  "seconds": 29.72,
+  "seconds": 85.14,
   "steps": [
-   13.74,
-   19.0,
-   23.72
+   10.42,
+   21.29,
+   31.39,
+   39.37,
+   53.89,
+   66.06,
+   74.91
   ],
   "cues": [
    {
-    "start": 0.5,
-    "end": 2.27,
+    "start": 0.35,
+    "end": 2.44,
     "text": "Choose what an agent can do."
    },
    {
-    "start": 2.27,
-    "end": 6.95,
-    "text": "Use a trusted client and start with the minimum access your task requires."
+    "start": 2.44,
+    "end": 7.43,
+    "text": "WpfStudio's MCP server lets a coding agent use the IDE's own tools,"
    },
    {
-    "start": 6.95,
-    "end": 8.91,
-    "text": "An agent can read unsaved work."
+    "start": 7.43,
+    "end": 9.97,
+    "text": "and you decide how much it may do."
    },
    {
-    "start": 8.91,
-    "end": 12.83,
-    "text": "Keep the token private, and turn off the server when finished."
+    "start": 10.77,
+    "end": 13.76,
+    "text": "Choose Tools, then Agents, MCP server."
    },
    {
-    "start": 14.59,
-    "end": 18.31,
-    "text": "Open the Agents settings and locate the MCP server options."
+    "start": 13.76,
+    "end": 20.84,
+    "text": "The server is off until you turn it on: nothing listens, and no agent can reach WpfStudio."
    },
    {
-    "start": 19.85,
-    "end": 23.11,
-    "text": "Check the local address and token controls before connecting."
+    "start": 21.64,
+    "end": 23.4,
+    "text": "Turn on Run the MCP server."
    },
    {
-    "start": 24.57,
-    "end": 28.42,
-    "text": "Review access levels before allowing builds or program launches."
+    "start": 23.4,
+    "end": 26.97,
+    "text": "It listens on this computer only, at the address shown,"
+   },
+   {
+    "start": 26.97,
+    "end": 30.94,
+    "text": "and refuses requests from other computers and from web pages."
+   },
+   {
+    "start": 31.74,
+    "end": 33.82,
+    "text": "Every request must carry the token."
+   },
+   {
+    "start": 33.82,
+    "end": 37.44,
+    "text": "It stays hidden on screen, and Copy puts it on the clipboard."
+   },
+   {
+    "start": 37.44,
+    "end": 38.92,
+    "text": "Treat it like a password."
+   },
+   {
+    "start": 39.72,
+    "end": 44.13,
+    "text": "Reading is always allowed: traces, snapshots, the open solution,"
+   },
+   {
+    "start": 44.13,
+    "end": 47.51,
+    "text": "and your open documents with their unsaved edits."
+   },
+   {
+    "start": 47.51,
+    "end": 53.44,
+    "text": "Control the IDE lets an agent start recordings, open files, and rename or format code."
+   },
+   {
+    "start": 54.24,
+    "end": 58.28,
+    "text": "Build and test, and Start programs, both run your own code,"
+   },
+   {
+    "start": 58.28,
+    "end": 61.84,
+    "text": "so each is a separate choice, and both need Control."
+   },
+   {
+    "start": 61.84,
+    "end": 65.61,
+    "text": "Leave them off unless you trust the agent and its task."
+   },
+   {
+    "start": 66.41,
+    "end": 68.8,
+    "text": "Under Connect a client, pick your agent."
+   },
+   {
+    "start": 68.8,
+    "end": 74.46,
+    "text": "The setup it needs is shown with the token hidden, and Copy takes the text with the real token."
+   },
+   {
+    "start": 75.26,
+    "end": 76.31,
+    "text": "Close Settings."
+   },
+   {
+    "start": 76.31,
+    "end": 83.69,
+    "text": "In the Agents pane the dot is now green: sessions started from now on are connected to WpfStudio's tools."
    }
   ]
  },
@@ -5624,182 +5842,377 @@
   ]
  },
  "memory": {
-  "seconds": 30.12,
+  "seconds": 70.8,
   "steps": [
-   14.62,
-   18.68,
-   24.95
+   9.41,
+   21.07,
+   33.8,
+   42.94,
+   50.97,
+   62.15
   ],
   "cues": [
    {
-    "start": 0.5,
-    "end": 2.64,
+    "start": 0.35,
+    "end": 2.29,
     "text": "Find what keeps an object alive."
    },
    {
-    "start": 2.64,
-    "end": 4.58,
-    "text": "Capture after closing a view."
+    "start": 2.29,
+    "end": 6.47,
+    "text": "The memory profiler takes a snapshot of a running app's managed heap,"
    },
    {
-    "start": 4.58,
-    "end": 10.06,
-    "text": "Locate a surviving view model and compare its own size with the memory it retains."
+    "start": 6.47,
+    "end": 8.96,
+    "text": "and shows why each object is still there."
    },
    {
-    "start": 10.06,
-    "end": 13.81,
-    "text": "A path to a root explains why it can survive collection."
+    "start": 9.76,
+    "end": 12.09,
+    "text": "Choose Tools, then Memory profiler."
    },
    {
-    "start": 15.47,
-    "end": 18.16,
-    "text": "Capture a snapshot, and check the heap overview."
+    "start": 12.09,
+    "end": 19.15,
+    "text": "Pick the running app, here a practice app that opened and closed a few customer pages, and choose Capture."
    },
    {
-    "start": 19.53,
-    "end": 21.59,
-    "text": "Choose a surviving instance."
+    "start": 19.15,
+    "end": 20.62,
+    "text": "The app keeps running."
    },
    {
-    "start": 21.59,
-    "end": 24.39,
-    "text": "Inspect Why alive for retaining paths."
+    "start": 21.42,
+    "end": 22.78,
+    "text": "Start with Findings."
    },
    {
-    "start": 25.8,
-    "end": 28.82,
-    "text": "Open Graph to follow the references back to a root."
+    "start": 22.78,
+    "end": 26.64,
+    "text": "Here, some objects are kept alive only by event handlers."
+   },
+   {
+    "start": 26.64,
+    "end": 31.79,
+    "text": "That is a common leak: a page that subscribed to an event that lives longer,"
+   },
+   {
+    "start": 31.79,
+    "end": 33.35,
+    "text": "and never unsubscribed."
+   },
+   {
+    "start": 34.15,
+    "end": 35.91,
+    "text": "Open Details and next steps."
+   },
+   {
+    "start": 35.91,
+    "end": 39.17,
+    "text": "It says what to check, and lists the types involved."
+   },
+   {
+    "start": 39.17,
+    "end": 42.49,
+    "text": "Choose one to open an instance in the object browser."
+   },
+   {
+    "start": 43.29,
+    "end": 45.82,
+    "text": "Compare its own size with what it retains."
+   },
+   {
+    "start": 45.82,
+    "end": 50.52,
+    "text": "The page itself is small, but it keeps its whole list of orders alive with it."
+   },
+   {
+    "start": 51.32,
+    "end": 52.39,
+    "text": "Open Why alive."
+   },
+   {
+    "start": 52.39,
+    "end": 57.22,
+    "text": "Each path runs from a root down to this object: here a static event,"
+   },
+   {
+    "start": 57.22,
+    "end": 61.7,
+    "text": "its list of handlers, and the handler that points at this page."
+   },
+   {
+    "start": 62.5,
+    "end": 65.29,
+    "text": "Choose Graph to see the same owners drawn as a graph,"
+   },
+   {
+    "start": 65.29,
+    "end": 69.35,
+    "text": "with the roots at the top, and follow each reference back to where it starts."
    }
   ]
  },
  "memory-diff": {
-  "seconds": 27.8,
+  "seconds": 59.69,
   "steps": [
-   14.32,
-   18.03,
-   22.66
+   8.73,
+   17.24,
+   23.39,
+   31.15,
+   39.94,
+   49.56
   ],
   "cues": [
    {
-    "start": 0.5,
-    "end": 2.28,
+    "start": 0.35,
+    "end": 2.05,
     "text": "Compare two heap snapshots."
    },
    {
-    "start": 2.28,
-    "end": 4.79,
-    "text": "Take a baseline after startup settles."
+    "start": 2.05,
+    "end": 6.08,
+    "text": "Capture once the app has settled, repeat what you suspect leaks,"
    },
    {
-    "start": 4.79,
-    "end": 8.68,
-    "text": "Exercise the same workflow several times and capture again."
+    "start": 6.08,
+    "end": 8.28,
+    "text": "and capture again to see what grew."
    },
    {
-    "start": 8.68,
-    "end": 13.43,
-    "text": "Repeat after a suspected fix to see whether retained memory still grows."
+    "start": 9.08,
+    "end": 11.37,
+    "text": "Open Tools, then Memory profiler."
    },
    {
-    "start": 15.17,
-    "end": 17.47,
-    "text": "Select a baseline and the later capture."
+    "start": 11.37,
+    "end": 15.4,
+    "text": "Pick the app, and capture once it has started and settled."
    },
    {
-    "start": 18.88,
-    "end": 22.13,
-    "text": "Compare retained memory, and inspect the change for a type."
+    "start": 17.59,
+    "end": 19.0,
+    "text": "Choose Set baseline."
    },
    {
-    "start": 23.51,
-    "end": 26.5,
-    "text": "Check the surviving instances and their ownership paths."
+    "start": 19.0,
+    "end": 22.94,
+    "text": "Later captures are compared with this one, type by type."
+   },
+   {
+    "start": 23.74,
+    "end": 26.72,
+    "text": "Repeat the same workflow a few times in the app,"
+   },
+   {
+    "start": 26.72,
+    "end": 30.7,
+    "text": "here opening and closing customer pages, and then capture again."
+   },
+   {
+    "start": 31.5,
+    "end": 32.42,
+    "text": "Open Snapshots."
+   },
+   {
+    "start": 32.42,
+    "end": 34.33,
+    "text": "The history shows each capture,"
+   },
+   {
+    "start": 34.33,
+    "end": 39.49,
+    "text": "and the table shows how the count and size of every type changed since the baseline."
+   },
+   {
+    "start": 40.29,
+    "end": 45.13,
+    "text": "Choose Growing, and My code, to keep only the types of your own code that grew."
+   },
+   {
+    "start": 45.13,
+    "end": 49.11,
+    "text": "The page type grew by one instance for each page that was closed."
+   },
+   {
+    "start": 49.91,
+    "end": 52.3,
+    "text": "Double-click a type that keeps growing."
+   },
+   {
+    "start": 52.3,
+    "end": 54.5,
+    "text": "Types lists its surviving instances,"
+   },
+   {
+    "start": 54.5,
+    "end": 58.24,
+    "text": "and shows that all of them are kept by the same static event."
    }
   ]
  },
  "performance": {
-  "seconds": 28.2,
+  "seconds": 61.35,
   "steps": [
-   13.61,
-   18.25,
-   22.16
+   8.58,
+   16.19,
+   23.85,
+   33.28,
+   41.34,
+   50.78
   ],
   "cues": [
    {
-    "start": 0.5,
-    "end": 2.19,
+    "start": 0.35,
+    "end": 1.92,
     "text": "Locate a slow operation."
    },
    {
-    "start": 2.19,
-    "end": 5.5,
-    "text": "Record a short interval around the slow action."
+    "start": 1.92,
+    "end": 8.13,
+    "text": "Record the app while you make the delay happen once, then narrow the trace down to that moment."
    },
    {
-    "start": 5.5,
-    "end": 9.86,
-    "text": "Inspect thread activity before assuming the delay is CPU time."
+    "start": 8.93,
+    "end": 11.66,
+    "text": "Choose Tools, then Performance profiler."
    },
    {
-    "start": 9.86,
-    "end": 12.68,
-    "text": "Sampled stacks can miss very brief work."
+    "start": 11.66,
+    "end": 14.4,
+    "text": "Pick the running app, and choose Record."
    },
    {
-    "start": 14.46,
-    "end": 17.71,
-    "text": "Record the operation, and look for a finding on the timeline."
+    "start": 16.54,
+    "end": 19.05,
+    "text": "Make the delay happen once in the app,"
    },
    {
-    "start": 19.1,
-    "end": 21.84,
-    "text": "Narrow the range to the interval where the delay occurred."
+    "start": 19.05,
+    "end": 23.4,
+    "text": "here recalculating the order totals, then choose Stop and analyze."
    },
    {
-    "start": 23.01,
-    "end": 26.9,
-    "text": "Open the flame graph, and select a wide frame to inspect its stack."
+    "start": 24.2,
+    "end": 25.57,
+    "text": "Read Findings first."
+   },
+   {
+    "start": 25.57,
+    "end": 29.88,
+    "text": "A UI freeze says which thread was busy, when, and for how long."
+   },
+   {
+    "start": 29.88,
+    "end": 32.83,
+    "text": "The thread timeline shows the same stretch."
+   },
+   {
+    "start": 33.63,
+    "end": 34.87,
+    "text": "Choose the evidence."
+   },
+   {
+    "start": 34.87,
+    "end": 37.73,
+    "text": "The timeline selects that time on that thread,"
+   },
+   {
+    "start": 37.73,
+    "end": 40.89,
+    "text": "and every view now counts only what happened there."
+   },
+   {
+    "start": 41.69,
+    "end": 43.12,
+    "text": "Open the flame graph."
+   },
+   {
+    "start": 43.12,
+    "end": 48.77,
+    "text": "Width is time, so the widest box of your own code is where the time went: FindRate,"
+   },
+   {
+    "start": 48.77,
+    "end": 50.33,
+    "text": "called for every order."
+   },
+   {
+    "start": 51.13,
+    "end": 54.42,
+    "text": "Open Hot spots, which ranks methods by their own time."
+   },
+   {
+    "start": 54.42,
+    "end": 59.9,
+    "text": "Select FindRate, and the inspector shows which method calls it, and what it calls in turn."
    }
   ]
  },
  "performance-diff": {
-  "seconds": 29.24,
+  "seconds": 43.29,
   "steps": [
-   14.01,
-   19.04,
-   23.31
+   9.95,
+   20.36,
+   28.78,
+   33.53
   ],
   "cues": [
    {
-    "start": 0.5,
-    "end": 2.57,
+    "start": 0.35,
+    "end": 2.45,
     "text": "Compare two performance traces."
    },
    {
-    "start": 2.57,
-    "end": 7.25,
-    "text": "Record the same input, build configuration and interval on both sides."
+    "start": 2.45,
+    "end": 5.7,
+    "text": "Record the same steps before and after a change,"
    },
    {
-    "start": 7.25,
-    "end": 13.07,
-    "text": "Check events as well as CPU samples when a method seems faster but the UI still stalls."
+    "start": 5.7,
+    "end": 9.5,
+    "text": "and WpfStudio lines the two traces up, method by method."
    },
    {
-    "start": 14.86,
-    "end": 18.36,
-    "text": "Sort Hot spots, and inspect callers for an expensive method."
+    "start": 10.3,
+    "end": 12.98,
+    "text": "Start from the trace of the slow version."
    },
    {
-    "start": 19.89,
-    "end": 22.75,
-    "text": "Check events in that interval for waits or exceptions."
+    "start": 12.98,
+    "end": 14.94,
+    "text": "Hot spots puts FindRate first,"
    },
    {
-    "start": 24.16,
-    "end": 27.94,
-    "text": "Compare equivalent recordings, and inspect the largest changes."
+    "start": 14.94,
+    "end": 19.91,
+    "text": "and its callers show RecalculateTotals asks for a rate once for every order."
+   },
+   {
+    "start": 20.71,
+    "end": 23.74,
+    "text": "After changing FindRate to look the rate up by region,"
+   },
+   {
+    "start": 23.74,
+    "end": 28.33,
+    "text": "record the same steps again, with the same input and the same build configuration."
+   },
+   {
+    "start": 29.13,
+    "end": 33.08,
+    "text": "Open Compare, and choose the earlier trace as the one to compare with."
+   },
+   {
+    "start": 33.88,
+    "end": 35.82,
+    "text": "The largest changes come first."
+   },
+   {
+    "start": 35.82,
+    "end": 41.84,
+    "text": "FindRate's own time fell the most, and the summary shows how much less time the same steps took."
    }
   ]
  }
