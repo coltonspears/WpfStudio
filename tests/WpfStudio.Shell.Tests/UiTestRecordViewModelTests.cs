@@ -344,7 +344,18 @@ public sealed class UiTestRecordViewModelTests : IDisposable
     private string SavedText()
     {
         string folder = Path.Combine(_root, "data", "uitest-record");
-        return Directory.Exists(folder) ? string.Concat(Directory.GetFiles(folder, "*.json").Select(File.ReadAllText)) : "";
+        return Directory.Exists(folder) ? string.Concat(Directory.GetFiles(folder, "*.json").Select(ReadSharingDeletion)) : "";
+    }
+
+    /// <summary>
+    /// Reads a file the store may be replacing at that moment. The store moves a new file over the old one, which holds the
+    /// file open with delete access for an instant; <see cref="File.ReadAllText(string)"/> does not share deletion and fails then.
+    /// </summary>
+    private static string ReadSharingDeletion(string path)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
     }
 
     private static async Task UntilAsync(Func<bool> condition)
