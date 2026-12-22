@@ -47,7 +47,9 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         {
             SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
             var application = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+            // The same dictionaries as App.xaml: the API client's views take their styles from the application.
             application.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/WpfStudio;component/Resources/StudioTheme.xaml", UriKind.Relative) });
+            application.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/WpfStudio;component/Features/Api/ApiStyles.xaml", UriKind.Relative) });
             Dispatcher.CurrentDispatcher.BeginInvoke(async () =>
             {
                 try { await VerifyAsync(); completion.TrySetResult(); }

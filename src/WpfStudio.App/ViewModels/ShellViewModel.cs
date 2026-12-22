@@ -626,6 +626,8 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         // context; DI may continue its remaining asynchronous disposal off-thread.
         await Database.DisposeAsync();
         await DesignerContext.DisposeAsync();
+        // Created on first use; it listens to the designer, so it lets go before the designer does.
+        _splitViews?.Dispose();
         await Designer.DisposeAsync();
         await LiveInspection.DisposeAsync();
         await MemoryProfiler.DisposeAsync();

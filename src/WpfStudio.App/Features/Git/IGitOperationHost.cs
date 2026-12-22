@@ -1,3 +1,4 @@
+using CommunityToolkit.Mvvm.Messaging;
 using WpfStudio.Core.Git;
 
 namespace WpfStudio.App.Features.Git;
@@ -40,4 +41,6 @@ public interface IGitOperationHost
     void ShowCompare(string reference, string? path);
     /// <summary>Local branches, remote branches and tags as the last refresh read them.</summary>
     IReadOnlyList<WpfStudio.Core.Git.GitRefInfo> Refs { get; }
+    /// <summary>Where the host sends <see cref="GitRepositoryChangedMessage"/> when its repository, branch or busy state changes.</summary>
+    IMessenger Messenger { get; }
 }

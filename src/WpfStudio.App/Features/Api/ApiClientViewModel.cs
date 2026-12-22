@@ -75,6 +75,7 @@ public sealed partial class ApiClientViewModel : ObservableObject, IAsyncDisposa
         ResponseHistory = new ResponseHistoryStore(Path.Combine(store.Directory, "responses"), null);
         Environments.Add(NoEnvironment);
         ActiveEnvironment = NoEnvironment;
+        UpdateProxySummary();
         _proxy.Changed += ProxySettingsChanged;
     }
 

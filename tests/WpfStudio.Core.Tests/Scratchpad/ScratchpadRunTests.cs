@@ -68,7 +68,8 @@ public sealed class ScratchpadRunTests(ITestOutputHelper output) : IDisposable
     [Fact]
     public async Task TheStartingProgramRunsAndDumpWritesJson()
     {
-        var file = Write("Scratch 1.cs", ScratchpadTemplate.StartingProgram("Scratch 1"));
+        // Code typed below the template's last line still compiles: the template ends with statements, not a type declaration (CS8803).
+        var file = Write("Scratch 1.cs", ScratchpadTemplate.StartingProgram("Scratch 1") + "Console.WriteLine(\"Typed at the end\");" + Environment.NewLine);
         var (result, listener) = await RunAsync(file);
         Assert.Equal(0, result.ExitCode);
         Assert.Empty(result.Diagnostics);
@@ -80,6 +81,7 @@ public sealed class ScratchpadRunTests(ITestOutputHelper output) : IDisposable
         Assert.Contains("Hello from Scratch 1: the sum is 15", text, StringComparison.Ordinal);
         Assert.Contains("Squares:", text, StringComparison.Ordinal);
         Assert.Contains("\"Square\": 25", text, StringComparison.Ordinal);
+        Assert.Contains("Typed at the end", text, StringComparison.Ordinal);
     }
 
     [Fact]

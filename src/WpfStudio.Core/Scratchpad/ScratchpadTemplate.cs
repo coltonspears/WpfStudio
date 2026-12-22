@@ -36,7 +36,12 @@ public static class ScratchpadTemplate
             {
                 try
                 {
-                    text = System.Text.Json.JsonSerializer.Serialize(value, DumpJson.Options);
+                    text = System.Text.Json.JsonSerializer.Serialize(value, new System.Text.Json.JsonSerializerOptions
+                    {
+                        WriteIndented = true, IncludeFields = true,
+                        ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles,
+                        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+                    });
                     if (text == "{}") text = value.ToString() ?? "";
                 }
                 catch (Exception exception) when (exception is NotSupportedException or InvalidOperationException or ArgumentException)
@@ -45,17 +50,6 @@ public static class ScratchpadTemplate
                 }
             }
             Console.WriteLine(text);
-        }
-
-        static class DumpJson
-        {
-            public static readonly System.Text.Json.JsonSerializerOptions Options = new()
-            {
-                WriteIndented = true,
-                IncludeFields = true,
-                ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles,
-                Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-            };
         }
 
         """.ReplaceLineEndings();

@@ -37,16 +37,15 @@ public sealed partial class NuGetPackageService : INuGetPackageService, IDisposa
     {
     }
 
-    /// <summary>The application's service, which keeps the pane's settings in <paramref name="settings"/>.</summary>
-    public NuGetPackageService(PackageSettingsStore settings, ILogger<NuGetPackageService>? logger = null)
-        : this(new HttpClient { Timeout = TimeSpan.FromSeconds(30) }, new PackageProcessRunner(), ownsHttp: true, logger) =>
-        _settings = settings;
-
     public NuGetPackageService(HttpClient http, IPackageProcessRunner process, ILogger<NuGetPackageService>? logger = null)
         : this(http, process, ownsHttp: false, logger)
     {
     }
 
+    /// <summary>
+    /// The application's service, which keeps the pane's settings in <paramref name="settings"/>. <paramref name="http"/>
+    /// comes from the factory with the proxy in Settings › Network, so no request here goes around that proxy.
+    /// </summary>
     public NuGetPackageService(HttpClient http, IPackageProcessRunner process, PackageSettingsStore settings, ILogger<NuGetPackageService>? logger = null)
         : this(http, process, ownsHttp: false, logger) =>
         _settings = settings;
