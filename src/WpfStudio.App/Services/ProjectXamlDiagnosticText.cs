@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text;
+using WpfStudio.Core.IO;
 
 namespace WpfStudio.App.Services;
 
@@ -13,9 +14,7 @@ public static class ProjectXamlDiagnosticText
         token.ThrowIfCancellationRequested();
         try
         {
-            // Shared, as the document store reads: an editor or a build may be writing the file at this moment.
-            await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 8192,
-                FileOptions.Asynchronous | FileOptions.SequentialScan);
+            await using var stream = SharedFile.OpenRead(path, FileOptions.Asynchronous | FileOptions.SequentialScan, 8192);
             if (stream.Length > (long)MaximumCharacters * 4 + 4) return null;
             using var reader = new StreamReader(stream, new UTF8Encoding(false, true), detectEncodingFromByteOrderMarks: true,
                 bufferSize: 8192, leaveOpen: true);

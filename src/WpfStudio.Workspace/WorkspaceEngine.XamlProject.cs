@@ -2,6 +2,7 @@ using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Text;
 using WpfStudio.Contracts;
+using WpfStudio.Core.IO;
 using WorkspaceDiagnostic = WpfStudio.Contracts.WorkspaceDiagnostic;
 
 namespace WpfStudio.Workspace;
@@ -382,10 +383,8 @@ public sealed partial class WorkspaceEngine
     {
         try
         {
-            // Shared: this reads files the moment they change, and a read that let others only read made the program writing them
-            // fail. What is read mid-write can be incomplete; the write's own change notification brings the next read.
-            await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 8192,
-                FileOptions.Asynchronous | FileOptions.SequentialScan);
+            // This reads files the moment they change, when the program that writes them may not be done.
+            await using var stream = SharedFile.OpenRead(path, FileOptions.Asynchronous | FileOptions.SequentialScan, 8192);
             // UTF-32 needs four bytes per character; reject before allocating for much larger files.
             if (stream.Length > (long)maximumCharacters * 4 + 4) return new(null, "TooLarge", "The source file exceeds the text read budget.");
             // No encoding gives more characters than bytes, so a file no longer than the budget in bytes fits it: read it whole and
