@@ -40,11 +40,17 @@ internal static class ProcessRunner
         catch
         {
             Kill(process);
+            // A cancelled capture ends only once its process has. Until then the process holds its working directory, often
+            // the project's folder, which the caller may be about to delete, or the person to move, once the work is cancelled.
+            await WpfStudio.Hosting.ProcessLaunch.WaitForEndAsync(process, KilledExitWait).ConfigureAwait(false);
             WpfStudio.Contracts.TaskObservation.Forget(output);
             WpfStudio.Contracts.TaskObservation.Forget(error);
             throw;
         }
     }
+
+    // A killed process needs no time of its own to end, so this is only a bound for one the system cannot end.
+    private static readonly TimeSpan KilledExitWait = TimeSpan.FromSeconds(5);
 
     internal static void Kill(Process process) => WpfStudio.Hosting.ProcessLaunch.TryKill(process, entireProcessTree: true);
 }

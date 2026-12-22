@@ -43,6 +43,22 @@ public sealed class WorkspaceStateStoreTests
         Assert.Equal(["one", "two"], await store.LoadAsync(workspace));
     }
 
+    [Fact]
+    public async Task ALoadWhileASaveReplacesTheFileStillHasTheItems()
+    {
+        var directory = DirectoryPath();
+        var workspace = Path.Combine(directory, "App.sln");
+        var store = new WorkspaceStateStore<string>("State", directory);
+        await store.SaveAsync(workspace, ["kept"]);
+        string file = Assert.Single(Directory.GetFiles(Path.Combine(directory, "State"), "*.json"));
+        // Moving the next save over the file holds it open with delete access for an instant. This handle does the same for
+        // the whole load, and deletes the file when it closes.
+        using (new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1, FileOptions.DeleteOnClose))
+        {
+            Assert.Equal(["kept"], await store.LoadAsync(workspace));
+        }
+    }
+
     private sealed class BlockingItems(string[] items) : IEnumerable<string>, IDisposable
     {
         public ManualResetEventSlim Entered { get; } = new();

@@ -19,7 +19,15 @@ public sealed class WorkspaceStateStore<T>(string folder, string directory)
     public async Task<IReadOnlyList<T>> LoadAsync(string workspacePath, CancellationToken token = default)
     {
         var path = PathFor(workspacePath);
-        try { return File.Exists(path) ? JsonSerializer.Deserialize<List<T>>(await File.ReadAllTextAsync(path, token)) ?? [] : []; }
+        try
+        {
+            if (!File.Exists(path)) return [];
+            // A save moves a new file over this one, and for that moment the file is open with delete access. A read that
+            // does not share deletion is refused then, and would come back with nothing although the file has the items.
+            await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 4096, FileOptions.Asynchronous);
+            using var reader = new StreamReader(stream);
+            return JsonSerializer.Deserialize<List<T>>(await reader.ReadToEndAsync(token)) ?? [];
+        }
         catch (JsonException) { return []; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return []; }
     }
