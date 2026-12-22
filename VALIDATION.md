@@ -26,7 +26,7 @@ The first-load columns were measured before the last two changes to the worker (
 
 | Suite | Result |
 | --- | --- |
-| Core, Workspace, Shell | 4,922 of 4,922; 2,747 of 2,748 with 1 skipped; 2,086 of 2,086 |
+| Core, Workspace, Shell | 4,922 of 4,922; 2,751 of 2,752 with 1 skipped; 2,086 of 2,086 |
 | Api, CodeAssist, Database, Inspection, Mcp, Preview, Profiling, Runtime | 2,213 of 2,213 |
 | NativeView | 67 of 68, then 68 of 68; `RealHostBoundaryMovesToActualIdeTabStops…` failed once and passed twice alone |
 | App.Tests (the real window) | 3 of 3 |

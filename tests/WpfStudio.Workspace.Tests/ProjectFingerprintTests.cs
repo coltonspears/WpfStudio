@@ -98,10 +98,62 @@ public sealed class ProjectFingerprintTests : IDisposable
     }
 
     [Fact]
+    public void AWildcardIsFollowedBelowAFolderAlreadyLookedAtForALinkedFile()
+    {
+        File.WriteAllText(_project, "<Project Sdk=\"Microsoft.NET.Sdk\"><ItemGroup><Compile Include=\"..\\Shared\\**\\*.cs\" /></ItemGroup></Project>");
+        var before = Compute();
+        Write("Shared/New/Two.cs", "");
+
+        Assert.NotNull(before);
+        Assert.NotEqual(before, Compute());
+    }
+
+    [Fact]
+    public void ImportsOfAProjectInsideAnothersFolderAreFollowed()
+    {
+        var nested = Write("App/Plugins/Plugin/Plugin.csproj", "<Project Sdk=\"Microsoft.NET.Sdk\" />");
+        Write("App/Plugins/Directory.Build.props", "<Project><Import Project=\"settings.props\" /></Project>");
+        Write("App/Plugins/settings.props", "<Project />");
+        var before = Compute(_project, nested);
+        Write("App/Plugins/settings.props", "<Project><!-- changed --></Project>");
+
+        Assert.NotNull(before);
+        Assert.NotEqual(before, Compute(_project, nested));
+    }
+
+    [Fact]
+    public void AFileTwoProjectsImportIsFollowedForEachOfThem()
+    {
+        Write("build/versions.props", "<Project><Import Project=\"$(MSBuildProjectDirectory)\\local.props\" /></Project>");
+        var other = Write("Other/Other.csproj", "<Project Sdk=\"Microsoft.NET.Sdk\"><Import Project=\"..\\build\\common.props\" /></Project>");
+        Write("Other/local.props", "<Project />");
+        var before = Compute(_project, other);
+        Write("Other/local.props", "<Project><!-- changed --></Project>");
+
+        Assert.NotNull(before);
+        Assert.NotEqual(before, Compute(_project, other));
+    }
+
+    [Fact]
     public void AChangeSeenSinceTheModelStartedLoadingGivesNone()
     {
         Assert.NotNull(ProjectFingerprint.Compute([_project], [], null, DateTime.UtcNow.AddMinutes(1)));
         Assert.Null(ProjectFingerprint.Compute([_project], [], null, DateTime.UtcNow.AddMinutes(-1)));
+    }
+
+    [Fact]
+    public void AUserFileRewrittenWhileTheModelWasLoadingGivesNone()
+    {
+        var project = Write("Fresh/Fresh.csproj", "<Project Sdk=\"Microsoft.NET.Sdk\" />");
+        var user = Write("Fresh/Fresh.csproj.user", "<Project />");
+        var loading = DateTime.UtcNow.AddMinutes(-1);
+        File.SetLastWriteTimeUtc(project, loading.AddMinutes(-1));
+        File.SetLastWriteTimeUtc(user, loading.AddMinutes(-1));
+        Directory.SetLastWriteTimeUtc(Path.GetDirectoryName(project)!, loading.AddMinutes(-1));
+        Assert.NotNull(ProjectFingerprint.Compute([project], [], null, loading));
+
+        File.SetLastWriteTimeUtc(user, loading.AddSeconds(1));
+        Assert.Null(ProjectFingerprint.Compute([project], [], null, loading));
     }
 
     [Fact]
@@ -120,7 +172,10 @@ public sealed class ProjectFingerprintTests : IDisposable
         Assert.Null(ProjectFingerprint.Compute([project], [], null, loading));
     }
 
-    private string? Compute() => ProjectFingerprint.Compute([_project], [Path.Combine(_root, "Shared", "Linked.cs")], null, unchangedSince: null);
+    private string? Compute() => Compute(_project);
+
+    private string? Compute(params string[] projects) =>
+        ProjectFingerprint.Compute(projects, [Path.Combine(_root, "Shared", "Linked.cs")], null, unchangedSince: null);
 
     private string Write(string name, string text)
     {

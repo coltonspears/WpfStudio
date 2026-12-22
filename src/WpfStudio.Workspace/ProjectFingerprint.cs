@@ -52,12 +52,17 @@ internal static class ProjectFingerprint
     {
         private readonly HashSet<string> _seen = new(StringComparer.OrdinalIgnoreCase);
         private readonly List<string> _lines = [];
+        // The folders whose files are in, and those of them whose subfolders are too.
         private readonly HashSet<string> _folders = new(StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<string> _trees = new(StringComparer.OrdinalIgnoreCase);
+        // Which files were followed for which project directory: $(MSBuildProjectDirectory) leads each project somewhere else.
         private readonly HashSet<string> _imports = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, XDocument> _documents = new(StringComparer.OrdinalIgnoreCase);
 
         public string? Read(IReadOnlyCollection<string> projects, IEnumerable<string> documents)
         {
-            var roots = Topmost(projects.Select(project => Path.GetDirectoryName(Path.GetFullPath(project))!));
+            var directories = projects.Select(project => Path.GetDirectoryName(Path.GetFullPath(project))!).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            var roots = Topmost(directories);
             foreach (var root in roots)
                 if (!AddFolder(root, recursive: true)) return null;
             // A shared file is compiled from outside; one added beside it is likely to be wanted too, as by a wildcard.
@@ -65,11 +70,13 @@ internal static class ProjectFingerprint
                 if (!AddFolder(folder, recursive: false)) return null;
             foreach (var project in projects)
             {
-                AddState(project + ".user");
+                if (!AddState(project + ".user")) return null;
                 if (!AddImports(Path.GetFullPath(project), Path.GetDirectoryName(Path.GetFullPath(project))!, roots)) return null;
             }
-            foreach (var root in roots)
-                for (var directory = root; directory is not null; directory = Path.GetDirectoryName(directory))
+            // From every project up, not only from the topmost ones: a project inside another's folder can have files of its own on the way.
+            var above = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var start in directories)
+                for (var directory = start; directory is not null && above.Add(directory); directory = Path.GetDirectoryName(directory))
                 {
                     foreach (var name in AnalyzerConfigurations) AddPresence(Path.Combine(directory, name));
                     if (!AddState(Path.Combine(directory, "Directory.Build.rsp"))) return null;
@@ -84,7 +91,7 @@ internal static class ProjectFingerprint
         private static string[] Topmost(IEnumerable<string> folders)
         {
             var kept = new List<string>();
-            foreach (var folder in folders.Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(folder => folder.Length))
+            foreach (var folder in folders.OrderBy(folder => folder.Length))
                 if (!IsBelow(folder, kept)) kept.Add(folder);
             return [.. kept];
         }
@@ -100,7 +107,8 @@ internal static class ProjectFingerprint
             while (pending.TryPop(out var directory))
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (!_folders.Add(directory.FullName)) continue;
+                var filesAreIn = !_folders.Add(directory.FullName);
+                if (recursive ? !_trees.Add(directory.FullName) : filesAreIn) continue;
                 if (!directory.Exists) return false;
                 var entries = directory.GetFileSystemInfos();
                 if (unchangedSince is { } since && directory.LastWriteTimeUtc >= since && !OnlyOutputWasAdded(directory, entries, since)) return false;
@@ -112,7 +120,7 @@ internal static class ProjectFingerprint
                         if (recursive && !IsOutput(child) && child.Name != "node_modules" && !child.Name.StartsWith('.') && !child.Attributes.HasFlag(FileAttributes.ReparsePoint))
                             pending.Push(child);
                     }
-                    else if (!entry.Name.EndsWith(".user", StringComparison.OrdinalIgnoreCase))
+                    else if (!filesAreIn && !entry.Name.EndsWith(".user", StringComparison.OrdinalIgnoreCase))
                     {
                         _lines.Add("file|" + entry.FullName.ToUpperInvariant());
                         if (_lines.Count > MaximumFiles) return false;
@@ -154,11 +162,13 @@ internal static class ProjectFingerprint
         /// <param name="projectDirectory">What <c>$(MSBuildProjectDirectory)</c> stands for, or null in a file several projects import.</param>
         private bool AddImports(string file, string? projectDirectory, IReadOnlyList<string> roots)
         {
-            if (!_imports.Add(file)) return true;
+            if (!_imports.Add(projectDirectory + "|" + file)) return true;
             if (!AddState(file)) return false;
             if (!File.Exists(file)) return true;
             var directory = Path.GetDirectoryName(file)!;
-            foreach (var element in XDocument.Load(file).Descendants())
+            if (!_documents.TryGetValue(file, out var document))
+                _documents.Add(file, document = XDocument.Load(file));
+            foreach (var element in document.Descendants())
             {
                 if (element.Name.LocalName is "Import" && element.Attribute("Sdk") is null)
                 {
