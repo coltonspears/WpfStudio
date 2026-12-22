@@ -219,6 +219,15 @@ public sealed class LanguageFeatureWorkerTests : IAsyncLifetime
         Assert.Equal(1, elsewhere.Counted);
         Assert.Equal(2, Read(elsewhere).References);
 
+        // Opening a file as it is on disk is no edit. It used to count as one, so each tab a session brought back had the others start over.
+        string opened = Path.Combine(_directory, "Opened.cs");
+        await File.WriteAllTextAsync(opened, "namespace Shop;\npublic class Opened { }\n");
+        await engine.RefreshAsync(new LoadWorkspaceRequest(Project));
+        Assert.Equal(5, (await engine.GetCodeLensAsync(new(Source, version))).Entries.Count);
+        var update = await engine.UpdateDocumentAsync(new(opened, await File.ReadAllTextAsync(opened), 1, Analyze: false));
+        Assert.Equal((true, false), (update.Accepted, update.DeclarationsChanged));
+        Assert.Equal(0, (await engine.GetCodeLensAsync(new(Source, version))).Counted);
+
         // Changing a declaration can change anything, so everything is counted again.
         Assert.Equal(5, (await LensAfterAsync("public int Size()", "public long Size()")).Counted);
     }

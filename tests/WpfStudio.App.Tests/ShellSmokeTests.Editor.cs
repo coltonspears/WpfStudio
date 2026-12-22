@@ -191,7 +191,7 @@ public sealed partial class ShellSmokeTests
             var copied = shell.ActiveDocument!;
             await UntilAsync(() => copied.CodeLenses.Any(entry => entry.Name == "Count"), "the copy's reference counts");
             // The saved model's own refresh is a load too; wait for it so the one under test is the one a new file causes.
-            await UntilAsync(() => shell.Workspace is { Cached: false } && !shell.XamlAnalysis.ProjectReloadRequired, "the project model of the copy");
+            await UntilAsync(() => shell.Workspace is { Cached: false } or { Verified: true } && !shell.XamlAnalysis.ProjectReloadRequired, "the project model of the copy");
             var loaded = shell.Workspace;
 
             var added = Path.Combine(copy, "Added.cs");

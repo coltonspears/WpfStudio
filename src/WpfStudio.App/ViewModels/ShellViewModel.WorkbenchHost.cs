@@ -67,6 +67,9 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
         AppendOutput(reason);
     });
 
+    /// <summary>What to say when a command needs the language worker and it cannot answer: that it is still loading, or <paramref name="disconnected"/>.</summary>
+    private string WhyNoWorker(string disconnected) => _workspace.IsLoading ? "Language services are still loading. Try again in a moment." : disconnected;
+
     // ------------------------------------------------------------------ IWorkbenchHost
     string? IWorkbenchHost.WorkspacePath => Workspace?.Path;
     IReadOnlyList<string> IWorkbenchHost.WorkspaceFiles => _allFiles;
@@ -244,7 +247,8 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
     Task IWorkspaceLifecycleHost.RefreshWpfAsync() => RefreshWpfAsync();
     Task IWorkspaceLifecycleHost.SaveSettingsAsync() => SaveSettingsAsync();
     void IWorkspaceLifecycleHost.CheckRuntimes(string path) => CheckRuntimes(path);
-    Task IWorkspaceLifecycleHost.RefreshSavedProjectModelAsync(string path, string configuration) => RefreshSavedProjectModelAsync(path, configuration);
+    bool IWorkspaceLifecycleHost.IsLoadingLanguageServices { get => IsLoadingLanguageServices; set => IsLoadingLanguageServices = value; }
+    void IWorkspaceLifecycleHost.LanguageLoadEnded(bool refresh) => LanguageLoadEnded(refresh);
     void IWorkspaceLifecycleHost.ReportBackgroundFault(Exception fault) => ReportBackgroundFault(fault);
 
     // ------------------------------------------------------------------ IDocumentSessionHost
@@ -259,6 +263,7 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
     IUserDialogService IDocumentSessionHost.Dialogs => _dialogs;
     ILogger IDocumentSessionHost.Logger => _logger;
     PerfLog IDocumentSessionHost.Performance => _performance;
+    ReferenceCountMemory IDocumentSessionHost.ReferenceCounts => _referenceCounts;
     Task IDocumentSessionHost.GuardAsync(Func<Task> action) => GuardAsync(action);
     void IDocumentSessionHost.OpenUrl(string url) => _desktop.OpenUrl(url);
     Task IDocumentSessionHost.ApplyXamlCodeActionAsync(EditorViewModel editor, XamlCodeAction action) => ApplyXamlCodeActionAsync(editor, action);

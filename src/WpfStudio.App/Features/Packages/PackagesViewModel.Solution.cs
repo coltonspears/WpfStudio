@@ -141,7 +141,7 @@ public partial class PackagesViewModel
     {
         // Closing the solution forgets it, so opening it again checks again.
         if (workspace is null) { _checkedOnOpen = null; return; }
-        if (workspace.Cached || string.Equals(_checkedOnOpen, workspace.Path, StringComparison.OrdinalIgnoreCase)) return;
+        if (workspace is { Cached: true, Verified: false } || string.Equals(_checkedOnOpen, workspace.Path, StringComparison.OrdinalIgnoreCase)) return;
         _checkedOnOpen = workspace.Path;
         CheckOnOpenAsync(workspace.Path).Forget();
     }

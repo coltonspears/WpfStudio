@@ -98,10 +98,11 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
     /// <summary>What a load produced before it replaces the engine's state: a solution, evaluations and timings.</summary>
     private sealed record Acquired(Microsoft.CodeAnalysis.Workspace? Workspace, Solution? Solution, string Sdk, bool Cached, IReadOnlyList<string> Paths,
         ConcurrentQueue<WorkspaceIssue> Issues, Func<string, Task<ProjectDiscovery.EvaluatedProject?>> Evaluate, LoadTimings Timings,
-        IReadOnlyDictionary<string, WorkspaceProject> CachedModels, WorkspaceLayout Layout, bool OutOfDate = false);
+        IReadOnlyDictionary<string, WorkspaceProject> CachedModels, WorkspaceLayout Layout, bool OutOfDate = false, bool Verified = false, DateTime Started = default);
 
     private static async Task<Acquired> AcquireAsync(LoadWorkspaceRequest request, CancellationToken cancellationToken)
     {
+        var started = DateTime.UtcNow;
         var path = Path.GetFullPath(request.Path);
         var issues = new ConcurrentQueue<WorkspaceIssue>();
         var timings = new LoadTimings();
@@ -161,10 +162,11 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
             workspace?.Dispose(); workspace = null; loaded = null;
         }
         finally { if (filter is not null) ProjectDiscovery.DeleteTemporary(filter); }
-        return new(workspace, loaded, sdk, false, paths, issues, Evaluate, timings, new Dictionary<string, WorkspaceProject>(), layout);
+        return new(workspace, loaded, sdk, false, paths, issues, Evaluate, timings, new Dictionary<string, WorkspaceProject>(), layout, Started: started);
     }
 
-    // The model saved by the last full load. One behind the disk still answers at once, because a refresh follows every cached start.
+    // The model saved by the last full load. One behind the disk still answers at once, because a refresh follows. One that the disk
+    // still agrees with in everything MSBuild would look at is as good as a new one, and needs none.
     private static async Task<Acquired?> AcquireCachedAsync(LoadWorkspaceRequest request, CancellationToken cancellationToken)
     {
         var timings = new LoadTimings();
@@ -176,12 +178,16 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
             if (entry is null) return null;
             var layout = ProjectDiscovery.ReadLayout(path);
             var paths = ProjectDiscovery.RootsOf(layout, request.Projects);
+            var current = Task.Run(() => SolutionCache.IsCurrent(entry, layout.SolutionPath, cancellationToken), cancellationToken);
             var (workspace, solution) = SolutionCache.Create(entry);
             timings.Mark("cached projects");
+            bool verified = await current.ConfigureAwait(false);
+            timings.Mark("comparing with the disk");
+            SolutionCache.Touch(request);
             var evaluations = entry.Evaluations.ToDictionary(item => item.ProjectPath, item => Task.FromResult<ProjectDiscovery.EvaluatedProject?>(item.Project), StringComparer.OrdinalIgnoreCase);
             return new(workspace, solution, sdk, true, paths, new(),
                 projectPath => evaluations.GetValueOrDefault(projectPath) ?? Task.FromResult<ProjectDiscovery.EvaluatedProject?>(null), timings,
-                entry.Models.ToDictionary(model => model.ProjectPath, StringComparer.OrdinalIgnoreCase), layout, SolutionCache.IsOutOfDate(entry));
+                entry.Models.ToDictionary(model => model.ProjectPath, StringComparer.OrdinalIgnoreCase), layout, !verified && SolutionCache.IsOutOfDate(entry), verified);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -295,6 +301,8 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
         timings.Mark("XAML pages");
         issues.Enqueue(new WorkspaceIssue(acquired.OutOfDate
             ? $"Language services started in {timings} from a saved project model that is out of date, because project files changed since it was saved. Errors can be wrong until MSBuild finishes refreshing it in the background."
+            : acquired.Verified
+                ? $"Language services started from the saved project model in {timings}. Nothing it was made from has changed, so MSBuild did not have to run."
             : acquired.Cached
                 ? $"Language services started from the saved project model in {timings}; MSBuild is refreshing it in the background."
                 : $"Language services loaded in {timings}.", "Info"));
@@ -305,15 +313,15 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
             var evaluated = new Dictionary<string, ProjectDiscovery.EvaluatedProject?>(StringComparer.OrdinalIgnoreCase);
             foreach (var projectPath in paths) evaluated[projectPath] = await Evaluate(projectPath).ConfigureAwait(false);
             // MSBuild also loads references the solution file does not list, and a cached start needs their evaluations for the
-            // same XAML checks. One that failed stays out instead of stopping the save, as it did before these were saved.
+            // same XAML checks.
             foreach (var projectPath in loadedProjects.Select(project => project.FilePath).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).Where(item => !evaluated.ContainsKey(item)))
-                if (await Evaluate(projectPath).ConfigureAwait(false) is { } reference) evaluated[projectPath] = reference;
+                evaluated[projectPath] = await Evaluate(projectPath).ConfigureAwait(false);
             var saved = models.ToArray();
-            Task.Run(() => SolutionCache.Write(request, sdk, fresh, evaluated, saved, acquired.Layout.SolutionPath), CancellationToken.None)
+            Task.Run(() => SolutionCache.Write(request, sdk, fresh, evaluated, saved, acquired.Layout.SolutionPath, acquired.Started), CancellationToken.None)
                 .Forget(fault => Console.Error.WriteLine("Workspace cache: " + fault.Message));
         }
         return new WorkspaceSnapshot(path, sdk, models, issues.ToArray(), configurations.OrderBy(value => value == "Debug" ? 0 : value == "Release" ? 1 : 2).ThenBy(value => value, StringComparer.OrdinalIgnoreCase).ToArray(), acquired.Cached,
-            acquired.Layout.SolutionPath, acquired.Layout.SolutionPath is null ? null : acquired.Layout.Projects.Select(project => project.Path).ToArray());
+            acquired.Layout.SolutionPath, acquired.Layout.SolutionPath is null ? null : acquired.Layout.Projects.Select(project => project.Path).ToArray(), acquired.Verified);
     }
 
     private async Task WarmPageProjectionAsync()
@@ -333,8 +341,9 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
         // projection deliberately replaces it in the semantic solution. It is
         // never an authored replay buffer and must not mutate the input model.
         if (IsGenerated(path)) return new(false, request.Version, []);
-        var sameDeclarations = await SolutionWithSameDeclarationsAsync(path, request, cancellationToken).ConfigureAwait(false);
-        var privately = sameDeclarations is null ? await SolutionWithPrivateChangesAsync(path, request, cancellationToken).ConfigureAwait(false) : null;
+        var unchanged = await SolutionWithThisTextAsync(path, request, cancellationToken).ConfigureAwait(false);
+        var sameDeclarations = unchanged is null ? await SolutionWithSameDeclarationsAsync(path, request, cancellationToken).ConfigureAwait(false) : null;
+        var privately = unchanged is null && sameDeclarations is null ? await SolutionWithPrivateChangesAsync(path, request, cancellationToken).ConfigureAwait(false) : null;
         bool declarationsChanged = false;
         lock (_gate)
         {
@@ -345,6 +354,12 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
             if (_documents.OpenVersion(path) == request.Version && _documents.Text(path) is { } existingText)
             {
                 if (!string.Equals(existingText, request.Text, StringComparison.Ordinal)) throw new InvalidOperationException("A document version cannot identify different text. Increment its version before updating.");
+            }
+            else if (ReferenceEquals(solution, unchanged))
+            {
+                _disk.Settled(path);
+                _documents.Set(path, request.Version, request.Text);
+                _codeActions.Clear();
             }
             else
             {
@@ -376,18 +391,38 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
             }
             document = solution.GetDocument(ids[0])!;
         }
-        await EnsurePageProjectionAsync(cancellationToken).ConfigureAwait(false);
+        await EnsurePagesForAsync(document.Project, cancellationToken).ConfigureAwait(false);
         lock (_gate)
         {
-            if (_pages.Pending || _documents.Version(path) != request.Version
-                || CurrentSolution?.GetDocument(document.Id) is not { } currentDocument)
+            if (_pages.Pending && !CanAnswerBeforePages(document.Project) || _documents.Version(path) != request.Version
+                || (_pages.Pending ? _pages.Authored : CurrentSolution)?.GetDocument(document.Id) is not { } currentDocument)
                 return new(false, _documents.Version(path), []);
             document = currentDocument;
         }
         if (!request.Analyze) return new DocumentUpdateResult(true, request.Version, [], declarationsChanged);
         var diagnostics = await GetDiagnosticsAsync(document, cancellationToken).ConfigureAwait(false);
         lock (_gate)
-            return _documents.OpenVersion(path) == request.Version && !_pages.Pending && ReferenceEquals(document.Project.Solution, CurrentSolution) ? new DocumentUpdateResult(true, request.Version, diagnostics, declarationsChanged) : new DocumentUpdateResult(false, _documents.Version(path), []);
+            return _documents.OpenVersion(path) == request.Version && IsCurrent(document) ? new DocumentUpdateResult(true, request.Version, diagnostics, declarationsChanged) : new DocumentUpdateResult(false, _documents.Version(path), []);
+    }
+
+    /// <summary>
+    /// The solution in which a file that is being opened already has this text, or null when there is none. Opening it then changes nothing:
+    /// taken for an edit, each tab of a restored session had the pages of every project worked out again and the other tabs analyzed again.
+    /// </summary>
+    private async Task<Solution?> SolutionWithThisTextAsync(string path, UpdateDocumentRequest request, CancellationToken cancellationToken)
+    {
+        Solution? authored;
+        lock (_gate)
+        {
+            if (_documents.IsOpen(path)) return null;
+            authored = _pages.Authored;
+        }
+        if (authored is null) return null;
+        var ids = authored.GetDocumentIdsWithFilePath(path);
+        var text = SourceText.From(request.Text);
+        foreach (var id in ids)
+            if (authored.GetDocument(id) is not { } document || !(await document.GetTextAsync(cancellationToken).ConfigureAwait(false)).ContentEquals(text)) return null;
+        return ids.IsEmpty ? null : authored;
     }
 
     /// <summary>
@@ -678,6 +713,19 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
         var changes = await changed.GetTextChangesAsync(document, cancellationToken).ConfigureAwait(false);
         var before = await document.GetTextAsync(cancellationToken).ConfigureAwait(false);
         return new([new(document.FilePath!, request.Version, changes.Select(ToEdit).ToArray(), TextHash(before.ToString()))], []);
+    }
+
+    /// <summary>A document to read from, before the pages of other projects are worked out if it has nothing to do with them.</summary>
+    private async Task<Document> GetDocumentAsync(string path, long version, CancellationToken cancellationToken)
+    {
+        path = Path.GetFullPath(path);
+        lock (_gate)
+            if (!IsGenerated(path) && _documents.Version(path) == version
+                && _pages.Authored is { } authored && authored.GetDocumentIdsWithFilePath(path).FirstOrDefault() is { } id
+                && authored.GetDocument(id) is { } document && CanAnswerBeforePages(document.Project))
+                return document;
+        await EnsurePageProjectionAsync(cancellationToken).ConfigureAwait(false);
+        return GetDocument(path, version);
     }
 
     private Document GetDocument(string path, long version)

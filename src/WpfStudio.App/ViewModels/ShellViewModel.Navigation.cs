@@ -48,7 +48,7 @@ public sealed partial class ShellViewModel
     [RelayCommand] private Task GoToImplementationAsync() => GuardAsync(async () =>
     {
         if (ActiveDocument is not { IsCSharp: true } document) { Status = "Place the caret on a C# type or member to find its implementations"; return; }
-        if (!_workspace.IsConnected) { Status = "Implementations are unavailable while the language worker is disconnected."; return; }
+        if (!_workspace.IsConnected) { Status = WhyNoWorker("Implementations are unavailable while the language worker is disconnected."); return; }
         if (IsDecompiledSource(document)) { await GoToDecompiledAsync(document, document.State.CaretOffset, null); return; }
         await document.SyncAsync(_lifetime.Token); var state = document.State;
         var results = await _workspace.FindImplementationsAsync(new(state.Path, state.CaretOffset, state.Version), _lifetime.Token);

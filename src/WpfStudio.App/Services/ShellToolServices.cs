@@ -2,6 +2,7 @@ using WpfStudio.App.Features.Agents;
 using WpfStudio.App.Features.Designer;
 using WpfStudio.App.Features.Performance;
 using WpfStudio.App.Features.Profiling;
+using WpfStudio.App.ViewModels;
 using WpfStudio.Contracts;
 using WpfStudio.Core;
 using WpfStudio.Core.Documents;
@@ -23,7 +24,7 @@ public sealed record AgentServices(McpServerController Server, McpSettingsViewMo
 
 /// <summary>The language and project services behind the shell's editing and build commands.</summary>
 public sealed record ShellLanguageServices(WorkspaceClient Workspace, BuildService Build, WpfIndexService Indexer, ScaffoldingService Scaffolding,
-    WorkspaceEditTransaction Edits, XamlCompletionService Xaml, XamlFormattingService XamlFormatter, CodeAssistPreferences CodeAssist);
+    WorkspaceEditTransaction Edits, XamlCompletionService Xaml, XamlFormattingService XamlFormatter, CodeAssistPreferences CodeAssist, ReferenceCountMemory ReferenceCounts);
 
 /// <summary>How the shell reaches the user's desktop: dialogs, the shell and clipboard, and the theme.</summary>
 public sealed record ShellDesktopServices(IFileDialogService Files, IUserDialogService Dialogs, IDesktopService Desktop, IClipboardService Clipboard, IThemeService Theme);

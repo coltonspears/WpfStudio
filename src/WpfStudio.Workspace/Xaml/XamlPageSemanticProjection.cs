@@ -71,13 +71,13 @@ internal static class XamlPageSemanticProjection
             }
         }
         Solution derived = authored;
+        var authoredCompilations = await CompilationsAsync(authored, pages.Except(duplicateInputs), token).ConfigureAwait(false);
         // Establish ownership from the original compiler documents before removing any of them. A changed XAML
         // checksum is expected while typing; it is not an ownership failure and is never claimed as verification.
         foreach (var group in pages.Except(duplicateInputs).GroupBy(page => page.Input.ProjectId))
         {
             token.ThrowIfCancellationRequested();
-            var project = authored.GetProject(group.Key);
-            if (project?.Language != LanguageNames.CSharp || await project.GetCompilationAsync(token).ConfigureAwait(false) is not { } compilation)
+            if (authored.GetProject(group.Key) is not { } project || authoredCompilations.GetValueOrDefault(group.Key) is not { } compilation)
             { foreach (var page in group) page.Incomplete("Live XAML page declarations require the current C# project compilation."); continue; }
             var byPath = group.ToDictionary(page => Normalize(page.Input.Path), StringComparer.OrdinalIgnoreCase);
             foreach (var document in project.Documents)
@@ -99,10 +99,10 @@ internal static class XamlPageSemanticProjection
             derived = derived.AddDocument(page.Document, System.IO.Path.GetFileName(page.Input.Path) + ".editor.g.cs",
                 SourceText.From(Emit(page, includeConnector: false)), filePath: SyntheticPath(page));
         }
+        var bootstrap = await CompilationsAsync(derived, pages.Where(page => page.Document is not null), token).ConfigureAwait(false);
         foreach (var group in pages.Where(page => page.Document is not null).GroupBy(page => page.Input.ProjectId))
         {
-            var compilation = await derived.GetProject(group.Key)!.GetCompilationAsync(token).ConfigureAwait(false);
-            if (compilation is null) continue;
+            if (bootstrap.GetValueOrDefault(group.Key) is not { } compilation) continue;
             var resolver = new SchemaTypeResolver(compilation, token);
             foreach (var page in group)
             {
@@ -116,10 +116,16 @@ internal static class XamlPageSemanticProjection
         }
         // Field discovery is independent of ElementName lookup: resource objects can have compiler fields even
         // though they are not registered in the page ElementName scope. INameScope suppresses descendants only.
+        // Every page class has its base by now, and a field's type is the same whichever fields other pages have.
+        var withBases = await CompilationsAsync(derived, pages.Where(page => page.Document is not null), token).ConfigureAwait(false);
         foreach (var group in pages.Where(page => page.Document is not null).GroupBy(page => page.Input.ProjectId))
         {
-            var compilation = await derived.GetProject(group.Key)!.GetCompilationAsync(token).ConfigureAwait(false);
-            if (compilation is null) { foreach (var page in group) page.Incomplete("The XAML page compilation is unavailable."); continue; }
+            if (withBases.GetValueOrDefault(group.Key) is not { } compilation)
+            {
+                foreach (var page in group)
+                    page.Incomplete("The XAML page compilation is unavailable.");
+                continue;
+            }
             foreach (var page in group)
             {
                 token.ThrowIfCancellationRequested();
@@ -133,6 +139,18 @@ internal static class XamlPageSemanticProjection
             page.Document is null ? [] : page.Fields.Select(field => new XamlPageProjectionField(page.Input.ProjectId,
                 page.Input.Path, page.Class!, field.Name, field.TypeIdentity, field.Start, field.Length, page.Document,
                 field.TypeStart, field.TypeLength)).ToArray(), page.Replaced.ToArray(), page.Document, page.StyleConnector, page.DelegateHelper)).ToArray());
+    }
+
+    /// <summary>
+    /// The compilations of the C# projects these pages belong to, worked out side by side. A start from the saved project model comes
+    /// here with nothing compiled yet, and every request waits for the pages: one project after the other took 20 seconds for 47.
+    /// </summary>
+    private static async Task<Dictionary<ProjectId, Compilation?>> CompilationsAsync(Solution solution, IEnumerable<Page> pages, CancellationToken token)
+    {
+        var projects = pages.Select(page => page.Input.ProjectId).Distinct().Select(solution.GetProject).OfType<Project>()
+            .Where(project => project.Language == LanguageNames.CSharp).ToArray();
+        var compilations = await Task.WhenAll(projects.Select(project => Task.Run(() => project.GetCompilationAsync(token), token))).ConfigureAwait(false);
+        return projects.Zip(compilations).ToDictionary(pair => pair.First.Id, pair => pair.Second);
     }
 
     /// <summary>

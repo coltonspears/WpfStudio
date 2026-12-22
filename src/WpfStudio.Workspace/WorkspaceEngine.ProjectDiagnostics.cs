@@ -38,7 +38,7 @@ public sealed partial class WorkspaceEngine
         lock (_gate)
         {
             // UpdateDocumentAsync discards a reply for a superseded solution, and it must not displace the current pass.
-            if (!ReferenceEquals(document.Project.Solution, CurrentSolution)) return [];
+            if (!IsCurrent(document)) return [];
             var project = document.Project.Id;
             _projectDiagnostics.Passes.TryGetValue(project, out var pass);
             if (pass is null || !ReferenceEquals(pass.Compilation, compilation) || pass.Cancellation.IsCancellationRequested)

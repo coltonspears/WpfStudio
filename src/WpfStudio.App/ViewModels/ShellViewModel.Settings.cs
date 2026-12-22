@@ -31,6 +31,10 @@ public sealed partial class ShellViewModel
     partial void OnShowInlayHintsChanged(bool oldValue, bool newValue) => ScheduleSettingsSave();
     partial void OnShowCodeLensChanged(bool oldValue, bool newValue) => ScheduleSettingsSave();
     partial void OnShowInlineBlameChanged(bool oldValue, bool newValue) => ScheduleSettingsSave();
+    /// <summary>Settings › Files and saving › Start-up: open the last solution when WpfStudio starts, instead of the Start page.</summary>
+    [ObservableProperty]
+    public partial bool ReopenLastWorkspace { get; set; }
+    partial void OnReopenLastWorkspaceChanged(bool value) => ScheduleSettingsSave();
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Shortcuts))] public partial string ShortcutFilter { get; set; } = "";
 
     /// <summary>Commands with a keyboard shortcut, filtered by name, menu or keys.</summary>

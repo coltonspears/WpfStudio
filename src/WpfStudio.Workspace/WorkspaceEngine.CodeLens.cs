@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.FindSymbols;
@@ -10,6 +11,8 @@ public sealed partial class WorkspaceEngine
 {
     private const int CodeLensDeclarations = CodeLensResult.MaximumDeclarations;
     private static readonly TimeSpan CodeLensBudget = TimeSpan.FromSeconds(12);
+    /// <summary>Searches that run at once. Each one uses several cores for part of its time, and the analysis of what is being typed needs some too.</summary>
+    private static readonly int CodeLensSearches = Math.Clamp(Environment.ProcessorCount / 3, 1, 6);
     // Counts are asked for after every pause in typing, and the watcher and its periodic check already report what changes on disk.
     private static readonly TimeSpan DiskVerificationHolds = TimeSpan.FromSeconds(15);
 
@@ -59,21 +62,21 @@ public sealed partial class WorkspaceEngine
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         budget.CancelAfter(CodeLensBudget);
         long budgetStarted = System.Diagnostics.Stopwatch.GetTimestamp();
-        var exhausted = new Dictionary<string, TimeSpan>(StringComparer.Ordinal);
-        int counted = 0;
+        var exhausted = new ConcurrentDictionary<string, TimeSpan>(StringComparer.Ordinal);
+        var searched = new ConcurrentDictionary<string, CountedReferences>(StringComparer.Ordinal);
         // Whether every declaration this pass set out to count was counted. The result can still be incomplete for other reasons,
         // such as a multi-targeted project or more declarations than are counted at all.
-        bool countedAll = true;
-        foreach (var (symbol, _) in declarations.Take(CodeLensDeclarations))
+        var uncounted = declarations.Take(CodeLensDeclarations).Select(declaration => declaration.Symbol)
+            .Where(symbol => !IsCounted(symbol, counts, changedNames)).DistinctBy(CountKey).ToArray(); // A partial type can be declared twice in a file.
+        await Parallel.ForEachAsync(uncounted, new ParallelOptions { MaxDegreeOfParallelism = CodeLensSearches, CancellationToken = cancellationToken }, async (symbol, _) =>
         {
-            if (IsCounted(symbol, counts, changedNames)) continue;
-            if (budget.IsCancellationRequested) { complete = false; countedAll = false; break; }
+            if (budget.IsCancellationRequested) return;
             var key = CountKey(symbol);
             // Searching again with no more time than the last search ran out of ends the same way, a full budget of work later.
             // An implementation of IDisposable.Dispose is one: its references are every Dispose call in the solution.
             if (!SearchAgain(outOfBudget.TryGetValue(key, out var ran) ? ran : null, Related(symbol).Any(related => Touched(related, changedNames)),
                 CodeLensBudget - System.Diagnostics.Stopwatch.GetElapsedTime(budgetStarted)))
-            { complete = false; countedAll = false; break; }
+                return;
             long searchStarted = System.Diagnostics.Stopwatch.GetTimestamp();
             try
             {
@@ -81,23 +84,24 @@ public sealed partial class WorkspaceEngine
                 string? xamlName = null;
                 foreach (var related in Related(symbol))
                 {
-                    var found = (await SymbolFinder.FindReferencesAsync(related, solution, budget.Token).ConfigureAwait(false)).ToArray();
-                    references += found.SelectMany(reference => reference.Locations)
+                    var uses = (await SymbolFinder.FindReferencesAsync(related, solution, budget.Token).ConfigureAwait(false)).ToArray();
+                    references += uses.SelectMany(reference => reference.Locations)
                         .Count(location => location.Location.IsInSource && location.Document.FilePath is { } locationPath && !IsGenerated(locationPath) && !location.IsImplicit);
-                    var family = await SymbolFamilyAsync(related, found, solution, budget.Token).ConfigureAwait(false);
-                    var uses = family.Keys.SelectMany(key => xaml.GetValueOrDefault(key) ?? []).Distinct().Count();
-                    xamlReferences += uses;
-                    if (uses > 0 && !SymbolEqualityComparer.Default.Equals(related, symbol)) xamlName = related.Name;
+                    var family = await SymbolFamilyAsync(related, uses, solution, budget.Token).ConfigureAwait(false);
+                    int xamlUses = family.Keys.SelectMany(member => xaml.GetValueOrDefault(member) ?? []).Distinct().Count();
+                    xamlReferences += xamlUses;
+                    if (xamlUses > 0 && !SymbolEqualityComparer.Default.Equals(related, symbol)) xamlName = related.Name;
                 }
-                counts[key] = new(references, xamlReferences, xamlName);
-                counted++;
+                searched[key] = new(references, xamlReferences, xamlName);
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {
                 exhausted[key] = System.Diagnostics.Stopwatch.GetElapsedTime(searchStarted);
-                complete = false; countedAll = false; break;
             }
-        }
+        }).ConfigureAwait(false);
+        foreach (var (key, count) in searched) counts[key] = count;
+        bool countedAll = uncounted.All(symbol => searched.ContainsKey(CountKey(symbol)));
+        complete &= countedAll;
         EnsureSymbolSnapshotCurrent(snapshot);
         var status = complete ? null : "Some counts are missing: " + string.Join(" ", BoundedWarnings(snapshot.Warnings).DefaultIfEmpty("the analysis budget was reached."));
         lock (_gate)
@@ -113,7 +117,7 @@ public sealed partial class WorkspaceEngine
                 known.Status = status;
             }
         }
-        return new(request.Version, Entries(declarations, counts, document), complete, status, counted);
+        return new(request.Version, Entries(declarations, counts, document), complete, status, searched.Count);
     }
 
     private static async Task<(ISymbol Symbol, SyntaxToken Identifier)[]?> DeclarationsAsync(Document document, CancellationToken cancellationToken)

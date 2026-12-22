@@ -51,7 +51,7 @@ public sealed partial class ShellViewModel
     // ------------------------------------------------------------------ Start page
     public string? SamplePath { get; } = FindSample();
     public bool HasSample => SamplePath != null;
-    [RelayCommand] private Task OpenSampleAsync() => SamplePath == null ? Task.CompletedTask : GuardAsync(() => LoadWorkspaceAsync(SamplePath));
+    [RelayCommand] private Task OpenSampleAsync() => SamplePath == null ? Task.CompletedTask : GuardAsync(() => OpenAndLoadBehindAsync(SamplePath));
     private static string? FindSample()
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory != null; directory = directory.Parent)

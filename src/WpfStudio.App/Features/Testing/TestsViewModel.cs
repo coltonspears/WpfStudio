@@ -230,6 +230,7 @@ public sealed partial class TestsViewModel : ObservableObject
         HasFailures = counts.Failed > 0;
         Status = counts.Total > 0 ? counts.ToString()
             : _host.WorkspacePath is null ? "Open a solution to see its tests."
+            : _workspace.IsLoading ? "The tests are listed once the language services have loaded. Run all runs them already."
             : !_workspace.IsConnected ? "The language service is not running, so the tests are not known. Run all still runs them."
             : "No tests yet. xUnit, NUnit and MSTest tests show up here when a project has some.";
         if (_playlist is not null) Status = PlaylistStatus(counts, Status);

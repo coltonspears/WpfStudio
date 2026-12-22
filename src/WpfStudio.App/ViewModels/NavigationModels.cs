@@ -46,7 +46,7 @@ public sealed partial class ExplorerNode : ObservableObject
         _ => IsFolder ? "Folder" : FileTypes.For(Path).Icon
     };
     /// <summary>Identifies the same node in a rebuilt tree, so a reload keeps what was expanded and selected.</summary>
-    public string Key => $"{Kind}|{ProjectPath}|{Path}|{Name}";
+    public string Key => Kind == ExplorerNodeKind.Project ? $"{Kind}|{Path}" : $"{Kind}|{ProjectPath}|{Path}|{Name}"; // MSBuild may name a project otherwise than its file.
     public ObservableCollection<ExplorerNode> Children { get; } = [];
     [ObservableProperty] public partial bool IsExpanded { get; set; }
     [ObservableProperty] public partial bool IsSelected { get; set; }

@@ -160,7 +160,7 @@ public sealed partial class ShellViewModel
     [CommunityToolkit.Mvvm.Input.RelayCommand(CanExecute = nameof(CanSyncNamespaces))]
     private Task SyncNamespacesAsync() => GuardAsync(async () =>
     {
-        if (!_workspace.IsConnected) { Status = "The language worker is not running, so namespaces cannot be worked out. Open a solution first."; return; }
+        if (!_workspace.IsConnected) { Status = WhyNoWorker("The language worker is not running, so namespaces cannot be worked out. Open a solution first."); return; }
         var path = ActiveDocument?.State.Path;
         var project = ProjectDiscovery.OwningProject(Projects, path);
         if (await TypeFileSync.ShowAsync(path, project?.ProjectPath, project?.Name) is not { } request) return;
@@ -184,7 +184,7 @@ public sealed partial class ShellViewModel
     private async Task<TypeFileRequest?> TypeFileRequestAsync()
     {
         if (ActiveDocument is not { } editor || !IsTypeFileCandidate(editor)) { Status = "Open a C# file and put the caret in a type first."; return null; }
-        if (!_workspace.IsConnected) { Status = "The language worker is not running. Open the solution the file belongs to first."; return null; }
+        if (!_workspace.IsConnected) { Status = WhyNoWorker("The language worker is not running. Open the solution the file belongs to first."); return null; }
         await editor.SyncAsync(_lifetime.Token);
         var state = editor.State;
         return new(state.Path, state.CaretOffset, state.Version);

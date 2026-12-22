@@ -8,6 +8,8 @@ namespace WpfStudio.Workspace;
 public static partial class ProjectDiscovery
 {
     private static readonly string[] FileItemTypes = ["Compile", "Page", "ApplicationDefinition", "Resource", "Content", "None"];
+    /// <summary>Whether items of this type are the project's files, as opposed to its references and settings.</summary>
+    internal static bool IsFileItem(string itemType) => FileItemTypes.Contains(itemType);
 
     /// <summary>
     /// The C# projects a workspace file names: the project itself, the ones its solution lists, or the ones a solution filter

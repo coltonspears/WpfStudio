@@ -1,0 +1,66 @@
+<Project>
+  <!-- NuGet packages such as Roslyn's are IL only, so every start of a build that was not published compiles them again. A program
+       that imports this gets its packages' assemblies compiled ahead of time in its output folder. Our own assemblies stay as the
+       compiler wrote them, for the debugger.
+       Each assembly is compiled once per version and kept in obj, so only the first build takes longer, by seconds. One that cannot
+       be compiled is used as it is, and so is one named in PublishReadyToRunExclude. PrecompilePackages=false turns this off.
+       Publishing with ReadyToRun does the same by itself and asks for the compiler too, which counts as an error when both do. -->
+  <PropertyGroup>
+    <PrecompilerVersion>10.0.12</PrecompilerVersion>
+    <PrecompilePackages Condition="'$(PublishReadyToRun)' == 'true'">false</PrecompilePackages>
+    <PrecompilePackages Condition="'$(PrecompilePackages)' == '' And $([MSBuild]::IsOSPlatform('Windows')) And '$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)' == 'X64'">true</PrecompilePackages>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(PrecompilePackages)' == 'true'">
+    <PackageDownload Include="Microsoft.NETCore.App.Crossgen2.win-x64" Version="[$(PrecompilerVersion)]" />
+  </ItemGroup>
+
+  <Target Name="FindPackagesToPrecompile">
+    <PropertyGroup>
+      <_Precompiler>$(NuGetPackageRoot)microsoft.netcore.app.crossgen2.win-x64\$(PrecompilerVersion)\tools\crossgen2.exe</_Precompiler>
+      <_PrecompiledDirectory>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)\$(BaseIntermediateOutputPath)'))precompiled\$(PrecompilerVersion)\</_PrecompiledDirectory>
+      <_PrecompilerOptions>$(_PrecompiledDirectory)options.rsp</_PrecompilerOptions>
+      <_SharedFrameworks>$([System.IO.Path]::GetFullPath('$(NetCoreTargetingPackRoot)\..\shared'))</_SharedFrameworks>
+      <_CoreFramework>$(_SharedFrameworks)\Microsoft.NETCore.App\$(BundledNETCoreAppPackageVersion)</_CoreFramework>
+      <_DesktopFramework>$(_SharedFrameworks)\Microsoft.WindowsDesktop.App\$(BundledNETCoreAppPackageVersion)</_DesktopFramework>
+    </PropertyGroup>
+    <ItemGroup Condition="Exists('$(_Precompiler)') And Exists('$(_CoreFramework)')">
+      <_PackageAssembly Include="@(ReferenceCopyLocalPaths)" Condition="'%(ReferenceCopyLocalPaths.NuGetPackageId)' != '' And '%(ReferenceCopyLocalPaths.AssetType)' == 'runtime' And '%(ReferenceCopyLocalPaths.DestinationSubDirectory)' == '' And '%(Extension)' == '.dll'" />
+      <_PackageAssembly Remove="@(PublishReadyToRunExclude)" MatchOnMetadata="Filename" />
+      <!-- The version is part of the path, because a newer package's files can be older than what was compiled from the last one. -->
+      <_PackageAssembly Update="@(_PackageAssembly)">
+        <Precompiled>$(_PrecompiledDirectory)%(NuGetPackageId)\%(NuGetPackageVersion)\%(Filename)%(Extension)</Precompiled>
+      </_PackageAssembly>
+      <_AssemblyToPrecompile Include="@(_PackageAssembly)" Condition="!Exists('%(Precompiled)')" />
+      <_PrecompilerOption Include="--targetos:windows;--targetarch:x64;-O" />
+      <_PrecompilerOption Include="@(_PackageAssembly->'-r:%(FullPath)')" />
+      <_PrecompilerOption Include="-r:$(_CoreFramework)\*.dll" />
+      <_PrecompilerOption Include="-r:$(_DesktopFramework)\*.dll" Condition="'$(UseWPF)' == 'true' And Exists('$(_DesktopFramework)')" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="PrecompilePackageAssemblies" DependsOnTargets="FindPackagesToPrecompile">
+    <Message Condition="'@(_AssemblyToPrecompile)' != ''" Importance="high" Text="$(MSBuildProjectName): compiling @(_AssemblyToPrecompile->Count()) package assemblies ahead of time, once per version" />
+    <MakeDir Condition="'@(_AssemblyToPrecompile)' != ''" Directories="@(_AssemblyToPrecompile->'$(_PrecompiledDirectory)%(NuGetPackageId)\%(NuGetPackageVersion)'->Distinct())" />
+    <WriteLinesToFile Condition="'@(_AssemblyToPrecompile)' != ''" File="$(_PrecompilerOptions)" Lines="@(_PrecompilerOption)" Overwrite="true" />
+    <!-- Moved into place once it is whole, so that a build stopped halfway leaves nothing the next one would take for finished. -->
+    <Exec Condition="'%(_AssemblyToPrecompile.Precompiled)' != ''" IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true" StandardOutputImportance="low" StandardErrorImportance="low"
+          Command="&quot;$(_Precompiler)&quot; &quot;%(_AssemblyToPrecompile.FullPath)&quot; &quot;-o:%(_AssemblyToPrecompile.Precompiled).new&quot; &quot;@$(_PrecompilerOptions)&quot; &amp;&amp; move /y &quot;%(_AssemblyToPrecompile.Precompiled).new&quot; &quot;%(_AssemblyToPrecompile.Precompiled)&quot; &gt;nul" />
+  </Target>
+
+  <!-- Only the copy to the output folder sees the compiled ones. Publishing works from the same items and compiles for itself. -->
+  <Target Name="UsePrecompiledPackages" BeforeTargets="_CopyFilesMarkedCopyLocal" DependsOnTargets="PrecompilePackageAssemblies" Condition="'$(PrecompilePackages)' == 'true'">
+    <ItemGroup>
+      <_PrecompiledSource Include="@(_PackageAssembly)" Condition="Exists('%(Precompiled)')" />
+      <_PrecompiledAssembly Include="@(_PrecompiledSource->'%(Precompiled)')" />
+      <ReferenceCopyLocalPaths Remove="@(_PrecompiledSource)" />
+      <ReferenceCopyLocalPaths Include="@(_PrecompiledAssembly)" />
+    </ItemGroup>
+  </Target>
+  <Target Name="RestorePackageAssemblies" AfterTargets="_CopyFilesMarkedCopyLocal" Condition="'@(_PrecompiledSource)' != ''">
+    <ItemGroup>
+      <ReferenceCopyLocalPaths Remove="@(_PrecompiledAssembly)" />
+      <ReferenceCopyLocalPaths Include="@(_PrecompiledSource)" />
+    </ItemGroup>
+  </Target>
+</Project>

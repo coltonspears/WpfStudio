@@ -14,15 +14,20 @@ namespace WpfStudio.Workspace;
 
 /// <summary>
 /// The project model from the last full MSBuild load, saved so the next start can offer language services in
-/// seconds instead of waiting for design-time builds. A cached start is always followed by a full load in the
-/// background that replaces it, so a model saved before a project file, an MSBuild import beside it or the restore
-/// output changed still starts the session: it answers at once and that load corrects it. Only another SDK ignores
-/// it, because the references and analyzers it names belong to that SDK's installation.
+/// seconds instead of waiting for design-time builds. A model that nothing has overtaken is used as it is
+/// (<see cref="IsCurrent"/>). Any other is followed by a full load in the background that replaces it, so a model saved before
+/// a project file, an MSBuild import beside it or the restore output changed still starts the session: it answers at once
+/// and that load corrects it. Only another SDK ignores it, because the references and analyzers it names belong to that
+/// SDK's installation.
 /// </summary>
 internal static class SolutionCache
 {
     private const int Format = 1;
     private const int MaximumEntries = 24;
+    /// <summary>How long a model is trusted without MSBuild. What the fingerprint cannot see, such as an environment variable a project reads, is caught up with after that.</summary>
+    private static readonly TimeSpan TrustedFor = TimeSpan.FromDays(7);
+    /// <summary>The build of this library that saved a model. Another one may read projects differently, so it refreshes the model once.</summary>
+    private static readonly string Engine = typeof(SolutionCache).Module.ModuleVersionId.ToString("N");
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = false };
 
     /// <summary>Overridden by tests; otherwise a per-user folder that survives restarts.</summary>
@@ -32,7 +37,7 @@ internal static class SolutionCache
 
     internal sealed record Entry(int Format, string Path, string Configuration, string? TargetFramework, string Sdk,
         IReadOnlyList<Stamp> Inputs, IReadOnlyList<CachedProject> Projects, IReadOnlyList<CachedEvaluation> Evaluations,
-        IReadOnlyList<WorkspaceProject> Models);
+        IReadOnlyList<WorkspaceProject> Models, string? Fingerprint = null, string? Engine = null, DateTime SavedAt = default);
     internal sealed record Stamp(string Path, long Ticks, long Length);
     internal sealed record CachedEvaluation(string ProjectPath, ProjectDiscovery.EvaluatedProject Project);
     internal sealed record CachedDocument(string Path, string Name, IReadOnlyList<string> Folders, bool Script);
@@ -76,21 +81,43 @@ internal static class SolutionCache
     }
 
     /// <summary>A project file, an import beside one or the restore output changed since the model was saved.</summary>
-    public static bool IsOutOfDate(Entry entry) => !entry.Inputs.All(Matches);
+    public static bool IsOutOfDate(Entry entry) => !entry.Inputs.AsParallel().All(Matches);
 
-    public static void Write(LoadWorkspaceRequest request, string sdk, Solution solution,
-        IReadOnlyDictionary<string, ProjectDiscovery.EvaluatedProject?> evaluations, IReadOnlyList<WorkspaceProject> models, string? solutionPath = null)
+    /// <summary>
+    /// True when a full load would give this model again: everything MSBuild read for it is as it was, no file came or went, and all
+    /// that the model names is still there. The start can then do without that load.
+    /// </summary>
+    public static bool IsCurrent(Entry entry, string? solutionPath, CancellationToken cancellationToken)
     {
-        // Only C# projects can be rebuilt from saved options; anything else waits for MSBuild every time.
-        if (solution.Projects.Any(project => project.Language != LanguageNames.CSharp || project.FilePath is null)) return;
-        if (evaluations.Values.Any(evaluation => evaluation is null)) return;
-        var projects = solution.Projects.Select(Capture).ToArray();
-        if (projects.Any(project => project is null)) return;
+        if (entry.Fingerprint is not { } saved || entry.Engine != Engine) return false;
+        if (DateTime.UtcNow - entry.SavedAt is var age && (age < TimeSpan.Zero || age > TrustedFor)) return false;
+        if (IsOutOfDate(entry) || !AllFiles(entry).AsParallel().WithCancellation(cancellationToken).All(File.Exists)) return false;
+        return ProjectFingerprint.Compute(ProjectPaths(entry), DocumentPaths(entry), DirectoryOf(solutionPath), unchangedSince: null, cancellationToken) == saved;
+    }
+
+    private static string? DirectoryOf(string? solutionPath) => solutionPath is null ? null : Path.GetDirectoryName(Path.GetFullPath(solutionPath));
+    private static string[] ProjectPaths(Entry entry) => entry.Projects.Select(project => project.FilePath).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+    private static IEnumerable<string> DocumentPaths(Entry entry) =>
+        entry.Projects.SelectMany(project => project.Documents.Concat(project.AdditionalDocuments).Concat(project.AnalyzerConfigDocuments)).Select(document => document.Path);
+    private static HashSet<string> AllFiles(Entry entry) => DocumentPaths(entry).Concat(ProjectPaths(entry))
+        .Concat(entry.Projects.SelectMany(project => project.MetadataReferences.Select(reference => reference.Path).Concat(project.Analyzers))).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    /// <param name="loadStarted">When the load that made the model began (UTC). A project file written since may have been read before that, so the model is not trusted without a refresh.</param>
+    public static void Write(LoadWorkspaceRequest request, string sdk, Solution solution, IReadOnlyDictionary<string, ProjectDiscovery.EvaluatedProject?> evaluations,
+        IReadOnlyList<WorkspaceProject> models, string? solutionPath = null, DateTime loadStarted = default)
+    {
+        // Only C# projects can be rebuilt from saved options. One that cannot be, or that MSBuild failed to evaluate, stays out, and
+        // the refresh that follows every start from such a model brings it back: one odd project must not cost the others their start.
+        var projects = solution.Projects.Select(project => project.Language == LanguageNames.CSharp && project.FilePath is not null ? Capture(project) : null).OfType<CachedProject>().ToArray();
+        if (projects.Length == 0) return;
+        var complete = projects.Length == solution.ProjectIds.Count && evaluations.Values.All(evaluation => evaluation is not null);
         var path = Path.GetFullPath(request.Path);
         // A solution filter is one input and the solution it points at another: either can change which projects there are.
-        var inputs = InputsFor(path, solution.Projects.Select(project => project.FilePath!), evaluations.Values.OfType<ProjectDiscovery.EvaluatedProject>(), solutionPath);
-        var entry = new Entry(Format, path, request.Configuration, request.TargetFramework, sdk, inputs, projects!,
-            evaluations.Select(pair => new CachedEvaluation(pair.Key, pair.Value!)).ToArray(), models);
+        var inputs = InputsFor(path, projects.Select(project => project.FilePath!), evaluations.Values.OfType<ProjectDiscovery.EvaluatedProject>(), solutionPath);
+        var entry = new Entry(Format, path, request.Configuration, request.TargetFramework, sdk, inputs, projects,
+            evaluations.Where(pair => pair.Value is not null).Select(pair => new CachedEvaluation(pair.Key, pair.Value!)).ToArray(), models, Engine: Engine, SavedAt: DateTime.UtcNow);
+        if (complete && loadStarted != default && inputs.All(input => input.Ticks < loadStarted.Ticks))
+            entry = entry with { Fingerprint = ProjectFingerprint.Compute(ProjectPaths(entry), DocumentPaths(entry), DirectoryOf(solutionPath), loadStarted) };
         var file = FileFor(request);
         System.IO.Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         var temporary = file + "." + Guid.NewGuid().ToString("N") + ".tmp";
@@ -103,16 +130,52 @@ internal static class SolutionCache
         Prune(file);
     }
 
-    // Keeps the most recently used workspaces; each entry can be a few megabytes for a large solution.
+    /// <summary>Marks a model as used now, so that a workspace opened often is not forgotten for not having changed.</summary>
+    public static void Touch(LoadWorkspaceRequest request)
+    {
+        try { File.SetLastWriteTimeUtc(FileFor(request), DateTime.UtcNow); } catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
+    }
+
+    // Keeps the most recently used workspaces; each entry can be a few megabytes for a large solution. Workspaces that are gone, such
+    // as samples in a temporary folder, go first, so that they never push out the ones in use.
     private static void Prune(string keep)
+    {
+        var folder = new DirectoryInfo(Path.GetDirectoryName(keep)!);
+        static void Delete(FileInfo file)
+        {
+            try { file.Delete(); } catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
+        }
+        try
+        {
+            // Left by a worker that was stopped while it saved.
+            foreach (var abandoned in folder.EnumerateFiles("*.tmp").Where(file => file.LastWriteTimeUtc < DateTime.UtcNow.AddHours(-1))) Delete(abandoned);
+            var entries = folder.EnumerateFiles("*.json").OrderByDescending(file => file.LastWriteTimeUtc).ToList();
+            if (entries.Count <= MaximumEntries) return;
+            foreach (var gone in entries.Where(file => WorkspaceOf(file.FullName) is { } workspace && !File.Exists(workspace)).ToArray())
+            {
+                Delete(gone);
+                entries.Remove(gone);
+            }
+            foreach (var stale in entries.Skip(MaximumEntries)) Delete(stale);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
+    }
+
+    /// <summary>The workspace a saved model is for, read from the start of its file; null when it is not there.</summary>
+    private static string? WorkspaceOf(string file)
     {
         try
         {
-            foreach (var stale in new DirectoryInfo(Path.GetDirectoryName(keep)!).EnumerateFiles("*.json")
-                         .OrderByDescending(file => file.LastWriteTimeUtc).Skip(MaximumEntries))
-                stale.Delete();
+            var start = new byte[4096];
+            int length;
+            using (var stream = File.OpenRead(file)) length = stream.ReadAtLeast(start, start.Length, throwOnEndOfStream: false);
+            var reader = new Utf8JsonReader(start.AsSpan(0, length), isFinalBlock: false, state: default);
+            while (reader.Read())
+                if (reader.TokenType == JsonTokenType.PropertyName && reader.CurrentDepth == 1 && reader.ValueTextEquals(nameof(Entry.Path)))
+                    return reader.Read() && reader.TokenType == JsonTokenType.String ? reader.GetString() : null;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException) { }
+        return null;
     }
 
     public static void Delete(LoadWorkspaceRequest request)

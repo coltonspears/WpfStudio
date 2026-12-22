@@ -2,6 +2,43 @@
 
 Validation was performed on this Windows 11 x64 workstation on 2026-09-26–28. The machine has a Ryzen 9 5900X, approximately 96 GiB of RAM, .NET SDKs 9 and 10, Desktop runtimes 8–10, WebView2, and SQL Server LocalDB. An isolated SDK 8.0.425 installation was also used for compatibility verification without changing the system toolchain. Full Visual Studio is installed on this workstation; this is not a clean-machine certification.
 
+## Start-up and opening a solution (2026-12-22)
+
+WpfStudio reopened the last solution at every start, and Solution Explorer, the tabs and the reference counts waited for the language worker to load the whole solution first. What held it up:
+
+- The tree and the tabs came only after the worker's load. They now come from the saved project model or, the first time, from the solution and project files (`SolutionOutline`), and the load goes on behind them (`WorkspaceLifecycleCoordinator.FinishLoadAsync`).
+- Every start from the saved model was followed by a full MSBuild load that replaced it 15 to 35 s later and had everything analyzed and counted again. The model is now saved with a fingerprint of what it was made from (`ProjectFingerprint`), and MSBuild only runs when that no longer matches.
+- `SolutionCache` saved nothing, and said nothing, when one project was not C# or could not be evaluated, so such a solution never had a saved model. The others are now saved.
+- Opening a file with the text it has on disk counted as an edit: each restored tab had the XAML pages of all projects worked out again. A file of a project without pages also waited for the pages of all the others.
+- A build from source compiled Roslyn again at each start of the worker (`src/Shared/PrecompiledPackages.targets`).
+
+Milliseconds since the process started, Debug builds, one start each, with two tabs in MetricsApp (28 projects) and one in WpfStudio.sln (47 projects). "Next start" is a start with a saved model and no project changed. The last solution was reopened by naming it on the command line.
+
+| | MetricsApp, first load | MetricsApp, next start | WpfStudio.sln, first load | WpfStudio.sln, next start |
+| --- | --- | --- | --- | --- |
+| Solution tree | 18,055 → 3,315 | 3,967 → 2,087 | 38,349 → 2,216 | 3,978 → 2,290 |
+| First tab | 18,930 → 3,643 | 4,140 → 2,419 | 46,457 → 2,565 | 5,115 → 2,658 |
+| Reference counts on screen | 22,545 → 18,493 | 12,027 → 2,416 (last session's) | none by 58,000 → 49,049 | none by 45,000 → 2,658 (last session's) |
+| First file analyzed | 21,437 → 17,406 | 9,408 → 6,423 | 49,598 → 36,138 | 32,597 → 11,498 |
+| Counted again | | 12,027 → 8,002 | | none by 45,000 → 32,804 |
+
+The first-load columns were measured before the last two changes to the worker (files opened unchanged, and counting several declarations at once).
+
+| Suite | Result |
+| --- | --- |
+| Core, Workspace, Shell | 4,922 of 4,922; 2,751 of 2,752 with 1 skipped; 2,086 of 2,086 |
+| Api, CodeAssist, Database, Inspection, Mcp, Preview, Profiling, Runtime | 2,213 of 2,213 |
+| NativeView | 67 of 68, then 68 of 68; `RealHostBoundaryMovesToActualIdeTabStops…` failed once and passed twice alone |
+| App.Tests (the real window) | 3 of 3 |
+
+With `WPFSTUDIO_TEST_EDITOR_ONLY=1` the window test stops at `ShellSmokeTests.Navigation.cs:66`, waiting for a completion popup, on this branch and on main at a72f0742 alike. The whole test passes.
+
+Not validated:
+
+- Nobody used the window by hand. The times come from marks in a scratch copy of the code, not from watching the screen.
+- CI has not run. A first build restores the crossgen package and compiles the worker's packages, about 15 s more.
+- The language worker was published with and without ReadyToRun, and neither was started. `tools/Publish.ps1` was not run.
+
 ## The terminal's browser profile follows the data folder (2026-12-17)
 
 The window test's retained-panes step (`ShellSmokeTests.VerifyRetainedPanesAsync`, `ShellSmokeTests.Panes.cs:65`) and both browser cases of `TerminalRenderingTests` failed whenever a WpfStudio with a terminal session was open on the same machine. A trace of the renderer, taken out again, showed why. Every `CreateCoreWebView2ControllerAsync` in the test host returned 0x8007139F, so the terminal showed "Terminal renderer could not start", and each showing of the pane built another `WebView2` that failed the same way. That is the browser the test reported as a different instance, missing or new; nothing was late. Every terminal used one profile folder, `%LOCALAPPDATA%\WpfStudio\WebView2`, whatever its data folder was. A profile has one browser process, and that process serves only programs set up like the one that started it. WpfStudio and its browser were per-monitor DPI aware and the test host was system aware; a second WpfStudio from the same build shared the profile without trouble.
@@ -1851,7 +1888,7 @@ Checked by reading: the new settings view uses only `Card`, `SectionLabel`, `Cap
 Not validated, to do on Windows:
 
 - Opening a solution: that the tab in front appears first with focus, that the dock shows the tabs in their saved order, that the others arrive without stealing focus or the caret while you type, and that the scroll position comes back.
-- Start-up with the last solution: that the session runs after the layout is restored and sets the carets, pins and tab in front of the files the shell reopened.
+- Start-up with the last solution (since 2026-12-22 only with **Reopen the last solution when WpfStudio starts** on): that the session runs after the layout is restored and sets the carets, pins and tab in front of the files the shell reopened.
 - Closing a solution and closing WpfStudio: that the tabs and carets as they were are what comes back.
 - A branch switch from the Git pane and from a terminal reaching the file watcher once, the question in the status bar, and both palette answers.
 - The two settings toggles on the Files and saving page.

@@ -18,7 +18,7 @@ public sealed partial class ShellViewModel : IGitWorktreeShell
 
     string? IGitWorktreeShell.WorkspacePath => Workspace?.Path;
 
-    Task IGitWorktreeShell.OpenWorktreeHereAsync(string workspacePath) => GuardAsync(() => LoadWorkspaceAsync(workspacePath));
+    Task IGitWorktreeShell.OpenWorktreeHereAsync(string workspacePath) => GuardAsync(() => OpenAndLoadBehindAsync(workspacePath));
 
     /// <summary>
     /// Starts this program again with the workspace as its argument, which it opens as it starts. Run through the dotnet host (a

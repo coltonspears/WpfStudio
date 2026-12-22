@@ -50,7 +50,7 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         _store = store; _settings = settings; _workspace = language.Workspace; _build = language.Build; _indexer = language.Indexer; _scaffolding = language.Scaffolding; _edits = language.Edits; _xaml = language.Xaml; _xamlFormatter = language.XamlFormatter;
         _files = desktop.Files; _dialogs = desktop.Dialogs; _desktop = desktop.Desktop; _clipboard = desktop.Clipboard; Theme = desktop.Theme;
         _dispatcher = dispatcher; Messenger = messenger; _logger = logger; _paths = paths.Value;
-        Debugger = panes.Debugger; Terminal = panes.Terminal; Database = panes.Database; MemoryProfiler = panes.MemoryProfiler; PerformanceProfiler = panes.PerformanceProfiler; Designer = panes.Designer; Features = features; Editor = editor; CodeAssist = language.CodeAssist;
+        Debugger = panes.Debugger; Terminal = panes.Terminal; Database = panes.Database; MemoryProfiler = panes.MemoryProfiler; PerformanceProfiler = panes.PerformanceProfiler; Designer = panes.Designer; Features = features; Editor = editor; CodeAssist = language.CodeAssist; _referenceCounts = language.ReferenceCounts;
         // System colours and syntax highlighting are not set until a theme is applied.
         Theme.Apply(ThemeName);
         Designer.AttachSourceHost(this);
@@ -123,8 +123,16 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
     /// <summary>True while a build, run, launch, load or reload holds the gate. A reload holds it too, so this alone answers "may another one start".</summary>
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(CancelOperationCommand), nameof(BuildCommand), nameof(RestoreCommand), nameof(RebuildCommand), nameof(CleanCommand), nameof(RunCommand), nameof(TestCommand), nameof(RunTestAtCaretCommand), nameof(DebugTestAtCaretCommand),
         nameof(BuildSelectedCommand), nameof(RebuildSelectedCommand), nameof(CleanSelectedCommand), nameof(RestoreSelectedCommand), nameof(DebugCommand), nameof(RunWithInspectionCommand), nameof(DebugWithInspectionCommand), nameof(ReloadWorkspaceCommand))]
+    [NotifyPropertyChangedFor(nameof(HasCancellableWork))]
     public partial bool IsBusy { get; private set; }
     partial void OnIsBusyChanged(bool value) => Tests.IsHostBusy = value;
+    /// <summary>The solution is open, and the language worker is still reading its projects: completion, navigation and reference counts are to come. Nothing else waits for it.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasCancellableWork))]
+    [NotifyCanExecuteChangedFor(nameof(CancelOperationCommand))]
+    public partial bool IsLoadingLanguageServices { get; private set; }
+    /// <summary>Something is under way that the Stop button ends, for the button itself and the status bar's activity line.</summary>
+    public bool HasCancellableWork => IsBusy || IsLoadingLanguageServices;
     private bool CanRunWorkspaceOperation() => !IsBusy;
     [ObservableProperty] public partial string Configuration { get; set; } = "Debug";
     [ObservableProperty] public partial string? TargetFramework { get; set; }
@@ -156,9 +164,20 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
     public string WindowTitle => Workspace == null ? "WpfStudio" : $"{Path.GetFileNameWithoutExtension(Workspace.Path)} — WpfStudio";
     public bool HasWorkspace => Workspace != null;
     public bool IsWelcomeVisible => !HasDocuments;
-    partial void OnWorkspaceChanged(WorkspaceSnapshot? value) { Messenger.Send(new WorkspaceChangedMessage(value)); NotifyWorkspaceSummary(); _partialPropertySupport.Clear(); XamlAnalysis.Reset(value); }
+    partial void OnWorkspaceChanged(WorkspaceSnapshot? value) { Messenger.Send(new WorkspaceChangedMessage(value)); NotifyWorkspaceSummary(); _partialPropertySupport.Clear(); XamlAnalysis.Reset(value); RecallReferenceCountsAsync(value?.Path).Forget(ReportBackgroundFault); }
+    private readonly ReferenceCountMemory _referenceCounts;
+    private async Task RecallReferenceCountsAsync(string? workspacePath)
+    {
+        if (!await _referenceCounts.OpenAsync(workspacePath)) return;
+        foreach (var document in Documents) document.RecallCodeLenses();
+    }
     // Also without a startup project, as when the solution closes: the refresh then only ends the listing still running in the old project's folder.
-    partial void OnStartupProjectChanged(WorkspaceProject? value) => _ = GuardAsync(RefreshLaunchChoicesAsync);
+    // Not when the worker's model takes the place of the outline: the listing for the same project, which starts MSBuild, has only just begun.
+    partial void OnStartupProjectChanged(WorkspaceProject? oldValue, WorkspaceProject? newValue)
+    {
+        if (IsLoadingLanguageServices && newValue is not null && oldValue?.ProjectPath == newValue.ProjectPath) return;
+        _ = GuardAsync(RefreshLaunchChoicesAsync);
+    }
     partial void OnConfigurationChanged(string value) { if (!string.IsNullOrWhiteSpace(value)) ScheduleContextReload(); }
     partial void OnTargetFrameworkChanged(string? value) { if (value != null) ScheduleContextReload(); }
     private void ScheduleContextReload() => WorkspaceLifecycle.ScheduleContextReload();
@@ -187,6 +206,7 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         Network.Load(settings.Network ?? new());
         Symbols.Load(settings.Symbols ?? new());
         Configuration = settings.Configuration;
+        ReopenLastWorkspace = settings.ReopenLastWorkspace;
         foreach (var recent in settings.RecentWorkspaces.Where(File.Exists)) RecentWorkspaces.Add(recent);
         _initialized = true; AutoSave.IsEnabled = true;
         // The MCP server starts only if Settings › Agents left it on; why it could not start is shown on that page.
@@ -196,12 +216,14 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         // Personal tasks are there before any workspace opens; a workspace load reads its own tasks again.
         await GuardAsync(Tasks.ReloadAsync);
         var requested = arguments.FirstOrDefault(a => File.Exists(a) && ProjectDiscovery.IsWorkspaceFile(a));
-        var restoring = requested == null && settings.WorkspacePath != null && File.Exists(settings.WorkspacePath);
+        // A start is a fresh one, on the Start page, unless Settings say otherwise. A restart for an update goes on where it was interrupted.
+        var restoring = requested == null && (settings.ReopenLastWorkspace || updated != null) && settings.WorkspacePath != null && File.Exists(settings.WorkspacePath);
         // Read the previous session's files while the language worker loads; tabs still open in their saved order afterwards.
         var prefetched = restoring ? settings.OpenDocuments.Where(File.Exists).Select(path => DocumentSessions.PrefetchDocumentAsync(path, _lifetime.Token)).ToArray() : [];
+        LanguageLoad? load = null;
         // Guarded: a workspace that cannot load, for example for a missing SDK, must not skip the recovery prompt, the saved layout and the recovery loop below.
-        if (requested != null) await GuardAsync(() => LoadWorkspaceAsync(requested));
-        else if (restoring) await GuardAsync(() => LoadWorkspaceAsync(settings.WorkspacePath!));
+        if (requested != null) await GuardAsync(async () => load = await WorkspaceLifecycle.OpenWorkspaceAsync(requested));
+        else if (restoring) await GuardAsync(async () => load = await WorkspaceLifecycle.OpenWorkspaceAsync(settings.WorkspacePath!));
         if (Workspace != null && requested == null)
         {
             StartupProject = Projects.FirstOrDefault(p => p.ProjectPath == settings.StartupProject) ?? StartupProject;
@@ -212,13 +234,21 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         await DocumentSessions.RecoverPreviousSessionAsync();
         LayoutRestoreRequested?.Invoke();
         DocumentSessions.StartRecoveryLoop(_lifetime.Token);
+        // The window is ready and the tabs are open; only the language services are still to come.
+        if (load is not null) await GuardAsync(() => load.Completion);
         // Last, so that loading the workspace does not replace it.
         if (updated != null) { Status = updated; AppendOutput(updated + "."); }
     }
-    [RelayCommand] private Task OpenWorkspaceAsync() => GuardAsync(async () => { var path = await _files.OpenFileAsync("Open solution or project", "Solutions, solution filters and projects|*.sln;*.slnx;*.slnf;*.csproj"); if (path != null) await LoadWorkspaceAsync(path); });
-    [RelayCommand] private Task OpenRecentAsync(string? path) => path == null ? Task.CompletedTask : GuardAsync(() => LoadWorkspaceAsync(path));
+    [RelayCommand] private Task OpenWorkspaceAsync() => GuardAsync(async () => { var path = await _files.OpenFileAsync("Open solution or project", "Solutions, solution filters and projects|*.sln;*.slnx;*.slnf;*.csproj"); if (path != null) await OpenAndLoadBehindAsync(path); });
+    [RelayCommand] private Task OpenRecentAsync(string? path) => path == null ? Task.CompletedTask : GuardAsync(() => OpenAndLoadBehindAsync(path));
     [RelayCommand] private Task OpenFileAsync() => GuardAsync(async () => { var path = await _files.OpenFileAsync("Open file", FileTypes.OpenFilter); if (path != null) await OpenDocumentAsync(path); });
+    /// <summary>Opens a workspace and waits until its language services are ready.</summary>
     public Task LoadWorkspaceAsync(string path) => WorkspaceLifecycle.LoadWorkspaceAsync(path);
+    /// <summary>For commands: done as soon as the workspace is shown. The language services follow, and what goes wrong with them is reported when it does.</summary>
+    private async Task OpenAndLoadBehindAsync(string path)
+    {
+        if (await WorkspaceLifecycle.OpenWorkspaceAsync(path) is { } load) load.Completion.Forget(ReportBackgroundFault);
+    }
     // Any other status written meanwhile is newer than the refresh's result and stays.
     private bool _statusShowsModelRefresh;
     partial void OnStatusChanged(string value) => _statusShowsModelRefresh = false;
@@ -238,7 +268,7 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
             // A workspace opened or reloaded meanwhile restarted the worker and supersedes this result.
             if (WorkspaceLifecycle.IsLoading || Workspace?.Path != snapshot.Path || Configuration != configuration) return;
             Workspace = snapshot;
-            ApplyWorkspaceProjects(StartupProject?.ProjectPath);
+            await WorkspaceLifecycle.ApplyWorkspaceProjectsAsync(StartupProject?.ProjectPath);
             foreach (var issue in snapshot.Issues) AppendOutput(issue.Severity + ": " + issue.Message);
             foreach (var doc in Documents) await doc.SyncAsync(_lifetime.Token);
             await RefreshWpfAsync();
@@ -259,7 +289,6 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
             if (_projectRefreshAgain) { _projectRefreshAgain = false; ScheduleProjectModelRefresh(); }
         }
     }
-    private void ApplyWorkspaceProjects(string? startupPath) => WorkspaceLifecycle.ApplyWorkspaceProjects(startupPath);
     [RelayCommand] private Task RestartWorkspaceAsync() => GuardAsync(async () => { Workspace = await _workspace.RestartAsync(_lifetime.Token); Status = "Language service restarted"; });
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanRunWorkspaceOperation))] private Task ReloadWorkspaceAsync(CancellationToken cancel) => GuardAsync(() => WorkspaceLifecycle.ReloadWorkspaceAsync(cancel));
     private Task RefreshLaunchChoicesAsync() => BuildAndLaunch.RefreshLaunchChoicesAsync();
@@ -296,8 +325,9 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanRunWorkspaceOperation))] private Task RebuildSelectedAsync(CancellationToken cancel) => BuildAndLaunch.RunSelectedBuildAsync(BuildOperation.Rebuild, cancel);
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanRunWorkspaceOperation))] private Task CleanSelectedAsync(CancellationToken cancel) => BuildAndLaunch.RunSelectedBuildAsync(BuildOperation.Clean, cancel);
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanRunWorkspaceOperation))] private Task RestoreSelectedAsync(CancellationToken cancel) => BuildAndLaunch.RunSelectedBuildAsync(BuildOperation.Restore, cancel);
-    /// <summary>The toolbar's one Stop button: it cancels whichever operation holds the gate, including a workspace load, which no command started.</summary>
-    [RelayCommand(CanExecute = nameof(IsBusy))] private void CancelOperation() { WorkspaceLifecycle.Cancel(); Status = "Cancelling…"; }
+    private bool CanCancelOperation() => IsBusy || IsLoadingLanguageServices;
+    /// <summary>The toolbar's one Stop button: it cancels whichever operation holds the gate, including a workspace load, which no command started, or else the loading of language services.</summary>
+    [RelayCommand(CanExecute = nameof(CanCancelOperation))] private void CancelOperation() { WorkspaceLifecycle.Cancel(); Status = "Cancelling…"; }
     // Continue is not a workspace operation, so F5 keeps working while, say, a build runs beside a paused session.
     private bool CanDebug() => !IsBusy || Debugger.IsStopped;
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanDebug))] private async Task DebugAsync(CancellationToken cancel) { if (await TryRunLaunchSetAsync(debug: true, cancel)) return; await BuildAndLaunch.DebugAsync(cancel); }
@@ -589,15 +619,16 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         }
         // Closing for good: documents whose edits were discarded must never be saved afterwards.
         AutoSave.Stop();
-        WorkspaceLifecycle.Cancel();
+        WorkspaceLifecycle.Stop();
         LayoutSaveRequested?.Invoke(); await SaveSettingsAsync();
+        await _referenceCounts.SaveAsync();
         await Database.CompleteCloseAsync();
         _lifetime.Cancel(); await DocumentSessions.StopRecoveryLoopAsync();
         await FinishHistoryAsync();
         foreach (var doc in Documents) await _store.DeleteRecoveryAsync(doc.State.Path);
         return true;
     }
-    private Task SaveSettingsAsync() => _settings.SaveAsync(new StudioSettings { RecentWorkspaces = RecentWorkspaces.ToList(), OpenDocuments = OpenTabs.Select(tab => tab.ContentId).ToList(), WorkspacePath = Workspace?.Path, Configuration = Configuration, StartupProject = StartupProject?.ProjectPath, Theme = ThemeName, ShowInlayHints = ShowInlayHints, ShowInlineBlame = ShowInlineBlame, ShowCodeLens = ShowCodeLens, AutoReloadUnchangedFiles = ExternalChanges.AutoReloadUnchangedFiles, ShowQuickInfo = ShowQuickInfo, NestRelatedFiles = Explorer.NestRelatedFiles, Editor = Editor.ToSettings(), CodeAssist = CodeAssist.ToSettings(), Debugging = DebuggingSettings(), Network = Network.ToSettings(), Symbols = Symbols.ToSettings() });
+    private Task SaveSettingsAsync() => _settings.SaveAsync(new StudioSettings { RecentWorkspaces = RecentWorkspaces.ToList(), OpenDocuments = OpenTabs.Select(tab => tab.ContentId).ToList(), WorkspacePath = Workspace?.Path, ReopenLastWorkspace = ReopenLastWorkspace, Configuration = Configuration, StartupProject = StartupProject?.ProjectPath, Theme = ThemeName, ShowInlayHints = ShowInlayHints, ShowInlineBlame = ShowInlineBlame, ShowCodeLens = ShowCodeLens, AutoReloadUnchangedFiles = ExternalChanges.AutoReloadUnchangedFiles, ShowQuickInfo = ShowQuickInfo, NestRelatedFiles = Explorer.NestRelatedFiles, Editor = Editor.ToSettings(), CodeAssist = CodeAssist.ToSettings(), Debugging = DebuggingSettings(), Network = Network.ToSettings(), Symbols = Symbols.ToSettings() });
     private async Task GuardAsync(Func<Task> action)
     {
         try { await action(); }
@@ -620,7 +651,7 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         Breakpoints.Dispose();
         Features.Dispose();
         Updates.Dispose();
-        WorkspaceLifecycle.Cancel(); _lifetime.Cancel(); await DocumentSessions.StopRecoveryLoopAsync();
+        WorkspaceLifecycle.Stop(); _lifetime.Cancel(); await DocumentSessions.StopRecoveryLoopAsync();
         // Its MSBuild process runs in the startup project's folder, as the worker stopped below does.
         await BuildAndLaunch.StopLaunchChoicesAsync();
         await FinishHistoryAsync();
