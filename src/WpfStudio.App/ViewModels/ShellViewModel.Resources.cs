@@ -65,7 +65,7 @@ public sealed partial class ShellViewModel : IResxEditingHost
 
     async Task<bool> IResxEditingHost.RenameCSharpSymbolAsync(DocumentState document, int offset, string newName)
     {
-        if (!_workspace.IsConnected) { Status = "The language worker is not running, so C# uses were not renamed."; return false; }
+        if (!_workspace.IsConnected) { Status = WhyNoWorker("The language worker is not running, so C# uses were not renamed."); return false; }
         var editor = Documents.FirstOrDefault(open => ReferenceEquals(open.State, document));
         if (editor is null) return false;
         await SynchronizeSymbolBuffersAsync(editor);

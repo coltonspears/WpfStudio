@@ -158,6 +158,25 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
     /// <summary>Reference counts after declarations, including XAML uses; computed after typing pauses.</summary>
     public IReadOnlyList<CodeLensEntry> CodeLenses { get; private set; } = [];
     public long CodeLensVersion { get; private set; } = -1;
+    /// <summary>What counting this file came to before, in this session or an earlier one; set by the shell.</summary>
+    public ReferenceCountMemory? ReferenceCounts { get; init; }
+    private IReadOnlyList<CodeLensEntry> _recalledLenses = [];
+    private long _recalledVersion = -1;
+    /// <summary>
+    /// The lenses to show above this text: the ones counted for it or, before the first count, the ones it had when it was last
+    /// open. Null while there are none for it.
+    /// </summary>
+    public IReadOnlyList<CodeLensEntry>? CurrentCodeLenses =>
+        CodeLensVersion == State.Version ? CodeLenses : CodeLensVersion < 0 && _recalledVersion == State.Version ? _recalledLenses : null;
+    /// <summary>Shows what is remembered about this text until the language services have counted it.</summary>
+    public void RecallCodeLenses()
+    {
+        if (_disposed || !IsCSharp || CodeLensVersion >= 0 || _recalledVersion == State.Version) return;
+        if (ReferenceCounts?.For(State.Path, State.Content) is not { } lenses) return;
+        _recalledLenses = lenses;
+        _recalledVersion = State.Version;
+        CodeLensChanged?.Invoke();
+    }
     public event Action? CodeLensChanged;
     public event Action<CodeLensEntry, int>? CodeLensRequested;
     public void RequestCodeLens(CodeLensEntry entry, int position) => CodeLensRequested?.Invoke(entry, position);
@@ -167,7 +186,7 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
     public event Action<CodeLensEntry, bool>? TestRequested;
     public void RequestTest(CodeLensEntry entry, bool debug) => TestRequested?.Invoke(entry, debug);
     /// <summary>Has the lenses say the outcomes again, if there are any above tests.</summary>
-    public void RefreshTestOutcomes() { if (CodeLenses.Any(entry => entry.Test is not null)) CodeLensChanged?.Invoke(); }
+    public void RefreshTestOutcomes() { if ((CurrentCodeLenses ?? CodeLenses).Any(entry => entry.Test is not null)) CodeLensChanged?.Invoke(); }
     [ObservableProperty] public partial bool ShowCodeLens { get; set; } = true;
     /// <summary>Whether the open projects hold this file, or may once they have loaded; set by the shell. Only their files get lenses.</summary>
     public Func<bool>? IsInWorkspace { get; init; }
@@ -204,8 +223,8 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
         _codeLensWork.Cancel();
         if (!IsCSharp || IsReadOnly || !(ShowCodeLens || ShowInlineBlame) || _disposed || !_workspace.IsConnected) return;
         SetCodeLensFailed(false);
-        // Counting scans every XAML file, so wait for a pause in typing.
-        _codeLensWork.ScheduleBackgroundAsync(TimeSpan.FromMilliseconds(CodeLensVersion < 0 ? 300 : 1500), async token =>
+        // Counting scans every XAML file, so wait for a pause in typing. The first counts have no typing before them to wait for.
+        _codeLensWork.ScheduleBackgroundAsync(TimeSpan.FromMilliseconds(CodeLensVersion >= 0 ? 1500 : attempt == 0 ? 0 : 300), async token =>
         {
             CodeLensResult result;
             try { result = await _workspace.GetCodeLensAsync(new(State.Path, version), token); }
@@ -230,12 +249,16 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
     {
         if (_disposed || result.Version != State.Version) return;
         CodeLenses = result.Entries; CodeLensVersion = result.Version;
+        _recalledLenses = result.Entries;
+        _recalledVersion = result.Version;
+        ReferenceCounts?.Remember(State.Path, State.Content, result.Entries);
         CodeLensChanged?.Invoke();
     }
     /// <summary>Asks the editor to collapse (true) or expand (false) every folding.</summary>
     public event Action<bool>? FoldingRequested;
     public void SetAllFolded(bool folded) => FoldingRequested?.Invoke(folded);
     [ObservableProperty] public partial string LanguageStatus { get; set; } = "";
+    private const string LoadingStatus = "Loading language services…";
     private void NavigateToLine(int line)
     {
         var offset = 0;
@@ -351,10 +374,11 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
                 if (IsCSharp)
                 {
                     Diagnostics.Clear();
-                    LanguageStatus = _workspace.IsConnected ? "" : "Language service unavailable";
+                    LanguageStatus = _workspace.IsConnected ? "" : _workspace.IsLoading ? LoadingStatus : "Language service unavailable";
                 }
                 OnPropertyChanged(nameof(XamlContextRevision));
-                StartAnalysisAsync(debounce: true).Forget(ReportFault);
+                // Nothing was typed that could still be going on, and whoever opened the file is waiting for its first results.
+                StartAnalysisAsync(debounce: HasAnalyzed).Forget(ReportFault);
             }
         });
     }
@@ -373,7 +397,7 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
             // Clearing an empty list still announces a change, and the shell rebuilds the whole Problems list on each one. Every open XAML
             // editor comes here on every keystroke in any of them, most with nothing to clear.
             if (Diagnostics.Count > 0) Diagnostics.Clear();
-            LanguageStatus = _xamlContextUnavailable ?? (_workspace.IsConnected ? "" : "XAML binding analysis unavailable: open a workspace");
+            LanguageStatus = _xamlContextUnavailable ?? (_workspace.IsConnected ? "" : _workspace.IsLoading ? LoadingStatus : "XAML binding analysis unavailable: open a workspace");
             if (_xamlContextUnavailable is not null) return Task.CompletedTask;
         }
         var text = State.Content;
@@ -393,7 +417,12 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
         void PostNoCodeLens() => _dispatcher.Post(() => { if (IsCurrentAnalysis(version, semanticRevision, resources.Generation, token)) SetCodeLensFailed(true); });
         try
         {
-            if (!_workspace.IsConnected) { PostNoCodeLens(); return; }
+            if (!_workspace.IsConnected)
+            {
+                // While the projects load the rows stay reserved: the end of the load starts the analysis that fills them.
+                if (!_workspace.IsLoading) PostNoCodeLens();
+                return;
+            }
             if (!IsCurrentAnalysis(version, semanticRevision, resources.Generation, token)) return;
             IReadOnlyList<WorkspaceDiagnostic> diagnostics;
             EditorDecorationsResult? decorations = null;

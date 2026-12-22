@@ -28,7 +28,7 @@ public sealed partial class ShellViewModel
     {
         if (ActiveDocument is not { } document || !(document.IsCSharp || document.IsXaml))
         { Status = "Place the caret on a C# type or member, or on a XAML element, to see its type hierarchy"; return; }
-        if (!_workspace.IsConnected) { Status = "The type hierarchy is unavailable while the language worker is disconnected."; return; }
+        if (!_workspace.IsConnected) { Status = WhyNoWorker("The type hierarchy is unavailable while the language worker is disconnected."); return; }
         await AskHierarchyAsync(document, async (request, token) => ShowTypeHierarchy(await _workspace.GetTypeHierarchyAsync(request, token)));
     });
 
@@ -36,7 +36,7 @@ public sealed partial class ShellViewModel
     {
         if (ActiveDocument is not { } document || !(document.IsCSharp || document.IsXaml))
         { Status = "Place the caret on a C# member or type, or on a XAML element, to go to its base"; return; }
-        if (!_workspace.IsConnected) { Status = "Go to base is unavailable while the language worker is disconnected."; return; }
+        if (!_workspace.IsConnected) { Status = WhyNoWorker("Go to base is unavailable while the language worker is disconnected."); return; }
         var caret = document.State.CaretOffset;
         await AskHierarchyAsync(document, async (request, token) =>
         {
@@ -101,7 +101,7 @@ public sealed partial class ShellViewModel
     {
         if (row.IsStart) return;
         if (row.Node.TypeId is not { } id) { Status = $"{row.Name} cannot be asked about by itself."; return; }
-        if (!_workspace.IsConnected) { Status = "The type hierarchy is unavailable while the language worker is disconnected."; return; }
+        if (!_workspace.IsConnected) { Status = WhyNoWorker("The type hierarchy is unavailable while the language worker is disconnected."); return; }
         await AskHierarchyAsync(new TypeHierarchyRequest(row.Node.Location?.Path ?? "", 0, 0, TypeId: id),
             async (request, token) => ShowTypeHierarchy(await _workspace.GetTypeHierarchyAsync(request, token)));
     });

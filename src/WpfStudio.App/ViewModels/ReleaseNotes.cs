@@ -8,6 +8,13 @@ public static class ReleaseNoteCatalog
 {
     public static IReadOnlyList<ReleaseNote> All { get; } =
     [
+        new("Unreleased", "Solutions open right away",
+        [
+            "Solution Explorer shows the solution and your tabs come back at once. The language services start behind them, and the status bar says when they are ready.",
+            "WpfStudio starts on the Start page. Settings > Files and saving > Reopen the last solution when WpfStudio starts brings the old behaviour back.",
+            "Reference counts show the last session's numbers until they have been counted again.",
+            "A solution that has not changed since last time opens without running MSBuild, and one with a project that cannot be loaded no longer loses what was saved about the others.",
+        ]),
         new("Unreleased", "Images, Markdown, tables and project files",
         [
             "PNG, BMP, JPEG, GIF, ICO and TIFF files open in a tab of their own, with zoom, the sizes in an icon and the pages of a scan. The picture follows its file when another program saves it, and its tab is reopened with the solution's other tabs.",

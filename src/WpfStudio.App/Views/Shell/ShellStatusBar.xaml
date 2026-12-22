@@ -75,7 +75,7 @@
           <TextBlock Style="{StaticResource StatusText}" Text="{Binding Status}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Status}" />
         </StackPanel>
       </DockPanel>
-      <ProgressBar Style="{StaticResource ActivityBar}" VerticalAlignment="Top" Visibility="{Binding IsBusy, Converter={StaticResource BooleanToVisibility}}" />
+      <ProgressBar Style="{StaticResource ActivityBar}" VerticalAlignment="Top" Visibility="{Binding HasCancellableWork, Converter={StaticResource BooleanToVisibility}}" />
     </Grid>
   </Border>
 </UserControl>

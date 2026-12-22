@@ -1,3 +1,7 @@
+using System.Text.Json;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Text;
 using WpfStudio.Contracts;
 
 namespace WpfStudio.Workspace.Tests;
@@ -260,6 +264,135 @@ public sealed class SolutionCacheTests : IDisposable
         var refresh = await client.RefreshDiskDocumentsAsync(new());
         Assert.True(refresh.Accepted, refresh.Status);
         Assert.False(refresh.Changed);
+    }
+
+    [Fact]
+    public async Task AModelNothingHasOvertakenNeedsNoRefreshAndAFileAddedSinceAsksForOne()
+    {
+        var project = Path.Combine(_root, "Lib", "Lib.csproj");
+        Directory.CreateDirectory(Path.GetDirectoryName(project)!);
+        await File.WriteAllTextAsync(project, "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>");
+        var source = Path.Combine(_root, "Lib", "Value.cs");
+        await File.WriteAllTextAsync(source, "namespace Lib; public sealed class Value { }");
+        Assert.Equal(0, (await ProcessRunner.CaptureAsync(ProcessRunner.DotNet(_root, "restore", project), CancellationToken.None)).ExitCode);
+        var request = new LoadWorkspaceRequest(project, UseCache: true);
+        await using (var first = new WorkspaceClient())
+        {
+            Assert.False((await first.LoadAsync(request)).Verified);
+            await WaitForSavedModelAsync(project);
+        }
+
+        // Another text in the same file is read by every start, and is no reason to ask MSBuild.
+        await File.WriteAllTextAsync(source, "namespace Lib; public sealed class Value { } public sealed class Second { }");
+        await using (var unchanged = new WorkspaceClient())
+        {
+            var current = await unchanged.LoadAsync(request);
+            Assert.True(current is { Cached: true, Verified: true }, string.Join(" ", current.Issues.Select(issue => issue.Message)));
+            Assert.Contains(await unchanged.SearchSymbolsAsync(new("Second")), symbol => symbol.Name == "Second");
+        }
+        var outline = SolutionOutline.Read(request, out bool saved);
+        Assert.True(saved);
+        Assert.Contains(Assert.Single(outline!.Projects).Files, file => file.Path == source);
+
+        await File.WriteAllTextAsync(Path.Combine(_root, "Lib", "Added.cs"), "namespace Lib; public sealed class Added { }");
+        await using var client = new WorkspaceClient();
+        Assert.True(await client.LoadAsync(request) is { Cached: true, Verified: false });
+    }
+
+    [Fact]
+    public async Task ASavedModelAnswersForFilesWithAndWithoutPagesFromTheFirstRequestOn()
+    {
+        var library = Path.Combine(_root, "Shop", "Shop.csproj");
+        var app = Path.Combine(_root, "Till", "Till.csproj");
+        var order = Path.Combine(_root, "Shop", "Order.cs");
+        var codeBehind = Path.Combine(_root, "Till", "TillView.xaml.cs");
+        Directory.CreateDirectory(Path.GetDirectoryName(library)!);
+        Directory.CreateDirectory(Path.GetDirectoryName(app)!);
+        await File.WriteAllTextAsync(library, "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>");
+        await File.WriteAllTextAsync(order, "namespace Shop;\npublic sealed class Order\n{\n    public int Total => missing;\n}\n");
+        await File.WriteAllTextAsync(app, "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net10.0-windows</TargetFramework><UseWPF>true</UseWPF></PropertyGroup>"
+            + "<ItemGroup><ProjectReference Include=\"..\\Shop\\Shop.csproj\" /></ItemGroup></Project>");
+        await File.WriteAllTextAsync(Path.Combine(_root, "Till", "TillView.xaml"), "<UserControl x:Class=\"Till.TillView\" xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" "
+            + "xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\"><TextBox x:Name=\"Amount\" /></UserControl>");
+        await File.WriteAllTextAsync(codeBehind, "namespace Till;\npublic partial class TillView : System.Windows.Controls.UserControl\n{\n    public string Read() => Amount.Text;\n    public int Bad() => Amount.Nothing;\n}\n");
+        Assert.Equal(0, (await ProcessRunner.CaptureAsync(ProcessRunner.DotNet(Path.GetDirectoryName(app)!, "restore", app), CancellationToken.None)).ExitCode);
+        await using (var first = new WorkspaceClient())
+        {
+            await first.LoadAsync(new LoadWorkspaceRequest(app, UseCache: true));
+            await WaitForSavedModelAsync(app);
+        }
+
+        await using var client = new WorkspaceClient();
+        Assert.True((await client.LoadAsync(new LoadWorkspaceRequest(app, UseCache: true))).Cached);
+        // The library has nothing to do with the page and is not held up by it. The code-behind needs the field the page declares.
+        var inLibrary = await client.UpdateDocumentAsync(new(order, await File.ReadAllTextAsync(order), 1));
+        Assert.Equal("CS0103", Assert.Single(inLibrary.Diagnostics, diagnostic => diagnostic.Severity == "Error").Id);
+        Assert.NotEmpty((await client.GetEditorDecorationsAsync(new(order, 1))).Spans);
+        var inApp = await client.UpdateDocumentAsync(new(codeBehind, await File.ReadAllTextAsync(codeBehind), 1));
+        Assert.Contains("Nothing", Assert.Single(inApp.Diagnostics, diagnostic => diagnostic.Severity == "Error").Message, StringComparison.Ordinal);
+        Assert.NotEmpty((await client.GetEditorDecorationsAsync(new(codeBehind, 1))).Spans);
+        Assert.NotEmpty((await client.GetEditorDecorationsAsync(new(order, 1))).Spans);
+    }
+
+    [Fact]
+    public async Task AProjectThatCannotBeSavedDoesNotCostTheOthersTheirSavedModel()
+    {
+        using var workspace = new AdhocWorkspace();
+        var good = Path.Combine(_root, "Good", "Good.csproj");
+        var odd = Path.Combine(_root, "Odd", "Odd.csproj");
+        var source = Path.Combine(_root, "Good", "Good.cs");
+        foreach (var file in new[] { good, odd, source })
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            await File.WriteAllTextAsync(file, file.EndsWith(".cs", StringComparison.Ordinal) ? "class Good { }" : "<Project />");
+        }
+        var goodId = ProjectId.CreateNewId();
+        var oddId = ProjectId.CreateNewId();
+        var solution = workspace.CurrentSolution
+            .AddProject(ProjectInfo.Create(goodId, VersionStamp.Create(), "Good", "Good", LanguageNames.CSharp, good, compilationOptions: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary), parseOptions: CSharpParseOptions.Default))
+            .AddDocument(DocumentId.CreateNewId(goodId), "Good.cs", SourceText.From("class Good { }"), filePath: source)
+            .AddProject(ProjectInfo.Create(oddId, VersionStamp.Create(), "Odd", "Odd", LanguageNames.CSharp, odd));
+        // A document without a file cannot be found again by the next start.
+        solution = solution.AddDocument(DocumentId.CreateNewId(oddId), "Memory.cs", SourceText.From("class Memory { }"));
+        var request = new LoadWorkspaceRequest(good);
+
+        SolutionCache.Write(request, "10.0.0", solution, new Dictionary<string, ProjectDiscovery.EvaluatedProject?> { [odd] = null }, [], loadStarted: DateTime.UtcNow.AddMinutes(1));
+
+        var entry = await SolutionCache.ReadAsync(request, "10.0.0", CancellationToken.None);
+        Assert.Equal(good, Assert.Single(entry!.Projects).FilePath);
+        // What is missing comes back with MSBuild, so this model is never taken for a complete one.
+        Assert.Null(entry.Fingerprint);
+        Assert.False(SolutionCache.IsCurrent(entry, null, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task ModelsOfWorkspacesThatAreGoneNeverPushOutOneThatIsNot()
+    {
+        using var workspace = new AdhocWorkspace();
+        var kept = Path.Combine(_root, "Kept.csproj");
+        var current = Path.Combine(_root, "Current.csproj");
+        foreach (var file in new[] { kept, current }) await File.WriteAllTextAsync(file, "<Project />");
+        var cache = Path.GetDirectoryName(SolutionCache.FileFor(new LoadWorkspaceRequest(kept)))!;
+        Directory.CreateDirectory(cache);
+        async Task<string> SaveAsync(string name, string path, DateTime used)
+        {
+            var file = Path.Combine(cache, name);
+            await File.WriteAllTextAsync(file, JsonSerializer.Serialize(new { Format = 1, Path = path }));
+            File.SetLastWriteTimeUtc(file, used);
+            return file;
+        }
+        var old = await SaveAsync("kept.json", kept, DateTime.UtcNow.AddDays(-30));
+        for (int index = 0; index < 30; index++) await SaveAsync($"gone{index}.json", Path.Combine(_root, "Gone", index + ".csproj"), DateTime.UtcNow.AddMinutes(-index));
+        var abandoned = Path.Combine(cache, "abandoned.tmp");
+        await File.WriteAllTextAsync(abandoned, "");
+        File.SetLastWriteTimeUtc(abandoned, DateTime.UtcNow.AddDays(-1));
+        var solution = workspace.CurrentSolution.AddProject(ProjectInfo.Create(ProjectId.CreateNewId(), VersionStamp.Create(), "Current", "Current", LanguageNames.CSharp, current));
+
+        SolutionCache.Write(new LoadWorkspaceRequest(current), "10.0.0", solution, new Dictionary<string, ProjectDiscovery.EvaluatedProject?>(), []);
+
+        Assert.True(File.Exists(old));
+        Assert.False(File.Exists(abandoned));
+        Assert.Equal(2, Directory.GetFiles(cache).Length);
     }
 
     // The worker saves the model after answering the load, so it must stay alive until the file appears.

@@ -14,4 +14,6 @@
     <PackageReference Include="Microsoft.Build.Framework" Version="17.11.48" ExcludeAssets="runtime" PrivateAssets="all" />
     <PackageReference Include="Microsoft.NET.StringTools" Version="18.4.0" ExcludeAssets="runtime" PrivateAssets="all" />
   </ItemGroup>
+  <!-- Compiling Roslyn again took every worker start seconds: 4 of the 12 it took to the first reference counts of 28 projects. -->
+  <Import Project="..\Shared\PrecompiledPackages.targets" />
 </Project>

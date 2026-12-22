@@ -45,6 +45,15 @@ public sealed partial class ShellViewModel
         _projectRefreshDelay?.Dispose(); _projectRefreshDelay = null;
     }
 
+    /// <summary>Has MSBuild read the projects when the model the worker started from may be behind them, or a build finished since.</summary>
+    private void LanguageLoadEnded(bool refresh)
+    {
+        refresh |= _projectRefreshAfterBuild;
+        _projectRefreshAfterBuild = false;
+        if (!refresh || WorkspaceLifecycle.IsContextReloadPending || _disposed || !_workspace.IsConnected || Workspace is not { } workspace) return;
+        RefreshSavedProjectModelAsync(workspace.Path, Configuration).Forget(ReportBackgroundFault);
+    }
+
     private Task RefreshChangedProjectModelAsync() => XamlAnalysis.ProjectReloadRequired
         ? RefreshProjectModelAsync("Project files changed on disk. Refreshing the project model…") : Task.CompletedTask;
 
@@ -54,8 +63,10 @@ public sealed partial class ShellViewModel
         var afterBuild = status is null;
         if (_projectRefreshRunning) { if (afterBuild) _projectRefreshAfterBuild = true; return; }
         if (Workspace is not { } workspace) return;
+        // The projects are being read, but perhaps before the build wrote what it did. LanguageLoadEnded looks at it again.
+        if (WorkspaceLifecycle.HasLanguageLoad && afterBuild) { _projectRefreshAfterBuild = true; return; }
         // Without a worker there is nothing to refresh in place. A build used to bring one back by reloading, and still does.
-        if (!_workspace.IsConnected) { if (afterBuild) ReloadWhenFreeAsync().Forget(ReportBackgroundFault); return; }
+        if (!_workspace.IsConnected && !WorkspaceLifecycle.IsLoading) { if (afterBuild) ReloadWhenFreeAsync().Forget(ReportBackgroundFault); return; }
         // A load or a reload holds the gate and reads the projects itself; a change seen meanwhile is looked at again once it is done.
         if (WorkspaceLifecycle.IsLoading || IsBusy) { if (!afterBuild) ScheduleProjectModelRefresh(); return; }
         _projectRefreshRunning = true;
@@ -70,7 +81,7 @@ public sealed partial class ShellViewModel
             if (WorkspaceLifecycle.IsLoading || !ReferenceEquals(Workspace, workspace) || Configuration != configuration) return;
             var startup = StartupProject?.ProjectPath;
             Workspace = snapshot;
-            ApplyWorkspaceProjects(startup);
+            await WorkspaceLifecycle.ApplyWorkspaceProjectsAsync(startup);
             foreach (var issue in snapshot.Issues.Where(issue => issue.Severity != "Info")) AppendOutput(issue.Severity + ": " + issue.Message);
             foreach (var document in Documents.ToArray()) await document.SyncAsync(_lifetime.Token);
             await RefreshWpfAsync();

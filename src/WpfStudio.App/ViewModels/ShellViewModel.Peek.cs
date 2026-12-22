@@ -19,7 +19,7 @@ public sealed partial class ShellViewModel
         if (ActiveDocument is not { } document) return;
         if (document.Peek is not null) { document.Peek = null; return; }
         if (!document.IsCSharp && !document.IsXaml) { Status = "Peek definition works in C# and XAML files"; return; }
-        if (!_workspace.IsConnected) { Status = "Peek definition needs the language worker. Open a solution or restart the language service."; return; }
+        if (!_workspace.IsConnected) { Status = WhyNoWorker("Peek definition needs the language worker. Open a solution or restart the language service."); return; }
         var state = document.State;
         int caret = state.CaretOffset;
         long version = state.Version;

@@ -60,7 +60,7 @@ public sealed partial class ShellViewModel
     private Task CallsAtCaretAsync(bool outgoing) => GuardAsync(async () =>
     {
         if (ActiveDocument is not { IsCSharp: true } document) { Status = "Place the caret on a C# method, property, constructor or event to find its calls"; return; }
-        if (!_workspace.IsConnected) { Status = "Calls are unavailable while the language worker is disconnected."; return; }
+        if (!_workspace.IsConnected) { Status = WhyNoWorker("Calls are unavailable while the language worker is disconnected."); return; }
         await document.SyncAsync(_lifetime.Token); var state = document.State;
         var request = new CallHierarchyRequest(state.Path, state.CaretOffset, state.Version);
         var result = outgoing ? await _workspace.FindCallsFromAsync(request, _lifetime.Token) : await _workspace.FindCallersAsync(request, _lifetime.Token);
@@ -71,7 +71,7 @@ public sealed partial class ShellViewModel
     {
         if (row is null || !_callIds.TryGetValue(CallKey(row), out var id))
         { Status = "Pick a row of a callers list to follow it; for other rows, open the line and use Find callers there (Ctrl+Alt+H)"; return; }
-        if (!_workspace.IsConnected) { Status = "Calls are unavailable while the language worker is disconnected."; return; }
+        if (!_workspace.IsConnected) { Status = WhyNoWorker("Calls are unavailable while the language worker is disconnected."); return; }
         var request = new CallHierarchyRequest(row.Path, 0, 0, id);
         var result = outgoing ? await _workspace.FindCallsFromAsync(request, _lifetime.Token) : await _workspace.FindCallersAsync(request, _lifetime.Token);
         ShowCalls(result, outgoing, CallChain.Select(step => step with { IsCurrent = false }).ToArray());

@@ -19,7 +19,7 @@ public sealed partial class ShellViewModel
         if (ActiveDocument is not { } document) return;
         if (document.IsXaml) { await GoToXamlDefinitionAsync(document); return; }
         if (!document.IsCSharp) { Status = "Go to definition works in C# and XAML files"; return; }
-        if (!_workspace.IsConnected) { await GoToNamedTypeAsync(document, "Definitions are unavailable while the language worker is disconnected."); return; }
+        if (!_workspace.IsConnected) { await GoToNamedTypeAsync(document, WhyNoWorker("Definitions are unavailable while the language worker is disconnected.")); return; }
         if (IsDecompiledSource(document)) { await GoToDecompiledAsync(document, document.State.CaretOffset, null); return; }
         var state = document.State;
         int caret = state.CaretOffset;

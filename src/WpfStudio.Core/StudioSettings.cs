@@ -4,7 +4,10 @@ public sealed record StudioSettings
 {
     public List<string> RecentWorkspaces { get; init; } = [];
     public List<string> OpenDocuments { get; init; } = [];
+    /// <summary>The workspace open when WpfStudio last closed. It opens again at start-up only with <see cref="ReopenLastWorkspace"/>.</summary>
     public string? WorkspacePath { get; init; }
+    /// <summary>Open the last workspace at start-up instead of the Start page.</summary>
+    public bool ReopenLastWorkspace { get; init; }
     public string Theme { get; init; } = "Dark";
     public string Configuration { get; init; } = "Debug";
     public string? StartupProject { get; init; }

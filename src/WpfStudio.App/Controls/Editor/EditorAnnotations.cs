@@ -91,11 +91,11 @@ internal sealed class EditorAnnotations
     {
         if (!ShowsLensRows) _lenses = [];
         // Counts for older text say nothing new. The rows already shown follow the edits until current ones arrive.
-        else if (_owner.ViewModel is { } vm && vm.CodeLensVersion == vm.State.Version && _owner.Text == vm.State.Content)
+        else if (_owner.ViewModel is { CurrentCodeLenses: { } current } vm && _owner.Text == vm.State.Content)
         {
             var previous = _lenses;
             _lenses = [];
-            foreach (var entry in vm.CodeLenses.Where(entry => entry.Position <= _owner.Document.TextLength).OrderBy(entry => entry.Position))
+            foreach (var entry in current.Where(entry => entry.Position <= _owner.Document.TextLength).OrderBy(entry => entry.Position))
             {
                 var first = _owner.Document.GetLineByNumber(Math.Clamp(entry.StartLine > 0 ? entry.StartLine : entry.Line, 1, _owner.Document.LineCount));
                 var last = _owner.Document.GetLineByNumber(Math.Clamp(Math.Max(entry.EndLine, first.LineNumber), 1, _owner.Document.LineCount));

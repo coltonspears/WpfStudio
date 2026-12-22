@@ -27,8 +27,13 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
     private string _lifecycleHolder = "";
     private LoadWorkspaceRequest? _lastLoad;
     private volatile bool _disposed;
-    // Completes once the worker's model is ready to be asked. Each refresh puts its own here, so a request can tell that the model was replaced under it.
+    // Completes once the worker's model is ready to be asked. Each load and refresh puts its own here, so a request can tell that the model was replaced under it.
     private volatile Task _modelReady = Task.CompletedTask;
+    // Loads and restarts asked for and not finished yet, and how many there have been.
+    private int _loading;
+    private int _loadsStarted;
+    // The worker has a model. It listens long before that, and would answer every question about code with nothing.
+    private volatile bool _hasModel;
     // The worker listens before resolving the SDK, so this only has to cover its start.
     private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(30);
     private string _stoppedWorkerError = "";
@@ -57,50 +62,83 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
     /// <summary>The errors of projects beyond the open files changed, or the worker that knew them is gone; subscribers must marshal to their UI dispatcher.</summary>
     public event EventHandler? ProjectErrorsChanged;
     public int? WorkerProcessId => _worker is { HasExited: false } worker ? worker.ProcessId : null;
-    public bool IsConnected => _rpc is { IsDisposed: false } && _worker is { HasExited: false };
+    /// <summary>The worker runs and has a model to answer from. While a load is under way it has none, and <see cref="IsLoading"/> tells that apart from a worker that is off.</summary>
+    public bool IsConnected => _hasModel && IsWorkerRunning;
+    /// <summary>A load or restart has been asked for and has not ended. What needs the worker can be asked for again once <see cref="SemanticStateChanged"/> is raised.</summary>
+    public bool IsLoading => Volatile.Read(ref _loading) > 0;
+    private bool IsWorkerRunning => _rpc is { IsDisposed: false } && _worker is { HasExited: false };
 
-    public async Task<WorkspaceSnapshot> LoadAsync(LoadWorkspaceRequest request, CancellationToken cancellationToken = default)
+    public Task<WorkspaceSnapshot> LoadAsync(LoadWorkspaceRequest request, CancellationToken cancellationToken = default) => WithNewModelAsync(async token =>
+    {
+        lock (_bufferGate)
+        {
+            _buffers.Clear();
+            _nameProjections.Clear();
+        }
+        // A restart reloads from MSBuild; only the first start of a session uses the saved model.
+        _lastLoad = request with { UseCache = false };
+        await StartWorkerAsync(request.Path, token).ConfigureAwait(false);
+        // RPC cancellation otherwise waits for the server to acknowledge it. User build tasks may ignore cancellation.
+        return await Timed(PerfMonitor.Now, Proxy.LoadAsync(request, token), nameof(IWorkspaceRpc.LoadAsync)).WaitAsync(token).ConfigureAwait(false);
+    }, cancellationToken);
+
+    /// <summary>Stops the worker and has <paramref name="load"/> start another one with a model. Until it is done the client is loading, not connected.</summary>
+    private async Task<WorkspaceSnapshot> WithNewModelAsync(Func<CancellationToken, Task<WorkspaceSnapshot>> load, CancellationToken cancellationToken, [CallerMemberName] string operation = "")
     {
         using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _shutdown.Token);
-        cancellationToken = lifetime.Token;
-        await EnterLifecycleAsync(cancellationToken).ConfigureAwait(false);
+        // Before the wait for the lock: from here on whoever asks is told that a model is on its way.
+        Interlocked.Increment(ref _loadsStarted);
+        Interlocked.Increment(ref _loading);
+        bool loading = true;
+        void EndLoading()
+        {
+            if (!loading) return;
+            loading = false;
+            Interlocked.Decrement(ref _loading);
+        }
         try
         {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-            StopWorker();
-            lock (_bufferGate) { _buffers.Clear(); _nameProjections.Clear(); }
-            // A restart reloads from MSBuild; only the first start of a session uses the saved model.
-            _lastLoad = request with { UseCache = false };
-            await StartWorkerAsync(request.Path, cancellationToken).ConfigureAwait(false);
-            // RPC cancellation otherwise waits for the server to acknowledge it. User build tasks may ignore cancellation.
-            var snapshot = await Timed(PerfMonitor.Now, Proxy.LoadAsync(request, cancellationToken), nameof(IWorkspaceRpc.LoadAsync)).WaitAsync(cancellationToken).ConfigureAwait(false);
-            SemanticStateChanged?.Invoke(this, EventArgs.Empty);
-            NotifyNameProjectionChanged();
-            return snapshot;
+            await EnterLifecycleAsync(lifetime.Token, operation).ConfigureAwait(false);
+            var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            try
+            {
+                ObjectDisposedException.ThrowIf(_disposed, this);
+                _modelReady = ready.Task;
+                StopWorker();
+                var snapshot = await load(lifetime.Token).ConfigureAwait(false);
+                _hasModel = true;
+                EndLoading();
+                SemanticStateChanged?.Invoke(this, EventArgs.Empty);
+                NotifyNameProjectionChanged();
+                return snapshot;
+            }
+            catch
+            {
+                EndLoading();
+                StopWorker();
+                // Whoever was told to wait has to hear that nothing is coming, also when no worker was left to stop.
+                SemanticStateChanged?.Invoke(this, EventArgs.Empty);
+                NotifyNameProjectionChanged();
+                throw;
+            }
+            finally
+            {
+                ready.SetResult();
+                _lifecycle.Release();
+            }
         }
-        catch { StopWorker(); throw; }
-        finally { _lifecycle.Release(); }
+        finally { EndLoading(); }
     }
     public Task<ProjectDependencyUseResult> GetProjectDependencyUseAsync(ProjectDependencyUseRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.GetProjectDependencyUseAsync(request, cancellationToken), cancellationToken);
 
-    public async Task<WorkspaceSnapshot> RestartAsync(CancellationToken cancellationToken = default)
+    public Task<WorkspaceSnapshot> RestartAsync(CancellationToken cancellationToken = default) => WithNewModelAsync(async token =>
     {
-        using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _shutdown.Token);
-        cancellationToken = lifetime.Token;
-        await EnterLifecycleAsync(cancellationToken).ConfigureAwait(false);
-        try
-        {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-            var request = _lastLoad ?? throw new InvalidOperationException("No workspace has been opened.");
-            StopWorker();
-            await StartWorkerAsync(request.Path, cancellationToken).ConfigureAwait(false);
-            var snapshot = await Timed(PerfMonitor.Now, Proxy.LoadAsync(request, cancellationToken), nameof(IWorkspaceRpc.LoadAsync)).WaitAsync(cancellationToken).ConfigureAwait(false);
-            await ReplayBuffersAsync(cancellationToken).ConfigureAwait(false);
-            return snapshot;
-        }
-        catch { StopWorker(); throw; }
-        finally { _lifecycle.Release(); }
-    }
+        var request = _lastLoad ?? throw new InvalidOperationException("No workspace has been opened.");
+        await StartWorkerAsync(request.Path, token).ConfigureAwait(false);
+        var snapshot = await Timed(PerfMonitor.Now, Proxy.LoadAsync(request, token), nameof(IWorkspaceRpc.LoadAsync)).WaitAsync(token).ConfigureAwait(false);
+        await ReplayBuffersAsync(token).ConfigureAwait(false);
+        return snapshot;
+    }, cancellationToken);
 
     /// <summary>Stops the language worker and forgets the loaded workspace, as when its solution is closed.</summary>
     public async Task UnloadAsync(CancellationToken cancellationToken = default)
@@ -142,6 +180,7 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
             {
                 var snapshot = await Timed(PerfMonitor.Now, Proxy.CommitRefreshAsync(request, cancellationToken), nameof(IWorkspaceRpc.CommitRefreshAsync)).WaitAsync(cancellationToken).ConfigureAwait(false);
                 await ReplayBuffersAsync(cancellationToken).ConfigureAwait(false);
+                AnnounceReplay();
                 return snapshot;
             }
             finally { ready.SetResult(); }
@@ -172,6 +211,10 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
             if (!result.Accepted) throw new InvalidOperationException("Generated-name projection could not be restored: " + result.Status);
             if (result.BaselineRefreshed) ForgetNameProjection(plan);
         }
+    }
+
+    private void AnnounceReplay()
+    {
         NotifyNameProjectionChanged();
         SemanticStateChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -252,6 +295,11 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
         }
     }
 
+    private bool HasBuffer(string path)
+    {
+        lock (_bufferGate) return _buffers.ContainsKey(path);
+    }
+
     private bool HasAcceptedDocument(string path)
     {
         lock (_bufferGate) return _acceptedDocumentTexts.ContainsKey(Path.GetFullPath(path));
@@ -269,6 +317,8 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
 
     public async Task CloseDocumentAsync(string path, CancellationToken cancellationToken = default)
     {
+        // The load under way holds the lock until the model is there. It knows nothing of a document opened meanwhile, so closing one need not wait for it.
+        if (IsLoading && !HasBuffer(path)) return;
         using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _shutdown.Token);
         await EnterLifecycleAsync(lifetime.Token).ConfigureAwait(false);
         try
@@ -453,10 +503,12 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
     // The clock is read before the proxy is called, so the time it takes to write and send the request is counted.
     private Task<T> Timed<T>(long started, Task<T> call, [CallerMemberName] string operation = "") => _perf.TimeAsync(PerfAreas.WorkerCall, operation, started, call);
 
-    // A request waits while a refresh replaces the model, and is asked again when that happened under it: its answer is then
-    // empty, or names entries the worker no longer has, or is an error about a version the editor did send.
+    // A request waits while a load or a refresh brings a model, and is asked again when a refresh replaced the model under it: its
+    // answer is then empty, or names entries the worker no longer has, or is an error about a version the editor did send. A load
+    // that started since is for another workspace or another configuration, and what was asked of the old one ends with it.
     private async Task<T> AskAsync<T>(Func<IWorkspaceRpc, Task<T>> ask, CancellationToken cancellationToken, [CallerMemberName] string operation = "")
     {
+        int loads = Volatile.Read(ref _loadsStarted);
         while (true)
         {
             var model = _modelReady;
@@ -464,14 +516,14 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
             {
                 long started = PerfMonitor.Now;
                 await model.WaitAsync(cancellationToken).ConfigureAwait(false);
-                _perf.RecordSince(PerfAreas.Wait, operation + ", for the refreshed model", started);
+                _perf.RecordSince(PerfAreas.Wait, operation + ", for the project model", started);
             }
             try
             {
                 var answer = await Timed(PerfMonitor.Now, ask(Proxy), operation).ConfigureAwait(false);
-                if (ReferenceEquals(model, _modelReady)) return answer;
+                if (ReferenceEquals(model, _modelReady) || loads != Volatile.Read(ref _loadsStarted)) return answer;
             }
-            catch (Exception) when (!cancellationToken.IsCancellationRequested && !ReferenceEquals(model, _modelReady)) { }
+            catch (Exception) when (!cancellationToken.IsCancellationRequested && !ReferenceEquals(model, _modelReady) && loads == Volatile.Read(ref _loadsStarted)) { }
         }
     }
 
@@ -506,7 +558,7 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
     /// <param name="timeout">How long to wait for the answer before taking it as none: 5 seconds unless given.</param>
     public async Task<string?> GetWorkerPerformanceReportAsync(bool reset = false, CancellationToken cancellationToken = default, TimeSpan? timeout = null)
     {
-        if (_diagnostics is not { } diagnostics || !IsConnected) return null;
+        if (_diagnostics is not { } diagnostics || !IsWorkerRunning) return null;
         try { return await diagnostics.GetPerformanceReportAsync(reset, cancellationToken).WaitAsync(timeout ?? TimeSpan.FromSeconds(5), cancellationToken).ConfigureAwait(false); }
         catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested) { return null; }
     }
@@ -602,6 +654,7 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
         var worker = _worker;
         if (worker is not null) _stoppedWorkerError = worker.ErrorTail;
         _worker = null;
+        _hasModel = false;
         _proxy = null;
         _diagnostics = null;
         _rpc?.Dispose(); _rpc = null;

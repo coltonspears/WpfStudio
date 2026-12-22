@@ -244,6 +244,8 @@ public static class StudioServices
         services.AddSingleton<SymbolPreferences>();
         services.AddSingleton(sp => new WorkspaceStateStore<UserTaskItem>("tasks", DataDirectory(sp)));
         services.AddSingleton(sp => new WorkspaceStateStore<FileGroup>("file-groups", DataDirectory(sp)));
+        services.AddSingleton(sp => new WorkspaceStateStore<RememberedCounts>("reference-counts", DataDirectory(sp)));
+        services.AddSingleton<ReferenceCountMemory>();
         // Factories, not instances: a watcher holds the paths of one workspace or one set of open files.
         services.AddSingleton<OpenDocumentWatcherFactory>(changed => new OpenDocumentWatcher(changed));
         services.AddSingleton<KnownSourceWatcherFactory>((paths, changed, reconcile, contextFiles, failed) => new KnownSourceFileWatcher(paths, changed, null, reconcile, contextFiles, failed));

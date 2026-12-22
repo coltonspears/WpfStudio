@@ -92,11 +92,13 @@ public sealed class McpServerController(McpSettingsStore store, IEnumerable<IMcp
         try
         {
             Directory.CreateDirectory(TraceDirectory);
-            _server = await StudioMcpServer.StartAsync(new()
+            var options = new StudioMcpOptions
             {
                 Port = Configuration.Port, Token = Token, Version = Version, AllowControl = Configuration.AllowControl,
                 AllowBuild = Configuration.AllowBuild, AllowLaunch = Configuration.AllowLaunch, AllowSaveDocuments = Configuration.AllowSaveDocuments, TraceDirectory = TraceDirectory,
-            }, _providers, activity, new ForwardingLoggerProvider(logging), token);
+            };
+            // Loading the web server takes most of a second, which the window would stand still for while it starts.
+            _server = await Task.Run(() => StudioMcpServer.StartAsync(options, _providers, activity, new ForwardingLoggerProvider(logging), token), token);
             if (_logger.IsEnabled(LogLevel.Information)) _logger.LogInformation("The MCP server is listening on {Endpoint} with {Count} tools", _server.Endpoint, _server.ToolNames.Count);
         }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or IOException or UnauthorizedAccessException)

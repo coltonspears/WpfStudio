@@ -277,6 +277,7 @@ public sealed partial class ProjectXamlAnalysisCoordinator : ObservableObject, I
         _host.DiagnosticsChanged();
         var unavailable = ProjectReloadRequired ? "Project files changed. Reload the workspace to check XAML against the current project items."
             : _host.Workspace is null ? NoWorkspaceStatus
+            : _workspace.IsLoading ? "Project XAML is analyzed once the language services have loaded."
             : !_workspace.IsConnected ? "Project XAML analysis unavailable: the language worker is disconnected."
             : null;
         // Results still listed keep their summary until the next scan replaces it.

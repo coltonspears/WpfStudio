@@ -98,7 +98,7 @@ public sealed partial class ShellViewModel
     private async Task CleanupScopeAsync(string? projectPath, string title)
     {
         if (IsCleaningUp) { Status = "A code cleanup is already running. Cancel it first."; return; }
-        if (!_workspace.IsConnected) { Status = "Code cleanup needs the language worker. Reload the workspace and try again."; return; }
+        if (!_workspace.IsConnected) { Status = WhyNoWorker("Code cleanup needs the language worker. Reload the workspace and try again."); return; }
         var profile = CleanupProfile();
         if (profile.IsEmpty) { Status = "The code cleanup profile has no steps ticked. Choose them in Settings, Files and saving."; return; }
         using var cleanup = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);

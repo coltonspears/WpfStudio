@@ -419,6 +419,15 @@
             </StackPanel>
           </Border>
           <fmt:FormattingSettingsView xmlns:fmt="clr-namespace:WpfStudio.App.Features.Formatting" />
+          <TextBlock Text="START-UP" Style="{StaticResource GroupLabel}" />
+          <Border Style="{StaticResource Group}">
+            <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding ReopenLastWorkspace}">
+              <StackPanel>
+                <TextBlock Text="Reopen the last solution when WpfStudio starts" Style="{StaticResource RowName}" />
+                <TextBlock Text="When this is off, WpfStudio starts on the Start page, which lists the solutions you opened last. A solution or project given on the command line opens either way, and so does the one that was open when WpfStudio restarted to update itself." Style="{StaticResource RowNote}" />
+              </StackPanel>
+            </CheckBox>
+          </Border>
           <session:SessionSettingsView xmlns:session="clr-namespace:WpfStudio.App.Features.Session" />
           <TextBlock Text="CHANGES FROM OTHER PROGRAMS" Style="{StaticResource GroupLabel}" />
           <Border Style="{StaticResource Group}">

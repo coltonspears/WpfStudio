@@ -67,6 +67,34 @@ public sealed partial class WorkspaceEngine
         }
     }
 
+    /// <summary>
+    /// Whether this project's files can be answered for before the pages are worked out for the first time, which compiles every project
+    /// that has some. Only then: later on, it is these requests that keep the pages up to date with the edits.
+    /// </summary>
+    private bool CanAnswerBeforePages(Project project) => _pages.Pending && _pages.Result is null && !UsesPages(project);
+
+    private Task EnsurePagesForAsync(Project project, CancellationToken token)
+    {
+        lock (_gate)
+            if (CanAnswerBeforePages(project)) return Task.CompletedTask;
+        return EnsurePageProjectionAsync(token);
+    }
+
+    /// <summary>Whether a project has XAML pages, or uses one that has.</summary>
+    private bool UsesPages(Project project)
+    {
+        var withPages = PageProjectionInventory().Select(item => item.Project).ToHashSet();
+        return withPages.Contains(project.Id)
+            || project.Solution.GetProjectDependencyGraph().GetProjectsThatThisProjectTransitivelyDependsOn(project.Id).Any(withPages.Contains);
+    }
+
+    /// <summary>Whether what was just worked out for a document still holds. Without pages in its project, publishing them changed nothing for it.</summary>
+    private bool IsCurrent(Document document)
+    {
+        var solution = document.Project.Solution;
+        return !_pages.Pending && ReferenceEquals(solution, CurrentSolution) || ReferenceEquals(solution, _pages.Authored) && !UsesPages(document.Project);
+    }
+
     private async Task EnsurePageProjectionAsync(CancellationToken token)
     {
         lock (_gate) if (!_pages.Pending || _pages.Authored is null) return;

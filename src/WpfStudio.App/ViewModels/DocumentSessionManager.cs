@@ -40,6 +40,7 @@ internal interface IDocumentSessionHost
     EditorPreferences Editor { get; }
     PerfLog Performance { get; }
     CodeAssistPreferences CodeAssist { get; }
+    ReferenceCountMemory ReferenceCounts { get; }
     DebuggerViewModel Debugger { get; }
     DesignerViewModel Designer { get; }
     ImageDocumentsViewModel Images { get; }
@@ -112,6 +113,7 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
             Preview = DocumentPreviewViewModel.For(state, host.Editor, host.Dispatcher, message => { host.Status = message; host.AppendOutput(message); }),
             Performance = host.Performance.Monitor,
             CodeAssist = host.CodeAssist.Engine,
+            ReferenceCounts = host.ReferenceCounts,
             DataTipEvaluator = (expression, token) => host.Debugger.IsStopped ? host.Debugger.EvaluateDataTipAsync(expression, token) : Task.FromResult<string?>(null),
             DataTipValueEvaluator = (expression, token) => host.Debugger.IsStopped ? host.Debugger.EvaluateDataTipValueAsync(expression, token) : Task.FromResult<DebugVariableViewModel?>(null),
             DataTipWatch = expression => host.GuardAsync(async () => { await host.Debugger.AddWatchAsync(expression); host.Debugger.SelectedTab = 1; }),
@@ -136,6 +138,7 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
         vm.RefreshGitAsync(host.Features.GitService, host.Lifetime).Forget(vm.ReportFault);
         vm.BlameCommitRequested += line => _ = host.GuardAsync(async () => { await host.OpenGitCommand.ExecuteAsync(null); host.Features.Git.ShowCommit(line, vm.GitBase?.RelativePath); });
         host.ConfigureXamlContext(vm);
+        vm.RecallCodeLenses();
         vm.BreakpointRequested += line => _ = host.GuardAsync(() => host.Debugger.ToggleBreakpointAsync(state.Path, line));
         vm.ActionRequested += action => _ = host.GuardAsync(() => host.HandleEditorActionAsync(vm, action));
         vm.ContextChanged += () =>

@@ -36,7 +36,7 @@ public sealed partial class ShellViewModel
         EnsureCodeActionTargetEditable(editor.State.Path);
         if (editor.IsCSharp)
         {
-            if (!_workspace.IsConnected) { Status = "C# formatting is unavailable while the language worker is disconnected."; return; }
+            if (!_workspace.IsConnected) { Status = WhyNoWorker("C# formatting is unavailable while the language worker is disconnected."); return; }
             var current = CaptureFormattingContext(editor, usesSemanticContext: false);
             await editor.SyncAsync(_lifetime.Token);
             await _dispatcher.InvokeAsync(() => { }, _lifetime.Token);
