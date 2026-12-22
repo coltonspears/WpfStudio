@@ -2,7 +2,7 @@
 
 [All chapters](README.md) · [Practice files](examples/README.md) · [Offline viewer](index.html#start)
 
-[Watch the full demo](walkthroughs/workspace.mp4) · 6 minutes · All 10 topics in one narrated video
+[Watch the full demo](walkthroughs/workspace.mp4) · 15 minutes · All 10 topics in one narrated video
 
 **In this chapter**
 
@@ -19,140 +19,191 @@
 
 ## Open a project and find a command
 
-[Watch the clip](clips/start.mp4) · 32 seconds · Walkthrough · Available in 0.1.19
+[Watch the clip](clips/start.mp4) · 92 seconds · Walkthrough · Available in 0.1.19
 
-Open the bundled CounterApp from the Start page. The editing and testing clips use a separate Order Desk practice project. See the [exercise instructions](examples/README.md) to follow along.
+The Start page opens a solution or a project. After that, one search box finds files, places in the code and commands. The clips in this chapter use the Order Desk practice project; see the [exercise instructions](examples/README.md) to follow along, or choose **Explore the sample app** on the Start page for a smaller one.
 
-1. Open MainWindow.xaml and wait for both explorers to fill in.
-2. Press Ctrl+Shift+P and search for Code metrics.
-3. Press Enter. The form opens without starting a calculation.
+1. On the Start page, choose Open solution or project, and pick CounterApp.csproj.
+2. Expand the project in Solution Explorer for its files. WPF Explorer lists its views and assets.
+3. Double-click MainWindow.xaml to open it.
+4. Press Ctrl+P, or click the search box, and type a few letters of a file's name.
+5. Add a colon and a number to open the file at that line: orderdesk.cs:10.
+6. Start with # to find a type or a member anywhere in the project.
+7. Press Ctrl+Shift+P for every command, each with its menu and its shortcut.
+8. Type metrics, and choose Code metrics…
+9. Ctrl+E lists the files you used last. Press Enter to go back to the one before.
 
-Ctrl+P starts with files. Try `MainWindow.xaml`, then `CounterViewModel.cs:12`. The prefixes `>`, `#`, `@` and `:` switch to commands, solution symbols, the current file’s declarations and a line number.
+The box starts with files. `>` switches to commands, `#` to the solution's symbols, `@` to the current file's declarations and `:` to a line number, and deleting the character switches back. Code metrics opens without calculating anything.
 
 If no symbols appear yet, wait for language services to load. File lookup can work before semantic search is ready.
 
 ## Jump to a method
 
-[Watch the clip](clips/navigation.mp4) · 26 seconds · Walkthrough · Available in 0.1.19
+[Watch the clip](clips/navigation.mp4) · 91 seconds · Walkthrough · Available in 0.1.19
 
-Find Label in a C# file without scrolling. Use the file outline to distinguish a declaration from a call with the same spelling.
+Find a method without scrolling: from the file's outline, from the list of a type's members, or from a call to it. Every jump can be undone with **Navigate back**.
 
-1. Open OrderDesk.cs and press **Alt+Backslash** for File structure.
-2. Scan the members and their signatures.
-3. Type Lab after @ and press Enter to jump to Label.
+1. The bar above the code names the type and the member the caret is in.
+2. Choose Code › File structure…, Alt+\\, for everything the file declares, in order.
+3. Type part of a name after the @, then press Enter: ship jumps to Ship.
+4. Alt+M lists the members of this type. Those in its other file are dimmed.
+5. A–Z sorts them by name. Choose Available, and its file opens there.
+6. Choose Code › Navigate back, Ctrl+-, to return to where you were.
+7. With the caret on a call, F12 goes to what it calls.
+8. Alt+F12 peeks instead: the definition opens in a card, and you stay in place.
+9. In XAML, the bar is the path of elements. Choose one to select its tag.
 
-Use **Alt+M** for just the current type. Switch on **A–Z** to sort names and check dimmed entries for members declared in another partial file or a base class. In XAML, click an element in the breadcrumb to select its start tag.
+File structure tells a declaration from a call with the same spelling, because it lists only declarations. **Ctrl+T** searches the whole solution, and **Shift+F12** lists the uses of the name at the caret.
 
-Use **Alt+F12** to peek at a definition without giving up your place. Esc closes the card. Editing the document also closes it.
+Editing the file under a peek card closes it. For an interface member or a partial type, the card lists every definition beside the code.
 
 ## Return to a line
 
-[Watch the clip](clips/bookmarks.mp4) · 27 seconds · Walkthrough · Available in 0.1.19
+[Watch the clip](clips/bookmarks.mp4) · 84 seconds · Walkthrough · Available in 0.1.19
 
-Use a bookmark to return to the caller after investigating a bug. The example jumps to line 14. Use the line containing Current in your copy.
+Go straight to a line when you know its number, and bookmark the places you will come back to while you follow a problem from file to file.
 
-1. Press Ctrl+G. Type 14 to preview the destination.
-2. Accept with Enter. Press Ctrl+F2 to bookmark the line.
-3. Run Show bookmarks. F8 takes you to the next mark.
+1. Choose Edit › Go to line…, Ctrl+G, and type 33. The editor shows it as you type.
+2. +5 counts from the caret, and 33:9 adds a column. Enter goes there; Esc goes back.
+3. Choose Edit › Toggle bookmark, Ctrl+F2. A ribbon in the margin marks the line.
+4. Bookmark a second place, in another file: line 10 of OrderDesk.cs.
+5. Edit › Show bookmarks lists them in the Task List, each with its code.
+6. Click a bookmark's label to name it.
+7. F8 goes to the next bookmark, in any file. Shift+F8 goes to the one before.
+8. A bookmark stays with its line: add lines above it, and it moves down.
+9. The X on its row removes a bookmark. Clear all removes the rest.
 
-Try `14:8` to target a column or `+5` to advance from the current line. Escape returns to the starting position during the preview. **Shift+F8** cycles in reverse.
+Bookmarks are kept for each workspace, so they are still there after a restart. A bookmark whose file is deleted goes with it.
 
-For a cross-file change, open **Replace in files** with Ctrl+Shift+H and check each match in the review. For callers of a C# member, start with Ctrl+Alt+H.
+For a change across files, open **Replace in files** with Ctrl+Shift+H and check each match in the review. For the callers of a C# member, start with Ctrl+Alt+H.
 
 ## Restore tabs by workspace
 
-[Watch the clip](clips/sessions.mp4) · 26 seconds · Walkthrough · Available in 0.1.19
+[Watch the clip](clips/sessions.mp4) · 91 seconds · Walkthrough · Available in 0.1.19
 
-Pin a reference file before you leave a branch. Save your edits first so the branch prompt can appear when you switch back.
+WpfStudio keeps the tabs each solution had open, and a separate set for each Git branch. Pin the files you always want at hand.
 
-1. Open related files and pin the tab you want to keep.
-2. Find Reopen last session’s tabs to restore a saved set.
-3. For one closed tab, use Alt+Shift+T instead.
+1. Right-click a tab you keep coming back to, and choose Pin tab. It moves to the front.
+2. Close all tabs closes the others, and leaves pinned tabs open.
+3. Closed one too many? Reopen closed tab, Alt+Shift+T, brings back the last one.
+4. Close the solution, and open it again from Recent on the Start page.
+5. Its tabs come back in their order, with the one you were in at the front.
+6. Branches keep their own tabs. Switch to fix-labels, here in Git changes.
+7. The tabs stay until you ask: Ctrl+Shift+P, then Reopen this branch's tabs.
+8. OrderDesk.cs and OrderTests.cs are back, and the pinned tab stayed.
+9. Settings › Files and saving › Tabs turns either one off.
 
-The active tab comes back first. WpfStudio restores up to 40 other recent tabs in the background and reports missing files in the status bar. Right-click a tab to pin it. Pinned tabs survive group closes.
+The active tab comes back first, and up to 40 others follow in the background. Files that no longer exist are left out, and the status bar says how many. **Window › Reopen last session's tabs** brings a saved set back on request.
 
-When changing Git branches, save pending edits to allow the branch prompt. Search for **Reopen this branch’s tabs** or **Keep current tabs**. A detached HEAD uses the solution’s set.
+The branch question is only asked when the branch has other tabs than the ones open now, and no tab has unsaved changes: save your edits before you switch. A detached HEAD uses the solution's set.
 
 ## Switch window layouts
 
-[Watch the clip](clips/layouts.mp4) · 25 seconds · Walkthrough · Available in 0.1.19
+[Watch the clip](clips/layouts.mp4) · 76 seconds · Walkthrough · Available in 0.1.19
 
-Try Focus while writing a method. Move back to Debugging when you need the debugger panes. Save a custom arrangement before experimenting with resets.
+Keep one arrangement of panes for writing, one for debugging and one of your own, and move between them without closing a file.
 
-1. Start with the explorers and Output visible.
-2. Search for Apply layout. Choose Focus.
-3. The panes move out of the way. Use Default to bring them back.
+1. Choose View › Layout › Apply layout › Focus. The tool panes step aside.
+2. Apply layout 1: Default, in the command palette, brings them back.
+3. Arrange the panes for one kind of work: close the two on the right, and show Tests.
+4. Choose View › Layout › Save layout as…, and name it Review.
+5. Manage layouts… renames, deletes and reorders them. Move Review up to number 2.
+6. In Settings › Appearance, let a layout switch by itself: Focus for XAML files.
+7. Go to MainWindow.xaml, and the panes step aside. Go back to C#, and they return.
 
-**View › Layout › Save layout as** keeps pane positions. **Manage layouts** lets you rename and reorder them. The first nine layouts have numbered commands. Tabs, order and splits are independent of pane positions.
+**Default**, **Debugging** and **Focus** are built in. The first nine layouts have numbered commands in the palette. If a tool pane goes missing, apply Default to see it again.
 
-If panes change as soon as you start testing or debugging, inspect **Settings › Appearance** for an automatic layout. Reapply Default if a tool is hidden.
+The Debugging layout is used while you debug, unless you choose another under **Settings › Appearance**. What you move while a layout applies by itself is kept in that layout, and the panes return as they were when it ends.
 
 ## Find and reassign shortcuts
 
-[Watch the clip](clips/shortcuts.mp4) · 26 seconds · Walkthrough · Available in 0.1.19
+[Watch the clip](clips/shortcuts.mp4) · 76 seconds · Walkthrough · Available in 0.1.19
 
-Look up Ctrl+F6 before taking it for another command. If a key seems to disagree with a menu, trust the shortcut in the command palette.
+Look a key up before you take it for another command. If a menu and the command palette disagree about a key, trust the palette: the menus keep the default labels.
 
-1. Press Ctrl+, and choose Keyboard shortcuts.
-2. Search by command name or by the keys you remember.
-3. Filter by signature. Choose Record to try a new binding.
+1. Choose Tools › Settings…, Ctrl+,, then Keyboard shortcuts.
+2. Search by what a command does: structure finds File structure, Alt+\\.
+3. Or search by the keys: Ctrl+K lists every shortcut that starts with them.
+4. Back at File structure, choose Record, and press the new keys: Ctrl+K, then Ctrl+M.
+5. Now both work. The X on the old one removes it.
+6. Keys that are taken say so. Ctrl+G is Go to line: Reassign moves it, Cancel leaves it.
+7. Changes work at once, and the command palette shows the new keys.
+8. Changed your mind? The button beside Record puts the default back.
 
-Choose **Record** and press one combination or a sequence such as Ctrl+K, Ctrl+C. The status bar shows the first part of a sequence. **Reassign** removes a conflicting binding from its current command.
+Changes are kept in keymap.json in the data folder. Rows marked **Code editor key** belong to the editor itself and are listed for reference.
 
-Use the reset button for one command before trying **Reset all**. The menus retain their default labels. Some editor-owned keys appear only for reference.
+The first key of a two-key shortcut shows in the status bar while WpfStudio waits for the second. **Reassign** takes the keys away from the command that had them.
 
 ## Group related files
 
-[Watch the clip](clips/nesting.mp4) · 28 seconds · Walkthrough · Requires a newer build than 0.1.19
+[Watch the clip](clips/nesting.mp4) · 69 seconds · Walkthrough · Requires a newer build than 0.1.19
 
-Look for the code-behind under the view before adding a missing file. Changing the nesting rule only changes the tree.
+Look for the code-behind under its view before you add a file that seems to be missing. Nesting only changes the tree, never the files.
 
-1. In Off mode, MainWindow.xaml.cs has its own row.
-2. Find File nesting and select As Visual Studio does.
-3. Expand MainWindow.xaml to reach its code-behind.
+1. With nesting off, every file has a row: MainWindow.xaml, then MainWindow.xaml.cs.
+2. Right-click the tree, and choose File nesting › As Visual Studio does.
+3. MainWindow.xaml now holds its code-behind, and appsettings.json its Development settings.
+4. Also partial-class files puts Warehouse.Stock.cs under Warehouse.cs, too.
+5. The filter finds nested files as well: type stock.
+6. Show the active document, in the palette, selects the file you are editing.
+7. The tree button turns nesting off and on. The files on disk never move.
 
-A project’s DependentUpon metadata takes precedence. Look under the parent for designer files and generated code. The partial-class option also groups related partial definitions.
+A project's own `DependentUpon` metadata takes precedence over these rules. Designer files and generated code go under their source as well.
 
-To create a missing file, right-click its intended project or folder and choose **Add**. Check the proposed folder and namespace before accepting.
+To create a file, right-click its project or folder and choose **Add**. Check the proposed folder and namespace before accepting.
 
 ## Preview a Markdown guide
 
-[Watch the clip](clips/markdown.mp4) · 23 seconds · Walkthrough · Requires a newer build than 0.1.19
+[Watch the clip](clips/markdown.mp4) · 70 seconds · Walkthrough · Requires a newer build than 0.1.19
 
-Open a README with a heading, a list and a fenced code block. Check a local link in the preview and use Source when you need the exact Markdown.
+The practice project's Guide.md has headings, a list, a table, a code block, a note and a picture. Read it as a page, and edit it as text.
 
-1. Open a Markdown file in Source mode.
-2. Select Split. Compare the heading and list with the source.
-3. Switch to Preview to read the formatted page.
+1. Source, Split and Preview, above the file, choose what you see. Choose Split.
+2. The page has the headings, the list, links and code, and pictures from the project.
+3. Edit the text, and the page follows, before you save.
+4. Scroll the text, and the page keeps pace.
+5. Double-click something on the page, and the caret goes to its text.
+6. Links work: due dates goes to its heading, and OrderDesk.cs would open the file.
+7. Preview shows the page alone. Ctrl+Shift+V switches between it and the text.
 
-Use local image paths when you want a document to preview offline. Remote pictures appear as links. Change the heading level and scroll the source to check how the rendered side follows.
+The page is drawn by WpfStudio itself, so it works offline. Links to the web open in your browser, and pictures from the web are shown as links.
 
-**Ctrl+Shift+V** has a context-specific meaning in previewable documents. Use the visible Source, Split and Preview controls if your keymap or editor focus differs.
+**Ctrl+Shift+V** has this meaning only while a file with a preview has the focus; elsewhere it opens the clipboard history. Use the Source, Split and Preview buttons if your keymap differs.
 
 ## Inspect CSV and TSV files
 
-[Watch the clip](clips/tables.mp4) · 27 seconds · Walkthrough · Requires a newer build than 0.1.19
+[Watch the clip](clips/tables.mp4) · 87 seconds · Walkthrough · Requires a newer build than 0.1.19
 
-Use the same orders file as a table and as text. A row that looks wrong in the preview is easiest to diagnose at its delimiter in the source.
+The practice project's Orders.csv has a mistake in it. Find it in the table, and fix it in the text.
 
-1. Open the delimited file and check its header row.
-2. Choose Preview. Check the totals against the Region column.
-3. Use Split and double-click a row to reach its line.
+1. As text, the columns of Orders.csv don't line up, and some names hold commas.
+2. Choose Preview: a row per order, and numbers to the right.
+3. Quotes keep a comma inside a value: Harbour & Sons, Ltd is one cell.
+4. First row is a header is a guess you can correct, for a file without one.
+5. 1200 stands out among the totals. Choose Split, and double-click its row.
+6. The point is missing. Type 12.00, and the table shows it.
+7. A quote that is never closed gets a note under the table, with its line.
+8. Tab-separated files work the same way. Stock.tsv opens in the view you used last.
 
-Compare order 225 across both panes. Its total should be 12.00. Make changes in Source, then return to Preview to verify that the column boundaries still line up.
+The table is read-only: every change is made in the text. Select cells and press Ctrl+C to copy part of the table. The separator is worked out from the file: commas, semicolons, tabs or bars.
 
-If cells shift after a field containing a comma, inspect the source quotes. Check for real tabs in a TSV file. Markdown and table documents remember their viewing modes separately.
+Markdown files and tables each remember the view you used last.
 
 ## Inspect an image and its pack URI
 
-[Watch the clip](clips/pictures.mp4) · 31 seconds · Walkthrough · Requires a newer build than 0.1.19
+[Watch the clip](clips/pictures.mp4) · 91 seconds · Walkthrough · Requires a newer build than 0.1.19
 
-Open a transparent PNG from the project. Check its dimensions before copying XAML into a view. Use the frame list for icons or multipage images.
+Look at a picture closely, check its size and transparency, and copy the XAML that shows it. The clip uses the pictures in the practice project's Assets folder.
 
-1. Open the image tab and choose Quick look.
-2. Use the checkerboard to inspect transparency. Press 1 for 100%.
-3. Copy XAML or the pack URI. Press Esc to return to the tab.
+1. Double-click logo.png under Assets. The bar shows its size, format and file size.
+2. Zoom with Ctrl+wheel or the buttons. Ctrl+1 is actual size, and Ctrl+0 fits the tab.
+3. An icon holds several sizes. Open orders.ico, and choose one from the list.
+4. Back at logo.png, choose Quick look. The checkerboard is what shows through.
+5. Point at the picture to read a colour. A click copies it.
+6. Left and Right step through the pictures in the same folder.
+7. Go back to the logo, and choose Copy XAML: an Image element with its pack URI.
+8. Paste it into MainWindow.xaml, and press Shift+F7 to see it in the preview.
 
-Try 0 to fit the picture and 1 to inspect actual pixels. Use Ctrl+wheel to zoom and drag to pan. Select another icon size or TIFF page before copying. Use Left and Right to inspect nearby files.
+In Quick look, press 0 to fit the picture and 1 for its actual pixels. Ctrl+wheel zooms at the pointer, and dragging moves a large picture. **Copy pack URI** copies the address alone. The picture has to belong to a loaded project to have one.
 
-An SVG opens as XML. To convert it into a reusable WPF drawing, choose **Import SVG as XAML** instead of pasting a bitmap.
+An SVG opens as XML. To make a reusable WPF drawing of it, choose **Import SVG as XAML…** in the command palette.

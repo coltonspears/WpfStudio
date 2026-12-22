@@ -1,0 +1,10 @@
+Product	Region	On hand	Reserved	Reorder at
+Desk lamp	North	42	6	10
+Desk lamp	South	17	2	10
+Cable tray	North	120	35	40
+Cable tray	West	38	4	40
+Office chair	North	9	3	5
+Office chair	South	4	1	5
+Footrest	West	26	0	8
+Monitor arm	North	15	7	6
+Standing desk	West	3	1	2

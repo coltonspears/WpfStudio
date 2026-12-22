@@ -11,12 +11,13 @@ timeline.json, which says what each frame shows:
 
 Positions are window units from its top left. A beat is one caption and one spoken passage (one
 audio file) over its steps, in order. Step kinds: hold, move (the pointer travels), press (it
-presses), click (the result of a press), type (a few characters typed) and wait (the app works).
+presses), click (the result of a press), type (a few characters typed), scroll (one small step of
+a smooth scroll) and wait (the app works).
 
 Clips are twice render.py's size: 2560 x 1640, a 2560 x 1408 picture over a 232 px caption bar.
 
 Timing: beat b starts at T_b and its speech at T_b + 0.35 s. Each step has a natural length
-(type 0.11 s, press 0.3, move 0.65, click 0.5, wait 0.3, hold 0.6 x weight); a beat lasts the
+(type 0.11 s, scroll 1/30, press 0.3, move 0.65, click 0.5, wait 0.3, hold 0.6 x weight); a beat lasts the
 longer of its steps' total and 0.35 + speech + 0.45 s, the extra going to its hold and click steps
 by weight, or to its last step if it has neither. The clip ends 1 s after the last beat.
 
@@ -43,7 +44,7 @@ UW, UV = W // math.gcd(W, V), V // math.gcd(W, V)  # 20 x 11: a crop this shape 
 BACKDROP, TEAL_BGR = BG[::-1], TEAL[::-1]
 
 SPEECH_IN, SPEECH_OUT, TAIL = 0.35, 0.45, 1.0
-NATURAL = {'type': 0.11, 'press': 0.3, 'move': 0.65, 'click': 0.5, 'wait': 0.3, 'hold': 0.0}
+NATURAL = {'type': 0.11, 'scroll': 1 / 30, 'press': 0.3, 'move': 0.65, 'click': 0.5, 'wait': 0.3, 'hold': 0.0}
 HOLD = 0.6                                       # a hold's natural length per unit of weight
 STRETCH = ('hold', 'click')                      # the steps that take a beat's spare time
 CAMERA, MAX_ZOOM = 0.9, 2.2
