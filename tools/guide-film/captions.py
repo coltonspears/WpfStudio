@@ -21,6 +21,7 @@ def display(text):
     t = t.replace(' dot zammel', '.xaml').replace(' dot C S proj', '.csproj').replace(' dot C S', '.cs')
     t = re.sub(r"\bzammel\b", "XAML", t)
     t = re.sub(r"\bC sharp\b", "C#", t)
+    t = re.sub(r"\b(\w+) in double braces\b", r"{{\1}}", t)
     t = t.replace('Count plus plus', 'Count++').replace(' dot JSON', '.json').replace('CommunityToolkit dot Mvvm', 'CommunityToolkit.Mvvm')
     t = t.replace('W S D L', 'WSDL').replace(' dot CSV', '.csv').replace('W S S', 'WSS').replace('W S ', 'WS ').replace('DateTime Today ToString', 'DateTime.Today.ToString')
     t = t.replace('the at sign', '@').replace('x colon Name', 'x:Name')

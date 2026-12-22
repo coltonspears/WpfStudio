@@ -1,14 +1,15 @@
 # API client
 
-[All chapters](README.md) · [Practice files](examples/README.md) · [Offline viewer](index.html#http)
+[All chapters](README.md) · [Practice files](examples/README.md) · [Offline viewer](index.html#openapi)
 
-[Watch the full demo](walkthroughs/api.mp4) · 10 minutes · All 17 topics in one narrated video
+[Watch the full demo](walkthroughs/api.mp4) · 15 minutes · All 17 topics in one narrated video
 
 **In this chapter**
 
-- [Build an HTTP request](#build-an-http-request)
 - [Build a collection from OpenAPI](#build-a-collection-from-openapi)
 - [Run a local mock server](#run-a-local-mock-server)
+- [Send requests](#send-requests)
+- [Sign in with tokens and API keys](#sign-in-with-tokens-and-api-keys)
 - [Test a response and capture a value](#test-a-response-and-capture-a-value)
 - [Compare saved responses](#compare-saved-responses)
 - [Run a request collection](#run-a-request-collection)
@@ -21,120 +22,159 @@
 - [Prepare a gRPC call](#prepare-a-grpc-call)
 - [Connect to a WebSocket or event stream](#connect-to-a-websocket-or-event-stream)
 - [Prepare a SignalR invocation](#prepare-a-signalr-invocation)
-- [Set up OAuth for a request](#set-up-oauth-for-a-request)
 - [Generate C# from JSON](#generate-c-from-json)
-
-## Build an HTTP request
-
-[Watch the clip](clips/http.mp4) · 30 seconds · Walkthrough · Available in 0.1.19
-
-Use the local mock server walkthrough first if you have no endpoint. Match its port in the address. Start with a GET and check the resolved host before sending.
-
-1. Open Tools › API client and start a new request.
-2. Enter a GET address with ?region=North. Check Params.
-3. Add limit=10. Confirm both values in the URL before Ctrl+Enter.
-
-Use the collection’s `{{baseUrl}}` or type the local mock address. The URL and Params editor update one another. Disable a parameter to keep it for later without sending it. Enter path values separately for segments such as `{id}`.
-
-If Send fails, check missing variables, host, port, proxy and certificate details in that order. A running local mock prints its address. Check the address again each time you use Free port.
 
 ## Build a collection from OpenAPI
 
-[Watch the clip](clips/openapi.mp4) · 31 seconds · Walkthrough · Available in 0.1.19
+[Watch the clip](clips/openapi.mp4) · 48 seconds · Walkthrough · Available in 0.1.19
 
-Try the included orders.json contract. It defines GET /orders, an Order schema and one example. You can explore the imported operation without contacting a server.
+Start from the included orders.json contract: Order desk, a small order service with 11 operations, an example for each and two ways to sign in. Importing it contacts no server.
 
-1. Choose Import a file in the API client.
-2. Expand Order desk to find the List orders request.
-3. Open it. Check the method, path and resolved baseUrl.
+1. In the API client, choose Import a file and pick orders.json.
+2. Expand Order desk. Each tag is a folder: Orders, Customers, Products, Reports and Sign-in.
+3. Open Get an order. `{{baseUrl}}` comes from the contract's server, and the id path parameter holds its example, 104.
+4. Open Create an order and select Body. The JSON is the contract's example, ready to send.
 
-Import [orders.json](examples/orders.json), then inspect List orders. Verify GET, the /orders path and a resolved loopback URL. The same import area accepts other supported request formats. Pasted curl commands are parsed as requests.
+Import [orders.json](examples/orders.json) to follow along. An operation without a tag, such as Check the service, sits at the top of the collection. Query parameters arrive switched off unless the contract requires them, with values from its examples. The contract's security schemes become the collection's sign-in and its secret variables.
 
-For an existing C# endpoint or client, browse **In code**. Inspect inferred parameters and replace unknown values before sending a generated request.
+The same import area accepts Postman collections, HAR files and Insomnia exports, and pasted curl commands are parsed as requests. For an existing C# endpoint or client, browse **In code**. Inspect inferred parameters and replace unknown values before sending a generated request.
 
 ## Run a local mock server
 
-[Watch the clip](clips/mock.mp4) · 30 seconds · Walkthrough · Available in 0.1.19
+[Watch the clip](clips/mock.mp4) · 46 seconds · Walkthrough · Available in 0.1.19
 
-Use the imported Order desk collection. Choose a free port or clear Free port and set the port in the example file. Only use a port available on your computer. Stop the mock when finished.
+The mock answers every operation in the imported contract from its examples, on this computer only, so you can try an API before its back end exists. The practice contract's address uses port 48623. Use any port that is free on your computer.
 
-1. Open Mock server. Choose the collection and Mock from OpenAPI.
-2. Verify GET /orders and its 200 response before starting.
-3. Select Start. Use the displayed address as your request base URL.
+1. Choose Mock server, pick Order desk as the collection to mock, then Mock from OpenAPI.
+2. Select a route. Its first success answers, and its other responses wait for a request that asks for them.
+3. Clear Free port, set the port to 48623 and choose Start.
+4. Close the panel. The server keeps running, and the toolbar button shows its port.
 
-The practice contract uses `http://127.0.0.1:48623`. If you leave Free port enabled, copy the displayed address to the collection’s baseUrl. Keep the /orders path. A successful GET returns id 104, region North and paid true.
+A request picks another response with the `x-mock-response` header, by status such as 404 or by the response's name. If you keep Free port, put the address the panel shows in the collection's baseUrl, or choose a variable and Use in environment. Requests received lists every call with its headers and body. The mock does not check credentials.
 
-Connection refused usually means the port differs or the mock is stopped. A missing route calls for checking the method and path. Choose Stop when you finish, even if the server panel was closed.
+Connection refused usually means the port differs or the mock is stopped. A missing route calls for checking the method and path. Choose Stop when you finish, even if the panel was closed; the mock also stops when the solution closes or WpfStudio exits.
+
+## Send requests
+
+[Watch the clip](clips/http.mp4) · 53 seconds · Walkthrough · Available in 0.1.19
+
+Start the mock first, so every Order desk operation has a server to answer it. The mock does not check credentials, so these requests work before you set up sign-in. Check the resolved address under each request's address before sending.
+
+1. Open Check the service and choose Send. It is the one operation that needs no sign-in.
+2. Open List orders and tick region under Query parameters. The address follows the table.
+3. Send it. The response lists the North region's three orders.
+4. Open Get an order and send it. Its path parameter is already 104.
+5. Open Create an order and send its example body. The mock answers 201 Created.
+6. Open History in the sidebar. It keeps every request you send.
+
+To start from nothing, choose New request and type an address such as `{{baseUrl}}/orders?region=North&limit=10`. The address and the Params table update one another. Untick a parameter to keep it without sending it. Path values such as `{id}` have a table of their own. Ctrl+Enter sends from anywhere in the request.
+
+If Send fails, check missing variables, host, port, proxy and certificate details in that order. A running local mock shows its address. Check the address again each time you use Free port.
+
+## Sign in with tokens and API keys
+
+[Watch the clip](clips/oauth.mp4) · 92 seconds · Walkthrough · Available in 0.1.19
+
+Order desk wants a bearer token on most operations and an API key on its reports, and the import read both from the contract. The practice credentials below work only against the local mock, which accepts any. Keep real tokens and client secrets out of examples.
+
+1. Right-click Order desk and choose Collection settings. bearerToken and apiKey are secret variables.
+2. Type the practice key `od-reports-7731` into apiKey. A secret is masked on screen.
+3. Select Auth. Choose OAuth 2.0 and the Client credentials grant.
+4. Set Token URL to `{{baseUrl}}/oauth/token`. Enter the client ID `desk-app`, any secret and the scopes `orders:read orders:write`.
+5. Choose Get new token and check when it expires. Then choose Save.
+6. Open List orders. Its Auth inherits the collection's sign-in. Send it.
+7. Open the mock and select the call. Its Authorization header carries the bearer token.
+8. Open Daily sales. Its Auth sends `{{apiKey}}` in the X-API-Key header. Send it.
+9. Select that call in the mock. The key arrived in its header, and the report came back.
+
+Secrets are protected for your Windows account when saved, and left out when a collection is exported. WpfStudio renews an expired token before it sends. A request's own Auth replaces the collection's, as on Daily sales and Check the service. Keep credential copying disabled when sharing a request.
+
+For a sign-in with a user, choose Authorization code (with PKCE) and register the redirect address your provider expects. **Get new token** opens the browser and waits up to five minutes for one local callback. If the browser succeeds but WpfStudio times out, verify the registered callback and port. Check scopes separately from token expiry.
 
 ## Test a response and capture a value
 
-[Watch the clip](clips/checks.mp4) · 29 seconds · Walkthrough · Available in 0.1.19
+[Watch the clip](clips/checks.mp4) · 73 seconds · Walkthrough · Available in 0.1.19
 
-With the mock running, expect a 200 status. Then capture `$.id` as orderId and reference `{{orderId}}` in a later request. Choose the environment that should receive it.
+With the mock running, List orders returns three orders. A test checks each response as it arrives, and a capture keeps a value from it for the requests that follow: here the first order's id, for Get an order.
 
-1. Open Tests. Add a status check that expects 200.
-2. Send the request. Check the pass count beside the response.
-3. Add a capture. Enter a variable name and a JSON path, then send again.
+1. Open List orders and its Tests section. Choose Add test: it expects status 200.
+2. Send it, open Tree in the response, and expand the first order.
+3. Right-click region and choose Add test for this value: it expects North.
+4. Send again: both tests pass, and the count shows beside the status.
+5. Choose Add capture. Name it orderId, and take it from `$[0].id`, the first order's id.
+6. Send and save. The capture stores 104 in orderId, a variable of the collection.
+7. Open Get an order, type `{{orderId}}` as its id, and save it.
+8. Send it. The response details show the address it used: /orders/104.
 
-For a stronger check, add a JSON assertion that `$.region` equals North. In Tree, right-click the value to copy its path, test it or capture it. Look for the pass count beside the response.
+In Tree, right-click any value to copy its path, test it or capture it. List orders returns an array, so its paths start at `$[0]`; a single order, such as Get an order's, starts at `$`. The response's Tests tab lists each check with what it found.
 
-Captures write to the active environment or fall back to the collection. Mark sensitive captures secret. If a subsequent request uses an old value, check the environment and rerun the producing request.
+Captures write to the active environment, or to the collection when none is chosen. Mark sensitive captures secret. If a later request uses an old value, check the environment and rerun the request that produces it.
 
 ## Compare saved responses
 
-[Watch the clip](clips/history.mp4) · 29 seconds · Walkthrough · Available in 0.1.19
+[Watch the clip](clips/history.mp4) · 56 seconds · Walkthrough · Available in 0.1.19
 
-Send the same saved request twice after editing the sample body. Select one response in History and choose the other for comparison. Check the sent request as well as the body.
+A saved request keeps the responses it gets. The mock answers with another of its responses when a request asks, which gives two different responses to compare without changing anything else.
 
-1. Check the status and JSON returned by the server.
-2. Use Tree to inspect the structure before comparing versions.
-3. Open History. Choose a second response under Compare with.
+1. Open Get an order and send it: the mock answers 200, with order 104.
+2. Under Headers, add `x-mock-response` with the value 404, and send again.
+3. Open History in the response: each response is kept, newest first.
+4. Choose the 404, then pick the 200 under Compare with.
+5. The comparison lists what changed: here the status and the body, line by line.
+6. Point at a kept response to see the request it answered: method and address.
 
-History keeps up to 20 responses per request, with status, timing, headers, sent request details and up to 128 KB of the body. Use the same saved request on both sends.
+History keeps up to 20 responses per request, with status, timing, headers, sent request details and up to 128 KB of the body. Remove the `x-mock-response` header afterwards, or the mock keeps answering 404.
 
 If comparison is unavailable, confirm that two responses exist on that request. For a large body, save the response separately before relying on a complete comparison.
 
 ## Run a request collection
 
-[Watch the clip](clips/runner.mp4) · 31 seconds · Walkthrough · Available in 0.1.19
+[Watch the clip](clips/runner.mp4) · 50 seconds · Walkthrough · Available in 0.1.19
 
-Order requests so that producers precede consumers. A missing capture on the first request can cause multiple later failures. Rerun a small folder first.
+The runner sends every request of a folder or collection in order, with their tests and captures. Order requests so that producers come before consumers: in Orders, List orders captures orderId before Get an order uses it.
 
-1. Select the collection or folder to exercise.
-2. Choose Run. Check iterations, delay and Stop at the first failure.
-3. Read each result. Export JSON or JUnit XML for the test report.
+1. Right-click the Orders folder and choose Run.
+2. Set Iterations to 2 and the delay to 200 ms, and tick Stop at the first failure.
+3. Choose Run. Each result appears as its response arrives.
+4. List orders passes its 2 tests, and Get an order gets 200 with the orderId it captured.
+5. The summary counts what passed. Save it as JSON, or JUnit XML for a build server.
 
-Run a folder first. Check iterations and delay, and enable stopping on the first failure while diagnosing dependent requests. Read the first failing check before investigating later missing-variable errors.
+A missing capture on the first request can cause several later failures. Read the first failing check before investigating later missing-variable errors, and rerun a small folder first.
 
-A collection can contain writes. Inspect methods and destinations first. Captured values survive a run, so restore any environment values that you changed for the exercise.
+A collection can contain writes: Orders creates, changes and deletes orders, which the mock accepts and forgets. Inspect methods and destinations before running against a real server. Captured values survive a run, so restore any environment values that you changed for the exercise.
 
 ## Repeat a run for rows of data
 
-[Watch the clip](clips/data.mp4) · 28 seconds · Walkthrough · Requires a newer build than 0.1.19
+[Watch the clip](clips/data.mp4) · 52 seconds · Walkthrough · Requires a newer build than 0.1.19
 
-Use [regions.csv](examples/regions.csv). The sample checks expectedStatus against the same endpoint twice. The preview shows region as unused. To vary the query too, save `?region={{region}}` on the request first.
+Use [regions.csv](examples/regions.csv): two rows, North and West, each with the status to expect. Each row is one pass of the run, and its columns are variables for that pass. A column that no request uses is listed as unused in the preview.
 
-1. In the runner, use Browse on the Data row.
-2. Check the two rows and the unused column notice before Run.
-3. Verify both row results and the expected 200 statuses.
+1. In List orders, set region to `{{region}}` and save, so each row can fill it in.
+2. Right-click Orders, choose Run, and Browse on the Data row for regions.csv.
+3. The preview shows both rows. region is used, and expectedStatus checks each status.
+4. Choose Run. Each row is one pass of the folder, under a header of its own.
+5. Both rows pass: List orders asked for North, then West, and got the expected 200.
 
-[regions.csv](examples/regions.csv) supplies North and West. Row values override the environment and collection. A capture made earlier in that pass can override a row. The expectedStatus column checks each response.
+Row values override the environment and collection. A capture made earlier in that pass can override a row. The expectedStatus column checks each response.
 
 Review the first 20 rows before running. Limit the range or rerun the previously failed rows. Files are limited to 10 MB and runs to 1,000 rows. A malformed file reports the line to inspect.
 
 ## Check responses against a contract
 
-[Watch the clip](clips/contract.mp4) · 31 seconds · Walkthrough · Requires a newer build than 0.1.19
+[Watch the clip](clips/contract.mp4) · 58 seconds · Walkthrough · Requires a newer build than 0.1.19
 
-Start with recorded responses. A missing history entry means there is no evidence for that operation yet. After sending a sample request, check again and inspect the schema findings.
+The check holds each request's latest response against what the OpenAPI document says it should be, so it can run on recorded history and send nothing. A request with no response yet has no evidence to check.
 
-1. Choose the collection, its OpenAPI document and latest history.
-2. Check before sending. The report flags a missing response.
-3. After a local send, check again. The example now passes.
+1. Choose Tools › Check API against OpenAPI.
+2. Pick Order desk, orders.json, and Latest responses from history, which sends nothing.
+3. Choose Check. A request never sent has no response in its history to check.
+4. Not called is empty: every operation in the contract has a request.
+5. Close the check, open Get a customer, and send it.
+6. Check again: Get a customer passes, because its response fits the contract.
 
-Choose the history option for a check that sends no traffic. Review matching by HTTP method and path, then status, content type, required headers and JSON shape. Each finding can include a JSON pointer.
+Matching goes by HTTP method and path, then status, content type, required headers and JSON shape. Each finding can include a JSON pointer.
 
-An uncalled operation is a coverage gap. A missing history item is different from a schema violation. For a fresh check, review the write-request option before sending anything. Export Markdown or JSON.
+An operation under Not called is a coverage gap. A missing history item is different from a schema violation. For a fresh check, review the write-request option before sending anything. Export Markdown or JSON.
 
 ## Plan a bounded load run
 
@@ -234,30 +274,19 @@ Read the negotiate, connect and handshake messages in order. Check the invocatio
 
 Only JSON over WebSockets is supported here. A disconnected session needs Reconnect. If the server rejects the invocation, verify the method name and argument order before repeating a write.
 
-## Set up OAuth for a request
-
-[Watch the clip](clips/oauth.mp4) · 30 seconds · Setup tour · Available in 0.1.19
-
-Use the grant and registered redirect address provided for your development client. The clip covers the setup form only. Keep tokens and client secrets out of examples.
-
-1. Open Auth. Check whether the collection supplies credentials.
-2. Choose OAuth 2.0 and the grant required by your provider.
-3. Check the authorization URL before requesting a token.
-
-Match the client registration and grant, including the redirect URL for authorization code with PKCE. **Get new token** starts authorization. The browser flow waits for one local callback for up to five minutes.
-
-If the browser succeeds but the IDE times out, verify the registered callback and port. Check scopes separately from token expiry. Keep credential copying disabled when sharing a request.
-
 ## Generate C# from JSON
 
-[Watch the clip](clips/models.mp4) · 27 seconds · Walkthrough · Available in 0.1.19
+[Watch the clip](clips/models.mp4) · 58 seconds · Walkthrough · Available in 0.1.19
 
-Use the mock response as input. Choose the target project’s serializer and C# version. One sample cannot show every nullable or optional field, so check the result against a second response.
+Use a mock response as input, and choose the target project's serializer and C# version. One sample cannot show every nullable or optional field, so check the result against a second response, or start from the contract's schemas.
 
-1. Inspect the JSON you want to model.
-2. Choose Generate C#, select JSON sample and name the type Order.
-3. Check property types and record syntax before saving.
+1. Open Get an order and send it: one order, with its lines in an array.
+2. Choose Generate C# beside the response. The JSON sample is the response itself.
+3. Name the top-level type Order. Each item of lines becomes a class of its own.
+4. Choose the serializer and the C# version your project uses.
+5. Tick Records instead of classes: Order and Line become records.
+6. Choose OpenAPI schemas and tick Order to use the contract's own types instead.
 
-Use `{"id":104,"region":"North","paid":true}` as a JSON sample. Select a namespace, serializer and supported C# version. Check collection types, optional members and generated JSON property names.
+Select a namespace before saving, and check for existing filenames. Check collection types, optional members and generated JSON property names.
 
-Choose OpenAPI schemas when the contract already describes optional fields. Check for existing filenames before saving. Build the project and deserialize a second sample to verify the mapping.
+OpenAPI schemas brings along the schemas a type uses, such as OrderLine, with the optional fields the contract describes. Build the project and deserialize a second sample to verify the mapping.

@@ -16,11 +16,15 @@ The practice files differ slightly from the clips. Use the declaration names if 
 
 ## Test an API on your own computer
 
-1. Open **Tools › API client**. Import [orders.json](orders.json) as a file. Select the Order desk collection. Its List orders request is a GET to `/orders`.
-2. Open **Mock server** and choose **Mock from OpenAPI**. Inspect the example response. Clear **Free port** and set **48623** if available, then choose **Start**. Alternatively, keep **Free port** and update the collection’s `baseUrl` to the address the running mock displays.
-3. Confirm the resolved address begins with the mock’s loopback address. Leave the mock running. On List orders, add a **Tests** check for status 200 and press **Ctrl+Enter**. Expect `{"id":104,"region":"North","paid":true}`. Open Tree and verify `$.id` is 104.
-4. Save the request and open **Run** on the collection. Browse for [regions.csv](regions.csv) on the Data row. Both rows expect 200. To vary the query, add `region={{region}}` under Params and save first. The mock intentionally returns the same body for either region.
-5. On a build with contract checking, choose **Check API against OpenAPI**, the imported description and latest history. Run the check. The recorded request should pass. If there is no history, send the saved request once with the mock active. Return to **Mock server** and choose **Stop**.
+[orders.json](orders.json) describes Order desk, a practice API with 11 operations: orders, customers, products, a daily sales report and a token endpoint. The local mock answers all of them from the contract's examples, and accepts any credentials.
+
+1. Open **Tools › API client** and import [orders.json](orders.json) as a file. Expand Order desk: each tag is a folder, and Check the service sits at the top.
+2. Choose **Mock server**, pick Order desk and choose **Mock from OpenAPI**. Clear **Free port**, set **48623** and choose **Start**. If that port is taken, keep **Free port** and put the address the panel shows in the collection's `baseUrl`.
+3. Send Check the service, List orders and Get an order. Expect three orders from List orders, and order 104 with two lines from Get an order. Create an order answers 201 Created.
+4. Right-click Order desk and choose **Collection settings**. Type `od-reports-7731` into apiKey. Under **Auth**, choose OAuth 2.0 with Client credentials, set Token URL to `{{baseUrl}}/oauth/token` and client ID `desk-app`, then choose **Get new token** and **Save**. Send List orders and Daily sales, and look for their Authorization and X-API-Key headers under **Requests received** in the mock.
+5. On List orders, add a **Tests** check for status 200 and a capture of `$[0].id` as orderId. Send and save, then type `{{orderId}}` as Get an order's id. Add `x-mock-response: 404` to a request's headers to get its 404 response instead.
+6. Right-click the Orders folder and choose **Run**. Set List orders' region to `{{region}}` first, and browse for [regions.csv](regions.csv) on the Data row: both rows expect 200. The mock returns the same three orders for either region.
+7. On a build with contract checking, choose **Tools › Check API against OpenAPI** with Order desk, orders.json and latest history. A request you sent should pass. Return to **Mock server** and choose **Stop**.
 
 For import-only exercises use [orders.wsdl](orders.wsdl) or [session.har](session.har). They point to a reserved example hostname. The local REST mock does not implement SOAP, gRPC, SignalR or GraphQL.
 

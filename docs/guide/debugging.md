@@ -2,12 +2,13 @@
 
 [All chapters](README.md) · [Practice files](examples/README.md) · [Offline viewer](index.html#debug)
 
-[Watch the full demo](walkthroughs/debugging.mp4) · 4 minutes · All 6 topics in one narrated video
+[Watch the full demo](walkthroughs/debugging.mp4) · 7 minutes · All 7 topics in one narrated video
 
 **In this chapter**
 
 - [Stop at a line of code](#stop-at-a-line-of-code)
 - [Read inline values at a stop](#read-inline-values-at-a-stop)
+- [Step through code in a running app](#step-through-code-in-a-running-app)
 - [Trace a blocked UI thread](#trace-a-blocked-ui-thread)
 - [Inspect a JSON string](#inspect-a-json-string)
 - [Group recurring log messages](#group-recurring-log-messages)
@@ -41,19 +42,42 @@ Step within the same method and watch for highlighted changes. A local that shad
 
 If no values appear, confirm that execution is paused in the open C# method. Check Locals for values unavailable at this point and use the palette to show inline values again.
 
+## Step through code in a running app
+
+[Watch the clip](clips/stepping.mp4) · 158 seconds · Walkthrough · Requires a newer build than 0.1.19
+
+Attach the debugger to a program that is already running, stop where a value goes wrong, and follow it a line at a time. In the clip, an order of exactly 500 should get 5% off and gets nothing. The practice app that builds the invoices has no window: it builds one each time it is told to, so the clip shows only WpfStudio.
+
+1. Choose Debug › Attach to process…, pick the app, and choose Attach.
+2. Click the margin beside a line to set a breakpoint there, or press F9.
+3. When the app runs that line, it stops there: the arrow marks the next line to run.
+4. Inline values show each variable after the lines that use it; Locals lists them all.
+5. Step into, F11, follows the call into VolumeDiscount.
+6. Step over, F10, runs one line at a time: 500 is not more than 500.
+7. Step out, Shift+F11, returns to Build. In Immediate, call the method to try other values.
+8. Add a watch to keep an expression in view as you step.
+9. Step over the call, then set discount = subtotal * 0.05m in Immediate to try the fix.
+10. Choose a frame in the call stack to see the code that called this one, and its values.
+11. Give the breakpoint a condition, so it stops only when that is true.
+12. Choose Continue, F5: the app runs on, and stops again only when the condition is true.
+13. Done? Continue, then Detach: the app keeps running, without the debugger.
+
+With Just My Code on, Step into goes only into your own code, and steps over framework and package methods. The Immediate window and watches are evaluated in the frame chosen in the call stack, and an assignment there changes the running program's value. The debugger checks a condition each time its line runs, so keep it simple on a line that runs often. Detach is for a program you attached to; one you started with F5 ends with Stop debugging. The clip docks the Debugger beside the editor, so the code and the lists both have the window's height; by default it opens under the editor, in the Debugging layout.
+
 ## Trace a blocked UI thread
 
-[Watch the clip](clips/threads.mp4) · 28 seconds · Sample debugger data · Requires a newer build than 0.1.19
+[Watch the clip](clips/threads.mp4) · 63 seconds · Walkthrough · Requires a newer build than 0.1.19
 
-This example uses sample stacks in the IDE’s thread viewer. Task.Wait on the UI thread is a clue. Check what needs that thread to continue before concluding that there is a deadlock.
+Task.Wait on the UI thread is a clue. Check what needs that thread to continue before concluding that there is a deadlock. In this clip the debugger is attached to a practice app whose UI thread waits for a task, while that task waits for the UI thread.
 
-1. Pause the program and choose Threads and stacks.
-2. Check the UI thread’s wait and follow its application frame.
-3. Switch to Stacks to see the calls grouped by path.
+1. With the debugger attached to the frozen app, choose Debug › Pause.
+2. Choose Debug › Threads and stacks. The summary says what stands out.
+3. Select the UI thread: its stack shows the wait, under it your code.
+4. Select the thread that waits for the UI thread: the other half.
+5. Choose Stacks to merge the threads by the frames they share.
+6. Back on Threads, double-click your frame to open its line in the editor.
 
-Switch between individual Threads and merged Stacks. Filter by name and inspect the first application frame above a runtime wait. Up to 200 threads and 100 frames per thread are read.
-
-A possible deadlock warning is evidence to investigate. It does not identify a lock owner. Resume and pause again for a new sample. Stale stacks clear while the application runs.
+Filter by name and inspect the first application frame above a runtime wait. Up to 200 threads and 100 frames per thread are read. A possible deadlock warning is evidence to investigate; it does not identify a lock owner. Resume and pause again for a new sample. Stale stacks clear while the application runs.
 
 ## Inspect a JSON string
 

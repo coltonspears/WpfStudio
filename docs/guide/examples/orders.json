@@ -2,21 +2,304 @@
   "openapi": "3.0.3",
   "info": {
     "title": "Order desk",
-    "version": "1.0"
+    "version": "2.0",
+    "description": "A small order service for practising the API client. Every operation has an example, so the API client's mock server can answer all of them on your own computer. Most operations need a bearer token from POST /oauth/token; the reports need an API key instead."
   },
   "servers": [
     {
       "url": "http://127.0.0.1:48623"
     }
   ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "Orders",
+      "description": "Find, create, update and cancel orders"
+    },
+    {
+      "name": "Customers",
+      "description": "Who placed the orders"
+    },
+    {
+      "name": "Products",
+      "description": "What can be ordered"
+    },
+    {
+      "name": "Reports",
+      "description": "Totals for the back office, behind an API key"
+    },
+    {
+      "name": "Sign-in",
+      "description": "Tokens for every other operation"
+    }
+  ],
   "paths": {
+    "/health": {
+      "get": {
+        "operationId": "health",
+        "summary": "Check the service",
+        "description": "Needs no credentials, so it is the first request to try.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "The service is up",
+            "content": {
+              "application/json": {
+                "example": {
+                  "status": "ok",
+                  "version": "2.0"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/oauth/token": {
+      "post": {
+        "operationId": "requestToken",
+        "tags": [
+          "Sign-in"
+        ],
+        "summary": "Request an access token",
+        "description": "The OAuth 2.0 client credentials grant: send the client id and secret, get a bearer token for the other operations.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "grant_type"
+                ],
+                "properties": {
+                  "grant_type": {
+                    "type": "string",
+                    "example": "client_credentials"
+                  },
+                  "scope": {
+                    "type": "string",
+                    "example": "orders:read orders:write"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Token"
+                },
+                "example": {
+                  "access_token": "od_demo_4f7c2a91",
+                  "token_type": "Bearer",
+                  "expires_in": 3600,
+                  "scope": "orders:read orders:write"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          }
+        }
+      }
+    },
     "/orders": {
       "get": {
         "operationId": "listOrders",
+        "tags": [
+          "Orders"
+        ],
         "summary": "List orders",
+        "parameters": [
+          {
+            "name": "region",
+            "in": "query",
+            "description": "Only orders from this region",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "North",
+                "South",
+                "East",
+                "West"
+              ]
+            },
+            "example": "North"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "Only orders in this state",
+            "schema": {
+              "$ref": "#/components/schemas/OrderStatus"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "At most this many orders",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          }
+        ],
         "responses": {
           "200": {
-            "description": "Order summary",
+            "description": "Orders, newest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OrderSummary"
+                  }
+                },
+                "example": [
+                  {
+                    "id": 104,
+                    "customer": "Northwind Traders",
+                    "region": "North",
+                    "status": "paid",
+                    "total": 248.5
+                  },
+                  {
+                    "id": 109,
+                    "customer": "Alpine Ski House",
+                    "region": "North",
+                    "status": "shipped",
+                    "total": 1180
+                  },
+                  {
+                    "id": 112,
+                    "customer": "Fabrikam",
+                    "region": "North",
+                    "status": "open",
+                    "total": 64.2
+                  }
+                ]
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createOrder",
+        "tags": [
+          "Orders"
+        ],
+        "summary": "Create an order",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewOrder"
+              },
+              "example": {
+                "customerId": 7,
+                "region": "North",
+                "lines": [
+                  {
+                    "sku": "LAMP-02",
+                    "quantity": 2
+                  },
+                  {
+                    "sku": "DESK-11",
+                    "quantity": 1
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The new order",
+            "headers": {
+              "Location": {
+                "description": "Where the order can be read",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                },
+                "example": {
+                  "id": 118,
+                  "customer": "Northwind Traders",
+                  "region": "North",
+                  "status": "open",
+                  "total": 389.9,
+                  "lines": [
+                    {
+                      "sku": "LAMP-02",
+                      "name": "Desk lamp",
+                      "quantity": 2,
+                      "price": 34.95
+                    },
+                    {
+                      "sku": "DESK-11",
+                      "name": "Standing desk",
+                      "quantity": 1,
+                      "price": 320
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/orders/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "description": "The order's number",
+          "schema": {
+            "type": "integer"
+          },
+          "example": 104
+        }
+      ],
+      "get": {
+        "operationId": "getOrder",
+        "tags": [
+          "Orders"
+        ],
+        "summary": "Get an order",
+        "responses": {
+          "200": {
+            "description": "The order with its lines",
             "content": {
               "application/json": {
                 "schema": {
@@ -24,32 +307,599 @@
                 },
                 "example": {
                   "id": 104,
+                  "customer": "Northwind Traders",
                   "region": "North",
-                  "paid": true
+                  "status": "paid",
+                  "total": 248.5,
+                  "lines": [
+                    {
+                      "sku": "CHAIR-07",
+                      "name": "Task chair",
+                      "quantity": 1,
+                      "price": 189
+                    },
+                    {
+                      "sku": "MAT-03",
+                      "name": "Chair mat",
+                      "quantity": 1,
+                      "price": 59.5
+                    }
+                  ]
                 }
               }
             }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateOrder",
+        "tags": [
+          "Orders"
+        ],
+        "summary": "Change an order's status",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "status"
+                ],
+                "properties": {
+                  "status": {
+                    "$ref": "#/components/schemas/OrderStatus"
+                  }
+                }
+              },
+              "example": {
+                "status": "shipped"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The changed order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderSummary"
+                },
+                "example": {
+                  "id": 104,
+                  "customer": "Northwind Traders",
+                  "region": "North",
+                  "status": "shipped",
+                  "total": 248.5
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "cancelOrder",
+        "tags": [
+          "Orders"
+        ],
+        "summary": "Cancel an order",
+        "responses": {
+          "204": {
+            "description": "Cancelled"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/customers": {
+      "get": {
+        "operationId": "listCustomers",
+        "tags": [
+          "Customers"
+        ],
+        "summary": "List customers",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "description": "Part of the customer's name",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Customers by name",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Customer"
+                  }
+                },
+                "example": [
+                  {
+                    "id": 3,
+                    "name": "Alpine Ski House",
+                    "email": "orders@alpineskihouse.example",
+                    "region": "North"
+                  },
+                  {
+                    "id": 5,
+                    "name": "Fabrikam",
+                    "email": "purchasing@fabrikam.example",
+                    "region": "East"
+                  },
+                  {
+                    "id": 7,
+                    "name": "Northwind Traders",
+                    "email": "buying@northwind.example",
+                    "region": "North"
+                  }
+                ]
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/customers/{id}": {
+      "get": {
+        "operationId": "getCustomer",
+        "tags": [
+          "Customers"
+        ],
+        "summary": "Get a customer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "example": 7
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The customer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Customer"
+                },
+                "example": {
+                  "id": 7,
+                  "name": "Northwind Traders",
+                  "email": "buying@northwind.example",
+                  "region": "North"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        }
+      }
+    },
+    "/products": {
+      "get": {
+        "operationId": "listProducts",
+        "tags": [
+          "Products"
+        ],
+        "summary": "List products",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "description": "Part of the product's name or SKU",
+            "schema": {
+              "type": "string"
+            },
+            "example": "desk"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Products by name",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Product"
+                  }
+                },
+                "example": [
+                  {
+                    "sku": "DESK-11",
+                    "name": "Standing desk",
+                    "price": 320,
+                    "inStock": 14
+                  },
+                  {
+                    "sku": "LAMP-02",
+                    "name": "Desk lamp",
+                    "price": 34.95,
+                    "inStock": 120
+                  }
+                ]
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/reports/daily-sales": {
+      "get": {
+        "operationId": "dailySales",
+        "tags": [
+          "Reports"
+        ],
+        "summary": "Daily sales",
+        "description": "For the back office: it takes an API key in the X-API-Key header instead of a bearer token.",
+        "security": [
+          {
+            "apiKey": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "date",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "example": "2026-12-18"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Totals for one day",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailySales"
+                },
+                "example": {
+                  "date": "2026-12-18",
+                  "orders": 42,
+                  "revenue": 18240.75,
+                  "byRegion": {
+                    "North": 7310.5,
+                    "South": 4022.25,
+                    "East": 3900,
+                    "West": 3008
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
           }
         }
       }
     }
   },
   "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "A token from POST /oauth/token"
+      },
+      "apiKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-API-Key",
+        "description": "A key for the back office"
+      },
+      "clientCredentials": {
+        "type": "oauth2",
+        "description": "How POST /oauth/token hands out bearer tokens",
+        "flows": {
+          "clientCredentials": {
+            "tokenUrl": "http://127.0.0.1:48623/oauth/token",
+            "scopes": {
+              "orders:read": "Read orders",
+              "orders:write": "Create and change orders"
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "Unauthorized": {
+        "description": "Unauthorized",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "example": {
+              "error": "unauthorized",
+              "message": "Send a bearer token from POST /oauth/token."
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "Not found",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "example": {
+              "error": "not_found",
+              "message": "There is no order or customer with that number."
+            }
+          }
+        }
+      },
+      "BadRequest": {
+        "description": "Bad request",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "example": {
+              "error": "invalid_request",
+              "message": "A field is missing or has the wrong type."
+            }
+          }
+        }
+      }
+    },
     "schemas": {
-      "Order": {
+      "OrderStatus": {
+        "type": "string",
+        "enum": [
+          "open",
+          "paid",
+          "shipped",
+          "cancelled"
+        ]
+      },
+      "OrderSummary": {
         "type": "object",
         "required": [
-          "id"
+          "id",
+          "customer",
+          "region",
+          "status",
+          "total"
         ],
         "properties": {
           "id": {
             "type": "integer"
           },
+          "customer": {
+            "type": "string"
+          },
           "region": {
             "type": "string"
           },
-          "paid": {
-            "type": "boolean"
+          "status": {
+            "$ref": "#/components/schemas/OrderStatus"
+          },
+          "total": {
+            "type": "number"
+          }
+        }
+      },
+      "Order": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/OrderSummary"
+          },
+          {
+            "type": "object",
+            "required": [
+              "lines"
+            ],
+            "properties": {
+              "lines": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/OrderLine"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "OrderLine": {
+        "type": "object",
+        "required": [
+          "sku",
+          "quantity",
+          "price"
+        ],
+        "properties": {
+          "sku": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "price": {
+            "type": "number"
+          }
+        }
+      },
+      "NewOrder": {
+        "type": "object",
+        "required": [
+          "customerId",
+          "lines"
+        ],
+        "properties": {
+          "customerId": {
+            "type": "integer"
+          },
+          "region": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": [
+                "sku",
+                "quantity"
+              ],
+              "properties": {
+                "sku": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          }
+        }
+      },
+      "Customer": {
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "region": {
+            "type": "string"
+          }
+        }
+      },
+      "Product": {
+        "type": "object",
+        "required": [
+          "sku",
+          "name",
+          "price"
+        ],
+        "properties": {
+          "sku": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "price": {
+            "type": "number"
+          },
+          "inStock": {
+            "type": "integer"
+          }
+        }
+      },
+      "Token": {
+        "type": "object",
+        "required": [
+          "access_token",
+          "token_type"
+        ],
+        "properties": {
+          "access_token": {
+            "type": "string"
+          },
+          "token_type": {
+            "type": "string"
+          },
+          "expires_in": {
+            "type": "integer"
+          },
+          "scope": {
+            "type": "string"
+          }
+        }
+      },
+      "DailySales": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "orders": {
+            "type": "integer"
+          },
+          "revenue": {
+            "type": "number"
+          },
+          "byRegion": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            }
+          }
+        }
+      },
+      "Problem": {
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
           }
         }
       }

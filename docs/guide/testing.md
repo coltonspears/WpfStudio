@@ -2,7 +2,7 @@
 
 [All chapters](README.md) · [Practice files](examples/README.md) · [Offline viewer](index.html#tests)
 
-[Watch the full demo](walkthroughs/testing.mp4) · 5 minutes · All 8 topics in one narrated video
+[Watch the full demo](walkthroughs/testing.mp4) · 7 minutes · All 8 topics in one narrated video
 
 **In this chapter**
 
@@ -13,7 +13,7 @@
 - [Investigate an intermittent failure](#investigate-an-intermittent-failure)
 - [Find untested branches](#find-untested-branches)
 - [Prepare a recorded UI test](#prepare-a-recorded-ui-test)
-- [Configure a benchmark comparison](#configure-a-benchmark-comparison)
+- [Compare benchmark runs](#compare-benchmark-runs)
 
 ## Run and narrow a test suite
 
@@ -113,16 +113,26 @@ Prefer AutomationId or x:Name to a positional selector. Use Add AutomationId to 
 
 Password steps read a named environment variable. Verify any list selections and add missing tree, expander or context-menu interactions by hand. Choose FlaUI.UIA3 or UI Automation in a supported test project.
 
-## Configure a benchmark comparison
+## Compare benchmark runs
 
-[Watch the clip](clips/benchmarks.mp4) · 27 seconds · Setup tour · Requires a newer build than 0.1.19
+[Watch the clip](clips/benchmarks.mp4) · 167 seconds · Walkthrough · Requires a newer build than 0.1.19
 
-Start with a project that references BenchmarkDotNet and forwards command-line arguments to BenchmarkSwitcher. The clip shows which controls to set and how the empty catalog explains a missing dependency.
+Start with a console project that references BenchmarkDotNet and passes Main's arguments on, as `BenchmarkSwitcher.FromAssembly(typeof(Program).Assembly).Run(args)` does. A fixed `BenchmarkRunner.Run` call ignores the switches the IDE passes and leaves it without a report. Without such a project, the window's list is empty and says what to add. The clip's practice project times three ways of producing a daily sales report, for 100 and 1,000 orders.
 
-1. Open Benchmarks and check the project list.
-2. Choose a job and decide whether to measure allocations.
-3. Set a regression threshold and comparison run before measuring.
+1. [Benchmark] methods are measured; the baseline is the one the others are divided by.
+2. Choose Tools › Benchmarks. The tree lists each class and method, with its parameters.
+3. Choose the Medium job. Short is quicker, but too rough to tell a change from noise.
+4. Keep Measure allocations on. A change counts beyond the threshold and both runs' error.
+5. Choose Run beside the class. It builds in Release and measures each benchmark.
+6. The results: each benchmark's mean, error, allocations, and ratio to the baseline.
+7. Choose Pin as baseline: this run stays the one to beat.
+8. Double-click BestCustomer to open it, then make it faster: group the orders once.
+9. Open Benchmarks again and run the class once more.
+10. Set Compare with to Pinned baseline: BestCustomer is faster, and the others stay the same.
+11. Alloc change: for 1000 orders, the faster BestCustomer allocates more.
+12. Select a result to chart its mean across the runs, with the error shaded.
+13. Copy Markdown copies the table for a pull request; Save CSV keeps every number.
 
-Run Dry to check discovery and arguments before a longer Release job. The entry point must pass arguments to BenchmarkDotNet. A fixed BenchmarkRunner call can ignore the switches and leave the IDE without a report.
+Run Dry first to check that every benchmark is found and runs, then Medium or Default to compare runs: with Short's three iterations, the error is often as large as the change you are looking for. Compare the same benchmarks, parameters and job on the same computer, and keep other work off it while they run. A benchmark that moved without a code change is noise until another run agrees.
 
-Compare the same method, parameters and job on the same machine. Check the baseline, allocation settings and measurement spread before calling a difference a regression.
+To run one benchmark from the editor, put the caret in it, press Ctrl+Shift+P and choose Run benchmark at caret: it runs that method, or every benchmark of the class around the caret. A run goes on when you close the window, and Cancel run stops it and every process it started. The window keeps the last 20 results of each benchmark and job in the solution, and each project's pinned baseline however old it is.

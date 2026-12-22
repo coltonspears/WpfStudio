@@ -7,14 +7,19 @@ into the dimmed first picture of the next, under a card naming the topic, while 
 
 Writes docs/guide/walkthroughs/<chapter>.mp4 (with MP4 chapter marks), walkthroughs.json (length,
 topic start times and captions) and the demo line at the top of each chapter page.
+
+A demo is as large as its largest clip. Recorded clips (recorded.py) are twice render.py's size, so in a
+chapter that mixes them, the smaller clips are scaled up for its demo, and every card is drawn at that size.
+A recorded clip's sound is taken from the clip itself, as its narration is one file per beat.
 """
 import json, math, re, subprocess
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
 import numpy as np, cv2
 from PIL import Image, ImageDraw
-from geom import W, H, V
-from render import font, bar, ease, TEAL, LOGO, TEXT, BG, LEAD, FPS, VIDEO
+import geom
+from render import font, bar as bar1, ease, TEAL, LOGO, TEXT, BG, LEAD, FPS, VIDEO
+from recorded import bar as bar2
 from captions import display, pieces
 
 DEMO = re.compile(r'(?m)^\[Watch the full demo\]\(walkthroughs/([a-z-]+)\.mp4\) · .*$')
@@ -35,12 +40,27 @@ def probe(path):
     return dur, v0, v1, -16 - float(gain)
 
 
-def frames(path, last=False):
+def size_of(path):
+    out = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height',
+                          '-of', 'csv=p=0', str(path)], capture_output=True, text=True, check=True).stdout
+    w, h = out.strip().split(',')
+    return int(w), int(h)
+
+
+def frames(path, size, last=False):
+    W, H = size
     cmd = ['ffmpeg', '-v', 'error'] + (['-sseof', '-0.5'] if last else []) + ['-i', str(path)]
     cmd += ([] if last else ['-frames:v', '1']) + ['-f', 'rawvideo', '-pix_fmt', 'bgr24', '-']
     raw = subprocess.run(cmd, capture_output=True, check=True).stdout
     n = len(raw) // (W * H * 3)
     return np.frombuffer(raw, np.uint8)[(n - 1) * W * H * 3:].reshape(H, W, 3).copy()
+
+
+def upscale(src, out, size):
+    """A clip re-encoded at a larger size, without sound, so a demo can join it to larger clips unchanged."""
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', str(src), '-an', '-vf', f'scale={size[0]}:{size[1]}:flags=lanczos',
+                    '-r', str(FPS)] + VIDEO + [str(out)], check=True)
+    return out
 
 
 def nframes(path):
@@ -57,14 +77,15 @@ def nal_params(path):
     return b''.join(u.rstrip(b'\x00') for u in units if u[0] & 0x1f in (7, 8))
 
 
-def card(picture, kicker, title, sub=None):
-    """Dim the picture and set the topic over it."""
+def card(picture, kicker, title, sub=None, S=1):
+    """Dim the picture and set the topic over it; S is the demo's size over render.py's."""
+    W, V = geom.W * S, geom.V * S
     bg = np.full_like(picture, BG[::-1])
     img = Image.fromarray(cv2.cvtColor(cv2.addWeighted(picture, 0.28, bg, 0.72, 0), cv2.COLOR_BGR2RGB))
     d = ImageDraw.Draw(img)
     for size in (52, 46, 40, 34):
-        if d.textlength(title, font=font(size)) <= W - 160: break
-    blocks = [(kicker, font(21), TEAL, 0), (title, font(size), TEXT, 14)] + ([(sub, font(22), LOGO, 18)] if sub else [])
+        if d.textlength(title, font=font(size * S)) <= W - 160 * S: break
+    blocks = [(kicker, font(21 * S), TEAL, 0), (title, font(size * S), TEXT, 14 * S)] + ([(sub, font(22 * S), LOGO, 18 * S)] if sub else [])
     heights = [d.textbbox((0, 0), t, font=f)[3] for t, f, _, _ in blocks]
     y = (V - sum(heights) - sum(b[3] for b in blocks)) // 2
     for (t, f, c, gap), h in zip(blocks, heights):
@@ -74,15 +95,16 @@ def card(picture, kicker, title, sub=None):
     return cv2.cvtColor(np.asarray(img), cv2.COLOR_RGB2BGR)
 
 
-def caption_bar(label, line, fallback):
+def caption_bar(label, line, fallback, S=1):
     probe_img = ImageDraw.Draw(Image.new('RGB', (1, 1)))
-    text = line if probe_img.textlength(line, font=font(21)) <= 1190 else fallback
-    return bar(label, text)
+    text = line if probe_img.textlength(line, font=font(21 * S)) <= 1190 * S else fallback
+    return (bar1 if S == 1 else bar2)(label, text)
 
 
 def link_segment(job):
     """Render one spoken link to an intermediate file; returns its frame count."""
     before, after, held, audio, pre, post, out = (job[k] for k in ('before', 'after', 'held', 'audio', 'pre', 'post', 'out'))
+    W, H = job['size']
     n = int(math.ceil((pre + job['speech'] + post) * FPS))
     black = np.full((H, W, 3), BG[::-1], np.uint8)
     start = before if before is not None else black
@@ -105,8 +127,9 @@ def link_segment(job):
     return n
 
 
-def build(guide, chapter, plan, narration, work):
-    """Build one chapter's demo; narration holds the clips' MP3s and demos/ the links', work takes intermediate files."""
+def build(guide, chapter, plan, narration, work, recorded=frozenset()):
+    """Build one chapter's demo; narration holds the clips' MP3s and demos/ the links', work takes intermediate files.
+    recorded names the clips that carry their own sound."""
     guide, narration, work = Path(guide), Path(narration), Path(work)
     clip_dir = guide / 'clips'
     page = (guide / f'{chapter}.md').read_text('utf-8')
@@ -117,14 +140,24 @@ def build(guide, chapter, plan, narration, work):
     assert list(plan['links']) == ids[1:], chapter
     work.mkdir(parents=True, exist_ok=True)
 
+    sizes = {c: size_of(clip_dir / f'{c}.mp4') for c in ids}
+    size = max(sizes.values())
+    S = size[0] // geom.W
+    if S not in (1, 2) or size != (geom.W * S, geom.H * S): raise RuntimeError(f'{chapter}: a clip is {size[0]}x{size[1]}')
+    W, V = size[0], geom.V * S
+    small = [c for c in ids if sizes[c] != size]
+    with ThreadPoolExecutor(4) as ex:
+        scaled = dict(zip(small, ex.map(lambda c: upscale(clip_dir / f'{c}.mp4', work / f'{chapter}-{c}-{W}.mp4', size), small)))
+    source = {c: scaled.get(c, clip_dir / f'{c}.mp4') for c in ids}
+
     def spoken(key):
         path = narration / 'demos' / f'{chapter}-{key}.mp3'
         dur, v0, v1, gain = probe(path)
         return {'audio': path, 'speech': dur, 'voice': (v0, v1), 'gain': gain}
 
     label = f'{name.upper()}   ·   FULL DEMO'
-    first = {c: frames(clip_dir / f'{c}.mp4') for c in ids}
-    last = {c: frames(clip_dir / f'{c}.mp4', last=True) for c in ids}
+    first = {c: frames(source[c], size) for c in ids}
+    last = {c: frames(source[c], size, last=True) for c in ids}
     segs, links = [], []
     lines = [('open', plan['open'])] + list(plan['links'].items()) + [('close', plan['close'])]
     for key, line in lines:
@@ -143,24 +176,24 @@ def build(guide, chapter, plan, narration, work):
                        kicker=f'TOPIC {k + 1} OF {len(ids)}', title=topics[k][0], sub=None)
         base = job['after'] if job['after'] is not None else job['before']
         held = base.copy()
-        held[:V] = card(base[:V], job['kicker'], job['title'], job['sub'])
-        held[V:] = caption_bar(label, display(line), job['title'])
-        job['held'] = held
+        held[:V] = card(base[:V], job['kicker'], job['title'], job['sub'], S)
+        held[V:] = caption_bar(label, display(line), job['title'], S)
+        job['held'], job['size'] = held, size
         job['out'] = work / f'{chapter}-{key}.mp4'
         links.append(job)
     # The opening card shows the length, which is only known once every link is timed.
-    total = sum(nframes(clip_dir / f'{c}.mp4') for c in ids) / FPS
+    total = sum(nframes(source[c]) for c in ids) / FPS
     total += sum(math.ceil((j['pre'] + j['speech'] + j['post']) * FPS) for j in links) / FPS
     minutes = max(1, round(total / 60))
     links[0]['sub'] = f'About {minutes} minutes'
-    links[0]['held'][:V] = card(links[0]['after'][:V], links[0]['kicker'], links[0]['title'], links[0]['sub'])
+    links[0]['held'][:V] = card(links[0]['after'][:V], links[0]['kicker'], links[0]['title'], links[0]['sub'], S)
 
     for job in links:
         job['frames'] = link_segment(job)
     order = [links[0]]
     for k, c in enumerate(ids):
         if k: order.append(links[k])
-        order.append({'clip': c, 'out': clip_dir / f'{c}.mp4', 'frames': nframes(clip_dir / f'{c}.mp4')})
+        order.append({'clip': c, 'out': source[c], 'frames': nframes(source[c])})
     order.append(links[-1])
 
     t, cues, starts = 0.0, [], {}
@@ -202,7 +235,10 @@ def build(guide, chapter, plan, narration, work):
     cmd, graph = ['ffmpeg', '-y', '-loglevel', 'error'], []
     for i, seg in enumerate(order):
         d = seg['frames'] / FPS
-        if 'clip' in seg:
+        if 'clip' in seg and seg['clip'] in recorded:
+            cmd += ['-i', str(clip_dir / f"{seg['clip']}.mp4")]
+            graph.append(f'[{i}:a]aresample=44100,aformat=sample_rates=44100:channel_layouts=mono,apad,atrim=0:{d:.6f},asetpts=PTS-STARTPTS[a{i}]')
+        elif 'clip' in seg:
             cmd += ['-i', str(narration / f"{seg['clip']}.mp3")]
             graph.append(f'[{i}:a]aformat=channel_layouts=mono,adelay={int(LEAD * 1000)}:all=1,loudnorm=I=-16:TP=-1.5:LRA=11,'
                          f'aresample=44100,apad,atrim=0:{d:.6f},asetpts=PTS-STARTPTS[a{i}]')
@@ -227,7 +263,7 @@ def build(guide, chapter, plan, narration, work):
                      'cues': cues}
 
 
-def main(guide, tour, chapters, narration, work):
+def main(guide, tour, chapters, narration, work, recorded=frozenset()):
     """Build the demos of the chapters named (all when empty), then update walkthroughs.json and the chapter pages."""
     guide = Path(guide)
     plans = [p for p in tour if not chapters or p['chapter'] in chapters]
@@ -235,7 +271,7 @@ def main(guide, tour, chapters, narration, work):
     data = json.loads(index.read_text('utf-8')) if index.exists() else {}
     n = len(plans)
     with ProcessPoolExecutor(max_workers=n) as ex:
-        for chapter, info in ex.map(build, [guide] * n, [p['chapter'] for p in plans], plans, [narration] * n, [work] * n):
+        for chapter, info in ex.map(build, [guide] * n, [p['chapter'] for p in plans], plans, [narration] * n, [work] * n, [frozenset(recorded)] * n):
             data[chapter] = info
             print(f'{chapter}: {info["seconds"] / 60:.1f} min, {len(info["topics"])} topics, {len(info["cues"])} cues', flush=True)
     index.parent.mkdir(exist_ok=True)

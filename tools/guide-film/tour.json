@@ -57,6 +57,7 @@
    "abbreviations": "The toolbox is one way in. Typing an abbreviation is faster.",
    "properties": "With a control in place, set its properties.",
    "binding": "Next, connect a property to your data with a binding.",
+   "bindsource": "A binding can also read from another element, not only the data context.",
    "grid": "Now for layout. A grid is easier to change one row at a time.",
    "extract": "When a view grows too large, move part of it into a control of its own.",
    "template": "To change how a control looks entirely, customize its template.",
@@ -80,7 +81,7 @@
    "snapshots": "To catch changes you didn't mean to make, keep visual snapshots.",
    "accessibility": "Next, check accessibility across the project, not just the open file.",
    "live": "Now let's switch to a running app, and pick an element in it.",
-   "bindings": "A running app also shows which bindings failed.",
+   "bindings": "Bindings fail quietly, so the preview shows you where one breaks.",
    "appearance": "To try a fix without restarting, change a property value for now.",
    "xaml-hot-reload": "And to keep your edits, update the running view in place."
   },
@@ -108,6 +109,7 @@
   "open": "This tour covers debugging, from a first breakpoint to tracing a frozen UI thread.",
   "links": {
    "inline": "Once you're stopped, the values are right there in the editor.",
+   "stepping": "Now put it together: follow a wrong value through a running app, one line at a time.",
    "threads": "Sometimes the problem isn't a wrong value, but a thread that's waiting.",
    "visualiser": "Some values are too long for a tooltip, like a JSON string.",
    "logs": "Next, make a noisy log readable by grouping repeated messages.",
@@ -149,10 +151,11 @@
  {
   "chapter": "api",
   "title": "API client",
-  "open": "This tour covers the API client from end to end: building requests, testing them, running whole collections, and the other protocols it speaks.",
+  "open": "This tour covers the API client from end to end, with a practice API called Order desk: importing its contract, mocking it, sending requests and signing in, then testing, running whole collections, and the other protocols the client speaks.",
   "links": {
-   "openapi": "One request at a time works. With an OpenAPI contract, you get the whole API at once.",
    "mock": "No server yet? Mock one from that contract.",
+   "http": "With the mock running, send some requests.",
+   "oauth": "Most real APIs need sign-in, and Order desk is no exception.",
    "checks": "With the mock running, turn its responses into tests.",
    "history": "Every response is kept, so you can compare them.",
    "runner": "Now run the whole collection in order.",
@@ -165,7 +168,6 @@
    "grpc": "Then gRPC.",
    "streams": "Not every API is request and response. Some keep a connection open.",
    "signalr": "SignalR hubs work the same way.",
-   "oauth": "Most real APIs need sign-in, so set up OAuth.",
    "models": "And finally, turn a response into C sharp types."
   },
   "close": "That's the API client. Each topic also has its own page in the guide, and the practice files include the contracts used here."
@@ -177,6 +179,7 @@
   "links": {
    "agents": "Tasks run your own commands. A coding agent can work alongside you.",
    "mcp": "Next, decide what an agent is allowed to do.",
+   "agent-tools": "Then watch an agent use those tools: a rename, a check and a test run.",
    "proxy": "Agents and the API client both go through the network settings, so check the proxy.",
    "sql": "Now to databases.",
    "memory": "Then profiling, starting with memory.",

@@ -1,6 +1,6 @@
 # WpfStudio user guide
 
-**[Watch the guide online](https://coltonspears.github.io/WpfStudio/guide/)** to search 110 narrated clips, each about half a minute long, by topic, command or version, or watch a whole chapter as one narrated demo. The same player works offline: open `docs/guide/index.html` in a browser from a local copy of the repository. Keep this folder together. No server or sign-in is needed. The videos are stored with [Git LFS](https://git-lfs.com/): install it before you clone, or run `git lfs pull` in an existing copy. On GitHub, open the chapters below and play or download the MP4 linked beside each task, or the full demo at the top of each chapter.
+**[Watch the guide online](https://coltonspears.github.io/WpfStudio/guide/)** to search 113 narrated clips, each about half a minute long, by topic, command or version, or watch a whole chapter as one narrated demo. The same player works offline: open `docs/guide/index.html` in a browser from a local copy of the repository. Keep this folder together. No server or sign-in is needed. The videos are stored with [Git LFS](https://git-lfs.com/): install it before you clone, or run `git lfs pull` in an existing copy. On GitHub, open the chapters below and play or download the MP4 linked beside each task, or the full demo at the top of each chapter.
 
 This guide covers the IDE through **0.1.54**. Check **Help › About WpfStudio** before following a newer feature. The guide flags tools absent from **0.1.19** and tools with additional options in 0.1.54. Shortcuts assume the default keymap. **Ctrl+Shift+P** opens the command palette even if a menu has moved.
 
@@ -19,14 +19,14 @@ This guide covers the IDE through **0.1.54**. Check **Help › About WpfStudio**
 | [Workspace and navigation](workspace.md) | 10 | Organize tabs, customize keys and preview Markdown, images and tables |
 | [Editing and C# analysis](editor.md) | 9 | Use multiple carets, refactor methods, measure complexity and test a regex |
 | [More editor tools](code-tools.md) | 10 | Trace types, read decompiled code, insert snippets and fix diagnostics |
-| [Authoring XAML](xaml.md) | 13 | Add controls, edit bindings, restructure a grid and extract a view |
+| [Authoring XAML](xaml.md) | 14 | Add controls, edit bindings, restructure a grid and extract a view |
 | [Preview and live inspection](preview.md) | 10 | Check variants, compare snapshots and follow a failing binding |
 | [Projects, packages and builds](projects.md) | 9 | Set launch order, inspect services, manage secrets, time builds and publish |
-| [Debugging and diagnostics](debugging.md) | 6 | Inspect values and stacks, filter logs and use Hot Reload |
+| [Debugging and diagnostics](debugging.md) | 7 | Step through code, inspect values and stacks, filter logs and use Hot Reload |
 | [Tests and benchmarks](testing.md) | 8 | Run a playlist, investigate flaky tests, measure coverage and record UI tests |
 | [Git and collaboration](git.md) | 9 | Read diffs, recover work, plan a rebase and inspect pull requests or builds |
 | [API client](api.md) | 17 | Import a contract, run a mock, test responses, call services and generate models |
-| [Tools and profiling](tools.md) | 9 | Run tasks, configure agents, query SQL Server and investigate memory or CPU use |
+| [Tools and profiling](tools.md) | 10 | Run tasks, configure agents, query SQL Server and investigate memory or CPU use |
 
 ## Reading the clips
 
