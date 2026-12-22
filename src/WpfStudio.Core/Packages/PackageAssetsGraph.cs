@@ -118,7 +118,8 @@ public sealed class PackageAssetsGraph
             {
                 if (framework.TopLevel.Contains(id, StringComparer.OrdinalIgnoreCase)) continue;
                 if (!rows.TryGetValue(id, out var row)) rows[id] = row = (package.Id, new(PackageVersions.Comparer), new(StringComparer.OrdinalIgnoreCase), []);
-                row.Versions.Add(package.Version); row.Frameworks.Add(name);
+                row.Versions.Add(package.Version);
+                row.Frameworks.Add(name);
                 if (parents.TryGetValue(id, out var set)) row.Parents.UnionWith(set);
             }
         }

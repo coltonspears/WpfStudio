@@ -98,7 +98,11 @@ public static class ResourceStyleReader
             int index = 0;
             while (style is not null && Budget() && index < 32 && _styles.Add(style))
             {
-                if (!style.CheckAccess()) { Notice("A style belongs to another dispatcher and was omitted."); break; }
+                if (!style.CheckAccess())
+                {
+                    Notice("A style belongs to another dispatcher and was omitted.");
+                    break;
+                }
                 string label = index == 0 ? "Applied Style" : $"BasedOn {index}";
                 Declaration(index == 0 ? "Style" : "BasedOn", label + " · " + AppearanceText.TypeName(style.TargetType), style);
                 Association(style, typeof(Style).GetProperty(nameof(Style.BasedOn))!);
@@ -163,7 +167,11 @@ public static class ResourceStyleReader
                 if (setterCount != setters.Count) _truncated = true;
                 for (int s = 0; s < setterCount && Budget(); s++)
                     if (setters[s] is Setter setter && setter.Property == property &&
-                        (child ? setter.TargetName == targetName : string.IsNullOrEmpty(setter.TargetName))) { relevant = true; break; }
+                        (child ? setter.TargetName == targetName : string.IsNullOrEmpty(setter.TargetName)))
+                        {
+                            relevant = true;
+                            break;
+                        }
                 if (!relevant) continue;
                 string kind = trigger switch { Trigger => "Trigger", MultiTrigger => "MultiTrigger", DataTrigger => "DataTrigger", MultiDataTrigger => "MultiDataTrigger", _ => "Trigger" };
                 string condition = trigger switch
@@ -203,7 +211,11 @@ public static class ResourceStyleReader
             int depth = 0;
             while (current is not null && depth < 64 && visited.Add(current) && Budget())
             {
-                if (!current.CheckAccess()) { Notice("An ancestor belongs to another dispatcher and was omitted."); break; }
+                if (!current.CheckAccess())
+                {
+                    Notice("An ancestor belongs to another dispatcher and was omitted.");
+                    break;
+                }
                 ReadResources(current, depth == 0 ? "Selected element" : $"Ancestor {depth} · {AppearanceText.TypeName(current.GetType())}");
                 current = current is FrameworkElement element ? element.Parent ?? element.TemplatedParent ?? VisualParent(element) :
                     current is FrameworkContentElement content ? content.Parent : VisualParent(current);
@@ -226,7 +238,10 @@ public static class ResourceStyleReader
             // the framework implementation, and avoid creating absent Resources.
             var map = owner.GetType().GetInterfaceMap(typeof(IQueryAmbient));
             if (map.TargetMethods.Any(method => method.DeclaringType?.Assembly != typeof(FrameworkElement).Assembly))
-            { Notice("A custom ambient resource accessor was omitted."); return; }
+            {
+                Notice("A custom ambient resource accessor was omitted.");
+                return;
+            }
             if (!ambient.IsAmbientPropertyAvailable("Resources")) return;
             ResourceDictionary? dictionary = owner switch
             {
@@ -242,7 +257,11 @@ public static class ResourceStyleReader
 
         private void ReadDictionary(ResourceDictionary dictionary, string? parentId, string label, int depth)
         {
-            if (!Budget() || _scopes.Count >= MaximumScopes || depth >= 16) { _truncated = true; return; }
+            if (!Budget() || _scopes.Count >= MaximumScopes || depth >= 16)
+            {
+                _truncated = true;
+                return;
+            }
             if (!_dictionaries.Add(dictionary)) return;
             string id = "scope:" + _scopes.Count;
             var keys = new List<string>();
@@ -256,9 +275,17 @@ public static class ResourceStyleReader
             {
                 foreach (object key in dictionary.Keys)
                 {
-                    if (!Budget() || _keysRemaining == 0) { omitted = true; break; }
+                    if (!Budget() || _keysRemaining == 0)
+                    {
+                        omitted = true;
+                        break;
+                    }
                     string text = AppearanceText.Value(key);
-                    if (_textRemaining < text.Length) { omitted = true; break; }
+                    if (_textRemaining < text.Length)
+                    {
+                        omitted = true;
+                        break;
+                    }
                     _textRemaining -= text.Length;
                     _keysRemaining--;
                     keys.Add(text);
@@ -275,7 +302,11 @@ public static class ResourceStyleReader
 
         private void Declaration(string kind, string description, object declaration, string? targetName = null)
         {
-            if (_declarations.Count >= MaximumDeclarations || !Budget()) { _truncated = true; return; }
+            if (_declarations.Count >= MaximumDeclarations || !Budget())
+            {
+                _truncated = true;
+                return;
+            }
             _declarations.Add(new("declaration:" + _declarations.Count, kind, AppearanceText.Limit(description, 1536),
                 kind is "Style" or "BasedOn" or "ControlTemplate" ? null : AppearanceText.Property(property),
                 targetName is null ? null : AppearanceText.Limit(targetName), AppearanceText.Source(declaration)));
@@ -294,6 +325,9 @@ public static class ResourceStyleReader
             return false;
         }
 
-        private void Notice(string text) { if (_notices.Count < 16 && !_notices.Contains(text)) _notices.Add(text); }
+        private void Notice(string text)
+        {
+            if (_notices.Count < 16 && !_notices.Contains(text)) _notices.Add(text);
+        }
     }
 }

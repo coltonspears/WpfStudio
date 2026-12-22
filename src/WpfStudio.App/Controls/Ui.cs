@@ -32,6 +32,7 @@ public static class Ui
 public sealed class TreeIndentConverter : IValueConverter
 {
     public double Indent { get; set; } = 14;
+
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
     {
         var depth = 0;
@@ -39,5 +40,6 @@ public sealed class TreeIndentConverter : IValueConverter
             for (var parent = ItemsControl.ItemsControlFromItemContainer(item); parent is TreeViewItem ancestor; parent = ItemsControl.ItemsControlFromItemContainer(ancestor)) depth++;
         return new Thickness(4 + depth * Indent, 0, 4, 0);
     }
+
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
 }

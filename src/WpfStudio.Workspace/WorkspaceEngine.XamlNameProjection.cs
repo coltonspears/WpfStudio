@@ -65,8 +65,14 @@ public sealed partial class WorkspaceEngine
             foreach (var id in candidate.GetDocumentIdsWithFilePath(path))
                 candidate = candidate.WithDocumentText(id, SourceText.From(update.Text), PreservationMode.PreserveIdentity);
         var result = await XamlPageSemanticProjection.BuildAsync(candidate, inputs, cancellationToken).ConfigureAwait(false);
-        try { await CheckRenameCompilerErrorsAsync(original, result.Solution, cancellationToken).ConfigureAwait(false); }
-        catch (InvalidOperationException exception) { return new(false, exception.Message); }
+        try
+        {
+            await CheckRenameCompilerErrorsAsync(original, result.Solution, cancellationToken).ConfigureAwait(false);
+        }
+        catch (InvalidOperationException exception)
+        {
+            return new(false, exception.Message);
+        }
         cancellationToken.ThrowIfCancellationRequested();
         lock (_gate)
         {

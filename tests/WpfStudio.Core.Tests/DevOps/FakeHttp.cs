@@ -7,6 +7,7 @@ namespace WpfStudio.Core.Tests.DevOps;
 internal sealed record RecordedRequest(string Method, string Url, string? Body, string? Authorization, string? Accept, string? ContentType)
 {
     public Uri Uri => new(Url);
+
     /// <summary>One query parameter, decoded; null when absent.</summary>
     public string? Query(string name) => Uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries)
         .Select(pair => pair.Split('=', 2)).Where(pair => Uri.UnescapeDataString(pair[0]) == name)

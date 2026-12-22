@@ -114,7 +114,11 @@ public sealed class PreviewLayoutEditingTests(PreviewFixture fixture)
         var context = await Context(rendered);
         Assert.True(context.Available, context.Status);
         var request = new PreviewLayoutValidationRequest(rendered.Version, context.NodeId, context.Token!, context.Surface);
-        fixture.OnDispatcher(() => { LayoutAuthoringProbe.Last!.Margin = new(3); return true; });
+        fixture.OnDispatcher(() =>
+        {
+            LayoutAuthoringProbe.Last!.Margin = new(3);
+            return true;
+        });
         Assert.False((await Engine.ValidateLayoutEditAsync(request, default)).Success);
         await Engine.CaptureAsync(new(rendered.Version), default);
         var changed = await Context(rendered);
@@ -259,7 +263,22 @@ public sealed class LayoutAuthoringProbe : Border
     public int Arranges { get; private set; }
     public int Clips { get; private set; }
     public LayoutAuthoringProbe() => Last = this;
-    protected override Size MeasureOverride(Size constraint) { Measures++; return base.MeasureOverride(constraint); }
-    protected override Size ArrangeOverride(Size arrangeSize) { Arranges++; return base.ArrangeOverride(arrangeSize); }
-    protected override Geometry? GetLayoutClip(Size layoutSlotSize) { Clips++; return base.GetLayoutClip(layoutSlotSize); }
+
+    protected override Size MeasureOverride(Size constraint)
+    {
+        Measures++;
+        return base.MeasureOverride(constraint);
+    }
+
+    protected override Size ArrangeOverride(Size arrangeSize)
+    {
+        Arranges++;
+        return base.ArrangeOverride(arrangeSize);
+    }
+
+    protected override Geometry? GetLayoutClip(Size layoutSlotSize)
+    {
+        Clips++;
+        return base.GetLayoutClip(layoutSlotSize);
+    }
 }

@@ -56,7 +56,11 @@ public sealed class DesignerScenarioTests
         Assert.NotEmpty(context.Model.Properties);
         var pending = new TaskCompletionSource<PreviewSnapshot>();
         var started = new TaskCompletionSource<PreviewRequest>();
-        context.Client.Render = request => { started.SetResult(request); return pending.Task; };
+        context.Client.Render = request =>
+        {
+            started.SetResult(request);
+            return pending.Task;
+        };
         context.Select("Loading");
         var render = context.Model.RefreshCommand.ExecuteAsync(null);
         var request = await started.Task;
@@ -99,7 +103,11 @@ public sealed class DesignerScenarioTests
         context.Select("Populated");
         var pending = new TaskCompletionSource<PreviewSnapshot>();
         var started = new TaskCompletionSource<PreviewRequest>();
-        context.Client.Render = request => { started.SetResult(request); return pending.Task; };
+        context.Client.Render = request =>
+        {
+            started.SetResult(request);
+            return pending.Task;
+        };
         var operation = context.Model.RefreshCommand.ExecuteAsync(null);
         var request = await started.Task;
         var timestamp = File.GetLastWriteTimeUtc(context.ConfigurationPath);
@@ -242,7 +250,12 @@ public sealed class DesignerScenarioTests
 
         XamlPropertyEditResult? reviewed = null;
         bool currentDuringReview = false;
-        host.DesignDataEdit = (proposal, isCurrent) => { reviewed = proposal; currentDuringReview = isCurrent(); return Task.FromResult(true); };
+        host.DesignDataEdit = (proposal, isCurrent) =>
+        {
+            reviewed = proposal;
+            currentDuringReview = isCurrent();
+            return Task.FromResult(true);
+        };
         await context.Model.DeclareDesignDataCommand.ExecuteAsync(null);
         Assert.True(currentDuringReview);
         Assert.Contains("declared", context.Model.Status);
@@ -352,7 +365,8 @@ public sealed class DesignerScenarioTests
         await using var context = new ShellTestContext(client);
         var path = Path.GetFullPath(await context.CreateFileAsync("Shared/View.xaml", "<Grid />"));
         string first = Path.Combine(context.Root, "First"), second = Path.Combine(context.Root, "Second");
-        Directory.CreateDirectory(first); Directory.CreateDirectory(second);
+        Directory.CreateDirectory(first);
+        Directory.CreateDirectory(second);
         await WriteCatalogAsync(second, "../Shared/View.xaml", Data("Second project"));
         var owners = new[] { Project(first, path), Project(second, path) };
         foreach (var owner in owners) context.Shell.Projects.Add(owner);
@@ -376,19 +390,25 @@ public sealed class DesignerScenarioTests
         await using var context = new ShellTestContext(client);
         var path = Path.GetFullPath(await context.CreateFileAsync("Shared/View.xaml", "<Grid />"));
         string first = Path.Combine(context.Root, "First"), second = Path.Combine(context.Root, "Second");
-        Directory.CreateDirectory(first); Directory.CreateDirectory(second);
+        Directory.CreateDirectory(first);
+        Directory.CreateDirectory(second);
         var owners = new[] { Project(first, path), sameProject ? Project(first, path) with { Id = "other-framework", TargetFramework = "net9.0-windows" } : Project(second, path) };
         foreach (var owner in owners) context.Shell.Projects.Add(owner);
         await context.Shell.OpenDocumentAsync(path);
         var editor = context.Shell.ActiveDocument!;
-        editor.SetXamlProjects(owners); editor.XamlProject = owners[0];
+        editor.SetXamlProjects(owners);
+        editor.XamlProject = owners[0];
         await context.Shell.OpenDesignerCommand.ExecuteAsync(null);
         var model = context.Shell.Designer;
         Assert.True(model.IsCurrent);
 
         var pendingRender = new TaskCompletionSource<PreviewSnapshot>();
         var rendering = new TaskCompletionSource<PreviewRequest>();
-        client.Render = request => { rendering.SetResult(request); return pendingRender.Task; };
+        client.Render = request =>
+        {
+            rendering.SetResult(request);
+            return pendingRender.Task;
+        };
         var refresh = model.RefreshCommand.ExecuteAsync(null);
         var oldRequest = await rendering.Task;
         var stopped = new TaskCompletionSource();
@@ -414,44 +434,70 @@ public sealed class DesignerScenarioTests
             Assert.Equal(sameProject ? first : second, client.Requests.Last().ProjectDirectory);
             Assert.Equal(3, client.Requests.Count);
         }
-        finally { pendingRender.TrySetResult(Snapshot(oldRequest)); stopped.TrySetResult(); }
+        finally
+        {
+            pendingRender.TrySetResult(Snapshot(oldRequest));
+            stopped.TrySetResult();
+        }
     }
 
     private static WorkspaceProject Project(string directory, string source) => new(directory, Path.GetFileName(directory),
         Path.Combine(directory, "Demo.csproj"), "net10.0-windows", Path.Combine(directory, "Demo.dll"), false,
         [new(source, "View.xaml", "Page")], "Demo");
+
     private static PreviewScenario Data(string name) => new(name, DataContextFactory: new("Demo.PreviewData", name.Replace(" ", "")));
+
     private static readonly JsonSerializerOptions CatalogJson = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull };
+
     private static async Task WriteCatalogAsync(string root, string path, params PreviewScenario[] scenarios)
     {
         await File.WriteAllTextAsync(Path.Combine(root, PreviewScenarioCatalog.FileName),
             JsonSerializer.Serialize(new { version = 1, views = new[] { new { path, scenarios } } }, CatalogJson));
     }
+
     private static PreviewNode Node => new("1", null, null, "System.Windows.Controls.TextBlock", "Preview", new(0, 0, 100, 30), null, true);
+
     private static PreviewSnapshot Snapshot(PreviewRequest request) => new(request.Version, true, [1], 100, 30, [Node], [],
         Scenario: request.Scenario is { } scenario ? new(scenario, "Demo.dll", "0123456789abcdef", "module", "Demo.View") : null);
+
     private sealed class ScenarioPreview : IPreviewClient
     {
         public List<PreviewRequest> Requests { get; } = [];
         public Func<PreviewRequest, Task<PreviewSnapshot>> Render { get; set; } = request => Task.FromResult(Snapshot(request));
         public Func<Task> Stop { get; set; } = () => Task.CompletedTask;
-        public event EventHandler<string>? Disconnected { add { } remove { } }
+
+        public event EventHandler<string>? Disconnected
+        {
+            add { }
+            remove { }
+        }
+
         public Task<PreviewSnapshot> RenderAsync(PreviewRequest request, CancellationToken cancellationToken)
-        { Requests.Add(request); return Render(request); }
+        {
+            Requests.Add(request);
+            return Render(request);
+        }
+
         public Task<PreviewInspection> InspectAsync(PreviewNodeRequest request, CancellationToken cancellationToken) =>
             Task.FromResult(new PreviewInspection(request.Version, Node, [new("Text", "System.String", "Hello", "Local", false, false, false, true)], []));
+
         public Task<PreviewInspection> PickAsync(PreviewPickRequest request, CancellationToken cancellationToken) =>
             InspectAsync(new(request.Version, "1"), cancellationToken);
+
         public Task<PreviewEditResult> SetPropertyAsync(PreviewPropertyEdit request, CancellationToken cancellationToken) => throw new NotSupportedException();
         public Task<PreviewPropertyValidation> ValidatePropertyAsync(PreviewPropertyEdit request, CancellationToken cancellationToken) => Task.FromResult(new PreviewPropertyValidation(true));
+
         public Task<AppearanceResponse> GetAppearanceAsync(AppearanceRequest request, CancellationToken cancellationToken) =>
             Task.FromResult(new AppearanceResponse(request, AppearanceSnapshot.Unavailable("Appearance is not configured in this test.")));
+
         public Task<BindingSourceResponse> GetBindingSourceAsync(BindingSourceRequest request, CancellationToken cancellationToken) =>
             Task.FromResult(new BindingSourceResponse(request, false, Status: "Binding source is not configured in this test."));
+
         public Task StopAsync(CancellationToken cancellationToken = default) => Stop();
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
+
     private sealed class ScenarioContext : IAsyncDisposable
     {
         private readonly ShellTestContext _files = new();
@@ -461,25 +507,48 @@ public sealed class DesignerScenarioTests
         public PostedDispatcher Dispatcher { get; } = new();
         public DesignerViewModel Model { get; }
         public DocumentState Document { get; }
+
         public ScenarioContext()
         {
             Model = new(Client, Dispatcher) { AutoRefresh = false };
             Document = new(Path.Combine(Root, "View.xaml"), "<Grid />");
             Document.MarkSaved(DocumentStore.Hash(System.Text.Encoding.UTF8.GetBytes(Document.Content)));
         }
+
         public Task WriteScenariosAsync(params PreviewScenario[] scenarios) => WriteCatalogAsync(Root, "View.xaml", scenarios);
         public Task OpenAsync() => Model.OpenAsync(Document, projectDirectory: Root);
         public void Select(string name) => Model.Scenarios.Selected = Assert.Single(Model.Scenarios.Items, scenario => scenario.Name == name);
-        public async ValueTask DisposeAsync() { await Model.DisposeAsync(); await _files.DisposeAsync(); }
+
+        public async ValueTask DisposeAsync()
+        {
+            await Model.DisposeAsync();
+            await _files.DisposeAsync();
+        }
     }
+
     private sealed class PostedDispatcher : IUiDispatcher
     {
         private readonly ConcurrentQueue<Action> _queue = new();
         private readonly TaskCompletionSource _posted = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public void Post(Action action) { _queue.Enqueue(action); _posted.TrySetResult(); }
-        public Task InvokeAsync(Action action, CancellationToken cancellationToken = default) { action(); return Task.CompletedTask; }
+
+        public void Post(Action action)
+        {
+            _queue.Enqueue(action);
+            _posted.TrySetResult();
+        }
+
+        public Task InvokeAsync(Action action, CancellationToken cancellationToken = default)
+        {
+            action();
+            return Task.CompletedTask;
+        }
+
         public Task WaitForPostAsync() => _posted.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        public void Drain() { while (_queue.TryDequeue(out var action)) action(); }
+
+        public void Drain()
+        {
+            while (_queue.TryDequeue(out var action)) action();
+        }
     }
 }
 
@@ -496,7 +565,8 @@ public sealed partial class DesignerTests
         foreach (var owner in owners) context.Shell.Projects.Add(owner);
         await context.Shell.OpenDocumentAsync(path);
         var editor = context.Shell.ActiveDocument!;
-        editor.SetXamlProjects(owners); editor.XamlProject = owners[0];
+        editor.SetXamlProjects(owners);
+        editor.XamlProject = owners[0];
         await context.Shell.OpenDesignerCommand.ExecuteAsync(null);
         var model = context.Shell.Designer;
         SelectWritableProperty(model);

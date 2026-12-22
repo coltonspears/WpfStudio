@@ -9,6 +9,7 @@ namespace WpfStudio.Preview.Tests;
 public sealed class CompiledPreviewTests
 {
     private static string AssemblyPath => Path.Combine(AppContext.BaseDirectory, "CompiledFixture", "WpfStudio.PreviewFixture.dll");
+
     private static PreviewRequest Request(string view) => new("C:/project/UnsavedView.xaml", "<InvalidUnfinishedBuffer", 74,
         400, 300, AssemblyPath, AppContext.BaseDirectory, PreviewMode.Compiled, "WpfStudio.PreviewFixture." + view);
 
@@ -43,7 +44,11 @@ public sealed class CompiledPreviewTests
         string path = Path.Combine(Path.GetTempPath(), "WpfStudio.HashTest." + Guid.NewGuid().ToString("N") + ".dll");
         var built = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
         static string Sha(string text) => Convert.ToHexString(SHA256.HashData(System.Text.Encoding.ASCII.GetBytes(text)));
-        void Build(string text, DateTime written) { File.WriteAllText(path, text, System.Text.Encoding.ASCII); File.SetLastWriteTimeUtc(path, written); }
+        void Build(string text, DateTime written)
+        {
+            File.WriteAllText(path, text, System.Text.Encoding.ASCII);
+            File.SetLastWriteTimeUtc(path, written);
+        }
         try
         {
             Build("first build", built);
@@ -55,7 +60,10 @@ public sealed class CompiledPreviewTests
             Build("a longer build", built.AddSeconds(1));
             Assert.Equal(Sha("a longer build"), CompiledPreview.AssemblySha256(path));
         }
-        finally { File.Delete(path); }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     [Fact]

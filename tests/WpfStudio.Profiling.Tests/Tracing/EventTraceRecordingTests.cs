@@ -19,7 +19,10 @@ public sealed class EventTraceRecordingTests(ITestOutputHelper output) : IDispos
 
     public void Dispose()
     {
-        try { Directory.Delete(_directory, recursive: true); }
+        try
+        {
+            Directory.Delete(_directory, recursive: true);
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 

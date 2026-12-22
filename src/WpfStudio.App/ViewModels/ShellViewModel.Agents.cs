@@ -28,13 +28,25 @@ public sealed partial class ShellViewModel : IPerformanceHost, IAgentShell
     async Task IPerformanceHost.GoToMethodAsync(string method)
     {
         var (type, member) = TraceFormat.Declaration(method);
-        if (member.Length == 0) { Status = "This frame is not a method with source to open"; return; }
-        if (Workspace is null || !_workspace.IsConnected) { Status = "Open the solution this trace was recorded from to go to the source of a method"; return; }
+        if (member.Length == 0)
+        {
+            Status = "This frame is not a method with source to open";
+            return;
+        }
+        if (Workspace is null || !_workspace.IsConnected)
+        {
+            Status = "Open the solution this trace was recorded from to go to the source of a method";
+            return;
+        }
         await GuardAsync(async () =>
         {
             var results = await _workspace.SearchSymbolsAsync(new(member, 120), _lifetime.Token);
             var match = results.FirstOrDefault(result => result.Name == member && IsType(result.Container, type));
-            if (match is null) { Status = $"{(type.Length == 0 ? member : type + "." + member)} is not declared in the open solution"; return; }
+            if (match is null)
+            {
+                Status = $"{(type.Length == 0 ? member : type + "." + member)} is not declared in the open solution";
+                return;
+            }
             await NavigateAsync(match.Location.Path, match.Location.Line, match.Location.Column);
         });
     }

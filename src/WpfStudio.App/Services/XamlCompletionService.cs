@@ -10,14 +10,19 @@ public sealed partial class XamlCompletionService
 {
     private readonly Lazy<Type[]> _types = new(() => new[] { typeof(FrameworkElement).Assembly, typeof(DependencyObject).Assembly, typeof(System.Windows.Media.Brush).Assembly }.Distinct().SelectMany(a => a.GetExportedTypes()).Where(t => !t.IsGenericType && t.IsPublic).ToArray());
     public WpfIndexSnapshot? Index { get; set; }
+
     [GeneratedRegex(@"<([\w:]+)([^<>]*)$")]
     private static partial Regex ElementPattern();
+
     [GeneratedRegex(@"(?:Path\s*=\s*|\{Binding\s+)([\w.]*)$")]
     private static partial Regex BindingPattern();
+
     [GeneratedRegex(@"<Binding\b[^<>]*\bPath\s*=\s*[""']([^""']*)$")]
     private static partial Regex BindingElementPattern();
+
     [GeneratedRegex(@"(xmlns(?::[\w]+)?)\s*=\s*[""']([^""']*)$")]
     private static partial Regex NamespaceValuePattern();
+
     public CompletionResult Complete(string path, string text, int position, long version)
     {
         position = Math.Clamp(position, 0, text.Length);
@@ -62,6 +67,7 @@ public sealed partial class XamlCompletionService
         var fragment = text[start..position];
         return new(version, start, position - start, words.Distinct().Where(w => w.StartsWith(fragment, StringComparison.OrdinalIgnoreCase)).Order().Take(250).Select(w => new CompletionEntry(w, w, w, "WPF / XAML", [])).ToArray());
     }
+
     private IEnumerable<string> CustomTypes(string xaml)
     {
         if (Index == null) yield break;
@@ -76,6 +82,7 @@ public sealed partial class XamlCompletionService
                 yield return mapping.Groups[1].Value + ":" + item.Name;
         }
     }
+
     private static bool IsWithinBinding(string prefix)
     {
         var binding = prefix.LastIndexOf("{Binding", StringComparison.Ordinal);

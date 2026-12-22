@@ -140,6 +140,7 @@ public sealed partial class DevOpsViewModel : ObservableObject, IDisposable, IDe
     public bool HasError => Error.Length > 0;
     public bool CanAct => IsConnected && !IsBusy && !_disposed;
     public string TokenHost => Target?.Host ?? "";
+
     public string SignInText => State != DevOpsConnectionState.Connected || User is null ? ""
         : $"{User.DisplayName} · {(SignInSource == DevOpsSignInSource.GitCredentialManager ? "signed in with Git Credential Manager" : "personal access token")}";
 
@@ -169,8 +170,14 @@ public sealed partial class DevOpsViewModel : ObservableObject, IDisposable, IDe
         if (!_activated)
         {
             _activated = true;
-            try { Settings = await _credentials.LoadSettingsAsync(); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Error = "DevOps settings could not be read: " + ex.Message; }
+            try
+            {
+                Settings = await _credentials.LoadSettingsAsync();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Error = "DevOps settings could not be read: " + ex.Message;
+            }
         }
         await ConnectIfChangedAsync();
     }
@@ -246,7 +253,10 @@ public sealed partial class DevOpsViewModel : ObservableObject, IDisposable, IDe
             }
             var provider = _createProvider(target, credential.Token, Settings);
             DevOpsIdentity user;
-            try { user = await provider.GetCurrentUserAsync(token); }
+            try
+            {
+                user = await provider.GetCurrentUserAsync(token);
+            }
             catch (DevOpsAuthenticationException ex)
             {
                 token.ThrowIfCancellationRequested();
@@ -289,13 +299,17 @@ public sealed partial class DevOpsViewModel : ObservableObject, IDisposable, IDe
         if (!IsConnected) return;
         switch (SelectedTab)
         {
-            case PullRequestsTab: PullRequests.EnsureLoaded();
+            case PullRequestsTab:
+                PullRequests.EnsureLoaded();
             break;
-            case WorkItemsTab: WorkItems.EnsureLoaded();
+            case WorkItemsTab:
+                WorkItems.EnsureLoaded();
             break;
-            case PipelinesTab: Pipelines.EnsureLoaded();
+            case PipelinesTab:
+                Pipelines.EnsureLoaded();
             break;
-            case AccessTab: Access.EnsureLoaded();
+            case AccessTab:
+                Access.EnsureLoaded();
             break;
         }
     }
@@ -349,13 +363,17 @@ public sealed partial class DevOpsViewModel : ObservableObject, IDisposable, IDe
         if (!IsConnected) return ConnectAsync(Target);
         switch (SelectedTab)
         {
-            case PullRequestsTab: PullRequests.Reload();
+            case PullRequestsTab:
+                PullRequests.Reload();
             break;
-            case WorkItemsTab: WorkItems.Reload();
+            case WorkItemsTab:
+                WorkItems.Reload();
             break;
-            case PipelinesTab: Pipelines.Reload();
+            case PipelinesTab:
+                Pipelines.Reload();
             break;
-            case AccessTab: Access.Reload();
+            case AccessTab:
+                Access.Reload();
             break;
         }
         RefreshBranchPullRequest();
@@ -393,8 +411,14 @@ public sealed partial class DevOpsViewModel : ObservableObject, IDisposable, IDe
             Status = StateMessage;
         }
         // Cancelled: "Waiting for Git Credential Manager…" must not stay up as if it still were.
-        catch (OperationCanceledException) when (!_disposed) { Status = StateMessage; }
-        finally { lease.Dispose(); }
+        catch (OperationCanceledException) when (!_disposed)
+        {
+            Status = StateMessage;
+        }
+        finally
+        {
+            lease.Dispose();
+        }
     }
 
     /// <summary>Checks a pasted token against the service, then saves it encrypted for this Windows account.</summary>
@@ -422,8 +446,14 @@ public sealed partial class DevOpsViewModel : ObservableObject, IDisposable, IDe
             Error = ex is DevOpsAuthenticationException ? $"{target.ServiceName} did not accept that token. Check that it was copied whole and has not expired." : Describe(ex);
             Status = IsConnected ? $"Still signed in as {User?.DisplayName}" : StateMessage;
         }
-        catch (OperationCanceledException) when (!_disposed) { Status = IsConnected ? $"Still signed in as {User?.DisplayName}" : StateMessage; }
-        finally { lease.Dispose(); }
+        catch (OperationCanceledException) when (!_disposed)
+        {
+            Status = IsConnected ? $"Still signed in as {User?.DisplayName}" : StateMessage;
+        }
+        finally
+        {
+            lease.Dispose();
+        }
     }
 
     private bool CanSignOut() => !_disposed && !IsBusy && Target is not null && SignInSource is not null;
@@ -494,14 +524,20 @@ public sealed partial class DevOpsViewModel : ObservableObject, IDisposable, IDe
             await action(provider, user, lease.Token);
             if (version == Version && Status == label + "…") Status = label + " · done";
         }
-        catch (OperationCanceledException) when (lease.Token.IsCancellationRequested) { if (version == Version) Status = label + " · cancelled"; }
+        catch (OperationCanceledException) when (lease.Token.IsCancellationRequested)
+        {
+            if (version == Version) Status = label + " · cancelled";
+        }
         catch (Exception ex)
         {
             if (version != Version) return;
             ReportError(ex);
             Status = label + " · failed";
         }
-        finally { lease.Dispose(); }
+        finally
+        {
+            lease.Dispose();
+        }
     }
 
     /// <summary>
@@ -545,8 +581,14 @@ public sealed partial class DevOpsViewModel : ObservableObject, IDisposable, IDe
 
     public void OpenUrl(string url)
     {
-        try { _desktop.OpenUrl(url); }
-        catch (Exception ex) { Error = ex.Message; }
+        try
+        {
+            _desktop.OpenUrl(url);
+        }
+        catch (Exception ex)
+        {
+            Error = ex.Message;
+        }
     }
 
     public void OpenFile(string path)
@@ -634,7 +676,10 @@ public sealed partial class DevOpsViewModel : ObservableObject, IDisposable, IDe
                     action();
                     completion.TrySetResult();
                 }
-                catch (Exception ex) { completion.TrySetException(ex); }
+                catch (Exception ex)
+                {
+                    completion.TrySetException(ex);
+                }
             }, null);
             return completion.Task;
         }
@@ -644,6 +689,7 @@ public sealed partial class DevOpsViewModel : ObservableObject, IDisposable, IDe
     {
         public static InlineUiDispatcher Instance { get; } = new();
         public void Post(Action action) => action();
+
         public Task InvokeAsync(Action action, CancellationToken cancellationToken = default)
         {
             if (cancellationToken.IsCancellationRequested) return Task.FromCanceled(cancellationToken);

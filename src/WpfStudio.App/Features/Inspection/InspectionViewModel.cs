@@ -23,6 +23,7 @@ public sealed partial class RuntimeNodeViewModel(InspectionNode node) : Observab
     public partial bool IsSelected { get; set; }
 
     public ObservableCollection<RuntimeNodeViewModel> Children { get; } = [];
+
     public string Label => Node.Type.Split('.').Last() + (string.IsNullOrEmpty(Node.Name) ? "" : " #" + Node.Name) +
         (string.IsNullOrEmpty(Node.WindowTitle) ? "" : " · " + Node.WindowTitle);
 }
@@ -41,12 +42,14 @@ public sealed partial class InspectionViewModel(IUiDispatcher dispatcher, TimePr
     private bool _refreshing, _rebuilding, _preservingTreeSelection, _debugging, _disposed;
     private readonly Dictionary<string, RuntimeNodeViewModel> _nodes = new(StringComparer.Ordinal);
     private IInspectionRequestHost? _host;
+
     /// <summary>Connects the one owner that answers inspection's requests. A second owner is refused rather than replacing the first's answers.</summary>
     public void AttachHost(IInspectionRequestHost host)
     {
         if (_host is not null) throw new InvalidOperationException("Live inspection already has a host.");
         _host = host;
     }
+
     public ObservableCollection<RuntimeNodeViewModel> Tree { get; } = [];
     public ObservableCollection<InspectionProperty> Properties { get; } = [];
     public ObservableCollection<InspectionProperty> Bindings { get; } = [];
@@ -110,7 +113,10 @@ public sealed partial class InspectionViewModel(IUiDispatcher dispatcher, TimePr
         SelectedNode = null;
         ResetDevTools();
         SessionDescription = "Waiting for the launched application…";
-        _stateChanged = () => dispatcher.Post(() => { if (generation == _generation && ReferenceEquals(_session, session)) UpdateState(); });
+        _stateChanged = () => dispatcher.Post(() =>
+        {
+            if (generation == _generation && ReferenceEquals(_session, session)) UpdateState();
+        });
         session.StateChanged += _stateChanged;
         UpdateState();
         StartHotReload(generation);
@@ -151,12 +157,14 @@ public sealed partial class InspectionViewModel(IUiDispatcher dispatcher, TimePr
         UpdateAppearanceState();
         RefreshSourceState();
     }
+
     public void SetDebuggerState(bool stopped)
     {
         if (!_debugging) return;
         _session?.SetDebuggerPaused(stopped);
         UpdateState();
     }
+
     private async Task PollAsync(long generation, CancellationToken token)
     {
         try
@@ -224,7 +232,9 @@ public sealed partial class InspectionViewModel(IUiDispatcher dispatcher, TimePr
             _refreshing = false;
         }
     }
+
     private IReadOnlyList<InspectionNode> _lastNodes = [];
+
     private void RebuildTree(IReadOnlyList<InspectionNode> nodes)
     {
         _lastNodes = nodes;
@@ -343,7 +353,10 @@ public sealed partial class InspectionViewModel(IUiDispatcher dispatcher, TimePr
                     p.PropertyId is not null && p.PropertyId == selected.PropertyId ||
                     p.PropertyId is null && p.Name == selected.Name && p.OwnerType == selected.OwnerType && p.OwnerAssembly == selected.OwnerAssembly);
             }
-            finally { _updatingProperties = false; }
+            finally
+            {
+                _updatingProperties = false;
+            }
             RefreshValueChoices();
             _appearanceElementAvailable = result.Available;
             // Keep property/token updates flowing so source reviews can detect
@@ -459,6 +472,7 @@ public sealed partial class InspectionViewModel(IUiDispatcher dispatcher, TimePr
     /// are any and the text box otherwise, both over <see cref="EditedValue"/>; validating and applying are the same for either.
     /// </summary>
     public EditableChoices ValueChoices => field ??= new(() => EditedValue, value => EditedValue = value);
+
     /// <summary>The selected property's values are colours, so the dropdown shows each beside its name.</summary>
     [ObservableProperty]
     public partial bool ValueChoicesAreColors { get; private set; }
@@ -558,8 +572,13 @@ public sealed partial class InspectionViewModel(IUiDispatcher dispatcher, TimePr
         }
         catch (OperationCanceledException) { }
         catch (Exception exception) when (exception is not OutOfMemoryException)
-        { if (Current()) Status = "The data could not be captured: " + exception.Message; }
-        finally { if (epoch == _captureEpoch) IsCapturingData = false; }
+        {
+            if (Current()) Status = "The data could not be captured: " + exception.Message;
+        }
+        finally
+        {
+            if (epoch == _captureEpoch) IsCapturingData = false;
+        }
     }
 
     /// <summary>Called with the source state, which follows every change of selection, connection and debugger pause.</summary>

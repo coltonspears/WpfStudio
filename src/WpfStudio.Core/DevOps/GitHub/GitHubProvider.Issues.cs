@@ -41,7 +41,10 @@ public sealed partial class GitHubProvider
                 var issue = await GetAsync(RepoUrl($"issues/{number}"), cancellationToken).ConfigureAwait(false);
                 return IsIssue(issue) ? [Issue(issue)] : [];
             }
-            catch (DevOpsException ex) when (ex.Status == 404) { return []; }
+            catch (DevOpsException ex) when (ex.Status == 404)
+            {
+                return [];
+            }
         }
         var found = await GetAsync(Url("search/issues", ("q", $"{text} repo:{Target.Owner}/{Target.Repository} is:issue"), ("per_page", Math.Clamp(top, 1, 100))),
             cancellationToken).ConfigureAwait(false);

@@ -82,7 +82,10 @@ public static class SymbolNavigation
                 var pending = new Queue<ISymbol>([symbol]);
                 if (symbol.ContainingType?.TypeKind == TypeKind.Interface)
                     foreach (var implementation in await SymbolFinder.FindImplementationsAsync(symbol, solution, cancellationToken: cancellationToken).ConfigureAwait(false))
-                    { results.Add(implementation); pending.Enqueue(implementation); }
+                    {
+                        results.Add(implementation);
+                        pending.Enqueue(implementation);
+                    }
                 // An abstract class can implement an interface member that its subclasses then override.
                 while (pending.TryDequeue(out var member))
                     if (member.IsAbstract || member.IsVirtual || member.IsOverride)

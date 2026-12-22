@@ -43,6 +43,9 @@ public sealed class XamlResourceMetadataIntegrationTests
             ProjectDiscovery.EvaluatedXamlResource Resource(string name) =>
                 Assert.Single(evaluated.XamlResources, item => Path.GetFileName(item.Path) == name);
         }
-        finally { Directory.Delete(directory, true); }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
     }
 }

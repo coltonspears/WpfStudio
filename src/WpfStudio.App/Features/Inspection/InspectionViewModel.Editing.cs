@@ -26,6 +26,7 @@ public sealed partial class InspectionViewModel
 
     public bool HasPropertySelection => SelectedProperty is not null;
     public bool IsEditStale => _editBase?.EditToken is { } token && token != SelectedProperty?.EditToken;
+
     public string PropertyEditHint => _pendingEdit is not null
         ? IsConnected ? "A previous edit has an unknown outcome. Check its outcome, or disconnect to restore owned overrides."
             : "The edit outcome was not confirmed before disconnect. Restoring owned overrides waits for the application's dispatcher to respond."
@@ -33,10 +34,13 @@ public sealed partial class InspectionViewModel
         : SelectedProperty?.EditUnavailableReason ?? (SelectedProperty is { IsOverridden: true }
             ? "Temporary override active. Reset restores the original property or binding."
             : "Temporary edits can run application property callbacks. Reset or disconnect restores inspector-owned overrides.");
+
     private bool CanEditProperties => IsConnected && !IsPaused &&
         _session?.Hello?.Capabilities.Contains("property-edit") == true && !IsPropertyOperationRunning && !IsSourceEditRunning && _pendingEdit is null;
+
     private bool CanApplyProperty() => CanEditProperties && SelectedProperty?.CanEdit == true && !IsEditStale &&
         _editBase?.PropertyId is not null && _editBase.EditToken is not null && _editNodeId == SelectedNode?.Node.Id;
+
     private bool CanResetProperty() => CanEditProperties && SelectedProperty is { IsOverridden: true, PropertyId: not null, EditToken: not null };
     private bool CanReloadPropertyValue() => SelectedProperty is not null && !IsPropertyOperationRunning;
     private bool CanCheckEditOutcome() => _pendingEdit is not null && IsConnected && !IsPaused && !IsPropertyOperationRunning && !IsSourceEditRunning;
@@ -94,7 +98,10 @@ public sealed partial class InspectionViewModel
             _editDirty = false;
             _editInputStamp++;
         }
-        finally { _seedingEdit = false; }
+        finally
+        {
+            _seedingEdit = false;
+        }
     }
 
     private void EditInputChanged()
@@ -104,6 +111,7 @@ public sealed partial class InspectionViewModel
         _editDirty = EditedValue != (_editBase?.EditableValue ?? "") || EditAsNull != (_editBase?.IsNull == true);
         UpdatePropertyEditingState();
     }
+
     partial void OnEditedValueChanged(string value)
     {
         ValueChoices.NotifyTextChanged();
@@ -155,8 +163,13 @@ public sealed partial class InspectionViewModel
         }
         catch (OperationCanceledException) { }
         catch (Exception exception) when (exception is not OutOfMemoryException)
-        { if (generation == _generation && stamp == _editInputStamp) EditStatus = exception.Message; }
-        finally { if (generation == _generation) IsPropertyOperationRunning = false; }
+        {
+            if (generation == _generation && stamp == _editInputStamp) EditStatus = exception.Message;
+        }
+        finally
+        {
+            if (generation == _generation) IsPropertyOperationRunning = false;
+        }
     }
 
     [RelayCommand(CanExecute = nameof(CanApplyProperty))]
@@ -187,7 +200,10 @@ public sealed partial class InspectionViewModel
             _pendingEdit = request;
             EditStatus = "The edit outcome could not be confirmed. " + exception.Message;
         }
-        finally { if (generation == _generation) IsPropertyOperationRunning = false; }
+        finally
+        {
+            if (generation == _generation) IsPropertyOperationRunning = false;
+        }
         if (generation != _generation || result?.Outcome is not ("Applied" or "Reset")) return;
         await RefreshAfterKnownEditAsync(request, result, stamp, generation);
     }
@@ -237,8 +253,13 @@ public sealed partial class InspectionViewModel
             if (generation == _generation) ApplyEditOutcome(request, result);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
-        { if (generation == _generation) EditStatus = "Could not confirm the edit outcome. " + exception.Message; }
-        finally { if (generation == _generation) IsPropertyOperationRunning = false; }
+        {
+            if (generation == _generation) EditStatus = "Could not confirm the edit outcome. " + exception.Message;
+        }
+        finally
+        {
+            if (generation == _generation) IsPropertyOperationRunning = false;
+        }
         if (generation == _generation && result?.Outcome is ("Applied" or "Reset"))
             await RefreshAfterKnownEditAsync(request, result, stamp, generation);
     }

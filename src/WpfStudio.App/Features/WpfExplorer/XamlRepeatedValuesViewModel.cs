@@ -34,9 +34,15 @@ public sealed partial class XamlRepeatedValueOccurrenceItem(XamlRepeatedValueOcc
     public int Index { get; } = index;
     public string Location { get; } = $"{relativePath}:{occurrence.Line}";
     public string What => Occurrence.Property.Length == 0 ? Occurrence.Element : $"{Occurrence.Element}.{Occurrence.Property} = {Occurrence.Text}";
-    [ObservableProperty] public partial bool IsChecked { get; set; } = occurrence.Excluded is null;
+
+    [ObservableProperty]
+    public partial bool IsChecked { get; set; } = occurrence.Excluded is null;
+
     /// <summary>Why the chosen target cannot serve this place; null when it can.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanCheck))] public partial string? Reason { get; set; } = occurrence.Excluded;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanCheck))]
+    public partial string? Reason { get; set; } = occurrence.Excluded;
+
     public bool CanCheck => Reason is null;
 }
 
@@ -83,10 +89,17 @@ public sealed partial class XamlRepeatedValueGroupItem : ObservableObject
         if (args.PropertyName is nameof(XamlRepeatedValueOccurrenceItem.IsChecked) or nameof(XamlRepeatedValueOccurrenceItem.Reason)) OnPropertyChanged(nameof(Chosen));
     }
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsNewResource), nameof(KeyProblem), nameof(KeyNote), nameof(Chosen))]
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsNewResource), nameof(KeyProblem), nameof(KeyNote), nameof(Chosen))]
     public partial XamlRepeatedValueTarget? Target { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(KeyProblem), nameof(KeyNote))] public partial string Key { get; set; }
-    [ObservableProperty] public partial bool IsDynamic { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(KeyProblem), nameof(KeyNote))]
+    public partial string Key { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsDynamic { get; set; }
+
     public bool IsNewResource => Target is { ExistingKey: null };
 
     /// <summary>
@@ -175,13 +188,30 @@ public sealed partial class XamlRepeatedValuesViewModel(Func<string?> scope) : O
     public BulkObservableCollection<XamlRepeatedValueGroupItem> Groups { get; } = [];
     /// <summary>How many times a value must be written to be listed; a value an existing resource holds is listed from its second place.</summary>
     public IReadOnlyList<int> Minimums { get; } = [2, 3, 4, 5, 8, 10];
-    [ObservableProperty] public partial int Minimum { get; set; } = 4;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanReview))] public partial XamlRepeatedValueGroupItem? SelectedGroup { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanReview))] public partial bool IsRunning { get; set; }
-    [ObservableProperty] public partial bool IsStale { get; set; }
-    [ObservableProperty] public partial bool IsExpanded { get; set; }
-    [ObservableProperty] public partial string Summary { get; set; } = Idle;
-    [ObservableProperty] public partial string Limits { get; set; } = "";
+
+    [ObservableProperty]
+    public partial int Minimum { get; set; } = 4;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanReview))]
+    public partial XamlRepeatedValueGroupItem? SelectedGroup { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanReview))]
+    public partial bool IsRunning { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsStale { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsExpanded { get; set; }
+
+    [ObservableProperty]
+    public partial string Summary { get; set; } = Idle;
+
+    [ObservableProperty]
+    public partial string Limits { get; set; } = "";
+
     public bool HasResults => _result is not null;
     public bool CanReview => !IsRunning && SelectedGroup is not null;
     public string EmptyText => _result is null ? "Nothing searched yet." : "No value is repeated often enough. Lower the minimum to see more.";
@@ -199,13 +229,19 @@ public sealed partial class XamlRepeatedValuesViewModel(Func<string?> scope) : O
     public void SetWorkspace(WorkspaceSnapshot? workspace)
     {
         if (string.Equals(workspace?.Path, _workspacePath, StringComparison.OrdinalIgnoreCase)) return;
-        if (IsRunning) { FindCancelCommand.Execute(null); IsRunning = false; }
+        if (IsRunning)
+        {
+            FindCancelCommand.Execute(null);
+            IsRunning = false;
+        }
         _generation++;
         _workspacePath = workspace?.Path;
         _result = null;
         Groups.ReplaceAll([]);
         SelectedGroup = null;
-        Summary = Idle; Limits = ""; IsStale = false;
+        Summary = Idle;
+        Limits = "";
+        IsStale = false;
         OnPropertyChanged(nameof(HasResults));
         OnPropertyChanged(nameof(EmptyText));
     }
@@ -222,7 +258,11 @@ public sealed partial class XamlRepeatedValuesViewModel(Func<string?> scope) : O
     private async Task<bool> SearchAsync(CancellationToken cancel)
     {
         var host = Host;
-        if (host.Workspace is not { } workspace) { Summary = "Open a solution to search its XAML."; return false; }
+        if (host.Workspace is not { } workspace)
+        {
+            Summary = "Open a solution to search its XAML.";
+            return false;
+        }
         if (!string.Equals(workspace.Path, _workspacePath, StringComparison.OrdinalIgnoreCase)) SetWorkspace(workspace);
         long generation = ++_generation, revision = host.SourceRevision;
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancel, host.Lifetime);
@@ -230,15 +270,25 @@ public sealed partial class XamlRepeatedValuesViewModel(Func<string?> scope) : O
         IsExpanded = true;
         Summary = "Searching the solution's XAML for repeated values…";
         XamlRepeatedValuesResult result;
-        try { result = await host.FindXamlRepeatedValuesAsync(new(generation, host.OpenXamlOverlays(), scope(), Minimum), linked.Token); }
+        try
+        {
+            result = await host.FindXamlRepeatedValuesAsync(new(generation, host.OpenXamlOverlays(), scope(), Minimum), linked.Token);
+        }
         catch (OperationCanceledException) when (!host.Lifetime.IsCancellationRequested)
         {
             if (generation == _generation) Summary = _result is null ? Idle : "Search cancelled; the groups below are from the previous search.";
             return false;
         }
-        finally { if (generation == _generation) IsRunning = false; }
+        finally
+        {
+            if (generation == _generation) IsRunning = false;
+        }
         if (generation != _generation) return false;
-        if (!result.Accepted) { Summary = result.Status ?? "The search could not run. Try again."; return false; }
+        if (!result.Accepted)
+        {
+            Summary = result.Status ?? "The search could not run. Try again.";
+            return false;
+        }
         _result = result;
         _searchedRevision = revision;
         var folder = Path.GetDirectoryName(workspace.Path);
@@ -274,15 +324,39 @@ public sealed partial class XamlRepeatedValuesViewModel(Func<string?> scope) : O
     {
         var host = Host;
         CheckStale();
-        if (IsStale) { host.ReportStatus("XAML changed since the search. Search again before changing anything."); return; }
-        if (group.Target is not { } target) { host.ReportStatus("Choose where the resource goes."); return; }
-        if (group.KeyProblem is { } problem) { host.ReportStatus(problem); return; }
+        if (IsStale)
+        {
+            host.ReportStatus("XAML changed since the search. Search again before changing anything.");
+            return;
+        }
+        if (group.Target is not { } target)
+        {
+            host.ReportStatus("Choose where the resource goes.");
+            return;
+        }
+        if (group.KeyProblem is { } problem)
+        {
+            host.ReportStatus(problem);
+            return;
+        }
         var chosen = group.ChosenIndexes();
-        if (chosen.Count == 0) { host.ReportStatus("Tick at least one place this target can serve."); return; }
+        if (chosen.Count == 0)
+        {
+            host.ReportStatus("Tick at least one place this target can serve.");
+            return;
+        }
         var key = target.ExistingKey ?? group.Key.Trim();
         var result = await host.EditXamlRepeatedValuesAsync(new(group.Group, chosen, target.Id, key, group.IsDynamic, host.OpenXamlOverlays()), host.Lifetime);
-        if (result.Error is { } error) { host.ReportStatus(error); return; }
-        if (result.Edit is not { Documents.Count: > 0 } edit) { host.ReportStatus("This would change nothing."); return; }
+        if (result.Error is { } error)
+        {
+            host.ReportStatus(error);
+            return;
+        }
+        if (result.Edit is not { Documents.Count: > 0 } edit)
+        {
+            host.ReportStatus("This would change nothing.");
+            return;
+        }
         var title = group.IsStyle ? $"Use style '{key}' in {Count(chosen.Count, "place")}" : $"Use resource '{key}' in {Count(chosen.Count, "place")}";
         if (!await host.ReviewAsync(title, edit)) return;
         IsStale = true;
@@ -300,7 +374,11 @@ public sealed partial class XamlRepeatedValuesViewModel(Func<string?> scope) : O
         if (!await SearchAsync(host.Lifetime)) return;
         var group = Groups.FirstOrDefault(item => item.Group.Kind == kind && item.Group.Value == value);
         var target = group?.Targets.FirstOrDefault(candidate => candidate.ExistingKey == key);
-        if (group is null || target is null) { host.ReportStatus($"No other place can use '{key}' now."); return; }
+        if (group is null || target is null)
+        {
+            host.ReportStatus($"No other place can use '{key}' now.");
+            return;
+        }
         SelectedGroup = group;
         group.Target = target;
         foreach (var item in group.Occurrences) item.IsChecked = item.Reason is null;

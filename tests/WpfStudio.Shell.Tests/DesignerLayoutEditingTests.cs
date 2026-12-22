@@ -130,7 +130,12 @@ public sealed partial class DesignerTests
         var pending = designer.LayoutGesture.GestureCommand.ExecuteAsync(new PreviewLayoutGesture(PreviewLayoutGesturePhase.Commit, XamlLayoutHandle.BottomRight, 20, 10, true));
         Assert.True(test.Shell.IsPreviewOpen, designer.Status);
         if (change == "source") document.Content += "<!-- newer source -->";
-        else if (change == "selection") { var node = designer.SelectedNode; designer.SelectedNode = null; designer.SelectedNode = node; }
+        else if (change == "selection")
+        {
+            var node = designer.SelectedNode;
+            designer.SelectedNode = null;
+            designer.SelectedNode = node;
+        }
         else if (change == "mode") designer.Mode = PreviewMode.Compiled;
         else designer.LayoutGesture.IsEnabled = false;
         string expected = document.Content;

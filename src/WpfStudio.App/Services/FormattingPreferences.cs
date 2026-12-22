@@ -9,16 +9,36 @@ namespace WpfStudio.App.Services;
 /// </summary>
 public sealed partial class FormattingPreferences : ObservableObject
 {
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(FormatsOnSave))] public partial FormatOnSaveMode FormatOnSave { get; set; }
-    [ObservableProperty] public partial bool FormatCSharpOnSave { get; set; } = true;
-    [ObservableProperty] public partial bool FormatXamlOnSave { get; set; } = true;
-    [ObservableProperty] public partial bool CleanupOnSave { get; set; }
-    [ObservableProperty] public partial bool CleanupFormat { get; set; } = true;
-    [ObservableProperty] public partial bool CleanupSortUsings { get; set; } = true;
-    [ObservableProperty] public partial bool CleanupRemoveUnusedUsings { get; set; } = true;
-    [ObservableProperty] public partial bool CleanupApplyCodeStyle { get; set; } = true;
-    [ObservableProperty] public partial bool CleanupTrimTrailingWhitespace { get; set; } = true;
-    [ObservableProperty] public partial bool CleanupFinalNewline { get; set; } = true;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FormatsOnSave))]
+    public partial FormatOnSaveMode FormatOnSave { get; set; }
+
+    [ObservableProperty]
+    public partial bool FormatCSharpOnSave { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool FormatXamlOnSave { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool CleanupOnSave { get; set; }
+
+    [ObservableProperty]
+    public partial bool CleanupFormat { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool CleanupSortUsings { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool CleanupRemoveUnusedUsings { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool CleanupApplyCodeStyle { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool CleanupTrimTrailingWhitespace { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool CleanupFinalNewline { get; set; } = true;
 
     public bool FormatsOnSave => FormatOnSave != FormatOnSaveMode.Off;
 
@@ -33,9 +53,15 @@ public sealed partial class FormattingPreferences : ObservableObject
     public void Load(FormattingSettings settings)
     {
         FormatOnSave = Enum.IsDefined(settings.FormatOnSave) ? settings.FormatOnSave : FormatOnSaveMode.Off;
-        FormatCSharpOnSave = settings.FormatCSharpOnSave; FormatXamlOnSave = settings.FormatXamlOnSave; CleanupOnSave = settings.CleanupOnSave;
-        CleanupFormat = settings.CleanupFormat; CleanupSortUsings = settings.CleanupSortUsings; CleanupRemoveUnusedUsings = settings.CleanupRemoveUnusedUsings;
-        CleanupApplyCodeStyle = settings.CleanupApplyCodeStyle; CleanupTrimTrailingWhitespace = settings.CleanupTrimTrailingWhitespace; CleanupFinalNewline = settings.CleanupFinalNewline;
+        FormatCSharpOnSave = settings.FormatCSharpOnSave;
+        FormatXamlOnSave = settings.FormatXamlOnSave;
+        CleanupOnSave = settings.CleanupOnSave;
+        CleanupFormat = settings.CleanupFormat;
+        CleanupSortUsings = settings.CleanupSortUsings;
+        CleanupRemoveUnusedUsings = settings.CleanupRemoveUnusedUsings;
+        CleanupApplyCodeStyle = settings.CleanupApplyCodeStyle;
+        CleanupTrimTrailingWhitespace = settings.CleanupTrimTrailingWhitespace;
+        CleanupFinalNewline = settings.CleanupFinalNewline;
     }
 
     public FormattingSettings ToSettings() => new()

@@ -25,6 +25,7 @@ public sealed partial class InspectionViewModel
 
     [ObservableProperty]
     public partial string SourceEditStatus { get; set; } = "";
+
     public string SourcePropertyEditHint => _pendingEdit is not null
         ? "Resolve the unknown temporary edit outcome before preparing a source edit."
         : SelectedNode?.Node.Source is null ? "WPF supplied no source location for this element."
@@ -33,6 +34,7 @@ public sealed partial class InspectionViewModel
             : "Review the XAML diff before applying. Binding/resource replacements and shared template changes are shown in the diff; this does not set the live property.");
 
     private bool IsSourcePropertyStale => _editBase?.SourceEditToken != SelectedProperty?.SourceEditToken;
+
     private bool HasSourcePropertyContext => !_disposed && IsConnected && !IsPaused && _pendingEdit is null
         && SelectedNode?.Node.Source is not null && SelectedProperty is
             { CanWriteSource: true, PropertyId: not null, SourceEditToken: not null } property
@@ -40,6 +42,7 @@ public sealed partial class InspectionViewModel
         && !IsSourcePropertyStale && _editNodeId == SelectedNode.Node.Id
         && _session?.Hello is { } hello && hello.Capabilities.Contains("modules")
         && hello.Capabilities.Contains("source-property-validation");
+
     private bool CanWritePropertySource() => HasSourcePropertyContext && !IsSourceEditRunning
         && !IsPropertyOperationRunning && _host is not null;
 

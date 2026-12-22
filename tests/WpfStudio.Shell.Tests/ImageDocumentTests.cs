@@ -324,12 +324,19 @@ public sealed class ImageDocumentTests
         var pictures = sizes.Select(size => Encode(new PngBitmapEncoder(), Halves(size, size))).ToArray();
         var path = Path.Combine(test.Root, name);
         using var writer = new BinaryWriter(File.Create(path));
-        writer.Write((short)0); writer.Write((short)1); writer.Write((short)sizes.Length);
+        writer.Write((short)0);
+        writer.Write((short)1);
+        writer.Write((short)sizes.Length);
         var offset = 6 + 16 * sizes.Length;
         foreach (var (size, picture) in sizes.Zip(pictures))
         {
-            writer.Write((byte)size); writer.Write((byte)size); writer.Write((short)0); writer.Write((short)1); writer.Write((short)32);
-            writer.Write(picture.Length); writer.Write(offset);
+            writer.Write((byte)size);
+            writer.Write((byte)size);
+            writer.Write((short)0);
+            writer.Write((short)1);
+            writer.Write((short)32);
+            writer.Write(picture.Length);
+            writer.Write(offset);
             offset += picture.Length;
         }
         foreach (var picture in pictures) writer.Write(picture);

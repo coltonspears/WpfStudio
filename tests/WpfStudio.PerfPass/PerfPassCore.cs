@@ -52,6 +52,9 @@ internal sealed class PerfPassCore(PerfPassRecorder recorder, string root, int r
             }
             await recorder.TimeAsync("Core: local history entries of that file", () => store.EntriesForAsync(path), r => $"{r.Count} entries");
         }
-        finally { if (Directory.Exists(history)) Directory.Delete(history, recursive: true); }
+        finally
+        {
+            if (Directory.Exists(history)) Directory.Delete(history, recursive: true);
+        }
     }
 }

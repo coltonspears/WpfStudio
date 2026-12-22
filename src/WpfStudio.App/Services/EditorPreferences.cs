@@ -22,7 +22,8 @@ public sealed partial class EditorPreferences : ObservableObject
         fonts.PropertyChanged += (_, args) =>
         {
             if (args.PropertyName != nameof(FontCatalog.Families)) return;
-            OnPropertyChanged(nameof(FontFamilyChoices)); OnPropertyChanged(nameof(FontFamilyNote));
+            OnPropertyChanged(nameof(FontFamilyChoices));
+            OnPropertyChanged(nameof(FontFamilyNote));
         };
     }
 
@@ -32,56 +33,150 @@ public sealed partial class EditorPreferences : ObservableObject
     /// <summary>The family the settings file held when it was read, which the list keeps even if it is no longer installed.</summary>
     private string _savedFontFamily = EditorSettings.DefaultFontFamily;
 
-    [ObservableProperty] public partial string FontFamily { get; set; } = EditorSettings.DefaultFontFamily;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EditorFont))]
+    [NotifyPropertyChangedFor(nameof(FontFamilyNote))]
+    public partial string FontFamily { get; set; } = EditorSettings.DefaultFontFamily;
+
     /// <summary>The installed families, fixed-width first, with the saved family (or list of families) first when it is not one of them.</summary>
     public IReadOnlyList<string> FontFamilyChoices => ChoiceInputFonts.WithCurrent(Fonts.Families, _savedFontFamily);
     /// <summary>What the editor draws with when the family chosen first is not installed; empty when it is, or before the list is read.</summary>
     public string FontFamilyNote => ChoiceInputFonts.MissingNote(FontFamily, Fonts.Names, "Consolas") ?? "";
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(QuotedFontSize))] public partial double FontSize { get; set; } = 13;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(QuotedFontSize))]
+    public partial double FontSize { get; set; } = 13;
+
     /// <summary>Editor text quoted in a popup, a step smaller than the editor itself.</summary>
     public double QuotedFontSize => Math.Max(MinimumFontSize, FontSize - 1);
-    [ObservableProperty] public partial int TabSize { get; set; } = 4;
-    [ObservableProperty] public partial bool InsertSpaces { get; set; } = true;
-    [ObservableProperty] public partial bool ShowLineNumbers { get; set; } = true;
-    [ObservableProperty] public partial bool HighlightCurrentLine { get; set; } = true;
-    [ObservableProperty] public partial bool WordWrap { get; set; }
-    [ObservableProperty] public partial bool ShowWhitespace { get; set; }
-    [ObservableProperty] public partial bool ShowLineEndings { get; set; }
-    [ObservableProperty] public partial bool ShowColumnRuler { get; set; }
-    [ObservableProperty] public partial int ColumnRulerPosition { get; set; } = 120;
-    [ObservableProperty] public partial bool ShowFolding { get; set; } = true;
-    [ObservableProperty] public partial bool SplitEveryXamlFile { get; set; }
-    [ObservableProperty] public partial bool ScrollBelowDocument { get; set; }
-    [ObservableProperty] public partial bool CutCopyWholeLine { get; set; } = true;
-    [ObservableProperty] public partial bool EnableTextDragDrop { get; set; } = true;
-    [ObservableProperty] public partial bool HideCursorWhileTyping { get; set; }
-    [ObservableProperty] public partial bool TrimTrailingWhitespace { get; set; }
-    [ObservableProperty] public partial bool EnsureFinalNewline { get; set; }
+
+    [ObservableProperty]
+    public partial int TabSize { get; set; } = 4;
+
+    [ObservableProperty]
+    public partial bool InsertSpaces { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool ShowLineNumbers { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool HighlightCurrentLine { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool WordWrap { get; set; }
+
+    [ObservableProperty]
+    public partial bool ShowWhitespace { get; set; }
+
+    [ObservableProperty]
+    public partial bool ShowLineEndings { get; set; }
+
+    [ObservableProperty]
+    public partial bool ShowColumnRuler { get; set; }
+
+    [ObservableProperty]
+    public partial int ColumnRulerPosition { get; set; } = 120;
+
+    [ObservableProperty]
+    public partial bool ShowFolding { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool SplitEveryXamlFile { get; set; }
+
+    [ObservableProperty]
+    public partial bool ScrollBelowDocument { get; set; }
+
+    [ObservableProperty]
+    public partial bool CutCopyWholeLine { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool EnableTextDragDrop { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool HideCursorWhileTyping { get; set; }
+
+    [ObservableProperty]
+    public partial bool TrimTrailingWhitespace { get; set; }
+
+    [ObservableProperty]
+    public partial bool EnsureFinalNewline { get; set; }
+
     /// <summary>Format on save and the code cleanup profile. It raises its own change notifications, and the shell saves on them.</summary>
     public FormattingPreferences Formatting { get; } = new();
-    [ObservableProperty] public partial bool AutoSave { get; set; }
-    [ObservableProperty] public partial int AutoSaveDelaySeconds { get; set; } = 2;
-    [ObservableProperty] public partial bool AutoCloseBrackets { get; set; } = true;
-    [ObservableProperty] public partial bool SmartBackspace { get; set; } = true;
-    [ObservableProperty] public partial bool IndentPastedLines { get; set; } = true;
-    [ObservableProperty] public partial bool HighlightMatchingBrackets { get; set; } = true;
-    [ObservableProperty] public partial bool ShowIndentationGuides { get; set; } = true;
-    [ObservableProperty] public partial bool HighlightOccurrences { get; set; } = true;
-    [ObservableProperty] public partial bool ControlClickNavigation { get; set; } = true;
-    [ObservableProperty] public partial bool CompleteWhileTyping { get; set; } = true;
-    [ObservableProperty] public partial bool PostfixTemplates { get; set; } = true;
-    [ObservableProperty] public partial bool ShowMarkerBar { get; set; } = true;
-    [ObservableProperty] public partial bool ShowNavigationBar { get; set; } = true;
-    [ObservableProperty] public partial bool AutoRefreshProject { get; set; } = true;
-    [ObservableProperty] public partial DocumentLayout MarkdownLayout { get; set; } = DocumentLayout.Split;
-    [ObservableProperty] public partial DocumentLayout TableLayout { get; set; } = DocumentLayout.Preview;
+
+    [ObservableProperty]
+    public partial bool AutoSave { get; set; }
+
+    [ObservableProperty]
+    public partial int AutoSaveDelaySeconds { get; set; } = 2;
+
+    [ObservableProperty]
+    public partial bool AutoCloseBrackets { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool SmartBackspace { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool IndentPastedLines { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool HighlightMatchingBrackets { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool ShowIndentationGuides { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool HighlightOccurrences { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool ControlClickNavigation { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool CompleteWhileTyping { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool PostfixTemplates { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool ShowMarkerBar { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool ShowNavigationBar { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool AutoRefreshProject { get; set; } = true;
+
+    [ObservableProperty]
+    public partial DocumentLayout MarkdownLayout { get; set; } = DocumentLayout.Split;
+
+    [ObservableProperty]
+    public partial DocumentLayout TableLayout { get; set; } = DocumentLayout.Preview;
 
     // Values typed into the settings page are kept inside ranges the editor can draw.
-    partial void OnFontSizeChanged(double value) { if (!double.IsFinite(value) || value < MinimumFontSize || value > MaximumFontSize) FontSize = Math.Clamp(double.IsFinite(value) ? value : 13, MinimumFontSize, MaximumFontSize); }
-    partial void OnTabSizeChanged(int value) { if (value is < 1 or > 16) TabSize = Math.Clamp(value, 1, 16); }
-    partial void OnColumnRulerPositionChanged(int value) { if (value is < 1 or > 400) ColumnRulerPosition = Math.Clamp(value, 1, 400); }
-    partial void OnAutoSaveDelaySecondsChanged(int value) { if (value is < 1 or > 600) AutoSaveDelaySeconds = Math.Clamp(value, 1, 600); }
-    partial void OnFontFamilyChanged(string value) { if (string.IsNullOrWhiteSpace(value)) FontFamily = EditorSettings.DefaultFontFamily; OnPropertyChanged(nameof(EditorFont)); OnPropertyChanged(nameof(FontFamilyNote)); }
+    partial void OnFontSizeChanged(double value)
+    {
+        if (!double.IsFinite(value) || value < MinimumFontSize || value > MaximumFontSize) FontSize = Math.Clamp(double.IsFinite(value) ? value : 13, MinimumFontSize, MaximumFontSize);
+    }
+
+    partial void OnTabSizeChanged(int value)
+    {
+        if (value is < 1 or > 16) TabSize = Math.Clamp(value, 1, 16);
+    }
+
+    partial void OnColumnRulerPositionChanged(int value)
+    {
+        if (value is < 1 or > 400) ColumnRulerPosition = Math.Clamp(value, 1, 400);
+    }
+
+    partial void OnAutoSaveDelaySecondsChanged(int value)
+    {
+        if (value is < 1 or > 600) AutoSaveDelaySeconds = Math.Clamp(value, 1, 600);
+    }
+
+    partial void OnFontFamilyChanged(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) FontFamily = EditorSettings.DefaultFontFamily;
+    }
 
     /// <summary>The configured font; a family that is not installed falls back to the next one in the list, then to Consolas.</summary>
     public FontFamily EditorFont => new(FontFamily + ", Consolas");
@@ -92,23 +187,43 @@ public sealed partial class EditorPreferences : ObservableObject
 
     public void Load(EditorSettings settings)
     {
-        FontFamily = settings.FontFamily; FontSize = settings.FontSize; TabSize = settings.TabSize; InsertSpaces = settings.InsertSpaces;
-        ShowLineNumbers = settings.ShowLineNumbers; HighlightCurrentLine = settings.HighlightCurrentLine; WordWrap = settings.WordWrap;
-        ShowWhitespace = settings.ShowWhitespace; ShowLineEndings = settings.ShowLineEndings; ShowColumnRuler = settings.ShowColumnRuler;
-        ColumnRulerPosition = settings.ColumnRulerPosition; ShowFolding = settings.ShowFolding; ScrollBelowDocument = settings.ScrollBelowDocument;
+        FontFamily = settings.FontFamily;
+        FontSize = settings.FontSize;
+        TabSize = settings.TabSize;
+        InsertSpaces = settings.InsertSpaces;
+        ShowLineNumbers = settings.ShowLineNumbers;
+        HighlightCurrentLine = settings.HighlightCurrentLine;
+        WordWrap = settings.WordWrap;
+        ShowWhitespace = settings.ShowWhitespace;
+        ShowLineEndings = settings.ShowLineEndings;
+        ShowColumnRuler = settings.ShowColumnRuler;
+        ColumnRulerPosition = settings.ColumnRulerPosition;
+        ShowFolding = settings.ShowFolding;
+        ScrollBelowDocument = settings.ScrollBelowDocument;
         SplitEveryXamlFile = settings.SplitEveryXamlFile;
-        CutCopyWholeLine = settings.CutCopyWholeLine; EnableTextDragDrop = settings.EnableTextDragDrop; HideCursorWhileTyping = settings.HideCursorWhileTyping;
-        TrimTrailingWhitespace = settings.TrimTrailingWhitespace; EnsureFinalNewline = settings.EnsureFinalNewline;
+        CutCopyWholeLine = settings.CutCopyWholeLine;
+        EnableTextDragDrop = settings.EnableTextDragDrop;
+        HideCursorWhileTyping = settings.HideCursorWhileTyping;
+        TrimTrailingWhitespace = settings.TrimTrailingWhitespace;
+        EnsureFinalNewline = settings.EnsureFinalNewline;
         Formatting.Load(settings.Formatting ?? new());
-        AutoSave = settings.AutoSave; AutoSaveDelaySeconds = settings.AutoSaveDelaySeconds;
-        AutoCloseBrackets = settings.AutoCloseBrackets; SmartBackspace = settings.SmartBackspace; IndentPastedLines = settings.IndentPastedLines;
-        HighlightMatchingBrackets = settings.HighlightMatchingBrackets; ShowIndentationGuides = settings.ShowIndentationGuides;
-        HighlightOccurrences = settings.HighlightOccurrences; ControlClickNavigation = settings.ControlClickNavigation;
-        CompleteWhileTyping = settings.CompleteWhileTyping; PostfixTemplates = settings.PostfixTemplates; ShowMarkerBar = settings.ShowMarkerBar;
+        AutoSave = settings.AutoSave;
+        AutoSaveDelaySeconds = settings.AutoSaveDelaySeconds;
+        AutoCloseBrackets = settings.AutoCloseBrackets;
+        SmartBackspace = settings.SmartBackspace;
+        IndentPastedLines = settings.IndentPastedLines;
+        HighlightMatchingBrackets = settings.HighlightMatchingBrackets;
+        ShowIndentationGuides = settings.ShowIndentationGuides;
+        HighlightOccurrences = settings.HighlightOccurrences;
+        ControlClickNavigation = settings.ControlClickNavigation;
+        CompleteWhileTyping = settings.CompleteWhileTyping;
+        PostfixTemplates = settings.PostfixTemplates;
+        ShowMarkerBar = settings.ShowMarkerBar;
         ShowNavigationBar = settings.ShowNavigationBar;
         AutoRefreshProject = settings.AutoRefreshProject;
         // A settings file can hold any number.
-        MarkdownLayout = Enum.IsDefined(settings.MarkdownLayout) ? settings.MarkdownLayout : DocumentLayout.Split; TableLayout = Enum.IsDefined(settings.TableLayout) ? settings.TableLayout : DocumentLayout.Preview;
+        MarkdownLayout = Enum.IsDefined(settings.MarkdownLayout) ? settings.MarkdownLayout : DocumentLayout.Split;
+        TableLayout = Enum.IsDefined(settings.TableLayout) ? settings.TableLayout : DocumentLayout.Preview;
         _savedFontFamily = FontFamily;
         OnPropertyChanged(nameof(FontFamilyChoices));
     }
@@ -129,8 +244,15 @@ public sealed partial class EditorPreferences : ObservableObject
         MarkdownLayout = MarkdownLayout, TableLayout = TableLayout
     };
 
-    [RelayCommand] private void Reset() => Load(new EditorSettings());
-    [RelayCommand] private void ZoomIn() => FontSize = Math.Min(MaximumFontSize, FontSize + 1);
-    [RelayCommand] private void ZoomOut() => FontSize = Math.Max(MinimumFontSize, FontSize - 1);
-    [RelayCommand] private void ResetZoom() => FontSize = new EditorSettings().FontSize;
+    [RelayCommand]
+    private void Reset() => Load(new EditorSettings());
+
+    [RelayCommand]
+    private void ZoomIn() => FontSize = Math.Min(MaximumFontSize, FontSize + 1);
+
+    [RelayCommand]
+    private void ZoomOut() => FontSize = Math.Max(MinimumFontSize, FontSize - 1);
+
+    [RelayCommand]
+    private void ResetZoom() => FontSize = new EditorSettings().FontSize;
 }

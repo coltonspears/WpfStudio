@@ -55,7 +55,11 @@ public static partial class XamlToolboxInsertion
         {
             var indentation = line.Groups[1].Value;
             if (indentation.Length == 0) continue;
-            if (indentation[0] == '\t') { tabs++; continue; }
+            if (indentation[0] == '\t')
+            {
+                tabs++;
+                continue;
+            }
             if (indentation.Contains('\t', StringComparison.Ordinal)) continue;
             spaces++;
             smallest = Math.Min(smallest, indentation.Length);
@@ -79,11 +83,19 @@ public static partial class XamlToolboxInsertion
                     break;
                 case SnippetField field:
                     values[field.Name] = field.Default;
-                    if (start < 0) { start = builder.Length; length = field.Default.Length; }
+                    if (start < 0)
+                    {
+                        start = builder.Length;
+                        length = field.Default.Length;
+                    }
                     builder.Append(field.Default);
                     break;
-                case SnippetMirror mirror: builder.Append(values.GetValueOrDefault(mirror.Name, mirror.Name)); break;
-                case SnippetCaret: caret = builder.Length; break;
+                case SnippetMirror mirror:
+                    builder.Append(values.GetValueOrDefault(mirror.Name, mirror.Name));
+                    break;
+                case SnippetCaret:
+                    caret = builder.Length;
+                    break;
             }
         }
         if (start < 0) start = caret >= 0 ? caret : builder.Length;
@@ -101,6 +113,7 @@ public static partial class XamlToolboxInsertion
 
     [GeneratedRegex(@"\n((?:    )*)")]
     private static partial Regex LineBreak();
+
     [GeneratedRegex(@"(?m)^([ \t]*)</?[A-Za-z]")]
     private static partial Regex ElementLine();
 }

@@ -20,8 +20,14 @@ public static partial class StructuredText
         var trimmed = text.TrimStart('﻿', ' ', '\t', '\r', '\n');
         if (trimmed.StartsWith('{') || trimmed.StartsWith('['))
         {
-            try { return JsonNode.Parse(trimmed, documentOptions: Lenient) ?? throw new FormatException("The document is empty."); }
-            catch (JsonException exception) { throw new FormatException($"The JSON could not be read: {exception.Message}", exception); }
+            try
+            {
+                return JsonNode.Parse(trimmed, documentOptions: Lenient) ?? throw new FormatException("The document is empty.");
+            }
+            catch (JsonException exception)
+            {
+                throw new FormatException($"The JSON could not be read: {exception.Message}", exception);
+            }
         }
         return ParseYaml(trimmed);
     }
@@ -31,8 +37,14 @@ public static partial class StructuredText
     private static JsonNode ParseYaml(string text)
     {
         var stream = new YamlStream();
-        try { stream.Load(new StringReader(text)); }
-        catch (YamlException exception) { throw new FormatException($"The YAML could not be read at line {exception.Start.Line}, column {exception.Start.Column}: {exception.Message}", exception); }
+        try
+        {
+            stream.Load(new StringReader(text));
+        }
+        catch (YamlException exception)
+        {
+            throw new FormatException($"The YAML could not be read at line {exception.Start.Line}, column {exception.Start.Column}: {exception.Message}", exception);
+        }
         if (stream.Documents.Count == 0) throw new FormatException("The document is empty.");
         var nodes = 0;
         return Convert(stream.Documents[0].RootNode, 0, ref nodes) ?? throw new FormatException("The document is empty.");

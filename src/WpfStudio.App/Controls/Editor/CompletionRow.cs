@@ -78,13 +78,22 @@ public sealed class CompletionLabel : TextBlock
     /// <summary>Set on the popup and inherited by its rows, so each one follows the typing without being rebuilt.</summary>
     public static readonly DependencyProperty QueryProperty = DependencyProperty.RegisterAttached("Query", typeof(string), typeof(CompletionLabel),
         new FrameworkPropertyMetadata("", FrameworkPropertyMetadataOptions.Inherits, Changed));
+
     public static readonly DependencyProperty LabelProperty = DependencyProperty.Register(nameof(Label), typeof(string), typeof(CompletionLabel), new PropertyMetadata("", Changed));
 
     public static string GetQuery(DependencyObject target) => (string)target.GetValue(QueryProperty);
     public static void SetQuery(DependencyObject target, string value) => target.SetValue(QueryProperty, value);
-    public string Label { get => (string)GetValue(LabelProperty); set => SetValue(LabelProperty, value); }
 
-    private static void Changed(DependencyObject target, DependencyPropertyChangedEventArgs args) { if (target is CompletionLabel label) label.Compose(); }
+    public string Label
+    {
+        get => (string)GetValue(LabelProperty);
+        set => SetValue(LabelProperty, value);
+    }
+
+    private static void Changed(DependencyObject target, DependencyPropertyChangedEventArgs args)
+    {
+        if (target is CompletionLabel label) label.Compose();
+    }
 
     private void Compose()
     {

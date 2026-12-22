@@ -45,7 +45,11 @@ public sealed class GrpcProtoSet
         {
             // A file under an import folder is named relative to it, as protoc does with -I, so its own imports resolve the same way.
             var root = folders.FirstOrDefault(folder => IsUnder(file, folder));
-            if (root is null) { root = Path.GetDirectoryName(file)!; set.AddImportPath(root); }
+            if (root is null)
+            {
+                root = Path.GetDirectoryName(file)!;
+                set.AddImportPath(root);
+            }
             names.Add((Path.GetRelativePath(root, file).Replace('\\', '/'), file));
         }
         foreach (var (name, path) in names)
@@ -191,7 +195,11 @@ public sealed class GrpcProtoSet
         var upper = false;
         foreach (var c in name)
         {
-            if (c == '_') { upper = true; continue; }
+            if (c == '_')
+            {
+                upper = true;
+                continue;
+            }
             builder.Append(upper ? char.ToUpperInvariant(c) : c);
             upper = false;
         }

@@ -254,8 +254,14 @@ public sealed partial class GraphQLEditorViewModel :
     {
         if (delay > TimeSpan.Zero)
         {
-            try { await Task.Delay(delay, cancellationToken); }
-            catch (OperationCanceledException) { return; }
+            try
+            {
+                await Task.Delay(delay, cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
         }
         var endpoint = _owner.GraphQLEndpointOf(_tab);
         if (endpoint == _lookedUpEndpoint) return;
@@ -267,8 +273,14 @@ public sealed partial class GraphQLEditorViewModel :
             return;
         }
         GraphQLSchemaEntry? entry;
-        try { entry = await _owner.CachedGraphQLSchemaAsync(endpoint, cancellationToken); }
-        catch (OperationCanceledException) { return; }
+        try
+        {
+            entry = await _owner.CachedGraphQLSchemaAsync(endpoint, cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
         if (cancellationToken.IsCancellationRequested) return;
         if (entry is not null) Use(entry);
         // The address now points elsewhere: the old schema would complete and check the wrong fields.
@@ -310,7 +322,10 @@ public sealed partial class GraphQLEditorViewModel :
             SchemaStatus = exception.Message;
             _owner.Report("The schema was not fetched: " + exception.Message);
         }
-        catch (OperationCanceledException) { SchemaStatus = SchemaEntry is { } kept ? Describe(kept) : NoSchema; }
+        catch (OperationCanceledException)
+        {
+            SchemaStatus = SchemaEntry is { } kept ? Describe(kept) : NoSchema;
+        }
     }
 
     [RelayCommand]

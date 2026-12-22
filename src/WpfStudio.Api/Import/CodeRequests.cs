@@ -59,13 +59,23 @@ public static class CodeRequests
             {
                 var doubled = i + 1 < text.Length && text[i + 1] == '{';
                 var end = text.IndexOf(doubled ? "}}" : "}", i, StringComparison.Ordinal);
-                if (end > i) { builder.Append(doubled ? "{{}}" : "{}"); i = end + (doubled ? 1 : 0); continue; }
+                if (end > i)
+                {
+                    builder.Append(doubled ? "{{}}" : "{}");
+                    i = end + (doubled ? 1 : 0);
+                    continue;
+                }
             }
             if (text[i] == ':' && i > 0 && text[i - 1] == '/')
             {
                 var end = i + 1;
                 while (end < text.Length && (char.IsAsciiLetterOrDigit(text[end]) || text[end] == '_')) end++;
-                if (end > i + 1) { builder.Append("{}"); i = end - 1; continue; }
+                if (end > i + 1)
+                {
+                    builder.Append("{}");
+                    i = end - 1;
+                    continue;
+                }
             }
             builder.Append(char.ToLowerInvariant(text[i]));
         }

@@ -51,7 +51,8 @@ internal sealed class PreviewLease
 
     public void Publish(IPreviewInteractionSession session)
     {
-        _deactivation = null; _detaching = null;
+        _deactivation = null;
+        _detaching = null;
         Session = session;
     }
 

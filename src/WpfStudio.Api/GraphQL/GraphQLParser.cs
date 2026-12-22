@@ -20,7 +20,14 @@ internal sealed class GraphQLParser
     private GraphQLToken Current => _tokens[_index];
     private GraphQLToken Previous => _tokens[Math.Max(0, _index - 1)];
     private bool AtEnd => Current.Kind == GraphQLTokenKind.End;
-    private GraphQLToken Advance() { var token = Current; if (!AtEnd) _index++; return token; }
+
+    private GraphQLToken Advance()
+    {
+        var token = Current;
+        if (!AtEnd) _index++;
+        return token;
+    }
+
     // Where a node left open stops: past the last token read, or the end of the text when the text ran out.
     private int StopOffset => AtEnd ? _text.Length : Previous.End;
 
@@ -74,7 +81,11 @@ internal sealed class GraphQLParser
     {
         var fragment = new GraphQLFragment { Start = Advance().Start };
         if (Current.Kind == GraphQLTokenKind.Name && !Current.IsName("on")) fragment.Name = NameFrom(Advance());
-        else { fragment.Name = Missing(); Error("Expected the fragment's name.", Current); }
+        else
+        {
+            fragment.Name = Missing();
+            Error("Expected the fragment's name.", Current);
+        }
         if (Current.IsName("on"))
         {
             fragment.OnEnd = Advance().End;
@@ -128,7 +139,11 @@ internal sealed class GraphQLParser
             var colon = Advance();
             field.Alias = first;
             if (Current.Kind == GraphQLTokenKind.Name) field.Name = NameFrom(Advance());
-            else { field.Name = new GraphQLName { Start = colon.End, End = colon.End }; Error("Expected the field's name after the alias.", Current); }
+            else
+            {
+                field.Name = new GraphQLName { Start = colon.End, End = colon.End };
+                Error("Expected the field's name after the alias.", Current);
+            }
         }
         else field.Name = first;
         if (Current.Is("(")) field.Arguments = ParseArguments();
@@ -173,9 +188,17 @@ internal sealed class GraphQLParser
         {
             if (Current.Kind == GraphQLTokenKind.Name) list.Items.Add(ParseArgument(constant: false));
             else if (Current.Is("{") || Current.Is("}")) break;
-            else { Error("Expected an argument's name or ).", Current); Advance(); }
+            else
+            {
+                Error("Expected an argument's name or ).", Current);
+                Advance();
+            }
         }
-        if (Current.Is(")")) { list.IsClosed = true; list.End = Advance().End; }
+        if (Current.Is(")"))
+        {
+            list.IsClosed = true;
+            list.End = Advance().End;
+        }
         else
         {
             list.End = AtEnd ? _text.Length : Current.Start;
@@ -208,9 +231,15 @@ internal sealed class GraphQLParser
         var token = Current;
         switch (token.Kind)
         {
-            case GraphQLTokenKind.Int: Advance(); return Scalar(GraphQLScalarKind.Int, token);
-            case GraphQLTokenKind.Float: Advance(); return Scalar(GraphQLScalarKind.Float, token);
-            case GraphQLTokenKind.String or GraphQLTokenKind.BlockString: Advance(); return Scalar(GraphQLScalarKind.String, token);
+            case GraphQLTokenKind.Int:
+                Advance();
+                return Scalar(GraphQLScalarKind.Int, token);
+            case GraphQLTokenKind.Float:
+                Advance();
+                return Scalar(GraphQLScalarKind.Float, token);
+            case GraphQLTokenKind.String or GraphQLTokenKind.BlockString:
+                Advance();
+                return Scalar(GraphQLScalarKind.String, token);
             case GraphQLTokenKind.Name:
                 Advance();
                 return Scalar(token.Text switch { "true" or "false" => GraphQLScalarKind.Boolean, "null" => GraphQLScalarKind.Null, _ => GraphQLScalarKind.Enum }, token);
@@ -220,7 +249,11 @@ internal sealed class GraphQLParser
             Advance();
             var variable = new GraphQLVariableValue { Start = token.Start };
             if (Current.Kind == GraphQLTokenKind.Name && Current.Start == token.End) variable.Name = NameFrom(Advance());
-            else { variable.Name = new GraphQLName { Start = token.End, End = token.End }; Error("Expected a variable's name after $.", Current); }
+            else
+            {
+                variable.Name = new GraphQLName { Start = token.End, End = token.End };
+                Error("Expected a variable's name after $.", Current);
+            }
             if (constant) _errors.Add(new("A variable cannot be used here: a default value must be written out.", token.Start, variable.Name.End - token.Start));
             variable.End = variable.Name.End;
             return variable;
@@ -229,14 +262,30 @@ internal sealed class GraphQLParser
         {
             var list = new GraphQLListValue { Start = Advance().Start };
             while (!AtEnd && !Current.Is("]") && StartsValue(Current)) list.Items.Add(ParseValue(constant));
-            if (Current.Is("]")) { list.IsClosed = true; list.End = Advance().End; }
-            else { list.End = AtEnd ? _text.Length : Current.Start; _errors.Add(new("This [ is not closed.", list.Start, 1)); }
+            if (Current.Is("]"))
+            {
+                list.IsClosed = true;
+                list.End = Advance().End;
+            }
+            else
+            {
+                list.End = AtEnd ? _text.Length : Current.Start;
+                _errors.Add(new("This [ is not closed.", list.Start, 1));
+            }
             return list;
         }
         var value = new GraphQLObjectValue { Start = Advance().Start };
         while (!AtEnd && Current.Kind == GraphQLTokenKind.Name) value.Fields.Add(ParseArgument(constant));
-        if (Current.Is("}")) { value.IsClosed = true; value.End = Advance().End; }
-        else { value.End = AtEnd ? _text.Length : Current.Start; _errors.Add(new("This { is not closed.", value.Start, 1)); }
+        if (Current.Is("}"))
+        {
+            value.IsClosed = true;
+            value.End = Advance().End;
+        }
+        else
+        {
+            value.End = AtEnd ? _text.Length : Current.Start;
+            _errors.Add(new("This { is not closed.", value.Start, 1));
+        }
         return value;
     }
 
@@ -247,11 +296,20 @@ internal sealed class GraphQLParser
         var list = new GraphQLArgumentList { Start = Advance().Start };
         while (!AtEnd && !Current.Is(")") && !Current.Is("{"))
         {
-            if (!Current.Is("$")) { Error("Expected a variable such as $id.", Current); Advance(); continue; }
+            if (!Current.Is("$"))
+            {
+                Error("Expected a variable such as $id.", Current);
+                Advance();
+                continue;
+            }
             var dollar = Advance();
             var definition = new GraphQLVariableDefinition { Start = dollar.Start };
             if (Current.Kind == GraphQLTokenKind.Name && Current.Start == dollar.End) definition.Name = NameFrom(Advance());
-            else { definition.Name = new GraphQLName { Start = dollar.End, End = dollar.End }; Error("Expected a variable's name after $.", Current); }
+            else
+            {
+                definition.Name = new GraphQLName { Start = dollar.End, End = dollar.End };
+                Error("Expected a variable's name after $.", Current);
+            }
             if (Current.Is(":"))
             {
                 definition.ColonEnd = Advance().End;
@@ -269,8 +327,16 @@ internal sealed class GraphQLParser
             definition.End = StopOffsetOfDirectives(definition.Directives) ?? definition.DefaultValue?.End ?? definition.Type?.End ?? (definition.ColonEnd >= 0 ? definition.ColonEnd : definition.Name.End);
             variables.Add(definition);
         }
-        if (Current.Is(")")) { list.IsClosed = true; list.End = Advance().End; }
-        else { list.End = AtEnd ? _text.Length : Current.Start; _errors.Add(new("This ( is not closed.", list.Start, 1)); }
+        if (Current.Is(")"))
+        {
+            list.IsClosed = true;
+            list.End = Advance().End;
+        }
+        else
+        {
+            list.End = AtEnd ? _text.Length : Current.Start;
+            _errors.Add(new("This ( is not closed.", list.Start, 1));
+        }
         return list;
     }
 
@@ -283,7 +349,11 @@ internal sealed class GraphQLParser
             if (Current.Kind == GraphQLTokenKind.Name || Current.Is("[")) list.OfType = ParseType();
             else Error("Expected the type of the list's items.", Current);
             if (Current.Is("]")) list.End = Advance().End;
-            else { list.End = StopOffset; Error("Expected ] to close the list type.", Current); }
+            else
+            {
+                list.End = StopOffset;
+                Error("Expected ] to close the list type.", Current);
+            }
             type = list;
         }
         else
@@ -302,7 +372,11 @@ internal sealed class GraphQLParser
             var at = Advance();
             var directive = new GraphQLDirective { Start = at.Start };
             if (Current.Kind == GraphQLTokenKind.Name && Current.Start == at.End) directive.Name = NameFrom(Advance());
-            else { directive.Name = new GraphQLName { Start = at.End, End = at.End }; Error("Expected a directive's name after @.", Current); }
+            else
+            {
+                directive.Name = new GraphQLName { Start = at.End, End = at.End };
+                Error("Expected a directive's name after @.", Current);
+            }
             if (Current.Is("(")) directive.Arguments = ParseArguments();
             directive.End = directive.Arguments?.End ?? directive.Name.End;
             directives.Add(directive);

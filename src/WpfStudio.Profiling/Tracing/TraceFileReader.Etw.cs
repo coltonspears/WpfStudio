@@ -105,7 +105,11 @@ internal static partial class TraceFileReader
             if (data is ThreadTraceData thread)
             {
                 int id = data.ThreadID;
-                if (data.Opcode == TraceEventOpcode.Stop) { _threads.Remove(id); _time.Ended(id); }
+                if (data.Opcode == TraceEventOpcode.Stop)
+                {
+                    _threads.Remove(id);
+                    _time.Ended(id);
+                }
                 else if (data.Opcode != TraceEventOpcode.DataCollectionStop)
                 {
                     if (data.Opcode == TraceEventOpcode.Start) _time.Started(id, time);

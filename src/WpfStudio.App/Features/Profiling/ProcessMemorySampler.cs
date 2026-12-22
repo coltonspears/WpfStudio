@@ -33,20 +33,35 @@ public sealed class ProcessMemorySampler(TimeProvider? time = null) : IProcessMe
                     ResetCore();
                     _process = Process.GetProcessById(processId);
                     _startTicks = startTimeUtcTicks;
-                    if (_process.StartTime.ToUniversalTime().Ticks != startTimeUtcTicks) { ResetCore(); return null; }
+                    if (_process.StartTime.ToUniversalTime().Ticks != startTimeUtcTicks)
+                    {
+                        ResetCore();
+                        return null;
+                    }
                 }
                 _process.Refresh();
-                if (_process.HasExited) { ResetCore(); return null; }
+                if (_process.HasExited)
+                {
+                    ResetCore();
+                    return null;
+                }
                 return new(_time.GetLocalNow(), _process.PrivateMemorySize64, _process.WorkingSet64);
             }
             catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException)
             {
-                ResetCore(); return null;
+                ResetCore();
+                return null;
             }
         }
     }
 
-    private void ResetCore() { _process?.Dispose(); _process = null; _startTicks = 0; }
+    private void ResetCore()
+    {
+        _process?.Dispose();
+        _process = null;
+        _startTicks = 0;
+    }
+
     public void Dispose()
     {
         lock (_gate)

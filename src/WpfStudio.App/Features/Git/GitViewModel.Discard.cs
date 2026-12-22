@@ -94,7 +94,10 @@ public sealed partial class GitViewModel
                 var full = Path.GetFullPath(Path.Combine(root, path));
                 if (!File.Exists(full) && !Directory.Exists(full)) continue;
                 // Keeps the file when it cannot be recycled, and stops: the files after it and every Git step are left alone.
-                try { RecycleBin.Recycle(full); }
+                try
+                {
+                    RecycleBin.Recycle(full);
+                }
                 catch (Exception exception) when (exception is not OperationCanceledException)
                 {
                     var stopped = new InvalidOperationException(await StoppedPartWayAsync(root, plan, recycled, path, exception), exception);

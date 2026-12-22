@@ -32,7 +32,8 @@ public sealed partial class ShellViewModel : IBuildInsightsHost
         PropertyChanged += (_, args) =>
         {
             if (args.PropertyName != nameof(IsBusy)) return;
-            BuildWithTimingReportCommand.NotifyCanExecuteChanged(); RebuildWithTimingReportCommand.NotifyCanExecuteChanged();
+            BuildWithTimingReportCommand.NotifyCanExecuteChanged();
+            RebuildWithTimingReportCommand.NotifyCanExecuteChanged();
         };
         return new(this);
     }
@@ -49,14 +50,26 @@ public sealed partial class ShellViewModel : IBuildInsightsHost
     [RelayCommand]
     private Task ShowTimingReportAsync() => GuardAsync(async () =>
     {
-        if (Workspace is not { } workspace) { Status = "Open a solution or project first"; return; }
+        if (Workspace is not { } workspace)
+        {
+            Status = "Open a solution or project first";
+            return;
+        }
         if (!await BuildInsights.ShowLatestAsync(workspace.Path)) Status = "No timed build yet. Use Build > Build with timing report.";
     });
 
     private Task RunTimedBuildAsync(BuildOperation operation, CancellationToken cancel) => GuardAsync(async () =>
     {
-        if (Workspace is not { } workspace) { Status = "Open a solution or project to build it with a timing report"; return; }
-        if (IsBusy) { Status = "Wait for the current workspace operation to finish"; return; }
+        if (Workspace is not { } workspace)
+        {
+            Status = "Open a solution or project to build it with a timing report";
+            return;
+        }
+        if (IsBusy)
+        {
+            Status = "Wait for the current workspace operation to finish";
+            return;
+        }
         var log = Path.Combine(Path.GetTempPath(), $"WpfStudio-BuildInsight-{Guid.NewGuid():N}.txt");
         var started = DateTimeOffset.Now;
         var clock = Stopwatch.StartNew();
@@ -79,7 +92,10 @@ public sealed partial class ShellViewModel : IBuildInsightsHost
             }
             text = await ReadBuildInsightLogAsync(log);
         }
-        finally { DeleteBuildInsightLog(log); }
+        finally
+        {
+            DeleteBuildInsightLog(log);
+        }
         var run = new BuildInsightRun(workspace.Path, scope, configuration, operation.ToString(), started, clock.Elapsed, cancelled, references, scopeKey);
         var report = await Task.Run(() => BuildInsightLogReader.Read(text, run), _lifetime.Token);
         await BuildInsights.ShowNewAsync(report);
@@ -99,13 +115,22 @@ public sealed partial class ShellViewModel : IBuildInsightsHost
     /// <summary>The log as MSBuild left it; none when the process could not write one (it did not start, or was stopped at once).</summary>
     private static async Task<string> ReadBuildInsightLogAsync(string path)
     {
-        try { return File.Exists(path) ? await File.ReadAllTextAsync(path) : ""; }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return ""; }
+        try
+        {
+            return File.Exists(path) ? await File.ReadAllTextAsync(path) : "";
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return "";
+        }
     }
 
     private static void DeleteBuildInsightLog(string path)
     {
-        try { File.Delete(path); }
+        try
+        {
+            File.Delete(path);
+        }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { } // Left in the temporary folder.
     }
 

@@ -25,6 +25,7 @@ public static class UiTestRecordOverlayHost
         public PropertyChangedEventHandler? Handler;
         public FrameworkElement? Host;
     }
+
     private static readonly ConditionalWeakTable<FrameworkElement, UiTestRecordAttachment> Attachments = [];
 
     private static void ModelChanged(DependencyObject element, DependencyPropertyChangedEventArgs e)

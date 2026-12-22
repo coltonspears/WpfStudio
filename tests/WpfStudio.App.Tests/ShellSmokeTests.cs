@@ -32,6 +32,7 @@ namespace WpfStudio.App.Tests;
 public sealed partial class ShellSmokeTests(ITestOutputHelper output)
 {
     private static readonly JsonSerializerOptions IndentedJson = new() { WriteIndented = true };
+
     private static readonly JsonSerializerOptions ScenarioCatalogJson = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -52,13 +53,25 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
             application.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/WpfStudio;component/Features/Api/ApiStyles.xaml", UriKind.Relative) });
             Dispatcher.CurrentDispatcher.BeginInvoke(async () =>
             {
-                try { await VerifyAsync(); completion.TrySetResult(); }
-                catch (Exception ex) { completion.TrySetException(ex); }
-                finally { application.Shutdown(); Dispatcher.CurrentDispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
+                try
+                {
+                    await VerifyAsync();
+                    completion.TrySetResult();
+                }
+                catch (Exception ex)
+                {
+                    completion.TrySetException(ex);
+                }
+                finally
+                {
+                    application.Shutdown();
+                    Dispatcher.CurrentDispatcher.BeginInvokeShutdown(DispatcherPriority.Background);
+                }
             });
             Dispatcher.Run();
         }) { IsBackground = true, Name = "WpfStudio UI smoke" };
-        thread.SetApartmentState(ApartmentState.STA); thread.Start();
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
         // A guard against a hang, not a time budget. The checks take about four minutes on CI's faster runners and over five on its slowest.
         await completion.Task.WaitAsync(TimeSpan.FromMinutes(10));
     }
@@ -67,8 +80,14 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
     {
         var data = Path.Combine(Path.GetTempPath(), "WpfStudio-ui-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(data);
-        try { await VerifyAsync(data); }
-        finally { await RemoveBrowserProfileAsync(Path.Combine(data, "WebView2")); }
+        try
+        {
+            await VerifyAsync(data);
+        }
+        finally
+        {
+            await RemoveBrowserProfileAsync(Path.Combine(data, "WebView2"));
+        }
     }
 
     /// <summary>
@@ -80,8 +99,14 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
     {
         for (var attempt = 0; attempt < 40 && Directory.Exists(profile); attempt++)
         {
-            try { Directory.Delete(profile, recursive: true); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { await Task.Delay(250); }
+            try
+            {
+                Directory.Delete(profile, recursive: true);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                await Task.Delay(250);
+            }
         }
     }
 
@@ -93,7 +118,8 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         services.Configure<StudioPaths>(paths => paths.DataDirectory = data);
         // Later registrations win: no real dialogs, and hosts built by this configuration rather than located next to the test.
         var dialogs = new TestDialogs();
-        services.AddSingleton<IFileDialogService>(dialogs); services.AddSingleton<IUserDialogService>(dialogs);
+        services.AddSingleton<IFileDialogService>(dialogs);
+        services.AddSingleton<IUserDialogService>(dialogs);
         var configuration = typeof(ShellSmokeTests).Assembly.GetCustomAttribute<AssemblyConfigurationAttribute>()?.Configuration ?? "Debug";
         services.AddSingleton(new WorkspaceClient(Environment.GetEnvironmentVariable("WPFSTUDIO_TEST_WORKSPACE_HOST") ?? Path.Combine(root, $"src/WpfStudio.WorkspaceHost/bin/{configuration}/net10.0/WpfStudio.WorkspaceHost.dll")));
         var profilingHost = Path.Combine(root, $"src/WpfStudio.App/bin/{configuration}/net10.0-windows/ProfilingHost/WpfStudio.ProfilingHost.dll");
@@ -117,7 +143,9 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
             var constructed = clock.Elapsed;
             var manager = (DockingManager)window.FindName("DockManager");
             Assert.True(System.Windows.Shell.WindowChrome.GetIsHitTestVisibleInChrome((Button)window.FindName("MaximizeButton")));
-            await window.ShowWhenBoundAsync(); var shown = clock.Elapsed; await Idle();
+            await window.ShowWhenBoundAsync();
+            var shown = clock.Elapsed;
+            await Idle();
             var startup = clock.Elapsed;
             output.WriteLine($"Shell construction to rendered idle: {startup.TotalMilliseconds:N0} ms (constructed at {constructed.TotalMilliseconds:N0} ms, shown at {shown.TotalMilliseconds:N0} ms)");
             // Five seconds, unless the workflow sets another limit for CI's runners.
@@ -261,7 +289,10 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
             await answerPrompt.Task;
             var initialTree = new TaskCompletionSource<TimeSpan>();
             clock.Restart();
-            shell.Explorer.Nodes.CollectionChanged += (_, _) => { if (shell.Explorer.Nodes.Count > 0) initialTree.TrySetResult(clock.Elapsed); };
+            shell.Explorer.Nodes.CollectionChanged += (_, _) =>
+            {
+                if (shell.Explorer.Nodes.Count > 0) initialTree.TrySetResult(clock.Elapsed);
+            };
             await shell.LoadWorkspaceAsync(Path.Combine(root, "samples/CounterApp/CounterApp.csproj"));
             output.WriteLine($"Initial tree: {(await initialTree.Task).TotalMilliseconds:N0} ms; semantic workspace ready: {clock.Elapsed.TotalMilliseconds:N0} ms");
             Assert.True(initialTree.Task.Result < TimeSpan.FromSeconds(5));
@@ -290,33 +321,42 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
             selected.State.Content = originalText;
             await Idle();
             var tool = manager.Layout.Descendents().OfType<LayoutAnchorable>().Single(t => t.ContentId == "WpfTools");
-            tool.Hide(); shell.ShowToolCommand.Execute("WpfTools"); await Idle();
+            tool.Hide();
+            shell.ShowToolCommand.Execute("WpfTools");
+            await Idle();
             Assert.False(tool.IsHidden);
-            tool.ToggleAutoHide(); Assert.True(tool.IsAutoHidden);
-            shell.ShowToolCommand.Execute("WpfTools"); await Idle(); Assert.False(tool.IsAutoHidden);
+            tool.ToggleAutoHide();
+            Assert.True(tool.IsAutoHidden);
+            shell.ShowToolCommand.Execute("WpfTools");
+            await Idle();
+            Assert.False(tool.IsAutoHidden);
             shell.SaveLayoutCommand.Execute(null);
             var savedLayout = XDocument.Load(Path.Combine(data, "layout.xml"));
             var savedPane = savedLayout.Descendants("LayoutDocumentPane").First();
             savedPane.Add(new XElement("LayoutDocument", new XAttribute("ContentId", "removed-file.cs"), new XAttribute("Title", "Stale document")));
             savedLayout.Save(Path.Combine(data, "layout.xml"));
             var terminalContent = manager.Layout.Descendents().OfType<LayoutAnchorable>().Single(t => t.ContentId == "Terminal").Content;
-            DockingBehavior.RestoreLayout(manager); await Idle();
+            DockingBehavior.RestoreLayout(manager);
+            await Idle();
             Assert.DoesNotContain(manager.Layout.Descendents().OfType<LayoutDocument>(), d => d.ContentId == "removed-file.cs");
             Assert.Equal(2, manager.Layout.Descendents().OfType<LayoutDocument>().Count());
             Assert.Same(terminalContent, manager.Layout.Descendents().OfType<LayoutAnchorable>().Single(t => t.ContentId == "Terminal").Content);
             await VerifyWindowLayoutsAsync(data, manager, shell);
-            shell.ResetLayoutCommand.Execute(null); await Idle();
+            shell.ResetLayoutCommand.Execute(null);
+            await Idle();
             Assert.Equal(2, manager.Layout.Descendents().OfType<LayoutDocument>().Count());
             foreach (var id in new[] { "Output", "Problems", "Search", "Debugger", "Database", "Terminal" })
             {
-                shell.ShowToolCommand.Execute(id); await Idle();
+                shell.ShowToolCommand.Execute(id);
+                await Idle();
                 var pane = manager.Layout.Descendents().OfType<LayoutAnchorable>().Single(t => t.ContentId == id);
                 Assert.True(pane.IsSelected);
                 Assert.False(string.IsNullOrWhiteSpace(pane.Title));
                 Assert.True(((FrameworkElement)pane.Content).ActualHeight > 80);
                 Assert.True(((FrameworkElement)pane.Content).IsVisible);
             }
-            shell.ShowToolCommand.Execute("Database"); await Idle();
+            shell.ShowToolCommand.Execute("Database");
+            await Idle();
             var database = manager.Layout.Descendents().OfType<LayoutAnchorable>().Single(t => t.ContentId == "Database");
             var databaseView = Descendants<DatabasePane>((DependencyObject)database.Content).Single();
             Assert.Same(shell.Database, databaseView.DataContext);
@@ -327,7 +367,8 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
             Assert.Equal("Enter SQL to execute.", shell.Database.Queries.SelectedDocument.Status);
             Screenshot((FrameworkElement)window.Content, Path.Combine(root, "artifacts/screenshots/sql.png"));
             Assert.False(shell.Debugger.IsActive);
-            shell.ShowToolCommand.Execute("Output"); await Idle();
+            shell.ShowToolCommand.Execute("Output");
+            await Idle();
             shell.ActiveDocument = selected;
             foreach (var projectNode in shell.Explorer.Nodes) projectNode.IsExpanded = true;
             await shell.BuildCommand.ExecuteAsync(null);
@@ -335,23 +376,32 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
             foreach (var projectNode in shell.Explorer.Nodes) projectNode.IsExpanded = true;
             await Idle();
             Screenshot((FrameworkElement)window.Content, Path.Combine(root, "artifacts/screenshots/studio.png"));
-            shell.ToggleThemeCommand.Execute(null); await Idle();
+            shell.ToggleThemeCommand.Execute(null);
+            await Idle();
             Assert.Equal(Color.FromRgb(255, 255, 255), ((SolidColorBrush)Application.Current.FindResource("EditorBrush")).Color);
             Assert.Same(Palette.Light, Assert.IsType<StudioDockTheme>(manager.Theme).Palette);
             Screenshot((FrameworkElement)window.Content, Path.Combine(root, "artifacts/screenshots/studio-light.png"));
-            shell.ToggleThemeCommand.Execute(null); await Idle();
+            shell.ToggleThemeCommand.Execute(null);
+            await Idle();
             await VerifyExpandedToolsAsync(root, window, manager, shell);
-            shell.CommandPaletteCommand.Execute(null); await Idle();
-            Assert.True(shell.Palette.IsOpen); Assert.NotEmpty(shell.Palette.Results);
+            shell.CommandPaletteCommand.Execute(null);
+            await Idle();
+            Assert.True(shell.Palette.IsOpen);
+            Assert.NotEmpty(shell.Palette.Results);
             Screenshot((FrameworkElement)window.Content, Path.Combine(root, "artifacts/screenshots/command-palette.png"));
-            shell.Palette.Query = ">build"; await Idle();
+            shell.Palette.Query = ">build";
+            await Idle();
             Assert.Equal("Build", shell.Palette.Results.First().Label);
-            shell.QuickOpenCommand.Execute(null); shell.Palette.Query = "cvm"; await Idle();
+            shell.QuickOpenCommand.Execute(null);
+            shell.Palette.Query = "cvm";
+            await Idle();
             Assert.False(shell.Palette.IsCommandMode);
             Assert.Equal("CounterViewModel.cs", shell.Palette.Results.First().Label);
             Screenshot((FrameworkElement)window.Content, Path.Combine(root, "artifacts/screenshots/quick-open.png"));
             shell.Palette.CloseCommand.Execute(null);
-            shell.NewWpfItemCommand.Execute(null); await Idle(); Assert.True(shell.IsScaffoldOpen);
+            shell.NewWpfItemCommand.Execute(null);
+            await Idle();
+            Assert.True(shell.IsScaffoldOpen);
             Screenshot((FrameworkElement)window.Content, Path.Combine(root, "artifacts/screenshots/new-item.png"));
             shell.CancelScaffoldCommand.Execute(null);
             var review = shell.ChangeReview.ShowAsync("Add customer view", [new FileChange("CustomerView.xaml", "<Grid />", "<Grid><TextBlock Text=\"Hello\" /></Grid>", "Add customer view")], "");
@@ -360,8 +410,10 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
             Assert.True(reviewDiff.IsVisible);
             // The diff view follows the palette as a resource; applying a theme reaches it and leaves it no subscription to drop.
             Assert.Same(shell.Theme.Palette, reviewDiff.TryFindResource(Palette.ResourceKey));
-            shell.Theme.Apply("Light"); Assert.Same(Palette.Light, reviewDiff.TryFindResource(Palette.ResourceKey));
-            shell.Theme.Apply(shell.ThemeName); await Idle();
+            shell.Theme.Apply("Light");
+            Assert.Same(Palette.Light, reviewDiff.TryFindResource(Palette.ResourceKey));
+            shell.Theme.Apply(shell.ThemeName);
+            await Idle();
             Assert.NotNull(shell.ChangeReview.SelectedChange);
             Assert.Equal(shell.ChangeReview.SelectedChange.After, reviewDiff.After);
             Assert.True(reviewDiff.ShowsSplit);
@@ -380,7 +432,10 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
             {
                 var firstTree = new TaskCompletionSource<TimeSpan>();
                 var loadClock = Stopwatch.StartNew();
-                shell.Explorer.Nodes.CollectionChanged += (_, _) => { if (shell.Explorer.Nodes.Count > 0) firstTree.TrySetResult(loadClock.Elapsed); };
+                shell.Explorer.Nodes.CollectionChanged += (_, _) =>
+                {
+                    if (shell.Explorer.Nodes.Count > 0) firstTree.TrySetResult(loadClock.Elapsed);
+                };
                 double maximumDispatcherGapMs = 0;
                 var lastTick = Stopwatch.GetTimestamp();
                 var heartbeat = new DispatcherTimer(TimeSpan.FromMilliseconds(50), DispatcherPriority.Background, (_, _) =>
@@ -389,8 +444,15 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
                     maximumDispatcherGapMs = Math.Max(maximumDispatcherGapMs, Stopwatch.GetElapsedTime(lastTick, now).TotalMilliseconds);
                     lastTick = now;
                 }, Dispatcher.CurrentDispatcher);
-                try { await shell.LoadWorkspaceAsync(performanceFixture); await Idle(); }
-                finally { heartbeat.Stop(); }
+                try
+                {
+                    await shell.LoadWorkspaceAsync(performanceFixture);
+                    await Idle();
+                }
+                finally
+                {
+                    heartbeat.Stop();
+                }
                 Assert.NotNull(shell.Workspace);
                 Assert.Equal(20, shell.Projects.Count);
                 Assert.True((await firstTree.Task) < TimeSpan.FromSeconds(5));
@@ -448,7 +510,11 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         finally
         {
             PresentationTraceSources.DataBindingSource.Listeners.Remove(bindingErrors);
-            if (window is not null) { window.ClearValue(Interaction.CloseGuardProperty); window.Close(); }
+            if (window is not null)
+            {
+                window.ClearValue(Interaction.CloseGuardProperty);
+                window.Close();
+            }
             foreach (var message in bindingErrors.Messages) output.WriteLine(message);
         }
     }
@@ -466,24 +532,28 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         shell.WpfExplorer.SelectedItem = null;
         var editor = Descendants<EditorSurface>(window).First(e => e.IsVisible);
         editor.ContextMenu.PlacementTarget = editor;
-        editor.ContextMenu.IsOpen = true; await Idle();
+        editor.ContextMenu.IsOpen = true;
+        await Idle();
         Assert.Contains(editor.ContextMenu.Items.OfType<MenuItem>(), item => Equals(item.Header, "Refactor"));
         Screenshot(editor.ContextMenu, Path.Combine(root, "artifacts/screenshots/editor-context-menu.png"));
         editor.ContextMenu.IsOpen = false;
         var breakpoint = new BreakpointViewModel { Path = shell.ActiveDocument!.State.Path, Line = 16 };
         shell.Debugger.Breakpoints.Add(breakpoint);
         Assert.Contains(shell.ActiveDocument.BreakpointMarkers, marker => marker.Line == 16 && !marker.Bound);
-        breakpoint.Status = "Bound"; breakpoint.Condition = "Count > 3";
+        breakpoint.Status = "Bound";
+        breakpoint.Condition = "Count > 3";
         Assert.Contains(shell.ActiveDocument.BreakpointMarkers, marker => marker.Bound && marker.Condition == "Count > 3");
         breakpoint.Enabled = false;
         Assert.Contains(shell.ActiveDocument.BreakpointMarkers, marker => !marker.Enabled);
-        shell.Breakpoints.ShowCommand.Execute(null); await Idle();
+        shell.Breakpoints.ShowCommand.Execute(null);
+        await Idle();
         Assert.Equal(2, shell.Debugger.SelectedTab);
         Screenshot((FrameworkElement)window.Content, Path.Combine(root, "artifacts/screenshots/breakpoints.png"));
         shell.Debugger.Breakpoints.Remove(breakpoint);
         var sourceDocument = shell.ActiveDocument!;
         var editorCount = shell.Documents.Count;
-        await shell.OpenPackagesCommand.ExecuteAsync(null); await Idle();
+        await shell.OpenPackagesCommand.ExecuteAsync(null);
+        await Idle();
         var packages = manager.Layout.Descendents().OfType<LayoutDocument>().Single(d => d.ContentId == "Packages");
         Assert.True(((FrameworkElement)packages.Content).ActualHeight > 300);
         Assert.NotEmpty(shell.Features.Packages.Installed);
@@ -511,57 +581,83 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
             Assert.True(sourceDocument.State.IsDirty);
             Assert.Equal(savedSource, await File.ReadAllTextAsync(sourceDocument.State.Path));
         }
-        finally { sourceDocument.State.Content = originalSource; }
+        finally
+        {
+            sourceDocument.State.Content = originalSource;
+        }
         Screenshot((FrameworkElement)window.Content, Path.Combine(root, "artifacts/screenshots/packages.png"));
-        shell.ToggleThemeCommand.Execute(null); await Idle();
+        shell.ToggleThemeCommand.Execute(null);
+        await Idle();
         Screenshot((FrameworkElement)window.Content, Path.Combine(root, "artifacts/screenshots/packages-light.png"));
-        shell.ToggleThemeCommand.Execute(null); await Idle();
-        await shell.OpenGitCommand.ExecuteAsync(null); await Idle();
+        shell.ToggleThemeCommand.Execute(null);
+        await Idle();
+        await shell.OpenGitCommand.ExecuteAsync(null);
+        await Idle();
         Assert.True(shell.Features.Git.HasRepository);
         var git = manager.Layout.Descendents().OfType<LayoutDocument>().Single(d => d.ContentId == "Git");
         Assert.Null(shell.ActiveDocument);
         Assert.Equal("Git", shell.ActiveWorkbench);
-        foreach (var tab in new[] { 2, 1 }) { shell.Features.Git.SelectedTab = tab; await Idle(); }
-        await shell.Features.Git.WhenLoadedAsync(); await Idle();
+        foreach (var tab in new[] { 2, 1 })
+        {
+            shell.Features.Git.SelectedTab = tab;
+            await Idle();
+        }
+        await shell.Features.Git.WhenLoadedAsync();
+        await Idle();
         Assert.NotEmpty(shell.Features.Git.CommitHistory.VisibleHistory);
         Assert.Equal(shell.Features.Git.CommitHistory.VisibleHistory[0], shell.Features.Git.CommitHistory.SelectedCommit);
         Assert.Equal(shell.Features.Git.CommitHistory.SelectedCommit!.Id, shell.Features.Git.CommitHistory.CommitDetails?.Id);
         Screenshot((FrameworkElement)window.Content, Path.Combine(root, "artifacts/screenshots/git-history.png"));
-        shell.ToggleThemeCommand.Execute(null); await Idle();
+        shell.ToggleThemeCommand.Execute(null);
+        await Idle();
         Screenshot((FrameworkElement)window.Content, Path.Combine(root, "artifacts/screenshots/git-history-light.png"));
-        shell.ToggleThemeCommand.Execute(null); await Idle();
-        shell.Features.Git.SelectedTab = 0; await Idle();
-        await shell.Features.Git.WhenLoadedAsync(); await Idle();
+        shell.ToggleThemeCommand.Execute(null);
+        await Idle();
+        shell.Features.Git.SelectedTab = 0;
+        await Idle();
+        await shell.Features.Git.WhenLoadedAsync();
+        await Idle();
         if (shell.Features.Git.ChangeCount > 0) Assert.NotNull(shell.Features.Git.CurrentDiff);
-        shell.SaveLayoutCommand.Execute(null); await Idle();
+        shell.SaveLayoutCommand.Execute(null);
+        await Idle();
         Assert.Same(git.Content, manager.ActiveContent);
         Assert.True(git.IsSelected);
         Screenshot((FrameworkElement)window.Content, Path.Combine(root, "artifacts/screenshots/git.png"));
-        shell.ToggleThemeCommand.Execute(null); await Idle();
+        shell.ToggleThemeCommand.Execute(null);
+        await Idle();
         Screenshot((FrameworkElement)window.Content, Path.Combine(root, "artifacts/screenshots/git-light.png"));
-        shell.ToggleThemeCommand.Execute(null); await Idle();
+        shell.ToggleThemeCommand.Execute(null);
+        await Idle();
         // The same workbench at document size, as it appears with the tool panes closed.
         var gitWorkbench = new WpfStudio.App.Features.Git.GitPane { DataContext = shell.Features.Git };
         var gitWindow = new Window { Width = 1480, Height = 900, Content = gitWorkbench, ShowInTaskbar = false, ShowActivated = false, Opacity = 0 };
         try
         {
-            gitWindow.Show(); await Idle();
+            gitWindow.Show();
+            await Idle();
             foreach (var (tab, name) in new[] { (1, "git-workbench-history"), (0, "git-workbench") })
             {
-                shell.Features.Git.SelectedTab = tab; await Idle();
-                await shell.Features.Git.WhenLoadedAsync(); await Idle();
+                shell.Features.Git.SelectedTab = tab;
+                await Idle();
+                await shell.Features.Git.WhenLoadedAsync();
+                await Idle();
                 Screenshot(gitWorkbench, Path.Combine(root, $"artifacts/screenshots/{name}.png"));
             }
         }
-        finally { gitWindow.Close(); }
-        await shell.OpenSettingsCommand.ExecuteAsync(null); await Idle();
+        finally
+        {
+            gitWindow.Close();
+        }
+        await shell.OpenSettingsCommand.ExecuteAsync(null);
+        await Idle();
         Assert.True(shell.IsSettingsOpen);
         Screenshot((FrameworkElement)window.Content, Path.Combine(root, "artifacts/screenshots/settings.png"));
         // One row for the Symbol directories page to lay out and bind. The folder is not there, so no preview ever searches it.
         Assert.True(shell.Symbols.Add(Path.Combine(Path.GetTempPath(), "WpfStudio-ui-symbols-" + Guid.NewGuid().ToString("N"))));
         foreach (var page in new[] { ShellViewModel.EditorPage, ShellViewModel.IntelligencePage, ShellViewModel.FilesPage, ShellViewModel.SymbolsPage, ShellViewModel.AgentsPage, ShellViewModel.ShortcutsPage })
         {
-            shell.ShowSettingsPageCommand.Execute(page); await Idle();
+            shell.ShowSettingsPageCommand.Execute(page);
+            await Idle();
             Assert.Equal(page, shell.SettingsPage);
             Screenshot((FrameworkElement)window.Content, Path.Combine(root, $"artifacts/screenshots/settings-{page.ToLowerInvariant()}.png"));
         }
@@ -570,11 +666,15 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         shell.ShowSettingsPageCommand.Execute(ShellViewModel.AppearancePage);
         shell.CloseSettingsCommand.Execute(null);
         await VerifyProjectPropertiesAsync(root, window, shell);
-        await shell.CloseActiveCommand.ExecuteAsync(null); await Idle();
+        await shell.CloseActiveCommand.ExecuteAsync(null);
+        await Idle();
         Assert.DoesNotContain(manager.Layout.Descendents().OfType<LayoutDocument>(), d => d.ContentId == "Git");
         Assert.Equal(editorCount, shell.Documents.Count);
-        packages.IsSelected = true; packages.IsActive = true; await Idle();
-        await shell.CloseActiveCommand.ExecuteAsync(null); await Idle();
+        packages.IsSelected = true;
+        packages.IsActive = true;
+        await Idle();
+        await shell.CloseActiveCommand.ExecuteAsync(null);
+        await Idle();
         Assert.DoesNotContain(manager.Layout.Descendents().OfType<LayoutDocument>(), d => d.ContentId == "Packages");
         Assert.Equal(editorCount, shell.Documents.Count);
         Assert.Contains(sourceDocument, shell.Documents);
@@ -617,9 +717,11 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         Assert.Equal(System.Windows.Markup.XamlWriter.Save(before), System.Windows.Markup.XamlWriter.Save(after));
         Assert.Equal(markup, await File.ReadAllTextAsync(path));
         Screenshot((FrameworkElement)window.Content, Path.Combine(root, "artifacts/screenshots/xaml-formatting.png"));
-        shell.ToggleThemeCommand.Execute(null); await Idle();
+        shell.ToggleThemeCommand.Execute(null);
+        await Idle();
         Screenshot((FrameworkElement)window.Content, Path.Combine(root, "artifacts/screenshots/xaml-formatting-light.png"));
-        shell.ToggleThemeCommand.Execute(null); await Idle();
+        shell.ToggleThemeCommand.Execute(null);
+        await Idle();
         await shell.UndoWorkspaceEditCommand.ExecuteAsync(null);
         Assert.Equal(unsaved, editor.State.Content);
         editor.State.Content = markup;
@@ -659,7 +761,8 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         Assert.Equal(customMarkup, customEditor.State.Content);
 
         await File.WriteAllTextAsync(typingPath, "<Grid");
-        await shell.OpenDocumentAsync(typingPath); await Idle();
+        await shell.OpenDocumentAsync(typingPath);
+        await Idle();
         var typing = shell.ActiveDocument!;
         var input = Descendants<EditorSurface>(window).Single(item => ReferenceEquals(item.ViewModel, typing));
         input.CaretOffset = input.Document.TextLength;
@@ -789,7 +892,8 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         Assert.Contains("Binding Name", shell.ChangeReview.Changes.Single(change => change.Path == view).After); // Order.Name is unrelated.
         Assert.Contains("Binding FullName", shell.ChangeReview.Changes.Single(change => change.Path == view).After);
         Screenshot((FrameworkElement)window.Content, Path.Combine(root, "artifacts/screenshots/xaml-symbol-rename-review.png"));
-        shell.ToggleThemeCommand.Execute(null); await Idle();
+        shell.ToggleThemeCommand.Execute(null);
+        await Idle();
         Screenshot((FrameworkElement)window.Content, Path.Combine(root, "artifacts/screenshots/xaml-symbol-rename-review-light.png"));
         shell.ToggleThemeCommand.Execute(null);
         shell.ChangeReview.CancelCommand.Execute(null);
@@ -811,7 +915,9 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         Assert.Equal(markup, await File.ReadAllTextAsync(view));
         Assert.Equal(closedMarkup, await File.ReadAllTextAsync(closedView));
         Assert.Equal(modelSource, await File.ReadAllTextAsync(modelPath));
-        await model.SyncAsync(); await editor.RefreshAnalysisAsync(); await closed.RefreshAnalysisAsync();
+        await model.SyncAsync();
+        await editor.RefreshAnalysisAsync();
+        await closed.RefreshAnalysisAsync();
         Assert.DoesNotContain(editor.Diagnostics.Concat(closed.Diagnostics), diagnostic => diagnostic.Id == "XAMLBIND001");
         await shell.UndoWorkspaceEditCommand.ExecuteAsync(null);
         Assert.Equal(unsavedView, editor.State.Content);
@@ -838,7 +944,8 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         Assert.Contains("Click=\"HandleSave\"", editor.State.Content);
         Assert.Equal(codeSource, await File.ReadAllTextAsync(codePath));
         Assert.Equal(markup, await File.ReadAllTextAsync(view));
-        await code.SyncAsync(); await editor.RefreshAnalysisAsync();
+        await code.SyncAsync();
+        await editor.RefreshAnalysisAsync();
         Assert.DoesNotContain(editor.Diagnostics, diagnostic => diagnostic.Id.StartsWith("XAMLEVENT", StringComparison.Ordinal));
         await shell.OpenDocumentAsync(view);
         editor.Navigate(editor.State.Content.IndexOf("HandleSave", StringComparison.Ordinal) + 2);
@@ -1200,7 +1307,8 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         Assert.DoesNotContain(editor.Diagnostics, issue => issue.Message.Contains("CreateClick", StringComparison.Ordinal));
         await Idle();
         Screenshot((FrameworkElement)window.Content, Path.Combine(root, "artifacts/screenshots/xaml-event-generated.png"));
-        shell.ToggleThemeCommand.Execute(null); await Idle();
+        shell.ToggleThemeCommand.Execute(null);
+        await Idle();
         Screenshot((FrameworkElement)window.Content, Path.Combine(root, "artifacts/screenshots/xaml-event-generated-light.png"));
         shell.ToggleThemeCommand.Execute(null);
 
@@ -1395,7 +1503,10 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
                 Assert.Contains("file changed after", model.SourceDescription);
                 Assert.Equal(0, sourceEditor.State.CaretOffset);
             }
-            finally { await File.WriteAllBytesAsync(sourceEditor.State.Path, originalBytes); }
+            finally
+            {
+                await File.WriteAllBytesAsync(sourceEditor.State.Path, originalBytes);
+            }
             await model.ShowSourceCommand.ExecuteAsync(null);
             Assert.StartsWith("Opened verified source location:", model.SourceDescription);
             await Idle();
@@ -1428,7 +1539,8 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
             Assert.Equal(originalXaml, sourceEditor.State.Content);
             await Idle();
             Screenshot((FrameworkElement)window.Content, Path.Combine(root, "artifacts/screenshots/live-xaml-binding-source.png"));
-            shell.ToggleThemeCommand.Execute(null); await Idle();
+            shell.ToggleThemeCommand.Execute(null);
+            await Idle();
             Screenshot((FrameworkElement)window.Content, Path.Combine(root, "artifacts/screenshots/live-xaml-binding-source-light.png"));
             shell.ToggleThemeCommand.Execute(null);
             Assert.Contains(model.Bindings, property => property.Binding?.Details?.Evidence.Any(e => e.Kind == "MissingMember") == true);
@@ -1469,7 +1581,10 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
                 Assert.Contains("file changed after", model.SourceEditStatus);
                 Assert.EndsWith("<!-- saved externally during review -->", await File.ReadAllTextAsync(sourceEditor.State.Path));
             }
-            finally { await File.WriteAllBytesAsync(sourceEditor.State.Path, originalBytes); }
+            finally
+            {
+                await File.WriteAllBytesAsync(sourceEditor.State.Path, originalBytes);
+            }
 
             var sourceWrite = model.WritePropertyToSourceCommand.ExecuteAsync(null);
             await WaitForSourceReviewAsync(sourceWrite);
@@ -1544,7 +1659,8 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
             await Idle();
             Assert.True(manager.Layout.Descendents().OfType<LayoutAnchorable>().Single(t => t.ContentId == "LiveInspection").IsSelected);
             Screenshot((FrameworkElement)window.Content, Path.Combine(root, "artifacts/screenshots/live-xaml.png"));
-            shell.ToggleThemeCommand.Execute(null); await Idle();
+            shell.ToggleThemeCommand.Execute(null);
+            await Idle();
             Screenshot((FrameworkElement)window.Content, Path.Combine(root, "artifacts/screenshots/live-xaml-light.png"));
             shell.ToggleThemeCommand.Execute(null);
             Assert.True(model.TogglePickingCommand.CanExecute(null));
@@ -1584,7 +1700,8 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
             await model.RefreshCommand.ExecuteAsync(null);
             await Idle();
             Screenshot((FrameworkElement)window.Content, Path.Combine(root, "artifacts/screenshots/live-xaml-layout.png"));
-            shell.ToggleThemeCommand.Execute(null); await Idle();
+            shell.ToggleThemeCommand.Execute(null);
+            await Idle();
             Screenshot((FrameworkElement)window.Content, Path.Combine(root, "artifacts/screenshots/live-xaml-layout-light.png"));
             shell.ToggleThemeCommand.Execute(null);
             runtimeLayoutToggle.IsChecked = false;
@@ -1664,8 +1781,14 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
                 using var shutdown = new CancellationTokenSource(TimeSpan.FromSeconds(5));
                 if (process != null)
                 {
-                    try { await process.WaitForExitAsync(shutdown.Token); }
-                    catch (OperationCanceledException) { if (!process.HasExited) process.Kill(entireProcessTree: true); }
+                    try
+                    {
+                        await process.WaitForExitAsync(shutdown.Token);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        if (!process.HasExited) process.Kill(entireProcessTree: true);
+                    }
                 }
             }
             process?.Dispose();
@@ -1674,7 +1797,11 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
 
     private static IEnumerable<RuntimeNodeViewModel> RuntimeNodes(IEnumerable<RuntimeNodeViewModel> roots)
     {
-        foreach (var node in roots) { yield return node; foreach (var child in RuntimeNodes(node.Children)) yield return child; }
+        foreach (var node in roots)
+        {
+            yield return node;
+            foreach (var child in RuntimeNodes(node.Children)) yield return child;
+        }
     }
 
     private static async Task VerifyRuntimeAppearanceAsync(string root, MainWindow window, DockingManager manager, ShellViewModel shell)
@@ -1697,7 +1824,8 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         Assert.Equal("Unapplied appearance draft", model.EditedValue);
         await Idle();
         Screenshot((FrameworkElement)window.Content, Path.Combine(root, "artifacts/screenshots/live-xaml-appearance.png"));
-        shell.ToggleThemeCommand.Execute(null); await Idle();
+        shell.ToggleThemeCommand.Execute(null);
+        await Idle();
         Screenshot((FrameworkElement)window.Content, Path.Combine(root, "artifacts/screenshots/live-xaml-appearance-light.png"));
         shell.ToggleThemeCommand.Execute(null);
         model.SelectedTabIndex = 0;
@@ -1732,7 +1860,8 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         await shell.OpenDocumentAsync(path);
         var editor = shell.ActiveDocument!;
         var model = shell.Designer;
-        model.Mode = PreviewMode.Source; model.AutoRefresh = false;
+        model.Mode = PreviewMode.Source;
+        model.AutoRefresh = false;
         await shell.OpenDesignerCommand.ExecuteAsync(null);
         Assert.True(model.IsCurrent, model.Status);
         var pane = manager.Layout.Descendents().OfType<LayoutAnchorable>().Single(item => item.ContentId == "Designer");
@@ -1765,12 +1894,15 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         Assert.True(model.IsCurrent, model.Status);
         await Idle();
         Screenshot((FrameworkElement)window.Content, Path.Combine(root, "artifacts/screenshots/xaml-preview-appearance.png"));
-        shell.ToggleThemeCommand.Execute(null); await Idle();
+        shell.ToggleThemeCommand.Execute(null);
+        await Idle();
         Screenshot((FrameworkElement)window.Content, Path.Combine(root, "artifacts/screenshots/xaml-preview-appearance-light.png"));
         shell.ToggleThemeCommand.Execute(null);
-        await Select("DynamicText"); await Refresh();
+        await Select("DynamicText");
+        await Refresh();
         Assert.Contains(model.AppearanceDetails.Facts, fact => fact.Name == "Local DynamicResource key" && fact.Value.Contains("Accent", StringComparison.Ordinal));
-        await Select("StaticText"); await Refresh();
+        await Select("StaticText");
+        await Refresh();
         Assert.Contains(model.AppearanceDetails.ResourceEvents, item => item.Key.Contains("Accent", StringComparison.Ordinal));
         var appearancePanel = Descendants<WpfStudio.App.Features.Appearance.AppearancePanel>(paneView).Single();
         foreach (var expander in Descendants<Expander>(appearancePanel))
@@ -1787,7 +1919,8 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         Assert.False(model.RefreshAppearanceCommand.CanExecute(null));
         editor.State.Content = source;
         Descendants<TabItem>(paneView).Single(tab => Equals(tab.Header, "Properties")).IsSelected = true;
-        Assert.True(await shell.CloseDocumentAsync(editor)); pane.Hide();
+        Assert.True(await shell.CloseDocumentAsync(editor));
+        pane.Hide();
 
         async Task Select(string name)
         {
@@ -1852,7 +1985,9 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         await shell.OpenDocumentAsync(path);
         var editor = shell.ActiveDocument!;
         var model = shell.Designer;
-        model.Mode = PreviewMode.Source; model.AutoRefresh = false; model.UseDesignTimeValues = true;
+        model.Mode = PreviewMode.Source;
+        model.AutoRefresh = false;
+        model.UseDesignTimeValues = true;
         model.ApplicationResourcePath = "App.xaml";
         await shell.OpenDesignerCommand.ExecuteAsync(null);
         await model.OpenAsync(editor.State, Path.Combine(outputDirectory, "WpfStudio.PreviewFixture.dll"), directory, "WpfStudio.PreviewFixture");
@@ -1867,7 +2002,8 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         await InspectMessage("Design-time order title");
         Assert.Contains("design baseline", model.SelectedProperty!.ValueSource);
         Assert.False(model.WritePropertyToSourceCommand.CanExecute(null));
-        await Idle(); AssertInspectorRoom();
+        await Idle();
+        AssertInspectorRoom();
         Screenshot((FrameworkElement)window.Content, Path.Combine(root, "artifacts/screenshots/xaml-design-time-values.png"));
         designValues.IsChecked = false;
         Assert.False(model.IsCurrent);
@@ -1885,7 +2021,8 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
             Assert.Equal(source, editor.State.Content);
             Assert.Equal(source, await File.ReadAllTextAsync(path));
         }
-        await Idle(); AssertInspectorRoom();
+        await Idle();
+        AssertInspectorRoom();
         Screenshot((FrameworkElement)window.Content, Path.Combine(root, "artifacts/screenshots/xaml-preview-scenarios.png"));
         var updateSnapshot = Descendants<Button>(paneView).Single(item =>
             System.Windows.Automation.AutomationProperties.GetName(item) == "Update preview snapshot");
@@ -1902,11 +2039,13 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         Assert.True(model.SelectedProperty.IsOverridden);
         Assert.Equal("Draft retained across observation", model.EditedValue);
         Assert.Equal(source, editor.State.Content);
-        await Idle(); AssertInspectorRoom();
+        await Idle();
+        AssertInspectorRoom();
         Screenshot((FrameworkElement)window.Content, Path.Combine(root, "artifacts/screenshots/xaml-preview-snapshot.png"));
         await model.ResetPropertyCommand.ExecuteAsync(null);
         Assert.Equal("Unable to load orders", model.SelectedProperty!.Value);
-        shell.ToggleThemeCommand.Execute(null); await Idle();
+        shell.ToggleThemeCommand.Execute(null);
+        await Idle();
         Screenshot((FrameworkElement)window.Content, Path.Combine(root, "artifacts/screenshots/xaml-preview-scenarios-light.png"));
         shell.ToggleThemeCommand.Execute(null);
         selector.SelectedItem = model.Scenarios.Items.Single(item => item.Name == "Injected view");
@@ -1981,7 +2120,8 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         await File.WriteAllTextAsync(path, source);
         await shell.OpenDocumentAsync(path);
         var document = shell.ActiveDocument!;
-        await shell.OpenDesignerCommand.ExecuteAsync(null); await Idle();
+        await shell.OpenDesignerCommand.ExecuteAsync(null);
+        await Idle();
         var model = shell.Designer;
         Assert.True(model.IsCurrent, model.Status + "\n" + string.Join("\n", model.Diagnostics.Select(d => d.Message)));
         Assert.NotEmpty(model.Image!);
@@ -2022,7 +2162,8 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         Assert.Equal(source, document.State.Content);
         await Idle();
         Screenshot((FrameworkElement)window.Content, Path.Combine(root, "artifacts/screenshots/xaml-preview-binding-source.png"));
-        shell.ToggleThemeCommand.Execute(null); await Idle();
+        shell.ToggleThemeCommand.Execute(null);
+        await Idle();
         Screenshot((FrameworkElement)window.Content, Path.Combine(root, "artifacts/screenshots/xaml-preview-binding-source-light.png"));
         shell.ToggleThemeCommand.Execute(null);
         await VerifyBindingExplanationAsync(paneView, model.BindingExplanation);
@@ -2047,19 +2188,22 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         await Idle();
         Assert.False(plainPreview.SequenceEqual(RenderPixels(previewSurface)), "Layout overlay should visibly change the rendered preview surface.");
         Screenshot((FrameworkElement)window.Content, Path.Combine(root, "artifacts/screenshots/xaml-designer-layout-details.png"));
-        shell.ToggleThemeCommand.Execute(null); await Idle();
+        shell.ToggleThemeCommand.Execute(null);
+        await Idle();
         Screenshot((FrameworkElement)window.Content, Path.Combine(root, "artifacts/screenshots/xaml-designer-layout-details-light.png"));
         shell.ToggleThemeCommand.Execute(null);
         designerLayoutToggle.IsChecked = false;
         Descendants<TabItem>(paneView).Single(tab => Equals(tab.Header, "Properties")).IsSelected = true;
         var bounds = greeting.Node.Bounds!;
-        await model.PickAsync(bounds.X + bounds.Width / 2, bounds.Y + bounds.Height / 2); await Idle();
+        await model.PickAsync(bounds.X + bounds.Width / 2, bounds.Y + bounds.Height / 2);
+        await Idle();
         Assert.Equal("Greeting", model.SelectedNode!.Node.Name);
         Assert.True(model.SelectedNode.IsSelected);
         model.SelectedProperty = model.Properties.Single(p => p.Name == "Text");
         Assert.Equal("Local", model.SelectedProperty.ValueSource);
         model.EditedValue = "Edited in preview";
-        await model.ApplyPropertyCommand.ExecuteAsync(null); await Idle();
+        await model.ApplyPropertyCommand.ExecuteAsync(null);
+        await Idle();
         Assert.Equal(source, document.State.Content);
         Assert.Equal("Edited in preview", model.SelectedProperty!.Value);
         var propertiesGrid = Descendants<DataGrid>((FrameworkElement)pane.Content).Single();
@@ -2068,9 +2212,11 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         Assert.True(propertiesGrid.ItemContainerGenerator.ContainerFromItem(model.SelectedProperty) != null,
             $"Selected property {model.SelectedProperty.Name}, index {propertiesGrid.SelectedIndex}, follow {Interaction.GetFollowSelection(propertiesGrid)}, loaded {propertiesGrid.IsLoaded}, size {propertiesGrid.RenderSize}; scroll: " +
             string.Join("; ", Descendants<ScrollViewer>(propertiesGrid).Select(scroll => $"{scroll.VerticalOffset}/{scroll.ExtentHeight}, viewport {scroll.ViewportHeight}")));
-        await model.ResetPropertyCommand.ExecuteAsync(null); await Idle();
+        await model.ResetPropertyCommand.ExecuteAsync(null);
+        await Idle();
         Assert.Equal("Live XAML preview", model.SelectedProperty!.Value);
-        shell.ToggleThemeCommand.Execute(null); await Idle();
+        shell.ToggleThemeCommand.Execute(null);
+        await Idle();
         Screenshot((FrameworkElement)window.Content, Path.Combine(root, "artifacts/screenshots/xaml-designer-light.png"));
         shell.ToggleThemeCommand.Execute(null);
         model.AutoRefresh = false;
@@ -2089,7 +2235,10 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
             var finished = await Task.WhenAny(diffOpened.Task, writeSource).WaitAsync(TimeSpan.FromSeconds(15));
             Assert.True(shell.IsPreviewOpen, model.Status);
         }
-        finally { shell.PropertyChanged -= diffChanged; }
+        finally
+        {
+            shell.PropertyChanged -= diffChanged;
+        }
         Assert.Equal(source, document.State.Content);
         Assert.Contains("Written &amp; saved", Assert.Single(shell.ChangeReview.Changes).After);
         await Idle();
@@ -2186,6 +2335,7 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
     }
 
     private static Task Idle() => Dispatcher.CurrentDispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle).Task;
+
     private static IEnumerable<T> Descendants<T>(DependencyObject owner) where T : DependencyObject
     {
         for (var i = 0; i < VisualTreeHelper.GetChildrenCount(owner); i++)
@@ -2195,12 +2345,14 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
             foreach (var nested in Descendants<T>(child)) yield return nested;
         }
     }
+
     private static string FindRepository()
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
             if (File.Exists(Path.Combine(directory.FullName, "samples/CounterApp/CounterApp.csproj"))) return directory.FullName;
         throw new DirectoryNotFoundException("Repository root not found");
     }
+
     private static byte[] RenderPixels(FrameworkElement content)
     {
         var width = Math.Max(1, (int)Math.Ceiling(content.ActualWidth));
@@ -2218,9 +2370,12 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         var bitmap = new RenderTargetBitmap((int)content.ActualWidth, (int)content.ActualHeight, 96, 96, PixelFormats.Pbgra32);
         bitmap.Render(content);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        var encoder = new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(bitmap));
-        using var stream = File.Create(path); encoder.Save(stream);
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+        using var stream = File.Create(path);
+        encoder.Save(stream);
     }
+
     /// <summary>A save resumes after file IO, so its message is the one most likely to leave the UI thread, explicit or timed.</summary>
     private static async Task VerifySaveMessagesAsync(string data, ShellViewModel shell, MessageProbe messages)
     {
@@ -2245,11 +2400,17 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         private readonly int _uiThread = Environment.CurrentManagedThreadId;
         public HashSet<string> Seen { get; } = [];
         public List<string> OffThread { get; } = [];
+
         public MessageProbe(IMessenger messenger)
         {
-            Listen<WorkspaceChangedMessage>(messenger); Listen<ShowToolMessage>(messenger); Listen<DocumentSavedMessage>(messenger); Listen<ThemeChangedMessage>(messenger);
-            Listen<DebuggerStateMessage>(messenger); Listen<DebuggerSourceMessage>(messenger);
+            Listen<WorkspaceChangedMessage>(messenger);
+            Listen<ShowToolMessage>(messenger);
+            Listen<DocumentSavedMessage>(messenger);
+            Listen<ThemeChangedMessage>(messenger);
+            Listen<DebuggerStateMessage>(messenger);
+            Listen<DebuggerSourceMessage>(messenger);
         }
+
         private void Listen<TMessage>(IMessenger messenger) where TMessage : class => messenger.Register<TMessage>(this, (_, _) =>
         {
             lock (Seen)
@@ -2259,12 +2420,19 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
             }
         });
     }
+
     private sealed class BindingErrors : TraceListener
     {
         public List<string> Messages { get; } = [];
-        public override void Write(string? message) { if (!string.IsNullOrWhiteSpace(message)) Messages.Add(message); }
+
+        public override void Write(string? message)
+        {
+            if (!string.IsNullOrWhiteSpace(message)) Messages.Add(message);
+        }
+
         public override void WriteLine(string? message) => Write(message);
     }
+
     private sealed class TestDialogs : IFileDialogService, IUserDialogService
     {
         public Queue<string?> Prompts { get; } = new();
@@ -2275,6 +2443,11 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         public Task<bool> ConfirmAsync(string title, string message) => Task.FromResult(false);
         public Task<SaveDecision> AskSaveAsync(string documentName) => Task.FromResult(SaveDecision.Cancel);
         public Task<string?> PromptAsync(string title, string message, string defaultValue = "") => Task.FromResult(Prompts.TryDequeue(out var value) ? value : null);
-        public Task ShowErrorAsync(string title, string message) { Errors.Add(title + ": " + message); return Task.CompletedTask; }
+
+        public Task ShowErrorAsync(string title, string message)
+        {
+            Errors.Add(title + ": " + message);
+            return Task.CompletedTask;
+        }
     }
 }

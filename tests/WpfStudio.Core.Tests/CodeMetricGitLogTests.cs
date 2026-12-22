@@ -97,7 +97,11 @@ public sealed class CodeMetricGitLogTests : IDisposable
         var start = new ProcessStartInfo("git") { WorkingDirectory = _root, RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8 };
         foreach (var argument in new[] { "-c", "user.name=Metrics Test", "-c", "user.email=metrics@example.invalid", "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false" }.Concat(arguments))
             start.ArgumentList.Add(argument);
-        if (date is not null) { start.Environment["GIT_AUTHOR_DATE"] = date; start.Environment["GIT_COMMITTER_DATE"] = date; }
+        if (date is not null)
+        {
+            start.Environment["GIT_AUTHOR_DATE"] = date;
+            start.Environment["GIT_COMMITTER_DATE"] = date;
+        }
         using var process = Process.Start(start)!;
         var output = process.StandardOutput.ReadToEndAsync();
         var error = process.StandardError.ReadToEndAsync();

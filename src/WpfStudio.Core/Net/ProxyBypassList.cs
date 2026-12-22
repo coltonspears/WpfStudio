@@ -21,10 +21,18 @@ public sealed class ProxyBypassList
         foreach (var raw in text.Split([';', ',', ' ', '\n', '\r', '\t'], StringSplitOptions.RemoveEmptyEntries))
         {
             var item = raw.Trim();
-            if (item.Equals("<local>", StringComparison.OrdinalIgnoreCase)) { entries.Add(new Entry(null, null, null, Local: true)); continue; }
+            if (item.Equals("<local>", StringComparison.OrdinalIgnoreCase))
+            {
+                entries.Add(new Entry(null, null, null, Local: true));
+                continue;
+            }
             string? scheme = null;
             var schemeEnd = item.IndexOf("://", StringComparison.Ordinal);
-            if (schemeEnd > 0) { scheme = item[..schemeEnd]; item = item[(schemeEnd + 3)..]; }
+            if (schemeEnd > 0)
+            {
+                scheme = item[..schemeEnd];
+                item = item[(schemeEnd + 3)..];
+            }
             item = item.TrimEnd('/');
             int? port = null;
             // A port follows the last colon, unless the host is an IPv6 literal without brackets.
@@ -33,7 +41,11 @@ public sealed class ProxyBypassList
             var afterBracket = item.StartsWith('[') && colon > item.IndexOf(']', StringComparison.Ordinal);
             if (singleColon || afterBracket)
             {
-                if (int.TryParse(item[(colon + 1)..], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var parsed)) { port = parsed; item = item[..colon]; }
+                if (int.TryParse(item[(colon + 1)..], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var parsed))
+                {
+                    port = parsed;
+                    item = item[..colon];
+                }
                 else if (item[(colon + 1)..] == "*") item = item[..colon];
             }
             item = item.Trim('[', ']');
@@ -46,7 +58,11 @@ public sealed class ProxyBypassList
     {
         foreach (var entry in _entries)
         {
-            if (entry.Local) { if (IsSingleLabel(destination)) return true; continue; }
+            if (entry.Local)
+            {
+                if (IsSingleLabel(destination)) return true;
+                continue;
+            }
             if (entry.Scheme is not null && !entry.Scheme.Equals(destination.Scheme, StringComparison.OrdinalIgnoreCase)) continue;
             if (entry.Port is { } port && port != destination.Port) continue;
             if (WildcardMatch(entry.Host!, destination.IdnHost.Trim('[', ']'))) return true;
@@ -73,9 +89,21 @@ public sealed class ProxyBypassList
         int p = 0, t = 0, star = -1, mark = 0;
         while (t < text.Length)
         {
-            if (p < pattern.Length && pattern[p] != '*' && char.ToUpperInvariant(pattern[p]) == char.ToUpperInvariant(text[t])) { p++; t++; }
-            else if (p < pattern.Length && pattern[p] == '*') { star = p++; mark = t; }
-            else if (star >= 0) { p = star + 1; t = ++mark; }
+            if (p < pattern.Length && pattern[p] != '*' && char.ToUpperInvariant(pattern[p]) == char.ToUpperInvariant(text[t]))
+            {
+                p++;
+                t++;
+            }
+            else if (p < pattern.Length && pattern[p] == '*')
+            {
+                star = p++;
+                mark = t;
+            }
+            else if (star >= 0)
+            {
+                p = star + 1;
+                t = ++mark;
+            }
             else return false;
         }
         while (p < pattern.Length && pattern[p] == '*') p++;

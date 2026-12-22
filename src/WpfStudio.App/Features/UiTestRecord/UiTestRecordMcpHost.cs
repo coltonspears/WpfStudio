@@ -24,6 +24,7 @@ public sealed class UiTestRecordMcpHost(IUiDispatcher dispatcher, StudioMcpHost 
     public Task<string> StartAsync(bool clear, CancellationToken cancellationToken) => OnShellAsync(shell => shell.StartUiTestRecordingForAgentAsync(clear, cancellationToken), cancellationToken);
     public Task<UiTestRecordSnapshot> StopAsync(CancellationToken cancellationToken) => OnShellAsync(shell => shell.StopUiTestRecordingForAgentAsync(cancellationToken), cancellationToken);
     public Task<UiTestRecordSnapshot> StepsAsync(CancellationToken cancellationToken) => OnShellAsync(shell => shell.UiTestStepsForAgentAsync(cancellationToken), cancellationToken);
+
     public Task<UiTestRecordGenerateContext> GenerateContextAsync(string? testProject, CancellationToken cancellationToken) =>
         OnShellAsync(shell => shell.UiTestGenerateContextForAgentAsync(testProject, cancellationToken), cancellationToken);
 
@@ -32,10 +33,19 @@ public sealed class UiTestRecordMcpHost(IUiDispatcher dispatcher, StudioMcpHost 
         Task<T>? started = null;
         await dispatcher.InvokeAsync(() =>
         {
-            try { started = call(Shell); }
-            catch (Exception ex) { started = Task.FromException<T>(ex); }
+            try
+            {
+                started = call(Shell);
+            }
+            catch (Exception ex)
+            {
+                started = Task.FromException<T>(ex);
+            }
         }, cancellationToken).ConfigureAwait(false);
-        try { return await started!.ConfigureAwait(false); }
+        try
+        {
+            return await started!.ConfigureAwait(false);
+        }
         catch (Exception ex) when (ex is not (OperationCanceledException or InvalidOperationException))
         {
             // A connection that broke or a file that could not be read still reaches the model as a sentence.

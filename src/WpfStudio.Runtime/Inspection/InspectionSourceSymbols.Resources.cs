@@ -23,7 +23,11 @@ public static partial class InspectionSourceSymbols
         foreach (var handle in metadata.MethodDefinitions)
         {
             token.ThrowIfCancellationRequested();
-            if (++methods > 65_536 || resources.Count >= MaximumDocuments) { truncated = true; break; }
+            if (++methods > 65_536 || resources.Count >= MaximumDocuments)
+            {
+                truncated = true;
+                break;
+            }
             var method = metadata.GetMethodDefinition(handle);
             if (metadata.GetString(method.Name) != "InitializeComponent" || method.RelativeVirtualAddress == 0) continue;
             try
@@ -36,12 +40,19 @@ public static partial class InspectionSourceSymbols
                 path = System.IO.Path.GetFullPath(path);
                 if (!paths.Contains(path)) continue;
                 var body = pe.GetMethodBody(method.RelativeVirtualAddress);
-                if (body.Size > 65_536) { truncated = true; continue; }
+                if (body.Size > 65_536)
+                {
+                    truncated = true;
+                    continue;
+                }
                 if (!TryReadComponentUri(body.GetILBytes() ?? [], metadata, out var uri)) continue;
                 if (ambiguous.Contains(uri)) continue;
                 var candidate = new InspectionSourceResource(uri, path);
                 if (resources.TryGetValue(uri, out var previous) && !string.Equals(previous.DocumentPath, path, StringComparison.OrdinalIgnoreCase))
-                { resources.Remove(uri); ambiguous.Add(uri); }
+                {
+                    resources.Remove(uri);
+                    ambiguous.Add(uri);
+                }
                 else resources[uri] = candidate;
             }
             catch (Exception exception) when (IsReadFailure(exception)) { }

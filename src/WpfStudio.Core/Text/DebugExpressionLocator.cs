@@ -74,14 +74,25 @@ public static class DebugExpressionLocator
             var c = text[i];
             if (inString)
             {
-                if (verbatim) { if (c == '"' && (i + 1 >= position || text[i + 1] != '"')) inString = false; else if (c == '"') i++; }
+                if (verbatim)
+                {
+                    if (c == '"' && (i + 1 >= position || text[i + 1] != '"')) inString = false; else if (c == '"') i++;
+                }
                 else if (c == '\\') i++;
                 else if (c == '"') inString = false;
                 continue;
             }
-            if (inChar) { if (c == '\\') i++; else if (c == '\'') inChar = false; continue; }
+            if (inChar)
+            {
+                if (c == '\\') i++; else if (c == '\'') inChar = false;
+                continue;
+            }
             if (c == '/' && i + 1 < text.Length && text[i + 1] == '/') return true;
-            if (c == '"') { inString = true; verbatim = i > lineStart && text[i - 1] == '@'; }
+            if (c == '"')
+            {
+                inString = true;
+                verbatim = i > lineStart && text[i - 1] == '@';
+            }
             else if (c == '\'') inChar = true;
         }
         return inString || inChar;

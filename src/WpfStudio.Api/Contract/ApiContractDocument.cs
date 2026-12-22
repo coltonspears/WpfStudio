@@ -134,7 +134,11 @@ public sealed class ApiContractDocument
         foreach (var (template, pathNode) in root.Object("paths") ?? [])
         {
             var (resolved, problem) = Resolve(new ApiContractNode(pathNode, _main));
-            if (problem is not null) { _problems.Add($"{template}: {problem}"); continue; }
+            if (problem is not null)
+            {
+                _problems.Add($"{template}: {problem}");
+                continue;
+            }
             if (resolved.Object is not { } pathItem) continue;
             foreach (var method in OperationMethods)
             {
@@ -194,8 +198,14 @@ public sealed class ApiContractDocument
         if (System.IO.Path.IsPathRooted(file)) return (null, "only files next to the description, named by a relative path, are read.");
         if (from.Directory is null || _folder is null) return (null, "the description was not read from a file, so the files beside it are not known.");
         string full;
-        try { full = System.IO.Path.GetFullPath(System.IO.Path.Combine(from.Directory, Uri.UnescapeDataString(file))); }
-        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException) { return (null, "it is not a valid file path."); }
+        try
+        {
+            full = System.IO.Path.GetFullPath(System.IO.Path.Combine(from.Directory, Uri.UnescapeDataString(file)));
+        }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return (null, "it is not a valid file path.");
+        }
         var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
         var folder = System.IO.Path.TrimEndingDirectorySeparator(_folder) + System.IO.Path.DirectorySeparatorChar;
         if (!full.StartsWith(folder, comparison)) return (null, "it lies outside the description's folder, and only files in that folder or below it are read.");
@@ -221,10 +231,19 @@ public sealed class ApiContractDocument
             {
                 var part = reference.IndexOf('#', StringComparison.Ordinal) is var hash and >= 0 ? reference[..hash] : reference;
                 var (path, refused) = Locate(part, file);
-                if (refused is not null) { Note($"'{reference}' is not followed: {refused}"); continue; }
+                if (refused is not null)
+                {
+                    Note($"'{reference}' is not followed: {refused}");
+                    continue;
+                }
                 if (_files.ContainsKey(path!) || _refused.ContainsKey(path!)) continue;
                 var why = Read(path!, file.Depth + 1, out var loaded);
-                if (why is not null) { _refused[path!] = why; Note($"'{reference}' is not followed: {why}"); continue; }
+                if (why is not null)
+                {
+                    _refused[path!] = why;
+                    Note($"'{reference}' is not followed: {why}");
+                    continue;
+                }
                 _files[path!] = loaded!;
                 queue.Enqueue(loaded!);
             }
@@ -244,8 +263,14 @@ public sealed class ApiContractDocument
             file = new ApiContractFile(StructuredText.Parse(File.ReadAllText(path)), path, depth);
             return null;
         }
-        catch (FormatException exception) { return $"{System.IO.Path.GetFileName(path)} could not be read: {exception.Message}"; }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return $"{System.IO.Path.GetFileName(path)} could not be read: {exception.Message}"; }
+        catch (FormatException exception)
+        {
+            return $"{System.IO.Path.GetFileName(path)} could not be read: {exception.Message}";
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return $"{System.IO.Path.GetFileName(path)} could not be read: {exception.Message}";
+        }
     }
 
     private void Note(string problem)

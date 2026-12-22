@@ -50,15 +50,27 @@ public static class CurlImporter
         for (var i = 1; i < arguments.Count; i++)
         {
             var argument = arguments[i];
-            if (argument == "--") { if (i + 1 < arguments.Count) url ??= arguments[++i]; continue; }
-            if (!argument.StartsWith('-') || argument == "-") { url ??= argument; continue; }
+            if (argument == "--")
+            {
+                if (i + 1 < arguments.Count) url ??= arguments[++i];
+                continue;
+            }
+            if (!argument.StartsWith('-') || argument == "-")
+            {
+                url ??= argument;
+                continue;
+            }
             // Short options may be combined (-sSL) and take their value attached (-XPOST, -H'Accept: x').
             if (!argument.StartsWith("--", StringComparison.Ordinal))
             {
                 for (var j = 1; j < argument.Length; j++)
                 {
                     var option = "-" + argument[j];
-                    if (!ShortWithValue.Contains(argument[j])) { Flag(option); continue; }
+                    if (!ShortWithValue.Contains(argument[j]))
+                    {
+                        Flag(option);
+                        continue;
+                    }
                     var value = j + 1 < argument.Length ? argument[(j + 1)..] : Next(ref i);
                     Option(option, value);
                     break;
@@ -131,13 +143,24 @@ public static class CurlImporter
         {
             switch (option)
             {
-                case "-k" or "--insecure": request.Settings.VerifyCertificates = false; break;
-                case "-L" or "--location": request.Settings.FollowRedirects = true; break;
-                case "-G" or "--get": get = true; break;
-                case "-I" or "--head": method = "HEAD"; break;
+                case "-k" or "--insecure":
+                    request.Settings.VerifyCertificates = false;
+                    break;
+                case "-L" or "--location":
+                    request.Settings.FollowRedirects = true;
+                    break;
+                case "-G" or "--get":
+                    get = true;
+                    break;
+                case "-I" or "--head":
+                    method = "HEAD";
+                    break;
                 // The client asks for compressed bodies and unpacks them itself; nothing else in this list changes what is sent.
-                case "--compressed" or "-s" or "--silent" or "-S" or "--show-error" or "-v" or "--verbose" or "-i" or "--include" or "-f" or "--fail" or "-N" or "--no-buffer" or "-#" or "--progress-bar" or "--http1.1" or "--http2" or "--globoff" or "-g": break;
-                default: ignored.Add(option); break;
+                case "--compressed" or "-s" or "--silent" or "-S" or "--show-error" or "-v" or "--verbose" or "-i" or "--include" or "-f" or "--fail" or "-N" or "--no-buffer" or "-#" or "--progress-bar" or "--http1.1" or "--http2" or "--globoff" or "-g":
+                    break;
+                default:
+                    ignored.Add(option);
+                    break;
             }
         }
 
@@ -145,15 +168,23 @@ public static class CurlImporter
         {
             switch (option)
             {
-                case "-X" or "--request": method = value.Trim(); break;
-                case "--url": url ??= value; break;
+                case "-X" or "--request":
+                    method = value.Trim();
+                    break;
+                case "--url":
+                    url ??= value;
+                    break;
                 case "-H" or "--header":
                     var colon = value.IndexOf(':', StringComparison.Ordinal);
                     if (colon > 0) request.Headers.Add(new KeyValue(value[..colon].Trim(), value[(colon + 1)..].Trim()));
                     else if (value.TrimEnd().EndsWith(';')) request.Headers.Add(new KeyValue(value.TrimEnd().TrimEnd(';').Trim(), ""));
                     break;
-                case "-A" or "--user-agent": request.Headers.Add(new KeyValue("User-Agent", value)); break;
-                case "-e" or "--referer": request.Headers.Add(new KeyValue("Referer", value)); break;
+                case "-A" or "--user-agent":
+                    request.Headers.Add(new KeyValue("User-Agent", value));
+                    break;
+                case "-e" or "--referer":
+                    request.Headers.Add(new KeyValue("Referer", value));
+                    break;
                 case "-d" or "--data" or "--data-ascii" or "--data-binary" or "--data-raw":
                     // --data-raw never reads a file; the others do with @file, which becomes a file body by its path.
                     if (option != "--data-raw" && value.StartsWith('@') && value.Length > 1)
@@ -164,7 +195,9 @@ public static class CurlImporter
                     }
                     data.Add(value);
                     break;
-                case "--data-urlencode": urlEncoded.Add(value); break;
+                case "--data-urlencode":
+                    urlEncoded.Add(value);
+                    break;
                 case "--json":
                     data.Add(value);
                     dataIsJson = true;
@@ -175,7 +208,9 @@ public static class CurlImporter
                     var separator = value.IndexOf(':', StringComparison.Ordinal);
                     request.Auth = new ApiAuth { Kind = AuthKind.Basic, UserName = separator < 0 ? value : value[..separator], Password = separator < 0 ? "" : value[(separator + 1)..] };
                     break;
-                case "--oauth2-bearer": request.Auth = new ApiAuth { Kind = AuthKind.Bearer, Token = value }; break;
+                case "--oauth2-bearer":
+                    request.Auth = new ApiAuth { Kind = AuthKind.Bearer, Token = value };
+                    break;
                 case "-F" or "--form" or "--form-string":
                     request.BodyMode = BodyMode.Multipart;
                     request.Form.Add(FormRow(value, literal: option == "--form-string"));
@@ -187,8 +222,12 @@ public static class CurlImporter
                 case "-m" or "--max-time":
                     if (double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds) && seconds > 0) request.Settings.TimeoutSeconds = (int)Math.Ceiling(Math.Min(seconds, int.MaxValue));
                     break;
-                case "-x" or "--proxy": warnings.Add("The command's proxy was not carried over; the request uses the proxy in Settings › Network."); break;
-                default: ignored.Add(option); break;
+                case "-x" or "--proxy":
+                    warnings.Add("The command's proxy was not carried over; the request uses the proxy in Settings › Network.");
+                    break;
+                default:
+                    ignored.Add(option);
+                    break;
             }
         }
     }
@@ -247,8 +286,14 @@ public static class CurlImporter
 
     private static string Decode(string text)
     {
-        try { return Uri.UnescapeDataString(text.Replace('+', ' ')); }
-        catch (UriFormatException) { return text; }
+        try
+        {
+            return Uri.UnescapeDataString(text.Replace('+', ' '));
+        }
+        catch (UriFormatException)
+        {
+            return text;
+        }
     }
 
     private static string NameFor(ApiRequest request)
@@ -279,10 +324,17 @@ public static class CurlImporter
         while (i < text.Length)
         {
             var c = text[i];
-            if (IsLineContinuation(text, i, cmd, powershell, out var skip)) { i += skip; continue; }
+            if (IsLineContinuation(text, i, cmd, powershell, out var skip))
+            {
+                i += skip;
+                continue;
+            }
             if (char.IsWhiteSpace(c))
             {
-                if (inArgument) { Add(); }
+                if (inArgument)
+                {
+                    Add();
+                }
                 i++;
                 continue;
             }
@@ -304,10 +356,26 @@ public static class CurlImporter
             }
             else if (c == '$' && !cmd && !powershell && i + 1 < text.Length && text[i + 1] == '\'') i = AnsiC(text, i + 2, current);
             else if (c == '"') i = DoubleQuoted(text, i + 1, current, cmd, powershell);
-            else if (c == '\\' && !cmd && !powershell && i + 1 < text.Length) { current.Append(text[i + 1]); i += 2; }
-            else if (c == '\\' && cmd && i + 1 < text.Length && text[i + 1] == '"') { current.Append('"'); i += 2; }
-            else if (c == '`' && powershell && i + 1 < text.Length) { current.Append(text[i + 1]); i += 2; }
-            else { current.Append(c); i++; }
+            else if (c == '\\' && !cmd && !powershell && i + 1 < text.Length)
+            {
+                current.Append(text[i + 1]);
+                i += 2;
+            }
+            else if (c == '\\' && cmd && i + 1 < text.Length && text[i + 1] == '"')
+            {
+                current.Append('"');
+                i += 2;
+            }
+            else if (c == '`' && powershell && i + 1 < text.Length)
+            {
+                current.Append(text[i + 1]);
+                i += 2;
+            }
+            else
+            {
+                current.Append(c);
+                i++;
+            }
         }
         if (inArgument) Add();
         return arguments;
@@ -327,11 +395,20 @@ public static class CurlImporter
         var builder = new StringBuilder(text.Length);
         for (var i = 0; i < text.Length; i++)
         {
-            if (text[i] != '^' || i + 1 >= text.Length) { builder.Append(text[i]); continue; }
+            if (text[i] != '^' || i + 1 >= text.Length)
+            {
+                builder.Append(text[i]);
+                continue;
+            }
             var j = i + 1;
             while (j < text.Length && text[j] is ' ' or '\t') j++;
             if (j < text.Length && text[j] == '\r') j++;
-            if (j < text.Length && text[j] == '\n') { builder.Append(' '); i = j; continue; }
+            if (j < text.Length && text[j] == '\n')
+            {
+                builder.Append(' ');
+                i = j;
+                continue;
+            }
             builder.Append(text[++i]);
         }
         return builder.ToString();
@@ -359,16 +436,40 @@ public static class CurlImporter
             if (c == '"')
             {
                 // cmd and PowerShell write a quote inside double quotes as two.
-                if ((cmd || powershell) && i + 1 < text.Length && text[i + 1] == '"') { into.Append('"'); i += 2; continue; }
+                if ((cmd || powershell) && i + 1 < text.Length && text[i + 1] == '"')
+                {
+                    into.Append('"');
+                    i += 2;
+                    continue;
+                }
                 return i + 1;
             }
-            if (cmd && c == '\\' && i + 1 < text.Length && text[i + 1] == '"') { into.Append('"'); i += 2; continue; }
-            if (powershell && c == '`' && i + 1 < text.Length) { into.Append(text[i + 1] switch { 'n' => '\n', 't' => '\t', 'r' => '\r', '0' => '\0', var other => other }); i += 2; continue; }
+            if (cmd && c == '\\' && i + 1 < text.Length && text[i + 1] == '"')
+            {
+                into.Append('"');
+                i += 2;
+                continue;
+            }
+            if (powershell && c == '`' && i + 1 < text.Length)
+            {
+                into.Append(text[i + 1] switch { 'n' => '\n', 't' => '\t', 'r' => '\r', '0' => '\0', var other => other });
+                i += 2;
+                continue;
+            }
             if (!cmd && !powershell && c == '\\' && i + 1 < text.Length)
             {
                 var next = text[i + 1];
-                if (next is '"' or '\\' or '$' or '`') { into.Append(next); i += 2; continue; }
-                if (next == '\n') { i += 2; continue; }
+                if (next is '"' or '\\' or '$' or '`')
+                {
+                    into.Append(next);
+                    i += 2;
+                    continue;
+                }
+                if (next == '\n')
+                {
+                    i += 2;
+                    continue;
+                }
             }
             into.Append(c);
             i++;
@@ -382,23 +483,52 @@ public static class CurlImporter
         {
             var c = text[i];
             if (c == '\'') return i + 1;
-            if (c != '\\' || i + 1 >= text.Length) { into.Append(c); i++; continue; }
+            if (c != '\\' || i + 1 >= text.Length)
+            {
+                into.Append(c);
+                i++;
+                continue;
+            }
             var next = text[i + 1];
             i += 2;
             switch (next)
             {
-                case 'n': into.Append('\n'); break;
-                case 't': into.Append('\t'); break;
-                case 'r': into.Append('\r'); break;
-                case 'a': into.Append('\a'); break;
-                case 'b': into.Append('\b'); break;
-                case 'e' or 'E': into.Append('\u001b'); break;
-                case 'f': into.Append('\f'); break;
-                case 'v': into.Append('\v'); break;
-                case 'x': i = Hex(text, i, 2, into); break;
-                case 'u': i = Hex(text, i, 4, into); break;
-                case 'U': i = Hex(text, i, 8, into); break;
-                default: into.Append(next); break;
+                case 'n':
+                    into.Append('\n');
+                    break;
+                case 't':
+                    into.Append('\t');
+                    break;
+                case 'r':
+                    into.Append('\r');
+                    break;
+                case 'a':
+                    into.Append('\a');
+                    break;
+                case 'b':
+                    into.Append('\b');
+                    break;
+                case 'e' or 'E':
+                    into.Append('\u001b');
+                    break;
+                case 'f':
+                    into.Append('\f');
+                    break;
+                case 'v':
+                    into.Append('\v');
+                    break;
+                case 'x':
+                    i = Hex(text, i, 2, into);
+                    break;
+                case 'u':
+                    i = Hex(text, i, 4, into);
+                    break;
+                case 'U':
+                    i = Hex(text, i, 8, into);
+                    break;
+                default:
+                    into.Append(next);
+                    break;
             }
         }
         throw new FormatException("A $'…' string is never closed.");

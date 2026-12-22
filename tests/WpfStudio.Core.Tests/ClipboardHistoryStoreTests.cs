@@ -59,7 +59,9 @@ public sealed class ClipboardHistoryStoreTests
     public void EntriesCanBeRemovedOneByOneOrAllAtOnce()
     {
         var store = new ClipboardHistoryStore();
-        store.Add(Copy("one")); store.Add(Copy("two")); store.Add(Copy("three"));
+        store.Add(Copy("one"));
+        store.Add(Copy("two"));
+        store.Add(Copy("three"));
         Assert.True(store.Remove(store.Entries[1]));
         Assert.Equal(["three", "one"], store.Entries.Select(entry => entry.Text));
         Assert.False(store.Remove(Copy("never copied")));

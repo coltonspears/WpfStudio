@@ -7,8 +7,10 @@ public sealed class InspectionSourceResolverTests
 {
     private static readonly InspectionModule Application = new("Demo", "Demo, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null",
         @"C:\workspace\bin\Demo.dll", Guid.NewGuid(), true);
+
     private static readonly InspectionSourceDocument Document = new(@"C:\workspace\Shared\ActualFile.xaml",
         new("8829d00f-11b8-4213-878b-770e8597ac16"), new string('A', 64));
+
     private static InspectionSourceSymbolsResult Symbols(InspectionModule module, string resource = "/Demo;component/Views/Main Window.xaml") =>
         new(module, [Document], Resources: [new(resource, Document.Path)]);
 
@@ -58,7 +60,11 @@ public sealed class InspectionSourceResolverTests
     {
         int reads = 0;
         var result = await InspectionSourceResolver.ResolveAsync(new(uri, 1, 1), new([Application]),
-            readSymbols: (module, _) => { reads++; return Task.FromResult(Symbols(module)); });
+            readSymbols: (module, _) =>
+            {
+                reads++;
+                return Task.FromResult(Symbols(module));
+            });
         Assert.Null(result.Document);
         Assert.Equal(0, reads);
     }
@@ -77,12 +83,24 @@ public sealed class InspectionSourceResolverTests
         var catalog = new InspectionModuleCatalog([Application]);
         switch (problem)
         {
-            case "oversize": hint = hint with { Uri = new string('a', 8193) + ".xaml" }; break;
-            case "line": hint = hint with { Line = 0 }; break;
-            case "column": hint = hint with { Column = 0 }; break;
-            case "truncated": catalog = catalog with { Truncated = true }; break;
-            case "missing-owner": catalog = new([]); break;
-            case "duplicate-name": catalog = new([Application, Application with { ModuleVersionId = Guid.NewGuid() }]); break;
+            case "oversize":
+                hint = hint with { Uri = new string('a', 8193) + ".xaml" };
+                break;
+            case "line":
+                hint = hint with { Line = 0 };
+                break;
+            case "column":
+                hint = hint with { Column = 0 };
+                break;
+            case "truncated":
+                catalog = catalog with { Truncated = true };
+                break;
+            case "missing-owner":
+                catalog = new([]);
+                break;
+            case "duplicate-name":
+                catalog = new([Application, Application with { ModuleVersionId = Guid.NewGuid() }]);
+                break;
             case "duplicate-default":
                 hint = hint with { Uri = "pack://application:,,,/Views/Main%20Window.xaml" };
                 catalog = new([Application, Application with { AssemblyName = "Other" }]);
@@ -90,7 +108,11 @@ public sealed class InspectionSourceResolverTests
         }
         int reads = 0;
         var result = await InspectionSourceResolver.ResolveAsync(hint, catalog,
-            readSymbols: (module, _) => { reads++; return Task.FromResult(Symbols(module)); });
+            readSymbols: (module, _) =>
+            {
+                reads++;
+                return Task.FromResult(Symbols(module));
+            });
         Assert.Null(result.Document);
         Assert.Equal(0, reads);
     }
@@ -122,7 +144,11 @@ public sealed class InspectionSourceResolverTests
         };
         int reads = 0;
         var result = await InspectionSourceResolver.ResolveAsync(new("/Demo;component/Views/Main%20Window.xaml", 1, 1), new([Application]),
-            readSymbols: (_, _) => { reads++; return Task.FromResult(symbols); });
+            readSymbols: (_, _) =>
+            {
+                reads++;
+                return Task.FromResult(symbols);
+            });
         Assert.Null(result.Document);
         Assert.Equal(1, reads);
         Assert.False(string.IsNullOrWhiteSpace(result.Status));
@@ -134,7 +160,11 @@ public sealed class InspectionSourceResolverTests
         using var cancellation = new CancellationTokenSource();
         var ready = new TaskCompletionSource<InspectionSourceSymbolsResult>(TaskCreationOptions.RunContinuationsAsynchronously);
         var pending = InspectionSourceResolver.ResolveAsync(new("/Demo;component/Views/Main%20Window.xaml", 1, 1), new([Application]),
-            cancellation.Token, (_, token) => { Assert.Equal(cancellation.Token, token); return ready.Task; });
+            cancellation.Token, (_, token) =>
+            {
+                Assert.Equal(cancellation.Token, token);
+                return ready.Task;
+            });
         cancellation.Cancel();
         ready.SetResult(Symbols(Application));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);

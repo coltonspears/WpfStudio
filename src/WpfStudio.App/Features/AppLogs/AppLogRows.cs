@@ -20,18 +20,35 @@ public sealed partial class AppLogRowViewModel(int position, int generation) : O
     public int Position { get; } = position;
     internal int Generation { get; } = generation;
 
-    [ObservableProperty] public partial bool IsLoaded { get; private set; }
-    [ObservableProperty] public partial string Time { get; private set; } = "";
+    [ObservableProperty]
+    public partial bool IsLoaded { get; private set; }
+
+    [ObservableProperty]
+    public partial string Time { get; private set; } = "";
+
     /// <summary>The whole time, with date and offset, for the tooltip.</summary>
-    [ObservableProperty] public partial string FullTime { get; private set; } = "";
-    [ObservableProperty] public partial AppLogLevel Level { get; private set; } = AppLogLevel.Information;
-    [ObservableProperty] public partial string LevelText { get; private set; } = "";
-    [ObservableProperty] public partial string Category { get; private set; } = "";
+    [ObservableProperty]
+    public partial string FullTime { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial AppLogLevel Level { get; private set; } = AppLogLevel.Information;
+
+    [ObservableProperty]
+    public partial string LevelText { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string Category { get; private set; } = "";
+
     /// <summary>The category's last parts, so the column stays narrow; the whole name is the tooltip.</summary>
-    [ObservableProperty] public partial string ShortCategory { get; private set; } = "";
+    [ObservableProperty]
+    public partial string ShortCategory { get; private set; } = "";
+
     /// <summary>The first line of the message, or of the exception when the message is empty.</summary>
-    [ObservableProperty] public partial string Message { get; private set; } = "";
-    [ObservableProperty] public partial bool HasException { get; private set; }
+    [ObservableProperty]
+    public partial string Message { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial bool HasException { get; private set; }
 
     internal void Fill(AppLogRowData data)
     {
@@ -111,13 +128,19 @@ public sealed class AppLogRows : IList, IReadOnlyList<AppLogRowViewModel>, INoti
     {
         int last = LastPosition;
         var added = new List<int>();
-        foreach (int position in positions) if (position > last) { added.Add(position); last = position; }
+        foreach (int position in positions) if (position > last)
+        {
+            added.Add(position);
+            last = position;
+        }
         if (added.Count == 0) return 0;
         if (added.Count > MostAddedOneByOne)
         {
             // The view keeps its scroll position across a reset of a list it virtualizes only by chance; Follow puts it at the end again.
             _positions.AddRange(added);
-            _rows.Clear(); _reading.Clear(); Generation++;
+            _rows.Clear();
+            _reading.Clear();
+            Generation++;
             Changed(new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset));
             return added.Count;
         }
@@ -235,7 +258,13 @@ public sealed class AppLogRows : IList, IReadOnlyList<AppLogRowViewModel>, INoti
 
     public int IndexOf(object? value) => value is AppLogRowViewModel row && row.Generation == Generation && _positions.BinarySearch(row.Position) is >= 0 and var at ? at : -1;
     public bool Contains(object? value) => IndexOf(value) >= 0;
-    object? IList.this[int index] { get => this[index]; set => throw new NotSupportedException(); }
+
+    object? IList.this[int index]
+    {
+        get => this[index];
+        set => throw new NotSupportedException();
+    }
+
     bool IList.IsReadOnly => true;
     bool IList.IsFixedSize => false;
     int IList.Add(object? value) => throw new NotSupportedException();
@@ -245,9 +274,17 @@ public sealed class AppLogRows : IList, IReadOnlyList<AppLogRowViewModel>, INoti
     void IList.RemoveAt(int index) => throw new NotSupportedException();
     bool ICollection.IsSynchronized => false;
     object ICollection.SyncRoot => this;
-    void ICollection.CopyTo(Array array, int index) { for (int i = 0; i < Count; i++) array.SetValue(Row(i, read: false), index + i); }
+
+    void ICollection.CopyTo(Array array, int index)
+    {
+        for (int i = 0; i < Count; i++) array.SetValue(Row(i, read: false), index + i);
+    }
 
     /// <summary>Every row, without reading any page: what enumerates the whole list (automation, tests) does not read the whole file.</summary>
-    public IEnumerator<AppLogRowViewModel> GetEnumerator() { for (int i = 0; i < Count; i++) yield return Row(i, read: false); }
+    public IEnumerator<AppLogRowViewModel> GetEnumerator()
+    {
+        for (int i = 0; i < Count; i++) yield return Row(i, read: false);
+    }
+
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 }

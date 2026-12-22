@@ -77,7 +77,11 @@ public static class LineAnchors
         int next = 0;
         for (int i = 0, j = 0; i < removed.Length;)
         {
-            if (j < added.Length && removed[i] == added[j] && common[i, j] == common[i + 1, j + 1] + 1) { placed[i++] = j; next = ++j; }
+            if (j < added.Length && removed[i] == added[j] && common[i, j] == common[i + 1, j + 1] + 1)
+            {
+                placed[i++] = j;
+                next = ++j;
+            }
             else if (j < added.Length && common[i, j + 1] >= common[i + 1, j]) j++;
             else placed[i++] = next;
         }
@@ -105,7 +109,12 @@ public static class LineAnchors
             var block = text.AsSpan(start, Math.Min(4096, text.Length - start));
             if (block.IsEmpty) return "";
             int breaks = block.Count('\n');
-            if (breaks < remaining) { remaining -= breaks; start += block.Length; continue; }
+            if (breaks < remaining)
+            {
+                remaining -= breaks;
+                start += block.Length;
+                continue;
+            }
             // The line starts in this block: step to it one break at a time.
             int within = 0;
             for (; remaining > 0; remaining--) within += block[within..].IndexOf('\n') + 1;

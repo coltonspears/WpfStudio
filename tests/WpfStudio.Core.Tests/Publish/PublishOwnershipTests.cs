@@ -101,6 +101,9 @@ public sealed class PublishOwnershipTests
             File.SetLastWriteTimeUtc(path, Monday);
             Assert.Equal(Monday, Assert.Single(PublishFolderListing.Read(root).Files).LastWriteUtc);
         }
-        finally { Directory.Delete(root, true); }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 }

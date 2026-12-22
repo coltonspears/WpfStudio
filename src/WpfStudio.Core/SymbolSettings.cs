@@ -22,18 +22,30 @@ public static class SymbolDirectories
     /// </summary>
     public static bool TryNormalize(string? input, out string directory, out string error)
     {
-        directory = ""; error = "";
+        directory = "";
+        error = "";
         // A path copied from Explorer's "Copy as path" arrives in quotes.
         string path = (input ?? "").Trim().Trim('"').Trim();
-        if (path.Length == 0) { error = "Choose a folder."; return false; }
+        if (path.Length == 0)
+        {
+            error = "Choose a folder.";
+            return false;
+        }
         // Refused like a preview assembly on a share: a library loaded from one is slow at best and unavailable at worst.
         if (path.StartsWith(@"\\", StringComparison.Ordinal) || path.StartsWith("//", StringComparison.Ordinal))
         {
             error = "Network folders are not searched. Copy the libraries to a folder on this computer.";
             return false;
         }
-        if (!Path.IsPathFullyQualified(path)) { error = @"Enter the folder's full path, such as C:\Libraries\Vendor."; return false; }
-        try { directory = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path)); }
+        if (!Path.IsPathFullyQualified(path))
+        {
+            error = @"Enter the folder's full path, such as C:\Libraries\Vendor.";
+            return false;
+        }
+        try
+        {
+            directory = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        }
         catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
         {
             error = "That is not a folder path Windows accepts.";

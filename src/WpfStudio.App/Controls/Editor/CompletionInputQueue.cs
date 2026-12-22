@@ -52,7 +52,13 @@ internal sealed class CompletionInputQueue<TTarget>(TimeSpan timeout)
     {
         Current = null;
         IsReplaying = true;
-        try { apply(); }
-        finally { IsReplaying = false; }
+        try
+        {
+            apply();
+        }
+        finally
+        {
+            IsReplaying = false;
+        }
     }
 }

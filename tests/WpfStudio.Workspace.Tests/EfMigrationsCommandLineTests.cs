@@ -112,6 +112,9 @@ public sealed class EfMigrationsCommandLineTests
             File.WriteAllText(manifest, "{ not json");
             Assert.Null(EfMigrationsTool.LocalVersion(manifest));
         }
-        finally { Directory.Delete(root, recursive: true); }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
     }
 }

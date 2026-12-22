@@ -97,32 +97,71 @@ public sealed class PerfMonitor(string source = "shell", Func<string, TimeSpan>?
     /// </summary>
     public Task<T> TimeAsync<T>(string area, string name, long started, Task<T> call)
     {
-        if (call.IsCompletedSuccessfully) { RecordSince(area, name, started); return call; }
+        if (call.IsCompletedSuccessfully)
+        {
+            RecordSince(area, name, started);
+            return call;
+        }
         return AwaitAsync(area, name, started, call);
     }
+
     /// <inheritdoc cref="TimeAsync{T}(string, string, long, Task{T})"/>
     public Task TimeAsync(string area, string name, long started, Task call)
     {
-        if (call.IsCompletedSuccessfully) { RecordSince(area, name, started); return call; }
+        if (call.IsCompletedSuccessfully)
+        {
+            RecordSince(area, name, started);
+            return call;
+        }
         return AwaitAsync(area, name, started, call);
     }
+
     private async Task<T> AwaitAsync<T>(string area, string name, long started, Task<T> call)
     {
-        try { var result = await call.ConfigureAwait(false); RecordSince(area, name, started); return result; }
-        catch (OperationCanceledException) { RecordSince(area, name + " (cancelled)", started); throw; }
-        catch { RecordSince(area, name + " (failed)", started); throw; }
+        try
+        {
+            var result = await call.ConfigureAwait(false);
+            RecordSince(area, name, started);
+            return result;
+        }
+        catch (OperationCanceledException)
+        {
+            RecordSince(area, name + " (cancelled)", started);
+            throw;
+        }
+        catch
+        {
+            RecordSince(area, name + " (failed)", started);
+            throw;
+        }
     }
+
     private async Task AwaitAsync(string area, string name, long started, Task call)
     {
-        try { await call.ConfigureAwait(false); RecordSince(area, name, started); }
-        catch (OperationCanceledException) { RecordSince(area, name + " (cancelled)", started); throw; }
-        catch { RecordSince(area, name + " (failed)", started); throw; }
+        try
+        {
+            await call.ConfigureAwait(false);
+            RecordSince(area, name, started);
+        }
+        catch (OperationCanceledException)
+        {
+            RecordSince(area, name + " (cancelled)", started);
+            throw;
+        }
+        catch
+        {
+            RecordSince(area, name + " (failed)", started);
+            throw;
+        }
     }
 
     /// <summary>Reports a measurement taken elsewhere, such as in the worker, without counting it here.</summary>
     public void Publish(SlowOperation operation)
     {
-        try { Slow?.Invoke(operation); }
+        try
+        {
+            Slow?.Invoke(operation);
+        }
         catch (Exception) { /* Measuring must never fault what it measures. */ }
     }
 
@@ -159,9 +198,12 @@ public sealed class PerfCounter
 
     internal PerfCounter(PerfMonitor owner, string area, string name, TimeSpan slowAfter)
     {
-        _owner = owner; Area = area; Name = name;
+        _owner = owner;
+        Area = area;
+        Name = name;
         _slowTicks = slowAfter.Ticks;
     }
+
     public string Area { get; }
     public string Name { get; }
 
@@ -169,12 +211,19 @@ public sealed class PerfCounter
     {
         if (Count(elapsed)) Report(elapsed, detail);
     }
+
     public void Record(TimeSpan elapsed, Func<string?> detail)
     {
         if (!Count(elapsed)) return;
         string? text;
-        try { text = detail(); }
-        catch (Exception) { text = null; }
+        try
+        {
+            text = detail();
+        }
+        catch (Exception)
+        {
+            text = null;
+        }
         Report(elapsed, text);
     }
 
@@ -204,6 +253,7 @@ public sealed class PerfCounter
         if (octave > LastOctave) return BucketCount - 1;
         return (octave - FirstOctave) * 4 + (int)((microseconds >> (octave - 2)) & 3) + 1;
     }
+
     // The longest duration a bucket holds, in milliseconds.
     private static double UpperBound(int bucket)
     {
@@ -222,6 +272,7 @@ public sealed class PerfCounter
         double max = TimeSpan.FromTicks(Volatile.Read(ref tally.MaxTicks)).TotalMilliseconds;
         return new(Area, Name, count, TimeSpan.FromTicks(Volatile.Read(ref tally.TotalTicks)).TotalMilliseconds, Percentile(counts, count, 0.50, max), Percentile(counts, count, 0.95, max), max);
     }
+
     private static double Percentile(long[] counts, long count, double fraction, double max)
     {
         long rank = (long)Math.Ceiling(count * fraction), seen = 0;

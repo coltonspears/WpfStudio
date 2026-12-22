@@ -68,7 +68,12 @@ public static class ResxNames
         {
             if (char.IsLetterOrDigit(c))
             {
-                if (startWord) { if (++words > 5) break; builder.Append(char.ToUpperInvariant(c)); startWord = false; }
+                if (startWord)
+                {
+                    if (++words > 5) break;
+                    builder.Append(char.ToUpperInvariant(c));
+                    startWord = false;
+                }
                 else builder.Append(c);
             }
             else startWord = true;

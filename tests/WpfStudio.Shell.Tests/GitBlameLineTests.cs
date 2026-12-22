@@ -32,7 +32,10 @@ public sealed class GitBlameLineTests
         Assert.False(model.IsCSharp);
 
         var blamed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        model.GitChanged += () => { if (model.Blame.Count > 0 && model.BlameVersion == model.State.Version) blamed.TrySetResult(); };
+        model.GitChanged += () =>
+        {
+            if (model.Blame.Count > 0 && model.BlameVersion == model.State.Version) blamed.TrySetResult();
+        };
         model.AttachBlameLineView(); // An editor shows the note: blame runs for a text file, not only for C#.
         await model.RefreshGitAsync(fixture.Service);
         await blamed.Task.WaitAsync(TimeSpan.FromSeconds(60));
@@ -68,7 +71,10 @@ public sealed class GitBlameLineTests
                     var editor = new EditorSurface { ViewModel = model };
                     var view = editor.TextArea.LeftMargins.OfType<GitBlameLineMargin>().Single().View;
                     var blamed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-                    model.GitChanged += () => { if (model.Blame.Count > 0 && model.BlameVersion == model.State.Version) blamed.TrySetResult(); };
+                    model.GitChanged += () =>
+                    {
+                        if (model.Blame.Count > 0 && model.BlameVersion == model.State.Version) blamed.TrySetResult();
+                    };
                     view.Bind(model); // As the margin does when the editor is loaded; there is no window here.
                     await model.RefreshGitAsync(fixture.Service);
                     await blamed.Task.WaitAsync(TimeSpan.FromSeconds(60));
@@ -85,8 +91,14 @@ public sealed class GitBlameLineTests
                     view.Bind(null);
                     completion.SetResult();
                 }
-                catch (Exception exception) { completion.SetException(exception); }
-                finally { dispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
+                catch (Exception exception)
+                {
+                    completion.SetException(exception);
+                }
+                finally
+                {
+                    dispatcher.BeginInvokeShutdown(DispatcherPriority.Background);
+                }
             });
             Dispatcher.Run();
         });
@@ -104,7 +116,10 @@ public sealed class GitBlameLineTests
         var state = new DocumentState(fixture.File("notes.txt"), "first\nsecond\n");
         using var model = new EditorViewModel(state, workspace, new XamlCompletionService(), new InlineDispatcher(), _ => { });
         var changed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        model.GitChanged += () => { if (model.LineChanges.Count > 0) changed.TrySetResult(); };
+        model.GitChanged += () =>
+        {
+            if (model.LineChanges.Count > 0) changed.TrySetResult();
+        };
         await model.RefreshGitAsync(fixture.Service);
         Assert.NotNull(model.GitBase);
 

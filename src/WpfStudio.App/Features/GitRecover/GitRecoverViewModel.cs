@@ -53,48 +53,101 @@ public sealed partial class GitRecoverViewModel : ObservableObject
         new(GitResetMode.Hard, "Hard · the branch and your files move; uncommitted changes are discarded"),
     ];
 
-    [ObservableProperty] public partial bool IsOpen { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsBusy), nameof(BusyText))] public partial bool IsLoading { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsBusy), nameof(BusyText))] public partial bool IsSearching { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsBusy), nameof(BusyText))] public partial bool IsActing { get; set; }
-    [ObservableProperty] public partial bool IsDetailsLoading { get; set; }
+    [ObservableProperty]
+    public partial bool IsOpen { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsBusy), nameof(BusyText))]
+    public partial bool IsLoading { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsBusy), nameof(BusyText))]
+    public partial bool IsSearching { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsBusy), nameof(BusyText))]
+    public partial bool IsActing { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsDetailsLoading { get; set; }
+
     public bool IsBusy => IsLoading || IsSearching || IsActing;
     public string BusyText => IsSearching ? "Looking through every object of the repository for dropped stashes…" : IsActing ? "Running Git…" : IsLoading ? "Reading the reflog…" : "";
 
     /// <summary>The repository's top folder; null until found.</summary>
-    [ObservableProperty] public partial string? Root { get; private set; }
+    [ObservableProperty]
+    public partial string? Root { get; private set; }
+
     /// <summary>Why there is nothing to list: no workspace, no repository, no commits.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(EmptyText))] public partial string? Message { get; private set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasError))] public partial string Error { get; set; } = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EmptyText))]
+    public partial string? Message { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasError))]
+    public partial string Error { get; set; } = "";
+
     public bool HasError => Error.Length > 0;
-    [ObservableProperty] public partial string Status { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string Status { get; set; } = "";
+
     /// <summary>A caveat about the list: it was cut at <see cref="EntryLimit"/>, or the lost marks could not be worked out.</summary>
-    [ObservableProperty] public partial string? Notice { get; private set; }
+    [ObservableProperty]
+    public partial string? Notice { get; private set; }
 
     /// <summary>Whose reflog: HEAD first, then each local branch.</summary>
-    [ObservableProperty] public partial IReadOnlyList<GitChoice<string?>> Histories { get; private set; }
-    [ObservableProperty] public partial GitChoice<string?>? SelectedHistory { get; set; }
-    [ObservableProperty] public partial bool ShowOnlyLost { get; set; }
+    [ObservableProperty]
+    public partial IReadOnlyList<GitChoice<string?>> Histories { get; private set; }
+
+    [ObservableProperty]
+    public partial GitChoice<string?>? SelectedHistory { get; set; }
+
+    [ObservableProperty]
+    public partial bool ShowOnlyLost { get; set; }
+
     /// <summary>The list shows the dropped stashes Find dropped stashes found instead of the reflog.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowsHistory))] public partial bool ShowsStashes { get; private set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsHistory))]
+    public partial bool ShowsStashes { get; private set; }
+
     public bool ShowsHistory => !ShowsStashes;
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasRows), nameof(EmptyText), nameof(ListCaption))] public partial IReadOnlyList<GitRecoverRow> Rows { get; private set; } = [];
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasSelection))] public partial GitRecoverRow? Selected { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasRows), nameof(EmptyText), nameof(ListCaption))]
+    public partial IReadOnlyList<GitRecoverRow> Rows { get; private set; } = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSelection))]
+    public partial GitRecoverRow? Selected { get; set; }
+
     public bool HasRows => Rows.Count > 0;
     public bool HasSelection => Selected is not null;
 
     /// <summary>The selected commit's message and files, and the diff of the chosen file.</summary>
-    [ObservableProperty] public partial GitCommitDetails? Details { get; private set; }
-    [ObservableProperty] public partial IReadOnlyList<GitCommitFile> Files { get; private set; } = [];
-    [ObservableProperty] public partial GitCommitFile? SelectedFile { get; set; }
-    [ObservableProperty] public partial GitDiff? Diff { get; private set; }
+    [ObservableProperty]
+    public partial GitCommitDetails? Details { get; private set; }
 
-    [ObservableProperty] public partial string NewBranchName { get; set; } = "";
-    [ObservableProperty] public partial GitChoice<GitResetMode> ResetMode { get; set; }
+    [ObservableProperty]
+    public partial IReadOnlyList<GitCommitFile> Files { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial GitCommitFile? SelectedFile { get; set; }
+
+    [ObservableProperty]
+    public partial GitDiff? Diff { get; private set; }
+
+    [ObservableProperty]
+    public partial string NewBranchName { get; set; } = "";
+
+    [ObservableProperty]
+    public partial GitChoice<GitResetMode> ResetMode { get; set; }
 
     /// <summary>The last Git action, when Undo can move the branch back to where it was before it.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasUndo), nameof(UndoLabel), nameof(UndoText))] public partial GitRecoverUndo? Undo { get; private set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasUndo), nameof(UndoLabel), nameof(UndoText))]
+    public partial GitRecoverUndo? Undo { get; private set; }
+
     public bool HasUndo => Undo is not null;
     public string UndoLabel => Undo?.Label ?? "";
     public string UndoText => Undo?.BarText ?? "";
@@ -129,15 +182,19 @@ public sealed partial class GitRecoverViewModel : ObservableObject
     private string? OperationProblem() => _log?.Operation is { } operation ? $"Finish or abort {operation} in the Git pane first." : null;
 
     public string? CreateBranchProblem => CommonProblem() ?? GitRecoverService.QuickBranchProblem(NewBranchName, _log!.Branches);
+
     public string? CheckoutProblem => CommonProblem() ?? (Selected!.IsStash ? StashRefusal : null) ?? OperationProblem()
         ?? (!_log!.IsClean ? "Commit or stash your changes first: checking out another commit replaces your working files." : null)
         ?? (Selected.Id == _log.Head && _log.CurrentBranch is null ? "HEAD is already at this commit." : null);
+
     public string? ResetProblem => CommonProblem() ?? (Selected!.IsStash ? StashRefusal : null) ?? OperationProblem()
         ?? (_log!.CurrentBranch is null ? "HEAD is detached, so there is no branch to move. Create a branch at this entry instead." : null)
         ?? (Selected.Id == _log.Head ? $"{_log.CurrentBranch} already points at this commit." : null);
+
     public string? CherryPickProblem => CommonProblem() ?? (Selected!.IsStash ? "This is a dropped stash. Apply it to bring its changes back." : null) ?? OperationProblem()
         ?? (!_log!.IsClean ? "Commit or stash your changes first: Git cherry-picks onto a working tree without changes." : null)
         ?? (Selected.Id == _log.Head ? "HEAD is on this commit already, so there is nothing to pick." : null);
+
     public string? ApplyStashProblem => CommonProblem() ?? (!Selected!.IsStash ? "Only a dropped stash can be applied. Find dropped stashes lists them." : null) ?? OperationProblem();
     public string? CopyProblem => Selected is null ? NoSelectionProblem : null;
     public string? UndoProblem => IsBusy ? BusyProblem : Undo is null ? "There is nothing to undo." : null;
@@ -231,6 +288,7 @@ public sealed partial class GitRecoverViewModel : ObservableObject
 
     [RelayCommand(CanExecute = nameof(CanRefresh))]
     private Task RefreshAsync() => ReloadAsync();
+
     private bool CanRefresh() => !IsBusy && IsOpen;
 
     private Task ReloadAsync()
@@ -308,7 +366,10 @@ public sealed partial class GitRecoverViewModel : ObservableObject
             Histories = [HeadHistory, .. branches.Select(branch => new GitChoice<string?>(branch, branch))];
             SelectedHistory = Histories.FirstOrDefault(choice => choice.Value == keep) ?? HeadHistory;
         }
-        finally { _quiet = false; }
+        finally
+        {
+            _quiet = false;
+        }
     }
 
     partial void OnSelectedHistoryChanged(GitChoice<string?>? value)
@@ -334,7 +395,10 @@ public sealed partial class GitRecoverViewModel : ObservableObject
             Rows = rows;
             Selected = keep is null ? null : rows.FirstOrDefault(row => row.Id == keep.Id && row.Selector == keep.Selector) ?? rows.FirstOrDefault(row => row.Id == keep.Id);
         }
-        finally { _quiet = false; }
+        finally
+        {
+            _quiet = false;
+        }
         OnPropertyChanged(nameof(EmptyText));
         SelectionChanged();
     }
@@ -416,7 +480,10 @@ public sealed partial class GitRecoverViewModel : ObservableObject
             Files = files;
             SelectedFile = files.FirstOrDefault();
         }
-        finally { _quiet = false; }
+        finally
+        {
+            _quiet = false;
+        }
         if (files.Count == 0) Diff = null;
     }
 
@@ -481,13 +548,20 @@ public sealed partial class GitRecoverViewModel : ObservableObject
                 var count => $"Found {count} dropped stashes.",
             };
         }
-        catch (OperationCanceledException) when (cancel.IsCancellationRequested) { Status = "Stopped looking for dropped stashes."; }
+        catch (OperationCanceledException) when (cancel.IsCancellationRequested)
+        {
+            Status = "Stopped looking for dropped stashes.";
+        }
         catch (Exception exception) when (exception is InvalidOperationException or Win32Exception or IOException)
         {
             Error = GitDiagnosticSanitizer.Redact(exception.Message);
         }
-        finally { IsSearching = false; }
+        finally
+        {
+            IsSearching = false;
+        }
     }
+
     private bool CanFindDroppedStashes() => Root is not null && !IsBusy;
 
     /// <summary>Back from the dropped stashes to the reflog.</summary>
@@ -507,6 +581,7 @@ public sealed partial class GitRecoverViewModel : ObservableObject
             NewBranchName = "";
         }
     });
+
     private bool CanCreateBranch() => CreateBranchProblem is null;
 
     [RelayCommand(CanExecute = nameof(CanCheckout))]
@@ -522,6 +597,7 @@ public sealed partial class GitRecoverViewModel : ObservableObject
         }
         await ActAsync($"Check out {row.ShortId}", token => _service.CheckoutAsync(root, row.Id, token), changesWorkspaceFiles: true, saveFirst: true);
     });
+
     private bool CanCheckout() => CheckoutProblem is null;
 
     /// <summary>
@@ -577,6 +653,7 @@ public sealed partial class GitRecoverViewModel : ObservableObject
             return await _service.ResetAsync(root, mode, row.Id, impact.Head, token);
         }, changesWorkspaceFiles: mode != GitResetMode.Soft, saveFirst: false);
     });
+
     private bool CanReset() => ResetProblem is null;
 
     [RelayCommand(CanExecute = nameof(CanCherryPick))]
@@ -585,6 +662,7 @@ public sealed partial class GitRecoverViewModel : ObservableObject
         var (root, row) = (Root!, Selected!);
         await ActAsync($"Cherry-pick {row.ShortId}", token => _service.CherryPickAsync(root, row.Id, row.ParentCount, token), changesWorkspaceFiles: true, saveFirst: true, showConflicts: true);
     });
+
     private bool CanCherryPick() => CherryPickProblem is null;
 
     [RelayCommand(CanExecute = nameof(CanApplyStash))]
@@ -593,6 +671,7 @@ public sealed partial class GitRecoverViewModel : ObservableObject
         var (root, row) = (Root!, Selected!);
         await ActAsync($"Apply dropped stash {row.ShortId}", token => _service.ApplyStashAsync(root, row.Id, token), changesWorkspaceFiles: true, saveFirst: true, showConflicts: true);
     });
+
     private bool CanApplyStash() => ApplyStashProblem is null;
 
     [RelayCommand(CanExecute = nameof(CanCopySha))]
@@ -606,6 +685,7 @@ public sealed partial class GitRecoverViewModel : ObservableObject
         }
         else Error = "The clipboard is in use by another program. Try again.";
     }
+
     private bool CanCopySha() => CopyProblem is null;
 
     /// <summary>Moves the branch back to where it was before the last reset, amend, merge, pull or rebase, after saying exactly what moves where.</summary>
@@ -621,6 +701,7 @@ public sealed partial class GitRecoverViewModel : ObservableObject
         var amend = undo.Action == GitRecoverAction.Amend;
         await ActAsync(undo.Label, token => _service.UndoAsync(root, undo, token), changesWorkspaceFiles: !amend, saveFirst: !amend);
     });
+
     private bool CanUndo() => UndoProblem is null;
 
     /// <summary>Runs an action's own steps (reads, confirmations) with the window busy, showing a failure instead of throwing.</summary>
@@ -629,13 +710,22 @@ public sealed partial class GitRecoverViewModel : ObservableObject
         IsActing = true;
         Error = "";
         Status = "";
-        try { await action(); }
-        catch (OperationCanceledException) { Status = "Cancelled. Nothing was changed."; }
+        try
+        {
+            await action();
+        }
+        catch (OperationCanceledException)
+        {
+            Status = "Cancelled. Nothing was changed.";
+        }
         catch (Exception exception) when (exception is InvalidOperationException or ArgumentException or Win32Exception or IOException)
         {
             Error = GitDiagnosticSanitizer.Redact(exception.Message);
         }
-        finally { IsActing = false; }
+        finally
+        {
+            IsActing = false;
+        }
     }
 
     /// <summary>Runs the Git part of an action as the Git pane's Git action, says how it ended, and reads the list again.</summary>
@@ -644,10 +734,18 @@ public sealed partial class GitRecoverViewModel : ObservableObject
         var outcome = await _host.RunGitActionAsync(label, action, changesWorkspaceFiles, saveFirst, CancellationToken.None);
         switch (outcome.Kind)
         {
-            case GitRecoverOutcomeKind.Done: Status = outcome.Message.Length > 0 ? outcome.Message : label + " finished."; break;
-            case GitRecoverOutcomeKind.Cancelled: Status = "Cancelled. Refresh to see the repository as it is now."; break;
-            case GitRecoverOutcomeKind.Busy: Error = "Another Git action is running. Try again when it finishes."; break;
-            default: Error = outcome.Message.Length > 0 ? outcome.Message : label + " failed."; break;
+            case GitRecoverOutcomeKind.Done:
+                Status = outcome.Message.Length > 0 ? outcome.Message : label + " finished.";
+                break;
+            case GitRecoverOutcomeKind.Cancelled:
+                Status = "Cancelled. Refresh to see the repository as it is now.";
+                break;
+            case GitRecoverOutcomeKind.Busy:
+                Error = "Another Git action is running. Try again when it finishes.";
+                break;
+            default:
+                Error = outcome.Message.Length > 0 ? outcome.Message : label + " failed.";
+                break;
         }
         if (outcome.Kind == GitRecoverOutcomeKind.Busy) return outcome;
         await ReloadAsync();

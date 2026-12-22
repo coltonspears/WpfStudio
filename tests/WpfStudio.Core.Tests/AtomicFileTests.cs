@@ -45,7 +45,11 @@ public sealed class AtomicFileTests
         var path = Path.Combine(NewDirectory(), "state.json");
         await AtomicFile.WriteAsync(path, Encoding.UTF8.GetBytes("first"));
         var reader = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-        var released = Task.Run(async () => { await Task.Delay(150); reader.Dispose(); });
+        var released = Task.Run(async () =>
+        {
+            await Task.Delay(150);
+            reader.Dispose();
+        });
         await AtomicFile.WriteAsync(path, Encoding.UTF8.GetBytes("second"));
         await released;
         Assert.Equal("second", await File.ReadAllTextAsync(path));

@@ -10,7 +10,9 @@ namespace WpfStudio.Api.Load;
 public sealed class ApiLoadRecord
 {
     /// <summary>Fields this build does not know, such as a newer build's, kept so that saving does not drop them.</summary>
-    [System.Text.Json.Serialization.JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; set; }
+    [System.Text.Json.Serialization.JsonExtensionData]
+    public Dictionary<string, JsonElement>? Extra { get; set; }
+
     public string Id { get; set; } = ApiRequest.NewId();
     public DateTimeOffset StartedAt { get; set; }
     public string Collection { get; set; } = "";
@@ -85,8 +87,14 @@ public sealed class ApiLoadHistory(string directory)
     public async Task<IReadOnlyList<ApiLoadRecord>> LoadAsync(string? workspacePath, CancellationToken cancellationToken)
     {
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try { return await ReadAsync(FileFor(workspacePath), cancellationToken).ConfigureAwait(false); }
-        finally { _gate.Release(); }
+        try
+        {
+            return await ReadAsync(FileFor(workspacePath), cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _gate.Release();
+        }
     }
 
     /// <summary>Keeps a finished run, dropping the oldest beyond <see cref="Kept"/>, and returns the latest earlier run it can be compared with.</summary>
@@ -103,7 +111,10 @@ public sealed class ApiLoadHistory(string directory)
             await AtomicFile.WriteAsync(path, JsonSerializer.SerializeToUtf8Bytes(records, Json), cancellationToken).ConfigureAwait(false);
             return previous;
         }
-        finally { _gate.Release(); }
+        finally
+        {
+            _gate.Release();
+        }
     }
 
     /// <summary>
@@ -126,8 +137,14 @@ public sealed class ApiLoadHistory(string directory)
             await using (stream.ConfigureAwait(false))
                 return await JsonSerializer.DeserializeAsync<List<ApiLoadRecord>>(stream, Json, cancellationToken).ConfigureAwait(false) ?? [];
         }
-        catch (JsonException) { return []; }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return []; }
+        catch (JsonException)
+        {
+            return [];
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
     }
 }
 

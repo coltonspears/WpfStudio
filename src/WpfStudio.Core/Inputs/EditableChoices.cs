@@ -41,7 +41,10 @@ public sealed class EditableChoices(Func<string> read, Action<string> write) : O
             OnPropertyChanged(nameof(Items));
             OnPropertyChanged(nameof(HasItems));
         }
-        finally { _replacing = false; }
+        finally
+        {
+            _replacing = false;
+        }
         OnPropertyChanged(nameof(Text));
     }
 }

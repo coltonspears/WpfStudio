@@ -76,20 +76,38 @@ public static class ResxCultures
     public static bool IsCulture(string name)
     {
         if (name.Length is 0 or > 85) return false;
-        try { return CultureInfo.GetCultureInfo(name, predefinedOnly: true).Name.Length != 0; }
-        catch (CultureNotFoundException) { return false; }
+        try
+        {
+            return CultureInfo.GetCultureInfo(name, predefinedOnly: true).Name.Length != 0;
+        }
+        catch (CultureNotFoundException)
+        {
+            return false;
+        }
     }
 
     /// <summary>The culture's own spelling of its name, <c>de-DE</c> for <c>de-de</c>.</summary>
     public static string Normalize(string name)
     {
-        try { return CultureInfo.GetCultureInfo(name, predefinedOnly: true).Name; }
-        catch (CultureNotFoundException) { return name; }
+        try
+        {
+            return CultureInfo.GetCultureInfo(name, predefinedOnly: true).Name;
+        }
+        catch (CultureNotFoundException)
+        {
+            return name;
+        }
     }
 
     public static string DisplayName(string name)
     {
-        try { return $"{CultureInfo.GetCultureInfo(name).EnglishName} ({name})"; }
-        catch (CultureNotFoundException) { return name; }
+        try
+        {
+            return $"{CultureInfo.GetCultureInfo(name).EnglishName} ({name})";
+        }
+        catch (CultureNotFoundException)
+        {
+            return name;
+        }
     }
 }

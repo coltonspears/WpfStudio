@@ -35,6 +35,7 @@ public sealed record BuildInsightProjectRow(BuildInsightProject Project, double 
     public string StateText => BuildInsightWriter.StateText(Project.State);
     public int Warnings => Project.Warnings;
     public int Errors => Project.Errors;
+
     public string ToolTip => Project.References.Count == 0 ? Project.Path
         : $"{Project.Path}{Environment.NewLine}Its time includes waiting for the {(Project.References.Count == 1 ? "project" : Project.References.Count + " projects")} it references: {string.Join(", ", Project.References.Select(BuildInsightFormat.ProjectName))}";
 }
@@ -71,6 +72,7 @@ public sealed record BuildInsightHistoryEntry(BuildInsightReport Report)
         BuildInsightOutcome.Cancelled => "cancelled",
         _ => "did not finish",
     };
+
     public override string ToString() => Label;
 }
 
@@ -84,21 +86,48 @@ public sealed partial class BuildInsightsViewModel(IBuildInsightsHost host) : Ob
     private IReadOnlyList<BuildInsightTimingRow> _targets = [], _tasks = [];
     private bool _choosing;
 
-    [ObservableProperty] public partial bool IsOpen { get; private set; }
-    [ObservableProperty] public partial BuildInsightReport? Report { get; private set; }
-    [ObservableProperty] public partial string Headline { get; private set; } = "";
-    [ObservableProperty] public partial string Counts { get; private set; } = "";
-    [ObservableProperty] public partial string Details { get; private set; } = "";
-    [ObservableProperty] public partial bool DidNotFinish { get; private set; }
-    [ObservableProperty] public partial IReadOnlyList<BuildInsightFinding> Findings { get; private set; } = [];
-    [ObservableProperty] public partial BuildInsightComparison? Comparison { get; private set; }
-    [ObservableProperty] public partial string ComparisonText { get; private set; } = "";
-    [ObservableProperty] public partial IReadOnlyList<BuildInsightChangeRow> ProjectChanges { get; private set; } = [];
-    [ObservableProperty] public partial IReadOnlyList<BuildInsightChangeRow> TargetChanges { get; private set; } = [];
-    [ObservableProperty] public partial IReadOnlyList<BuildInsightHistoryEntry> History { get; private set; } = [];
-    [ObservableProperty] public partial BuildInsightHistoryEntry? SelectedRun { get; set; }
+    [ObservableProperty]
+    public partial bool IsOpen { get; private set; }
+
+    [ObservableProperty]
+    public partial BuildInsightReport? Report { get; private set; }
+
+    [ObservableProperty]
+    public partial string Headline { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string Counts { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string Details { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial bool DidNotFinish { get; private set; }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<BuildInsightFinding> Findings { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial BuildInsightComparison? Comparison { get; private set; }
+
+    [ObservableProperty]
+    public partial string ComparisonText { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial IReadOnlyList<BuildInsightChangeRow> ProjectChanges { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial IReadOnlyList<BuildInsightChangeRow> TargetChanges { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial IReadOnlyList<BuildInsightHistoryEntry> History { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial BuildInsightHistoryEntry? SelectedRun { get; set; }
+
     /// <summary>Filters the three lists by name, description or path; terms separated by spaces must all match.</summary>
-    [ObservableProperty] public partial string Search { get; set; } = "";
+    [ObservableProperty]
+    public partial string Search { get; set; } = "";
 
     public BulkObservableCollection<BuildInsightProjectRow> Projects { get; } = [];
     public BulkObservableCollection<BuildInsightTimingRow> Targets { get; } = [];
@@ -177,14 +206,20 @@ public sealed partial class BuildInsightsViewModel(IBuildInsightsHost host) : Ob
             : "No earlier timed build of this scope, configuration and kind (build or rebuild) to compare with.";
         ProjectChanges = Comparison is null ? [] : [.. Comparison.Projects.Select(change => new BuildInsightChangeRow(change))];
         TargetChanges = Comparison is null ? [] : [.. Comparison.Targets.Select(change => new BuildInsightChangeRow(change))];
-        OnPropertyChanged(nameof(HasComparison)); OnPropertyChanged(nameof(HasTimings)); OnPropertyChanged(nameof(HasProjectChanges)); OnPropertyChanged(nameof(HasTargetChanges));
+        OnPropertyChanged(nameof(HasComparison));
+        OnPropertyChanged(nameof(HasTimings));
+        OnPropertyChanged(nameof(HasProjectChanges));
+        OnPropertyChanged(nameof(HasTargetChanges));
         _choosing = true;
         try
         {
             History = [.. runs.Select(run => new BuildInsightHistoryEntry(run))];
             SelectedRun = History.FirstOrDefault(entry => ReferenceEquals(entry.Report, report)) ?? History.FirstOrDefault(entry => entry.Report.StartedAt == report.StartedAt);
         }
-        finally { _choosing = false; }
+        finally
+        {
+            _choosing = false;
+        }
     }
 
     partial void OnSelectedRunChanged(BuildInsightHistoryEntry? value)
@@ -204,7 +239,8 @@ public sealed partial class BuildInsightsViewModel(IBuildInsightsHost host) : Ob
         Tasks.ReplaceAll(_tasks.Where(row => Matches(row.Name, row.Description)));
     }
 
-    [RelayCommand] private void ClearSearch() => Search = "";
+    [RelayCommand]
+    private void ClearSearch() => Search = "";
 
     [RelayCommand]
     private void CopyAsText()

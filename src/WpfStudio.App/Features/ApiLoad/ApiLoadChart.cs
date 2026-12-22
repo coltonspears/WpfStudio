@@ -13,17 +13,39 @@ public sealed class ApiLoadChart : FrameworkElement
 {
     public static readonly DependencyProperty SecondsProperty = DependencyProperty.Register(nameof(Seconds), typeof(IReadOnlyList<ApiLoadSecond>), typeof(ApiLoadChart),
         new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+
     public static readonly DependencyProperty RateBrushProperty = DependencyProperty.Register(nameof(RateBrush), typeof(Brush), typeof(ApiLoadChart),
         new FrameworkPropertyMetadata(Brushes.SteelBlue, FrameworkPropertyMetadataOptions.AffectsRender));
+
     public static readonly DependencyProperty PercentileBrushProperty = DependencyProperty.Register(nameof(PercentileBrush), typeof(Brush), typeof(ApiLoadChart),
         new FrameworkPropertyMetadata(Brushes.DarkOrange, FrameworkPropertyMetadataOptions.AffectsRender));
+
     public static readonly DependencyProperty GridBrushProperty = DependencyProperty.Register(nameof(GridBrush), typeof(Brush), typeof(ApiLoadChart),
         new FrameworkPropertyMetadata(Brushes.Gray, FrameworkPropertyMetadataOptions.AffectsRender));
 
-    public IReadOnlyList<ApiLoadSecond>? Seconds { get => (IReadOnlyList<ApiLoadSecond>?)GetValue(SecondsProperty); set => SetValue(SecondsProperty, value); }
-    public Brush RateBrush { get => (Brush)GetValue(RateBrushProperty); set => SetValue(RateBrushProperty, value); }
-    public Brush PercentileBrush { get => (Brush)GetValue(PercentileBrushProperty); set => SetValue(PercentileBrushProperty, value); }
-    public Brush GridBrush { get => (Brush)GetValue(GridBrushProperty); set => SetValue(GridBrushProperty, value); }
+    public IReadOnlyList<ApiLoadSecond>? Seconds
+    {
+        get => (IReadOnlyList<ApiLoadSecond>?)GetValue(SecondsProperty);
+        set => SetValue(SecondsProperty, value);
+    }
+
+    public Brush RateBrush
+    {
+        get => (Brush)GetValue(RateBrushProperty);
+        set => SetValue(RateBrushProperty, value);
+    }
+
+    public Brush PercentileBrush
+    {
+        get => (Brush)GetValue(PercentileBrushProperty);
+        set => SetValue(PercentileBrushProperty, value);
+    }
+
+    public Brush GridBrush
+    {
+        get => (Brush)GetValue(GridBrushProperty);
+        set => SetValue(GridBrushProperty, value);
+    }
 
     protected override void OnRender(DrawingContext drawingContext)
     {

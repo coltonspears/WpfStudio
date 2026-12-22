@@ -24,6 +24,7 @@ public sealed partial class ExplorerNode
     public bool IsProjectNode => Kind == ExplorerNodeKind.Project;
     /// <summary>Anything with a place on disk: a terminal opens there and its relative path can be copied.</summary>
     public bool HasLocation => Path.Length > 0 && Kind is not (ExplorerNodeKind.Dependency or ExplorerNodeKind.DependencyGroup or ExplorerNodeKind.Dependencies);
+
     /// <summary>The folder a new item, a paste or a terminal goes to for this node.</summary>
     public string? Directory => Kind switch
     {

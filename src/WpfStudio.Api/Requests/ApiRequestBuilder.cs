@@ -14,6 +14,7 @@ public sealed record PreparedRequest(HttpRequestMessage Message, Uri Address, IR
 public static class ApiRequestBuilder
 {
     public const string UserAgent = "WpfStudio-ApiClient/1.0";
+
     /// <summary>The verbs the method box offers: the everyday ones first, then the rarer ones, WebDAV's and cache purging. Any other can be typed.</summary>
     public static IReadOnlyList<string> Methods { get; } =
     [
@@ -109,10 +110,14 @@ public static class ApiRequestBuilder
     {
         switch (request.BodyMode)
         {
-            case BodyMode.Json: return Text(request.Body, "application/json");
-            case BodyMode.Xml: return Text(request.Body, "application/xml");
-            case BodyMode.Text: return Text(request.Body, "text/plain");
-            case BodyMode.GraphQL: return new StringContent(GraphQLBody.Compose(request.Body, request.GraphQLVariables, variables.Resolve, request.GraphQLOperation), new UTF8Encoding(false), "application/json");
+            case BodyMode.Json:
+                return Text(request.Body, "application/json");
+            case BodyMode.Xml:
+                return Text(request.Body, "application/xml");
+            case BodyMode.Text:
+                return Text(request.Body, "text/plain");
+            case BodyMode.GraphQL:
+                return new StringContent(GraphQLBody.Compose(request.Body, request.GraphQLVariables, variables.Resolve, request.GraphQLOperation), new UTF8Encoding(false), "application/json");
             case BodyMode.FormUrlEncoded:
                 return new FormUrlEncodedContent(request.Form.Where(row => row.Enabled && row.Key.Length > 0)
                     .Select(row => new KeyValuePair<string, string>(variables.Resolve(row.Key), variables.Resolve(row.Value))).ToList());
@@ -123,7 +128,11 @@ public static class ApiRequestBuilder
                     foreach (var row in request.Form.Where(row => row.Enabled && row.Key.Length > 0))
                     {
                         var name = variables.Resolve(row.Key);
-                        if (!row.IsFile) { multipart.Add(new StringContent(variables.Resolve(row.Value)), name); continue; }
+                        if (!row.IsFile)
+                        {
+                            multipart.Add(new StringContent(variables.Resolve(row.Value)), name);
+                            continue;
+                        }
                         var path = variables.Resolve(row.Value).Trim('"');
                         if (!File.Exists(path)) throw new ApiRequestException($"The file for form field '{name}' does not exist: {path}");
                         var file = new StreamContent(File.OpenRead(path));
@@ -147,7 +156,11 @@ public static class ApiRequestBuilder
                 }
             case BodyMode.File:
                 var bodyPath = variables.Resolve(request.BodyFilePath).Trim('"');
-                if (bodyPath.Length == 0) { warnings.Add("No file was chosen, so the body is empty."); return null; }
+                if (bodyPath.Length == 0)
+                {
+                    warnings.Add("No file was chosen, so the body is empty.");
+                    return null;
+                }
                 if (!File.Exists(bodyPath)) throw new ApiRequestException("The body file does not exist: " + bodyPath);
                 var content = new StreamContent(File.OpenRead(bodyPath));
                 try

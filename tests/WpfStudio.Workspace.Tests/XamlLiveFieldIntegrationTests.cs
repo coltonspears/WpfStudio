@@ -17,6 +17,7 @@ public sealed class XamlLiveFieldIntegrationTests
           </StackPanel>
         </Window>
         """;
+
     private const string Code = """
         using System.Windows;
         namespace LiveFieldFixture;
@@ -333,8 +334,17 @@ public sealed class XamlLiveFieldIntegrationTests
     private sealed class Fixture : IAsyncDisposable
     {
         private readonly Dictionary<string, string> _generatedHashes;
+
         private Fixture(string root, string project, string xaml, string[] codePaths, WorkspaceClient client, Dictionary<string, string> generatedHashes)
-        { Root = root; Project = project; XamlPath = xaml; CodePaths = codePaths; Client = client; _generatedHashes = generatedHashes; }
+        {
+            Root = root;
+            Project = project;
+            XamlPath = xaml;
+            CodePaths = codePaths;
+            Client = client;
+            _generatedHashes = generatedHashes;
+        }
+
         public string Root { get; }
         public string Project { get; }
         public string XamlPath { get; }
@@ -343,10 +353,15 @@ public sealed class XamlLiveFieldIntegrationTests
         public WorkspaceClient Client { get; }
 
         public async Task SynchronizeAsync(string xaml, string code, long version)
-        { await UpdateXamlAsync(xaml, version); await UpdateCodeAsync(code, version); }
+        {
+            await UpdateXamlAsync(xaml, version);
+            await UpdateCodeAsync(code, version);
+        }
 
         public async Task UpdateXamlAsync(string text, long version)
-        { Assert.True((await Client.UpdateDocumentAsync(new(XamlPath, text, version, Analyze: false))).Accepted); }
+        {
+            Assert.True((await Client.UpdateDocumentAsync(new(XamlPath, text, version, Analyze: false))).Accepted);
+        }
 
         public async Task UpdateCodeAsync(string text, long version)
         {
@@ -416,12 +431,16 @@ public sealed class XamlLiveFieldIntegrationTests
             Directory.CreateDirectory(root);
             string xaml = Path.Combine(root, "View.xaml");
             await File.WriteAllTextAsync(xaml, Markup);
-            var projects = new List<string>(); var codePaths = new List<string>();
+            var projects = new List<string>();
+            var codePaths = new List<string>();
             foreach (string name in linked ? new[] { "First", "Second" } : ["First"])
             {
-                string directory = Path.Combine(root, name); Directory.CreateDirectory(directory);
-                string project = Path.Combine(directory, name + ".csproj"); projects.Add(project);
-                string code = Path.Combine(directory, "View.xaml.cs"); codePaths.Add(code);
+                string directory = Path.Combine(root, name);
+                Directory.CreateDirectory(directory);
+                string project = Path.Combine(directory, name + ".csproj");
+                projects.Add(project);
+                string code = Path.Combine(directory, "View.xaml.cs");
+                codePaths.Add(code);
                 await File.WriteAllTextAsync(project, $"<Project Sdk='Microsoft.NET.Sdk'><PropertyGroup><TargetFramework>{framework}</TargetFramework><UseWPF>true</UseWPF></PropertyGroup><ItemGroup><Page Include='../View.xaml' Link='View.xaml'/></ItemGroup></Project>");
                 await File.WriteAllTextAsync(code, Code);
                 // A build restores first, so it needs no separate restore.
@@ -447,7 +466,11 @@ public sealed class XamlLiveFieldIntegrationTests
                 if (build) Assert.NotEmpty(hashes);
                 return new(root, projects[0], xaml, codePaths.ToArray(), client, hashes);
             }
-            catch { await client.DisposeAsync(); throw; }
+            catch
+            {
+                await client.DisposeAsync();
+                throw;
+            }
         }
 
         public async ValueTask DisposeAsync()

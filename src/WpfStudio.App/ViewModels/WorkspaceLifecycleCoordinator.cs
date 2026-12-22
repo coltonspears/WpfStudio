@@ -123,14 +123,26 @@ internal sealed class WorkspaceLifecycleCoordinator
         // The language worker starts in the solution's folder and resolves the path again there, so a relative command-line argument
         // would name a different file in the worker, and would be saved as a relative recent entry.
         path = Path.GetFullPath(path);
-        if (IsBusy) { _host.Status = "Wait for the current workspace operation to finish"; return; }
-        if (_host.IsPreviewOpen) { _host.Status = "Finish or cancel the change preview before switching workspaces"; return; }
+        if (IsBusy)
+        {
+            _host.Status = "Wait for the current workspace operation to finish";
+            return;
+        }
+        if (_host.IsPreviewOpen)
+        {
+            _host.Status = "Finish or cancel the change preview before switching workspaces";
+            return;
+        }
         if (!await _host.Features.CodingAgents.ConfirmEndSessionsAsync(Path.GetDirectoryName(path))) return;
         if (!await _host.CloseAllDocumentsForWorkspaceAsync()) return;
         if (_host.Debugger.IsActive) await _host.Debugger.StopCommand.ExecuteAsync(null);
         if (_host.IsGitToolOpened) await _host.Features.Git.SetWorkspaceAsync(null);
         // The awaits above let another operation start.
-        if (_operations.TryEnter() is not { } lease) { _host.Status = "Wait for the current workspace operation to finish"; return; }
+        if (_operations.TryEnter() is not { } lease)
+        {
+            _host.Status = "Wait for the current workspace operation to finish";
+            return;
+        }
         IsLoading = true;
         var token = lease.Token;
         var loaded = false;
@@ -146,19 +158,30 @@ internal sealed class WorkspaceLifecycleCoordinator
             // The project model saved by the last session answers at once; MSBuild refreshes it in the background below.
             // A solution loads only the projects chosen for it last time, and what they reference: the rest is never evaluated.
             var loading = _host.WorkspaceClient.LoadAsync(new(path, _host.Configuration, UseCache: true, Projects: await _host.ReadProjectChoiceAsync(path)), token);
-            try { _host.AllFiles = await Task.Run(() => EnumerateSourceFiles(directory).ToArray(), token); }
-            catch (IOException ex) { _host.AllFiles = []; _host.AppendOutput("File listing: " + ex.Message); }
+            try
+            {
+                _host.AllFiles = await Task.Run(() => EnumerateSourceFiles(directory).ToArray(), token);
+            }
+            catch (IOException ex)
+            {
+                _host.AllFiles = [];
+                _host.AppendOutput("File listing: " + ex.Message);
+            }
             _host.Explorer.ShowFiles(directory, _host.AllFiles);
             _host.Status = "Loading language services for " + Path.GetFileName(path) + "…";
-            _host.Workspace = await loading; loaded = true;
+            _host.Workspace = await loading;
+            loaded = true;
             RefreshConfigurations();
-            _host.Projects.Clear(); foreach (var project in _host.Workspace.Projects) _host.Projects.Add(project);
+            _host.Projects.Clear();
+            foreach (var project in _host.Workspace.Projects) _host.Projects.Add(project);
             _host.StartupProject = _host.Projects.FirstOrDefault(p => p.IsExecutable) ?? _host.Projects.FirstOrDefault();
             _host.AllFiles = _host.AllFiles.Concat(_host.Workspace.Projects.SelectMany(p => p.Files).Where(f => !f.IsGenerated).Select(f => f.Path)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             _host.Explorer.Rebuild(keepState: false);
             if (_host.Explorer.Nodes.Count == 0 && !_host.Explorer.IsFiltered) _host.Explorer.ShowFiles(directory, _host.AllFiles);
             foreach (var issue in _host.Workspace.Issues) _host.AppendOutput(issue.Severity + ": " + issue.Message);
-            _host.RecentWorkspaces.Remove(path); _host.RecentWorkspaces.Insert(0, path); while (_host.RecentWorkspaces.Count > 10) _host.RecentWorkspaces.RemoveAt(10);
+            _host.RecentWorkspaces.Remove(path);
+            _host.RecentWorkspaces.Insert(0, path);
+            while (_host.RecentWorkspaces.Count > 10) _host.RecentWorkspaces.RemoveAt(10);
             // The language service is up: say so now rather than after the steps below, which the status used to wait for.
             _host.ShowWorkspaceStatus(_host.Workspace, refreshingModel: _host.Workspace.Cached);
             // Independent of one another, so they run together instead of one after another.
@@ -170,7 +193,9 @@ internal sealed class WorkspaceLifecycleCoordinator
         catch when (!loaded)
         {
             // The previous workspace's tabs are closed and its worker is stopped by now, so it must not stay the target of Build, Run and the title.
-            _host.Projects.Clear(); _host.StartupProject = null; _host.Workspace = null;
+            _host.Projects.Clear();
+            _host.StartupProject = null;
+            _host.Workspace = null;
             throw;
         }
         finally
@@ -188,37 +213,72 @@ internal sealed class WorkspaceLifecycleCoordinator
     public async Task<bool> CloseWorkspaceAsync()
     {
         var onlyLooseFiles = _host.Workspace == null && _host.Explorer.Nodes.Count == 0;
-        if (onlyLooseFiles && _host.Documents.Count == 0) { _host.Status = "No solution is open"; return true; }
-        if (IsBusy) { _host.Status = "Wait for the current workspace operation to finish"; return false; }
-        if (_host.IsPreviewOpen) { _host.Status = "Finish or cancel the change preview before closing the solution"; return false; }
+        if (onlyLooseFiles && _host.Documents.Count == 0)
+        {
+            _host.Status = "No solution is open";
+            return true;
+        }
+        if (IsBusy)
+        {
+            _host.Status = "Wait for the current workspace operation to finish";
+            return false;
+        }
+        if (_host.IsPreviewOpen)
+        {
+            _host.Status = "Finish or cancel the change preview before closing the solution";
+            return false;
+        }
         if (!await _host.Features.CodingAgents.ConfirmEndSessionsAsync(null)) return false;
         if (!await _host.CloseAllDocumentsForWorkspaceAsync()) return false;
         if (_host.Debugger.IsActive) await _host.Debugger.StopCommand.ExecuteAsync(null);
         if (_host.IsGitToolOpened) await _host.Features.Git.SetWorkspaceAsync(null);
         // The awaits above let another operation start.
-        if (_operations.TryEnter() is not { } lease) { _host.Status = "Wait for the current workspace operation to finish"; return false; }
+        if (_operations.TryEnter() is not { } lease)
+        {
+            _host.Status = "Wait for the current workspace operation to finish";
+            return false;
+        }
         try
         {
             var name = _host.Workspace == null ? "" : Path.GetFileName(_host.Workspace.Path);
             _host.ClearHistory();
             _host.AllFiles = [];
             IsContextReloadPending = false;
-            _host.Explorer.Clear(); _host.Projects.Clear(); _host.SearchResults.Clear(); _host.SearchResultsTitle = ""; _host.WpfExplorer.Items.Clear();
+            _host.Explorer.Clear();
+            _host.Projects.Clear();
+            _host.SearchResults.Clear();
+            _host.SearchResultsTitle = "";
+            _host.WpfExplorer.Items.Clear();
             using (BeginUpdatingChoices())
             {
-                _host.TargetFrameworks.Clear(); _host.LaunchProfiles.Clear(); _host.TargetFramework = null; _host.LaunchProfile = null;
+                _host.TargetFrameworks.Clear();
+                _host.LaunchProfiles.Clear();
+                _host.TargetFramework = null;
+                _host.LaunchProfile = null;
             }
             _host.StartupProject = null;
             _host.Workspace = null;
             await _host.Runtimes.CheckAsync(null, []);
             _host.RefreshEditorDiagnostics();
-            await _host.TaskList.LoadUserTasksAsync(); await _host.FileGroups.LoadAsync(); await _host.TaskList.RefreshCommand.ExecuteAsync(null);
-            try { await _host.WorkspaceClient.UnloadAsync(_host.Lifetime); } catch (Exception ex) { _host.AppendOutput("Language worker shutdown: " + ex.Message); }
+            await _host.TaskList.LoadUserTasksAsync();
+            await _host.FileGroups.LoadAsync();
+            await _host.TaskList.RefreshCommand.ExecuteAsync(null);
+            try
+            {
+                await _host.WorkspaceClient.UnloadAsync(_host.Lifetime);
+            }
+            catch (Exception ex)
+            {
+                _host.AppendOutput("Language worker shutdown: " + ex.Message);
+            }
             await _host.SaveSettingsAsync();
             _host.Status = onlyLooseFiles ? "Closed all tabs" : name.Length == 0 ? "Solution closed" : $"Closed {name}";
             return true;
         }
-        finally { lease.Dispose(); }
+        finally
+        {
+            lease.Dispose();
+        }
     }
 
     public async Task ReloadWorkspaceAsync(CancellationToken cancel)
@@ -227,8 +287,14 @@ internal sealed class WorkspaceLifecycleCoordinator
         IsContextReloadPending = true;
         // The operation holding the gate reloads when it ends.
         if (_operations.TryEnter(cancel) is not { } lease) return;
-        try { await ReloadProjectModelAsync(lease.Token); }
-        finally { lease.Dispose(); }
+        try
+        {
+            await ReloadProjectModelAsync(lease.Token);
+        }
+        finally
+        {
+            lease.Dispose();
+        }
     }
 
     /// <summary>The caller holds the gate. Only the load can be cancelled: the steps after it are short and leave the editors consistent with the new model.</summary>
@@ -256,15 +322,23 @@ internal sealed class WorkspaceLifecycleCoordinator
             } while (IsContextReloadPending && !token.IsCancellationRequested);
         }
         // A load stops the old worker before starting the new one, so nothing keeps serving the previous model.
-        catch (OperationCanceledException) when (!_host.Lifetime.IsCancellationRequested) { _host.Status = "Reload cancelled. Language services are off until you reload the workspace."; }
-        finally { IsLoading = false; _host.XamlAnalysis.Request(); }
+        catch (OperationCanceledException) when (!_host.Lifetime.IsCancellationRequested)
+        {
+            _host.Status = "Reload cancelled. Language services are off until you reload the workspace.";
+        }
+        finally
+        {
+            IsLoading = false;
+            _host.XamlAnalysis.Request();
+        }
     }
 
     public void ApplyWorkspaceProjects(string? startupPath)
     {
         if (_host.Workspace is null) return;
         RefreshConfigurations();
-        _host.Projects.Clear(); foreach (var project in _host.Workspace.Projects) _host.Projects.Add(project);
+        _host.Projects.Clear();
+        foreach (var project in _host.Workspace.Projects) _host.Projects.Add(project);
         _host.StartupProject = _host.Projects.FirstOrDefault(p => p.ProjectPath == startupPath) ?? _host.Projects.FirstOrDefault(p => p.IsExecutable) ?? _host.Projects.FirstOrDefault();
         _host.AllFiles = _host.AllFiles.Concat(_host.Workspace.Projects.SelectMany(p => p.Files).Where(f => !f.IsGenerated).Select(f => f.Path)).Where(File.Exists).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         _host.Explorer.Rebuild(keepState: true);
@@ -276,18 +350,29 @@ internal sealed class WorkspaceLifecycleCoordinator
         var configurations = (_host.Workspace?.Configurations ?? ["Debug", "Release"]).Append(current).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         using (BeginUpdatingChoices())
         {
-            _host.Configurations.Clear(); foreach (var configuration in configurations) _host.Configurations.Add(configuration);
+            _host.Configurations.Clear();
+            foreach (var configuration in configurations) _host.Configurations.Add(configuration);
             _host.Configuration = current;
         }
     }
 
     public static IEnumerable<string> EnumerateSourceFiles(string root)
     {
-        var pending = new Stack<string>(); pending.Push(root);
+        var pending = new Stack<string>();
+        pending.Push(root);
         while (pending.TryPop(out var directory))
         {
-            string[] files; string[] directories;
-            try { files = Directory.GetFiles(directory); directories = Directory.GetDirectories(directory); } catch (UnauthorizedAccessException) { continue; }
+            string[] files;
+            string[] directories;
+            try
+            {
+                files = Directory.GetFiles(directory);
+                directories = Directory.GetDirectories(directory);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                continue;
+            }
             foreach (var file in files) yield return file;
             foreach (var child in directories)
                 if (Path.GetFileName(child) is not ("bin" or "obj" or ".git" or ".vs" or "node_modules" or "artifacts") && (File.GetAttributes(child) & FileAttributes.ReparsePoint) == 0) pending.Push(child);

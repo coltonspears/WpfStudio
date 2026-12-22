@@ -41,8 +41,14 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
     /// <summary>True while a change review is open; workspace operations wait for the decision.</summary>
     public bool IsPreviewOpen => ChangeReview.IsOpen;
     private Action? _openDocumentsChanged, _documentsChanged;
+
     /// <summary>Raised when a tab is opened or closed.</summary>
-    private void NotifyOpenDocumentsChanged() { _openDocumentsChanged?.Invoke(); _documentsChanged?.Invoke(); }
+    private void NotifyOpenDocumentsChanged()
+    {
+        _openDocumentsChanged?.Invoke();
+        _documentsChanged?.Invoke();
+    }
+
     /// <summary>Raised when the active tab changes.</summary>
     private void NotifyActiveDocumentChanged() => _documentsChanged?.Invoke();
 
@@ -50,7 +56,10 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
     private void RegisterMessages()
     {
         Messenger.Register<ShellViewModel, ShowToolMessage>(this, static (shell, message) => shell.ShowToolCommand.Execute(message.ToolId));
-        Messenger.Register<ShellViewModel, DocumentSavedMessage>(this, static (shell, message) => { if (message.Document.Extension == ".xaml") shell._xamlResources.Invalidate(); });
+        Messenger.Register<ShellViewModel, DocumentSavedMessage>(this, static (shell, message) =>
+        {
+            if (message.Document.Extension == ".xaml") shell._xamlResources.Invalidate();
+        });
         Messenger.Register<ShellViewModel, DebuggerSourceMessage>(this, static (shell, message) => shell.GuardAsync(() => shell.NavigateAsync(message.Path, message.Line, 1, true)).Forget(shell.ReportBackgroundFault));
         Messenger.Register<ShellViewModel, DebuggerStateMessage>(this, static (shell, message) =>
         {
@@ -59,6 +68,7 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
             if (!message.IsStopped) foreach (var document in shell.Documents) document.ExecutionLine = -1;
         });
     }
+
     // The client raises this on its worker's exit thread, and its one audience is this shell, so a message would add nothing.
     private void WorkerExited(object? sender, string reason) => _dispatcher.Post(() =>
     {
@@ -71,7 +81,13 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
     string? IWorkbenchHost.WorkspacePath => Workspace?.Path;
     IReadOnlyList<string> IWorkbenchHost.WorkspaceFiles => _allFiles;
     IReadOnlyList<string> IWorkbenchHost.OpenDocumentPaths => OpenTabs.Select(tab => tab.ContentId).ToArray();
-    event Action? IWorkbenchHost.DocumentsChanged { add => _documentsChanged += value; remove => _documentsChanged -= value; }
+
+    event Action? IWorkbenchHost.DocumentsChanged
+    {
+        add => _documentsChanged += value;
+        remove => _documentsChanged -= value;
+    }
+
     IReadOnlyDictionary<string, string> IWorkbenchHost.OpenDocumentTexts() => Documents.ToDictionary(d => d.State.Path, d => d.State.Content, StringComparer.OrdinalIgnoreCase);
     (string Path, int Line)? IWorkbenchHost.ActiveLocation => ActiveDocument is { } active ? (active.State.Path, active.State.CaretLine) : Images.Active is { } image ? (image.FilePath, 1) : null;
     string? IWorkbenchHost.SelectedExplorerFile => Explorer.SelectedNode is { Kind: ExplorerNodeKind.File, Path.Length: > 0 } node ? node.Path : null;
@@ -81,6 +97,7 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
     void IWorkbenchHost.ReportStatus(string status) => Status = status;
     Task IWorkbenchHost.NavigateAsync(string path, int line, int column) => NavigateAsync(path, line, column);
     Task IWorkbenchHost.OpenDocumentAsync(string path) => OpenDocumentAsync(path);
+
     Task<bool> IWorkbenchHost.CloseDocumentAsync(string path)
     {
         if (Images.Find(path) is { } image) CloseImage(image);
@@ -94,12 +111,18 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
     bool ICommandPaletteHost.IsSymbolSearchAvailable => _workspace.IsConnected;
     Task<IReadOnlyList<SymbolSearchResult>> ICommandPaletteHost.SearchSymbolsAsync(string query, CancellationToken token) => _workspace.SearchSymbolsAsync(new(query, 80), token);
     IReadOnlyList<string> ICommandPaletteHost.RecentFiles => RecentFiles();
+
     async Task<DocumentOutline?> ICommandPaletteHost.GetOutlineAsync(CancellationToken token) =>
         ActiveDocument is { } document && await document.OutlineAsync(token) is { } entries ? new(document.State.Path, document.State.CaretOffset, entries) : null;
+
     void ICommandPaletteHost.PaletteOpenChanged() => UpdateDesignerOverlay();
 
     // ------------------------------------------------------------------ IChangeReviewHost
-    void IChangeReviewHost.ReviewOpenChanged() { OnPropertyChanged(nameof(IsPreviewOpen)); UpdateDesignerOverlay(); }
+    void IChangeReviewHost.ReviewOpenChanged()
+    {
+        OnPropertyChanged(nameof(IsPreviewOpen));
+        UpdateDesignerOverlay();
+    }
 
     // ------------------------------------------------------------------ IVerifiedEditHost
     Task<bool> IVerifiedEditHost.ReviewChangesAsync(string title, IReadOnlyList<FileChange> changes, string warnings) => PreviewAsync(title, changes, warnings);
@@ -108,12 +131,19 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
 
     // ------------------------------------------------------------------ IExternalChangesHost
     IReadOnlyList<EditorViewModel> IExternalChangesHost.Documents => Documents;
-    event Action? IExternalChangesHost.DocumentsChanged { add => _openDocumentsChanged += value; remove => _openDocumentsChanged -= value; }
+
+    event Action? IExternalChangesHost.DocumentsChanged
+    {
+        add => _openDocumentsChanged += value;
+        remove => _openDocumentsChanged -= value;
+    }
+
     CancellationToken IExternalChangesHost.Lifetime => _lifetime.Token;
     Task IExternalChangesHost.GuardAsync(Func<Task> action) => GuardAsync(action);
     void IExternalChangesHost.ReportStatus(string status) => Status = status;
     void IExternalChangesHost.AppendOutput(string line) => AppendOutput(line);
     Task<bool> IExternalChangesHost.CloseDocumentAsync(EditorViewModel document, bool discardChanges) => CloseDocumentAsync(document, discardChanges);
+
     void IExternalChangesHost.DiskVersionsChecked()
     {
         // Runs on every activation of the window. Documents reloaded from disk request their own scan as their text changes,
@@ -123,7 +153,11 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
         RefreshEditorGit();
         Images.RefreshAsync().Forget(ReportBackgroundFault);
     }
-    void IExternalChangesHost.SettingChanged() { if (_initialized) SaveSettingsAsync().Forget(ReportBackgroundFault); }
+
+    void IExternalChangesHost.SettingChanged()
+    {
+        if (_initialized) SaveSettingsAsync().Forget(ReportBackgroundFault);
+    }
 
     // ------------------------------------------------------------------ IProjectXamlAnalysisHost
     WorkspaceSnapshot? IProjectXamlAnalysisHost.Workspace => Workspace;
@@ -134,7 +168,14 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
     void IProjectXamlAnalysisHost.XamlContextsChanged() => RefreshXamlContexts();
     void IProjectXamlAnalysisHost.InvalidateXamlResources() => _xamlResources.Invalidate();
     void IProjectXamlAnalysisHost.OpenXamlDocumentsChanged() => _xamlResources.SetOpenDocuments(Documents.Select(editor => editor.State));
-    void IProjectXamlAnalysisHost.ForgetIndexedState() { BuildAndLaunch.ClearBuildDiagnostics(); WpfExplorer.SetIndex(null); _xaml.Index = null; }
+
+    void IProjectXamlAnalysisHost.ForgetIndexedState()
+    {
+        BuildAndLaunch.ClearBuildDiagnostics();
+        WpfExplorer.SetIndex(null);
+        _xaml.Index = null;
+    }
+
     void IProjectXamlAnalysisHost.SemanticStateChanged() => Interlocked.Increment(ref _symbolSemanticRevision);
     void IProjectXamlAnalysisHost.AppendOutput(string line) => AppendOutput(line);
 
@@ -153,26 +194,41 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
     IUserDialogService IBreakpointEditingHost.Dialogs => _dialogs;
     Task IBreakpointEditingHost.GuardAsync(Func<Task> action) => GuardAsync(action);
     void IBreakpointEditingHost.ReportStatus(string status) => Status = status;
+
     Task<IReadOnlyList<SymbolSearchResult>> IBreakpointEditingHost.SearchSymbolsAsync(string query, int limit, CancellationToken token) =>
         _workspace.IsConnected ? _workspace.SearchSymbolsAsync(new(query, limit), token) : Task.FromResult<IReadOnlyList<SymbolSearchResult>>([]);
 
     // ------------------------------------------------------------------ ISolutionExplorerHost / IStudioToolsHost
     string? ISolutionExplorerHost.StartupProjectPath => StartupProject?.ProjectPath;
-    void ISolutionExplorerHost.SetStartupProject(WorkspaceProject project) { StartupProject = project; Status = project.Name + " is the startup project"; }
+
+    void ISolutionExplorerHost.SetStartupProject(WorkspaceProject project)
+    {
+        StartupProject = project;
+        Status = project.Name + " is the startup project";
+    }
+
     async Task<bool> IWorkspaceMutationHost.SaveBeforeMutationAsync()
     {
         if (IsBusy || IsPreviewOpen || Debugger.IsActive) throw new InvalidOperationException("Finish the current build, debug session, or change preview before modifying the workspace.");
         if (_rebasePlan?.IsBusy == true) throw new InvalidOperationException("Wait for the rebase to finish.");
         return await SaveAllDocumentsAsync();
     }
+
     Task IWorkspaceMutationHost.WorkspaceChangedAsync() => WorkspaceMutatedAsync();
+
     /// <summary>After a tool changed workspace files: re-check open files against disk, then reload the project model.</summary>
-    private async Task WorkspaceMutatedAsync() { await CheckExternalChangesAsync(fromAppOperation: true); await ReloadWhenFreeAsync(); }
+    private async Task WorkspaceMutatedAsync()
+    {
+        await CheckExternalChangesAsync(fromAppOperation: true);
+        await ReloadWhenFreeAsync();
+    }
+
     void IStudioToolsHost.OpenFile(string path) => GuardAsync(() => OpenDocumentAsync(path)).Forget(ReportBackgroundFault);
     // Commits, checkouts and merges change what each editor's change margin and blame compare with.
     void IStudioToolsHost.GitRepositoryChanged() => RefreshEditorGit();
     void IStudioToolsHost.GitWorkspaceFilesChanged() => GuardAsync(WorkspaceMutatedAsync).Forget(ReportBackgroundFault);
     void IStudioToolsHost.ShowDevOps() => OpenDevOpsCommand.ExecuteAsync(null).Forget(ReportBackgroundFault);
+
     private void RefreshEditorGit()
     {
         // Every save, window activation and Git pane action comes here for every open file.
@@ -188,6 +244,7 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
     Task<bool> IDesignerSourceHost.ReviewDesignDataEditAsync(XamlPropertyEditResult proposal, Func<bool> isCurrent) => ReviewDesignerEditAsync(proposal, isCurrent, "Declare design-time DataContext");
     Task<string> IDesignerSourceHost.NavigateBindingSourceAsync(PreviewBindingSourceNavigation navigation, CancellationToken cancellationToken) => NavigatePreviewBindingSourceAsync(navigation, cancellationToken);
     void IDesignerSourceHost.RevealSelection(SourceLocation source) => RevealDesignerSelection(source);
+
     DesignerCompiledChoices IDesignerSourceHost.CompiledChoices(string projectDirectory)
     {
         if (WpfExplorer.Index is not { } index) return DesignerCompiledChoices.None;
@@ -211,7 +268,11 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
         if (ActiveDocument is not { } document || WpfExplorer.Index is null) return null;
         var state = document.State;
         // Never use old index offsets after edits. Refresh first so refactor previews correspond to exactly the buffer being inspected.
-        if (!WpfExplorer.IsIndexCurrent(state.Path, state.Content)) { Status = "Refresh WPF Explorer after editing resource keys"; return null; }
+        if (!WpfExplorer.IsIndexCurrent(state.Path, state.Content))
+        {
+            Status = "Refresh WPF Explorer after editing resource keys";
+            return null;
+        }
         return WpfExplorer.ResourceAt(state.Path, state.CaretOffset);
     }
 
@@ -234,7 +295,13 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
     bool IWorkspaceLifecycleHost.IsInitialized => _initialized;
     bool IWorkspaceLifecycleHost.IsDisposed => _disposed;
     bool IWorkspaceLifecycleHost.IsGitToolOpened => _gitToolOpened;
-    string[] IWorkspaceLifecycleHost.AllFiles { get => _allFiles; set => _allFiles = value; }
+
+    string[] IWorkspaceLifecycleHost.AllFiles
+    {
+        get => _allFiles;
+        set => _allFiles = value;
+    }
+
     CancellationToken IWorkspaceLifecycleHost.Lifetime => _lifetime.Token;
     WorkspaceClient IWorkspaceLifecycleHost.WorkspaceClient => _workspace;
     Task<bool> IWorkspaceLifecycleHost.CloseAllDocumentsForWorkspaceAsync() => DocumentSessions.CloseAllDocumentsForWorkspaceAsync();
@@ -270,8 +337,10 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
     void IDocumentSessionHost.NotifyWelcomeVisibleChanged() => OnPropertyChanged(nameof(IsWelcomeVisible));
     void IDocumentSessionHost.ActivateRecentTab() => ActivateRecentTab();
     Task IDocumentSessionHost.RefreshWpfAsync() => RefreshWpfAsync();
+
     bool IDocumentSessionHost.IsInWorkspace(string path) => WorkspaceLifecycle.IsLoading
         || Workspace?.Projects.Any(project => project.Files.Any(file => !file.IsGenerated && file.Path.Equals(path, StringComparison.OrdinalIgnoreCase))) == true;
+
     Task<string> IDocumentSessionHost.PrepareSaveAsync(EditorViewModel document) => PrepareSaveAsync(document);
 
     // ------------------------------------------------------------------ IBuildAndLaunchHost

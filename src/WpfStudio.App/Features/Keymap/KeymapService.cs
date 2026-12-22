@@ -66,7 +66,10 @@ public sealed class KeymapService(KeymapStore store)
             var overrides = Map.Overrides;
             await Task.Run(() => store.SaveAsync(overrides));
         }
-        finally { _saving.Release(); }
+        finally
+        {
+            _saving.Release();
+        }
     }
 
     public void Report(string status) => StatusReported?.Invoke(status);

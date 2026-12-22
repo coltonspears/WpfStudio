@@ -19,7 +19,9 @@ public sealed class DesignSampleItem : DynamicObject, INotifyPropertyChanged
     /// <param name="member">The member of another sample item that this one is the value of, if any.</param>
     internal DesignSampleItem(int index, int depth = 0, string? text = null, string? member = null)
     {
-        _index = index; _depth = depth; _member = member;
+        _index = index;
+        _depth = depth;
+        _member = member;
         _text = text ?? "Sample item " + (index + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
     }
 

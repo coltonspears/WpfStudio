@@ -37,5 +37,6 @@ internal static class SolutionHighlighting
         using var xml = XmlReader.Create(new StringReader(Definition));
         return HighlightingLoader.Load(xml, HighlightingManager.Instance);
     });
+
     public static IHighlightingDefinition Instance => Loaded.Value;
 }

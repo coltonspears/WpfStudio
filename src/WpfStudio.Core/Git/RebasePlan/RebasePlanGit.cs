@@ -57,11 +57,17 @@ public static class RebasePlanGit
         }
         catch
         {
-            try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
+            try
+            {
+                if (!process.HasExited) process.Kill(entireProcessTree: true);
+            }
             catch (Exception kill) when (kill is InvalidOperationException or System.ComponentModel.Win32Exception) { /* It exited meanwhile. */ }
             await process.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false);
             // A hook's children may hold the pipes after git is gone; cancelling does not wait for them.
-            try { await Task.WhenAll(outputTask, errorTask).WaitAsync(TimeSpan.FromSeconds(2), CancellationToken.None).ConfigureAwait(false); }
+            try
+            {
+                await Task.WhenAll(outputTask, errorTask).WaitAsync(TimeSpan.FromSeconds(2), CancellationToken.None).ConfigureAwait(false);
+            }
             catch (TimeoutException) { /* The readers finish when those children exit. */ }
             throw;
         }

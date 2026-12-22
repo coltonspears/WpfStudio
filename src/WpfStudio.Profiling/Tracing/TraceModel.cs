@@ -18,6 +18,7 @@ internal sealed class StackTable
     public int Count => _parent.Count;
     public int Parent(int node) => _parent[node];
     public int Frame(int node) => _frame[node];
+
     public int Intern(int parent, int frame)
     {
         long key = ((long)parent << 32) | (uint)frame;
@@ -29,18 +30,22 @@ internal sealed class StackTable
         _childStart = null;
         return node;
     }
+
     public bool TryFind(int parent, int frame, out int node) => _index.TryGetValue(((long)parent << 32) | (uint)frame, out node);
+
     public ReadOnlySpan<int> Children(int node)
     {
         if (_childStart is null) BuildChildren();
         return _children.AsSpan(_childStart![node], _childStart[node + 1] - _childStart[node]);
     }
+
     public int Depth(int node)
     {
         int depth = 0;
         for (int current = node; current > 0; current = _parent[current]) depth++;
         return depth;
     }
+
     private void BuildChildren()
     {
         int count = _parent.Count;
@@ -66,6 +71,7 @@ internal sealed class TraceThread(int id)
     public int Samples { get; set; }
     public double[] StateMs { get; } = new double[8];
     public double ActiveMs => StateMs[(int)TraceThreadState.Running] + StateMs[(int)TraceThreadState.Native];
+
     public double BlockedMs => StateMs[(int)TraceThreadState.Waiting] + StateMs[(int)TraceThreadState.Lock] + StateMs[(int)TraceThreadState.Sleep]
         + StateMs[(int)TraceThreadState.Io] + StateMs[(int)TraceThreadState.BlockedOnTask];
 }
@@ -154,8 +160,14 @@ internal sealed class TraceModelBuilder
     public bool IsComplete { get; set; } = true;
     /// <summary>How often the processors were sampled, for a trace whose samples carry their own length.</summary>
     public double SampleIntervalMs { get; set; }
+
     /// <summary>Set by a reader whose samples are measured, even when the recording turned out to hold none.</summary>
-    public bool Measured { get => _measured; set => _measured = value; }
+    public bool Measured
+    {
+        get => _measured;
+        set => _measured = value;
+    }
+
     public StackTable Stacks => _stacks;
 
     public int Frame(string rawName, string module, string modulePath = "")
@@ -263,9 +275,19 @@ internal sealed class TraceModelBuilder
         for (int current = node; current > 0; current = _stacks.Parent(current))
         {
             var frame = _frames[_stacks.Frame(current)];
-            if (frame.Role == FrameRole.Native) { runtimeOnly &= FrameNames.IsRuntimeWaitModule(frame.Module); inner = current; continue; }
+            if (frame.Role == FrameRole.Native)
+            {
+                runtimeOnly &= FrameNames.IsRuntimeWaitModule(frame.Module);
+                inner = current;
+                continue;
+            }
             // What a context that relays the wait calls is its own business: only the frames between it and the waiting method count.
-            if (frame.Role is FrameRole.Stub or FrameRole.WaitRelay) { runtimeOnly = true; inner = current; continue; }
+            if (frame.Role is FrameRole.Stub or FrameRole.WaitRelay)
+            {
+                runtimeOnly = true;
+                inner = current;
+                continue;
+            }
             return inner != 0 && runtimeOnly && _frames[_stacks.Frame(inner)] is { Role: FrameRole.Native } called
                 && called.Module.Equals("clr", StringComparison.OrdinalIgnoreCase) && !FrameNames.IsRuntimeService(frame.Key);
         }
@@ -417,8 +439,16 @@ internal sealed class TraceModelBuilder
             var frame = _frames[_stacks.Frame(current)];
             if (frame.Role is FrameRole.Stub or FrameRole.Native or FrameRole.WaitRelay) continue;
             scanned++;
-            if (first) { leaf = frame.Role; first = false; }
-            if (frame.Role is FrameRole.IdleOwner or FrameRole.MessagePump) { result = TraceThreadState.Idle; break; }
+            if (first)
+            {
+                leaf = frame.Role;
+                first = false;
+            }
+            if (frame.Role is FrameRole.IdleOwner or FrameRole.MessagePump)
+            {
+                result = TraceThreadState.Idle;
+                break;
+            }
             if (frame.Role == FrameRole.TaskWait) task = true;
             if (frame.Role == FrameRole.LockEnter) lockEnter = true;
             if (!FrameNames.IsWaitPlumbing(frame.Key, frame.Role)) break;
@@ -549,13 +579,20 @@ internal sealed class TraceModelBuilder
                     int heaviest = byStack.Count == 0 ? 0 : byStack.MaxBy(pair => pair.Value).Key;
                     _events.Add(new(TraceEventKind.UiFreeze, time[start], length, threads[thread].Id, heaviest, $"UI thread busy for {length:N0} ms", where));
                 }
-                start = -1; busy = 0; selfByFrame.Clear(); byStack.Clear();
+                start = -1;
+                busy = 0;
+                selfByFrame.Clear();
+                byStack.Clear();
             }
             double last = 0;
             for (int i = 0; i < time.Length; i++)
             {
                 if (threadIndex[i] != thread) continue;
-                if (state[i] == (byte)TraceThreadState.Idle) { Close(time[i]); continue; }
+                if (state[i] == (byte)TraceThreadState.Idle)
+                {
+                    Close(time[i]);
+                    continue;
+                }
                 if (start < 0) start = i;
                 busy += weight[i];
                 last = time[i] + weight[i];

@@ -113,7 +113,10 @@ public sealed class ShellLifecycleHardeningTests
         }
         finally
         {
-            try { Directory.Delete(root, recursive: true); }
+            try
+            {
+                Directory.Delete(root, recursive: true);
+            }
             catch (IOException) { }
         }
     }
@@ -145,7 +148,10 @@ public sealed class ShellLifecycleHardeningTests
         }
         finally
         {
-            try { Directory.Delete(root, recursive: true); }
+            try
+            {
+                Directory.Delete(root, recursive: true);
+            }
             catch (IOException) { }
         }
     }
@@ -165,7 +171,10 @@ public sealed class ShellLifecycleHardeningTests
         }
         finally
         {
-            try { Directory.Delete(root, recursive: true); }
+            try
+            {
+                Directory.Delete(root, recursive: true);
+            }
             catch (IOException) { }
         }
     }

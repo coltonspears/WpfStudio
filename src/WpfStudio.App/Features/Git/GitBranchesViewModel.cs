@@ -41,6 +41,7 @@ public sealed partial class GitBranchesViewModel(GitService service, IGitOperati
     public partial bool SwitchToNewBranch { get; set; } = true;
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SetUpstreamCommand))]
     public partial GitRefInfo? UpstreamChoice { get; set; }
 
     public bool HasSelection => SelectedRef is not null;
@@ -77,8 +78,6 @@ public sealed partial class GitBranchesViewModel(GitService service, IGitOperati
     /// <summary>The folders the local branches are named under, which the new name box offers.</summary>
     public EditableChoices NameChoices => field ??= new(() => NewName, value => NewName = value);
 
-    partial void OnUpstreamChoiceChanged(GitRefInfo? value) => SetUpstreamCommand.NotifyCanExecuteChanged();
-
     internal void Apply(IReadOnlyList<GitRefInfo> refs)
     {
         var selected = SelectedRef?.FullName;
@@ -111,8 +110,10 @@ public sealed partial class GitBranchesViewModel(GitService service, IGitOperati
 
     private bool NameIsValid() => NewName.Trim().Length > 0 && NameProblem is null;
     private bool CanSwitch() => host.CanOperate && SelectedRef is { IsLocal: true, IsHead: false };
+
     private bool CanCheckoutTracking() => host.CanOperate && SelectedRef is { IsRemote: true } remote && !_all.Any(r => r.IsLocal && r.Name == remote.RemoteBranch)
         && GitRefNameRules.Problem(remote.RemoteBranch) is null;
+
     private bool CanMerge() => host.CanOperate && SelectedRef is { IsHead: false } && SelectedRef.Name != host.Branch;
     private bool CanDelete() => host.CanOperate && SelectedRef is { IsLocal: true, IsHead: false };
     private bool CanRename() => host.CanOperate && SelectedRef is { IsLocal: true } && NameIsValid();

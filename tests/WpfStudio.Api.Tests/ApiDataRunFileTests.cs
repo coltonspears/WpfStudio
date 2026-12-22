@@ -149,7 +149,10 @@ public sealed class ApiDataRunFileTests
             Assert.Contains("at most 10 MB", refused.Message, StringComparison.Ordinal);
             await Assert.ThrowsAsync<FileNotFoundException>(() => ApiDataRunFile.ReadAsync(Path.Combine(folder, "gone.csv")));
         }
-        finally { Directory.Delete(folder, recursive: true); }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
     }
 
     [Fact]

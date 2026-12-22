@@ -14,12 +14,14 @@ public static class MemoryMenus
 {
     public static readonly DependencyProperty TargetProperty = DependencyProperty.RegisterAttached("Target", typeof(object), typeof(MemoryMenus),
         new PropertyMetadata(null, OnTargetChanged));
+
     public static object? GetTarget(DependencyObject element) => element.GetValue(TargetProperty);
     public static void SetTarget(DependencyObject element, object? value) => element.SetValue(TargetProperty, value);
 
     /// <summary>The view model whose commands the menus run. Set once on the pane; every row below inherits it, including rows in item templates.</summary>
     public static readonly DependencyProperty ModelProperty = DependencyProperty.RegisterAttached("Model", typeof(MemoryProfilerViewModel), typeof(MemoryMenus),
         new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.Inherits));
+
     public static MemoryProfilerViewModel? GetModel(DependencyObject element) => (MemoryProfilerViewModel?)element.GetValue(ModelProperty);
     public static void SetModel(DependencyObject element, MemoryProfilerViewModel? value) => element.SetValue(ModelProperty, value);
 

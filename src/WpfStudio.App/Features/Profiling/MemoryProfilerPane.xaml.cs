@@ -15,14 +15,24 @@ public partial class MemoryProfilerPane : UserControl
     {
         InitializeComponent();
         DataContextChanged += (_, e) => Attach(e.NewValue as MemoryProfilerViewModel);
-        Loaded += (_, _) => { Attach(DataContext as MemoryProfilerViewModel); UpdateBrowserColumn(); };
+        Loaded += (_, _) =>
+        {
+            Attach(DataContext as MemoryProfilerViewModel);
+            UpdateBrowserColumn();
+        };
         Unloaded += (_, _) => Attach(null);
         // Live memory sampling runs only while the profiler is on screen.
-        IsVisibleChanged += (_, _) => { if (_model is not null) _model.Timeline.IsMonitorActive = IsVisible; };
+        IsVisibleChanged += (_, _) =>
+        {
+            if (_model is not null) _model.Timeline.IsMonitorActive = IsVisible;
+        };
         PreviewKeyDown += (_, e) =>
         {
             if (e.Key == System.Windows.Input.Key.G && System.Windows.Input.Keyboard.Modifiers == System.Windows.Input.ModifierKeys.Control && _model?.HasCapture == true)
-            { _model.FocusGoToCommand.Execute(null); e.Handled = true; }
+            {
+                _model.FocusGoToCommand.Execute(null);
+                e.Handled = true;
+            }
         };
         SizeChanged += (_, e) =>
         {
@@ -35,9 +45,17 @@ public partial class MemoryProfilerPane : UserControl
     private void Attach(MemoryProfilerViewModel? model)
     {
         if (ReferenceEquals(model, _model)) return;
-        if (_model is not null) { _model.PropertyChanged -= ModelChanged; _model.Timeline.IsMonitorActive = false; }
+        if (_model is not null)
+        {
+            _model.PropertyChanged -= ModelChanged;
+            _model.Timeline.IsMonitorActive = false;
+        }
         _model = model;
-        if (_model is not null) { _model.PropertyChanged += ModelChanged; _model.Timeline.IsMonitorActive = IsVisible; }
+        if (_model is not null)
+        {
+            _model.PropertyChanged += ModelChanged;
+            _model.Timeline.IsMonitorActive = IsVisible;
+        }
         UpdateBrowserColumn();
     }
 
@@ -47,13 +65,20 @@ public partial class MemoryProfilerPane : UserControl
     }
 
     // On the UI thread this runs at once, as before; a change raised elsewhere queues instead of blocking that thread.
-    private void OnUiThread(Action action) { if (Dispatcher.CheckAccess()) action(); else _ = Dispatcher.BeginInvoke(action); }
+    private void OnUiThread(Action action)
+    {
+        if (Dispatcher.CheckAccess()) action(); else _ = Dispatcher.BeginInvoke(action);
+    }
 
     private void UpdateBrowserColumn()
     {
         if (_model is null) return;
         var showBrowser = _model.IsBrowserVisible;
         if (showBrowser && BrowserColumn.Width.Value == 0) BrowserColumn.Width = _browserWidth;
-        else if (!showBrowser && BrowserColumn.Width.Value > 0) { _browserWidth = BrowserColumn.Width; BrowserColumn.Width = new GridLength(0); }
+        else if (!showBrowser && BrowserColumn.Width.Value > 0)
+        {
+            _browserWidth = BrowserColumn.Width;
+            BrowserColumn.Width = new GridLength(0);
+        }
     }
 }

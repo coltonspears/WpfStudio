@@ -371,7 +371,10 @@ public sealed class GitWorktreeTests
             Assert.Contains("not empty", GitWorktreePlan.FolderProblem(target, root, []));
             Assert.Contains("A file has this name", GitWorktreePlan.FolderProblem(Path.Combine(target, "note.txt"), root, []));
         }
-        finally { Directory.Delete(container, recursive: true); }
+        finally
+        {
+            Directory.Delete(container, recursive: true);
+        }
     }
 
     [Fact]
@@ -563,6 +566,9 @@ public sealed class GitWorktreeTests
             Assert.EndsWith("App.sln", GitWorktreePlan.WorkspaceIn(Path.Combine(root, "src"), null, null));
             Assert.Null(GitWorktreePlan.WorkspaceIn(Path.Combine(container, "missing"), null, null));
         }
-        finally { Directory.Delete(container, recursive: true); }
+        finally
+        {
+            Directory.Delete(container, recursive: true);
+        }
     }
 }

@@ -65,7 +65,11 @@ public sealed class GlobFilter
             {
                 index++;
                 // "**/" is any number of folders, none included; a final "**" is anything below.
-                if (index + 1 < text.Length && text[index + 1] == '/') { index++; expression.Append("(?:.*/)?"); }
+                if (index + 1 < text.Length && text[index + 1] == '/')
+                {
+                    index++;
+                    expression.Append("(?:.*/)?");
+                }
                 else expression.Append(".*");
             }
             else if (character == '*') expression.Append("[^/]*");

@@ -27,12 +27,16 @@ public sealed partial class ProjectErrorsViewModel : ObservableObject, IDisposab
     /// <param name="changed">Called on the dispatcher after the list became a different one.</param>
     public ProjectErrorsViewModel(WorkspaceClient workspace, IUiDispatcher dispatcher, Action changed, CancellationToken lifetime)
     {
-        _workspace = workspace; _dispatcher = dispatcher; _changed = changed; _lifetime = lifetime;
+        _workspace = workspace;
+        _dispatcher = dispatcher;
+        _changed = changed;
+        _lifetime = lifetime;
         workspace.ProjectErrorsChanged += WorkerErrorsChanged;
     }
 
     /// <summary>What is still being checked, or that the list is cut short; empty otherwise.</summary>
-    [ObservableProperty] public partial string Status { get; private set; } = "";
+    [ObservableProperty]
+    public partial string Status { get; private set; } = "";
 
     /// <summary>The errors no open editor answers for. <paramref name="listed"/> are the ones the editors report.</summary>
     public IEnumerable<WorkspaceDiagnostic> Beyond(IEnumerable<EditorViewModel> editors, IReadOnlyCollection<WorkspaceDiagnostic> listed)
@@ -59,9 +63,15 @@ public sealed partial class ProjectErrorsViewModel : ObservableObject, IDisposab
             Volatile.Write(ref _readPending, 0);
             int read = Interlocked.Increment(ref _reads);
             ProjectErrorsResult result;
-            try { result = _workspace.IsConnected ? await _workspace.GetProjectErrorsAsync(_lifetime).ConfigureAwait(false) : Nothing; }
+            try
+            {
+                result = _workspace.IsConnected ? await _workspace.GetProjectErrorsAsync(_lifetime).ConfigureAwait(false) : Nothing;
+            }
             // The worker stopped or is being replaced, and what it knew went with it.
-            catch (Exception exception) when (exception is not OperationCanceledException) { result = Nothing; }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                result = Nothing;
+            }
             await _dispatcher.InvokeAsync(() => Show(read, result), _lifetime).ConfigureAwait(false);
         }
         catch (OperationCanceledException) { }

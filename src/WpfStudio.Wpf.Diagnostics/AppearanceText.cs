@@ -26,6 +26,7 @@ internal static class AppearanceText
     internal static string TypeName(Type type) => type.GetType().Assembly == typeof(Type).Assembly
         ? Limit(type.FullName ?? type.Name)
         : "(" + Limit(type.GetType().FullName ?? type.GetType().Name) + ")";
+
     internal static string Property(DependencyProperty property) => TypeName(property.OwnerType) + "." + Limit(property.Name);
     internal static string? UriText(Uri? uri) => uri is null ? null : Limit(uri.OriginalString, 2048);
 

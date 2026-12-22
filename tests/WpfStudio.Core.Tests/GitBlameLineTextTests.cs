@@ -49,7 +49,9 @@ public sealed class GitBlameLineTextTests
     [Fact]
     public void RunsGroupConsecutiveLinesOfOneCommit()
     {
-        var a = Line('a'); var b = Line('b'); var u = new BlameLine(Uncommitted, "Not Committed Yet", "", Now, "");
+        var a = Line('a');
+        var b = Line('b');
+        var u = new BlameLine(Uncommitted, "Not Committed Yet", "", Now, "");
         IReadOnlyList<BlameLine> blame = [a, a, b, u, u, a];
 
         var runs = GitBlameLineText.Runs(blame);
@@ -102,6 +104,9 @@ public sealed class GitBlameLineTextTests
             await File.WriteAllTextAsync(path, "{ not json");
             Assert.Equal(new GitBlameLineSettings(), await GitBlameLineSettings.LoadAsync(path));
         }
-        finally { if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true); }
+        finally
+        {
+            if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
+        }
     }
 }

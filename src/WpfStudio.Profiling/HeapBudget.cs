@@ -14,8 +14,13 @@ internal sealed class HeapBudget
 
     private HeapBudget(int objects, int references, int roots, long memoryBytes, bool explicitObjects, bool explicitReferences, bool is64Bit)
     {
-        Objects = objects; References = references; Roots = roots; MemoryBytes = memoryBytes;
-        _explicitObjects = explicitObjects; _explicitReferences = explicitReferences; _is64Bit = is64Bit;
+        Objects = objects;
+        References = references;
+        Roots = roots;
+        MemoryBytes = memoryBytes;
+        _explicitObjects = explicitObjects;
+        _explicitReferences = explicitReferences;
+        _is64Bit = is64Bit;
     }
 
     private readonly bool _explicitObjects, _explicitReferences, _is64Bit;
@@ -64,7 +69,13 @@ internal sealed class HeapBudget
 
     private static long AvailableMemoryBytes()
     {
-        try { return GC.GetGCMemoryInfo().TotalAvailableMemoryBytes; }
-        catch (Exception ex) when (ex is not OutOfMemoryException) { return 0; }
+        try
+        {
+            return GC.GetGCMemoryInfo().TotalAvailableMemoryBytes;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return 0;
+        }
     }
 }

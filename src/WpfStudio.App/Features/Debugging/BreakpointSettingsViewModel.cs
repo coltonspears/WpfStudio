@@ -38,6 +38,7 @@ public sealed partial class BreakpointSettingsViewModel : ObservableObject
         new(HitConditionKind.AtLeast, "is at least"),
         new(HitConditionKind.Multiple, "is a multiple of")
     ];
+
     public IReadOnlyList<TracepointToken> Tokens { get; } =
     [
         new("{ expression }", "{}", "A C# expression, evaluated in the stopped frame. With text selected, wraps the selection"),
@@ -47,27 +48,60 @@ public sealed partial class BreakpointSettingsViewModel : ObservableObject
         new("$TID", "$TID", "The ID of the thread that hit it")
     ];
 
-    [ObservableProperty] public partial bool IsOpen { get; set; }
+    [ObservableProperty]
+    public partial bool IsOpen { get; set; }
+
     /// <summary>The breakpoint's file and line; it is looked up again on Save, in case it was removed meanwhile.</summary>
     public string Path { get; private set; } = "";
     public int Line { get; private set; }
-    [ObservableProperty] public partial string Location { get; private set; } = "";
-    /// <summary>True when the line has no breakpoint yet, so saving adds one.</summary>
-    [ObservableProperty] public partial bool IsNew { get; private set; }
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Summary))] public partial bool UseCondition { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Summary))] public partial string Condition { get; set; } = "";
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Summary))] public partial bool UseHitCount { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Summary))] public partial HitConditionChoice? HitKind { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Summary))] public partial int HitTarget { get; set; } = 1;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Summary))] public partial bool UseLogMessage { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Summary), nameof(MessagePreview))] public partial string LogMessage { get; set; } = "";
-    [ObservableProperty] public partial string Error { get; set; } = "";
+    [ObservableProperty]
+    public partial string Location { get; private set; } = "";
+
+    /// <summary>True when the line has no breakpoint yet, so saving adds one.</summary>
+    [ObservableProperty]
+    public partial bool IsNew { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Summary))]
+    public partial bool UseCondition { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Summary))]
+    public partial string Condition { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Summary))]
+    public partial bool UseHitCount { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Summary))]
+    public partial HitConditionChoice? HitKind { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Summary))]
+    public partial int HitTarget { get; set; } = 1;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Summary))]
+    public partial bool UseLogMessage { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Summary), nameof(MessagePreview))]
+    public partial string LogMessage { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string Error { get; set; } = "";
 
     /// <summary>Asks the view to focus a part of the form; the view clears it once done.</summary>
-    [ObservableProperty] public partial bool FocusCondition { get; set; }
-    [ObservableProperty] public partial bool FocusHitCount { get; set; }
-    [ObservableProperty] public partial bool FocusLogMessage { get; set; }
+    [ObservableProperty]
+    public partial bool FocusCondition { get; set; }
+
+    [ObservableProperty]
+    public partial bool FocusHitCount { get; set; }
+
+    [ObservableProperty]
+    public partial bool FocusLogMessage { get; set; }
 
     /// <summary>How the debugger reads the log message, piece by piece.</summary>
     public IReadOnlyList<TracepointPart> MessagePreview => Preview(LogMessage);
@@ -96,57 +130,117 @@ public sealed partial class BreakpointSettingsViewModel : ObservableObject
         _loading = true;
         try
         {
-            Path = path; Line = line; IsNew = breakpoint is null; Error = "";
+            Path = path;
+            Line = line;
+            IsNew = breakpoint is null;
+            Error = "";
             Location = $"{System.IO.Path.GetFileName(path)}, line {line}";
-            Condition = breakpoint?.Condition ?? ""; UseCondition = Condition.Length > 0;
+            Condition = breakpoint?.Condition ?? "";
+            UseCondition = Condition.Length > 0;
             if (HitCondition.TryParse(breakpoint?.HitCondition, out var hit, out _) && hit.Kind != HitConditionKind.Always)
-            { HitKind = HitKinds.First(k => k.Kind == hit.Kind); HitTarget = hit.Count; UseHitCount = true; }
+            {
+                HitKind = HitKinds.First(k => k.Kind == hit.Kind);
+                HitTarget = hit.Count;
+                UseHitCount = true;
+            }
             else
             {
-                HitKind = HitKinds[0]; HitTarget = 1; UseHitCount = false;
+                HitKind = HitKinds[0];
+                HitTarget = 1;
+                UseHitCount = false;
                 if (breakpoint?.HitCondition is { Length: > 0 } unreadable) Error = $"The hit count \"{unreadable}\" could not be read; saving replaces it.";
             }
-            LogMessage = breakpoint?.LogMessage ?? ""; UseLogMessage = LogMessage.Length > 0;
+            LogMessage = breakpoint?.LogMessage ?? "";
+            UseLogMessage = LogMessage.Length > 0;
             // Opened for one part, that part is turned on and focused. Opened for the whole breakpoint, the form starts at the top.
             switch (focus)
             {
-                case BreakpointSettingsFocus.Condition: UseCondition = true; FocusCondition = true; break;
-                case BreakpointSettingsFocus.HitCount: UseHitCount = true; FocusHitCount = true; break;
-                case BreakpointSettingsFocus.LogMessage: UseLogMessage = true; FocusLogMessage = true; break;
-                default: FocusCondition = true; break;
+                case BreakpointSettingsFocus.Condition:
+                    UseCondition = true;
+                    FocusCondition = true;
+                    break;
+                case BreakpointSettingsFocus.HitCount:
+                    UseHitCount = true;
+                    FocusHitCount = true;
+                    break;
+                case BreakpointSettingsFocus.LogMessage:
+                    UseLogMessage = true;
+                    FocusLogMessage = true;
+                    break;
+                default:
+                    FocusCondition = true;
+                    break;
             }
         }
-        finally { _loading = false; }
+        finally
+        {
+            _loading = false;
+        }
         OnPropertyChanged(nameof(Summary));
         IsOpen = true;
     }
 
     // Editing a part turns it on, so typing a condition is enough without ticking its box first.
-    partial void OnConditionChanged(string value) { if (!_loading && value.Length > 0) UseCondition = true; }
-    partial void OnHitKindChanged(HitConditionChoice? value) { if (!_loading && value is not null) UseHitCount = true; }
-    partial void OnHitTargetChanged(int value) { if (!_loading) UseHitCount = true; }
-    partial void OnLogMessageChanged(string value) { if (!_loading && value.Length > 0) UseLogMessage = true; }
+    partial void OnConditionChanged(string value)
+    {
+        if (!_loading && value.Length > 0) UseCondition = true;
+    }
+
+    partial void OnHitKindChanged(HitConditionChoice? value)
+    {
+        if (!_loading && value is not null) UseHitCount = true;
+    }
+
+    partial void OnHitTargetChanged(int value)
+    {
+        if (!_loading) UseHitCount = true;
+    }
+
+    partial void OnLogMessageChanged(string value)
+    {
+        if (!_loading && value.Length > 0) UseLogMessage = true;
+    }
 
     [RelayCommand]
     private async Task SaveAsync()
     {
         if (!IsOpen) return;
-        if (UseCondition && ConditionValue.Length == 0) { Error = "Enter the condition, or turn Condition off."; FocusCondition = true; return; }
-        if (UseHitCount && HitTarget < 1) { Error = "The hit count starts at 1."; FocusHitCount = true; return; }
-        if (UseLogMessage && LogMessageValue.Length == 0) { Error = "Enter the message to log, or turn logging off to break instead."; FocusLogMessage = true; return; }
+        if (UseCondition && ConditionValue.Length == 0)
+        {
+            Error = "Enter the condition, or turn Condition off.";
+            FocusCondition = true;
+            return;
+        }
+        if (UseHitCount && HitTarget < 1)
+        {
+            Error = "The hit count starts at 1.";
+            FocusHitCount = true;
+            return;
+        }
+        if (UseLogMessage && LogMessageValue.Length == 0)
+        {
+            Error = "Enter the message to log, or turn logging off to break instead.";
+            FocusLogMessage = true;
+            return;
+        }
         Error = "";
         IsOpen = false;
         await _save(this);
     }
 
-    [RelayCommand] private void Cancel() => IsOpen = false;
+    [RelayCommand]
+    private void Cancel() => IsOpen = false;
 
     internal static IReadOnlyList<TracepointPart> Preview(string message)
     {
         var parts = new List<TracepointPart>();
         foreach (var segment in TracepointMessage.Parse(message))
         {
-            if (segment.IsExpression) { parts.Add(new(TracepointPartKind.Expression, segment.Text)); continue; }
+            if (segment.IsExpression)
+            {
+                parts.Add(new(TracepointPartKind.Expression, segment.Text));
+                continue;
+            }
             var text = segment.Text;
             var start = 0;
             for (var i = text.IndexOf('$', StringComparison.Ordinal); i >= 0 && i < text.Length; i = text.IndexOf('$', i + 1))

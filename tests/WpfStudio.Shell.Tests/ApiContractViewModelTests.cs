@@ -377,16 +377,19 @@ public sealed class ApiContractViewModelTests : IAsyncLifetime
         public List<string> Statuses { get; } = [];
         public string? WorkspacePath => workspacePath;
         public CancellationToken Lifetime => CancellationToken.None;
+
         public Task<string?> PickDescriptionAsync(string? initialFolder)
         {
             DescriptionFolders.Add(initialFolder);
             return Task.FromResult(Descriptions.TryDequeue(out var path) ? path : null);
         }
+
         public Task<string?> PickSavePathAsync(string title, string filter, string suggestedFileName)
         {
             SuggestedNames.Add(suggestedFileName);
             return Task.FromResult(SavePaths.TryDequeue(out var path) ? path : null);
         }
+
         public void OverlayChanged(bool open) => Overlays.Add(open);
         public void ReportStatus(string status) => Statuses.Add(status);
     }

@@ -49,7 +49,10 @@ public sealed class XamlBindingMemberTests : IDisposable
     private readonly string _directory = Path.Combine(Path.GetTempPath(), "WpfStudio-BindingMember-" + Guid.NewGuid().ToString("N"));
     private readonly XamlLanguageService _service = new();
 
-    public void Dispose() { if (Directory.Exists(_directory)) Directory.Delete(_directory, recursive: true); }
+    public void Dispose()
+    {
+        if (Directory.Exists(_directory)) Directory.Delete(_directory, recursive: true);
+    }
 
     [Fact]
     public async Task AToolkitViewModelGetsAPartialObservablePropertyAfterItsLastOne()

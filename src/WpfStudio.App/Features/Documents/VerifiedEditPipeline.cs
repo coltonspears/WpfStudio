@@ -66,7 +66,10 @@ public sealed class VerifiedEditPipeline(IVerifiedEditHost host, DocumentStore s
     public async Task ReleasingOpenedTargetsAsync(IEnumerable<string> targetPaths, Func<Task> edit)
     {
         var existing = store.Documents.ToHashSet();
-        try { await edit(); }
+        try
+        {
+            await edit();
+        }
         finally
         {
             var paths = targetPaths.Select(path => Path.GetFullPath(path)).ToHashSet(StringComparer.OrdinalIgnoreCase);

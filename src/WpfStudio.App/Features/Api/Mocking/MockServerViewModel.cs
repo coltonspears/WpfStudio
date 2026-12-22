@@ -74,6 +74,7 @@ public sealed partial class MockServerViewModel : ObservableObject, IRecipient<M
     public static IReadOnlyList<Choice<int>> CommonStatuses { get; } = MockStatusCodes.Common.Select(entry => new Choice<int>(entry.Code, MockStatusCodes.Label(entry.Code))).ToList();
     public IReadOnlyList<string> Methods { get; } = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", MockRouter.AnyMethod];
     public IReadOnlyList<string> ContentTypes { get; } = ["application/json", "application/problem+json", "text/plain", "text/html", "application/xml", "text/xml", "text/csv", "application/octet-stream"];
+
     public IReadOnlyList<Choice<MockResponseRule>> Rules { get; } =
     [
         new(MockResponseRule.First, "Always the selected first response"),
@@ -84,6 +85,7 @@ public sealed partial class MockServerViewModel : ObservableObject, IRecipient<M
     public ObservableCollection<MockRouteViewModel> Routes { get; } = [];
     public ObservableCollection<MockLogEntryViewModel> Log { get; } = [];
     public ObservableCollection<ApiEnvironment> Environments => _owner.Environments;
+
     /// <summary>The collections to mock, as they were when the mock server was opened.</summary>
     [ObservableProperty]
     public partial IReadOnlyList<ApiCollection> Collections { get; private set; } = [];
@@ -136,6 +138,7 @@ public sealed partial class MockServerViewModel : ObservableObject, IRecipient<M
     /// <summary>The API client's toolbar button: says when the server is running, and where.</summary>
     public string ButtonLabel => IsRunning ? "Mock :" + _server.Port.ToString(System.Globalization.CultureInfo.InvariantCulture) : "Mock server";
     public string StateText => IsRunning ? "Running at" : "Stopped";
+
     /// <summary>baseUrl, and the variables of the chosen environment that hold an address.</summary>
     public IReadOnlyList<string> VariableSuggestions =>
         new[] { "baseUrl" }.Concat((Environment?.Variables ?? []).Select(variable => variable.Key.Trim()).Where(name => name.Contains("url", StringComparison.OrdinalIgnoreCase) || name.Contains("host", StringComparison.OrdinalIgnoreCase)))
@@ -162,9 +165,18 @@ public sealed partial class MockServerViewModel : ObservableObject, IRecipient<M
 
     private async Task LoadDefinitionAsync()
     {
-        try { _definition = await _store.ReadSettingsAsync<MockDefinition>(MockDefinition.FileName, _lifetime) ?? new MockDefinition(); }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException) { Say("The mock routes could not be read: " + exception.Message); }
-        catch (OperationCanceledException) { return; }
+        try
+        {
+            _definition = await _store.ReadSettingsAsync<MockDefinition>(MockDefinition.FileName, _lifetime) ?? new MockDefinition();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
+        {
+            Say("The mock routes could not be read: " + exception.Message);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
         _applying = true;
         try
         {
@@ -536,7 +548,10 @@ public sealed partial class MockServerViewModel : ObservableObject, IRecipient<M
             await _store.WriteSettingsAsync(MockDefinition.FileName, definition, cancellationToken);
             _definition = definition;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { Say("The mock routes could not be saved: " + exception.Message); }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            Say("The mock routes could not be saved: " + exception.Message);
+        }
         catch (OperationCanceledException) { }
     }
 

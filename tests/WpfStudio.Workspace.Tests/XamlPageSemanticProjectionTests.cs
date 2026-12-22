@@ -313,6 +313,7 @@ public sealed class XamlPageSemanticProjectionTests
     }
 
     private const string Form = "<StackPanel><TextBlock Text='One'/><Button x:Name='Save' Content='Save'/><local:Named Identifier='Runtime'/></StackPanel>";
+
     private const string FormCode = """
         public partial class View {
             public void Use() { InitializeComponent(); Save.IsDefault = true; }
@@ -405,15 +406,19 @@ public sealed class XamlPageSemanticProjectionTests
         internal DocumentId GeneratedId { get; }
         internal Solution Solution { get; }
         internal string XamlPath => Path.Combine(_directory, "View.xaml");
+
         internal Fixture(string authored)
         {
-            AuthoredId = DocumentId.CreateNewId(ProjectId); GeneratedId = DocumentId.CreateNewId(ProjectId);
+            AuthoredId = DocumentId.CreateNewId(ProjectId);
+            GeneratedId = DocumentId.CreateNewId(ProjectId);
             Solution = _workspace.CurrentSolution.AddProject(ProjectInfo.Create(ProjectId, VersionStamp.Create(), "ProjectionFixture", "ProjectionFixture", LanguageNames.CSharp,
                 filePath: Path.Combine(_directory, "ProjectionFixture.csproj"), compilationOptions: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary),
                 metadataReferences: References.Value))
                 .AddDocument(AuthoredId, "Authored.cs", SourceText.From("namespace ProjectionFixture { " + authored + " }"), filePath: Path.Combine(_directory, "Authored.cs"));
         }
+
         internal XamlPageProjectionInput Input(string text) => new(ProjectId, XamlPath, text);
+
         internal Solution WithGenerated(string? defect = null, bool helpers = false)
         {
             string mapped = (defect == "path" ? Path.Combine(_directory, "Other.xaml") : XamlPath).Replace("\\", "\\\\", StringComparison.Ordinal);
@@ -441,6 +446,7 @@ public sealed class XamlPageSemanticProjectionTests
                     : "namespace System.Windows.Markup { public interface IComponentConnector { void Connect(int id, object target); } }"));
             return solution;
         }
+
         public void Dispose() => _workspace.Dispose();
     }
 

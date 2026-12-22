@@ -18,10 +18,16 @@ internal sealed class PreviewLayoutEditing(PreviewScene scene, PreviewVisualTree
 {
     private const int LayoutObservationLimit = 64;
     private readonly Dictionary<string, LayoutObservation> _layoutObservations = new(StringComparer.Ordinal);
+
     private sealed record LayoutObservation(PreviewLayoutEditContext Context, string Fingerprint,
         WeakReference<FrameworkElement> Target, WeakReference<Panel> Parent, object? Style, object? ParentStyle,
-        IReadOnlyList<object?> Locals) { public long LastObserved { get; set; } }
+        IReadOnlyList<object?> Locals)
+        {
+            public long LastObserved { get; set; }
+        }
+
     private long _layoutObservationClock;
+
     private static readonly DependencyProperty[] LayoutElementProperties =
     [
         FrameworkElement.WidthProperty, FrameworkElement.HeightProperty, FrameworkElement.MarginProperty,
@@ -29,8 +35,10 @@ internal sealed class PreviewLayoutEditing(PreviewScene scene, PreviewVisualTree
         FrameworkElement.MaxWidthProperty, FrameworkElement.MaxHeightProperty,
         FrameworkElement.HorizontalAlignmentProperty, FrameworkElement.VerticalAlignmentProperty
     ];
+
     private static readonly DependencyProperty[] LayoutCanvasProperties =
         [Canvas.LeftProperty, Canvas.TopProperty, Canvas.RightProperty, Canvas.BottomProperty];
+
     private static readonly DependencyProperty[] LayoutGridProperties =
         [Grid.RowProperty, Grid.ColumnProperty, Grid.RowSpanProperty, Grid.ColumnSpanProperty];
 
@@ -60,7 +68,10 @@ internal sealed class PreviewLayoutEditing(PreviewScene scene, PreviewVisualTree
     {
         var context = ReadLayoutEditing(target, out var locals);
         if (!context.Available || target is not FrameworkElement element || VisualTreeHelper.GetParent(element) is not Panel parent)
-        { _layoutObservations.Remove(context.NodeId); return context; }
+        {
+            _layoutObservations.Remove(context.NodeId);
+            return context;
+        }
         string fingerprint = Fingerprint(context);
         object? style = element.GetValue(FrameworkElement.StyleProperty), parentStyle = parent.GetValue(FrameworkElement.StyleProperty);
         if (_layoutObservations.TryGetValue(context.NodeId, out var previous) && previous.Fingerprint == fingerprint
@@ -178,7 +189,9 @@ internal sealed class PreviewLayoutEditing(PreviewScene scene, PreviewVisualTree
             return context;
         }
         catch (Exception exception) when (exception is not (OutOfMemoryException or StackOverflowException))
-        { return Unavailable($"Layout source editing is unavailable ({exception.GetType().Name})."); }
+        {
+            return Unavailable($"Layout source editing is unavailable ({exception.GetType().Name}).");
+        }
     }
 
     private bool UniqueLayoutSources(string selected, string parent)
@@ -201,19 +214,32 @@ internal sealed class PreviewLayoutEditing(PreviewScene scene, PreviewVisualTree
 
     private bool TryLayoutOffset(FrameworkElement element, out Point offset, out string? reason)
     {
-        offset = default; reason = null;
+        offset = default;
+        reason = null;
         Visual? current = element;
         for (int depth = 0; current is not null && depth < 64; depth++)
         {
             if (current is UIElement ui && (!ui.IsMeasureValid || !ui.IsArrangeValid || !ui.IsVisible))
-            { reason = "Layout is pending or the element/ancestor is not visible."; return false; }
+            {
+                reason = "Layout is pending or the element/ancestor is not visible.";
+                return false;
+            }
             if (current is FrameworkElement frame && (FlowDirection)frame.GetValue(FrameworkElement.FlowDirectionProperty) != FlowDirection.LeftToRight)
-            { reason = "Right-to-left layout requires a separate editing policy and is unavailable for this gesture."; return false; }
+            {
+                reason = "Right-to-left layout requires a separate editing policy and is unavailable for this gesture.";
+                return false;
+            }
             if (VisualTreeHelper.GetEffect(current) is not null)
-            { reason = "Effects can change visible geometry; source layout gestures are unavailable for this frame."; return false; }
+            {
+                reason = "Effects can change visible geometry; source layout gestures are unavailable for this frame.";
+                return false;
+            }
             if (ReferenceEquals(current, scene.Viewport)) return double.IsFinite(offset.X) && double.IsFinite(offset.Y);
             if (!TryTranslation(VisualTreeHelper.GetTransform(current), out var translation))
-            { reason = "Source layout gestures require translation-only, 1:1 visual transforms."; return false; }
+            {
+                reason = "Source layout gestures require translation-only, 1:1 visual transforms.";
+                return false;
+            }
             var localOffset = VisualTreeHelper.GetOffset(current);
             offset = new(offset.X + translation.X + localOffset.X, offset.Y + translation.Y + localOffset.Y);
             current = VisualTreeHelper.GetParent(current) as Visual;
@@ -283,6 +309,7 @@ internal sealed class PreviewLayoutEditing(PreviewScene scene, PreviewVisualTree
 
     private static bool SameLocals(IReadOnlyList<object?> first, IReadOnlyList<object?> second) => first.Count == second.Count
         && first.Zip(second).All(pair => ReferenceEquals(pair.First, pair.Second) || pair.First is double or int or Thickness or HorizontalAlignment or VerticalAlignment && pair.First.Equals(pair.Second));
+
     private static string Fingerprint(PreviewLayoutEditContext context) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Serialize(context with { Token = null }))));
 #if NETFRAMEWORK
     private static string Serialize(PreviewLayoutEditContext context) => FrameworkEngineServer.Serialize(context);
@@ -294,6 +321,7 @@ internal sealed class PreviewLayoutEditing(PreviewScene scene, PreviewVisualTree
     private static bool FiniteLayoutRect(Rect value) => !value.IsEmpty && double.IsFinite(value.X) && double.IsFinite(value.Y) && double.IsFinite(value.Width) && double.IsFinite(value.Height);
     private static bool FiniteLayoutThickness(Thickness value) => double.IsFinite(value.Left) && double.IsFinite(value.Top) && double.IsFinite(value.Right) && double.IsFinite(value.Bottom);
     private static double? OptionalLayoutDouble(DependencyObject target, DependencyProperty property) => target.GetValue(property) is double value && double.IsFinite(value) ? value : null;
+
     private static string LayoutLiteral(object value) => value switch
     {
         double number => double.IsNaN(number) ? "Auto" : double.IsPositiveInfinity(number) ? "Infinity" : number.ToString("R", CultureInfo.InvariantCulture),

@@ -20,31 +20,37 @@ public sealed partial class InspectionViewModel
         ClearAppearance(value ? AppearanceUnavailableStatus() : "Open Appearance to inspect a property.");
         if (value) RefreshAppearanceAsync().Forget(ReportFault);
     }
+
     private string AppearanceUnavailableStatus() => !IsConnected ? "Connect to a running application to inspect appearance."
         : IsPaused ? "Debugger paused. Resume and refresh the element to inspect appearance."
         : _session?.Hello?.Capabilities.Contains("appearance") != true ? "This inspection agent does not provide appearance details."
         : !_appearanceElementAvailable ? "Refresh and select an available element to inspect appearance."
         : SelectedProperty?.PropertyId is null ? "Select a property with an observed identity to inspect its appearance."
         : "Refresh appearance for the selected property.";
+
     private bool CanRefreshAppearance() => !_disposed && IsConnected && !IsPaused && _appearanceElementAvailable
         && !IsPropertyOperationRunning && !IsSourceEditRunning && _session?.Hello?.Capabilities.Contains("appearance") == true
         && SelectedNode is not null && SelectedProperty is { PropertyId: not null } property && Properties.Contains(property);
+
     private void ClearAppearance(string status, bool invalidateElement = false)
     {
         if (invalidateElement) _appearanceElementAvailable = false;
         Appearance.Clear(status);
     }
+
     private void UpdateAppearanceState()
     {
         if (!IsConnected || IsPaused || !_appearanceElementAvailable || _session?.Hello?.Capabilities.Contains("appearance") != true)
             ClearAppearance(AppearanceUnavailableStatus(), invalidateElement: true);
         RefreshAppearanceCommand.NotifyCanExecuteChanged();
     }
+
     private void RefreshAppearanceSelection()
     {
         ClearAppearance(AppearanceUnavailableStatus());
         if (AppearanceTabIsActive && CanRefreshAppearance()) RefreshAppearanceAsync().Forget(ReportFault);
     }
+
     private void AppearanceOperationChanged(bool running)
     {
         if (running) ClearAppearance("Property operation in progress. Refresh appearance after it completes.");

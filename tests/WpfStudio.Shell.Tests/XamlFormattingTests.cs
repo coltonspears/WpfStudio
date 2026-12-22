@@ -11,6 +11,7 @@ public sealed class XamlFormattingTests
     private const string Compact = "<Grid><Button /></Grid>";
     private const string Formatted = "<Grid>\n    <Button />\n</Grid>";
     private static string Hash(string text) => DocumentStore.Hash(Encoding.UTF8.GetBytes(text));
+
     private static WorkspaceEditResult Result(EditorViewModel editor) => new([
         new(editor.State.Path, editor.State.Version, [new(6, 0, "\n    "), new(16, 0, "\n")], Hash(editor.State.Content))], []);
 
@@ -142,15 +143,38 @@ public sealed class XamlFormattingTests
         editor.SelectionRequested += _ => restorations++;
         switch (change)
         {
-            case "source-version": editor.State.Content += " "; editor.State.Content = Compact; break;
-            case "caret": editor.State.CaretOffset = 2; editor.State.CaretOffset = 0; break;
-            case "selection": editor.UpdateSelection(1, 2); editor.UpdateSelection(0, 0); break;
-            case "active-editor": await test.Shell.OpenDocumentAsync(other); break;
-            case "buffer-identity": test.Store.Close(editor.State); await test.Store.OpenAsync(path); break;
-            case "project-context": editor.SetXamlContextUnavailable("reload"); editor.SetXamlContextUnavailable(null); break;
-            case "workspace": test.Shell.Workspace = new(await test.CreateFileAsync("Changed.csproj", "<Project />"), "Test", [], []); break;
-            case "disk": await File.WriteAllTextAsync(path, "<!-- external -->" + Compact); break;
-            case "read-only": File.SetAttributes(path, File.GetAttributes(path) | FileAttributes.ReadOnly); break;
+            case "source-version":
+                editor.State.Content += " ";
+                editor.State.Content = Compact;
+                break;
+            case "caret":
+                editor.State.CaretOffset = 2;
+                editor.State.CaretOffset = 0;
+                break;
+            case "selection":
+                editor.UpdateSelection(1, 2);
+                editor.UpdateSelection(0, 0);
+                break;
+            case "active-editor":
+                await test.Shell.OpenDocumentAsync(other);
+                break;
+            case "buffer-identity":
+                test.Store.Close(editor.State);
+                await test.Store.OpenAsync(path);
+                break;
+            case "project-context":
+                editor.SetXamlContextUnavailable("reload");
+                editor.SetXamlContextUnavailable(null);
+                break;
+            case "workspace":
+                test.Shell.Workspace = new(await test.CreateFileAsync("Changed.csproj", "<Project />"), "Test", [], []);
+                break;
+            case "disk":
+                await File.WriteAllTextAsync(path, "<!-- external -->" + Compact);
+                break;
+            case "read-only":
+                File.SetAttributes(path, File.GetAttributes(path) | FileAttributes.ReadOnly);
+                break;
         }
         try
         {
@@ -161,7 +185,10 @@ public sealed class XamlFormattingTests
             await test.Shell.UndoWorkspaceEditCommand.ExecuteAsync(null);
             Assert.Equal(Compact, editor.State.Content);
         }
-        finally { if (change == "read-only") File.SetAttributes(path, File.GetAttributes(path) & ~FileAttributes.ReadOnly); }
+        finally
+        {
+            if (change == "read-only") File.SetAttributes(path, File.GetAttributes(path) & ~FileAttributes.ReadOnly);
+        }
     }
 
     [Theory]

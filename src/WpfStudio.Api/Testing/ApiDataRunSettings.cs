@@ -40,8 +40,14 @@ public sealed class ApiDataRunSettings(string filePath)
     public async Task<ApiDataRunMemory?> LoadAsync(string collectionId, CancellationToken cancellationToken = default)
     {
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try { return (await ReadAsync(cancellationToken).ConfigureAwait(false)).Collections.GetValueOrDefault(collectionId); }
-        finally { _gate.Release(); }
+        try
+        {
+            return (await ReadAsync(cancellationToken).ConfigureAwait(false)).Collections.GetValueOrDefault(collectionId);
+        }
+        finally
+        {
+            _gate.Release();
+        }
     }
 
     /// <summary>Remembers the collection's data run, or forgets it when <paramref name="memory"/> is null.</summary>
@@ -51,12 +57,22 @@ public sealed class ApiDataRunSettings(string filePath)
         try
         {
             var contents = await ReadAsync(cancellationToken).ConfigureAwait(false);
-            if (memory is null) { if (!contents.Collections.Remove(collectionId)) return; }
-            else { memory.UsedAt = DateTimeOffset.Now; contents.Collections[collectionId] = memory; }
+            if (memory is null)
+            {
+                if (!contents.Collections.Remove(collectionId)) return;
+            }
+            else
+            {
+                memory.UsedAt = DateTimeOffset.Now;
+                contents.Collections[collectionId] = memory;
+            }
             foreach (var stale in contents.Collections.OrderByDescending(entry => entry.Value.UsedAt).Skip(MaxCollections).Select(entry => entry.Key).ToList()) contents.Collections.Remove(stale);
             await AtomicFile.WriteAsync(FilePath, JsonSerializer.SerializeToUtf8Bytes(contents, ApiJson.Options), cancellationToken).ConfigureAwait(false);
         }
-        finally { _gate.Release(); }
+        finally
+        {
+            _gate.Release();
+        }
     }
 
     private async Task<ApiDataRunSettingsFile> ReadAsync(CancellationToken cancellationToken)
@@ -69,7 +85,10 @@ public sealed class ApiDataRunSettings(string filePath)
             contents.Collections ??= [];
             return contents;
         }
-        catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException) { return new(); }
+        catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
+        {
+            return new();
+        }
     }
 }
 

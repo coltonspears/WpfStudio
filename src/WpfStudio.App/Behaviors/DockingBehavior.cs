@@ -26,12 +26,14 @@ public static class DockingBehavior
     public static void SetShell(DependencyObject target, ShellViewModel? value) => target.SetValue(ShellProperty, value);
     public static ShellViewModel? GetShell(DependencyObject target) => (ShellViewModel?)target.GetValue(ShellProperty);
     public static void RestoreLayout(DockingManager manager) => (manager.GetValue(ContextProperty) as Context)?.Restore();
+
     private static void ShellChanged(DependencyObject target, DependencyPropertyChangedEventArgs args)
     {
         if (target is not DockingManager manager) return;
         if (manager.GetValue(ContextProperty) is Context previous) previous.Dispose();
         manager.SetValue(ContextProperty, args.NewValue is ShellViewModel shell ? new Context(manager, shell) : null);
     }
+
     private sealed class Context : IDisposable, IWindowLayoutSurface
     {
         private readonly DockingManager manager;
@@ -43,9 +45,11 @@ public static class DockingBehavior
         private object? welcomeContent;
         private bool restoring;
         private string LayoutPath => Path.Combine(shell.DataFolder, "layout.xml");
+
         public Context(DockingManager manager, ShellViewModel shell)
         {
-            this.manager = manager; this.shell = shell;
+            this.manager = manager;
+            this.shell = shell;
             manager.Loaded += Loaded;
             manager.DocumentClosing += DocumentClosing;
             manager.ActiveContentChanged += ActiveChanged;
@@ -62,7 +66,9 @@ public static class DockingBehavior
             shell.Messenger.Register<Context, ThemeChangedMessage>(this, static (context, message) => context.ApplyTheme(message.Palette));
             if (manager.IsLoaded) Capture();
         }
+
         private void Loaded(object sender, RoutedEventArgs args) => Capture();
+
         private void Capture()
         {
             if (defaultLayout is not null) return;
@@ -88,24 +94,30 @@ public static class DockingBehavior
                 staticTitles[content.ContentId] = content.Title;
                 if (content.ContentId == Workbenches.Welcome) welcomeContent = content.Content;
             }
-            using var stream = new MemoryStream(); new XmlLayoutSerializer(manager).Serialize(stream); defaultLayout = stream.ToArray();
+            using var stream = new MemoryStream();
+            new XmlLayoutSerializer(manager).Serialize(stream);
+            defaultLayout = stream.ToArray();
             ApplyTheme(shell.Theme.Palette);
             SynchronizeDocuments();
         }
+
         private void ApplyTheme(Palette palette)
         {
             if (manager.Theme is not Controls.StudioDockTheme current || current.Palette != palette) manager.Theme = new Controls.StudioDockTheme(palette);
         }
+
         private void PropertyChanged(object? sender, PropertyChangedEventArgs args)
         {
             if (args.PropertyName == nameof(ShellViewModel.ActiveDocument) && shell.ActiveDocument is { } active && !ReferenceEquals(manager.ActiveContent, active)) manager.ActiveContent = active;
         }
+
         private void ActiveImageChanged(object? sender, PropertyChangedEventArgs args)
         {
             // A new image has no tab in the layout yet. Synchronizing adds it, and puts it in front then.
             if (args.PropertyName == nameof(ImageDocumentsViewModel.Active) && shell.Images.Active is { } active && !ReferenceEquals(manager.ActiveContent, active)
                 && manager.Layout.Descendents().OfType<LayoutDocument>().Any(document => ReferenceEquals(document.Content, active))) manager.ActiveContent = active;
         }
+
         private void ActiveChanged(object? sender, EventArgs args)
         {
             if (restoring) return;
@@ -117,7 +129,9 @@ public static class DockingBehavior
             else if (manager.Layout.Descendents().OfType<LayoutDocument>().FirstOrDefault(d => ReferenceEquals(d.Content, manager.ActiveContent)) is { } document)
                 shell.ActivateWorkbench(Workbenches.IsDocument(document.ContentId) ? document.ContentId : null);
         }
+
         private void DocumentsChanged(object? sender, NotifyCollectionChangedEventArgs args) => _ = manager.Dispatcher.BeginInvoke(SynchronizeDocuments);
+
         private void SynchronizeDocuments()
         {
             if (restoring || defaultLayout is null) return;
@@ -126,7 +140,11 @@ public static class DockingBehavior
             foreach (var document in documents)
             {
                 if (document.Content is not IDocumentTab tab) continue;
-                if (!tabs.Contains(tab)) { document.Parent?.RemoveChild(document); continue; }
+                if (!tabs.Contains(tab))
+                {
+                    document.Parent?.RemoveChild(document);
+                    continue;
+                }
                 document.ContentId = tab.ContentId;
                 document.Title = tab.Title;
             }
@@ -165,9 +183,16 @@ public static class DockingBehavior
                 if (tab is ImageDocumentViewModel image) shell.CloseImage(image);
                 else if (tab is EditorViewModel document) await shell.CloseDocumentAsync(document);
             }
-            catch (Exception ex) { shell.Status = "Could not close document: " + ex.Message; }
-            finally { closing.Remove(tab); }
+            catch (Exception ex)
+            {
+                shell.Status = "Could not close document: " + ex.Message;
+            }
+            finally
+            {
+                closing.Remove(tab);
+            }
         }
+
         private void CloseWorkbench(string name)
         {
             var document = manager.Layout.Descendents().OfType<LayoutDocument>().FirstOrDefault(d => d.ContentId == name);
@@ -178,6 +203,7 @@ public static class DockingBehavior
                 UpdateAfterWorkbenchClose(document, pane);
             }
         }
+
         private void UpdateAfterWorkbenchClose(LayoutDocument closed, LayoutDocumentPane? pane)
         {
             if (manager.Layout.Descendents().OfType<LayoutDocument>().Contains(closed) || shell.ActiveWorkbench != closed.ContentId) return;
@@ -187,6 +213,7 @@ public static class DockingBehavior
             else if (selected?.Content is ImageDocumentViewModel image) shell.Images.Active = image;
             else shell.ActivateWorkbench(Workbenches.IsDocument(selected?.ContentId) ? selected!.ContentId : null);
         }
+
         private void ShowTool(string name)
         {
             var id = Workbenches.Canonical(name);
@@ -199,7 +226,11 @@ public static class DockingBehavior
                     document = new LayoutDocument { ContentId = id, Title = staticTitles[id], Content = workbench, CanClose = true };
                     pane.Children.Add(document);
                 }
-                if (document != null) { document.IsSelected = true; document.IsActive = true; }
+                if (document != null)
+                {
+                    document.IsSelected = true;
+                    document.IsActive = true;
+                }
                 return;
             }
             var tool = manager.Layout.Descendents().OfType<LayoutAnchorable>().Concat(manager.Layout.Hidden).FirstOrDefault(x => x.ContentId == id);
@@ -223,13 +254,16 @@ public static class DockingBehavior
                 designerPane.DockHeight = new GridLength(500);
             if (id == Workbenches.LiveInspection && tool.Parent is LayoutAnchorablePane inspectionPane && (!inspectionPane.DockHeight.IsAbsolute || inspectionPane.DockHeight.Value < 420))
                 inspectionPane.DockHeight = new GridLength(420);
-            tool.IsSelected = true; tool.IsActive = true;
+            tool.IsSelected = true;
+            tool.IsActive = true;
         }
+
         private void Save()
         {
             try
             {
-                Capture(); SynchronizeDocuments();
+                Capture();
+                SynchronizeDocuments();
                 Directory.CreateDirectory(Path.GetDirectoryName(LayoutPath)!);
                 var temporary = LayoutPath + ".tmp";
                 // While a layout rule shows its layout, the arrangement to start with next time is the one from before it.
@@ -237,36 +271,79 @@ public static class DockingBehavior
                 else new XmlLayoutSerializer(manager).Serialize(temporary);
                 File.Move(temporary, LayoutPath, true);
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException) { shell.Status = "Could not save docking layout: " + ex.Message; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+            {
+                shell.Status = "Could not save docking layout: " + ex.Message;
+            }
         }
+
         public void Restore()
         {
             Capture();
             if (!File.Exists(LayoutPath)) return;
-            try { using var stream = File.OpenRead(LayoutPath); RestoreFrom(stream); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or System.Xml.XmlException) { shell.Status = "Saved layout could not be restored. Using the default layout."; Reset(); }
+            try
+            {
+                using var stream = File.OpenRead(LayoutPath);
+                RestoreFrom(stream);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or System.Xml.XmlException)
+            {
+                shell.Status = "Saved layout could not be restored. Using the default layout.";
+                Reset();
+            }
         }
+
         private void Reset()
         {
-            Capture(); if (defaultLayout is null) return;
-            try { using var stream = new MemoryStream(defaultLayout); RestoreFrom(stream); }
-            catch (Exception ex) when (ex is not OutOfMemoryException) { shell.Status = "The default docking layout could not be applied: " + ex.Message; }
+            Capture();
+            if (defaultLayout is null) return;
+            try
+            {
+                using var stream = new MemoryStream(defaultLayout);
+                RestoreFrom(stream);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                shell.Status = "The default docking layout could not be applied: " + ex.Message;
+            }
         }
+
         // ------------------------------------------------------------------ Named window layouts, in the same serialisation as the saved layout
-        string? IWindowLayoutSurface.DefaultLayout { get { Capture(); return defaultLayout is null ? null : Text(defaultLayout); } }
+        string? IWindowLayoutSurface.DefaultLayout
+        {
+            get
+            {
+                Capture();
+                return defaultLayout is null ? null : Text(defaultLayout);
+            }
+        }
+
         string? IWindowLayoutSurface.CaptureLayout()
         {
-            Capture(); if (defaultLayout is null) return null;
+            Capture();
+            if (defaultLayout is null) return null;
             SynchronizeDocuments();
-            using var stream = new MemoryStream(); new XmlLayoutSerializer(manager).Serialize(stream);
+            using var stream = new MemoryStream();
+            new XmlLayoutSerializer(manager).Serialize(stream);
             return Text(stream.ToArray());
         }
+
         bool IWindowLayoutSurface.ApplyLayout(string layout)
         {
-            Capture(); if (defaultLayout is null) return false;
+            Capture();
+            if (defaultLayout is null) return false;
             var focused = manager.ActiveContent;
-            try { using var stream = new MemoryStream(Encoding.UTF8.GetBytes(layout)); RestoreFrom(stream); }
-            catch (Exception ex) when (ex is not OutOfMemoryException) { shell.Status = "The window layout could not be applied: " + ex.Message; Reset(); return false; }
+            try
+            {
+                using var stream = new MemoryStream(Encoding.UTF8.GetBytes(layout));
+                RestoreFrom(stream);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                shell.Status = "The window layout could not be applied: " + ex.Message;
+                Reset();
+                return false;
+            }
             // The keyboard stays on the tab or pane it was on when the layout still shows it, and goes to the active editor when not.
             if (focused is null) return true;
             var shown = manager.Layout.Descendents().OfType<LayoutContent>().Any(content => ReferenceEquals(content.Content, focused) && content is not LayoutAnchorable { IsVisible: false });
@@ -274,7 +351,13 @@ public static class DockingBehavior
             if (keep is not null && !ReferenceEquals(manager.ActiveContent, keep)) manager.ActiveContent = keep;
             return true;
         }
-        private static string Text(byte[] serialised) { using var reader = new StreamReader(new MemoryStream(serialised), Encoding.UTF8, detectEncodingFromByteOrderMarks: true); return reader.ReadToEnd(); }
+
+        private static string Text(byte[] serialised)
+        {
+            using var reader = new StreamReader(new MemoryStream(serialised), Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+            return reader.ReadToEnd();
+        }
+
         private void RestoreFrom(Stream stream)
         {
             restoring = true;
@@ -291,26 +374,52 @@ public static class DockingBehavior
                         args.Model.ContentId = id = current;
                         args.Model.Title = staticTitles[current];
                     }
-                    if (id == Workbenches.Agents && !placed.Add(id)) { args.Content = null!; args.Cancel = true; return; }
-                    if (id == Workbenches.Welcome && shell.HasDocuments) { args.Cancel = true; return; }
+                    if (id == Workbenches.Agents && !placed.Add(id))
+                    {
+                        args.Content = null!;
+                        args.Cancel = true;
+                        return;
+                    }
+                    if (id == Workbenches.Welcome && shell.HasDocuments)
+                    {
+                        args.Cancel = true;
+                        return;
+                    }
                     var tab = shell.OpenTabs.FirstOrDefault(x => string.Equals(x.ContentId, id, StringComparison.OrdinalIgnoreCase));
                     if (tab is not null) args.Content = tab;
                     else if (id is not null && staticContent.TryGetValue(id, out var content)) args.Content = content;
-                    else { args.Content = null!; args.Cancel = true; }
+                    else
+                    {
+                        args.Content = null!;
+                        args.Cancel = true;
+                    }
                 };
                 serializer.Deserialize(stream);
             }
-            finally { restoring = false; }
+            finally
+            {
+                restoring = false;
+            }
             SynchronizeDocuments();
             ActiveChanged(manager, EventArgs.Empty);
         }
+
         public void Dispose()
         {
-            manager.Loaded -= Loaded; manager.DocumentClosing -= DocumentClosing; manager.ActiveContentChanged -= ActiveChanged;
-            shell.PropertyChanged -= PropertyChanged; shell.Documents.CollectionChanged -= DocumentsChanged;
-            shell.Images.PropertyChanged -= ActiveImageChanged; shell.Images.Items.CollectionChanged -= DocumentsChanged;
+            manager.Loaded -= Loaded;
+            manager.DocumentClosing -= DocumentClosing;
+            manager.ActiveContentChanged -= ActiveChanged;
+            shell.PropertyChanged -= PropertyChanged;
+            shell.Documents.CollectionChanged -= DocumentsChanged;
+            shell.Images.PropertyChanged -= ActiveImageChanged;
+            shell.Images.Items.CollectionChanged -= DocumentsChanged;
             shell.WindowLayouts.Detach(this);
-            shell.ToolRequested -= ShowTool; shell.WorkbenchCloseRequested -= CloseWorkbench; shell.LayoutSaveRequested -= Save; shell.LayoutRestoreRequested -= Restore; shell.LayoutResetRequested -= Reset; shell.Messenger.UnregisterAll(this);
+            shell.ToolRequested -= ShowTool;
+            shell.WorkbenchCloseRequested -= CloseWorkbench;
+            shell.LayoutSaveRequested -= Save;
+            shell.LayoutRestoreRequested -= Restore;
+            shell.LayoutResetRequested -= Reset;
+            shell.Messenger.UnregisterAll(this);
         }
     }
 }

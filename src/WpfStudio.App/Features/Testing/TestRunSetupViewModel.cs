@@ -145,6 +145,7 @@ public sealed partial class TestRunSetupViewModel : ObservableObject
         }
         Apply();
     }
+
     partial void OnSelectedConfigurationChanged(string value) => Apply();
     partial void OnSelectedFrameworkChanged(string value) => Apply();
     partial void OnExtraArgumentsChanged(string value) => Apply();
@@ -165,7 +166,10 @@ public sealed partial class TestRunSetupViewModel : ObservableObject
             ExtraArguments = setup.ExtraArguments ?? "";
             UnreadableNote = unreadable.Count == 0 ? "" : $"The value of {string.Join(", ", unreadable)} was saved for another Windows account or could not be read. Type it again.";
         }
-        finally { _loading = false; }
+        finally
+        {
+            _loading = false;
+        }
         Apply();
     }
 
@@ -175,16 +179,31 @@ public sealed partial class TestRunSetupViewModel : ObservableObject
         var configurations = _host.Configurations.Where(name => name.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Select(name => new Choice<string>(name, name)).ToList();
         if (SelectedConfiguration.Length > 0 && !configurations.Any(choice => choice.Value == SelectedConfiguration)) configurations.Add(new(SelectedConfiguration, SelectedConfiguration));
         _loading = true;
-        try { ConfigurationChoices = [ToolbarConfiguration, .. configurations]; }
-        finally { _loading = false; }
+        try
+        {
+            ConfigurationChoices = [ToolbarConfiguration, .. configurations];
+        }
+        finally
+        {
+            _loading = false;
+        }
         OnPropertyChanged(nameof(SelectedConfiguration));
 
         _inspecting?.Cancel();
         using var inspecting = _inspecting = new CancellationTokenSource();
         IReadOnlyList<TestRunSetupProject> projects;
-        try { projects = await _host.InspectTestProjectsAsync(inspecting.Token); }
-        catch (OperationCanceledException) { return; }
-        finally { if (ReferenceEquals(_inspecting, inspecting)) _inspecting = null; }
+        try
+        {
+            projects = await _host.InspectTestProjectsAsync(inspecting.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        finally
+        {
+            if (ReferenceEquals(_inspecting, inspecting)) _inspecting = null;
+        }
         if (inspecting.IsCancellationRequested) return;
         ShowProjects(projects);
     }
@@ -198,7 +217,10 @@ public sealed partial class TestRunSetupViewModel : ObservableObject
             foreach (var framework in projects.SelectMany(project => project.Frameworks).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase))
                 if (!FrameworkChoices.Any(choice => string.Equals(choice.Value, framework, StringComparison.OrdinalIgnoreCase))) FrameworkChoices.Add(new(framework, framework));
         }
-        finally { _loading = false; }
+        finally
+        {
+            _loading = false;
+        }
         OnPropertyChanged(nameof(SelectedFramework));
         var own = projects.Select(project => project.RunSettingsFile).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         _default.Label = own.Length switch { 0 => "None", 1 => "From the project (" + Path.GetFileName(own[0]) + ")", _ => "From each project" };
@@ -216,8 +238,14 @@ public sealed partial class TestRunSetupViewModel : ObservableObject
         using var finding = _finding = new CancellationTokenSource();
         IsFindingSettings = true;
         IReadOnlyList<string> files;
-        try { files = await Task.Run(() => TestRunSetupFiles.FindRunSettings(root, finding.Token), finding.Token); }
-        catch (OperationCanceledException) { return; }
+        try
+        {
+            files = await Task.Run(() => TestRunSetupFiles.FindRunSettings(root, finding.Token), finding.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
         finally
         {
             IsFindingSettings = false;
@@ -242,7 +270,10 @@ public sealed partial class TestRunSetupViewModel : ObservableObject
             while (FrameworkChoices.Count > 1) FrameworkChoices.RemoveAt(FrameworkChoices.Count - 1);
             PlatformNote = "";
         }
-        finally { _loading = false; }
+        finally
+        {
+            _loading = false;
+        }
         Load(TestRunSetup.None, []);
     }
 
@@ -279,7 +310,10 @@ public sealed partial class TestRunSetupViewModel : ObservableObject
 
     /// <summary>Back to running tests as the projects and the build toolbar say.</summary>
     [RelayCommand]
-    private void Clear() { Load(TestRunSetup.None, []); }
+    private void Clear()
+    {
+        Load(TestRunSetup.None, []);
+    }
 
     [RelayCommand]
     private void Close() => _host.Close();

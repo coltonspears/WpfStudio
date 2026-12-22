@@ -291,7 +291,11 @@ public sealed class LocalHistoryStoreTests
     {
         var setup = Create();
         var store = setup.Store(new() { MaxEntriesPerFile = 3 });
-        for (var i = 0; i < 6; i++) { await store.AddAsync(setup.File("A.cs"), "v" + i, LocalHistoryReason.Saved); setup.Time.Advance(TimeSpan.FromMinutes(1)); }
+        for (var i = 0; i < 6; i++)
+        {
+            await store.AddAsync(setup.File("A.cs"), "v" + i, LocalHistoryReason.Saved);
+            setup.Time.Advance(TimeSpan.FromMinutes(1));
+        }
         await store.AddAsync(setup.File("B.cs"), "b", LocalHistoryReason.Saved);
 
         await store.PruneAsync();
@@ -307,9 +311,18 @@ public sealed class LocalHistoryStoreTests
     {
         var setup = Create();
         var random = new Random(7);
-        string Noise() { var bytes = new byte[4000]; random.NextBytes(bytes); return Convert.ToBase64String(bytes); }
+        string Noise()
+        {
+            var bytes = new byte[4000];
+            random.NextBytes(bytes);
+            return Convert.ToBase64String(bytes);
+        }
         var store = setup.Store();
-        for (var i = 0; i < 5; i++) { await store.AddAsync(setup.File($"F{i}.cs"), Noise(), LocalHistoryReason.Saved); setup.Time.Advance(TimeSpan.FromMinutes(1)); }
+        for (var i = 0; i < 5; i++)
+        {
+            await store.AddAsync(setup.File($"F{i}.cs"), Noise(), LocalHistoryReason.Saved);
+            setup.Time.Advance(TimeSpan.FromMinutes(1));
+        }
         var oneObject = new FileInfo(Directory.EnumerateFiles(Path.Combine(store.Folder, "objects"), "*", SearchOption.AllDirectories).First()).Length;
         store.Limits = store.Limits with { MaxWorkspaceBytes = oneObject * 2 + oneObject / 2 };
 
@@ -515,6 +528,7 @@ public sealed class LocalHistoryStoreTests
         }
         Assert.Single(failures);
     }
+
     [Fact]
     public async Task AStopGivesUpAPruneSoTheVersionsQueuedBehindItAreWritten()
     {

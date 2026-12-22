@@ -30,7 +30,10 @@ public sealed class WorkspaceEditUndoTests
             Assert.Equal("two", store.Find(second)!.Content);
             Assert.Equal(depth, transaction.UndoDepth);
         }
-        finally { Directory.Delete(directory, recursive: true); }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
     }
 
     [Fact]
@@ -79,7 +82,10 @@ public sealed class WorkspaceEditUndoTests
                 throw;
             }
         }
-        finally { TryDeleteDirectory(directory); }
+        finally
+        {
+            TryDeleteDirectory(directory);
+        }
     }
 
     [Fact]
@@ -110,7 +116,10 @@ public sealed class WorkspaceEditUndoTests
             Assert.Equal("before", existing.Content);
             Assert.False(transaction.CanUndo);
         }
-        finally { TryDeleteDirectory(directory); }
+        finally
+        {
+            TryDeleteDirectory(directory);
+        }
     }
 
     [Fact]
@@ -139,7 +148,10 @@ public sealed class WorkspaceEditUndoTests
             Assert.NotNull(store.Find(createdPath));
             Assert.Equal("newer edit", existing.Content);
         }
-        finally { TryDeleteDirectory(directory); }
+        finally
+        {
+            TryDeleteDirectory(directory);
+        }
     }
 
     private static string CreateDirectory()
@@ -151,7 +163,10 @@ public sealed class WorkspaceEditUndoTests
 
     private static void TryDeleteDirectory(string directory)
     {
-        try { if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true); }
+        try
+        {
+            if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
+        }
         catch (IOException) { }
     }
 }

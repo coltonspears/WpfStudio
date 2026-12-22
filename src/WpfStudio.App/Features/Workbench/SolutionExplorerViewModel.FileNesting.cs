@@ -23,7 +23,8 @@ public sealed partial class SolutionExplorerViewModel
     /// <summary>The loose files shown while there is no project model, so a change of nesting can show them again.</summary>
     private (string Root, IReadOnlyList<string> Files)? _looseFiles;
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(NestRelatedFiles), nameof(IsNestingOff), nameof(IsNestingAsVisualStudio), nameof(IsNestingWithPartialFiles))]
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NestRelatedFiles), nameof(IsNestingOff), nameof(IsNestingAsVisualStudio), nameof(IsNestingWithPartialFiles))]
     public partial FileNestingMode NestingMode { get; set; } = DefaultNestingMode;
 
     public bool IsNestingOff => NestingMode == FileNestingMode.Off;
@@ -36,7 +37,8 @@ public sealed partial class SolutionExplorerViewModel
     internal event Action<FileNestingMode>? NestingChanged;
 
     /// <summary>Chooses how related files nest, from the explorer's menu or the command palette.</summary>
-    [RelayCommand] private void ChooseNesting(FileNestingMode mode)
+    [RelayCommand]
+    private void ChooseNesting(FileNestingMode mode)
     {
         NestingMode = mode;
         _host.ReportStatus(FileNestingModes.Status(mode));
@@ -71,7 +73,13 @@ public sealed partial class SolutionExplorerViewModel
         _nestingSettled = true;
         if (ReadSavedNesting?.Invoke() is not { } saved || saved == NestingMode) return;
         _applyingStoredNesting = true;
-        try { NestingMode = saved; }
-        finally { _applyingStoredNesting = false; }
+        try
+        {
+            NestingMode = saved;
+        }
+        finally
+        {
+            _applyingStoredNesting = false;
+        }
     }
 }

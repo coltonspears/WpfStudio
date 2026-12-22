@@ -47,11 +47,19 @@ public static class UserSecretsJson
                         if (key is not null) nested = true;
                         var any = false;
                         if (element.ValueKind == JsonValueKind.Object)
-                            foreach (var property in element.EnumerateObject()) { any = true; Visit(property.Value, key is null ? property.Name : key + ":" + property.Name); }
+                            foreach (var property in element.EnumerateObject())
+                            {
+                                any = true;
+                                Visit(property.Value, key is null ? property.Name : key + ":" + property.Name);
+                            }
                         else
                         {
                             var index = 0;
-                            foreach (var item in element.EnumerateArray()) { any = true; Visit(item, key + ":" + index++.ToString(System.Globalization.CultureInfo.InvariantCulture)); }
+                            foreach (var item in element.EnumerateArray())
+                            {
+                                any = true;
+                                Visit(item, key + ":" + index++.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                            }
                         }
                         // The configuration system keeps an empty section as a key without a value.
                         if (!any && key is not null) Add(key, "");

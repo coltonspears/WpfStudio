@@ -16,7 +16,12 @@ public sealed class EditorConfigGlob
     private readonly Regex _regex;
     private readonly (long Low, long High)[] _ranges;
 
-    private EditorConfigGlob(string pattern, Regex regex, (long, long)[] ranges) { Pattern = pattern; _regex = regex; _ranges = ranges; }
+    private EditorConfigGlob(string pattern, Regex regex, (long, long)[] ranges)
+    {
+        Pattern = pattern;
+        _regex = regex;
+        _ranges = ranges;
+    }
 
     public string Pattern { get; }
 
@@ -36,8 +41,14 @@ public sealed class EditorConfigGlob
     public bool IsMatch(string relativePath)
     {
         Match match;
-        try { match = _regex.Match("/" + relativePath); }
-        catch (RegexMatchTimeoutException) { return false; }
+        try
+        {
+            match = _regex.Match("/" + relativePath);
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return false;
+        }
         if (!match.Success) return false;
         for (var i = 0; i < _ranges.Length; i++)
         {
@@ -85,15 +96,27 @@ public sealed class EditorConfigGlob
                     result.Append("[^/]");
                     break;
                 case '[':
-                    if (inBrackets) { result.Append("\\["); break; }
+                    if (inBrackets)
+                    {
+                        result.Append("\\[");
+                        break;
+                    }
                     var close = index;
                     var hasSlash = false;
                     while (close < length && pattern[close] != ']')
                     {
-                        if (pattern[close] == '/' && pattern[close - 1] != '\\') { hasSlash = true; break; }
+                        if (pattern[close] == '/' && pattern[close - 1] != '\\')
+                        {
+                            hasSlash = true;
+                            break;
+                        }
                         close++;
                     }
-                    if (close >= length && !hasSlash) { result.Append("\\["); break; } // No closing bracket: a literal.
+                    if (close >= length && !hasSlash)
+                    {
+                        result.Append("\\[");
+                        break;
+                    } // No closing bracket: a literal.
                     if (hasSlash)
                     {
                         // A set cannot hold a slash; the brackets are literal text then.
@@ -103,7 +126,11 @@ public sealed class EditorConfigGlob
                         index = literalEnd;
                         break;
                     }
-                    if (index < length && pattern[index] is '!' or '^') { index++; result.Append("[^/"); } // A negated set never matches a slash.
+                    if (index < length && pattern[index] is '!' or '^')
+                    {
+                        index++;
+                        result.Append("[^/");
+                    } // A negated set never matches a slash.
                     else result.Append('[');
                     inBrackets = true;
                     break;
@@ -119,7 +146,11 @@ public sealed class EditorConfigGlob
                     else result.Append("\\\\");
                     break;
                 case '{':
-                    if (inBrackets) { result.Append("\\{"); break; }
+                    if (inBrackets)
+                    {
+                        result.Append("\\{");
+                        break;
+                    }
                     var closing = FindClosingBrace(pattern, index, out var hasComma);
                     if (closing >= 0 && !hasComma)
                     {
@@ -134,14 +165,22 @@ public sealed class EditorConfigGlob
                         else result.Append("\\{").Append(Translate(inner, ranges)).Append("\\}"); // {single} is the literal text.
                         index = closing + 1;
                     }
-                    else if (matchingBraces) { result.Append("(?:"); braceLevel++; }
+                    else if (matchingBraces)
+                    {
+                        result.Append("(?:");
+                        braceLevel++;
+                    }
                     else result.Append("\\{");
                     break;
                 case ',':
                     result.Append(braceLevel > 0 && !inBrackets ? "|" : "\\,");
                     break;
                 case '}':
-                    if (braceLevel > 0 && !inBrackets) { result.Append(')'); braceLevel--; }
+                    if (braceLevel > 0 && !inBrackets)
+                    {
+                        result.Append(')');
+                        braceLevel--;
+                    }
                     else result.Append("\\}");
                     break;
                 case '/':
@@ -166,11 +205,20 @@ public sealed class EditorConfigGlob
         {
             switch (pattern[i])
             {
-                case '\\': i++; break;
-                case '{': depth++; break;
-                case ',' when depth == 0: hasComma = true; break;
-                case '}' when depth == 0: return i;
-                case '}': depth--; break;
+                case '\\':
+                    i++;
+                    break;
+                case '{':
+                    depth++;
+                    break;
+                case ',' when depth == 0:
+                    hasComma = true;
+                    break;
+                case '}' when depth == 0:
+                    return i;
+                case '}':
+                    depth--;
+                    break;
             }
         }
         return -1;
@@ -182,7 +230,11 @@ public sealed class EditorConfigGlob
         var depth = 0;
         for (var i = 0; i < pattern.Length; i++)
         {
-            if (pattern[i] == '\\') { i++; continue; }
+            if (pattern[i] == '\\')
+            {
+                i++;
+                continue;
+            }
             if (pattern[i] == '{') depth++;
             else if (pattern[i] == '}' && --depth < 0) return false;
         }

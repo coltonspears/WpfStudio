@@ -56,9 +56,12 @@ public sealed partial class ShellViewModel
         bool CanApply() => Current() && Documents.Contains(editor) && !editor.IsReadOnly;
         switch (await _verifiedEdits.ReviewAsync(request.Remove ? "Remove local XAML value from live inspection" : "Write live property value to XAML", changes, explanation, CanApply))
         {
-            case VerifiedEditReview.Unchanged: return new(false, proposal.Explanation);
-            case VerifiedEditReview.Declined: return new(false, "XAML change cancelled. The source and running property were not changed by this action.");
-            case VerifiedEditReview.StaleBeforeReview or VerifiedEditReview.StaleAfterReview: return StaleSourceEdit();
+            case VerifiedEditReview.Unchanged:
+                return new(false, proposal.Explanation);
+            case VerifiedEditReview.Declined:
+                return new(false, "XAML change cancelled. The source and running property were not changed by this action.");
+            case VerifiedEditReview.StaleBeforeReview or VerifiedEditReview.StaleAfterReview:
+                return StaleSourceEdit();
         }
         var modules = await request.RefreshModulesAsync(token);
         if (!CanApply()) return StaleSourceEdit();

@@ -75,6 +75,7 @@ public sealed class ConnectionChoicesTests
     {
         public Task<IReadOnlyList<ConnectionProfile>> LoadAsync(CancellationToken cancellationToken = default)
             => Task.FromResult<IReadOnlyList<ConnectionProfile>>([new ConnectionProfile { Name = "Shared", Server = "sql.example.test", Database = "Orders" }]);
+
         public Task SaveAsync(IReadOnlyList<ConnectionProfile> profiles, CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 
@@ -92,6 +93,7 @@ public sealed class ConnectionChoicesTests
             if (Failure is { } failure) throw failure;
             return [new("master", SchemaNodeKind.Database, "master"), new(profile.Server + "-db", SchemaNodeKind.Database, profile.Server + "-db")];
         }
+
         public Task<IReadOnlyList<string>> GetLocalDbInstancesAsync(CancellationToken cancellationToken) => Task.FromResult(LocalDb);
         public Task<IReadOnlyList<SchemaItem>> GetChildrenAsync(ConnectionProfile profile, SchemaItem parent, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<SchemaItem>>([]);
         public Task<string> GetDefinitionAsync(ConnectionProfile profile, SchemaItem item, CancellationToken cancellationToken) => Task.FromResult("");

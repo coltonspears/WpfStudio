@@ -17,7 +17,11 @@ public static class PasteAsGeneratedCode
         {
             var line = lines[first].Trim();
             if (line.Length == 0 || line.StartsWith("#nullable", StringComparison.Ordinal)) continue;
-            if (line.StartsWith("using ", StringComparison.Ordinal) && line.EndsWith(';') && !line.Contains('=', StringComparison.Ordinal)) { usings.Add(line[6..^1].Trim()); continue; }
+            if (line.StartsWith("using ", StringComparison.Ordinal) && line.EndsWith(';') && !line.Contains('=', StringComparison.Ordinal))
+            {
+                usings.Add(line[6..^1].Trim());
+                continue;
+            }
             break;
         }
         var last = lines.Count - 1;

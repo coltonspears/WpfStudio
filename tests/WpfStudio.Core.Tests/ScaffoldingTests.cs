@@ -145,6 +145,7 @@ public class ScaffoldingTests
         Directory.CreateDirectory(directory);
         return directory;
     }
+
     private static async Task WriteChangesAsync(IReadOnlyList<FileChange> changes)
     {
         foreach (var change in changes)
@@ -153,11 +154,19 @@ public class ScaffoldingTests
             await File.WriteAllTextAsync(change.Path, change.After);
         }
     }
+
     private static async Task AssertBuildsAsync(string project)
     {
         var messages = new List<string>();
-        var result = await new BuildService().RunAsync(new BuildRequest(project), new DirectProgress<BuildOutputEvent>(output => { lock (messages) messages.Add(output.Text); }));
+        var result = await new BuildService().RunAsync(new BuildRequest(project), new DirectProgress<BuildOutputEvent>(output =>
+        {
+            lock (messages) messages.Add(output.Text);
+        }));
         Assert.True(result.ExitCode == 0, string.Join(Environment.NewLine, messages));
     }
-    private sealed class DirectProgress<T>(Action<T> report) : IProgress<T> { public void Report(T value) => report(value); }
+
+    private sealed class DirectProgress<T>(Action<T> report) : IProgress<T>
+    {
+        public void Report(T value) => report(value);
+    }
 }

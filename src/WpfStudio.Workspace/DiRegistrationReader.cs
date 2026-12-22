@@ -55,7 +55,8 @@ internal sealed partial class DiRegistrationReader(Project project, SemanticMode
         }
         if (method.Name is "ConfigureWebHostDefaults" or "ConfigureWebHost" && Namespace(method).StartsWith("Microsoft.", StringComparison.Ordinal))
         {
-            Available[Host] = 0; Available[WebHost] = 0;
+            Available[Host] = 0;
+            Available[WebHost] = 0;
             return;
         }
         var definition = method.ReducedFrom ?? method;
@@ -142,7 +143,9 @@ internal sealed partial class DiRegistrationReader(Project project, SemanticMode
         }
         if (known && name == "AddHttpClient")
         {
-            Available[HttpClient] = 0; Available[Logging] = 0; Available[Options] = 0;
+            Available[HttpClient] = 0;
+            Available[Logging] = 0;
+            Available[Options] = 0;
             if (target.TypeArguments.Length == 0) yield break;
             // A typed client: TClient, or TClient implemented by TImplementation, made by the client factory for each resolve.
             var factory = operation.Arguments.FirstOrDefault(argument => argument.Parameter?.Type is INamedTypeSymbol { TypeKind: TypeKind.Delegate, Name: "Func" });
@@ -179,7 +182,8 @@ internal sealed partial class DiRegistrationReader(Project project, SemanticMode
         }
         if (known && name == "AddLogging")
         {
-            Available[Logging] = 0; Available[Options] = 0;
+            Available[Logging] = 0;
+            Available[Options] = 0;
             yield break;
         }
         if (known && name == "BuildServiceProvider") yield break;
@@ -216,7 +220,11 @@ internal sealed partial class DiRegistrationReader(Project project, SemanticMode
             if (IsSystemType(parameter.Type)) types.Add(TypeOf(argument.Value));
             else if (parameter.Name == "serviceKey") key = ReadKey(argument.Value);
             else if (IsNamed(parameter.Type, DependencyInjection, "ServiceLifetime")) lifetime = LifetimeOf(argument.Value);
-            else if (parameter.Type.TypeKind == TypeKind.Delegate) { kind = DiRegistrationKinds.Factory; text = "factory: " + Snippet(argument.Value.Syntax); }
+            else if (parameter.Type.TypeKind == TypeKind.Delegate)
+            {
+                kind = DiRegistrationKinds.Factory;
+                text = "factory: " + Snippet(argument.Value.Syntax);
+            }
             else
             {
                 kind = DiRegistrationKinds.Instance;

@@ -15,6 +15,9 @@ public sealed class StudioPathsTests
             Assert.Equal(Path.Combine(redirected, "sql-connections.json"), paths.SqlConnectionsFile);
             Assert.Equal(Path.Combine(redirected, "sql-recovery.json"), paths.SqlRecoveryFile);
         }
-        finally { Environment.SetEnvironmentVariable("WPFSTUDIO_DATA_DIRECTORY", previous); }
+        finally
+        {
+            Environment.SetEnvironmentVariable("WPFSTUDIO_DATA_DIRECTORY", previous);
+        }
     }
 }

@@ -12,6 +12,7 @@ public sealed class SourcePreviewPanel : Grid
 {
     public static readonly DependencyProperty ModeProperty = DependencyProperty.Register(nameof(Mode), typeof(DocumentLayout), typeof(SourcePreviewPanel),
         new FrameworkPropertyMetadata(DocumentLayout.Source, (owner, _) => ((SourcePreviewPanel)owner).ShowMode()));
+
     private const int Parts = 3;
     private const double Narrowest = 120;
     private DocumentLayout _shown = DocumentLayout.Split;
@@ -24,7 +25,11 @@ public sealed class SourcePreviewPanel : Grid
         ColumnDefinitions.Add(new());
     }
 
-    public DocumentLayout Mode { get => (DocumentLayout)GetValue(ModeProperty); set => SetValue(ModeProperty, value); }
+    public DocumentLayout Mode
+    {
+        get => (DocumentLayout)GetValue(ModeProperty);
+        set => SetValue(ModeProperty, value);
+    }
 
     // A grid counts as initialized from its first column on, long before its children are there.
     protected override void OnVisualChildrenChanged(DependencyObject visualAdded, DependencyObject visualRemoved)

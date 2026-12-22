@@ -62,8 +62,16 @@ public sealed class SvgImportStyleSheet
             if (end == start) return null; // a combinator, pseudo-class or attribute selector
             var name = selector[start..end];
             if (marker == '.') classes.Add(name);
-            else if (marker == '#') { if (id is not null) return null; id = name; }
-            else { if (position != 0) return null; element = name; }
+            else if (marker == '#')
+            {
+                if (id is not null) return null;
+                id = name;
+            }
+            else
+            {
+                if (position != 0) return null;
+                element = name;
+            }
             position = end;
         }
         return new(element, id, [.. classes], (id is null ? 0 : 100) + classes.Count * 10 + (element is null ? 0 : 1), 0, []);

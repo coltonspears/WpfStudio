@@ -18,14 +18,30 @@ public static class PasteAsMarkup
             var c = text[i];
             switch (c)
             {
-                case '&': builder.Append("&amp;"); break;
-                case '<': builder.Append("&lt;"); break;
-                case '>': builder.Append("&gt;"); break;
-                case '"': builder.Append("&quot;"); break;
-                case '\'': builder.Append("&apos;"); break;
-                case '\t' or '\n' or '\r': builder.Append(c); break;
+                case '&':
+                    builder.Append("&amp;");
+                    break;
+                case '<':
+                    builder.Append("&lt;");
+                    break;
+                case '>':
+                    builder.Append("&gt;");
+                    break;
+                case '"':
+                    builder.Append("&quot;");
+                    break;
+                case '\'':
+                    builder.Append("&apos;");
+                    break;
+                case '\t' or '\n' or '\r':
+                    builder.Append(c);
+                    break;
                 default:
-                    if (char.IsHighSurrogate(c) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1])) { builder.Append(c).Append(text[++i]); break; }
+                    if (char.IsHighSurrogate(c) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
+                    {
+                        builder.Append(c).Append(text[++i]);
+                        break;
+                    }
                     if (c < ' ' || c is '\uFFFE' or '\uFFFF' || char.IsSurrogate(c)) break;
                     builder.Append(c);
                     break;

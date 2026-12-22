@@ -162,7 +162,12 @@ public sealed class VerifiedEditPipelineTests : IDisposable
     public async Task OnlyCleanInvisibleTargetsThatTheEditOpenedAreReleased(bool editFails)
     {
         var existing = await OpenAsync("Existing.xaml", "text");
-        string Closed(string name) { var path = Path.Combine(_root, name); File.WriteAllText(path, "text"); return path; }
+        string Closed(string name)
+        {
+            var path = Path.Combine(_root, name);
+            File.WriteAllText(path, "text");
+            return path;
+        }
         string opened = Closed("Opened.xaml"), dirty = Closed("Dirty.xaml"), shown = Closed("Shown.xaml"), other = Closed("Other.xaml");
 
         async Task EditAsync()
@@ -194,7 +199,11 @@ public sealed class VerifiedEditPipelineTests : IDisposable
         var host = (IDesignerSourceHost)test.Shell;
         var current = false;
         var validations = 0;
-        DesignerLayoutSourceEdit Edit() => new(proposal, () => current, _ => { validations++; return Task.FromResult(new PreviewLayoutValidationResult(null!, true)); });
+        DesignerLayoutSourceEdit Edit() => new(proposal, () => current, _ =>
+        {
+            validations++;
+            return Task.FromResult(new PreviewLayoutValidationResult(null!, true));
+        });
 
         var before = await Assert.ThrowsAsync<InvalidOperationException>(() => host.ReviewLayoutEditAsync(Edit()));
         Assert.Contains("preparing", before.Message);
@@ -227,12 +236,14 @@ public sealed class VerifiedEditPipelineTests : IDisposable
         public HashSet<DocumentState> Open { get; } = [];
         public bool Answer { get; set; } = true;
         public Action? WhileReviewing { get; set; }
+
         public Task<bool> ReviewChangesAsync(string title, IReadOnlyList<FileChange> changes, string warnings)
         {
             Reviews.Add(changes);
             WhileReviewing?.Invoke();
             return Task.FromResult(Answer);
         }
+
         public void ShowDocument(DocumentState document) => Shown.Add(document);
         public bool IsDocumentOpen(DocumentState document) => Open.Contains(document);
     }

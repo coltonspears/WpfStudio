@@ -92,7 +92,10 @@ internal sealed partial class RunningInspector
                 return picker.Highlight(target, root, request.ShowLayout);
             }).ConfigureAwait(false);
         }
-        catch (Exception exception) { return new(false, Limit(exception.GetBaseException().Message, 500)); }
+        catch (Exception exception)
+        {
+            return new(false, Limit(exception.GetBaseException().Message, 500));
+        }
     }
 
     private Task ClearHighlightsAsync()
@@ -286,8 +289,16 @@ internal sealed partial class RunningInspector
             catch (Exception)
             {
                 // Inspector event handlers never inject exceptions into app input.
-                try { StopListening(); } catch (Exception) { }
-                try { ClearHighlight(); } catch (Exception) { }
+                try
+                {
+                    StopListening();
+                }
+                catch (Exception) { }
+                try
+                {
+                    ClearHighlight();
+                }
+                catch (Exception) { }
             }
         }
 

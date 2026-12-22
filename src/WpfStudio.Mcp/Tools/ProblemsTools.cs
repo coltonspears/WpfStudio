@@ -43,6 +43,7 @@ public sealed class ProblemsToolProvider(IProblemsHost host, IStudioHost studio)
     public string Id => "problems";
     public string Title => "Problems";
     public string Summary => "Read the errors and warnings the IDE finds while code is edited, for the whole solution or one file, without building.";
+
     public string Instructions =>
         """
         problems_list is the IDE's Problems pane. Its rows come from three places, named by origin: live (C# compile errors of every loaded project, analysed as files change, including files that are not open), xaml (XAML analysis) and build (what the last build reported; these stay until the next build, so they can be stale after you edit).

@@ -66,7 +66,10 @@ public sealed class PreviewInteractionLifecycleTests
             Assert.Equal(originalPid, client.ProcessId);
             Assert.NotNull((await client.InspectAsync(new(next.Version, next.Nodes[0].Id))).Node);
         }
-        finally { session.Abort("Native lifetime test cleanup."); }
+        finally
+        {
+            session.Abort("Native lifetime test cleanup.");
+        }
     }
 
     [Fact]
@@ -98,7 +101,10 @@ public sealed class PreviewInteractionLifecycleTests
             await session.DeactivateAsync();
             Assert.False(session.IsAttached);
         }
-        finally { session.Abort("Superseded keyboard entry test cleanup."); }
+        finally
+        {
+            session.Abort("Superseded keyboard entry test cleanup.");
+        }
     }
 
     [Fact]
@@ -129,7 +135,10 @@ public sealed class PreviewInteractionLifecycleTests
             var attached = await session.UpdateAsync(bridge.Request(rendered.Surface!));
             Assert.True(attached.Success, attached.Status);
             var disconnected = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
-            session.Changed += (_, change) => { if (!change.Available) disconnected.TrySetResult(change.Status ?? ""); };
+            session.Changed += (_, change) =>
+            {
+                if (!change.Available) disconnected.TrySetResult(change.Status ?? "");
+            };
             string node = Assert.Single(rendered.Nodes, n => n.Name == "HangTarget").Id;
             var pending = client.SetPropertyAsync(new(rendered.Version, node, nameof(NativeCallbackHangControl.Hang), "True",
                 OwnerType: typeof(NativeCallbackHangControl).FullName, OwnerAssembly: typeof(NativeCallbackHangControl).Assembly.GetName().Name));
@@ -182,7 +191,10 @@ public sealed class PreviewInteractionLifecycleTests
             session.Abort("Repeated old bridge cleanup.");
             Assert.NotNull((await client.InspectAsync(new(restarted.Version, restarted.Nodes[0].Id))).Node);
         }
-        finally { session.Abort("Concurrent teardown test cleanup."); }
+        finally
+        {
+            session.Abort("Concurrent teardown test cleanup.");
+        }
     }
 
     private sealed class OwnedNativeBridge : IDisposable
@@ -195,7 +207,12 @@ public sealed class PreviewInteractionLifecycleTests
         private bool _disposed;
 
         private OwnedNativeBridge(Thread thread, Dispatcher dispatcher, nint parent, nint handle, string token)
-        { _thread = thread; _dispatcher = dispatcher; _handle = handle; _token = token; }
+        {
+            _thread = thread;
+            _dispatcher = dispatcher;
+            _handle = handle;
+            _token = token;
+        }
 
         public static async Task<OwnedNativeBridge> CreateAsync()
         {
@@ -215,10 +232,17 @@ public sealed class PreviewInteractionLifecycleTests
                     ready.TrySetResult(new(thread!, Dispatcher.CurrentDispatcher, parent, handle, token));
                     Dispatcher.Run();
                 }
-                catch (Exception exception) { ready.TrySetException(exception); }
+                catch (Exception exception)
+                {
+                    ready.TrySetException(exception);
+                }
                 finally
                 {
-                    if (handle != 0) { RemoveProp(handle, "WpfStudio.PreviewBridge." + token); DestroyWindow(handle); }
+                    if (handle != 0)
+                    {
+                        RemoveProp(handle, "WpfStudio.PreviewBridge." + token);
+                        DestroyWindow(handle);
+                    }
                     if (parent != 0) DestroyWindow(parent);
                 }
             }) { IsBackground = true, Name = "Owned native preview test bridge" };
@@ -242,14 +266,25 @@ public sealed class PreviewInteractionLifecycleTests
             Assert.True(_thread.Join(TimeSpan.FromSeconds(10)), "The owned native bridge dispatcher did not stop.");
         }
 
-        [DllImport("user32.dll", SetLastError = true)] private static extern nint SetThreadDpiAwarenessContext(nint value);
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern nint SetThreadDpiAwarenessContext(nint value);
+
         [DllImport("user32.dll", EntryPoint = "CreateWindowExW", CharSet = CharSet.Unicode, SetLastError = true)]
         private static extern nint CreateWindowEx(int extended, string type, string title, int style, int x, int y, int width, int height, nint parent, nint menu, nint instance, nint parameter);
+
         [DllImport("user32.dll", EntryPoint = "SetPropW", CharSet = CharSet.Unicode, SetLastError = true)]
-        [return: MarshalAs(UnmanagedType.Bool)] private static extern bool SetProp(nint window, string name, nint value);
-        [DllImport("user32.dll", EntryPoint = "RemovePropW", CharSet = CharSet.Unicode)] private static extern nint RemoveProp(nint window, string name);
-        [DllImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool DestroyWindow(nint window);
-        [DllImport("user32.dll")] private static extern nint GetWindow(nint window, uint command);
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool SetProp(nint window, string name, nint value);
+
+        [DllImport("user32.dll", EntryPoint = "RemovePropW", CharSet = CharSet.Unicode)]
+        private static extern nint RemoveProp(nint window, string name);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool DestroyWindow(nint window);
+
+        [DllImport("user32.dll")]
+        private static extern nint GetWindow(nint window, uint command);
     }
 }
 
@@ -258,6 +293,7 @@ public sealed class NativeCallbackHangControl : TextBlock
 {
     public static readonly DependencyProperty MarkerPathProperty = DependencyProperty.Register(nameof(MarkerPath), typeof(string),
         typeof(NativeCallbackHangControl), new PropertyMetadata(""));
+
     public static readonly DependencyProperty HangProperty = DependencyProperty.Register(nameof(Hang), typeof(bool),
         typeof(NativeCallbackHangControl), new PropertyMetadata(false, (target, args) =>
         {
@@ -265,6 +301,16 @@ public sealed class NativeCallbackHangControl : TextBlock
             File.WriteAllText((string)target.GetValue(MarkerPathProperty), "entered");
             Thread.Sleep(Timeout.Infinite);
         }));
-    public string MarkerPath { get => (string)GetValue(MarkerPathProperty); set => SetValue(MarkerPathProperty, value); }
-    public bool Hang { get => (bool)GetValue(HangProperty); set => SetValue(HangProperty, value); }
+
+    public string MarkerPath
+    {
+        get => (string)GetValue(MarkerPathProperty);
+        set => SetValue(MarkerPathProperty, value);
+    }
+
+    public bool Hang
+    {
+        get => (bool)GetValue(HangProperty);
+        set => SetValue(HangProperty, value);
+    }
 }

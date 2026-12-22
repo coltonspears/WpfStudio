@@ -15,7 +15,9 @@ namespace WpfStudio.App.Services;
 public static class WindowChromeService
 {
     private const int DwmUseImmersiveDarkMode = 20, DwmUseImmersiveDarkModeBefore20H1 = 19, DwmCornerPreference = 33, DwmBorderColor = 34, DwmCaptionColor = 35, DwmTextColor = 36;
-    [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
 
     /// <summary>Applies frame colours to a window that has a handle; later windows call <see cref="IThemeService.Track"/>.</summary>
     public static void ApplyFrame(Window window, Palette palette)
@@ -27,10 +29,14 @@ public static class WindowChromeService
             int dark = palette.IsLight ? 0 : 1;
             // Windows 10 builds before 19041 reject the documented id and know this attribute by the older one.
             if (DwmSetWindowAttribute(hwnd, DwmUseImmersiveDarkMode, ref dark, sizeof(int)) != 0) _ = DwmSetWindowAttribute(hwnd, DwmUseImmersiveDarkModeBefore20H1, ref dark, sizeof(int));
-            int round = 2; _ = DwmSetWindowAttribute(hwnd, DwmCornerPreference, ref round, sizeof(int));
-            int border = ColorRef(palette.WindowFrame); _ = DwmSetWindowAttribute(hwnd, DwmBorderColor, ref border, sizeof(int));
-            int caption = ColorRef(palette.Window); _ = DwmSetWindowAttribute(hwnd, DwmCaptionColor, ref caption, sizeof(int));
-            int text = ColorRef(palette.Text); _ = DwmSetWindowAttribute(hwnd, DwmTextColor, ref text, sizeof(int));
+            int round = 2;
+            _ = DwmSetWindowAttribute(hwnd, DwmCornerPreference, ref round, sizeof(int));
+            int border = ColorRef(palette.WindowFrame);
+            _ = DwmSetWindowAttribute(hwnd, DwmBorderColor, ref border, sizeof(int));
+            int caption = ColorRef(palette.Window);
+            _ = DwmSetWindowAttribute(hwnd, DwmCaptionColor, ref caption, sizeof(int));
+            int text = ColorRef(palette.Text);
+            _ = DwmSetWindowAttribute(hwnd, DwmTextColor, ref text, sizeof(int));
         }
         catch (DllNotFoundException) { }
         catch (EntryPointNotFoundException) { }
@@ -45,18 +51,40 @@ public sealed class TitleBarController
     private const int WmNcHitTest = 0x0084, WmNcMouseMove = 0x00A0, WmNcLButtonDown = 0x00A1, WmNcLButtonUp = 0x00A2, WmNcMouseLeave = 0x02A2, WmMouseMove = 0x0200;
     private const int WmWindowPosChanged = 0x0047, WmDpiChanged = 0x02E0;
     private const int HtMaxButton = 9, MonitorDefaultToNearest = 2;
-    [StructLayout(LayoutKind.Sequential)] private struct Rect { public int Left, Top, Right, Bottom; }
-    [StructLayout(LayoutKind.Sequential)] private struct MonitorInfo { public int Size; public Rect Monitor; public Rect Work; public int Flags; }
-    [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hwnd, out Rect rect);
-    [DllImport("user32.dll")] private static extern IntPtr MonitorFromWindow(IntPtr hwnd, int flags);
-    [DllImport("user32.dll")] private static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Rect
+    {
+        public int Left, Top, Right, Bottom;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MonitorInfo
+    {
+        public int Size;
+        public Rect Monitor;
+        public Rect Work;
+        public int Flags;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern bool GetWindowRect(IntPtr hwnd, out Rect rect);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr MonitorFromWindow(IntPtr hwnd, int flags);
+
+    [DllImport("user32.dll")]
+    private static extern bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
+
     private readonly Window _window;
     private readonly ButtonBase _maximize;
     private readonly FrameworkElement _root;
 
     public TitleBarController(Window window, ButtonBase maximize, FrameworkElement root)
     {
-        _window = window; _maximize = maximize; _root = root;
+        _window = window;
+        _maximize = maximize;
+        _root = root;
         window.CommandBindings.Add(new CommandBinding(SystemCommands.CloseWindowCommand, (_, _) => SystemCommands.CloseWindow(window)));
         window.CommandBindings.Add(new CommandBinding(SystemCommands.MinimizeWindowCommand, (_, _) => SystemCommands.MinimizeWindow(window)));
         window.CommandBindings.Add(new CommandBinding(SystemCommands.MaximizeWindowCommand, (_, _) => ToggleMaximize()));
@@ -154,6 +182,9 @@ public sealed class TitleBarController
             var local = _maximize.PointFromScreen(screen);
             return local.X >= 0 && local.Y >= 0 && local.X < _maximize.ActualWidth && local.Y < _maximize.ActualHeight;
         }
-        catch (InvalidOperationException) { return false; }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
     }
 }

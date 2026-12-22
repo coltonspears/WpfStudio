@@ -20,7 +20,6 @@ public sealed partial class ShellViewModel
     /// <summary>How long the caret rests before the worker is asked what the type-file commands can do there.</summary>
     private static readonly TimeSpan TypeFileOfferDelay = TimeSpan.FromMilliseconds(250);
 
-    private TypeFileSyncViewModel? _typeFileSync;
     /// <summary>What the worker last said the type-file commands can do, for which file and version.</summary>
     private (string Path, long Version, TypeFileOffer Offer)? _typeFileOffer;
     private bool _typeFilesWatching;
@@ -28,7 +27,7 @@ public sealed partial class ShellViewModel
     private CancellationTokenSource? _typeFileRefresh;
 
     /// <summary>The Sync namespaces form. Its overlay is built the first time it opens.</summary>
-    public TypeFileSyncViewModel TypeFileSync => _typeFileSync ??= CreateTypeFileSync();
+    public TypeFileSyncViewModel TypeFileSync => field ??= CreateTypeFileSync();
 
     private TypeFileSyncViewModel CreateTypeFileSync()
     {
@@ -46,6 +45,7 @@ public sealed partial class ShellViewModel
 
     private bool CanMoveTypeToFile() => CurrentTypeFileOffer()?.CanMove == true;
     private bool CanRenameFileToType() => CurrentTypeFileOffer()?.CanRename == true;
+
     private bool CanSyncNamespaces()
     {
         WatchTypeFiles();
@@ -75,7 +75,11 @@ public sealed partial class ShellViewModel
     private void TypeFileShellChanged(object? sender, PropertyChangedEventArgs args)
     {
         if (args.PropertyName == nameof(ActiveDocument)) FollowTypeFileEditor(ActiveDocument);
-        else if (args.PropertyName == nameof(Workspace)) { SyncNamespacesCommand.NotifyCanExecuteChanged(); ScheduleTypeFileOffer(); }
+        else if (args.PropertyName == nameof(Workspace))
+        {
+            SyncNamespacesCommand.NotifyCanExecuteChanged();
+            ScheduleTypeFileOffer();
+        }
     }
 
     private void FollowTypeFileEditor(EditorViewModel? editor)
@@ -120,7 +124,10 @@ public sealed partial class ShellViewModel
             if (cancellationToken.IsCancellationRequested || !ReferenceEquals(ActiveDocument, editor)) return;
             _typeFileOffer = (state.Path, version, offer);
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { return; }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             // Asked on every caret move: a worker that cannot answer just leaves the commands off, as they were.
@@ -160,7 +167,11 @@ public sealed partial class ShellViewModel
     [CommunityToolkit.Mvvm.Input.RelayCommand(CanExecute = nameof(CanSyncNamespaces))]
     private Task SyncNamespacesAsync() => GuardAsync(async () =>
     {
-        if (!_workspace.IsConnected) { Status = "The language worker is not running, so namespaces cannot be worked out. Open a solution first."; return; }
+        if (!_workspace.IsConnected)
+        {
+            Status = "The language worker is not running, so namespaces cannot be worked out. Open a solution first.";
+            return;
+        }
         var path = ActiveDocument?.State.Path;
         var project = ProjectDiscovery.OwningProject(Projects, path);
         if (await TypeFileSync.ShowAsync(path, project?.ProjectPath, project?.Name) is not { } request) return;
@@ -183,8 +194,16 @@ public sealed partial class ShellViewModel
     /// <summary>The active C# document, brought up to date in the worker, and the caret in it; null with the reason in the status bar.</summary>
     private async Task<TypeFileRequest?> TypeFileRequestAsync()
     {
-        if (ActiveDocument is not { } editor || !IsTypeFileCandidate(editor)) { Status = "Open a C# file and put the caret in a type first."; return null; }
-        if (!_workspace.IsConnected) { Status = "The language worker is not running. Open the solution the file belongs to first."; return null; }
+        if (ActiveDocument is not { } editor || !IsTypeFileCandidate(editor))
+        {
+            Status = "Open a C# file and put the caret in a type first.";
+            return null;
+        }
+        if (!_workspace.IsConnected)
+        {
+            Status = "The language worker is not running. Open the solution the file belongs to first.";
+            return null;
+        }
         await editor.SyncAsync(_lifetime.Token);
         var state = editor.State;
         return new(state.Path, state.CaretOffset, state.Version);
@@ -193,12 +212,28 @@ public sealed partial class ShellViewModel
     /// <summary>Shows a worker result in the change review and applies it once accepted; a refusal goes to the status bar.</summary>
     private async Task ReviewTypeFileResultAsync(string? sourcePath, TypeFileEditResult result, string title)
     {
-        if (result.Error is { } error) { Status = error; return; }
+        if (result.Error is { } error)
+        {
+            Status = error;
+            return;
+        }
         var summary = result.Summary ?? title;
-        if (result.IsRename) { await RenameTypeFileAsync(result.RenameFrom!, result.RenameTo!, summary); return; }
-        if (result.Edit is not { } edit) { Status = "Nothing to change."; return; }
+        if (result.IsRename)
+        {
+            await RenameTypeFileAsync(result.RenameFrom!, result.RenameTo!, summary);
+            return;
+        }
+        if (result.Edit is not { } edit)
+        {
+            Status = "Nothing to change.";
+            return;
+        }
         var encoding = sourcePath is null ? null : _store.Find(sourcePath)?.Encoding;
-        if (!await ReviewAndApplyAsync(summary, edit)) { Status = "Nothing was changed."; return; }
+        if (!await ReviewAndApplyAsync(summary, edit))
+        {
+            Status = "Nothing was changed.";
+            return;
+        }
         // A new file is written the way the file it came from was: the same encoding, byte order mark included.
         if (encoding is not null)
             foreach (var created in edit.Documents.Where(document => document.Create))
@@ -213,7 +248,11 @@ public sealed partial class ShellViewModel
     private async Task RenameTypeFileAsync(string from, string to, string summary)
     {
         var plan = FileMoves.Rename(from, Path.GetFileName(to), isDirectory: false, FileProbe.Disk);
-        if (plan.Problem is { } problem) { Status = problem; return; }
+        if (plan.Problem is { } problem)
+        {
+            Status = problem;
+            return;
+        }
         var project = ProjectDiscovery.OwningProject(Projects, from);
         FileChange? projectChange = null;
         var notes = "";

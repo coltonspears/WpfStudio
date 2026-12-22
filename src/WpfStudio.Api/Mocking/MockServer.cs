@@ -102,9 +102,20 @@ public sealed class MockServer(
         // Synchronously, so a stop requested as the IDE exits releases the port before anything else runs.
         run.Stop.Cancel();
         run.Listener.Stop();
-        try { await run.Accepting.ConfigureAwait(false); } catch (OperationCanceledException) { }
+        try
+        {
+            await run.Accepting.ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) { }
         foreach (var (_, connection) in run.Connections) connection.Client.Dispose();
-        foreach (var (_, connection) in run.Connections) { try { await connection.Task.ConfigureAwait(false); } catch (Exception exception) when (exception is IOException or SocketException or OperationCanceledException or ObjectDisposedException) { } }
+        foreach (var (_, connection) in run.Connections)
+        {
+            try
+            {
+                await connection.Task.ConfigureAwait(false);
+            }
+            catch (Exception exception) when (exception is IOException or SocketException or OperationCanceledException or ObjectDisposedException) { }
+        }
         run.Stop.Dispose();
     }
 
@@ -116,7 +127,10 @@ public sealed class MockServer(
         while (!stop.IsCancellationRequested)
         {
             TcpClient client;
-            try { client = await listener.AcceptTcpClientAsync(stop).ConfigureAwait(false); }
+            try
+            {
+                client = await listener.AcceptTcpClientAsync(stop).ConfigureAwait(false);
+            }
             catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException or SocketException or InvalidOperationException)
             {
                 // A listener that was stopped or disposed accepts nothing more; a connection reset while it waited only loses that one.
@@ -128,7 +142,10 @@ public sealed class MockServer(
             var task = Task.Run(async () =>
             {
                 await started.Task.ConfigureAwait(false);
-                try { await ServeAsync(client, stop).ConfigureAwait(false); }
+                try
+                {
+                    await ServeAsync(client, stop).ConfigureAwait(false);
+                }
                 finally
                 {
                     client.Dispose();
@@ -177,7 +194,10 @@ public sealed class MockServer(
                 _logger.LogDebug(exception, "Mock server connection ended with a transport error.");
             }
         }
-        finally { Interlocked.Decrement(ref _active); }
+        finally
+        {
+            Interlocked.Decrement(ref _active);
+        }
     }
 
     /// <param name="deadline">The request's time limit, which also ends when the server stops.</param>
@@ -277,7 +297,10 @@ public sealed class MockServer(
 
     private void Log(MockLogEntry entry)
     {
-        try { RequestHandled?.Invoke(entry); }
+        try
+        {
+            RequestHandled?.Invoke(entry);
+        }
         catch (Exception exception) when (exception is InvalidOperationException or ObjectDisposedException)
         {
             if (_logger.IsEnabled(LogLevel.Debug))

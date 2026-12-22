@@ -55,6 +55,7 @@ public sealed class ApiClientToolProvider(IApiClientHost host) : IMcpToolProvide
     public string Id => "api-client";
     public string Title => "API client";
     public string Summary => "List the saved requests and environments of the IDE's API client, and send one to see its status, headers, body and test results, with secrets left out.";
+
     public string Instructions =>
         """
         api_requests_list lists the API client's saved requests with their ids, and its environments. api_send sends one by id with an environment, runs its tests and returns the response. Secret variable values and credential headers are never returned: they show as {{name}} or as redacted. api_send is offered when the user lets agents control WpfStudio, but only a GET, HEAD or OPTIONS request is sent at that level: any other method can change data on its server and needs the Start programs level as well. An agent cannot name a server or set a variable: the saved request and the user's environment decide where a request goes.

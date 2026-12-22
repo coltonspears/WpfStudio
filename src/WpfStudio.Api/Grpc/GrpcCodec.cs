@@ -49,8 +49,14 @@ public static partial class GrpcCodec
     {
         if (json.Trim().Length == 0) return [];
         JsonDocument document;
-        try { document = JsonDocument.Parse(json, Lenient); }
-        catch (JsonException exception) { throw new GrpcCodecException("The message is not valid JSON: " + exception.Message, ""); }
+        try
+        {
+            document = JsonDocument.Parse(json, Lenient);
+        }
+        catch (JsonException exception)
+        {
+            throw new GrpcCodecException("The message is not valid JSON: " + exception.Message, "");
+        }
         using (document)
         {
             var writer = new GrpcWireWriter();
@@ -90,8 +96,16 @@ public static partial class GrpcCodec
 
         private void Field(GrpcField field, JsonElement value, string path, GrpcWireWriter writer, int depth)
         {
-            if (field.IsMap) { Map(field, value, path, writer, depth); return; }
-            if (!field.IsRepeated) { Single(field, value, path, writer, depth); return; }
+            if (field.IsMap)
+            {
+                Map(field, value, path, writer, depth);
+                return;
+            }
+            if (!field.IsRepeated)
+            {
+                Single(field, value, path, writer, depth);
+                return;
+            }
             if (value.ValueKind != JsonValueKind.Array) throw Error(path, $"should be an array, not {Describe(value)}");
             if (field.IsPacked)
             {
@@ -140,7 +154,9 @@ public static partial class GrpcCodec
         {
             switch (key.Type)
             {
-                case GrpcFieldType.String: writer.Bytes(Encoding.UTF8.GetBytes(text)); return;
+                case GrpcFieldType.String:
+                    writer.Bytes(Encoding.UTF8.GetBytes(text));
+                    return;
                 case GrpcFieldType.Bool:
                     writer.Varint(text switch { "true" => 1UL, "false" => 0UL, _ => throw Error(path, "is a map key that should be \"true\" or \"false\"") });
                     return;
@@ -242,8 +258,16 @@ public static partial class GrpcCodec
 
         private static void WriteSecondsNanos(long seconds, int nanos, GrpcWireWriter writer)
         {
-            if (seconds != 0) { writer.Tag(1, GrpcWireType.Varint); writer.Varint((ulong)seconds); }
-            if (nanos != 0) { writer.Tag(2, GrpcWireType.Varint); writer.Varint((ulong)(long)nanos); }
+            if (seconds != 0)
+            {
+                writer.Tag(1, GrpcWireType.Varint);
+                writer.Varint((ulong)seconds);
+            }
+            if (nanos != 0)
+            {
+                writer.Tag(2, GrpcWireType.Varint);
+                writer.Varint((ulong)(long)nanos);
+            }
         }
 
         private void WriteStruct(JsonElement element, string path, GrpcWireWriter writer, int depth)
@@ -279,25 +303,40 @@ public static partial class GrpcCodec
             if (depth > MaxDepth) throw Error(path, "nests deeper than " + MaxDepth + " levels");
             switch (element.ValueKind)
             {
-                case JsonValueKind.Null: writer.Tag(1, GrpcWireType.Varint); writer.Varint(0); break;
-                case JsonValueKind.Number: writer.Tag(2, GrpcWireType.Fixed64); writer.Fixed64(BitConverter.DoubleToUInt64Bits(element.GetDouble())); break;
-                case JsonValueKind.String: writer.Tag(3, GrpcWireType.LengthDelimited); writer.Bytes(Encoding.UTF8.GetBytes(element.GetString()!)); break;
-                case JsonValueKind.True or JsonValueKind.False: writer.Tag(4, GrpcWireType.Varint); writer.Varint(element.GetBoolean() ? 1UL : 0UL); break;
+                case JsonValueKind.Null:
+                    writer.Tag(1, GrpcWireType.Varint);
+                    writer.Varint(0);
+                    break;
+                case JsonValueKind.Number:
+                    writer.Tag(2, GrpcWireType.Fixed64);
+                    writer.Fixed64(BitConverter.DoubleToUInt64Bits(element.GetDouble()));
+                    break;
+                case JsonValueKind.String:
+                    writer.Tag(3, GrpcWireType.LengthDelimited);
+                    writer.Bytes(Encoding.UTF8.GetBytes(element.GetString()!));
+                    break;
+                case JsonValueKind.True or JsonValueKind.False:
+                    writer.Tag(4, GrpcWireType.Varint);
+                    writer.Varint(element.GetBoolean() ? 1UL : 0UL);
+                    break;
                 case JsonValueKind.Object:
                     {
                         var inner = new GrpcWireWriter();
                         WriteStruct(element, path, inner, depth + 1);
-                        writer.Tag(5, GrpcWireType.LengthDelimited); writer.Bytes(inner.Written);
+                        writer.Tag(5, GrpcWireType.LengthDelimited);
+                        writer.Bytes(inner.Written);
                         break;
                     }
                 case JsonValueKind.Array:
                     {
                         var inner = new GrpcWireWriter();
                         WriteList(element, path, inner, depth + 1);
-                        writer.Tag(6, GrpcWireType.LengthDelimited); writer.Bytes(inner.Written);
+                        writer.Tag(6, GrpcWireType.LengthDelimited);
+                        writer.Bytes(inner.Written);
                         break;
                     }
-                default: throw Error(path, "is not a JSON value");
+                default:
+                    throw Error(path, "is not a JSON value");
             }
         }
 
@@ -333,7 +372,11 @@ public static partial class GrpcCodec
             else throw Error(path, $"is an Any of type {name}, which the loaded descriptors do not describe. Load the .proto file that declares it, or give its bytes as base64 in \"value\"");
             writer.Tag(1, GrpcWireType.LengthDelimited);
             writer.Bytes(Encoding.UTF8.GetBytes(url));
-            if (bytes.Length > 0) { writer.Tag(2, GrpcWireType.LengthDelimited); writer.Bytes(bytes); }
+            if (bytes.Length > 0)
+            {
+                writer.Tag(2, GrpcWireType.LengthDelimited);
+                writer.Bytes(bytes);
+            }
         }
 
         private static string WithoutType(JsonElement element)
@@ -349,18 +392,78 @@ public static partial class GrpcCodec
     {
         switch (field.Type)
         {
-            case GrpcFieldType.Int32: { var v = (int)Integer(value, path, int.MinValue, int.MaxValue, "a 32-bit whole number"); writer.Varint((ulong)(long)v); return v == 0; }
-            case GrpcFieldType.SInt32: { var v = (int)Integer(value, path, int.MinValue, int.MaxValue, "a 32-bit whole number"); writer.Varint(GrpcWireWriter.ZigZag32(v)); return v == 0; }
-            case GrpcFieldType.SFixed32: { var v = (int)Integer(value, path, int.MinValue, int.MaxValue, "a 32-bit whole number"); writer.Fixed32((uint)v); return v == 0; }
-            case GrpcFieldType.UInt32: { var v = (uint)Integer(value, path, 0, uint.MaxValue, "a whole number from 0 to 4294967295"); writer.Varint(v); return v == 0; }
-            case GrpcFieldType.Fixed32: { var v = (uint)Integer(value, path, 0, uint.MaxValue, "a whole number from 0 to 4294967295"); writer.Fixed32(v); return v == 0; }
-            case GrpcFieldType.Int64: { var v = (long)Integer(value, path, long.MinValue, long.MaxValue, "a 64-bit whole number"); writer.Varint((ulong)v); return v == 0; }
-            case GrpcFieldType.SInt64: { var v = (long)Integer(value, path, long.MinValue, long.MaxValue, "a 64-bit whole number"); writer.Varint(GrpcWireWriter.ZigZag64(v)); return v == 0; }
-            case GrpcFieldType.SFixed64: { var v = (long)Integer(value, path, long.MinValue, long.MaxValue, "a 64-bit whole number"); writer.Fixed64((ulong)v); return v == 0; }
-            case GrpcFieldType.UInt64: { var v = (ulong)Integer(value, path, 0, ulong.MaxValue, "a whole number of 0 or more"); writer.Varint(v); return v == 0; }
-            case GrpcFieldType.Fixed64: { var v = (ulong)Integer(value, path, 0, ulong.MaxValue, "a whole number of 0 or more"); writer.Fixed64(v); return v == 0; }
-            case GrpcFieldType.Double: { var v = Real(value, path, single: false); writer.Fixed64(BitConverter.DoubleToUInt64Bits(v)); return BitConverter.DoubleToUInt64Bits(v) == 0; }
-            case GrpcFieldType.Float: { var v = (float)Real(value, path, single: true); writer.Fixed32(BitConverter.SingleToUInt32Bits(v)); return BitConverter.SingleToUInt32Bits(v) == 0; }
+            case GrpcFieldType.Int32:
+                {
+                    var v = (int)Integer(value, path, int.MinValue, int.MaxValue, "a 32-bit whole number");
+                    writer.Varint((ulong)(long)v);
+                    return v == 0;
+                }
+            case GrpcFieldType.SInt32:
+                {
+                    var v = (int)Integer(value, path, int.MinValue, int.MaxValue, "a 32-bit whole number");
+                    writer.Varint(GrpcWireWriter.ZigZag32(v));
+                    return v == 0;
+                }
+            case GrpcFieldType.SFixed32:
+                {
+                    var v = (int)Integer(value, path, int.MinValue, int.MaxValue, "a 32-bit whole number");
+                    writer.Fixed32((uint)v);
+                    return v == 0;
+                }
+            case GrpcFieldType.UInt32:
+                {
+                    var v = (uint)Integer(value, path, 0, uint.MaxValue, "a whole number from 0 to 4294967295");
+                    writer.Varint(v);
+                    return v == 0;
+                }
+            case GrpcFieldType.Fixed32:
+                {
+                    var v = (uint)Integer(value, path, 0, uint.MaxValue, "a whole number from 0 to 4294967295");
+                    writer.Fixed32(v);
+                    return v == 0;
+                }
+            case GrpcFieldType.Int64:
+                {
+                    var v = (long)Integer(value, path, long.MinValue, long.MaxValue, "a 64-bit whole number");
+                    writer.Varint((ulong)v);
+                    return v == 0;
+                }
+            case GrpcFieldType.SInt64:
+                {
+                    var v = (long)Integer(value, path, long.MinValue, long.MaxValue, "a 64-bit whole number");
+                    writer.Varint(GrpcWireWriter.ZigZag64(v));
+                    return v == 0;
+                }
+            case GrpcFieldType.SFixed64:
+                {
+                    var v = (long)Integer(value, path, long.MinValue, long.MaxValue, "a 64-bit whole number");
+                    writer.Fixed64((ulong)v);
+                    return v == 0;
+                }
+            case GrpcFieldType.UInt64:
+                {
+                    var v = (ulong)Integer(value, path, 0, ulong.MaxValue, "a whole number of 0 or more");
+                    writer.Varint(v);
+                    return v == 0;
+                }
+            case GrpcFieldType.Fixed64:
+                {
+                    var v = (ulong)Integer(value, path, 0, ulong.MaxValue, "a whole number of 0 or more");
+                    writer.Fixed64(v);
+                    return v == 0;
+                }
+            case GrpcFieldType.Double:
+                {
+                    var v = Real(value, path, single: false);
+                    writer.Fixed64(BitConverter.DoubleToUInt64Bits(v));
+                    return BitConverter.DoubleToUInt64Bits(v) == 0;
+                }
+            case GrpcFieldType.Float:
+                {
+                    var v = (float)Real(value, path, single: true);
+                    writer.Fixed32(BitConverter.SingleToUInt32Bits(v));
+                    return BitConverter.SingleToUInt32Bits(v) == 0;
+                }
             case GrpcFieldType.Bool:
                 {
                     if (value.ValueKind is not (JsonValueKind.True or JsonValueKind.False)) throw Error(path, $"should be true or false, not {Describe(value)}");
@@ -388,7 +491,8 @@ public static partial class GrpcCodec
                     writer.Varint((ulong)(long)number);
                     return number == 0;
                 }
-            default: throw Error(path, $"has the type {field.Type}, which is not a scalar");
+            default:
+                throw Error(path, $"has the type {field.Type}, which is not a scalar");
         }
     }
 
@@ -455,8 +559,14 @@ public static partial class GrpcCodec
     {
         var standard = text.Trim().Replace('-', '+').Replace('_', '/');
         standard = standard.PadRight(standard.Length + (4 - standard.Length % 4) % 4, '=');
-        try { return Convert.FromBase64String(standard); }
-        catch (FormatException) { throw Error(path, "should be base64 text, such as \"aGVsbG8=\""); }
+        try
+        {
+            return Convert.FromBase64String(standard);
+        }
+        catch (FormatException)
+        {
+            throw Error(path, "should be base64 text, such as \"aGVsbG8=\"");
+        }
     }
 
     private static (long Seconds, int Nanos) ParseTimestamp(JsonElement element, string path)
@@ -672,7 +782,11 @@ public static partial class GrpcCodec
                     or "google.protobuf.UInt32Value" or "google.protobuf.BoolValue" or "google.protobuf.StringValue" or "google.protobuf.BytesValue":
                     {
                         var field = type.FieldByNumber(1);
-                        if (field is null) { known = false; return null; }
+                        if (field is null)
+                        {
+                            known = false;
+                            return null;
+                        }
                         return ScalarJson(field, Get(1) ?? DefaultOf(field));
                     }
                 case "google.protobuf.Empty":

@@ -8,9 +8,14 @@ namespace WpfStudio.Inspection.Agent;
 
 internal sealed partial class RunningInspector
 {
-    private sealed class SourceObservationBag { public Dictionary<string, SourceObservation> Properties = new(StringComparer.Ordinal); }
+    private sealed class SourceObservationBag
+    {
+        public Dictionary<string, SourceObservation> Properties = new(StringComparer.Ordinal);
+    }
+
     private sealed record SourceObservation(DependencyProperty Property, string Token, long Revision,
         PropertyState State, InspectionSourcePropertyIdentity Identity);
+
     private readonly ConditionalWeakTable<DependencyObject, SourceObservationBag> _sourceObservations = new();
 
     private InspectionProperty DescribeSourceProperty(DependencyObject target, DependencyProperty property, InspectionProperty display,
@@ -76,7 +81,9 @@ internal sealed partial class RunningInspector
     private bool TrySourceObservation(InspectionSourcePropertyRequest request, out DependencyObject target,
         out SourceObservation observed, out string? error)
     {
-        target = null!; observed = null!; error = null;
+        target = null!;
+        observed = null!;
+        error = null;
         if (_editingDisposed || request.Revision != _revision) error = "The inspection session or tree revision changed.";
         else if (!_entries.TryGetValue(request.NodeId, out var entry) || !entry.Target.TryGetTarget(out target!)) error = "The observed element is no longer available.";
         else

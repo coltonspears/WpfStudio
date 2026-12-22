@@ -117,7 +117,10 @@ public sealed class SerialDebouncedWork : IDisposable
     private static void CancelAndDispose(CancellationTokenSource? source)
     {
         if (source is null) return;
-        try { source.Cancel(); }
+        try
+        {
+            source.Cancel();
+        }
         catch (ObjectDisposedException) { }
         source.Dispose();
     }

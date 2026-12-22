@@ -25,7 +25,10 @@ public sealed partial class EditorSurface
         ApplyPreferences(preferences);
     }
 
-    private void PreferencesChanged(object? sender, PropertyChangedEventArgs e) { if (_observedPreferences is { } preferences) ApplyPreferences(preferences); }
+    private void PreferencesChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (_observedPreferences is { } preferences) ApplyPreferences(preferences);
+    }
 
     private void ApplyPreferences(EditorPreferences preferences)
     {

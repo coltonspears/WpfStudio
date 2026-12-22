@@ -33,25 +33,38 @@ public sealed class TaskOutputLines
     }
 
     /// <summary>Hands over the last line when the stream ends without a line break.</summary>
-    public void Flush() { if (_line.Length > 0) Complete(); }
+    public void Flush()
+    {
+        if (_line.Length > 0) Complete();
+    }
 
     private void Read(char c)
     {
         switch (_state)
         {
-            case State.Text: Text(c); break;
+            case State.Text:
+                Text(c);
+                break;
             case State.Escape:
                 _state = c switch { '[' => State.Csi, ']' => State.Osc, '(' or ')' or '*' or '+' => State.Charset, _ => State.Text };
                 _sequence.Clear();
                 break;
-            case State.Charset: _state = State.Text; break;
+            case State.Charset:
+                _state = State.Text;
+                break;
             case State.Osc:
                 if (c == '\a') _state = State.Text;
                 else if (c == '\u001b') _state = State.OscEscape;
                 break;
-            case State.OscEscape: _state = c == '\\' ? State.Text : State.Osc; break;
+            case State.OscEscape:
+                _state = c == '\\' ? State.Text : State.Osc;
+                break;
             case State.Csi:
-                if (c is >= '@' and <= '~') { Control(c, _sequence.ToString()); _state = State.Text; }
+                if (c is >= '@' and <= '~')
+                {
+                    Control(c, _sequence.ToString());
+                    _state = State.Text;
+                }
                 else if (_sequence.Length < 32) _sequence.Append(c);
                 break;
         }
@@ -61,11 +74,21 @@ public sealed class TaskOutputLines
     {
         switch (c)
         {
-            case '\u001b': _state = State.Escape; return;
-            case '\n': Complete(); return;
-            case '\r': _returned = true; return;
-            case '\b': if (_line.Length > 0) _line.Length--; return;
-            case '\t': Append(' '); return;
+            case '\u001b':
+                _state = State.Escape;
+                return;
+            case '\n':
+                Complete();
+                return;
+            case '\r':
+                _returned = true;
+                return;
+            case '\b':
+                if (_line.Length > 0) _line.Length--;
+                return;
+            case '\t':
+                Append(' ');
+                return;
         }
         if (char.IsControl(c)) return;
         Append(c);
@@ -74,7 +97,11 @@ public sealed class TaskOutputLines
     private void Append(char c)
     {
         // A carriage return not followed by a line feed means the line is written again from its start.
-        if (_returned) { _returned = false; _line.Clear(); }
+        if (_returned)
+        {
+            _returned = false;
+            _line.Clear();
+        }
         if (_line.Length < MaximumLineLength) _line.Append(c);
     }
 

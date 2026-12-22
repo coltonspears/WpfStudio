@@ -15,6 +15,7 @@ public sealed partial class ShellViewModel
     public IReadOnlyList<IDocumentTab> OpenTabs => _openTabs;
     private readonly ObservableCollection<IDocumentTab> _openTabs = [];
     private IDocumentTab? FindTab(string path) => _openTabs.FirstOrDefault(tab => tab.ContentId.Equals(path, StringComparison.OrdinalIgnoreCase));
+
     private void TabsChanged(object? sender, NotifyCollectionChangedEventArgs args)
     {
         var open = Documents.Concat<IDocumentTab>(Images.Items).ToHashSet();
@@ -25,9 +26,18 @@ public sealed partial class ShellViewModel
     private void InitializeImages()
     {
         // Before anything that reads the list when a tab opens or closes.
-        Documents.CollectionChanged += TabsChanged; Images.Items.CollectionChanged += TabsChanged;
-        Images.Items.CollectionChanged += (_, args) => { foreach (var image in args.NewItems?.OfType<ImageDocumentViewModel>() ?? []) RestorePin(image); };
-        Images.Items.CollectionChanged += (_, _) => { OnPropertyChanged(nameof(HasDocuments)); OnPropertyChanged(nameof(IsWelcomeVisible)); NotifyOpenDocumentsChanged(); };
+        Documents.CollectionChanged += TabsChanged;
+        Images.Items.CollectionChanged += TabsChanged;
+        Images.Items.CollectionChanged += (_, args) =>
+        {
+            foreach (var image in args.NewItems?.OfType<ImageDocumentViewModel>() ?? []) RestorePin(image);
+        };
+        Images.Items.CollectionChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(HasDocuments));
+            OnPropertyChanged(nameof(IsWelcomeVisible));
+            NotifyOpenDocumentsChanged();
+        };
         Images.PropertyChanged += ActiveImageChanged;
         Images.QuickLook = ShowImageInQuickLookAsync;
     }
@@ -35,7 +45,8 @@ public sealed partial class ShellViewModel
     private void ActiveImageChanged(object? sender, PropertyChangedEventArgs args)
     {
         if (args.PropertyName != nameof(ImageDocumentsViewModel.Active) || Images.Active is not { } image) return;
-        ActiveWorkbench = null; ActiveDocument = null;
+        ActiveWorkbench = null;
+        ActiveDocument = null;
         RememberRecent(image.FilePath);
         NotifyActiveDocumentChanged();
     }

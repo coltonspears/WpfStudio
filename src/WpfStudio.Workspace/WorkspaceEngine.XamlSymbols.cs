@@ -15,11 +15,13 @@ public sealed partial class WorkspaceEngine
     private const int SymbolScanFiles = 512;
     private const int SymbolScanCharacters = 8_000_000;
     private const int SymbolScanOccurrences = 16_384;
+
     private sealed record SymbolFile(Project Project, string Path, string Text, long Version,
         IReadOnlyList<XamlSymbolOccurrence> Occurrences, Lazy<XamlNameOccurrenceResult> NameAnalysis)
     {
         public XamlNameOccurrenceResult Names => NameAnalysis.Value;
     }
+
     private sealed record SymbolSnapshot(Solution Solution, long Revision, Dictionary<string, long> Versions,
         IReadOnlyList<SymbolFile> Files, List<string> Warnings, bool Complete, ResourceSnapshot Resources);
 
@@ -29,7 +31,11 @@ public sealed partial class WorkspaceEngine
         var name = await ResolveRequestedNameAsync(snapshot, request, cancellationToken).ConfigureAwait(false);
         if (name is not null) return await FindNameReferencesAsync(snapshot, name, cancellationToken).ConfigureAwait(false);
         var symbol = await ResolveRequestedSymbolAsync(snapshot, request, cancellationToken).ConfigureAwait(false);
-        if (symbol is null) { EnsureSymbolSnapshotCurrent(snapshot); return new([], BoundedWarnings(snapshot.Warnings), false); }
+        if (symbol is null)
+        {
+            EnsureSymbolSnapshotCurrent(snapshot);
+            return new([], BoundedWarnings(snapshot.Warnings), false);
+        }
         // A Toolkit [ObservableProperty] field or [RelayCommand] method is used through its generated member,
         // so its references include that member's, matching the CodeLens count.
         var referenceList = new List<ReferencedSymbol>();
@@ -47,7 +53,11 @@ public sealed partial class WorkspaceEngine
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (!reference.Location.IsInSource || reference.Document.FilePath is not { } path || IsGenerated(path)) continue;
-            if (locations.Count >= SymbolScanOccurrences) { snapshot.Warnings.Add("Reference results reached the 16,384-location limit."); break; }
+            if (locations.Count >= SymbolScanOccurrences)
+            {
+                snapshot.Warnings.Add("Reference results reached the 16,384-location limit.");
+                break;
+            }
             if (!csharpTexts.TryGetValue(reference.Document.Id, out var content))
             {
                 var text = await reference.Document.GetTextAsync(cancellationToken).ConfigureAwait(false);
@@ -67,7 +77,11 @@ public sealed partial class WorkspaceEngine
         foreach (var occurrence in file.Occurrences)
         {
             if (!family.ContainsKey(await IdentityAsync(occurrence.Symbol, snapshot.Solution, identities, cancellationToken).ConfigureAwait(false) ?? "")) continue;
-            if (locations.Count >= SymbolScanOccurrences) { snapshot.Warnings.Add("Reference results reached the 16,384-location limit."); break; }
+            if (locations.Count >= SymbolScanOccurrences)
+            {
+                snapshot.Warnings.Add("Reference results reached the 16,384-location limit.");
+                break;
+            }
             var line = content.Text.Lines.GetLinePosition(occurrence.Start);
             locations.Add(new(file.Path, occurrence.Start, occurrence.Length, line.Line + 1, line.Character + 1,
                 symbol.Name, content.Hash, file.Project.FilePath, file.Project.Name, LineOf(content.Text, line.Line)));
@@ -112,7 +126,11 @@ public sealed partial class WorkspaceEngine
         {
             var before = snapshot.Solution.GetDocument(id)!;
             if (before.FilePath is not { } path) continue;
-            if (IsGenerated(path)) { snapshot.Warnings.Add($"Generated document excluded: {path}"); continue; }
+            if (IsGenerated(path))
+            {
+                snapshot.Warnings.Add($"Generated document excluded: {path}");
+                continue;
+            }
             RequireWritableSymbolFile(path);
             var textChanges = await changed.GetDocument(id)!.GetTextChangesAsync(before, token).ConfigureAwait(false);
             string text = (await before.GetTextAsync(token).ConfigureAwait(false)).ToString();
@@ -229,12 +247,16 @@ public sealed partial class WorkspaceEngine
         if (!complete) warnings.Add(refresh.Status ?? "Model source refresh is incomplete.");
         lock (_gate)
         {
-            solution = RequireSolution(); revision = SemanticRevision;
+            solution = RequireSolution();
+            revision = SemanticRevision;
             versions = _documents.Versions();
             synchronizedXaml = _documents.XamlOverlays();
             unavailable = UnavailableModelProjects(solution);
             if (solution.Projects.Any(project => !_ownership.IsEvaluated(project.Id)))
-            { complete = false; warnings.Add("Evaluated XAML inventory is unavailable; reload the workspace."); }
+            {
+                complete = false;
+                warnings.Add("Evaluated XAML inventory is unavailable; reload the workspace.");
+            }
             inventory = solution.Projects.SelectMany(project => _ownership.Files.GetValueOrDefault(project.Id, []).Select(path => (project, path))).ToArray();
         }
         var overlays = new Dictionary<string, XamlDocumentOverlay>(StringComparer.OrdinalIgnoreCase);
@@ -266,7 +288,11 @@ public sealed partial class WorkspaceEngine
             else if (!overlays.ContainsKey(origin) && request.Version != 0)
                 throw new InvalidOperationException("An open XAML document requires its current text or overlay snapshot.");
         }
-        if (inventory.Length > SymbolScanFiles) { complete = false; warnings.Add("XAML reference coverage exceeds the 512-file/context limit."); }
+        if (inventory.Length > SymbolScanFiles)
+        {
+            complete = false;
+            warnings.Add("XAML reference coverage exceeds the 512-file/context limit.");
+        }
         var resources = await CaptureXamlResourcesAsync(solution, solution.ProjectIds, overlays.Values.ToArray(), token).ConfigureAwait(false);
         complete &= resources.Complete;
         if (resources.Status is not null) warnings.Add(resources.Status);
@@ -277,7 +303,12 @@ public sealed partial class WorkspaceEngine
         foreach (var (project, path) in inventory.Take(SymbolScanFiles))
         {
             token.ThrowIfCancellationRequested();
-            if (unavailable.Contains(project.Id)) { complete = false; warnings.Add($"Model types are unavailable for {project.Name}."); continue; }
+            if (unavailable.Contains(project.Id))
+            {
+                complete = false;
+                warnings.Add($"Model types are unavailable for {project.Name}.");
+                continue;
+            }
             if (!texts.TryGetValue(path, out var content))
             {
                 overlays.TryGetValue(path, out var overlay);
@@ -285,18 +316,33 @@ public sealed partial class WorkspaceEngine
                 var read = resources.Texts.TryGetValue(path, out var captured) ? captured.Read
                     : new DiskText(null, "TooLarge", "The resource snapshot omitted this file.");
                 if (read.Text is { } readText && readText.Length > budget) read = new(null, "TooLarge", "The XAML symbol text budget is exhausted.");
-                if (read.Text is null) { complete = false; warnings.Add($"XAML reference coverage unavailable for {path}: {read.Status ?? read.State}."); continue; }
+                if (read.Text is null)
+                {
+                    complete = false;
+                    warnings.Add($"XAML reference coverage unavailable for {path}: {read.Status ?? read.State}.");
+                    continue;
+                }
                 characters += read.Text.Length;
                 texts[path] = content = (read.Text, overlay?.Version ?? 0);
             }
             if (!compilations.TryGetValue(project.Id, out var compilation))
                 compilations[project.Id] = compilation = await project.GetCompilationAsync(token).ConfigureAwait(false);
-            if (compilation is null) { complete = false; warnings.Add($"Compilation unavailable for {project.Name}."); continue; }
+            if (compilation is null)
+            {
+                complete = false;
+                warnings.Add($"Compilation unavailable for {project.Name}.");
+                continue;
+            }
             var result = ReadSnapshotOccurrences(project, path, content.Text, compilation, resources, token);
             warnings.AddRange(result.Warnings.Select(warning => $"{Path.GetFileName(path)} ({project.Name}): {warning}"));
             if (result.CoverageLimited) complete = false;
             occurrences += result.Occurrences.Count;
-            if (occurrences > SymbolScanOccurrences) { complete = false; warnings.Add("XAML reference coverage exceeds the 16,384-occurrence limit."); break; }
+            if (occurrences > SymbolScanOccurrences)
+            {
+                complete = false;
+                warnings.Add("XAML reference coverage exceeds the 16,384-occurrence limit.");
+                break;
+            }
             // Name coverage is independent: unsupported name consumers must not
             // disable an otherwise verified property/event refactoring.
             string nameText = content.Text;
@@ -388,7 +434,11 @@ public sealed partial class WorkspaceEngine
             foreach (var change in changes)
             {
                 if (change.Span.Start > position) break;
-                if (position < change.Span.End) { position = change.Span.Start; break; }
+                if (position < change.Span.End)
+                {
+                    position = change.Span.Start;
+                    break;
+                }
                 delta += (change.NewText?.Length ?? 0) - change.Span.Length;
             }
             var symbol = await SymbolFinder.FindSymbolAtPositionAsync(changed, position + delta, token).ConfigureAwait(false);
@@ -439,7 +489,8 @@ public sealed partial class WorkspaceEngine
                 return text;
             }
             result.Append(text, position, edit.Start - position).Append(edit.NewText);
-            position = edit.Start + edit.Length; previousStart = edit.Start;
+            position = edit.Start + edit.Length;
+            previousStart = edit.Start;
         }
         return result.Append(text, position, text.Length - position).ToString();
     }

@@ -65,12 +65,19 @@ public sealed class DebuggerWatchTests
                     await test(model, adapter);
                     result.TrySetResult();
                 }
-                catch (Exception exception) { result.TrySetException(exception); }
-                finally { dispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
+                catch (Exception exception)
+                {
+                    result.TrySetException(exception);
+                }
+                finally
+                {
+                    dispatcher.BeginInvokeShutdown(DispatcherPriority.Background);
+                }
             });
             Dispatcher.Run();
         }) { IsBackground = true, Name = "Debugger watch regression" };
-        thread.SetApartmentState(ApartmentState.STA); thread.Start();
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
         return result.Task.WaitAsync(TimeSpan.FromSeconds(20));
     }
 
@@ -89,7 +96,12 @@ public sealed class DebuggerWatchTests
         private readonly Task loop;
         private readonly object gate = new();
         private bool holding = true;
-        private ScriptedAdapter(NamedPipeServerStream pipe) { this.pipe = pipe; loop = Task.Run(RunAsync); }
+
+        private ScriptedAdapter(NamedPipeServerStream pipe)
+        {
+            this.pipe = pipe;
+            loop = Task.Run(RunAsync);
+        }
 
         public static async Task<ScriptedAdapter> AttachAsync(DebugSession session)
         {
@@ -124,8 +136,14 @@ public sealed class DebuggerWatchTests
         private async Task WriteAsync(byte[] payload)
         {
             await writer.WaitAsync();
-            try { await DapTransport.WriteFrameAsync(pipe, payload); }
-            finally { writer.Release(); }
+            try
+            {
+                await DapTransport.WriteFrameAsync(pipe, payload);
+            }
+            finally
+            {
+                writer.Release();
+            }
         }
 
         private async Task RunAsync()

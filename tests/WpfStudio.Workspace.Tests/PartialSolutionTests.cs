@@ -44,7 +44,11 @@ public sealed class PartialSolutionTests : IAsyncLifetime
     public Task DisposeAsync()
     {
         Environment.SetEnvironmentVariable("WPFSTUDIO_WORKSPACE_CACHE", _previousCache);
-        try { Directory.Delete(_root, true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        try
+        {
+            Directory.Delete(_root, true);
+        }
+        catch (IOException) { } catch (UnauthorizedAccessException) { }
         return Task.CompletedTask;
     }
 
@@ -210,7 +214,10 @@ public sealed class PartialSolutionTests : IAsyncLifetime
 
     private sealed class SynchronousProgress(List<string> lines) : IProgress<BuildOutputEvent>
     {
-        public void Report(BuildOutputEvent value) { lock (lines) lines.Add(value.Text); }
+        public void Report(BuildOutputEvent value)
+        {
+            lock (lines) lines.Add(value.Text);
+        }
     }
 
     // The worker saves the model after answering the load, so it must stay alive until the file appears.

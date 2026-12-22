@@ -20,8 +20,14 @@ public static class SvgImportConverter
     public static SvgImportConversion Convert(string svg, SvgImportSettings settings, CancellationToken token = default)
     {
         SvgImportPicture picture;
-        try { picture = SvgImportReader.Read(svg, token); }
-        catch (InvalidDataException ex) { return new("", ex.Message, "", [], null, null); }
+        try
+        {
+            picture = SvgImportReader.Read(svg, token);
+        }
+        catch (InvalidDataException ex)
+        {
+            return new("", ex.Message, "", [], null, null);
+        }
         return Write(picture, settings, token);
     }
 
@@ -59,7 +65,11 @@ public static class SvgImportConverter
         bool upper = true;
         foreach (var c in name)
         {
-            if (!char.IsLetterOrDigit(c)) { upper = true; continue; }
+            if (!char.IsLetterOrDigit(c))
+            {
+                upper = true;
+                continue;
+            }
             builder.Append(upper ? char.ToUpperInvariant(c) : c);
             upper = false;
         }

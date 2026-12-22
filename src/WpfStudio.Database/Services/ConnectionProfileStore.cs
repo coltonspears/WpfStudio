@@ -15,6 +15,7 @@ public sealed class ConnectionProfileStore : IConnectionProfileStore
     private readonly ILogger<ConnectionProfileStore> _logger;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private static readonly byte[] Entropy = Encoding.UTF8.GetBytes("WpfStudio.SqlConnections.v1");
+
     public ConnectionProfileStore(string path, ILogger<ConnectionProfileStore>? logger = null)
     {
         _path = path;
@@ -31,7 +32,10 @@ public sealed class ConnectionProfileStore : IConnectionProfileStore
             var saved = await JsonSerializer.DeserializeAsync<List<StoredProfile>>(stream, cancellationToken: cancellationToken).ConfigureAwait(false) ?? [];
             return saved.Select(item => item.Profile with { ProtectedPassword = item.EncryptedPassword }).ToArray();
         }
-        finally { _gate.Release(); }
+        finally
+        {
+            _gate.Release();
+        }
     }
 
     public async Task SaveAsync(IReadOnlyList<ConnectionProfile> profiles, CancellationToken cancellationToken = default)
@@ -43,7 +47,10 @@ public sealed class ConnectionProfileStore : IConnectionProfileStore
             var saved = profiles.Select(profile => new StoredProfile(profile, profile.RememberPassword && !profile.WindowsAuthentication ? profile.ProtectedPassword ?? Encrypt(profile.Password) : null));
             await AtomicFile.WriteAsync(_path, JsonSerializer.SerializeToUtf8Bytes(saved, Indented), cancellationToken).ConfigureAwait(false);
         }
-        finally { _gate.Release(); }
+        finally
+        {
+            _gate.Release();
+        }
     }
 
     public string UnlockPassword(ConnectionProfile profile) => profile.ProtectedPassword is { } saved ? Decrypt(saved) : profile.Password;
@@ -51,16 +58,26 @@ public sealed class ConnectionProfileStore : IConnectionProfileStore
     private static string Encrypt(string password)
     {
         byte[] bytes = Encoding.UTF8.GetBytes(password);
-        try { return Convert.ToBase64String(ProtectedData.Protect(bytes, Entropy, DataProtectionScope.CurrentUser)); }
-        finally { CryptographicOperations.ZeroMemory(bytes); }
+        try
+        {
+            return Convert.ToBase64String(ProtectedData.Protect(bytes, Entropy, DataProtectionScope.CurrentUser));
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(bytes);
+        }
     }
+
     private string Decrypt(string? encrypted)
     {
         if (string.IsNullOrEmpty(encrypted)) return "";
         byte[] bytes;
         // A blob protected by another Windows account or machine cannot be unlocked here. The profile stays usable
         // once its password is typed again, and must not take every other saved connection down with it.
-        try { bytes = ProtectedData.Unprotect(Convert.FromBase64String(encrypted), Entropy, DataProtectionScope.CurrentUser); }
+        try
+        {
+            bytes = ProtectedData.Unprotect(Convert.FromBase64String(encrypted), Entropy, DataProtectionScope.CurrentUser);
+        }
         catch (Exception exception) when (exception is CryptographicException or FormatException)
         {
             if (_logger.IsEnabled(LogLevel.Debug))
@@ -69,8 +86,15 @@ public sealed class ConnectionProfileStore : IConnectionProfileStore
             }
             return "";
         }
-        try { return Encoding.UTF8.GetString(bytes); }
-        finally { CryptographicOperations.ZeroMemory(bytes); }
+        try
+        {
+            return Encoding.UTF8.GetString(bytes);
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(bytes);
+        }
     }
+
     private sealed record StoredProfile(ConnectionProfile Profile, string? EncryptedPassword);
 }

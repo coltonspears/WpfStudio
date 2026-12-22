@@ -92,7 +92,11 @@ public static class CodeMetricGitLog
             while (!text.IsEmpty)
             {
                 int end = text.IndexOf('\0');
-                if (end < 0) { _part.Append(text); return; }
+                if (end < 0)
+                {
+                    _part.Append(text);
+                    return;
+                }
                 _part.Append(text[..end]);
                 Accept(_part.ToString());
                 _part.Clear();
@@ -102,7 +106,11 @@ public static class CodeMetricGitLog
 
         public CodeMetricChangeHistory Finish()
         {
-            if (_part.Length > 0) { Accept(_part.ToString()); _part.Clear(); }
+            if (_part.Length > 0)
+            {
+                Accept(_part.ToString());
+                _part.Clear();
+            }
             return _history;
         }
 

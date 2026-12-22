@@ -131,7 +131,11 @@ public sealed class ChoiceInputTests : IDisposable
     {
         var latest = new ChoiceInputLatest { Pause = TimeSpan.FromSeconds(30) };
         var started = 0;
-        var waiting = latest.RunAsync(_ => { started++; return Task.FromResult(1); }, _ => { });
+        var waiting = latest.RunAsync(_ =>
+        {
+            started++;
+            return Task.FromResult(1);
+        }, _ => { });
         latest.Cancel();
         await waiting;
         Assert.Equal(0, started);

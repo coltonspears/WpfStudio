@@ -51,13 +51,27 @@ public sealed class AgentSettingsStore(string directory)
         string? problem;
         try
         {
-            if (!File.Exists(_path)) { _keepCopy = false; return new(new(), null); }
+            if (!File.Exists(_path))
+            {
+                _keepCopy = false;
+                return new(new(), null);
+            }
             var settings = JsonSerializer.Deserialize<AgentSettings>(await File.ReadAllTextAsync(_path, token).ConfigureAwait(false));
-            if (settings is not null) { _keepCopy = false; return new(settings, null); }
+            if (settings is not null)
+            {
+                _keepCopy = false;
+                return new(settings, null);
+            }
             problem = "it holds no settings";
         }
-        catch (JsonException exception) { problem = exception.Message; }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { problem = exception.Message; }
+        catch (JsonException exception)
+        {
+            problem = exception.Message;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            problem = exception.Message;
+        }
         _keepCopy = true;
         return new(new(), problem);
     }
@@ -106,6 +120,9 @@ public sealed class AgentSettingsStore(string directory)
             File.Delete(path);
             return true;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return false; }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 }

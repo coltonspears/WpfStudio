@@ -15,6 +15,7 @@ internal static class DiRegistrationTypes
         typeQualificationStyle: SymbolDisplayTypeQualificationStyle.NameAndContainingTypesAndNamespaces,
         genericsOptions: SymbolDisplayGenericsOptions.IncludeTypeParameters,
         miscellaneousOptions: SymbolDisplayMiscellaneousOptions.UseSpecialTypes);
+
     private static readonly SymbolDisplayFormat ShortFormat = new(
         typeQualificationStyle: SymbolDisplayTypeQualificationStyle.NameAndContainingTypes,
         genericsOptions: SymbolDisplayGenericsOptions.IncludeTypeParameters,
@@ -49,8 +50,14 @@ internal static class DiRegistrationTypes
             case INamedTypeSymbol { IsGenericType: true, IsUnboundGenericType: false } named:
                 var substituted = named.TypeArguments.Select(argument => Substitute(argument, arguments)).ToArray();
                 if (substituted.SequenceEqual(named.TypeArguments, SymbolEqualityComparer.Default)) return type;
-                try { return named.ConstructedFrom.Construct(substituted); }
-                catch (ArgumentException) { return type; }
+                try
+                {
+                    return named.ConstructedFrom.Construct(substituted);
+                }
+                catch (ArgumentException)
+                {
+                    return type;
+                }
             default:
                 return type;
         }
@@ -70,6 +77,7 @@ internal static class DiRegistrationTypes
     /// <summary>True for <c>IServiceCollection</c> and anything that implements it, such as <c>ServiceCollection</c>.</summary>
     public static bool IsCollection(ITypeSymbol? type) =>
         type is not null && (IsServiceCollection(type) || type.AllInterfaces.Any(IsServiceCollection));
+
     private static bool IsServiceCollection(ITypeSymbol type) => type is INamedTypeSymbol { Name: "IServiceCollection" } && Namespace(type) == DependencyInjection;
 
     public static bool IsSystemType(ITypeSymbol? type) => type is INamedTypeSymbol { Name: "Type" } && Namespace(type) == "System";

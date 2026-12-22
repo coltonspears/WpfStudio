@@ -16,8 +16,15 @@ public sealed class DatabaseViewModelTests
         bool schemaCancelled = false;
         var node = new SchemaNodeViewModel(new SchemaItem("master", SchemaNodeKind.Database, "master"), async (_, token) =>
         {
-            try { await Task.Delay(Timeout.Infinite, token); return []; }
-            finally { schemaCancelled = token.IsCancellationRequested; }
+            try
+            {
+                await Task.Delay(Timeout.Infinite, token);
+                return [];
+            }
+            finally
+            {
+                schemaCancelled = token.IsCancellationRequested;
+            }
         });
         model.Explorer.Schema.Add(node);
         Task schema = node.LoadCommand.ExecuteAsync(null);
@@ -52,7 +59,10 @@ public sealed class DatabaseViewModelTests
             Assert.Equal("SELECT 1;", await File.ReadAllTextAsync(path));
             Assert.Contains("changed while saving", model.Status);
         }
-        finally { File.Delete(path); }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     [Fact]
@@ -66,14 +76,18 @@ public sealed class DatabaseViewModelTests
             var model = new DatabasePaneViewModel(new FakeDatabase(), new FakeStore(), dialogs, dialogs, new NoRecovery());
             var document = new QueryDocumentViewModel("script.sql", "SELECT 'original';") { FilePath = path };
             document.SqlText = "SELECT 'editor';";
-            model.Queries.Documents.Add(document); model.Queries.SelectedDocument = document;
+            model.Queries.Documents.Add(document);
+            model.Queries.SelectedDocument = document;
             await model.Queries.SaveScriptCommand.ExecuteAsync(null);
             Assert.Equal("SELECT 'external';", await File.ReadAllTextAsync(path));
             Assert.Equal("SELECT 'editor';", document.SqlText);
             Assert.True(document.IsDirty);
             Assert.Contains("external changes", model.Status);
         }
-        finally { File.Delete(path); }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     [Fact]
@@ -126,53 +140,93 @@ public sealed class DatabaseViewModelTests
 
     private sealed class FakeDatabase : IDatabaseService
     {
-        public int Executions; public int Connections; public string? Sql; public int StartLine; public bool Fail;
-        public Task<IReadOnlyList<SchemaItem>> GetDatabasesAsync(ConnectionProfile profile, CancellationToken cancellationToken) { Connections++; return Task.FromResult<IReadOnlyList<SchemaItem>>([]); }
+        public int Executions;
+        public int Connections;
+        public string? Sql;
+        public int StartLine;
+        public bool Fail;
+
+        public Task<IReadOnlyList<SchemaItem>> GetDatabasesAsync(ConnectionProfile profile, CancellationToken cancellationToken)
+        {
+            Connections++;
+            return Task.FromResult<IReadOnlyList<SchemaItem>>([]);
+        }
+
         public Task<IReadOnlyList<SchemaItem>> GetChildrenAsync(ConnectionProfile profile, SchemaItem parent, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<SchemaItem>>([]);
         public Task<string> GetDefinitionAsync(ConnectionProfile profile, SchemaItem item, CancellationToken cancellationToken) => Task.FromResult("");
+
         public Task<QueryExecutionResult> ExecuteAsync(ConnectionProfile profile, string sql, int startLine, CancellationToken cancellationToken)
         {
-            Executions++; Sql = sql; StartLine = startLine;
+            Executions++;
+            Sql = sql;
+            StartLine = startLine;
             return Fail ? Task.FromException<QueryExecutionResult>(new InvalidOperationException("test failure")) : Task.FromResult(new QueryExecutionResult([], [], TimeSpan.Zero));
         }
     }
+
     private sealed class BlockingDatabase : IDatabaseService
     {
         public TaskCompletionSource QueryStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource ConnectStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public int CancelledOperations;
+
         public async Task<IReadOnlyList<SchemaItem>> GetDatabasesAsync(ConnectionProfile profile, CancellationToken cancellationToken)
         {
             ConnectStarted.TrySetResult();
-            try { await Task.Delay(Timeout.Infinite, cancellationToken); return []; }
-            finally { if (cancellationToken.IsCancellationRequested) Interlocked.Increment(ref CancelledOperations); }
+            try
+            {
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+                return [];
+            }
+            finally
+            {
+                if (cancellationToken.IsCancellationRequested) Interlocked.Increment(ref CancelledOperations);
+            }
         }
+
         public async Task<QueryExecutionResult> ExecuteAsync(ConnectionProfile profile, string sql, int startLine, CancellationToken cancellationToken)
         {
             QueryStarted.TrySetResult();
-            try { await Task.Delay(Timeout.Infinite, cancellationToken); return new([], [], TimeSpan.Zero); }
-            finally { if (cancellationToken.IsCancellationRequested) Interlocked.Increment(ref CancelledOperations); }
+            try
+            {
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+                return new([], [], TimeSpan.Zero);
+            }
+            finally
+            {
+                if (cancellationToken.IsCancellationRequested) Interlocked.Increment(ref CancelledOperations);
+            }
         }
+
         public Task<IReadOnlyList<SchemaItem>> GetChildrenAsync(ConnectionProfile profile, SchemaItem parent, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<SchemaItem>>([]);
         public Task<string> GetDefinitionAsync(ConnectionProfile profile, SchemaItem item, CancellationToken cancellationToken) => Task.FromResult("");
     }
+
     private sealed class FakeStore : IConnectionProfileStore
     {
         public Task<IReadOnlyList<ConnectionProfile>> LoadAsync(CancellationToken cancellationToken = default) => Task.FromResult<IReadOnlyList<ConnectionProfile>>([]);
         public Task SaveAsync(IReadOnlyList<ConnectionProfile> profiles, CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
+
     private sealed class FakeDialogs : IFileDialogService
     {
         public Task<string?> OpenFileAsync(string title, string filter, string? initialDirectory = null) => Task.FromResult<string?>(null);
         public Task<string?> SaveFileAsync(string title, string filter, string? suggestedFileName = null) => Task.FromResult<string?>(null);
         public Task<string?> OpenFolderAsync(string title, string? initialDirectory = null) => Task.FromResult<string?>(null);
     }
+
     private sealed class SaveDialogs(string path) : IFileDialogService, IUserDialogService
     {
         public Action? BeforeSavePath { get; set; }
         public Task<string?> OpenFileAsync(string title, string filter, string? initialDirectory = null) => Task.FromResult<string?>(null);
         public Task<string?> OpenFolderAsync(string title, string? initialDirectory = null) => Task.FromResult<string?>(null);
-        public Task<string?> SaveFileAsync(string title, string filter, string? suggestedFileName = null) { BeforeSavePath?.Invoke(); return Task.FromResult<string?>(path); }
+
+        public Task<string?> SaveFileAsync(string title, string filter, string? suggestedFileName = null)
+        {
+            BeforeSavePath?.Invoke();
+            return Task.FromResult<string?>(path);
+        }
+
         public Task<bool> ConfirmAsync(string title, string message) => Task.FromResult(false);
         public Task<SaveDecision> AskSaveAsync(string documentName) => Task.FromResult(SaveDecision.Save);
         public Task<string?> PromptAsync(string title, string message, string defaultValue = "") => Task.FromResult<string?>(null);

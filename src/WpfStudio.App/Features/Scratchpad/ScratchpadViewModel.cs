@@ -39,9 +39,11 @@ public interface IScratchpadHost
 public sealed record ScratchpadListEntry(ScratchpadFile File)
 {
     public string Name => File.DisplayName;
+
     public string Changed => File.LastChanged.Date == DateTime.Today
         ? File.LastChanged.ToString("t", CultureInfo.CurrentCulture)
         : File.LastChanged.ToString("d MMM yyyy", CultureInfo.CurrentCulture);
+
     public string FirstLine => File.FirstCodeLine.Length == 0 ? "No code yet" : File.FirstCodeLine;
 }
 
@@ -87,18 +89,26 @@ public sealed partial class ScratchpadViewModel : ObservableObject, IDisposable
 
     // ------------------------------------------------------------------ Overlay
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsOverlayOpen), nameof(IsListOpen), nameof(IsAddPackageOpen))]
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsOverlayOpen), nameof(IsListOpen), nameof(IsAddPackageOpen))]
     public partial ScratchpadOverlayForm Overlay { get; private set; }
+
     public bool IsOverlayOpen => Overlay != ScratchpadOverlayForm.None;
     public bool IsListOpen => Overlay == ScratchpadOverlayForm.List;
     public bool IsAddPackageOpen => Overlay == ScratchpadOverlayForm.AddPackage;
+
     partial void OnOverlayChanged(ScratchpadOverlayForm value)
     {
         if (value != ScratchpadOverlayForm.AddPackage) CancelLookup();
         _host.OverlayChanged();
     }
 
-    [RelayCommand] private void Close() { Overlay = ScratchpadOverlayForm.None; IsRenaming = false; }
+    [RelayCommand]
+    private void Close()
+    {
+        Overlay = ScratchpadOverlayForm.None;
+        IsRenaming = false;
+    }
 
     // ------------------------------------------------------------------ The active scratchpad
 
@@ -110,7 +120,9 @@ public sealed partial class ScratchpadViewModel : ObservableObject, IDisposable
     public void ActiveDocumentChanged()
     {
         OnPropertyChanged(nameof(IsScratchpadActive));
-        RunCommand.NotifyCanExecuteChanged(); ReferenceProjectCommand.NotifyCanExecuteChanged(); AddPackageCommand.NotifyCanExecuteChanged();
+        RunCommand.NotifyCanExecuteChanged();
+        ReferenceProjectCommand.NotifyCanExecuteChanged();
+        AddPackageCommand.NotifyCanExecuteChanged();
     }
 
     // ------------------------------------------------------------------ New and the open list
@@ -126,16 +138,24 @@ public sealed partial class ScratchpadViewModel : ObservableObject, IDisposable
     }
 
     public ObservableCollection<ScratchpadListEntry> Items { get; } = [];
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(OpenSelectedCommand), nameof(DeleteCommand), nameof(RenameCommand))]
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(OpenSelectedCommand), nameof(DeleteCommand), nameof(RenameCommand))]
     public partial ScratchpadListEntry? Selected { get; set; }
-    [ObservableProperty] public partial string Query { get; set; } = "";
-    [ObservableProperty] public partial string ListStatus { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string Query { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string ListStatus { get; private set; } = "";
+
     partial void OnQueryChanged(string value) => ApplyQuery();
 
     [RelayCommand]
     private async Task OpenListAsync()
     {
-        Query = ""; IsRenaming = false;
+        Query = "";
+        IsRenaming = false;
         await ReloadAsync(null);
         Overlay = ScratchpadOverlayForm.List;
     }
@@ -176,6 +196,7 @@ public sealed partial class ScratchpadViewModel : ObservableObject, IDisposable
         Close();
         await _host.OpenDocumentAsync(entry.File.Path);
     }
+
     private bool HasSelection() => Selected is not null;
 
     [RelayCommand(CanExecute = nameof(HasSelection))]
@@ -185,20 +206,37 @@ public sealed partial class ScratchpadViewModel : ObservableObject, IDisposable
         if (!await _host.ConfirmAsync("Delete scratchpad", $"Delete {entry.Name}? The file is removed from the scratchpads folder and cannot be restored from here.")) return;
         if (IsRunningFile(entry.File.Path)) StopRun();
         await _host.CloseDocumentAsync(entry.File.Path);
-        try { Store.Delete(entry.File.Path); }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException) { ListStatus = "Could not delete " + entry.Name + ": " + exception.Message; return; }
+        try
+        {
+            Store.Delete(entry.File.Path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            ListStatus = "Could not delete " + entry.Name + ": " + exception.Message;
+            return;
+        }
         _host.ShowStatus("Deleted " + entry.Name);
         await ReloadAsync(null);
     }
 
     // ------------------------------------------------------------------ Rename (inline in the list)
 
-    [ObservableProperty] public partial bool IsRenaming { get; private set; }
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(CommitRenameCommand))] public partial string RenameText { get; set; } = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RenameError))]
+    public partial bool IsRenaming { get; private set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CommitRenameCommand))]
+    [NotifyPropertyChangedFor(nameof(RenameError))]
+    public partial string RenameText { get; set; } = "";
+
     public string RenameError => IsRenaming && RenameText.Trim().Length > 0 ? ScratchpadStore.NameError(RenameText) ?? _renameFailure : "";
     private string _renameFailure = "";
-    partial void OnRenameTextChanged(string value) { _renameFailure = ""; OnPropertyChanged(nameof(RenameError)); }
-    partial void OnIsRenamingChanged(bool value) => OnPropertyChanged(nameof(RenameError));
+
+    partial void OnRenameTextChanged(string value)
+    {
+        _renameFailure = "";
+    }
 
     [RelayCommand(CanExecute = nameof(HasSelection))]
     private void Rename()
@@ -208,18 +246,28 @@ public sealed partial class ScratchpadViewModel : ObservableObject, IDisposable
         IsRenaming = true;
     }
 
-    [RelayCommand] private void CancelRename() => IsRenaming = false;
+    [RelayCommand]
+    private void CancelRename() => IsRenaming = false;
 
     [RelayCommand(CanExecute = nameof(CanCommitRename))]
     private async Task CommitRenameAsync()
     {
         if (Selected is not { } entry || !IsRenaming) return;
-        if (IsRunningFile(entry.File.Path)) { _renameFailure = "Stop the scratchpad's run first."; OnPropertyChanged(nameof(RenameError)); return; }
+        if (IsRunningFile(entry.File.Path))
+        {
+            _renameFailure = "Stop the scratchpad's run first.";
+            OnPropertyChanged(nameof(RenameError));
+            return;
+        }
         string renamed;
-        try { renamed = Store.Rename(entry.File.Path, RenameText); }
+        try
+        {
+            renamed = Store.Rename(entry.File.Path, RenameText);
+        }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
-            _renameFailure = exception.Message; OnPropertyChanged(nameof(RenameError));
+            _renameFailure = exception.Message;
+            OnPropertyChanged(nameof(RenameError));
             return;
         }
         IsRenaming = false;
@@ -227,13 +275,19 @@ public sealed partial class ScratchpadViewModel : ObservableObject, IDisposable
         _host.ShowStatus($"Renamed {entry.Name} to {Path.GetFileNameWithoutExtension(renamed)}");
         await ReloadAsync(renamed);
     }
+
     private bool CanCommitRename() => ScratchpadStore.NameError(RenameText) is null;
 
     // ------------------------------------------------------------------ Run and stop
 
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(RunCommand), nameof(StopCommand))] public partial bool IsRunning { get; private set; }
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RunCommand), nameof(StopCommand))]
+    public partial bool IsRunning { get; private set; }
+
     /// <summary>"Building Scratch 1…", "Running Scratch 1…", then how the last run ended.</summary>
-    [ObservableProperty] public partial string RunStatus { get; private set; } = "";
+    [ObservableProperty]
+    public partial string RunStatus { get; private set; } = "";
+
     /// <summary>The last run's compiler messages and the frames of its exception, for tests and for a later richer view.</summary>
     public ScratchpadRunResult? LastResult { get; private set; }
     private string? _runningPath;
@@ -244,17 +298,31 @@ public sealed partial class ScratchpadViewModel : ObservableObject, IDisposable
     [RelayCommand(CanExecute = nameof(CanRun))]
     private async Task RunAsync()
     {
-        if (Editor is not { } editor) { _host.ShowStatus("Run scratchpad runs the scratchpad in the active tab. New scratchpad or Open scratchpad… gives you one."); return; }
+        if (Editor is not { } editor)
+        {
+            _host.ShowStatus("Run scratchpad runs the scratchpad in the active tab. New scratchpad or Open scratchpad… gives you one.");
+            return;
+        }
         var path = editor.State.Path;
         var name = Path.GetFileNameWithoutExtension(path);
-        if ((editor.State.IsDirty || !File.Exists(path)) && !await _host.SaveDocumentAsync(editor)) { _host.ShowStatus($"{name} was not saved, so it was not run"); return; }
+        if ((editor.State.IsDirty || !File.Exists(path)) && !await _host.SaveDocumentAsync(editor))
+        {
+            _host.ShowStatus($"{name} was not saved, so it was not run");
+            return;
+        }
         using var run = new CancellationTokenSource();
-        _run = run; _runningPath = path; IsRunning = true;
+        _run = run;
+        _runningPath = path;
+        IsRunning = true;
         var output = new OutputBatch(this, name);
         try
         {
             var check = await Runner.CheckSdkAsync(Store.Folder, run.Token);
-            if (!check.CanRun) { Report(check.Message); return; }
+            if (!check.CanRun)
+            {
+                Report(check.Message);
+                return;
+            }
             _host.AppendOutput("Scratchpad: " + name);
             _host.ShowOutput();
             Report($"Building {name}…");
@@ -262,19 +330,43 @@ public sealed partial class ScratchpadViewModel : ObservableObject, IDisposable
             output.Flush();
             await ReportResultAsync(name, path, LastResult);
         }
-        catch (System.ComponentModel.Win32Exception exception) { Report($"Could not start dotnet to run {name}: {exception.Message}. Install the .NET 10 SDK or later from https://dot.net."); }
-        catch (OperationCanceledException) { Report($"Stopped {name}"); }
+        catch (System.ComponentModel.Win32Exception exception)
+        {
+            Report($"Could not start dotnet to run {name}: {exception.Message}. Install the .NET 10 SDK or later from https://dot.net.");
+        }
+        catch (OperationCanceledException)
+        {
+            Report($"Stopped {name}");
+        }
         finally
         {
             output.Flush();
-            if (ReferenceEquals(_run, run)) { _run = null; _runningPath = null; IsRunning = false; }
+            if (ReferenceEquals(_run, run))
+            {
+                _run = null;
+                _runningPath = null;
+                IsRunning = false;
+            }
         }
     }
 
-    [RelayCommand(CanExecute = nameof(IsRunning))] private void Stop() => StopRun();
-    private void StopRun() { try { _run?.Cancel(); } catch (ObjectDisposedException) { } }
+    [RelayCommand(CanExecute = nameof(IsRunning))]
+    private void Stop() => StopRun();
 
-    private void Report(string status) { RunStatus = status; _host.ShowStatus(status); }
+    private void StopRun()
+    {
+        try
+        {
+            _run?.Cancel();
+        }
+        catch (ObjectDisposedException) { }
+    }
+
+    private void Report(string status)
+    {
+        RunStatus = status;
+        _host.ShowStatus(status);
+    }
 
     private async Task ReportResultAsync(string name, string path, ScratchpadRunResult result)
     {
@@ -324,12 +416,19 @@ public sealed partial class ScratchpadViewModel : ObservableObject, IDisposable
         {
             if (phase != ScratchpadPhase.Running) return;
             var built = buildTime is { } time ? $" (built in {ScratchpadOutput.Seconds(time)})" : "";
-            owner._host.Dispatcher.Post(() => { if (owner.IsRunning) owner.Report($"Running {name}…{built}"); });
+            owner._host.Dispatcher.Post(() =>
+            {
+                if (owner.IsRunning) owner.Report($"Running {name}…{built}");
+            });
         }
 
         public void Line(string text, bool isError)
         {
-            if (_lines.Count >= MaxQueued) { Interlocked.Increment(ref _dropped); return; }
+            if (_lines.Count >= MaxQueued)
+            {
+                Interlocked.Increment(ref _dropped);
+                return;
+            }
             _lines.Enqueue(text);
             if (Interlocked.Exchange(ref _scheduled, 1) == 0)
                 Task.Delay(100).ContinueWith(_ => owner._host.Dispatcher.Post(Flush), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default).Forget();
@@ -361,8 +460,15 @@ public sealed partial class ScratchpadViewModel : ObservableObject, IDisposable
         var projectText = string.IsNullOrWhiteSpace(project.TargetFramework) && File.Exists(project.ProjectPath) ? await File.ReadAllTextAsync(project.ProjectPath) : null;
         var frameworks = ScratchpadProjects.Frameworks(project.TargetFramework, projectText);
         ScratchpadProjectChange change;
-        try { change = ScratchpadProjects.Toggle(editor.State.Content, editor.State.Path, project.ProjectPath, project.Name, frameworks, project.IsSdkStyle); }
-        catch (InvalidOperationException exception) { _host.ShowStatus(exception.Message); return; }
+        try
+        {
+            change = ScratchpadProjects.Toggle(editor.State.Content, editor.State.Path, project.ProjectPath, project.Name, frameworks, project.IsSdkStyle);
+        }
+        catch (InvalidOperationException exception)
+        {
+            _host.ShowStatus(exception.Message);
+            return;
+        }
         Apply(editor, change.Text);
         _host.ShowStatus(change.Status);
     }
@@ -382,31 +488,49 @@ public sealed partial class ScratchpadViewModel : ObservableObject, IDisposable
 
     // ------------------------------------------------------------------ Add package
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(PackageIdError)), NotifyCanExecuteChangedFor(nameof(ConfirmAddPackageCommand))]
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PackageIdError))]
+    [NotifyCanExecuteChangedFor(nameof(ConfirmAddPackageCommand))]
     public partial string PackageId { get; set; } = "";
+
     public string PackageIdError => ScratchpadPackages.IdError(PackageId) ?? "";
     public ObservableCollection<string> Suggestions { get; } = [];
-    [ObservableProperty] public partial string? SelectedSuggestion { get; set; }
+
+    [ObservableProperty]
+    public partial string? SelectedSuggestion { get; set; }
+
     public ObservableCollection<ScratchpadVersionChoice> Versions { get; } = [];
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(ConfirmAddPackageCommand))] public partial ScratchpadVersionChoice? SelectedVersion { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ConfirmAddPackageCommand))]
+    public partial ScratchpadVersionChoice? SelectedVersion { get; set; }
+
     /// <summary>"Looking up versions…", what the source said when it could not answer, or "".</summary>
-    [ObservableProperty] public partial string LookupStatus { get; private set; } = "";
-    [ObservableProperty] public partial bool IsLookingUp { get; private set; }
+    [ObservableProperty]
+    public partial string LookupStatus { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial bool IsLookingUp { get; private set; }
 
     [RelayCommand(CanExecute = nameof(IsScratchpadActive))]
     private void AddPackage()
     {
         if (Editor is null) return;
         _choosingSuggestion = true;
-        PackageId = ""; SelectedSuggestion = null;
+        PackageId = "";
+        SelectedSuggestion = null;
         _choosingSuggestion = false;
-        Suggestions.Clear(); Versions.Clear(); SelectedVersion = null; LookupStatus = "Type a package id, such as Humanizer.Core.";
+        Suggestions.Clear();
+        Versions.Clear();
+        SelectedVersion = null;
+        LookupStatus = "Type a package id, such as Humanizer.Core.";
         Overlay = ScratchpadOverlayForm.AddPackage;
     }
 
     partial void OnPackageIdChanged(string value)
     {
-        Versions.Clear(); SelectedVersion = null;
+        Versions.Clear();
+        SelectedVersion = null;
         if (_choosingSuggestion) return;
         StartLookup(value.Trim(), suggest: true);
     }
@@ -415,8 +539,15 @@ public sealed partial class ScratchpadViewModel : ObservableObject, IDisposable
     {
         if (value is null || _choosingSuggestion) return;
         _choosingSuggestion = true;
-        try { PackageId = value; SelectedSuggestion = null; }
-        finally { _choosingSuggestion = false; }
+        try
+        {
+            PackageId = value;
+            SelectedSuggestion = null;
+        }
+        finally
+        {
+            _choosingSuggestion = false;
+        }
         Suggestions.Clear();
         StartLookup(value, suggest: false);
     }
@@ -425,22 +556,42 @@ public sealed partial class ScratchpadViewModel : ObservableObject, IDisposable
     {
         CancelLookup();
         if (!suggest) Suggestions.Clear();
-        if (text.Length == 0) { Suggestions.Clear(); LookupStatus = "Type a package id, such as Humanizer.Core."; IsLookingUp = false; return; }
+        if (text.Length == 0)
+        {
+            Suggestions.Clear();
+            LookupStatus = "Type a package id, such as Humanizer.Core.";
+            IsLookingUp = false;
+            return;
+        }
         var lookup = _lookup = new CancellationTokenSource();
-        LookupAsync(text, suggest, lookup.Token).Forget(fault => _host.Dispatcher.Post(() => { if (ReferenceEquals(_lookup, lookup)) { LookupStatus = fault.Message; IsLookingUp = false; } }));
+        LookupAsync(text, suggest, lookup.Token).Forget(fault => _host.Dispatcher.Post(() =>
+        {
+            if (ReferenceEquals(_lookup, lookup))
+            {
+                LookupStatus = fault.Message;
+                IsLookingUp = false;
+            }
+        }));
     }
 
     private void CancelLookup()
     {
-        var lookup = _lookup; _lookup = null;
+        var lookup = _lookup;
+        _lookup = null;
         // Not disposed: the lookup it cancels may still be registering on its token.
         lookup?.Cancel();
     }
 
     private async Task LookupAsync(string text, bool suggest, CancellationToken token)
     {
-        try { await Task.Delay(LookupDelay, token); }
-        catch (OperationCanceledException) { return; }
+        try
+        {
+            await Task.Delay(LookupDelay, token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
         var valid = ScratchpadPackages.IsValidId(text);
         IsLookingUp = true;
         LookupStatus = valid ? "Looking up versions of " + text + "…" : "";
@@ -453,7 +604,10 @@ public sealed partial class ScratchpadViewModel : ObservableObject, IDisposable
             if (versions is not null) ShowVersions(text, await versions);
             if (suggestions is not null) ShowSuggestions(text, await suggestions);
         }
-        catch (OperationCanceledException) { return; }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
         if (token.IsCancellationRequested) return;
         IsLookingUp = false;
         if (!valid) LookupStatus = "";
@@ -502,6 +656,7 @@ public sealed partial class ScratchpadViewModel : ObservableObject, IDisposable
     {
         if (_disposed) return;
         _disposed = true;
-        StopRun(); CancelLookup();
+        StopRun();
+        CancelLookup();
     }
 }

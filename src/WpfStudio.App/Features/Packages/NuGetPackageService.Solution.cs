@@ -47,8 +47,12 @@ public sealed partial class NuGetPackageService
                 if (request.Range == PackageUpdateRange.Minor) args.Add("--highest-minor");
                 else if (request.Range == PackageUpdateRange.Patch) args.Add("--highest-patch");
                 break;
-            case PackageListKind.Vulnerable: args.Add("--vulnerable"); break;
-            case PackageListKind.Deprecated: args.Add("--deprecated"); break;
+            case PackageListKind.Vulnerable:
+                args.Add("--vulnerable");
+                break;
+            case PackageListKind.Deprecated:
+                args.Add("--deprecated");
+                break;
         }
         if (request.IncludeTransitive) args.Add("--include-transitive");
         args.AddRange(["--format", "json", "--output-version", "1"]);
@@ -90,13 +94,19 @@ public sealed partial class NuGetPackageService
             limit.CancelAfter(RestoreTimeout);
             string[] args = ["restore", target, "--verbosity", "minimal"];
             output?.Report("dotnet " + string.Join(" ", args.Select(x => x.Contains(' ', StringComparison.Ordinal) ? '"' + x + '"' : x)));
-            try { return await _process.RunAsync(Path.GetDirectoryName(target)!, args, output, limit.Token).ConfigureAwait(false); }
+            try
+            {
+                return await _process.RunAsync(Path.GetDirectoryName(target)!, args, output, limit.Token).ConfigureAwait(false);
+            }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {
                 return new(-1, "", $"Restore did not finish within {RestoreTimeout.TotalMinutes:0} minutes and was stopped.");
             }
         }
-        finally { _mutation.Release(); }
+        finally
+        {
+            _mutation.Release();
+        }
     }
 
     public Task<PackageSettings> LoadSettingsAsync() => _settings?.LoadAsync() ?? Task.FromResult(new PackageSettings());

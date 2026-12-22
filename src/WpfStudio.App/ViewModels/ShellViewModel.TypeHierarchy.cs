@@ -12,7 +12,8 @@ namespace WpfStudio.App.ViewModels;
 public sealed partial class ShellViewModel
 {
     /// <summary>The hierarchy the Search pane shows above its list; null when the list shows something else.</summary>
-    [ObservableProperty] public partial TypeHierarchyViewModel? TypeHierarchy { get; set; }
+    [ObservableProperty]
+    public partial TypeHierarchyViewModel? TypeHierarchy { get; set; }
 
     private bool _showingHierarchy;
     // The question being answered, so a newer one cancels it: a hierarchy over a large solution can take a moment.
@@ -24,19 +25,35 @@ public sealed partial class ShellViewModel
         if (!_showingHierarchy) TypeHierarchy = null;
     }
 
-    [RelayCommand] private Task ShowTypeHierarchyAsync() => GuardAsync(async () =>
+    [RelayCommand]
+    private Task ShowTypeHierarchyAsync() => GuardAsync(async () =>
     {
         if (ActiveDocument is not { } document || !(document.IsCSharp || document.IsXaml))
-        { Status = "Place the caret on a C# type or member, or on a XAML element, to see its type hierarchy"; return; }
-        if (!_workspace.IsConnected) { Status = "The type hierarchy is unavailable while the language worker is disconnected."; return; }
+        {
+            Status = "Place the caret on a C# type or member, or on a XAML element, to see its type hierarchy";
+            return;
+        }
+        if (!_workspace.IsConnected)
+        {
+            Status = "The type hierarchy is unavailable while the language worker is disconnected.";
+            return;
+        }
         await AskHierarchyAsync(document, async (request, token) => ShowTypeHierarchy(await _workspace.GetTypeHierarchyAsync(request, token)));
     });
 
-    [RelayCommand] private Task GoToBaseAsync() => GuardAsync(async () =>
+    [RelayCommand]
+    private Task GoToBaseAsync() => GuardAsync(async () =>
     {
         if (ActiveDocument is not { } document || !(document.IsCSharp || document.IsXaml))
-        { Status = "Place the caret on a C# member or type, or on a XAML element, to go to its base"; return; }
-        if (!_workspace.IsConnected) { Status = "Go to base is unavailable while the language worker is disconnected."; return; }
+        {
+            Status = "Place the caret on a C# member or type, or on a XAML element, to go to its base";
+            return;
+        }
+        if (!_workspace.IsConnected)
+        {
+            Status = "Go to base is unavailable while the language worker is disconnected.";
+            return;
+        }
         var caret = document.State.CaretOffset;
         await AskHierarchyAsync(document, async (request, token) =>
         {
@@ -72,7 +89,10 @@ public sealed partial class ShellViewModel
         _hierarchyQuestion?.Cancel();
         _hierarchyQuestion = question;
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(question.Token, _lifetime.Token);
-        try { await ask(request, linked.Token); }
+        try
+        {
+            await ask(request, linked.Token);
+        }
         catch (OperationCanceledException) when (question.IsCancellationRequested && !_lifetime.IsCancellationRequested) { } // A newer question replaced it.
         finally
         {
@@ -83,11 +103,22 @@ public sealed partial class ShellViewModel
 
     private void ShowTypeHierarchy(TypeHierarchyResult result)
     {
-        if (result.Type.Length == 0 || result.Nodes.Count == 0) { Status = result.Status ?? "There is no type here."; return; }
+        if (result.Type.Length == 0 || result.Nodes.Count == 0)
+        {
+            Status = result.Status ?? "There is no type here.";
+            return;
+        }
         var hierarchy = new TypeHierarchyViewModel(result, OpenHierarchyRowAsync, ShowHierarchyOfRowAsync, CloseTypeHierarchy);
         _showingHierarchy = true;
-        try { ShowResults("Type hierarchy of " + hierarchy.Title, []); TypeHierarchy = hierarchy; }
-        finally { _showingHierarchy = false; }
+        try
+        {
+            ShowResults("Type hierarchy of " + hierarchy.Title, []);
+            TypeHierarchy = hierarchy;
+        }
+        finally
+        {
+            _showingHierarchy = false;
+        }
         Status = "Type hierarchy of " + hierarchy.Title;
     }
 
@@ -100,8 +131,16 @@ public sealed partial class ShellViewModel
     private Task ShowHierarchyOfRowAsync(TypeHierarchyRow row) => GuardAsync(async () =>
     {
         if (row.IsStart) return;
-        if (row.Node.TypeId is not { } id) { Status = $"{row.Name} cannot be asked about by itself."; return; }
-        if (!_workspace.IsConnected) { Status = "The type hierarchy is unavailable while the language worker is disconnected."; return; }
+        if (row.Node.TypeId is not { } id)
+        {
+            Status = $"{row.Name} cannot be asked about by itself.";
+            return;
+        }
+        if (!_workspace.IsConnected)
+        {
+            Status = "The type hierarchy is unavailable while the language worker is disconnected.";
+            return;
+        }
         await AskHierarchyAsync(new TypeHierarchyRequest(row.Node.Location?.Path ?? "", 0, 0, TypeId: id),
             async (request, token) => ShowTypeHierarchy(await _workspace.GetTypeHierarchyAsync(request, token)));
     });
@@ -115,8 +154,16 @@ public sealed partial class ShellViewModel
 
     private async Task ShowBasesAsync(BaseTargetsResult result)
     {
-        if (result.Symbol.Length == 0) { Status = result.Status ?? "Put the caret on a type or member, or inside one."; return; }
-        if (result.Targets.Count == 0) { Status = result.Status ?? $"{result.Symbol} has no base."; return; }
+        if (result.Symbol.Length == 0)
+        {
+            Status = result.Status ?? "Put the caret on a type or member, or inside one.";
+            return;
+        }
+        if (result.Targets.Count == 0)
+        {
+            Status = result.Status ?? $"{result.Symbol} has no base.";
+            return;
+        }
         var sources = result.Targets.Where(target => target.Location is not null).ToArray();
         if (sources.Length == 0)
         {

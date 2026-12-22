@@ -42,7 +42,10 @@ public sealed class TaskOutputTailTests
     public async Task IsReadWhileItIsWritten()
     {
         var tail = new TaskOutputTail(capacity: 50);
-        var writer = Task.Run(() => { for (int i = 0; i < 2000; i++) tail.Add("line " + i); });
+        var writer = Task.Run(() =>
+        {
+            for (int i = 0; i < 2000; i++) tail.Add("line " + i);
+        });
         while (!writer.IsCompleted) Assert.True(tail.Last(50).Count <= 50);
         await writer;
         Assert.Equal(2000, tail.Total);

@@ -31,20 +31,40 @@ public sealed partial class XamlColourPickerModel : ObservableObject
     public double Saturation => _hsv.Saturation;
     public double Value => _hsv.Value;
 
-    [ObservableProperty] public partial double Red { get; set; }
-    [ObservableProperty] public partial double Green { get; set; }
-    [ObservableProperty] public partial double Blue { get; set; }
-    [ObservableProperty] public partial double Alpha { get; set; }
-    [ObservableProperty] public partial string Hex { get; set; } = "";
+    [ObservableProperty]
+    public partial double Red { get; set; }
+
+    [ObservableProperty]
+    public partial double Green { get; set; }
+
+    [ObservableProperty]
+    public partial double Blue { get; set; }
+
+    [ObservableProperty]
+    public partial double Alpha { get; set; }
+
+    [ObservableProperty]
+    public partial string Hex { get; set; } = "";
+
     /// <summary>False while the hex box holds text that is not a colour; the colour stays what it was.</summary>
-    [ObservableProperty] public partial bool HexIsValid { get; set; } = true;
+    [ObservableProperty]
+    public partial bool HexIsValid { get; set; } = true;
 
     /// <summary>The colours of the project, most used first, once they have been read.</summary>
-    [ObservableProperty] public partial IReadOnlyList<XamlColourUse> ProjectColours { get; set; } = [];
+    [ObservableProperty]
+    public partial IReadOnlyList<XamlColourUse> ProjectColours { get; set; } = [];
+
     /// <summary>Resources of the kind the property takes whose colour is the picked one.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanUseResource))] public partial IReadOnlyList<string> MatchingKeys { get; set; } = [];
-    [ObservableProperty] public partial bool UseResource { get; set; }
-    [ObservableProperty] public partial string? SelectedKey { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanUseResource))]
+    public partial IReadOnlyList<string> MatchingKeys { get; set; } = [];
+
+    [ObservableProperty]
+    public partial bool UseResource { get; set; }
+
+    [ObservableProperty]
+    public partial string? SelectedKey { get; set; }
+
     /// <summary>A markup extension can replace an attribute's value, not an element's text.</summary>
     public bool CanUseResource => Token.IsAttribute && MatchingKeys.Count > 0;
 
@@ -68,13 +88,18 @@ public sealed partial class XamlColourPickerModel : ObservableObject
     partial void OnGreenChanged(double value) => FromBytes(nameof(Green));
     partial void OnBlueChanged(double value) => FromBytes(nameof(Blue));
     partial void OnAlphaChanged(double value) => FromBytes(nameof(Alpha));
+
     partial void OnHexChanged(string value)
     {
         if (_updating) return;
         HexIsValid = XamlColourFormat.TryParse(value, out var literal);
         if (HexIsValid) Set(FromColour(literal.Colour), nameof(Hex));
     }
-    partial void OnSelectedKeyChanged(string? value) { if (value is null) UseResource = false; }
+
+    partial void OnSelectedKeyChanged(string? value)
+    {
+        if (value is null) UseResource = false;
+    }
 
     private void FromBytes(string source)
     {
@@ -109,10 +134,20 @@ public sealed partial class XamlColourPickerModel : ObservableObject
             if (source is not nameof(Green)) Green = colour.G;
             if (source is not nameof(Blue)) Blue = colour.B;
             if (source is not nameof(Alpha)) Alpha = colour.A;
-            if (source is not nameof(Hex)) { Hex = XamlColourFormat.Format(colour, Original.Form == XamlColourForm.Named ? Original with { Form = XamlColourForm.Hex8 } : Original); HexIsValid = true; }
+            if (source is not nameof(Hex))
+            {
+                Hex = XamlColourFormat.Format(colour, Original.Form == XamlColourForm.Named ? Original with { Form = XamlColourForm.Hex8 } : Original);
+                HexIsValid = true;
+            }
         }
-        finally { _updating = false; }
-        OnPropertyChanged(nameof(Colour)); OnPropertyChanged(nameof(Hue)); OnPropertyChanged(nameof(Saturation)); OnPropertyChanged(nameof(Value));
+        finally
+        {
+            _updating = false;
+        }
+        OnPropertyChanged(nameof(Colour));
+        OnPropertyChanged(nameof(Hue));
+        OnPropertyChanged(nameof(Saturation));
+        OnPropertyChanged(nameof(Value));
         UpdateKeys();
     }
 

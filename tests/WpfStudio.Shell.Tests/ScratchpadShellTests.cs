@@ -340,8 +340,14 @@ public sealed class ScratchpadShellTests
             foreach (var line in Lines) listener.Line(line, false);
             Started = true;
             if (!WaitForStop) return Result;
-            try { await Task.Delay(Timeout.Infinite, cancellationToken); }
-            catch (OperationCanceledException) { WasCancelled = true; }
+            try
+            {
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                WasCancelled = true;
+            }
             return new(null, true, false, TimeSpan.FromSeconds(1), null, [], []);
         }
     }

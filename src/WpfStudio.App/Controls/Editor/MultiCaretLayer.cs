@@ -65,12 +65,26 @@ internal sealed class MultiCaretLayer : IBackgroundRenderer
         area.PreviewTextInput += OnPreviewTextInput;
         CommandManager.AddPreviewExecutedHandler(owner, OnPreviewExecuted);
         area.PreviewMouseLeftButtonDown += OnPreviewMouseLeftButtonDown;
-        area.Caret.PositionChanged += (_, _) => { if (_engaged && !_applying) Reset(); };
-        area.SelectionChanged += (_, _) => { if (_engaged && !_applying) Reset(); };
-        area.DocumentChanged += (_, _) => { Reset(); Follow(); };
+        area.Caret.PositionChanged += (_, _) =>
+        {
+            if (_engaged && !_applying) Reset();
+        };
+        area.SelectionChanged += (_, _) =>
+        {
+            if (_engaged && !_applying) Reset();
+        };
+        area.DocumentChanged += (_, _) =>
+        {
+            Reset();
+            Follow();
+        };
         // The editor attaches its model on Loaded after this runs, so the model is looked up once that is done.
         owner.Loaded += (_, _) => _ = owner.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, Follow);
-        owner.Unloaded += (_, _) => { Reset(); Unfollow(); };
+        owner.Unloaded += (_, _) =>
+        {
+            Reset();
+            Unfollow();
+        };
         Follow();
     }
 
@@ -117,7 +131,10 @@ internal sealed class MultiCaretLayer : IBackgroundRenderer
     }
 
     // A refactoring, formatting, undo or a reload changed the text: the carets it did not know about go.
-    private void OnDocumentChanged(object? sender, DocumentChangeEventArgs e) { if (_engaged && !_applying) Reset(); }
+    private void OnDocumentChanged(object? sender, DocumentChangeEventArgs e)
+    {
+        if (_engaged && !_applying) Reset();
+    }
 
     private void OnCaretsRequested(MultiCaretCommand command)
     {
@@ -138,7 +155,11 @@ internal sealed class MultiCaretLayer : IBackgroundRenderer
         switch (command)
         {
             case MultiCaretCommand.AddNextOccurrence:
-                if (MultiCaretSearch.SelectNext(text, set) is { } next) { Show(next.Set); Reveal(next.Shown.Caret); }
+                if (MultiCaretSearch.SelectNext(text, set) is { } next)
+                {
+                    Show(next.Set);
+                    Reveal(next.Shown.Caret);
+                }
                 else Say(set.IsFull ? $"No more than {MultiCaretSet.MaximumCarets:N0} carets" : set.Ranges.All(range => range.IsEmpty) ? "Put the caret on a word or select some text first" : "No other occurrence");
                 break;
             case MultiCaretCommand.SelectAllOccurrences:
@@ -151,11 +172,20 @@ internal sealed class MultiCaretLayer : IBackgroundRenderer
                 else Say("Put the caret on a word or select some text first");
                 break;
             case MultiCaretCommand.RemoveLastCaret:
-                if (set.Count > 1) { var fewer = set.RemoveLastAdded(); Show(fewer); Reveal(fewer.LastAdded.Caret); }
+                if (set.Count > 1)
+                {
+                    var fewer = set.RemoveLastAdded();
+                    Show(fewer);
+                    Reveal(fewer.LastAdded.Caret);
+                }
                 break;
             case MultiCaretCommand.AddCaretAbove or MultiCaretCommand.AddCaretBelow:
                 bool up = command == MultiCaretCommand.AddCaretAbove;
-                if (MultiCaretMotion.AddVertical(text, set, up, _owner.Options.IndentationSize) is { } added) { Show(added); Reveal(added.LastAdded.Caret); }
+                if (MultiCaretMotion.AddVertical(text, set, up, _owner.Options.IndentationSize) is { } added)
+                {
+                    Show(added);
+                    Reveal(added.LastAdded.Caret);
+                }
                 break;
             case MultiCaretCommand.SingleCaret:
                 Reset();
@@ -186,22 +216,38 @@ internal sealed class MultiCaretLayer : IBackgroundRenderer
     {
         switch (key, modifiers)
         {
-            case (Key.OemPeriod, ModifierKeys.Shift | ModifierKeys.Alt): Execute(MultiCaretCommand.AddNextOccurrence); return true;
-            case (Key.OemSemicolon, ModifierKeys.Shift | ModifierKeys.Alt): Execute(MultiCaretCommand.SelectAllOccurrences); return true;
-            case (Key.OemComma, ModifierKeys.Shift | ModifierKeys.Alt): Execute(MultiCaretCommand.RemoveLastCaret); return true;
-            case (Key.Up, ModifierKeys.Control | ModifierKeys.Alt): Execute(MultiCaretCommand.AddCaretAbove); return true;
-            case (Key.Down, ModifierKeys.Control | ModifierKeys.Alt): Execute(MultiCaretCommand.AddCaretBelow); return true;
+            case (Key.OemPeriod, ModifierKeys.Shift | ModifierKeys.Alt):
+                Execute(MultiCaretCommand.AddNextOccurrence);
+                return true;
+            case (Key.OemSemicolon, ModifierKeys.Shift | ModifierKeys.Alt):
+                Execute(MultiCaretCommand.SelectAllOccurrences);
+                return true;
+            case (Key.OemComma, ModifierKeys.Shift | ModifierKeys.Alt):
+                Execute(MultiCaretCommand.RemoveLastCaret);
+                return true;
+            case (Key.Up, ModifierKeys.Control | ModifierKeys.Alt):
+                Execute(MultiCaretCommand.AddCaretAbove);
+                return true;
+            case (Key.Down, ModifierKeys.Control | ModifierKeys.Alt):
+                Execute(MultiCaretCommand.AddCaretBelow);
+                return true;
         }
         if (!_active) return false;
         switch (key, modifiers)
         {
             // Esc goes back to one caret before it closes anything else.
-            case (Key.Escape, ModifierKeys.None): Reset(); return true;
+            case (Key.Escape, ModifierKeys.None):
+                Reset();
+                return true;
             // Before the editor's own Tab, which would expand a snippet or accept a line suggestion at the primary caret alone.
-            case (Key.Tab, ModifierKeys.None): Edit(Tab); return true;
+            case (Key.Tab, ModifierKeys.None):
+                Edit(Tab);
+                return true;
             // Completion and signature help are written for one caret.
-            case (Key.Space, ModifierKeys.Control) or (Key.Space, ModifierKeys.Control | ModifierKeys.Shift): return true;
-            default: return false;
+            case (Key.Space, ModifierKeys.Control) or (Key.Space, ModifierKeys.Control | ModifierKeys.Shift):
+                return true;
+            default:
+                return false;
         }
     }
 
@@ -243,7 +289,11 @@ internal sealed class MultiCaretLayer : IBackgroundRenderer
         {
             var set = Current();
             // Without a selection, cut and copy take the carets' whole lines, as with one caret, unless that is turned off.
-            if (set.Ranges.All(range => range.IsEmpty) && !_owner.Options.CutCopyWholeLine) { e.Handled = true; return; }
+            if (set.Ranges.All(range => range.IsEmpty) && !_owner.Options.CutCopyWholeLine)
+            {
+                e.Handled = true;
+                return;
+            }
             var text = new MultiCaretDocumentText(document);
             if (command == ApplicationCommands.Copy || _owner.IsReadOnly) Clipboard.TrySetText(MultiCaretEditing.Copy(text, set, Typing()));
             else
@@ -308,7 +358,10 @@ internal sealed class MultiCaretLayer : IBackgroundRenderer
                 }
             Place(change.After);
         }
-        finally { _applying = applying; }
+        finally
+        {
+            _applying = applying;
+        }
         Shown(change.After.Count);
         // The text changed through the editor, which asks for a line suggestion; with several carets there is none.
         _owner.LineSuggestion.Cancel();
@@ -320,8 +373,14 @@ internal sealed class MultiCaretLayer : IBackgroundRenderer
     {
         bool applying = _applying;
         _applying = true;
-        try { Place(set); }
-        finally { _applying = applying; }
+        try
+        {
+            Place(set);
+        }
+        finally
+        {
+            _applying = applying;
+        }
         Shown(set.Count);
     }
 
@@ -371,7 +430,9 @@ internal sealed class MultiCaretLayer : IBackgroundRenderer
     {
         if (!_engaged) return;
         _extras.Clear();
-        _active = false; _engaged = false; _wholeWords = false;
+        _active = false;
+        _engaged = false;
+        _wholeWords = false;
         _owner.TextArea.TextView.InvalidateLayer(KnownLayer.Selection);
         Shown(1);
     }
@@ -409,8 +470,16 @@ internal sealed class MultiCaretLayer : IBackgroundRenderer
     private void Say(string? status)
     {
         if (_owner.AttachedModel is not { } model) return;
-        if (status is not null) { model.LanguageStatus = status; _status = status; }
-        else if (_status is not null) { if (model.LanguageStatus == _status) model.LanguageStatus = ""; _status = null; }
+        if (status is not null)
+        {
+            model.LanguageStatus = status;
+            _status = status;
+        }
+        else if (_status is not null)
+        {
+            if (model.LanguageStatus == _status) model.LanguageStatus = "";
+            _status = null;
+        }
     }
 
     // ------------------------------------------------------------------ drawing

@@ -25,6 +25,7 @@ public sealed class XamlNameRefactoringIntegrationTests
           </StackPanel>
         </Window>
         """;
+
     private const string Code = """
         using System.Windows;
         namespace NameFixture;
@@ -72,8 +73,10 @@ public sealed class XamlNameRefactoringIntegrationTests
             Assert.DoesNotContain(result.Documents, edit => IsGenerated(edit.Path));
             var xaml = Assert.Single(result.Documents, edit => edit.Path == fixture.XamlPath);
             var code = Assert.Single(result.Documents, edit => edit.Path == fixture.CodePath);
-            Assert.Equal(5, xaml.Version); Assert.Equal(7, code.Version);
-            Assert.Equal(Hash(Markup), xaml.ExpectedTextHash); Assert.Equal(Hash(unsaved), code.ExpectedTextHash);
+            Assert.Equal(5, xaml.Version);
+            Assert.Equal(7, code.Version);
+            Assert.Equal(Hash(Markup), xaml.ExpectedTextHash);
+            Assert.Equal(Hash(unsaved), code.ExpectedTextHash);
             Assert.Equal(2, xaml.Edits.Count);
             string changed = Apply(Markup, xaml.Edits);
             Assert.Contains("Name=\"ContactEmail\"", changed);
@@ -102,9 +105,12 @@ public sealed class XamlNameRefactoringIntegrationTests
         Assert.All(references.Locations, location => Assert.Equal(fixture.XamlPath, location.Path));
         var result = await fixture.Client.RenameAsync(new(fixture.XamlPath, position, 4, "class", unsaved, fixture.Project));
         var edit = Assert.Single(result.Documents, document => document.Edits.Count > 0);
-        Assert.Equal(fixture.XamlPath, edit.Path); Assert.Equal(4, edit.Version); Assert.Equal(Hash(unsaved), edit.ExpectedTextHash);
+        Assert.Equal(fixture.XamlPath, edit.Path);
+        Assert.Equal(4, edit.Version);
+        Assert.Equal(Hash(unsaved), edit.ExpectedTextHash);
         string after = Apply(unsaved, edit.Edits);
-        Assert.Contains("x:Name=\"class\"", after); Assert.Contains("ElementName=class", after);
+        Assert.Contains("x:Name=\"class\"", after);
+        Assert.Contains("ElementName=class", after);
         Assert.Equal(2, Count(after, "Shared"));
         Assert.Contains("Name=\"Input\"", after);
         Assert.DoesNotContain(result.Documents, document => document.Path == fixture.CodePath);
@@ -246,15 +252,27 @@ public sealed class XamlNameRefactoringIntegrationTests
 
     private static bool IsGenerated(string path) => path.Replace('\\', '/').Contains("/obj/", StringComparison.OrdinalIgnoreCase)
         || path.EndsWith(".g.cs", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".g.i.cs", StringComparison.OrdinalIgnoreCase);
+
     private static int Count(string text, string value) => (text.Length - text.Replace(value, "", StringComparison.Ordinal).Length) / value.Length;
     private static string Hash(string text) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
+
     private static string Apply(string text, IEnumerable<TextEdit> edits)
-    { foreach (var edit in edits.OrderByDescending(edit => edit.Start)) text = text.Remove(edit.Start, edit.Length).Insert(edit.Start, edit.NewText); return text; }
+    {
+        foreach (var edit in edits.OrderByDescending(edit => edit.Start)) text = text.Remove(edit.Start, edit.Length).Insert(edit.Start, edit.NewText);
+        return text;
+    }
 
     private sealed class Fixture : IAsyncDisposable
     {
         private Fixture(string root, string project, string xaml, string[] codePaths, WorkspaceClient client)
-        { Root = root; Project = project; XamlPath = xaml; CodePaths = codePaths; Client = client; }
+        {
+            Root = root;
+            Project = project;
+            XamlPath = xaml;
+            CodePaths = codePaths;
+            Client = client;
+        }
+
         public string Root { get; }
         public string Project { get; }
         public string XamlPath { get; }
@@ -268,12 +286,16 @@ public sealed class XamlNameRefactoringIntegrationTests
             Directory.CreateDirectory(root);
             string xaml = Path.Combine(root, "View.xaml");
             await File.WriteAllTextAsync(xaml, markup ?? Markup);
-            var projects = new List<string>(); var codePaths = new List<string>();
+            var projects = new List<string>();
+            var codePaths = new List<string>();
             foreach (string name in linked ? new[] { "First", "Second" } : ["First"])
             {
-                string directory = Path.Combine(root, name); Directory.CreateDirectory(directory);
-                string project = Path.Combine(directory, name + ".csproj"); projects.Add(project);
-                string code = Path.Combine(directory, "View.xaml.cs"); codePaths.Add(code);
+                string directory = Path.Combine(root, name);
+                Directory.CreateDirectory(directory);
+                string project = Path.Combine(directory, name + ".csproj");
+                projects.Add(project);
+                string code = Path.Combine(directory, "View.xaml.cs");
+                codePaths.Add(code);
                 await File.WriteAllTextAsync(project, $"<Project Sdk='Microsoft.NET.Sdk'><PropertyGroup><TargetFramework>{framework}</TargetFramework><UseWPF>true</UseWPF></PropertyGroup><ItemGroup><Page Include='../View.xaml' Link='View.xaml'/></ItemGroup></Project>");
                 await File.WriteAllTextAsync(code, Code);
                 // A build restores first, so a separate restore would only start another process.
@@ -295,9 +317,17 @@ public sealed class XamlNameRefactoringIntegrationTests
                 Assert.DoesNotContain(loaded.Issues, issue => issue.Severity == "Error");
                 return new(root, projects[0], xaml, codePaths.ToArray(), client);
             }
-            catch { await client.DisposeAsync(); throw; }
+            catch
+            {
+                await client.DisposeAsync();
+                throw;
+            }
         }
+
         public async ValueTask DisposeAsync()
-        { await Client.DisposeAsync(); Directory.Delete(Root, recursive: true); }
+        {
+            await Client.DisposeAsync();
+            Directory.Delete(Root, recursive: true);
+        }
     }
 }

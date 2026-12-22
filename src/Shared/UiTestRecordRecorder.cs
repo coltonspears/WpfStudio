@@ -61,8 +61,17 @@ internal static class UiTestRecordLocatorChooser
         {
             if (text[i] == '_' && i + 1 < text.Length)
             {
-                if (text[i + 1] == '_') { builder.Append('_'); i++; continue; }
-                if (!keyFound) { keyFound = true; continue; }
+                if (text[i + 1] == '_')
+                {
+                    builder.Append('_');
+                    i++;
+                    continue;
+                }
+                if (!keyFound)
+                {
+                    keyFound = true;
+                    continue;
+                }
             }
             builder.Append(text[i]);
         }
@@ -80,6 +89,7 @@ internal static class UiTestRecordLocatorChooser
 internal sealed class UiTestRecordStepBuffer(int maximumSteps)
 {
     private enum State { Typing, Waiting, Done }
+
     private sealed class Entry(UiTestRecordStep step, object? field, State state)
     {
         public UiTestRecordStep Step = step;
@@ -94,7 +104,15 @@ internal sealed class UiTestRecordStepBuffer(int maximumSteps)
     private long _sequence;
 
     public int Maximum => _maximum;
-    public int Count { get { lock (_gate) return _entries.Count; } }
+
+    public int Count
+    {
+        get
+        {
+            lock (_gate) return _entries.Count;
+        }
+    }
+
     /// <summary>A step was dropped because the recording already holds <see cref="Maximum"/> steps.</summary>
     public bool CapReached { get; private set; }
 
@@ -189,7 +207,11 @@ internal sealed class UiTestRecordStepBuffer(int maximumSteps)
 
     private void Append(UiTestRecordStep step, object? field, State state)
     {
-        if (_entries.Count >= _maximum) { CapReached = true; return; }
+        if (_entries.Count >= _maximum)
+        {
+            CapReached = true;
+            return;
+        }
         _entries.Add(new(step with { Sequence = ++_sequence, Value = state == State.Done ? step.Value : null }, field, state));
     }
 
@@ -204,7 +226,11 @@ internal sealed class UiTestRecordStepBuffer(int maximumSteps)
     /// <summary>A password field's step needs no text and is done at once; any other waits for the caller to read the field.</summary>
     private static void End(Entry entry, List<object> ended)
     {
-        if (entry.Step.Kind == UiTestRecordKinds.Secret) { entry.State = State.Done; return; }
+        if (entry.Step.Kind == UiTestRecordKinds.Secret)
+        {
+            entry.State = State.Done;
+            return;
+        }
         entry.State = State.Waiting;
         if (entry.Field is { } field && !ended.Contains(field)) ended.Add(field);
     }

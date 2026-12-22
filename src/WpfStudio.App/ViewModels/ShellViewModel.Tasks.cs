@@ -73,5 +73,6 @@ public sealed partial class ShellViewModel : ITaskHost
             yield return new PaletteEntry("Task: " + item.Label, item.Detail, () => Tasks.RunByLabelAsync(item.Label), "Tasks", Icon: "Play");
     }
 
-    [CommunityToolkit.Mvvm.Input.RelayCommand] private void RunTaskPalette() => Palette.OpenCommands("> Task: ");
+    [CommunityToolkit.Mvvm.Input.RelayCommand]
+    private void RunTaskPalette() => Palette.OpenCommands("> Task: ");
 }

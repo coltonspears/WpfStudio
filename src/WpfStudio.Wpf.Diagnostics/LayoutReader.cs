@@ -141,7 +141,11 @@ public static partial class LayoutReader
                 bool local = ReferenceEquals(visual, element);
                 if (!local) ancestorClips++;
                 if (frames is null) continue;
-                if (clipOverlays >= MaximumClipOverlays) { notices.Add("Additional ancestor clip outlines were omitted after the clip budget was reached."); break; }
+                if (clipOverlays >= MaximumClipOverlays)
+                {
+                    notices.Add("Additional ancestor clip outlines were omitted after the clip budget was reached.");
+                    break;
+                }
                 if (TryGeometryBounds(clip, out var bounds))
                 {
                     AddOverlay(overlays, notices, "clip-bounds", bounds, frames[visual], local
@@ -187,18 +191,22 @@ public static partial class LayoutReader
     }
 
     private static T Read<T>(DependencyObject target, DependencyProperty property) => (T)target.GetValue(property);
+
     private static string Number(double value) => double.IsPositiveInfinity(value) ? "Unbounded" : double.IsNegativeInfinity(value) ? "−Infinity"
         : double.IsNaN(value) ? "Unavailable (NaN)" : value.ToString("0.###", CultureInfo.InvariantCulture);
+
     private static string SizeText(Size size) => size.IsEmpty ? "Empty" : $"{Number(size.Width)} × {Number(size.Height)} DIPs";
     private static string PointText(Point point) => $"{Number(point.X)}, {Number(point.Y)}";
     private static string InsetsText(Thickness value) => $"{Number(value.Left)}, {Number(value.Top)}, {Number(value.Right)}, {Number(value.Bottom)}";
     private static string RectText(Rect rect) => rect.IsEmpty ? "Empty" : $"x={Number(rect.X)}, y={Number(rect.Y)}, width={Number(rect.Width)}, height={Number(rect.Height)}";
     private static string GeometryName(Geometry? geometry) => geometry is null ? "None" : TypeName(geometry);
+
     private static string TypeName(object value)
     {
         string name = value.GetType().Name;
         return name.Length <= 256 ? name : name[..256] + "…";
     }
+
     private static bool Finite(Size size) => !size.IsEmpty && double.IsFinite(size.Width) && double.IsFinite(size.Height);
     private static bool Finite(Rect rect) => !rect.IsEmpty && double.IsFinite(rect.X) && double.IsFinite(rect.Y) && double.IsFinite(rect.Width) && double.IsFinite(rect.Height);
     private static bool Finite(Thickness value) => double.IsFinite(value.Left) && double.IsFinite(value.Top) && double.IsFinite(value.Right) && double.IsFinite(value.Bottom);

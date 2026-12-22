@@ -36,7 +36,10 @@ public static class UserSecretsProjectFile
     public static (UserSecretsPackageUse Use, string Note) FindPackage(string projectText, string? assetsText)
     {
         XElement? root = null;
-        try { root = XDocument.Parse(projectText.TrimStart('\uFEFF')).Root; }
+        try
+        {
+            root = XDocument.Parse(projectText.TrimStart('\uFEFF')).Root;
+        }
         catch (System.Xml.XmlException) { }
         var references = root?.Descendants().Where(e => e.Name.LocalName is "PackageReference" or "FrameworkReference")
             .Select(e => ((string?)e.Attribute("Include") ?? (string?)e.Attribute("Update") ?? "").Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase) ?? [];

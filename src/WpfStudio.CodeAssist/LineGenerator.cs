@@ -43,7 +43,12 @@ internal sealed class LineGenerator : ILineGenerator
     private readonly ByteLevelBpeTokenizer _tokenizer;
     private readonly LineModelSpec _spec;
 
-    private LineGenerator(InferenceSession session, ByteLevelBpeTokenizer tokenizer, LineModelSpec spec) { _session = session; _tokenizer = tokenizer; _spec = spec; }
+    private LineGenerator(InferenceSession session, ByteLevelBpeTokenizer tokenizer, LineModelSpec spec)
+    {
+        _session = session;
+        _tokenizer = tokenizer;
+        _spec = spec;
+    }
 
     /// <summary>Whether a suggestion may stop partway through a line, because a confidence gate chose where.</summary>
     public bool OffersPartialLines => _spec.TokenConfidence > 0;
@@ -62,7 +67,11 @@ internal sealed class LineGenerator : ILineGenerator
             AssistSession.RequireInput(session, model, "input_ids", 1, -1);
             AssistSession.RequireInput(session, model, "hidden", spec.Layers, 1, spec.HiddenSize);
         }
-        catch { session.Dispose(); throw; }
+        catch
+        {
+            session.Dispose();
+            throw;
+        }
         return new LineGenerator(session, tokenizer, spec);
     }
 
@@ -98,7 +107,8 @@ internal sealed class LineGenerator : ILineGenerator
             double nextConfidence = (uint)next < (uint)probabilities.Length && double.IsFinite(probabilities[next]) ? probabilities[next] : 0d;
             if (nextConfidence < _spec.TokenConfidence) return new LineCompletion(WithoutUnfinishedWord(text, next), false);
             if (next == _spec.EosId) return new LineCompletion(text, true);
-            generated.Add(next); history.Add(next);
+            generated.Add(next);
+            history.Add(next);
             string decoded = _tokenizer.Decode(generated);
             int newline = decoded.IndexOf('\n');
             if (newline >= 0) return new LineCompletion(decoded[..newline].TrimEnd('\r'), true);
@@ -117,7 +127,11 @@ internal sealed class LineGenerator : ILineGenerator
             if (i == bosId || i == padId) continue;
             double value = probabilities[i];
             if (!double.IsFinite(value)) continue;
-            if (value > best) { best = value; next = i; }
+            if (value > best)
+            {
+                best = value;
+                next = i;
+            }
         }
         return next >= 0 ? next : eosId;
     }

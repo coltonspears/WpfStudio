@@ -43,9 +43,12 @@ public static class CSharpProtectedText
                 switch (trivia.Kind())
                 {
                     // Code the parser did not read can hold literals of its own.
-                    case SyntaxKind.DisabledTextTrivia: verbatim.Add(Span(trivia.Span)); break;
+                    case SyntaxKind.DisabledTextTrivia:
+                        verbatim.Add(Span(trivia.Span));
+                        break;
                     case SyntaxKind.MultiLineCommentTrivia or SyntaxKind.MultiLineDocumentationCommentTrivia or SyntaxKind.SingleLineDocumentationCommentTrivia:
-                        breaks.Add(Span(trivia.Span)); break;
+                        breaks.Add(Span(trivia.Span));
+                        break;
                 }
             }
         }

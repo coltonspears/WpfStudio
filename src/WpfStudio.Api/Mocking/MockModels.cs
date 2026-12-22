@@ -17,7 +17,9 @@ public enum MockResponseRule
 public sealed class MockResponse
 {
     /// <summary>Fields this build does not know, such as a newer build's, kept so that saving does not drop them.</summary>
-    [System.Text.Json.Serialization.JsonExtensionData] public Dictionary<string, System.Text.Json.JsonElement>? Extra { get; set; }
+    [System.Text.Json.Serialization.JsonExtensionData]
+    public Dictionary<string, System.Text.Json.JsonElement>? Extra { get; set; }
+
     /// <summary>What <c>x-mock-response</c> picks it by, such as "Not found".</summary>
     public string Name { get; set; } = "";
     public int StatusCode { get; set; } = 200;
@@ -34,7 +36,9 @@ public sealed class MockResponse
 public sealed class MockRoute
 {
     /// <summary>Fields this build does not know, such as a newer build's, kept so that saving does not drop them.</summary>
-    [System.Text.Json.Serialization.JsonExtensionData] public Dictionary<string, System.Text.Json.JsonElement>? Extra { get; set; }
+    [System.Text.Json.Serialization.JsonExtensionData]
+    public Dictionary<string, System.Text.Json.JsonElement>? Extra { get; set; }
+
     public string Id { get; set; } = ApiRequest.NewId();
     public bool Enabled { get; set; } = true;
     /// <summary>An HTTP method, or <see cref="MockRouter.AnyMethod"/> for every method.</summary>
@@ -58,7 +62,9 @@ public sealed class MockDefinition
     public const string FileName = "mock-server.json";
 
     /// <summary>Fields this build does not know, such as a newer build's, kept so that saving does not drop them.</summary>
-    [System.Text.Json.Serialization.JsonExtensionData] public Dictionary<string, System.Text.Json.JsonElement>? Extra { get; set; }
+    [System.Text.Json.Serialization.JsonExtensionData]
+    public Dictionary<string, System.Text.Json.JsonElement>? Extra { get; set; }
+
     /// <summary>The port to listen on; 0 lets the system choose a free one each time.</summary>
     public int Port { get; set; }
     /// <summary>Answers CORS preflight requests and allows any origin, so a page in a browser can call the mock.</summary>

@@ -7,7 +7,14 @@ public sealed class TestPlaylistFileTests : IDisposable
 {
     private readonly string _root = Directory.CreateTempSubdirectory("WpfStudio-Playlists-").FullName;
 
-    public void Dispose() { try { Directory.Delete(_root, recursive: true); } catch (IOException) { } }
+    public void Dispose()
+    {
+        try
+        {
+            Directory.Delete(_root, recursive: true);
+        }
+        catch (IOException) { }
+    }
 
     // What Visual Studio 2022 writes for a playlist of two tests, one of them a theory with two of its cases chosen.
     private const string Version2 = """

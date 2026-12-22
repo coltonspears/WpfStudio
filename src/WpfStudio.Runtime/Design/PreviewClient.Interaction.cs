@@ -67,14 +67,25 @@ public sealed partial class PreviewClient
     private async Task PrepareRenderAsync(CancellationToken deadline, CancellationToken lifetime)
     {
         InteractionSession? interaction;
-        lock (_lifecycle) { interaction = _interaction; _surface = null; }
+        lock (_lifecycle)
+        {
+            interaction = _interaction;
+            _surface = null;
+        }
         if (interaction is null) return;
         try
         {
             if (interaction.IsAttached && _proxy is { } proxy)
                 await interaction.DeactivateDirectAsync(proxy, deadline).ConfigureAwait(false);
             interaction.Retire();
-            lock (_lifecycle) { if (ReferenceEquals(_interaction, interaction)) { _interaction = null; _surface = null; } }
+            lock (_lifecycle)
+            {
+                if (ReferenceEquals(_interaction, interaction))
+                {
+                    _interaction = null;
+                    _surface = null;
+                }
+            }
         }
         catch
         {
@@ -100,6 +111,7 @@ public sealed partial class PreviewClient
     private sealed class SurfaceSequence
     {
         private long _value;
+
         public long Next()
         {
             long value = Interlocked.Increment(ref _value);
@@ -121,8 +133,23 @@ public sealed partial class PreviewClient
 
         public PreviewSurfaceIdentity Surface { get; } = surface;
         public int NativeProcessId => lease.ProcessId;
-        public bool IsAvailable { get { lock (_state) return !_revoked && lease.IsAlive; } }
-        public bool IsAttached { get { lock (_state) return _attached && !lease.HasExited; } }
+
+        public bool IsAvailable
+        {
+            get
+            {
+                lock (_state) return !_revoked && lease.IsAlive;
+            }
+        }
+
+        public bool IsAttached
+        {
+            get
+            {
+                lock (_state) return _attached && !lease.HasExited;
+            }
+        }
+
         public event EventHandler<PreviewInteractionEvent>? Changed;
 
         public Task<PreviewSurfaceResponse> UpdateAsync(PreviewSurfaceRequest request, CancellationToken cancellationToken = default)
@@ -184,7 +211,11 @@ public sealed partial class PreviewClient
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (!IsAttached) return;
-            await owner.ExecuteAsync(async p => { await DeactivateDirectAsync(p, cancellationToken).ConfigureAwait(false); return true; },
+            await owner.ExecuteAsync(async p =>
+            {
+                await DeactivateDirectAsync(p, cancellationToken).ConfigureAwait(false);
+                return true;
+            },
                 null, cancellationToken, lease, () => IsAvailable).ConfigureAwait(false);
         }
 
@@ -255,13 +286,21 @@ public sealed partial class PreviewClient
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
-                try { AbortCore("Native preview stopped because its independent heartbeat or keyboard handoff check failed. " + ex.Message, lifetime); }
+                try
+                {
+                    AbortCore("Native preview stopped because its independent heartbeat or keyboard handoff check failed. " + ex.Message, lifetime);
+                }
                 catch (Exception failure) when (failure is not OutOfMemoryException)
-                { Notify(new(false, "Native preview termination could not be confirmed. Keep its native bridge alive. " + failure.Message)); }
+                {
+                    Notify(new(false, "Native preview termination could not be confirmed. Keep its native bridge alive. " + failure.Message));
+                }
             }
             finally
             {
-                lock (_state) { if (ReferenceEquals(_watchdog, lifetime)) _watchdog = null; }
+                lock (_state)
+                {
+                    if (ReferenceEquals(_watchdog, lifetime)) _watchdog = null;
+                }
                 lifetime.Dispose();
             }
         }
@@ -295,7 +334,10 @@ public sealed partial class PreviewClient
 
         private void Notify(PreviewInteractionEvent value)
         {
-            try { Changed?.Invoke(this, value); }
+            try
+            {
+                Changed?.Invoke(this, value);
+            }
             catch (Exception exception) when (exception is not OutOfMemoryException) { }
         }
     }

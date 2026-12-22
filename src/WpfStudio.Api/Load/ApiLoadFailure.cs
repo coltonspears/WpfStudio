@@ -54,12 +54,18 @@ public static class ApiLoadFailures
         {
             switch (current)
             {
-                case HttpRequestException { HttpRequestError: var error } when Of(error) is { } kind: return kind;
-                case HttpIOException { HttpRequestError: var error } when Of(error) is { } kind: return kind;
-                case AuthenticationException: return ApiLoadFailure.Tls;
-                case SocketException socket: return Of(socket.SocketErrorCode);
-                case TimeoutException: return ApiLoadFailure.TimedOut;
-                case OperationCanceledException: return ApiLoadFailure.Cancelled;
+                case HttpRequestException { HttpRequestError: var error } when Of(error) is { } kind:
+                    return kind;
+                case HttpIOException { HttpRequestError: var error } when Of(error) is { } kind:
+                    return kind;
+                case AuthenticationException:
+                    return ApiLoadFailure.Tls;
+                case SocketException socket:
+                    return Of(socket.SocketErrorCode);
+                case TimeoutException:
+                    return ApiLoadFailure.TimedOut;
+                case OperationCanceledException:
+                    return ApiLoadFailure.Cancelled;
             }
         }
         // A stream that broke off with nothing more specific underneath is a connection that went away.

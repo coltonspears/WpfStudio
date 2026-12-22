@@ -17,6 +17,7 @@ internal static class AppKeysCodeScanner
 {
     private static readonly string[] Markers = ["KeyBinding", "KeyGesture", "MouseBinding", "MouseGesture", "InputGesture", "RoutedUICommand", "RoutedCommand",
         "InputBinding", "CommandBinding", "KeyDown"];
+
     private const string InCode = "set in code";
 
     /// <summary>Whether the text can hold anything this reads, so that most files are never parsed.</summary>
@@ -50,8 +51,12 @@ internal static class AppKeysCodeScanner
                 if ((i & 1023) == 0) token.ThrowIfCancellationRequested();
                 switch (nodes[i])
                 {
-                    case BaseObjectCreationExpressionSyntax creation when !_consumed.Contains(creation): Creation(creation); break;
-                    case InvocationExpressionSyntax invocation: Invocation(invocation); break;
+                    case BaseObjectCreationExpressionSyntax creation when !_consumed.Contains(creation):
+                        Creation(creation);
+                        break;
+                    case InvocationExpressionSyntax invocation:
+                        Invocation(invocation);
+                        break;
                     case MethodDeclarationSyntax method when method.Modifiers.Any(SyntaxKind.OverrideKeyword) && method.Identifier.ValueText is "OnKeyDown" or "OnPreviewKeyDown":
                         HandlesKeys(method);
                         break;
@@ -71,10 +76,18 @@ internal static class AppKeysCodeScanner
         {
             switch (TypeName(creation))
             {
-                case "KeyBinding": KeyBinding(creation); break;
-                case "MouseBinding": MouseBinding(creation); break;
-                case "RoutedUICommand" or "RoutedCommand": RoutedCommand(creation); break;
-                case "CommandBinding": CommandBinding(creation); break;
+                case "KeyBinding":
+                    KeyBinding(creation);
+                    break;
+                case "MouseBinding":
+                    MouseBinding(creation);
+                    break;
+                case "RoutedUICommand" or "RoutedCommand":
+                    RoutedCommand(creation);
+                    break;
+                case "CommandBinding":
+                    CommandBinding(creation);
+                    break;
                 case "KeyGesture" or "MouseGesture":
                     // A gesture made on its own, kept in a variable or handed to something this does not follow.
                     var (gesture, display) = Gesture(creation);
@@ -122,10 +135,22 @@ internal static class AppKeysCodeScanner
             foreach (var (name, value) in Initializer(creation))
                 switch (name)
                 {
-                    case "Gesture": (gesture, display) = Gesture(value); viaProperties = false; unknown = gesture is null; break;
-                    case "Key": if (KeyLiteral(value) is { } key) initialKey = key; else unknown = true; viaProperties = true; break;
-                    case "Modifiers": if (ModifiersLiteral(value) is { } modifiers) initialModifiers = modifiers; else unknown = true; viaProperties = true; break;
-                    case "Command": command = CommandOf(value, creation); break;
+                    case "Gesture":
+                        (gesture, display) = Gesture(value);
+                        viaProperties = false;
+                        unknown = gesture is null;
+                        break;
+                    case "Key":
+                        if (KeyLiteral(value) is { } key) initialKey = key; else unknown = true;
+                        viaProperties = true;
+                        break;
+                    case "Modifiers":
+                        if (ModifiersLiteral(value) is { } modifiers) initialModifiers = modifiers; else unknown = true;
+                        viaProperties = true;
+                        break;
+                    case "Command":
+                        command = CommandOf(value, creation);
+                        break;
                 }
             if (viaProperties)
             {
@@ -154,12 +179,16 @@ internal static class AppKeysCodeScanner
             foreach (var (name, value) in Initializer(creation))
                 switch (name)
                 {
-                    case "Gesture": (gesture, display) = Gesture(value); break;
+                    case "Gesture":
+                        (gesture, display) = Gesture(value);
+                        break;
                     case "MouseAction":
                         gesture = MouseLiteral(value) is { } action ? new(action, gesture?.Modifiers ?? AppKeysModifiers.None, IsMouse: true) : null;
                         display = gesture?.Display ?? InCode;
                         break;
-                    case "Command": command = CommandOf(value, creation); break;
+                    case "Command":
+                        command = CommandOf(value, creation);
+                        break;
                 }
             AddBinding(creation, AppKeysKind.MouseBinding, gesture, display, command);
         }
@@ -396,8 +425,12 @@ internal static class AppKeysCodeScanner
             for (var current = node.Parent; current is not null; current = current.Parent)
                 switch (current)
                 {
-                    case BaseTypeDeclarationSyntax type: parts.Add(type.Identifier.ValueText); break;
-                    case BaseNamespaceDeclarationSyntax ns: parts.Add(ns.Name.ToString()); break;
+                    case BaseTypeDeclarationSyntax type:
+                        parts.Add(type.Identifier.ValueText);
+                        break;
+                    case BaseNamespaceDeclarationSyntax ns:
+                        parts.Add(ns.Name.ToString());
+                        break;
                 }
             if (parts.Count == 0) return null;
             parts.Reverse();

@@ -20,7 +20,8 @@ public static class QuickLookHex
         var text = new StringBuilder(BytesPerRow);
         for (var row = 0; row < rows.Length; row++)
         {
-            hex.Clear(); text.Clear();
+            hex.Clear();
+            text.Clear();
             var slice = data.Slice(row * BytesPerRow, Math.Min(BytesPerRow, data.Length - row * BytesPerRow));
             for (var i = 0; i < BytesPerRow; i++)
             {
@@ -124,7 +125,8 @@ public sealed class QuickLookNaturalComparer : IComparer<string?>
             }
             var byChar = char.ToUpperInvariant(x[i]).CompareTo(char.ToUpperInvariant(y[j]));
             if (byChar != 0) return byChar;
-            i++; j++;
+            i++;
+            j++;
         }
         var byLength = (x.Length - i).CompareTo(y.Length - j);
         return byLength != 0 ? byLength : string.CompareOrdinal(x, y);
@@ -142,7 +144,11 @@ public static class QuickLookSiblings
     public static string? Neighbour(IReadOnlyList<string> images, string current, int step)
     {
         var index = -1;
-        for (var i = 0; i < images.Count; i++) if (string.Equals(images[i], current, StringComparison.OrdinalIgnoreCase)) { index = i; break; }
+        for (var i = 0; i < images.Count; i++) if (string.Equals(images[i], current, StringComparison.OrdinalIgnoreCase))
+        {
+            index = i;
+            break;
+        }
         if (index < 0) return null;
         var next = index + step;
         return next >= 0 && next < images.Count ? images[next] : null;

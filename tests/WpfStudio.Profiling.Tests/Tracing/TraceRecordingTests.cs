@@ -15,7 +15,10 @@ public sealed class TraceRecordingTests : IDisposable
 
     public void Dispose()
     {
-        try { Directory.Delete(_directory, recursive: true); }
+        try
+        {
+            Directory.Delete(_directory, recursive: true);
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
@@ -232,8 +235,14 @@ public sealed class TraceRecordingTests : IDisposable
         var started = new List<TraceRecordingStatus>();
         foreach (var request in requests)
         {
-            try { started.Add(await request); }
-            catch (InvalidOperationException ex) { refused.Add(ex); }
+            try
+            {
+                started.Add(await request);
+            }
+            catch (InvalidOperationException ex)
+            {
+                refused.Add(ex);
+            }
         }
         var recording = Assert.Single(started);
         Assert.Equal(3, refused.Count);

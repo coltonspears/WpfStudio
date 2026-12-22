@@ -12,7 +12,8 @@ public sealed partial class ClrHeapSnapshot
     {
         var description = Analysis.Describe(request.ObjectId);
         var obj = _runtime.Heap.GetObject(Analysis.AddressOf(request.ObjectId));
-        var skip = Math.Max(0, request.Skip); var take = Math.Clamp(request.Take, 1, 500);
+        var skip = Math.Max(0, request.Skip);
+        var take = Math.Clamp(request.Take, 1, 500);
         var type = obj.Type;
         if (type is null) return new(request.ObjectId, "Object", description.Type, 0, skip, []);
         if (!request.Raw)
@@ -93,7 +94,9 @@ public sealed partial class ClrHeapSnapshot
             return new(name, component.Name ?? "struct", StructPreview(value), kind);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException and not OperationCanceledException)
-        { return new(name, component?.Name ?? "", "<unreadable in this capture>", kind); }
+        {
+            return new(name, component?.Name ?? "", "<unreadable in this capture>", kind);
+        }
     }
 
     private static string ReadArrayScalar(ClrArray array, ClrType component, int index)
@@ -132,20 +135,23 @@ public sealed partial class ClrHeapSnapshot
             var free = ReadInt(obj, "_freeCount") ?? ReadInt(obj, "freeCount") ?? 0;
             var live = Math.Max(0, count - free);
             if (entries is not { IsArray: true } entryArray) return new(id, "Dictionary", $"Count = {live:N0}", live, skip, items);
-            var array = entryArray.AsArray(); var seen = 0;
+            var array = entryArray.AsArray();
+            var seen = 0;
             var bound = Math.Clamp(count, 0, array.Length);
             for (var i = 0; i < bound && items.Count < take + (skip == 0 ? 1 : 0); i++)
             {
                 if ((i & 255) == 0) token.ThrowIfCancellationRequested();
                 var entry = array.GetStructValue(i);
                 if (entry.Type is null) break;
-                var next = entry.Type.GetFieldByName("next"); var hash = entry.Type.GetFieldByName("hashCode");
+                var next = entry.Type.GetFieldByName("next");
+                var hash = entry.Type.GetFieldByName("hashCode");
                 var isFree = next is not null && entry.Type.GetFieldByName("hashCode")?.ElementType == ClrElementType.UInt32
                     ? next.Read<int>(entry.Address, true) < -1
                     : hash is not null && hash.ElementType == ClrElementType.Int32 && hash.Read<int>(entry.Address, true) < 0;
                 if (isFree) continue;
                 if (seen++ < skip) continue;
-                var key = entry.Type.GetFieldByName("key"); var value = entry.Type.GetFieldByName("value");
+                var key = entry.Type.GetFieldByName("key");
+                var value = entry.Type.GetFieldByName("value");
                 if (key is null || value is null) break;
                 var keyItem = Field(key, entry.Address, true);
                 items.Add(Field(value, entry.Address, true, "[" + keyItem.Value + "]") with { Kind = "Entry" });
@@ -159,14 +165,16 @@ public sealed partial class ClrHeapSnapshot
             var count = modern is not null ? ReadInt(obj, "_count") ?? 0 : ReadInt(obj, "m_lastIndex") ?? 0;
             var live = Math.Max(0, modern is not null ? count - (ReadInt(obj, "_freeCount") ?? 0) : ReadInt(obj, "m_count") ?? 0);
             if (slots is not { IsArray: true } slotArray) return new(id, "Set", $"Count = {live:N0}", live, skip, items);
-            var array = slotArray.AsArray(); var seen = 0;
+            var array = slotArray.AsArray();
+            var seen = 0;
             var bound = Math.Clamp(count, 0, array.Length);
             for (var i = 0; i < bound && items.Count < take + (skip == 0 ? 1 : 0); i++)
             {
                 if ((i & 255) == 0) token.ThrowIfCancellationRequested();
                 var slot = array.GetStructValue(i);
                 if (slot.Type is null) break;
-                var next = slot.Type.GetFieldByName("Next"); var hash = slot.Type.GetFieldByName("hashCode");
+                var next = slot.Type.GetFieldByName("Next");
+                var hash = slot.Type.GetFieldByName("hashCode");
                 var isFree = next is not null ? next.Read<int>(slot.Address, true) < -1 : hash is not null && hash.Read<int>(slot.Address, true) < 0;
                 if (isFree) continue;
                 if (seen++ < skip) continue;
@@ -177,7 +185,8 @@ public sealed partial class ClrHeapSnapshot
             return new(id, "Set", $"Count = {live:N0}", live, skip, items);
         }
         // List<T>, Stack<T>, Queue<T>, ArrayList and wrappers such as ObservableCollection<T> and ReadOnlyCollection<T>.
-        var backing = obj; var shape = "List";
+        var backing = obj;
+        var shape = "List";
         for (var depth = 0; depth < 3; depth++)
         {
             var backingName = backing.Type?.Name ?? "";
@@ -187,7 +196,8 @@ public sealed partial class ClrHeapSnapshot
             {
                 var head = backingName.StartsWith("System.Collections.Generic.Queue<", StringComparison.Ordinal) ? ReadInt(backing, "_head") ?? 0 : 0;
                 var stack = backingName.StartsWith("System.Collections.Generic.Stack<", StringComparison.Ordinal);
-                var elements = array.Value.AsArray(); var component = elements.Type.ComponentType;
+                var elements = array.Value.AsArray();
+                var component = elements.Type.ComponentType;
                 var capacity = elements.Length;
                 var clampedLength = Math.Clamp(length, 0, capacity);
                 var normalizedHead = capacity > 0 ? ((head % capacity) + capacity) % capacity : 0;
@@ -218,7 +228,9 @@ public sealed partial class ClrHeapSnapshot
             return new(label, field.Type?.Name ?? field.ElementType.ToString(), ReadScalar(field, address, interior), "Field");
         }
         catch (Exception ex) when (ex is not OutOfMemoryException and not OperationCanceledException)
-        { return new(label, field.Type?.Name ?? field.ElementType.ToString(), "<unreadable in this capture>", "Field"); }
+        {
+            return new(label, field.Type?.Name ?? field.ElementType.ToString(), "<unreadable in this capture>", "Field");
+        }
     }
 
     private MemoryChildItem Reference(string declaredType, string name, ClrObject value, string kind)
@@ -247,7 +259,10 @@ public sealed partial class ClrHeapSnapshot
             if (value.IsDelegate) return $"{MemoryLabels.ShortType(name)} → {(value.AsDelegate().GetDelegateTarget()?.Method?.Name ?? "method")}";
             return "{" + MemoryLabels.ShortType(name) + "}";
         }
-        catch (Exception ex) when (ex is not OutOfMemoryException) { return $"0x{value.Address:X}"; }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return $"0x{value.Address:X}";
+        }
     }
 
     private static string StructPreview(ClrValueType value)
@@ -273,7 +288,9 @@ public sealed partial class ClrHeapSnapshot
                     break;
                 case "System.Guid":
                     {
-                        var a = FindField(type, "_a"); var b = FindField(type, "_b"); var c = FindField(type, "_c");
+                        var a = FindField(type, "_a");
+                        var b = FindField(type, "_b");
+                        var c = FindField(type, "_c");
                         if (a is null || b is null || c is null) break;
                         var rest = new byte[8];
                         for (var i = 0; i < 8; i++)
@@ -301,7 +318,10 @@ public sealed partial class ClrHeapSnapshot
             if (type.Fields.Length > 4) parts.Add("…");
             return parts.Count == 0 ? "{" + MemoryLabels.ShortType(type.Name ?? "struct") + "}" : "{ " + string.Join(", ", parts) + " }";
         }
-        catch (Exception ex) when (ex is not OutOfMemoryException) { return "{" + MemoryLabels.ShortType(type.Name ?? "struct") + "}"; }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            return "{" + MemoryLabels.ShortType(type.Name ?? "struct") + "}";
+        }
 
         static string Trim(string field) => field.StartsWith('<') && field.IndexOf('>') is > 1 and var end ? field[1..end] : field.TrimStart('_');
     }

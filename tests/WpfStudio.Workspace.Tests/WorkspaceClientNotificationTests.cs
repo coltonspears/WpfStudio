@@ -13,7 +13,10 @@ public sealed class WorkspaceClientNotificationTests
         var worker = HeldWorker.Connect(client);
         string path = Path.GetFullPath("Model.cs");
         int models = 0;
-        client.CSharpModelChanged += (_, changed) => { if (changed == path) Interlocked.Increment(ref models); };
+        client.CSharpModelChanged += (_, changed) =>
+        {
+            if (changed == path) Interlocked.Increment(ref models);
+        };
 
         await client.UpdateDocumentAsync(new(path, "class Model { }", 1, Analyze: false));
         Assert.Equal(1, models);

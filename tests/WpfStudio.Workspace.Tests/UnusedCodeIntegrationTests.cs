@@ -20,6 +20,7 @@ public sealed class UnusedCodeIntegrationTests
             </StackPanel>
         </Window>
         """;
+
     private const string CodeBehind = """
         using System.Windows;
         namespace Fixture;
@@ -75,6 +76,9 @@ public sealed class UnusedCodeIntegrationTests
             // Nothing is written by the worker: the change review applies it.
             Assert.Equal(CodeBehind, await File.ReadAllTextAsync(codeBehind));
         }
-        finally { Directory.Delete(directory, recursive: true); }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
     }
 }

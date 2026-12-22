@@ -9,6 +9,7 @@ public sealed record InspectionSourceRequest(InspectionNode Node, InspectionModu
 public sealed partial class InspectionViewModel
 {
     private bool _openingSource;
+
     /// <summary>Source navigation's latest outcome, shown instead of the hint. Any outcome ends the verifying state.</summary>
     private string? SourceStatus
     {
@@ -28,9 +29,11 @@ public sealed partial class InspectionViewModel
 
     [ObservableProperty]
     public partial bool VerifySourceOnBuild { get; set; } = true;
+
     public string SourceDescription => SourceStatus ?? (SelectedNode?.Node.Source is { } hint
         ? $"Source hint: {hint.Uri}:{hint.Line}:{hint.Column}. Show XAML verifies the running module, build source and editor buffer."
         : "WPF supplied no source location for this object. Code-created elements and some generated content cannot be mapped to XAML.");
+
     private bool CanShowSource() => !_openingSource && !_disposed && IsConnected && !IsPaused
         && SelectedNode?.Node.Source != null && _host != null
         && _session?.Hello?.Capabilities.Contains("modules") == true;

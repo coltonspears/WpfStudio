@@ -27,7 +27,10 @@ internal sealed class McpTestServer : IAsyncDisposable
         for (int attempt = 0; ; attempt++)
         {
             var options = new StudioMcpOptions { Port = FreePort(), Token = Token, Version = "1.2.3", AllowControl = allowControl, AllowLaunch = allowLaunch, AllowBuild = allowBuild, AllowSaveDocuments = allowSave, TraceDirectory = directory };
-            try { return new(await StudioMcpServer.StartAsync(options, providers, activity), directory, activity); }
+            try
+            {
+                return new(await StudioMcpServer.StartAsync(options, providers, activity), directory, activity);
+            }
             catch (InvalidOperationException) when (attempt < 3) { }
         }
     }
@@ -55,7 +58,10 @@ internal sealed class McpTestServer : IAsyncDisposable
     {
         foreach (var client in _clients) await client.DisposeAsync();
         await Server.DisposeAsync();
-        try { System.IO.Directory.Delete(Directory, recursive: true); }
+        try
+        {
+            System.IO.Directory.Delete(Directory, recursive: true);
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 }

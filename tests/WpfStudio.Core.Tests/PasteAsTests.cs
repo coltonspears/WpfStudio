@@ -39,13 +39,16 @@ public sealed class PasteAsTests
         "\u0001control\u001f",
     };
 
-    [Theory, MemberData(nameof(Samples))]
+    [Theory]
+    [MemberData(nameof(Samples))]
     public void ARegularLiteralHoldsExactlyTheText(string text) => Assert.Equal(text, ValueOf(PasteAsCSharpString.Regular(text)));
 
-    [Theory, MemberData(nameof(Samples))]
+    [Theory]
+    [MemberData(nameof(Samples))]
     public void AVerbatimLiteralHoldsExactlyTheText(string text) => Assert.Equal(text, ValueOf(PasteAsCSharpString.Verbatim(text)));
 
-    [Theory, MemberData(nameof(Samples))]
+    [Theory]
+    [MemberData(nameof(Samples))]
     public void ARawLiteralHoldsExactlyTheText(string text)
     {
         var literal = PasteAsCSharpString.Raw(text, "    ", "\n");

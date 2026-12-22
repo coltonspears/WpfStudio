@@ -79,7 +79,10 @@ public sealed class ApiWsdlImportRulesTests
             Assert.Contains("on line 2", error.Message, StringComparison.Ordinal);
             Assert.DoesNotContain("not to be read", error.Message, StringComparison.Ordinal);
         }
-        finally { File.Delete(secret); }
+        finally
+        {
+            File.Delete(secret);
+        }
     }
 
     [Theory]
@@ -118,7 +121,11 @@ public sealed class ApiWsdlImportRulesTests
         using var folder = new ApiWsdlTestDocuments.OrdersFolder(wsdl);
         var fetched = new ConcurrentQueue<Uri>();
 
-        var result = await ApiWsdlImporter.ImportAsync(folder.Text, folder.WsdlPath, (address, _) => { fetched.Enqueue(address); return Task.FromResult(""); }, CancellationToken.None);
+        var result = await ApiWsdlImporter.ImportAsync(folder.Text, folder.WsdlPath, (address, _) =>
+        {
+            fetched.Enqueue(address);
+            return Task.FromResult("");
+        }, CancellationToken.None);
 
         Assert.Empty(fetched);
         var skipped = Assert.Single(result.Warnings);

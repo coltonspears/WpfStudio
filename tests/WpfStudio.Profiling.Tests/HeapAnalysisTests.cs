@@ -81,10 +81,12 @@ public sealed class HeapAnalysisTests
             [new("T", "T", "fixture")], [new(0, 1, 0), new(0, 2, 0), new(1, 3, 0)], ["field"],
             [new(0, "owner", "Strong"), new(1, "frozen", "Frozen segment", IsPermanent: true)]);
         var analysis = new HeapAnalysis(graph);
-        Assert.Equal(30, analysis.RetainedBytes[0]); Assert.Equal(0, analysis.RetainedBytes[1]);
+        Assert.Equal(30, analysis.RetainedBytes[0]);
+        Assert.Equal(0, analysis.RetainedBytes[1]);
         Assert.Equal(30, analysis.EstimateRelease(new(0)).ReclaimableBytes);
         var frozen = analysis.EstimateRelease(new(1));
-        Assert.True(frozen.SelectedObjectRemainsReachable); Assert.Equal(0, frozen.ReclaimableBytes);
+        Assert.True(frozen.SelectedObjectRemainsReachable);
+        Assert.Equal(0, frozen.ReclaimableBytes);
         Assert.True(frozen.RemainingRootPath!.References[0].IsPermanent);
         Assert.Equal(0, analysis.RetainedBytes[3]);
         Assert.True(analysis.EstimateRelease(new(3)).SelectedObjectRemainsReachable);
@@ -142,7 +144,8 @@ public sealed class HeapAnalysisTests
         var analysis = Analyze(Enumerable.Repeat(10L, 1000).ToArray(),
             Enumerable.Range(1, 999).Select(i => (0, i)).ToArray(), [0]);
         var graph = analysis.BuildGraph(new(0, MaxNodes: 20, MaxChildren: 64));
-        Assert.Equal(20, graph.Nodes.Count); Assert.True(graph.IsTruncated);
+        Assert.Equal(20, graph.Nodes.Count);
+        Assert.True(graph.IsTruncated);
         Assert.All(graph.References, r => Assert.Contains(graph.Nodes, n => n.Object.Id == r.ToId));
         Assert.Equal(500, analysis.GetObjects(new(Take: int.MaxValue)).Objects.Count);
         Assert.Throws<ArgumentException>(() => analysis.EstimateRelease(new(900, 1)));
@@ -156,10 +159,12 @@ public sealed class HeapAnalysisTests
 
     private static bool[] Oracle(int count, (int From, int To)[] edges, int[] roots, int removed)
     {
-        var seen = new bool[count]; var pending = new Queue<int>(roots.Where(r => r != removed));
+        var seen = new bool[count];
+        var pending = new Queue<int>(roots.Where(r => r != removed));
         while (pending.TryDequeue(out var node))
         {
-            if (seen[node]) continue; seen[node] = true;
+            if (seen[node]) continue;
+            seen[node] = true;
             foreach (var edge in edges.Where(e => e.From == node && e.To != removed)) pending.Enqueue(edge.To);
         }
         return seen;

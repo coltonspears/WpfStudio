@@ -24,8 +24,10 @@ public static partial class PackageVersions
     {
         bool exactX = IsExact(x), exactY = IsExact(y);
         if (!exactX || !exactY) return exactX ? 1 : exactY ? -1 : string.CompareOrdinal(x, y);
-        var left = x!.Split('+')[0].Split('-', 2); var right = y!.Split('+')[0].Split('-', 2);
-        var a = left[0].Split('.'); var b = right[0].Split('.');
+        var left = x!.Split('+')[0].Split('-', 2);
+        var right = y!.Split('+')[0].Split('-', 2);
+        var a = left[0].Split('.');
+        var b = right[0].Split('.');
         for (var i = 0; i < 4; i++)
         {
             var value = Part(a, i).CompareTo(Part(b, i));
@@ -34,7 +36,8 @@ public static partial class PackageVersions
         // A release is newer than any of its prereleases.
         if (left.Length != right.Length) return left.Length == 1 ? 1 : -1;
         if (left.Length == 1) return 0;
-        a = left[1].Split('.'); b = right[1].Split('.');
+        a = left[1].Split('.');
+        b = right[1].Split('.');
         for (var i = 0; i < Math.Min(a.Length, b.Length); i++)
         {
             var numericA = BigInteger.TryParse(a[i], out var numberA);

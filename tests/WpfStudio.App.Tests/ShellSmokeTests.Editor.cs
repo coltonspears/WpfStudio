@@ -226,7 +226,11 @@ public sealed partial class ShellSmokeTests
         finally
         {
             foreach (var open in shell.Documents.ToArray()) await shell.CloseDocumentAsync(open, discardChanges: true);
-            try { Directory.Delete(copy, recursive: true); } catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { /* The worker's folder; it goes with the temp directory. */ }
+            try
+            {
+                Directory.Delete(copy, recursive: true);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { /* The worker's folder; it goes with the temp directory. */ }
         }
     }
 }

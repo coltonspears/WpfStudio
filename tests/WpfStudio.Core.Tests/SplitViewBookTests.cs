@@ -113,7 +113,10 @@ public sealed class SplitViewBookTests
             Assert.Equal(book.Snapshot(), loaded.Snapshot());
             Assert.Empty(await store.LoadAsync(@"C:\Repo\Other.sln"));
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, true);
+        }
     }
 
     [Fact]

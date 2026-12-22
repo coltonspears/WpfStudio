@@ -14,12 +14,24 @@ public sealed partial class AppearanceInspectorViewModel : ObservableObject
     public ObservableCollection<AppearanceResourceScope> ResourceScopes { get; } = [];
     public ObservableCollection<AppearanceResourceEvidence> ResourceEvents { get; } = [];
     public ObservableCollection<string> Notices { get; } = [];
-    [ObservableProperty] public partial AppearanceSnapshot? Snapshot { get; set; }
-    [ObservableProperty] public partial bool Available { get; set; }
-    [ObservableProperty] public partial bool IsBusy { get; set; }
-    [ObservableProperty] public partial string Status { get; set; } = "Select a property to inspect its appearance.";
-    [ObservableProperty] public partial string SelectionContext { get; set; } = "";
-    [ObservableProperty] public partial bool Truncated { get; set; }
+
+    [ObservableProperty]
+    public partial AppearanceSnapshot? Snapshot { get; set; }
+
+    [ObservableProperty]
+    public partial bool Available { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsBusy { get; set; }
+
+    [ObservableProperty]
+    public partial string Status { get; set; } = "Select a property to inspect its appearance.";
+
+    [ObservableProperty]
+    public partial string SelectionContext { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool Truncated { get; set; }
 
     public void Begin(string valueSource, bool overridden)
     {
@@ -29,10 +41,14 @@ public sealed partial class AppearanceInspectorViewModel : ObservableObject
                 ? "Property inspector: " + valueSource : "";
         IsBusy = true;
     }
+
     public void Apply(AppearanceSnapshot snapshot)
     {
         ResetLists();
-        Snapshot = snapshot; Available = snapshot.Available; IsBusy = false; Truncated = snapshot.Truncated;
+        Snapshot = snapshot;
+        Available = snapshot.Available;
+        IsBusy = false;
+        Truncated = snapshot.Truncated;
         if (snapshot.Available)
         {
             foreach (var fact in snapshot.Facts)
@@ -50,13 +66,26 @@ public sealed partial class AppearanceInspectorViewModel : ObservableObject
             ? "Last appearance observation. Refresh after appearance changes."
             : "Appearance attribution is unavailable for this property.");
     }
+
     public void Clear(string status)
     {
-        Snapshot = null; Available = false; IsBusy = false; Truncated = false; SelectionContext = "";
-        ResetLists(); Status = status;
+        Snapshot = null;
+        Available = false;
+        IsBusy = false;
+        Truncated = false;
+        SelectionContext = "";
+        ResetLists();
+        Status = status;
     }
+
     private void ResetLists()
     {
-        Facts.Clear(); KeyFacts.Clear(); OtherFacts.Clear(); Declarations.Clear(); ResourceScopes.Clear(); ResourceEvents.Clear(); Notices.Clear();
+        Facts.Clear();
+        KeyFacts.Clear();
+        OtherFacts.Clear();
+        Declarations.Clear();
+        ResourceScopes.Clear();
+        ResourceEvents.Clear();
+        Notices.Clear();
     }
 }

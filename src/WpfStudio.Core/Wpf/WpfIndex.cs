@@ -19,6 +19,7 @@ public sealed partial record WpfIndexSnapshot(IReadOnlyList<WpfItem> Items, IRea
     /// <summary>The namespaces each indexed file declares. Read once here, because XAML completion asks on every keystroke.</summary>
     public IReadOnlyDictionary<string, IReadOnlyList<string>> Namespaces { get; } = Texts.ToDictionary(text => text.Key,
         text => (IReadOnlyList<string>)[.. NamespacePattern().Matches(text.Value).Select(match => match.Groups[1].Value)], StringComparer.OrdinalIgnoreCase);
+
     [GeneratedRegex(@"\bnamespace\s+([\w.]+)")]
     private static partial Regex NamespacePattern();
 }
@@ -28,8 +29,10 @@ public sealed partial class WpfIndexService
     private static readonly XNamespace Xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
     private sealed record Parsed(string Path, string Text, int[] LineStarts, XDocument Xml, IReadOnlyList<string> ProjectPaths);
     private sealed record Candidate(ResourceDeclaration Declaration, XElement Element);
+
     [GeneratedRegex(@"\{(StaticResource|DynamicResource)\s+(?:ResourceKey\s*=\s*)?([^{}\s,]+)\s*\}")]
     private static partial Regex ResourcePattern();
+
     [GeneratedRegex(@"\b(?:partial\s+)?class\s+(\w+)(?:\s*:\s*([^\r\n{]+))?")]
     private static partial Regex ClassPattern();
 
@@ -50,11 +53,20 @@ public sealed partial class WpfIndexService
             token.ThrowIfCancellationRequested();
             var extension = Path.GetExtension(file.Path).ToLowerInvariant();
             if (extension is ".png" or ".bmp" or ".jpg" or ".jpeg" or ".gif" or ".ico" or ".tif" or ".tiff" or ".svg" or ".ttf" or ".otf")
-            { items.Add(new("Asset", file.Name, file.Path, 1)); continue; }
+            {
+                items.Add(new("Asset", file.Name, file.Path, 1));
+                continue;
+            }
             if (extension is not (".xaml" or ".cs")) continue;
             string text;
-            try { text = buffers?.GetValueOrDefault(file.Path) ?? await File.ReadAllTextAsync(file.Path, token); }
-            catch (IOException) { continue; }
+            try
+            {
+                text = buffers?.GetValueOrDefault(file.Path) ?? await File.ReadAllTextAsync(file.Path, token);
+            }
+            catch (IOException)
+            {
+                continue;
+            }
             texts[file.Path] = text;
             if (extension == ".cs")
             {
@@ -89,7 +101,10 @@ public sealed partial class WpfIndexService
                         items.Add(new(element.Name.LocalName, element.Attribute("TargetType")?.Value ?? element.Attribute("DataType")?.Value ?? "Implicit template", file.Path, Line(element)));
                 }
             }
-            catch (XmlException ex) { diagnostics.Add(new("XAML001", ex.Message, "Warning", file.Path, ex.LineNumber, ex.LinePosition, 0, 0)); }
+            catch (XmlException ex)
+            {
+                diagnostics.Add(new("XAML001", ex.Message, "Warning", file.Path, ex.LineNumber, ex.LinePosition, 0, 0));
+            }
         }
         foreach (var group in declarations.GroupBy(d => (d.Declaration.Path, d.Declaration.Scope, d.Declaration.Key)).Where(g => g.Count() > 1))
         foreach (var item in group.Skip(1)) diagnostics.Add(new("XAML002", $"Duplicate resource key '{item.Declaration.Key}' in the same dictionary.", "Error", item.Declaration.Path, item.Declaration.Line, 1, item.Declaration.ValueStart, item.Declaration.ValueLength));
@@ -174,6 +189,7 @@ public sealed partial class WpfIndexService
         }
         return null;
     }
+
     private static ResourceDeclaration? SearchDictionary(Parsed file, XElement container, string key, Dictionary<string, Parsed> parsed, Dictionary<XElement, Dictionary<string, ResourceDeclaration>> scopes, WorkspaceSnapshot workspace, HashSet<string> visited)
     {
         var id = file.Path + ":" + ScopeId(container);
@@ -193,6 +209,7 @@ public sealed partial class WpfIndexService
             return SearchDictionary(other, other.Xml.Root, key, parsed, scopes, workspace, visited);
         return null;
     }
+
     private static string? ResolveDictionary(Parsed file, string source, WorkspaceSnapshot workspace)
     {
         try
@@ -210,16 +227,22 @@ public sealed partial class WpfIndexService
         if (source.StartsWith('/') && file.ProjectPaths.Count != 1) return null;
         return Path.GetFullPath(Path.Combine(source.StartsWith('/') ? Path.GetDirectoryName(file.ProjectPaths[0])! : Path.GetDirectoryName(file.Path)!, source.TrimStart('/').Replace('/', Path.DirectorySeparatorChar)));
         }
-        catch (Exception exception) when (exception is ArgumentException or UriFormatException or NotSupportedException or PathTooLongException) { return null; }
+        catch (Exception exception) when (exception is ArgumentException or UriFormatException or NotSupportedException or PathTooLongException)
+        {
+            return null;
+        }
     }
+
     private static bool HasCycle(string start, string current, Dictionary<string, string[]> edges, HashSet<string> visited)
     {
         if (!visited.Add(current) || !edges.TryGetValue(current, out var children)) return false;
         return children.Any(child => string.Equals(child, start, StringComparison.OrdinalIgnoreCase) || HasCycle(start, child, edges, visited));
     }
+
     private static string ScopeId(XElement? element) => element == null ? "root" : $"{Line(element)}:{((IXmlLineInfo)element).LinePosition}";
     private static int Line(XObject obj) => ((IXmlLineInfo)obj).LineNumber;
     public static int LineAt(string text, int offset) => text.AsSpan(0, Math.Clamp(offset, 0, text.Length)).Count('\n') + 1;
+
     /// <summary>The offset each line starts at, found once per file: every keyed resource and markup extension asks for its line's.</summary>
     private static int[] LineStarts(string text)
     {
@@ -235,6 +258,7 @@ public sealed partial class WpfIndexService
         }
         return [.. starts];
     }
+
     private static (int Start, int Length) AttributeValueSpan(string text, int[] lineStarts, XAttribute attribute)
     {
         var info = (IXmlLineInfo)attribute;

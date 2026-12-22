@@ -28,6 +28,7 @@ public sealed record InspectionMessage(string Kind, long Id, JsonElement Payload
 {
     public static InspectionMessage Create<T>(string kind, long id, T payload, string? error = null) =>
         new(kind, id, JsonSerializer.SerializeToElement(payload, InspectionProtocol.JsonOptions), error);
+
     public T GetPayload<T>() => Payload.Deserialize<T>(InspectionProtocol.JsonOptions)
         ?? throw new InvalidDataException("The inspection message has no payload.");
 }

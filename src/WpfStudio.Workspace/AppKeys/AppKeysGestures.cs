@@ -35,6 +35,7 @@ public static class AppKeysGestureText
     private static readonly string[] Names = BuildNames();
     /// <summary>Every name of WPF's <c>Key</c>, aliases included, as <c>Enum.Parse</c> accepts them (case does not matter).</summary>
     private static readonly Dictionary<string, int> EnumNames = BuildEnumNames();
+
     /// <summary>The words <c>KeyConverter</c> reads before it falls back to the enum's names.</summary>
     private static readonly Dictionary<string, int> Words = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -46,6 +47,7 @@ public static class AppKeysGestureText
         ["Backslash"] = 154, ["Backspace"] = Back, ["LeftShift"] = 116, ["RightCtrl"] = 119, ["Semicolon"] = 140, ["RightShift"] = 117,
         ["Application"] = Apps, ["LeftWindows"] = LWin, ["OpenBrackets"] = OemOpenBrackets, ["RightWindows"] = RWin, ["CloseBrackets"] = OemCloseBrackets,
     };
+
     private static readonly string[] MouseActions = ["None", "LeftClick", "RightClick", "MiddleClick", "WheelClick", "LeftDoubleClick", "RightDoubleClick", "MiddleDoubleClick"];
 
     private static string[] BuildNames()
@@ -149,18 +151,31 @@ public static class AppKeysGestureText
     public static bool TryParseKey(string text, out int key, out string error)
     {
         var token = text.Trim();
-        key = 0; error = "";
+        key = 0;
+        error = "";
         if (token.Length == 0) return true;
         var first = token[0];
         if (first is >= 'a' and <= 'z') first = (char)(first ^ 0x20);
         if (token.Length == 1 && char.IsLetterOrDigit(first))
         {
-            if (char.IsAsciiDigit(first)) { key = D0 + first - '0'; return true; }
-            if (char.IsAsciiLetterUpper(first)) { key = A + first - 'A'; return true; }
+            if (char.IsAsciiDigit(first))
+            {
+                key = D0 + first - '0';
+                return true;
+            }
+            if (char.IsAsciiLetterUpper(first))
+            {
+                key = A + first - 'A';
+                return true;
+            }
             error = $"\"{token}\" is not a key WPF knows";
             return false;
         }
-        if (token.Length == 2 && first == 'F' && token[1] is > '0' and <= '9') { key = F1 + token[1] - '1'; return true; }
+        if (token.Length == 2 && first == 'F' && token[1] is > '0' and <= '9')
+        {
+            key = F1 + token[1] - '1';
+            return true;
+        }
         if (Words.TryGetValue(token, out key)) return true;
         return TryEnumKey(token, out key, out error);
     }
@@ -188,7 +203,8 @@ public static class AppKeysGestureText
     /// </summary>
     public static bool TryParseModifiers(string text, out AppKeysModifiers modifiers, out string error)
     {
-        modifiers = AppKeysModifiers.None; error = "";
+        modifiers = AppKeysModifiers.None;
+        error = "";
         var token = text.Trim();
         if (token.Length == 0) return true;
         foreach (var raw in token.Split('+'))
@@ -199,7 +215,11 @@ public static class AppKeysGestureText
             else if (part.Equals("Win", StringComparison.OrdinalIgnoreCase) || part.Equals("Windows", StringComparison.OrdinalIgnoreCase)) modifiers |= AppKeysModifiers.Windows;
             else if (part.Equals("Alt", StringComparison.OrdinalIgnoreCase)) modifiers |= AppKeysModifiers.Alt;
             else if (part.Equals("Shift", StringComparison.OrdinalIgnoreCase)) modifiers |= AppKeysModifiers.Shift;
-            else { error = $"\"{part}\" is not a modifier"; return false; }
+            else
+            {
+                error = $"\"{part}\" is not a modifier";
+                return false;
+            }
         }
         return true;
     }
@@ -213,7 +233,11 @@ public static class AppKeysGestureText
     {
         gesture = new(0, AppKeysModifiers.None);
         var full = text.Trim();
-        if (full.Length == 0) { error = ""; return true; }
+        if (full.Length == 0)
+        {
+            error = "";
+            return true;
+        }
         var comma = full.IndexOf(',', StringComparison.Ordinal);
         if (comma >= 0) full = full[..comma].Trim();
         var plus = full.LastIndexOf('+');
@@ -229,7 +253,11 @@ public static class AppKeysGestureText
     {
         var token = text.Trim();
         error = "";
-        if (token.Length == 0) { action = 0; return true; }
+        if (token.Length == 0)
+        {
+            action = 0;
+            return true;
+        }
         action = Array.FindIndex(MouseActions, name => name.Equals(token, StringComparison.OrdinalIgnoreCase));
         if (action >= 0) return true;
         action = 0;
@@ -242,7 +270,11 @@ public static class AppKeysGestureText
     {
         gesture = new(0, AppKeysModifiers.None, IsMouse: true);
         var full = text.Trim();
-        if (full.Length == 0) { error = ""; return true; }
+        if (full.Length == 0)
+        {
+            error = "";
+            return true;
+        }
         var plus = full.LastIndexOf('+');
         var (modifierText, actionText) = plus >= 0 ? (full[..plus], full[(plus + 1)..]) : ("", full);
         if (!TryParseMouseAction(actionText, out var action, out error)) return false;
@@ -263,7 +295,8 @@ public static class AppKeysGestureText
     /// <summary>Compares gesture texts so that F2 comes before F10 and Ctrl+2 before Ctrl+10.</summary>
     public static int CompareNatural(string? x, string? y)
     {
-        x ??= ""; y ??= "";
+        x ??= "";
+        y ??= "";
         int i = 0, j = 0;
         while (i < x.Length && j < y.Length)
         {
@@ -272,7 +305,8 @@ public static class AppKeysGestureText
                 int si = i, sj = j;
                 while (i < x.Length && char.IsAsciiDigit(x[i])) i++;
                 while (j < y.Length && char.IsAsciiDigit(y[j])) j++;
-                var a = x[si..i].TrimStart('0'); var b = y[sj..j].TrimStart('0');
+                var a = x[si..i].TrimStart('0');
+                var b = y[sj..j].TrimStart('0');
                 var byLength = a.Length.CompareTo(b.Length);
                 if (byLength != 0) return byLength;
                 var byDigits = string.CompareOrdinal(a, b);
@@ -281,7 +315,8 @@ public static class AppKeysGestureText
             }
             var byChar = char.ToUpperInvariant(x[i]).CompareTo(char.ToUpperInvariant(y[j]));
             if (byChar != 0) return byChar;
-            i++; j++;
+            i++;
+            j++;
         }
         return (x.Length - i).CompareTo(y.Length - j);
     }

@@ -61,14 +61,17 @@ public sealed partial class GridEditorLineViewModel : ObservableObject
     public bool CanChange => !IsLocked;
 
     /// <summary>Its index in the Grid as it will be: what Grid.Row or Grid.Column will say.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Origin), nameof(Description))]
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Origin), nameof(Description))]
     public partial int Position { get; set; }
 
     /// <summary>"new", "was 3", or nothing when it keeps its place.</summary>
     public string Origin => Original is null ? "new" : Original.Index != Position ? $"was {Original.Index}" : "";
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ChildCountText), nameof(Description))]
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ChildCountText), nameof(Description))]
     public partial int ChildCount { get; set; }
+
     public string ChildCountText => ChildCount switch { 0 => "empty", 1 => "1 child", _ => $"{ChildCount} children" };
 
     // ------------------------------------------------------------ Size
@@ -89,6 +92,7 @@ public sealed partial class GridEditorLineViewModel : ObservableObject
             Changed();
         }
     }
+
     private GridEditorSizeOption _sizeOption;
 
     /// <summary>The star weight or the pixels, as the size kind says; Auto has no number.</summary>
@@ -100,9 +104,14 @@ public sealed partial class GridEditorLineViewModel : ObservableObject
             if (!double.IsFinite(value) || IsLocked) return;
             switch (_sizeOption.Kind)
             {
-                case GridEditorSizeKind.Pixel when value != _pixels: _pixels = value; break;
-                case GridEditorSizeKind.Star when value != _stars: _stars = value; break;
-                default: return;
+                case GridEditorSizeKind.Pixel when value != _pixels:
+                    _pixels = value;
+                    break;
+                case GridEditorSizeKind.Star when value != _stars:
+                    _stars = value;
+                    break;
+                default:
+                    return;
             }
             OnPropertyChanged();
             Changed();
@@ -129,10 +138,15 @@ public sealed partial class GridEditorLineViewModel : ObservableObject
     // ------------------------------------------------------------ Minimum, maximum, group
 
     /// <summary>The minimum in pixels; 0 writes none.</summary>
-    [ObservableProperty] public partial double MinValue { get; set; }
+    [ObservableProperty]
+    public partial double MinValue { get; set; }
+
     partial void OnMinValueChanged(double value) => Changed();
+
     /// <summary>The maximum in pixels; 0 writes none.</summary>
-    [ObservableProperty] public partial double MaxValue { get; set; }
+    [ObservableProperty]
+    public partial double MaxValue { get; set; }
+
     partial void OnMaxValueChanged(double value) => Changed();
     /// <summary>A minimum or maximum the file sets with markup or a unit: kept as written, so the number box is not shown.</summary>
     public string? MinWritten { get; }
@@ -141,7 +155,9 @@ public sealed partial class GridEditorLineViewModel : ObservableObject
     public bool HasMaxWritten => MaxWritten is not null;
 
     /// <summary>The shared size group, typed or chosen from the groups the file already uses; empty writes none.</summary>
-    [ObservableProperty] public partial string Shared { get; set; } = "";
+    [ObservableProperty]
+    public partial string Shared { get; set; } = "";
+
     partial void OnSharedChanged(string value) => Changed();
     public IReadOnlyList<string> Groups => _table.Groups;
 

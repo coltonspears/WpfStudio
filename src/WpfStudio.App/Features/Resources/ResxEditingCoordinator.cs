@@ -54,7 +54,8 @@ public sealed class ResxEditingCoordinator : IResxTableHost
 
     public ResxEditingCoordinator(IResxEditingHost host, IMessenger messenger, string dataDirectory)
     {
-        _host = host; _dataDirectory = dataDirectory;
+        _host = host;
+        _dataDirectory = dataDirectory;
         MoveToResource.OpenChanged += host.OverlayChanged;
         messenger.Register<ResxEditingCoordinator, DocumentSavedMessage>(this, static (coordinator, message) => coordinator.OnSaved(message.Document));
         _host.DocumentsChanged += UpdateActivity;
@@ -77,7 +78,11 @@ public sealed class ResxEditingCoordinator : IResxTableHost
             _savedResx[state.Path] = state.IsDirty ? Task.Run(() => ReadDiskAsync(state.Path, _host.Lifetime)) : Task.FromResult<string?>(state.Content);
         editor.ResxTable = new ResxTableViewModel(this, editor.State.Path);
         editor.ShowsResxTable = _openAsTable;
-        editor.ResxViewChosen = table => { SavePreference(table); UpdateActivity(); };
+        editor.ResxViewChosen = table =>
+        {
+            SavePreference(table);
+            UpdateActivity();
+        };
         _editors.Add(editor);
         UpdateActivity();
     }
@@ -104,8 +109,14 @@ public sealed class ResxEditingCoordinator : IResxTableHost
         var path = Path.Combine(_dataDirectory, PreferenceFile);
         bool? table = await Task.Run(async () =>
         {
-            try { return File.Exists(path) ? JsonSerializer.Deserialize<ResxPreference>(await File.ReadAllTextAsync(path))?.OpenAsTable : null; }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return null; }
+            try
+            {
+                return File.Exists(path) ? JsonSerializer.Deserialize<ResxPreference>(await File.ReadAllTextAsync(path))?.OpenAsTable : null;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+            {
+                return null;
+            }
         });
         if (table is { } value) await _host.UiDispatcher.InvokeAsync(() => _openAsTable = value);
     }
@@ -126,7 +137,13 @@ public sealed class ResxEditingCoordinator : IResxTableHost
     IUserDialogService IResxTableHost.Dialogs => _host.Dialogs;
     DocumentState? IResxTableHost.FindDocument(string path) => _host.DocumentStore.Find(path);
     IReadOnlyList<string> IResxTableHost.OpenDocumentPaths => _host.OpenDocumentPaths;
-    event Action? IResxTableHost.DocumentsChanged { add => _host.DocumentsChanged += value; remove => _host.DocumentsChanged -= value; }
+
+    event Action? IResxTableHost.DocumentsChanged
+    {
+        add => _host.DocumentsChanged += value;
+        remove => _host.DocumentsChanged -= value;
+    }
+
     void IResxTableHost.ReportStatus(string status) => _host.ReportStatus(status);
     void IResxTableHost.ReportFault(Exception fault) => _host.ReportFault(fault);
     Task IResxTableHost.GuardAsync(Func<Task> action) => _host.GuardAsync(action);
@@ -156,7 +173,11 @@ public sealed class ResxEditingCoordinator : IResxTableHost
             : $"Remove {file.DisplayName}? {name} was never saved, so closing its tab removes it.";
         if (!await _host.Dialogs.ConfirmAsync("Remove language", message)) return;
         if (_host.DocumentStore.Find(file.Path) is not null && !await _host.CloseDocumentAsync(file.Path)) return;
-        if (onDisk) { _host.Reveal(file.Path); _host.ReportStatus($"{name} is shown in File Explorer. Delete it there to remove {file.DisplayName}."); }
+        if (onDisk)
+        {
+            _host.Reveal(file.Path);
+            _host.ReportStatus($"{name} is shown in File Explorer. Delete it there to remove {file.DisplayName}.");
+        }
         else _host.ReportStatus($"Removed {file.DisplayName}.");
     }
 
@@ -189,8 +210,14 @@ public sealed class ResxEditingCoordinator : IResxTableHost
 
     private static async Task<string?> ReadDiskAsync(string path, CancellationToken token)
     {
-        try { return File.Exists(path) ? TextEncoding.Decode(await File.ReadAllBytesAsync(path, token)).Text : null; }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+        try
+        {
+            return File.Exists(path) ? TextEncoding.Decode(await File.ReadAllBytesAsync(path, token)).Text : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     // ------------------------------------------------------------------ Generated class
@@ -211,8 +238,14 @@ public sealed class ResxEditingCoordinator : IResxTableHost
         string? previous = null;
         if (_savedResx.TryGetValue(neutral.Path, out var saved))
         {
-            try { previous = await saved; }
-            catch (Exception ex) when (ex is OperationCanceledException or IOException) { previous = null; }
+            try
+            {
+                previous = await saved;
+            }
+            catch (Exception ex) when (ex is OperationCanceledException or IOException)
+            {
+                previous = null;
+            }
         }
         _savedResx[neutral.Path] = Task.FromResult<string?>(text);
         var info = await DescribeClassAsync(neutral.Path, _host.Lifetime);
@@ -248,7 +281,11 @@ public sealed class ResxEditingCoordinator : IResxTableHost
         }
         if (open is not null)
         {
-            if (open.Content != designerText) { _host.ReportStatus($"{info.DesignerName} changed while it was generated; save {neutral.Name} again to update it."); return; }
+            if (open.Content != designerText)
+            {
+                _host.ReportStatus($"{info.DesignerName} changed while it was generated; save {neutral.Name} again to update it.");
+                return;
+            }
             open.Content = generated;
             if (await _host.SaveDocumentAsync(open)) _host.ReportStatus($"Saved {neutral.Name} and updated {info.DesignerName}");
             return;
@@ -265,7 +302,10 @@ public sealed class ResxEditingCoordinator : IResxTableHost
             var path = Path.GetFullPath(Path.Combine(directory, relative.Replace('\\', Path.DirectorySeparatorChar)));
             return File.Exists(path) && new FileInfo(path).Length < 1024 * 1024 ? TextEncoding.Decode(File.ReadAllBytes(path)).Text : null;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { return null; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return null;
+        }
     }
 
     /// <summary>
@@ -291,12 +331,28 @@ public sealed class ResxEditingCoordinator : IResxTableHost
     public async Task CreateClassAsync(string neutralPath, bool isPublic)
     {
         var info = await DescribeClassAsync(neutralPath, _host.Lifetime);
-        if (info.HasClass) { _host.ReportStatus(info.Summary); return; }
-        if (info.DesignerExists) { _host.ReportStatus($"{info.DesignerName} exists and was not generated from {Path.GetFileName(neutralPath)}. Rename or remove it first."); return; }
-        if (info.Project is not { } project) { _host.ReportStatus($"No project file was found in or above the folder of {Path.GetFileName(neutralPath)}; the class takes its namespace from the project."); return; }
+        if (info.HasClass)
+        {
+            _host.ReportStatus(info.Summary);
+            return;
+        }
+        if (info.DesignerExists)
+        {
+            _host.ReportStatus($"{info.DesignerName} exists and was not generated from {Path.GetFileName(neutralPath)}. Rename or remove it first.");
+            return;
+        }
+        if (info.Project is not { } project)
+        {
+            _host.ReportStatus($"No project file was found in or above the folder of {Path.GetFileName(neutralPath)}; the class takes its namespace from the project.");
+            return;
+        }
         var text = _host.DocumentStore.Find(neutralPath)?.Content ?? await ReadDiskAsync(neutralPath, _host.Lifetime);
         string? error = "it is missing.";
-        if (text is null || ResxFile.TryParse(text, out error) is not { } parsed) { _host.ReportStatus($"{Path.GetFileName(neutralPath)} cannot be read: {error}"); return; }
+        if (text is null || ResxFile.TryParse(text, out error) is not { } parsed)
+        {
+            _host.ReportStatus($"{Path.GetFileName(neutralPath)} cannot be read: {error}");
+            return;
+        }
         var options = project.DefaultClassOptions(neutralPath, isPublic);
         var directory = Path.GetDirectoryName(neutralPath) ?? "";
         var code = ResxClassGenerator.Generate(parsed.Entries, options, relative => ReadLinkedText(directory, relative));
@@ -319,12 +375,24 @@ public sealed class ResxEditingCoordinator : IResxTableHost
 
     private async Task MoveToResourceCoreAsync(EditorViewModel editor)
     {
-        if (!editor.CanMoveToResource) { _host.ReportStatus("Move to resource works in C# and XAML files."); return; }
+        if (!editor.CanMoveToResource)
+        {
+            _host.ReportStatus("Move to resource works in C# and XAML files.");
+            return;
+        }
         var state = editor.State;
         var text = state.Content;
         var literal = editor.IsCSharp ? StringLiteralLocator.FindCSharp(text, state.CaretOffset) : StringLiteralLocator.FindXamlAttribute(text, state.CaretOffset);
-        if (literal is null) { _host.ReportStatus(editor.IsCSharp ? "Place the caret in a string literal to move it to a resource." : "Place the caret in an attribute's text to move it to a resource."); return; }
-        if (literal.NotOffered is { } reason) { _host.ReportStatus(reason); return; }
+        if (literal is null)
+        {
+            _host.ReportStatus(editor.IsCSharp ? "Place the caret in a string literal to move it to a resource." : "Place the caret in an attribute's text to move it to a resource.");
+            return;
+        }
+        if (literal.NotOffered is { } reason)
+        {
+            _host.ReportStatus(reason);
+            return;
+        }
         _host.ReportStatus("Looking for .resx files with a strongly typed class…");
         var (targets, sourceAssembly) = await FindTargetsAsync(state.Path, editor.IsXaml, _host.Lifetime);
         if (targets.Count == 0)
@@ -412,8 +480,14 @@ public sealed class ResxEditingCoordinator : IResxTableHost
     {
         var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, MaxRecursionDepth = 8 };
         IEnumerable<string> files;
-        try { files = Directory.EnumerateFiles(directory, "*.resx", options).ToArray(); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { yield break; }
+        try
+        {
+            files = Directory.EnumerateFiles(directory, "*.resx", options).ToArray();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            yield break;
+        }
         int count = 0;
         foreach (var file in files)
         {

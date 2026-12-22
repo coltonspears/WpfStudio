@@ -24,46 +24,74 @@ public sealed class UnusedCodeViewModelTests
         public WorkspaceSnapshot? Workspace { get; set; } = new(Folder + @"\Shop.sln", "10.0",
             [new("1", "App", AppProject, "net10.0", null, true, [new(Orders, "Orders.cs", "Compile")]),
              new("2", "Lib", LibProject, "net10.0", null, false, [new(Formats, "Formats.cs", "Compile")])], []);
+
         public string? ActivePath { get; set; } = Orders;
         public IReadOnlyList<XamlDocumentOverlay> OpenXamlOverlays() => [];
+
         public Dictionary<string, UnusedCodeReport> Reports = new(StringComparer.OrdinalIgnoreCase)
         {
             [AppProject] = new(true, [Finding("Spare"), Finding("Total", UnusedCodeKinds.Property, start: 40), Finding("Export", group: UnusedCodeGroups.Probably, start: 80, where: "Orders.cs line 9"),
                 Finding("Check", group: UnusedCodeGroups.TestsOnly, start: 120, canRemove: false)], 20, 1, 5, []),
             [LibProject] = new(true, [Finding("Legacy", UnusedCodeKinds.Type, path: Formats, project: LibProject, start: 0)], 8, 1, 5, ["1 XAML file could not be read"]),
         };
+
         public List<UnusedCodeRequest> Requests = [];
+
         public Task<UnusedCodeReport> FindUnusedCodeAsync(UnusedCodeRequest request, CancellationToken token)
         {
             lock (Requests) Requests.Add(request);
             return Task.FromResult(Reports[request.ProjectPath!]);
         }
+
         public UnusedCodeRemovalRequest? Removal;
         public Exception? RemovalFault;
         public WorkspaceEditResult Edits = new([new(Orders, 3, [new TextEdit(10, 30, "")], "HASH")], []);
+
         public Task<WorkspaceEditResult> RemoveUnusedCodeAsync(UnusedCodeRemovalRequest request, CancellationToken token)
         {
             Removal = request;
             return RemovalFault is { } fault ? Task.FromException<WorkspaceEditResult>(fault) : Task.FromResult(Edits);
         }
+
         /// <summary>What reached the change review, and whether it was applied: the view model itself never writes.</summary>
         public List<(string Title, WorkspaceEditResult Result)> Reviewed = [];
         public bool Accept;
         public int Applied;
+
         public Task<bool> ReviewAndApplyAsync(string title, WorkspaceEditResult result)
         {
             Reviewed.Add((title, result));
             if (Accept) Applied++;
             return Task.FromResult(Accept);
         }
+
         public (string Path, int Line, int Column)? Navigated;
-        public Task NavigateAsync(string path, int line, int column) { Navigated = (path, line, column); return Task.CompletedTask; }
+
+        public Task NavigateAsync(string path, int line, int column)
+        {
+            Navigated = (path, line, column);
+            return Task.CompletedTask;
+        }
+
         public string? Copied;
-        public bool CopyText(string text) { Copied = text; return true; }
+
+        public bool CopyText(string text)
+        {
+            Copied = text;
+            return true;
+        }
+
         public Dictionary<string, List<string>> Ignored = new(StringComparer.OrdinalIgnoreCase);
+
         public Task<IReadOnlyList<string>> LoadIgnoredAsync(string workspacePath, CancellationToken token) =>
             Task.FromResult<IReadOnlyList<string>>(Ignored.TryGetValue(workspacePath, out var keys) ? [.. keys] : []);
-        public Task SaveIgnoredAsync(string workspacePath, IReadOnlyList<string> keys, CancellationToken token) { Ignored[workspacePath] = [.. keys]; return Task.CompletedTask; }
+
+        public Task SaveIgnoredAsync(string workspacePath, IReadOnlyList<string> keys, CancellationToken token)
+        {
+            Ignored[workspacePath] = [.. keys];
+            return Task.CompletedTask;
+        }
+
         public string Status = "";
         public void ShowStatus(string status) => Status = status;
         public int OverlayChanges;

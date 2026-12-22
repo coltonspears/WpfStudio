@@ -124,7 +124,11 @@ public sealed class BindingDetailBudget(int maximumCharacters)
     {
         if (binding.Details is not { } details) return binding;
         long length = DetailCount(details);
-        if (length <= _remaining) { _remaining -= (int)length; return binding; }
+        if (length <= _remaining)
+        {
+            _remaining -= (int)length;
+            return binding;
+        }
         // The current status, category, validation flag, and source metadata remain
         // available. Omit detail payloads once the aggregate budget is exhausted.
         return binding with { Details = new("Omitted", "Unknown", null,

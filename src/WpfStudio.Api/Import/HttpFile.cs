@@ -91,7 +91,11 @@ public static partial class HttpFile
             var requestLine = lines[i++].Trim();
             var (method, url) = RequestLine(requestLine);
             // REST Client lets the query continue on the next lines, each starting with ? or &.
-            while (i < lines.Count && lines[i].Trim() is { Length: > 0 } more && (more[0] is '?' or '&')) { url += more; i++; }
+            while (i < lines.Count && lines[i].Trim() is { Length: > 0 } more && (more[0] is '?' or '&'))
+            {
+                url += more;
+                i++;
+            }
             var request = new ApiRequest { Method = method, Settings = new RequestSettings { FollowRedirects = !noRedirect } };
             var (address, query) = RequestUrl.Split(url);
             request.Url = address;
@@ -100,10 +104,18 @@ public static partial class HttpFile
             for (; i < lines.Count; i++)
             {
                 var line = lines[i];
-                if (line.Trim().Length == 0) { i++; break; }
+                if (line.Trim().Length == 0)
+                {
+                    i++;
+                    break;
+                }
                 if (line.TrimStart().StartsWith('#') || line.TrimStart().StartsWith("//", StringComparison.Ordinal)) continue;
                 var colon = line.IndexOf(':', StringComparison.Ordinal);
-                if (colon <= 0) { warnings.Add($"'{Shorten(line.Trim())}' is not a header and was left out."); continue; }
+                if (colon <= 0)
+                {
+                    warnings.Add($"'{Shorten(line.Trim())}' is not a header and was left out.");
+                    continue;
+                }
                 request.Headers.Add(new KeyValue(line[..colon].Trim(), line[(colon + 1)..].Trim()));
             }
             var bodyLines = lines.Skip(i).ToList();
@@ -209,7 +221,11 @@ public static partial class HttpFile
             {
                 var variable = match.Groups["all"].Value.Trim();
                 var source = match.Groups["request"].Value;
-                if (!byName.TryGetValue(source, out var target)) { warnings.Add($"{{{{{variable}}}}} refers to a request named '{source}', which the file does not have."); continue; }
+                if (!byName.TryGetValue(source, out var target))
+                {
+                    warnings.Add($"{{{{{variable}}}}} refers to a request named '{source}', which the file does not have.");
+                    continue;
+                }
                 if (target.Captures.Exists(capture => capture.Variable == variable)) continue;
                 var part = match.Groups["part"].Value;
                 var rest = match.Groups["rest"].Value;
@@ -220,7 +236,11 @@ public static partial class HttpFile
                     "headers" when rest.Length > 0 => new ResponseCapture { Variable = variable, Source = CaptureSource.Header, Expression = rest },
                     _ => null,
                 };
-                if (capture is null) { warnings.Add($"{{{{{variable}}}}} uses an XPath or a part of the response that cannot be captured; set a capture on '{source}' by hand."); continue; }
+                if (capture is null)
+                {
+                    warnings.Add($"{{{{{variable}}}}} uses an XPath or a part of the response that cannot be captured; set a capture on '{source}' by hand.");
+                    continue;
+                }
                 target.Captures.Add(capture);
             }
     }
@@ -288,11 +308,19 @@ public static partial class HttpFile
         bool Has(string header) => headers.Exists(existing => existing.Name.Equals(header, StringComparison.OrdinalIgnoreCase));
         switch (auth.Kind)
         {
-            case AuthKind.Bearer when !Has("Authorization"): headers.Add(("Authorization", "Bearer " + Reference(auth.Token, "token"))); break;
-            case AuthKind.OAuth2 when !Has("Authorization"): headers.Add(("Authorization", "Bearer {{accessToken}}")); break;
+            case AuthKind.Bearer when !Has("Authorization"):
+                headers.Add(("Authorization", "Bearer " + Reference(auth.Token, "token")));
+                break;
+            case AuthKind.OAuth2 when !Has("Authorization"):
+                headers.Add(("Authorization", "Bearer {{accessToken}}"));
+                break;
             // REST Client's form: it encodes the pair itself.
-            case AuthKind.Basic when !Has("Authorization"): headers.Add(("Authorization", "Basic " + auth.UserName + ":" + Reference(auth.Password, "password"))); break;
-            case AuthKind.ApiKey when auth.KeyLocation == ApiKeyLocation.Header && auth.KeyName.Trim().Length > 0 && !Has(auth.KeyName.Trim()): headers.Add((auth.KeyName.Trim(), Reference(auth.KeyValue, "apiKey"))); break;
+            case AuthKind.Basic when !Has("Authorization"):
+                headers.Add(("Authorization", "Basic " + auth.UserName + ":" + Reference(auth.Password, "password")));
+                break;
+            case AuthKind.ApiKey when auth.KeyLocation == ApiKeyLocation.Header && auth.KeyName.Trim().Length > 0 && !Has(auth.KeyName.Trim()):
+                headers.Add((auth.KeyName.Trim(), Reference(auth.KeyValue, "apiKey")));
+                break;
         }
         var contentType = request.BodyMode switch
         {
@@ -353,8 +381,14 @@ public static partial class HttpFile
     private static string Decode(string text)
     {
         if (text.Contains("{{", StringComparison.Ordinal)) return text;
-        try { return Uri.UnescapeDataString(text.Replace('+', ' ')); }
-        catch (UriFormatException) { return text; }
+        try
+        {
+            return Uri.UnescapeDataString(text.Replace('+', ' '));
+        }
+        catch (UriFormatException)
+        {
+            return text;
+        }
     }
 
     private static string Shorten(string text) => text.Length > 60 ? text[..60] + "…" : text;

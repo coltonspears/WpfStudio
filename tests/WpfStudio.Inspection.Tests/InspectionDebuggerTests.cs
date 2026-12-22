@@ -43,7 +43,10 @@ public sealed class InspectionDebuggerTests
             await inspection.DisconnectAsync(timeout.Token);
             await debugger.StopAsync(cancellationToken: timeout.Token);
         }
-        finally { Environment.SetEnvironmentVariable(variable, previous); }
+        finally
+        {
+            Environment.SetEnvironmentVariable(variable, previous);
+        }
     }
 
     [Fact]

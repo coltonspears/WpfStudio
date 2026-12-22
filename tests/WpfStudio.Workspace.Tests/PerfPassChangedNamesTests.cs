@@ -143,8 +143,16 @@ public sealed class PerfPassChangedNamesTests
                 Assert.True(expected.SequenceEqual(actual), $"Edit {edit} ({change.Span} -> \"{change.NewText}\"): expected [{string.Join(", ", expected)}], got [{string.Join(", ", actual)}]");
                 compared++;
                 // Keep editing the edited text, as typing does, but start again from the original when it has grown too far.
-                if (changed.Length > source.Length * 3 || changed.Length < 20) { text = SourceText.From(source); tree = CSharpSyntaxTree.ParseText(text, new CSharpParseOptions(LanguageVersion.Preview)); }
-                else { text = changed; tree = after; }
+                if (changed.Length > source.Length * 3 || changed.Length < 20)
+                {
+                    text = SourceText.From(source);
+                    tree = CSharpSyntaxTree.ParseText(text, new CSharpParseOptions(LanguageVersion.Preview));
+                }
+                else
+                {
+                    text = changed;
+                    tree = after;
+                }
             }
         }
         Assert.True(compared >= 2000, $"Only {compared} edits were compared.");

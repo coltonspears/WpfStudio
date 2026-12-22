@@ -37,7 +37,11 @@ public static class MergeConflicts
             var separator = FindMarker(text, "=======", currentStart);
             var end = separator < 0 ? -1 : FindMarker(text, ">>>>>>>", separator);
             var nested = FindMarker(text, "<<<<<<<", currentStart);
-            if (separator < 0 || end < 0 || nested >= 0 && nested < end) { position = currentStart; continue; } // Incomplete or nested: skip.
+            if (separator < 0 || end < 0 || nested >= 0 && nested < end)
+            {
+                position = currentStart;
+                continue;
+            } // Incomplete or nested: skip.
             string? baseText = null;
             var currentEnd = separator;
             if (baseMarker >= 0 && baseMarker < separator)

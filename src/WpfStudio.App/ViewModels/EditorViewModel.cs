@@ -50,10 +50,16 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
     private long _semanticRevision;
     private bool _disposed;
     private readonly Action<string> _report;
+
     public EditorViewModel(DocumentState state, WorkspaceClient workspace, XamlCompletionService xaml, IUiDispatcher dispatcher, Action<string> report,
         XamlResourceContext? resources = null)
     {
-        State = state; _workspace = workspace; _xaml = xaml; _dispatcher = dispatcher; _report = report; _resources = resources;
+        State = state;
+        _workspace = workspace;
+        _xaml = xaml;
+        _dispatcher = dispatcher;
+        _report = report;
+        _resources = resources;
         _analysisWork = new(_lifetime.Token);
         _codeLensWork = new(_lifetime.Token);
         _gitChanges = new(_lifetime.Token);
@@ -77,15 +83,22 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
         }
         ContentChanged(this, EventArgs.Empty);
     }
+
     public DocumentState State { get; }
     /// <summary>The editor settings its surface follows; without any, the surface keeps its defaults.</summary>
     public EditorPreferences? Preferences { get; init; }
+
     /// <summary>The rendered view of the text, for the kinds of file that have one.</summary>
     public DocumentPreviewViewModel? Preview
     {
         get;
-        init { field = value; if (value is not null) value.LineRequested += NavigateToLine; }
+        init
+        {
+            field = value;
+            if (value is not null) value.LineRequested += NavigateToLine;
+        }
     }
+
     /// <summary>Where this editor and its surface record what a keystroke costs; without one nothing is recorded.</summary>
     public PerfMonitor? Performance { get; init; }
     /// <summary>Experimental member ranking and line suggestions. It decides for itself whether it is on.</summary>
@@ -106,19 +119,32 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
     private long _codeActionsVersion = -1;
     public ObservableCollection<int> BreakpointLines { get; } = [];
     public ObservableCollection<BreakpointMarker> BreakpointMarkers { get; } = [];
-    [RelayCommand] private void Action(EditorAction action) => ActionRequested?.Invoke(action);
+
+    [RelayCommand]
+    private void Action(EditorAction action) => ActionRequested?.Invoke(action);
+
     public event Action<EditorAction>? ActionRequested;
     /// <summary>Paired XAML, code-behind and view-model files shown in the editor context bar.</summary>
     public ObservableCollection<RelatedFile> RelatedFiles { get; } = [];
-    [RelayCommand] private void OpenRelated(RelatedFile? file) { if (file != null) OpenRequested?.Invoke(file.Path); }
+
+    [RelayCommand]
+    private void OpenRelated(RelatedFile? file)
+    {
+        if (file != null) OpenRequested?.Invoke(file.Path);
+    }
+
     public event Action<string>? OpenRequested;
+
     /// <summary>Folder breadcrumb relative to the workspace, e.g. "CounterApp › Views".</summary>
-    [ObservableProperty] public partial string Location { get; set; } = "";
+    [ObservableProperty]
+    public partial string Location { get; set; } = "";
+
     public string FileName => State.Name;
     public bool IsViewModel => State.Name.EndsWith("ViewModel.cs", StringComparison.OrdinalIgnoreCase);
     public bool IsCSharp => State.Extension == ".cs";
     public bool IsXaml => State.Extension == ".xaml";
     public string IconKind => WpfStudio.App.Controls.FileIconKindConverter.KindFor(State.Path);
+
     /// <summary>Human-readable document kind for the context bar and status bar.</summary>
     public string KindLabel => State.Name switch
     {
@@ -126,6 +152,7 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
         var name when name.EndsWith("ViewModel.cs", StringComparison.OrdinalIgnoreCase) => "View model",
         _ => FileType.Label
     };
+
     public string LanguageLabel => FileType.Language;
     /// <summary>What kind of file this is: its colours, folding, comments and preview.</summary>
     public FileType FileType => FileTypes.For(State.Path);
@@ -134,6 +161,7 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
     public int SelectionStart { get; private set; }
     public int SelectionLength { get; private set; }
     public string SelectedText => State.Content.Substring(Math.Clamp(SelectionStart, 0, State.Content.Length), Math.Clamp(SelectionLength, 0, State.Content.Length - Math.Clamp(SelectionStart, 0, State.Content.Length)));
+
     public void UpdateSelection(int start, int length)
     {
         if (SelectionStart != start || SelectionLength != length)
@@ -141,20 +169,29 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
             Interlocked.Increment(ref _selectionRevision);
             ClearQuickFixes();
         }
-        SelectionStart = start; SelectionLength = length; ContextChanged?.Invoke();
+        SelectionStart = start;
+        SelectionLength = length;
+        ContextChanged?.Invoke();
     }
+
     internal long QuickFixContextRevision => Volatile.Read(ref _quickFixContextRevision);
     internal long SelectionRevision => Volatile.Read(ref _selectionRevision);
     public event Action<int>? BreakpointRequested;
     public event Action? NavigationRequested;
     public event Action<EditorSelection>? SelectionRequested;
-    [ObservableProperty] public partial int ExecutionLine { get; set; } = -1;
+
+    [ObservableProperty]
+    public partial int ExecutionLine { get; set; } = -1;
+
     /// <summary>Semantic colouring and inline hints for <see cref="DecorationsVersion"/>; the editor maps them through later edits.</summary>
     public IReadOnlyList<SemanticSpan> SemanticSpans { get; private set; } = [];
     public IReadOnlyList<InlayHint> InlayHints { get; private set; } = [];
     public long DecorationsVersion { get; private set; } = -1;
     public event Action? DecorationsChanged;
-    [ObservableProperty] public partial bool ShowInlayHints { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool ShowInlayHints { get; set; } = true;
+
     /// <summary>Reference counts after declarations, including XAML uses; computed after typing pauses.</summary>
     public IReadOnlyList<CodeLensEntry> CodeLenses { get; private set; } = [];
     public long CodeLensVersion { get; private set; } = -1;
@@ -166,19 +203,29 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
     /// <summary>Asks to run the test above which the lens is or, with true, to debug it.</summary>
     public event Action<CodeLensEntry, bool>? TestRequested;
     public void RequestTest(CodeLensEntry entry, bool debug) => TestRequested?.Invoke(entry, debug);
+
     /// <summary>Has the lenses say the outcomes again, if there are any above tests.</summary>
-    public void RefreshTestOutcomes() { if (CodeLenses.Any(entry => entry.Test is not null)) CodeLensChanged?.Invoke(); }
-    [ObservableProperty] public partial bool ShowCodeLens { get; set; } = true;
+    public void RefreshTestOutcomes()
+    {
+        if (CodeLenses.Any(entry => entry.Test is not null)) CodeLensChanged?.Invoke();
+    }
+
+    [ObservableProperty]
+    public partial bool ShowCodeLens { get; set; } = true;
+
     /// <summary>Whether the open projects hold this file, or may once they have loaded; set by the shell. Only their files get lenses.</summary>
     public Func<bool>? IsInWorkspace { get; init; }
+
     /// <summary>
     /// Rows for this text are still to come. The editor leaves room for them when it first draws the file, rather than
     /// moving the code down once they arrive.
     /// </summary>
     public bool AwaitsCodeLens => IsCSharp && !IsReadOnly && CodeLensVersion != State.Version
         && (ShowCodeLens || ShowInlineBlame && (AwaitsBlame || BlameFailed || Blame.Count > 0)) && IsInWorkspace?.Invoke() == true;
+
     /// <summary>The last attempt to get the lenses failed. The next edit or change to the projects tries again.</summary>
     public bool CodeLensFailed { get; private set; }
+
     private void SetCodeLensFailed(bool failed)
     {
         // A failure is always announced: it may be the first answer since the projects loaded, and the rows may no longer be awaited.
@@ -186,19 +233,31 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
         CodeLensFailed = failed;
         if (CodeLensVersion != State.Version) CodeLensChanged?.Invoke();
     }
+
     // Lens rows also carry Git history, so declarations are still needed while blame is shown.
     partial void OnShowCodeLensChanged(bool value) => UpdateLensRows();
+
     private void UpdateLensRows()
     {
-        if (ShowCodeLens || ShowInlineBlame) { if (CodeLensVersion != State.Version) ScheduleCodeLens(State.Version); }
-        else { _codeLensWork.Cancel(); CodeLenses = []; CodeLensVersion = -1; }
+        if (ShowCodeLens || ShowInlineBlame)
+        {
+            if (CodeLensVersion != State.Version) ScheduleCodeLens(State.Version);
+        }
+        else
+        {
+            _codeLensWork.Cancel();
+            CodeLenses = [];
+            CodeLensVersion = -1;
+        }
         CodeLensChanged?.Invoke();
     }
+
     // Set by an analysis that may change the counts and cleared by the first to finish, so one cancelled by a diagnostics-only analysis still counts.
     private bool _codeLensDue;
     // Another file's method bodies changed since these counts, and they can use this file's symbols.
     private bool _countsBehind;
     private const int CodeLensRetries = 2;
+
     private void ScheduleCodeLens(long version, int attempt = 0)
     {
         _codeLensWork.Cancel();
@@ -208,7 +267,10 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
         _codeLensWork.ScheduleBackgroundAsync(TimeSpan.FromMilliseconds(CodeLensVersion < 0 ? 300 : 1500), async token =>
         {
             CodeLensResult result;
-            try { result = await _workspace.GetCodeLensAsync(new(State.Path, version), token); }
+            try
+            {
+                result = await _workspace.GetCodeLensAsync(new(State.Path, version), token);
+            }
             // The worker turns requests away while it synchronizes buffers and XAML fields, and nothing else will ask again until the next edit.
             catch (Exception) when (!token.IsCancellationRequested)
             {
@@ -226,16 +288,22 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
             }, token);
         }).Forget(); // Optional: a failure leaves the previous lenses.
     }
+
     internal void ShowCounts(CodeLensResult result)
     {
         if (_disposed || result.Version != State.Version) return;
-        CodeLenses = result.Entries; CodeLensVersion = result.Version;
+        CodeLenses = result.Entries;
+        CodeLensVersion = result.Version;
         CodeLensChanged?.Invoke();
     }
+
     /// <summary>Asks the editor to collapse (true) or expand (false) every folding.</summary>
     public event Action<bool>? FoldingRequested;
     public void SetAllFolded(bool folded) => FoldingRequested?.Invoke(folded);
-    [ObservableProperty] public partial string LanguageStatus { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string LanguageStatus { get; set; } = "";
+
     private void NavigateToLine(int line)
     {
         var offset = 0;
@@ -244,9 +312,20 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
             offset += end + (content[offset + end] == '\r' && offset + end + 1 < content.Length && content[offset + end + 1] == '\n' ? 2 : 1);
         Navigate(offset);
     }
-    public void Navigate(int offset) { Preview?.RevealSource(); RestoreCaret(offset); }
+
+    public void Navigate(int offset)
+    {
+        Preview?.RevealSource();
+        RestoreCaret(offset);
+    }
+
     /// <summary>Puts the caret back where it was. Unlike <see cref="Navigate"/> it leaves a preview shown instead of the text as it is: nobody asked to see the place.</summary>
-    public void RestoreCaret(int offset) { State.CaretOffset = Math.Clamp(offset, 0, State.Content.Length); NavigationRequested?.Invoke(); }
+    public void RestoreCaret(int offset)
+    {
+        State.CaretOffset = Math.Clamp(offset, 0, State.Content.Length);
+        NavigationRequested?.Invoke();
+    }
+
     public void RestoreSelection(int caret, int start, int length)
     {
         Preview?.RevealSource();
@@ -257,10 +336,18 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
         UpdateSelection(start, length);
         SelectionRequested?.Invoke(new(caret, start, length));
     }
-    public void ReportCaret(int line, int column, int offset) { State.CaretOffset = offset; State.CaretLine = line; State.CaretColumn = column; }
+
+    public void ReportCaret(int line, int column, int offset)
+    {
+        State.CaretOffset = offset;
+        State.CaretLine = line;
+        State.CaretColumn = column;
+    }
+
     /// <summary>The diagnostics covering an offset, most severe first, as many as the hover card has room for.</summary>
     public IReadOnlyList<WorkspaceDiagnostic> DiagnosticsAt(int offset) =>
         Diagnostics.Where(d => offset >= d.Start && offset < d.Start + Math.Max(1, d.Length)).OrderBy(d => d.Severity switch { "Error" => 0, "Warning" => 1, _ => 2 }).Take(4).ToArray();
+
     public void ToggleBreakpoint(int line) => BreakpointRequested?.Invoke(line);
     /// <summary>Asks the attached editor to expand a snippet at the caret, wrapping any selection the snippet supports.</summary>
     public event Action<WpfStudio.Core.Text.CodeSnippet>? SnippetRequested;
@@ -274,15 +361,23 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
     /// <summary>Asks the attached editor to select the next larger piece of syntax (true) or go back to the one before it (false).</summary>
     public event Action<bool>? SelectionResizeRequested;
     public void ResizeSelection(bool extend) => SelectionResizeRequested?.Invoke(extend);
+
     /// <summary>The pieces of code or markup around a selection. Empty for other text, and while the worker cannot answer: words, brackets and lines still are there to select.</summary>
     internal async Task<IReadOnlyList<TextRange>> SelectionRangesAsync(int start, int length, CancellationToken token = default)
     {
         var text = State.Content;
         if (IsXaml) return XamlOutline.Around(text, start, length, token).Select(range => new TextRange(range.Start, range.Length)).ToArray();
         if (!IsCSharp || !_workspace.IsConnected) return [];
-        try { return (await _workspace.GetSelectionRangesAsync(new(State.Path, text, start, length), token)).Select(range => new TextRange(range.Start, range.Length)).ToArray(); }
-        catch (Exception) when (!token.IsCancellationRequested) { return []; }
+        try
+        {
+            return (await _workspace.GetSelectionRangesAsync(new(State.Path, text, start, length), token)).Select(range => new TextRange(range.Start, range.Length)).ToArray();
+        }
+        catch (Exception) when (!token.IsCancellationRequested)
+        {
+            return [];
+        }
     }
+
     /// <summary>The types and members, or the named elements and resources, this file declares; null when its language has none or the worker is needed and away.</summary>
     internal async Task<IReadOnlyList<OutlineEntry>?> OutlineAsync(CancellationToken token = default) =>
         IsXaml ? XamlOutline.Declarations(State.Content, token) : IsCSharp && _workspace.IsConnected ? await _workspace.GetOutlineAsync(new(State.Path, State.Content), token) : null;
@@ -302,6 +397,7 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
         LanguageStatus = $"{next.Severity}{(next.Id.Length > 0 ? " " + next.Id : "")}: {next.Message}";
         return true;
     }
+
     private void ContentChanged(object? sender, EventArgs e)
     {
         if (_disposed) return;
@@ -311,6 +407,7 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
         using (Performance?.Measure(PerfAreas.Edit, "text changed: Git margin and blame")) OnGitContentChanged();
         using (Performance?.Measure(PerfAreas.Edit, "text changed: analysis start")) StartAnalysisAsync(debounce: true).Forget(ReportFault);
     }
+
     private void StatePropertyChanged(object? sender, PropertyChangedEventArgs args)
     {
         if (args.PropertyName == nameof(DocumentState.Title)) OnPropertyChanged(nameof(Title));
@@ -321,17 +418,20 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
             ContextChanged?.Invoke();
         }
     }
+
     private void CSharpModelChanged(object? sender, string path)
     {
         if (!StringComparer.OrdinalIgnoreCase.Equals(System.IO.Path.GetFullPath(State.Path), path))
             SemanticStateChanged(sender, EventArgs.Empty);
     }
+
     // Another file's method bodies cannot affect this file's diagnostics, but they can use its symbols. Nothing shows
     // the counts until this tab does, so they wait for that rather than being counted again on every keystroke there.
     private void CSharpBodyChanged(object? sender, string path)
     {
         if (!StringComparer.OrdinalIgnoreCase.Equals(System.IO.Path.GetFullPath(State.Path), path)) _countsBehind = true;
     }
+
     /// <summary>Catches up on reference counts other files may have changed while this tab was in the background.</summary>
     public void RefreshCountsIfBehind()
     {
@@ -340,6 +440,7 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
         _countsBehind = false;
         ScheduleCodeLens(State.Version);
     }
+
     private void SemanticStateChanged(object? sender, EventArgs e)
     {
         // Invalidate in-flight responses before the UI dispatcher processes the notification.
@@ -358,10 +459,16 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
             }
         });
     }
+
     // Nothing semantic changed, so results replace in place and same-version observations stay valid.
     private void ProjectDiagnosticsChanged(object? sender, EventArgs e) =>
-        _dispatcher.Post(() => { if (!_disposed) StartAnalysisAsync(debounce: false, countsChanged: false).Forget(ReportFault); });
+        _dispatcher.Post(() =>
+        {
+            if (!_disposed) StartAnalysisAsync(debounce: false, countsChanged: false).Forget(ReportFault);
+        });
+
     public Task RefreshAnalysisAsync(CancellationToken token = default) => StartAnalysisAsync(debounce: false, token);
+
     private Task StartAnalysisAsync(bool debounce, CancellationToken token = default, bool countsChanged = true)
     {
         if (_disposed) return Task.CompletedTask;
@@ -383,17 +490,27 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
         return _analysisWork.RunAsync(debounce ? TimeSpan.FromMilliseconds(350) : TimeSpan.Zero,
             ct => AnalyzeAsync(text, version, semanticRevision, resources, ct), token);
     }
+
     private XamlResourceSnapshot CaptureResources() => _resources?.Capture() ?? new(0, []);
+
     private bool IsCurrentAnalysis(long version, long semanticRevision, long resourceGeneration, CancellationToken token) =>
         !_disposed && !token.IsCancellationRequested && version == State.Version && semanticRevision == Volatile.Read(ref _semanticRevision)
         && (!IsXaml || _resources?.IsCurrent(resourceGeneration) != false);
+
     private async Task AnalyzeAsync(string text, long version, long semanticRevision, XamlResourceSnapshot resources, CancellationToken token)
     {
         // An analysis that was overtaken says nothing about the lenses: the one that overtook it is still to bring them.
-        void PostNoCodeLens() => _dispatcher.Post(() => { if (IsCurrentAnalysis(version, semanticRevision, resources.Generation, token)) SetCodeLensFailed(true); });
+        void PostNoCodeLens() => _dispatcher.Post(() =>
+        {
+            if (IsCurrentAnalysis(version, semanticRevision, resources.Generation, token)) SetCodeLensFailed(true);
+        });
         try
         {
-            if (!_workspace.IsConnected) { PostNoCodeLens(); return; }
+            if (!_workspace.IsConnected)
+            {
+                PostNoCodeLens();
+                return;
+            }
             if (!IsCurrentAnalysis(version, semanticRevision, resources.Generation, token)) return;
             IReadOnlyList<WorkspaceDiagnostic> diagnostics;
             EditorDecorationsResult? decorations = null;
@@ -417,8 +534,14 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
                 if (!result.Accepted || result.Version != version) return;
                 diagnostics = result.Diagnostics;
                 // Colouring and hints are optional and refresh with the next analysis; diagnostics apply regardless.
-                try { decorations = await _workspace.GetEditorDecorationsAsync(new(State.Path, version), token); }
-                catch (Exception ex) when (ex is not OperationCanceledException) { decorations = null; }
+                try
+                {
+                    decorations = await _workspace.GetEditorDecorationsAsync(new(State.Path, version), token);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    decorations = null;
+                }
             }
             else return;
             await _dispatcher.InvokeAsync(() =>
@@ -430,10 +553,16 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
                 LanguageStatus = status ?? ""; // Counts are shown by the status bar's error and warning summary.
                 if (decorations is { } current && current.Version == version)
                 {
-                    SemanticSpans = current.Spans; InlayHints = current.Hints; DecorationsVersion = version;
+                    SemanticSpans = current.Spans;
+                    InlayHints = current.Hints;
+                    DecorationsVersion = version;
                     DecorationsChanged?.Invoke();
                 }
-                if (IsCSharp && _codeLensDue) { _codeLensDue = false; ScheduleCodeLens(version); }
+                if (IsCSharp && _codeLensDue)
+                {
+                    _codeLensDue = false;
+                    ScheduleCodeLens(version);
+                }
             }, token);
         }
         catch (OperationCanceledException) { }
@@ -449,11 +578,13 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
             }, CancellationToken.None);
         }
     }
+
     public async Task SyncAsync(CancellationToken token = default)
     {
         if ((IsCSharp || IsXaml) && _workspace.IsConnected && !IsReadOnly)
             await _workspace.UpdateDocumentAsync(new(State.Path, State.Content, State.Version, Analyze: false), token);
     }
+
     public async Task<CompletionResult> CompleteAsync(int offset, CancellationToken token = default)
     {
         if (State.Extension == ".xaml")
@@ -472,8 +603,14 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
                     if (!IsCurrentAnalysis(version, semanticRevision, resources.Generation, token)) return new(version, offset, 0, []);
                     if (result.Available && result.Completion is { } completion && completion.Version == version) return completion;
                 }
-                catch (OperationCanceledException) { throw; }
-                catch (Exception ex) { _report(ex.Message); }
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    _report(ex.Message);
+                }
             }
             token.ThrowIfCancellationRequested();
             if (!IsCurrentAnalysis(version, semanticRevision, resources.Generation, token)) return new(version, offset, 0, []);
@@ -485,18 +622,22 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
         var completions = await _workspace.GetCompletionsAsync(new(State.Path, offset, State.Version), token);
         return CodeAssist is { } assist ? await assist.RankCompletionsAsync(content, completions, token) : completions;
     }
+
     public Task<string?> SuggestLineAsync(int offset, CancellationToken token = default) =>
         SuggestsLines ? CodeAssist!.SuggestLineAsync(State.Content, offset, token) : Task.FromResult<string?>(null);
+
     public async Task<TextEdit?> CompletionEditAsync(CompletionEntry entry, long version, CancellationToken token = default)
     {
         if (State.Extension != ".cs") return null;
         return await _workspace.GetCompletionEditAsync(new(State.Path, version, entry.Id), token);
     }
+
     public async Task<QuickInfoResult?> CompletionDetailsAsync(CompletionEntry entry, long version, CancellationToken token = default)
     {
         if (State.Extension != ".cs" || !_workspace.IsConnected) return null;
         return await _workspace.GetCompletionDetailsAsync(new(State.Path, version, entry.Id), token);
     }
+
     /// <summary>The overloads of the call the offset is in, with the argument being typed; null outside a call, or when the answer is for older text.</summary>
     public async Task<SignatureHelpResult?> SignatureHelpAsync(int offset, CancellationToken token = default)
     {
@@ -506,8 +647,10 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
         var result = await _workspace.GetSignatureHelpAsync(new(State.Path, Math.Clamp(offset, 0, State.Content.Length), version), token);
         return result.Version == version && version == State.Version && result.Signatures.Count > 0 ? result : null;
     }
+
     /// <summary>Evaluates an expression while the debugger is paused; set by the shell. Returns null when unavailable.</summary>
     public Func<string, CancellationToken, Task<string?>>? DataTipEvaluator { get; set; }
+
     /// <summary>The expression a DataTip or Add watch would use at <paramref name="offset"/>: the selection when it contains the offset, else the hovered member chain.</summary>
     public string? DebugExpressionAt(int offset)
     {
@@ -516,22 +659,27 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
             return SelectedText.Trim() is { Length: > 0 } selected ? selected : null;
         return WpfStudio.Core.Text.DebugExpressionLocator.Find(State.Content, offset)?.Expression;
     }
+
     /// <summary>Evaluates an expression while paused, as a value whose members can be opened; set by the shell. Preferred to <see cref="DataTipEvaluator"/> when set.</summary>
     public Func<string, CancellationToken, Task<WpfStudio.Runtime.Debugging.DebugVariableViewModel?>>? DataTipValueEvaluator { get; set; }
     /// <summary>Adds an expression to the debugger's watches, from a data tip; set by the shell.</summary>
     public Func<string, Task>? DataTipWatch { get; set; }
+
     public async Task<WpfStudio.Runtime.Debugging.DebugVariableViewModel?> DataTipValueAsync(int offset, CancellationToken token = default)
     {
         if (DataTipValueEvaluator is not { } evaluate || DebugExpressionAt(offset) is not { } expression) return null;
         return await evaluate(expression, token);
     }
+
     public async Task<string?> DataTipAsync(int offset, CancellationToken token = default)
     {
         if (DataTipEvaluator is not { } evaluate || DebugExpressionAt(offset) is not { } expression) return null;
         return await evaluate(expression, token);
     }
+
     /// <summary>Set by the attached editor, so tidying edits keep the caret, selection and undo history; false when it cannot apply them.</summary>
     public Func<IReadOnlyList<WpfStudio.Core.Text.TextReplacement>, bool>? ApplyReplacements { get; set; }
+
     /// <summary>Trims trailing whitespace and adds a final line break, as the settings ask, before an explicit save.</summary>
     public void TidyForSave(bool trimTrailingWhitespace, bool ensureFinalNewline)
     {
@@ -540,8 +688,11 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
         if (edits.Count == 0) return;
         if (ApplyReplacements?.Invoke(edits) != true) State.Content = WpfStudio.Core.Text.WhitespaceCleanup.Apply(State.Content, edits);
     }
+
     /// <summary>Hovering code shows its signature and documentation; diagnostics and debugger values show either way.</summary>
-    [ObservableProperty] public partial bool ShowQuickInfo { get; set; } = true;
+    [ObservableProperty]
+    public partial bool ShowQuickInfo { get; set; } = true;
+
     public async Task<QuickInfoResult?> QuickInfoAsync(int offset, CancellationToken token = default)
     {
         if (!IsCSharp || IsReadOnly || _disposed || !_workspace.IsConnected) return null;
@@ -550,6 +701,7 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
         var result = await _workspace.GetQuickInfoAsync(new(State.Path, Math.Clamp(offset, 0, State.Content.Length), version), token);
         return result is not null && result.Version == version && version == State.Version ? result : null;
     }
+
     public async Task<XamlHoverInfo?> HoverAsync(int offset, CancellationToken token = default)
     {
         if (!IsXaml || _disposed || !_workspace.IsConnected || _xamlContextUnavailable is not null) return null;
@@ -559,10 +711,15 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
         var result = await _workspace.GetXamlHoverAsync(request, token);
         return IsCurrentAnalysis(version, revision, resources.Generation, token) && _workspace.IsConnected ? result : null;
     }
+
     public async Task RefreshQuickFixesAsync(int offset, CancellationToken token = default)
     {
         ClearQuickFixes();
-        if (IsCSharp) { await RefreshCSharpActionsAsync(offset, token); return; }
+        if (IsCSharp)
+        {
+            await RefreshCSharpActionsAsync(offset, token);
+            return;
+        }
         if (!IsXaml || IsReadOnly || _disposed || !_workspace.IsConnected || _xamlContextUnavailable is not null) return;
         _quickFixRequest = CancellationTokenSource.CreateLinkedTokenSource(token);
         token = _quickFixRequest.Token;
@@ -594,6 +751,7 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
             _report(ex.Message);
         }
     }
+
     /// <summary>Lists Roslyn fixes and refactorings for the selection when it contains <paramref name="offset"/>, else for the caret.</summary>
     private async Task RefreshCSharpActionsAsync(int offset, CancellationToken token)
     {
@@ -602,7 +760,11 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
         token = _quickFixRequest.Token;
         long contextRevision = QuickFixContextRevision;
         int start = Math.Clamp(offset, 0, State.Content.Length), length = 0;
-        if (SelectionLength > 0 && offset >= SelectionStart && offset <= SelectionStart + SelectionLength) { start = SelectionStart; length = SelectionLength; }
+        if (SelectionLength > 0 && offset >= SelectionStart && offset <= SelectionStart + SelectionLength)
+        {
+            start = SelectionStart;
+            length = SelectionLength;
+        }
         try
         {
             await SyncAsync(token);
@@ -625,7 +787,9 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
             _report(ex.Message);
         }
     }
-    [RelayCommand] private async Task ApplyCSharpCodeActionAsync(CodeActionEntry? action)
+
+    [RelayCommand]
+    private async Task ApplyCSharpCodeActionAsync(CodeActionEntry? action)
     {
         if (action is null || _disposed || IsReadOnly || !_workspace.IsConnected || _codeActionsVersion != State.Version
             || !CodeActions.Any(item => ReferenceEquals(item.Action, action)))
@@ -634,11 +798,23 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
             LanguageStatus = "The document changed. Press Ctrl+. again.";
             return;
         }
-        try { if (CSharpCodeActionApplier is { } apply) await apply(this, action); }
-        catch (Exception ex) { LanguageStatus = ex.Message; _report(ex.Message); }
-        finally { ClearQuickFixes(); }
+        try
+        {
+            if (CSharpCodeActionApplier is { } apply) await apply(this, action);
+        }
+        catch (Exception ex)
+        {
+            LanguageStatus = ex.Message;
+            _report(ex.Message);
+        }
+        finally
+        {
+            ClearQuickFixes();
+        }
     }
-    [RelayCommand] private async Task ApplyCodeActionAsync(XamlCodeAction? action)
+
+    [RelayCommand]
+    private async Task ApplyCodeActionAsync(XamlCodeAction? action)
     {
         if (action is null || _disposed || IsReadOnly || !_workspace.IsConnected ||
             !action.Edit.Path.Equals(State.Path, StringComparison.OrdinalIgnoreCase) ||
@@ -654,9 +830,17 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
         {
             if (XamlCodeActionApplier is { } apply) await apply(this, action);
         }
-        catch (Exception ex) { LanguageStatus = ex.Message; _report(ex.Message); }
-        finally { ClearQuickFixes(); }
+        catch (Exception ex)
+        {
+            LanguageStatus = ex.Message;
+            _report(ex.Message);
+        }
+        finally
+        {
+            ClearQuickFixes();
+        }
     }
+
     private void ClearQuickFixes()
     {
         Interlocked.Increment(ref _quickFixContextRevision);
@@ -668,8 +852,14 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
         CodeActions.Clear();
         _codeActionsVersion = -1;
     }
+
     /// <summary>For a request nobody awaits: shows its fault on the status line and in the output. Safe on any thread.</summary>
-    public void ReportFault(Exception fault) => _dispatcher.Post(() => { if (!_disposed) LanguageStatus = fault.Message; _report(fault.Message); });
+    public void ReportFault(Exception fault) => _dispatcher.Post(() =>
+    {
+        if (!_disposed) LanguageStatus = fault.Message;
+        _report(fault.Message);
+    });
+
     public void Dispose()
     {
         if (_disposed) return;

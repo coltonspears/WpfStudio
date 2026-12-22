@@ -192,6 +192,7 @@ public sealed class DiagnosticSuppressionTests(ITestOutputHelper output)
         public const string Id = "TST001";
         private static readonly DiagnosticDescriptor Rule = new(Id, "Method", "{0}", "Testing", DiagnosticSeverity.Warning, isEnabledByDefault: true);
         public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => [Rule];
+
         public override void Initialize(AnalysisContext context)
         {
             context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);

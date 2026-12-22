@@ -28,14 +28,19 @@ public sealed class EditorSettingsTests
             restored.Load(loaded.Editor);
             Assert.Equal(preferences.ToSettings(), restored.ToSettings());
 
-            restored.FontSize = 400; restored.TabSize = 0; restored.FontFamily = " ";
+            restored.FontSize = 400;
+            restored.TabSize = 0;
+            restored.FontFamily = " ";
             Assert.Equal(EditorPreferences.MaximumFontSize, restored.FontSize);
             Assert.Equal(1, restored.TabSize);
             Assert.Equal(EditorSettings.DefaultFontFamily, restored.FontFamily);
             restored.ResetCommand.Execute(null);
             Assert.Equal(new EditorSettings(), restored.ToSettings());
         }
-        finally { Directory.Delete(directory, true); }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
     }
 
     [Fact]
@@ -58,7 +63,10 @@ public sealed class EditorSettingsTests
     {
         var fonts = new FontCatalog();
         var listed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        fonts.PropertyChanged += (_, args) => { if (args.PropertyName == nameof(FontCatalog.Families)) listed.TrySetResult(); };
+        fonts.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(FontCatalog.Families)) listed.TrySetResult();
+        };
         await Task.Run(() => Assert.Empty(fonts.Families));
         await listed.Task.WaitAsync(TimeSpan.FromSeconds(60));
         Assert.NotEmpty(fonts.Families);
@@ -72,7 +80,10 @@ public sealed class EditorSettingsTests
         var preferences = new EditorPreferences(fonts);
         preferences.Load(new EditorSettings { FontFamily = missing });
         var listed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        preferences.PropertyChanged += (_, args) => { if (args.PropertyName == nameof(EditorPreferences.FontFamilyChoices)) listed.TrySetResult(); };
+        preferences.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(EditorPreferences.FontFamilyChoices)) listed.TrySetResult();
+        };
 
         // Reading the list starts reading the installed families; the saved family is offered before and after.
         Assert.Equal(missing, preferences.FontFamilyChoices[0]);
@@ -99,7 +110,8 @@ public sealed class EditorSettingsTests
         using var model = new EditorViewModel(new DocumentState(Path.Combine(Path.GetTempPath(), "Preferences.cs"), "class C { }"), workspace, new XamlCompletionService(), new InlineDispatcher(), _ => { }) { Preferences = preferences };
         var editor = new EditorSurface { ViewModel = model };
         editor.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent));
-        preferences.FontSize = 20; preferences.WordWrap = true;
+        preferences.FontSize = 20;
+        preferences.WordWrap = true;
         Assert.Equal(20, editor.FontSize);
         Assert.True(editor.WordWrap);
         editor.RaiseEvent(new RoutedEventArgs(FrameworkElement.UnloadedEvent));
@@ -126,9 +138,19 @@ public sealed class EditorSettingsTests
             SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(dispatcher));
             _ = dispatcher.BeginInvoke(async () =>
             {
-                try { await action(); completion.SetResult(); }
-                catch (Exception exception) { completion.SetException(exception); }
-                finally { dispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
+                try
+                {
+                    await action();
+                    completion.SetResult();
+                }
+                catch (Exception exception)
+                {
+                    completion.SetException(exception);
+                }
+                finally
+                {
+                    dispatcher.BeginInvokeShutdown(DispatcherPriority.Background);
+                }
             });
             Dispatcher.Run();
         });

@@ -19,14 +19,19 @@ public sealed partial class ShellViewModel
     private readonly StartupSetChoice _chooseSeveralProjects = new("Several projects…", opensEditor: true);
     private StartupSetChoice? _chosenSetChoice;
     private bool _updatingStartupChoices;
-    private ILaunchSetPlumbing? _launchSetPlumbing;
-    private LaunchSetRunner? _launchSetRunner;
 
     /// <summary>The workspace's launch sets and their editor. Made when first asked for, by the run toolbar, and not before.</summary>
     public LaunchSetsViewModel LaunchSets => _launchSets ?? CreateLaunchSets();
 
     /// <summary>What the startup dropdown lists: the projects, then the chosen launch set while there is one, then "Several projects…".</summary>
-    public ObservableCollection<object> StartupChoices { get { _ = LaunchSets; return _startupChoices!; } }
+    public ObservableCollection<object> StartupChoices
+    {
+        get
+        {
+            _ = LaunchSets;
+            return _startupChoices!;
+        }
+    }
 
     /// <summary>The startup dropdown's selection: the chosen launch set, else the startup project. Choosing a project leaves the set.</summary>
     public object? StartupChoice
@@ -57,11 +62,11 @@ public sealed partial class ShellViewModel
     /// <summary>The run plumbing launch sets start their projects through; tests replace it with a recording fake.</summary>
     internal ILaunchSetPlumbing LaunchSetPlumbing
     {
-        get => _launchSetPlumbing ??= new LaunchSetPlumbing(_build, Debugger);
-        set => _launchSetPlumbing = value;
+        get => field ??= new LaunchSetPlumbing(_build, Debugger);
+        set => field = value;
     }
 
-    private LaunchSetRunner LaunchSetRunner => _launchSetRunner ??= new(this, WorkspaceLifecycle, DocumentSessions, BuildAndLaunch, () => LaunchSetPlumbing);
+    private LaunchSetRunner LaunchSetRunner => field ??= new(this, WorkspaceLifecycle, DocumentSessions, BuildAndLaunch, () => LaunchSetPlumbing);
 
     private LaunchSetsViewModel CreateLaunchSets()
     {
@@ -85,7 +90,10 @@ public sealed partial class ShellViewModel
 
     private void WatchForLaunchSets(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(StartupProject)) { if (_launchSets?.Chosen is null) OnPropertyChanged(nameof(StartupChoice)); }
+        if (e.PropertyName == nameof(StartupProject))
+        {
+            if (_launchSets?.Chosen is null) OnPropertyChanged(nameof(StartupChoice));
+        }
         else if (e.PropertyName == nameof(Workspace)) LaunchSets.SetWorkspaceAsync(Workspace?.Path).Forget(ReportBackgroundFault);
     }
 
@@ -93,7 +101,10 @@ public sealed partial class ShellViewModel
     {
         if (e.PropertyName == nameof(LaunchSetsViewModel.Chosen)) ShowChosenSet();
         // The designer's native preview would cover the editor.
-        else if (e.PropertyName == nameof(LaunchSetsViewModel.IsOpen)) { if (LaunchSets.IsOpen) Designer.IsOverlayOpen = true; else UpdateDesignerOverlay(); }
+        else if (e.PropertyName == nameof(LaunchSetsViewModel.IsOpen))
+        {
+            if (LaunchSets.IsOpen) Designer.IsOverlayOpen = true; else UpdateDesignerOverlay();
+        }
     }
 
     private void ShowChosenSet()
@@ -106,7 +117,10 @@ public sealed partial class ShellViewModel
             _chosenSetChoice = LaunchSets.Chosen is { } set ? new StartupSetChoice(set.Name, opensEditor: false) : null;
             if (_chosenSetChoice is not null) choices.Insert(choices.IndexOf(_chooseSeveralProjects), _chosenSetChoice);
         }
-        finally { _updatingStartupChoices = false; }
+        finally
+        {
+            _updatingStartupChoices = false;
+        }
         OnPropertyChanged(nameof(StartupChoice));
     }
 
@@ -139,16 +153,28 @@ public sealed partial class ShellViewModel
                     break;
             }
         }
-        finally { _updatingStartupChoices = false; }
+        finally
+        {
+            _updatingStartupChoices = false;
+        }
         OnPropertyChanged(nameof(StartupChoice));
     }
 
     /// <summary>Opens the launch set editor with the solution's runnable projects.</summary>
-    [RelayCommand] private Task ChooseStartupProjectsAsync() => GuardAsync(async () =>
+    [RelayCommand]
+    private Task ChooseStartupProjectsAsync() => GuardAsync(async () =>
     {
-        if (Workspace is null) { Status = "Open a solution first, then choose the projects to start"; return; }
+        if (Workspace is null)
+        {
+            Status = "Open a solution first, then choose the projects to start";
+            return;
+        }
         var runnable = Projects.Where(project => project.IsExecutable).ToArray();
-        if (runnable.Length == 0) { Status = "This solution has no project that can be started"; return; }
+        if (runnable.Length == 0)
+        {
+            Status = "This solution has no project that can be started";
+            return;
+        }
         await LaunchSets.SetWorkspaceAsync(Workspace.Path);
         await LaunchSets.OpenAsync(runnable, StartupProject?.ProjectPath);
     });

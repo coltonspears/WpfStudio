@@ -154,7 +154,10 @@ public sealed class TestRunSetupInvocationTests
             }
             return 0;
         });
-        var result = await new BuildService().RunTestsAsync(request, step => { lock (output) output.Add(step.Text); });
+        var result = await new BuildService().RunTestsAsync(request, step =>
+        {
+            lock (output) output.Add(step.Text);
+        });
         return (result, starts, output);
     }
 
@@ -183,7 +186,10 @@ public sealed class TestRunSetupInvocationTests
             Assert.Contains(SecretValue(), start.ArgumentList);
             Assert.Contains("--blame •••", echo, StringComparison.Ordinal);
         }
-        finally { Directory.Delete(Path.GetDirectoryName(project)!, recursive: true); }
+        finally
+        {
+            Directory.Delete(Path.GetDirectoryName(project)!, recursive: true);
+        }
     }
 
     [Fact]
@@ -200,11 +206,17 @@ public sealed class TestRunSetupInvocationTests
                 return Task.FromResult(1);
             });
             var setup = new TestRunSetup(Environment: [new("SHOP_PROBE", SecretValue()), new("SHOP_MODE", "plain")]);
-            await new BuildService().RunTestsAsync(new(project, "Debug", Setup: setup), step => { lock (output) output.Add(step.Text); });
+            await new BuildService().RunTestsAsync(new(project, "Debug", Setup: setup), step =>
+            {
+                lock (output) output.Add(step.Text);
+            });
             Assert.Contains("  Expected: on, actual: ••• and plain", output);
             Assert.DoesNotContain(output, line => line.Contains(SecretValue(), StringComparison.Ordinal));
         }
-        finally { Directory.Delete(Path.GetDirectoryName(project)!, recursive: true); }
+        finally
+        {
+            Directory.Delete(Path.GetDirectoryName(project)!, recursive: true);
+        }
     }
 
     [Fact]
@@ -217,7 +229,10 @@ public sealed class TestRunSetupInvocationTests
             var start = Assert.Single(starts);
             Assert.Equal(("1", "1", "1"), (start.Environment["VSTEST_HOST_DEBUG"], start.Environment["VSTEST_DEBUG_NOBP"], start.Environment["TESTINGPLATFORM_WAIT_ATTACH_DEBUGGER"]));
         }
-        finally { Directory.Delete(Path.GetDirectoryName(project)!, recursive: true); }
+        finally
+        {
+            Directory.Delete(Path.GetDirectoryName(project)!, recursive: true);
+        }
     }
 
     [Fact]
@@ -234,7 +249,10 @@ public sealed class TestRunSetupInvocationTests
             Assert.Equal("FullyQualifiedName=Shop.Cart.Odd&DisplayName=Shop.Cart.Odd\\(s: \"a,b\"\\)", TestFilter.ForCase(odd.Single(one => one.Case == "(s: \"a,b\")"), odd).Filter);
             Assert.Single(starts);
         }
-        finally { Directory.Delete(Path.GetDirectoryName(project)!, recursive: true); }
+        finally
+        {
+            Directory.Delete(Path.GetDirectoryName(project)!, recursive: true);
+        }
     }
 
     [Fact]
@@ -247,7 +265,10 @@ public sealed class TestRunSetupInvocationTests
             var error = await Assert.ThrowsAsync<FileNotFoundException>(() => RunAsync(new(project, Setup: new(gone))));
             Assert.Contains("Choose another one, or None", error.Message, StringComparison.Ordinal);
         }
-        finally { Directory.Delete(Path.GetDirectoryName(project)!, recursive: true); }
+        finally
+        {
+            Directory.Delete(Path.GetDirectoryName(project)!, recursive: true);
+        }
     }
 
     [Fact]
@@ -261,7 +282,10 @@ public sealed class TestRunSetupInvocationTests
             Assert.False(result.HasResults);
             Assert.Contains(output, line => line.Contains("set UseMicrosoftTestingPlatformRunner to true", StringComparison.Ordinal));
         }
-        finally { Directory.Delete(Path.GetDirectoryName(project)!, recursive: true); }
+        finally
+        {
+            Directory.Delete(Path.GetDirectoryName(project)!, recursive: true);
+        }
     }
 
     [Fact]
@@ -274,7 +298,10 @@ public sealed class TestRunSetupInvocationTests
             Assert.Equal((TestRunSetupRunner.VSTest, false), (inspected.Runner, inspected.IsEvaluated));
             Assert.Equal("", inspected.Note);
         }
-        finally { Directory.Delete(Path.GetDirectoryName(project)!, recursive: true); }
+        finally
+        {
+            Directory.Delete(Path.GetDirectoryName(project)!, recursive: true);
+        }
     }
 
     // ------------------------------------------------------------------ The command as people read it
@@ -291,7 +318,9 @@ public sealed class TestRunSetupInvocationTests
     public void TheEchoNamesTheVariablesAndHidesEveryValue()
     {
         var start = new ProcessStartInfo("dotnet");
-        start.ArgumentList.Add("test"); start.ArgumentList.Add("--filter"); start.ArgumentList.Add("Name=" + SecretValue());
+        start.ArgumentList.Add("test");
+        start.ArgumentList.Add("--filter");
+        start.ArgumentList.Add("Name=" + SecretValue());
         var text = TestRunSetupCommand.Describe(start, new(Environment: [new("A", SecretValue()), new("B", "xy")]));
         Assert.Equal("> dotnet test --filter Name=•••" + Environment.NewLine + "  Environment: A, B (values not shown)", text);
     }

@@ -23,8 +23,10 @@ public sealed record VerifiedInspectionSource(DocumentStore Store, DocumentState
     InspectionModule Module, Func<bool> ContextIsCurrent, FileStream ReadLease) : IDisposable
 {
     private readonly long _version = Document.Version;
+
     public bool IsCurrent() => ContextIsCurrent() && ReferenceEquals(Store.Find(Document.Path), Document)
         && Document.Version == _version && string.Equals(Document.Content, Text, StringComparison.Ordinal);
+
     public void Dispose() => ReadLease.Dispose();
 }
 
@@ -110,6 +112,9 @@ public sealed class InspectionSourceVerifier(IInspectionSourceHost host, Documen
             stream = null;
             return (verified, location.Status);
         }
-        finally { stream?.Dispose(); }
+        finally
+        {
+            stream?.Dispose();
+        }
     }
 }

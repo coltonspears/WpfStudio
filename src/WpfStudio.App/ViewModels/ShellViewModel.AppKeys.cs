@@ -7,16 +7,14 @@ namespace WpfStudio.App.ViewModels;
 /// <summary>WPF > Keyboard map of this app…: the overlay of the keys of the app the solution builds, and its host.</summary>
 public sealed partial class ShellViewModel : IAppKeysHost
 {
-    private AppKeysViewModel? _appKeys;
-
     /// <summary>The overlay's model, made when first asked for; it does no work until it is opened.</summary>
     public AppKeysViewModel AppKeys
     {
         get
         {
-            if (_appKeys is not null) return _appKeys;
+            if (field is not null) return field;
             var keys = new AppKeysViewModel(this);
-            _appKeys = keys;
+            field = keys;
             keys.OpenChanged += () =>
             {
                 UpdateDesignerOverlay();

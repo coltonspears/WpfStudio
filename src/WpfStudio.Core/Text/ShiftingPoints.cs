@@ -17,7 +17,12 @@ public sealed class ShiftingPoints<T>
         _items = [.. points.OrderBy(point => point.Position).DistinctBy(point => point.Position)];
         Count = _items.Length;
     }
-    public void Clear() { _items = []; Count = 0; }
+
+    public void Clear()
+    {
+        _items = [];
+        Count = 0;
+    }
 
     public void Shift(int offset, int removed, int inserted)
     {
@@ -42,7 +47,11 @@ public sealed class ShiftingPoints<T>
     public int FirstAtOrAfter(int position)
     {
         int low = 0, high = Count;
-        while (low < high) { var middle = (low + high) / 2; if (_items[middle].Position < position) low = middle + 1; else high = middle; }
+        while (low < high)
+        {
+            var middle = (low + high) / 2;
+            if (_items[middle].Position < position) low = middle + 1; else high = middle;
+        }
         return low;
     }
 }

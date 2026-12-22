@@ -7,6 +7,7 @@ namespace WpfStudio.Workspace.Xaml;
 internal sealed class XamlResourceSchema(Compilation compilation, CancellationToken token)
 {
     private readonly SchemaTypeResolver _types = new(compilation, token);
+
     private readonly IAssemblySymbol[] _frameworkAssemblies = compilation.SourceModule.ReferencedAssemblySymbols
         .Where(assembly => assembly.Identity.Name == "PresentationFramework").Take(2).ToArray();
 

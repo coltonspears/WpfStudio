@@ -47,13 +47,20 @@ public sealed class WorkspaceStateStoreTests
     {
         public ManualResetEventSlim Entered { get; } = new();
         public ManualResetEventSlim Release { get; } = new();
+
         public IEnumerator<string> GetEnumerator()
         {
             Entered.Set();
             Release.Wait(TimeSpan.FromSeconds(30));
             return ((IEnumerable<string>)items).GetEnumerator();
         }
+
         IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
-        public void Dispose() { Entered.Dispose(); Release.Dispose(); }
+
+        public void Dispose()
+        {
+            Entered.Dispose();
+            Release.Dispose();
+        }
     }
 }

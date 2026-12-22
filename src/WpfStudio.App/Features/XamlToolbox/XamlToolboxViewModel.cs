@@ -28,6 +28,7 @@ public sealed record XamlToolboxRow(XamlToolboxControl Control, string Group)
     public string Title => Control.Title;
     public string Description => Control.Description;
     public string Category => Control.CategoryLabel;
+
     public string Icon => Control.Category switch
     {
         XamlToolboxCategory.Layout => "Grid", XamlToolboxCategory.Input => "Input", XamlToolboxCategory.Data => "List", XamlToolboxCategory.TextAndMedia => "Text",
@@ -48,19 +49,34 @@ public sealed partial class XamlToolboxViewModel(IXamlToolboxHost host) : Observ
     private XamlToolboxBindings _bindings = XamlToolboxBindings.None;
     private XamlToolboxCaretContext? _context;
 
-    [ObservableProperty] public partial bool IsOpen { get; private set; }
+    [ObservableProperty]
+    public partial bool IsOpen { get; private set; }
+
     partial void OnIsOpenChanged(bool value) => host.OverlayChanged();
-    [ObservableProperty] public partial string Query { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string Query { get; set; } = "";
+
     partial void OnQueryChanged(string value) => Filter();
-    [ObservableProperty] public partial IReadOnlyList<XamlToolboxRow> Rows { get; private set; } = [];
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(InsertCommand))] public partial XamlToolboxRow? Selected { get; set; }
-    partial void OnSelectedChanged(XamlToolboxRow? value) => OnPropertyChanged(nameof(Preview));
+
+    [ObservableProperty]
+    public partial IReadOnlyList<XamlToolboxRow> Rows { get; private set; } = [];
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(InsertCommand))]
+    [NotifyPropertyChangedFor(nameof(Preview))]
+    public partial XamlToolboxRow? Selected { get; set; }
+
     /// <summary>Where the bindings come from, or that they are placeholders.</summary>
-    [ObservableProperty] public partial string BindingNote { get; private set; } = "";
+    [ObservableProperty]
+    public partial string BindingNote { get; private set; } = "";
+
     /// <summary>A note about the place the element goes, such as a parent that already has its one child; empty when there is none.</summary>
-    [ObservableProperty] public partial string PlaceNote { get; private set; } = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPlaceNote))]
+    public partial string PlaceNote { get; private set; } = "";
+
     public bool HasPlaceNote => PlaceNote.Length > 0;
-    partial void OnPlaceNoteChanged(string value) => OnPropertyChanged(nameof(HasPlaceNote));
 
     /// <summary>The XAML the selected entry inserts, with the bindings known so far.</summary>
     public string Preview => Selected is { } row ? XamlToolboxCatalog.Preview(Render(row.Control, Prefix(row.Control)?.Prefix)) : "";
@@ -72,12 +88,25 @@ public sealed partial class XamlToolboxViewModel(IXamlToolboxHost host) : Observ
     /// <summary>Opens on <paramref name="editor"/>, as its context menu asks.</summary>
     public async Task OpenOnAsync(EditorViewModel? editor)
     {
-        if (editor is null || !editor.IsXaml) { host.ShowStatus("Open a XAML file to insert a control"); return; }
-        if (editor.IsReadOnly) { host.ShowStatus("This file is read-only"); return; }
+        if (editor is null || !editor.IsXaml)
+        {
+            host.ShowStatus("Open a XAML file to insert a control");
+            return;
+        }
+        if (editor.IsReadOnly)
+        {
+            host.ShowStatus("This file is read-only");
+            return;
+        }
         var caret = Math.Clamp(editor.State.CaretOffset, 0, editor.State.Content.Length);
         var context = XamlToolboxCaret.Classify(editor.State.Content, caret);
-        if (context.Problem is { } problem) { host.ShowStatus(problem); return; }
-        _editor = editor; _context = context;
+        if (context.Problem is { } problem)
+        {
+            host.ShowStatus(problem);
+            return;
+        }
+        _editor = editor;
+        _context = context;
         _controls = [.. XamlToolboxCatalog.All, .. host.ProjectControls(editor)];
         _bindings = XamlToolboxBindings.None;
         BindingNote = "Looking for the view model's properties…";
@@ -97,12 +126,22 @@ public sealed partial class XamlToolboxViewModel(IXamlToolboxHost host) : Observ
 
     private async Task ProbeBindingsAsync(EditorViewModel editor, int caret)
     {
-        _probe?.Cancel(); _probe?.Dispose();
+        _probe?.Cancel();
+        _probe?.Dispose();
         var probe = _probe = new CancellationTokenSource();
         XamlToolboxBindings bindings;
-        try { bindings = await editor.XamlToolboxBindingsAsync(caret, probe.Token); }
-        catch (OperationCanceledException) { return; }
-        catch (Exception) when (!probe.IsCancellationRequested) { bindings = XamlToolboxBindings.None; } // Placeholders are the answer when the worker cannot help.
+        try
+        {
+            bindings = await editor.XamlToolboxBindingsAsync(caret, probe.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (Exception) when (!probe.IsCancellationRequested)
+        {
+            bindings = XamlToolboxBindings.None;
+        } // Placeholders are the answer when the worker cannot help.
         // A later opening, or a closed palette, makes this answer stale.
         if (probe.IsCancellationRequested || !ReferenceEquals(_probe, probe) || !ReferenceEquals(editor, _editor)) return;
         _bindings = bindings;
@@ -116,17 +155,27 @@ public sealed partial class XamlToolboxViewModel(IXamlToolboxHost host) : Observ
         Selected = Rows.Count > 0 ? Rows[0] : null;
     }
 
-    [RelayCommand] private void Next() => Move(1);
-    [RelayCommand] private void Previous() => Move(-1);
+    [RelayCommand]
+    private void Next() => Move(1);
+
+    [RelayCommand]
+    private void Previous() => Move(-1);
+
     private void Move(int step)
     {
         if (Rows.Count == 0) return;
         var index = Selected is null ? -1 : IndexOf(Selected);
         Selected = Rows[Math.Clamp(index + step, 0, Rows.Count - 1)];
     }
-    private int IndexOf(XamlToolboxRow row) { for (var i = 0; i < Rows.Count; i++) if (ReferenceEquals(Rows[i], row)) return i; return -1; }
 
-    [RelayCommand] public void Close()
+    private int IndexOf(XamlToolboxRow row)
+    {
+        for (var i = 0; i < Rows.Count; i++) if (ReferenceEquals(Rows[i], row)) return i;
+        return -1;
+    }
+
+    [RelayCommand]
+    public void Close()
     {
         _probe?.Cancel();
         IsOpen = false;
@@ -144,21 +193,36 @@ public sealed partial class XamlToolboxViewModel(IXamlToolboxHost host) : Observ
     {
         if (Selected is not { } row || _editor is not { } editor) return;
         Close();
-        if (!host.ShowsDocument(editor) || editor.IsReadOnly) { host.ShowStatus("The file closed before the control was inserted"); return; }
+        if (!host.ShowsDocument(editor) || editor.IsReadOnly)
+        {
+            host.ShowStatus("The file closed before the control was inserted");
+            return;
+        }
         host.Activate(editor);
         var text = editor.State.Content;
         var caret = Math.Clamp(editor.State.CaretOffset, 0, text.Length);
         var context = XamlToolboxCaret.Classify(text, caret);
-        if (context.Problem is { } problem) { host.ShowStatus(problem); return; }
+        if (context.Problem is { } problem)
+        {
+            host.ShowStatus(problem);
+            return;
+        }
         var declaration = Prefix(row.Control, text);
-        if (row.Control.ClrNamespace is not null && declaration is null) { host.ShowStatus("This file has no root element to declare the control's namespace on"); return; }
+        if (row.Control.ClrNamespace is not null && declaration is null)
+        {
+            host.ShowStatus("This file has no root element to declare the control's namespace on");
+            return;
+        }
         _context = context;
         var plan = XamlToolboxInsertion.Plan(text, caret, Render(row.Control, declaration?.Prefix));
         editor.InsertXamlToolbox(plan, declaration);
         host.ShowStatus(context.OneChildWarning ?? (declaration is { AddsDeclaration: true } ? $"Inserted {row.Title} and declared xmlns:{declaration.Prefix}." : $"Inserted {row.Title}. Tab moves between its values; Enter finishes."));
         if (_recent is { } recent)
         {
-            try { await recent.UseAsync(row.Control.Id); }
+            try
+            {
+                await recent.UseAsync(row.Control.Id);
+            }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { } // The list is a convenience; a failed write loses only its order.
         }
     }

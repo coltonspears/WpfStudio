@@ -27,13 +27,25 @@ public sealed record ViewSnapshotPictures(BitmapSource? Approved, BitmapSource? 
         var problems = new List<string>();
         if (approvedPng is not null)
         {
-            try { approved = SnapshotPng.Decode(approvedPng); }
-            catch (InvalidDataException exception) { problems.Add("The approved snapshot could not be read: " + exception.Message); }
+            try
+            {
+                approved = SnapshotPng.Decode(approvedPng);
+            }
+            catch (InvalidDataException exception)
+            {
+                problems.Add("The approved snapshot could not be read: " + exception.Message);
+            }
         }
         if (currentPng is not null)
         {
-            try { current = SnapshotPng.Decode(currentPng); }
-            catch (InvalidDataException exception) { problems.Add("The render could not be read: " + exception.Message); }
+            try
+            {
+                current = SnapshotPng.Decode(currentPng);
+            }
+            catch (InvalidDataException exception)
+            {
+                problems.Add("The render could not be read: " + exception.Message);
+            }
         }
         token.ThrowIfCancellationRequested();
         SnapshotComparison? comparison = approved is not null && current is not null ? SnapshotComparer.Compare(approved, current, options, keepMask: true) : null;
@@ -46,7 +58,11 @@ public sealed record ViewSnapshotPictures(BitmapSource? Approved, BitmapSource? 
             var faded = new byte[current.Pixels.Length];
             for (int pixel = 0, offset = 0; pixel < mask.Length; pixel++, offset += 4)
             {
-                if (mask[pixel] != 0) { BinaryPrimitives.WriteUInt32LittleEndian(faded.AsSpan(offset, 4), Highlight); continue; }
+                if (mask[pixel] != 0)
+                {
+                    BinaryPrimitives.WriteUInt32LittleEndian(faded.AsSpan(offset, 4), Highlight);
+                    continue;
+                }
                 // Unchanged pixels fade towards white, so that the changes stand out and the layout still shows where they are.
                 for (int channel = 0; channel < 3; channel++) faded[offset + channel] = (byte)(255 - (255 - current.Pixels[offset + channel]) / 4);
                 faded[offset + 3] = 0xFF;
@@ -65,8 +81,16 @@ public sealed record ViewSnapshotPictures(BitmapSource? Approved, BitmapSource? 
             int left = region.X - 2, top = region.Y - 2, right = region.Right + 1, bottom = region.Bottom + 1;
             for (int ring = 0; ring < 2; ring++)
             {
-                for (int x = left + ring; x <= right - ring; x++) { Set(copy, width, height, x, top + ring); Set(copy, width, height, x, bottom - ring); }
-                for (int y = top + ring; y <= bottom - ring; y++) { Set(copy, width, height, left + ring, y); Set(copy, width, height, right - ring, y); }
+                for (int x = left + ring; x <= right - ring; x++)
+                {
+                    Set(copy, width, height, x, top + ring);
+                    Set(copy, width, height, x, bottom - ring);
+                }
+                for (int y = top + ring; y <= bottom - ring; y++)
+                {
+                    Set(copy, width, height, left + ring, y);
+                    Set(copy, width, height, right - ring, y);
+                }
             }
         }
         return new(width, height, copy);

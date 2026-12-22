@@ -140,7 +140,11 @@ public sealed class TemporaryPropertyEditsTests(PreviewFixture fixture)
             Assert.Equal(longText, ScalarPropertyValues.ToEditableText(typeof(string), longText));
             Assert.False(ScalarPropertyValues.TryConvert(typeof(Uri), "https://example.com", false, out _, out _));
         }
-        finally { CultureInfo.CurrentCulture = previous; TypeDescriptor.RemoveProvider(trap, typeof(Thickness)); }
+        finally
+        {
+            CultureInfo.CurrentCulture = previous;
+            TypeDescriptor.RemoveProvider(trap, typeof(Thickness));
+        }
         return true;
     });
 
@@ -274,8 +278,14 @@ public sealed class TemporaryPropertyEditsTests(PreviewFixture fixture)
         var weak = fixture.OnDispatcher(() => CreateWeakTarget(editor));
         for (int attempt = 0; attempt < 8 && Alive(weak); attempt++)
         {
-            fixture.OnDispatcher(() => { Flush(); return true; });
-            GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
+            fixture.OnDispatcher(() =>
+            {
+                Flush();
+                return true;
+            });
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
         }
         Assert.False(Alive(weak));
         Assert.Empty(editor.GetEditedTargets());
@@ -313,7 +323,9 @@ public sealed class TemporaryPropertyEditsTests(PreviewFixture fixture)
         else BindingOperations.SetBinding(target, EditProbe.EditValueProperty, binding);
         Flush();
     }
+
     private static void Flush() => Dispatcher.CurrentDispatcher.Invoke(static () => { }, DispatcherPriority.ApplicationIdle);
+
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static WeakReference<DependencyObject> CreateWeakTarget(TemporaryPropertyEdits editor)
     {
@@ -322,6 +334,7 @@ public sealed class TemporaryPropertyEditsTests(PreviewFixture fixture)
         Assert.True(editor.Apply(target, EditProbe.EditValueProperty, "Temporary").Success);
         return new(target);
     }
+
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static bool Alive(WeakReference<DependencyObject> weak) => weak.TryGetTarget(out _);
 
@@ -329,24 +342,49 @@ public sealed class TemporaryPropertyEditsTests(PreviewFixture fixture)
     {
         public static readonly DependencyProperty EditValueProperty = DependencyProperty.Register(nameof(EditValue), typeof(string), typeof(EditProbe),
             new FrameworkPropertyMetadata("Default", FrameworkPropertyMetadataOptions.BindsTwoWayByDefault));
-        public string? EditValue { get => (string?)GetValue(EditValueProperty); set => SetValue(EditValueProperty, value); }
+
+        public string? EditValue
+        {
+            get => (string?)GetValue(EditValueProperty);
+            set => SetValue(EditValueProperty, value);
+        }
     }
+
     public sealed class CounterSource : INotifyPropertyChanged
     {
         private string? _value = "Original";
         public int Writes { get; private set; }
-        public string? Value { get => _value; set { _value = value; Writes++; PropertyChanged?.Invoke(this, new(nameof(Value))); } }
+
+        public string? Value
+        {
+            get => _value;
+            set
+            {
+                _value = value;
+                Writes++;
+                PropertyChanged?.Invoke(this, new(nameof(Value)));
+            }
+        }
+
         public event PropertyChangedEventHandler? PropertyChanged;
     }
+
     private sealed class MultiConverter : IMultiValueConverter
     {
         public int ConvertBackCalls;
         public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture) => values[0];
-        public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture) { ConvertBackCalls++; return [value]; }
+
+        public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture)
+        {
+            ConvertBackCalls++;
+            return [value];
+        }
     }
+
     private sealed class ConverterTrapProvider : TypeDescriptionProvider
     {
         public override ICustomTypeDescriptor GetTypeDescriptor(Type objectType, object? instance) => new TrapDescriptor();
+
         private sealed class TrapDescriptor : CustomTypeDescriptor
         {
             public override TypeConverter GetConverter() => throw new InvalidOperationException("Application converter must not be invoked.");

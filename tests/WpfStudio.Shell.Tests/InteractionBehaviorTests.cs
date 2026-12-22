@@ -13,8 +13,11 @@ public sealed partial class InteractionBehaviorTests
 {
     private sealed partial class Model : ObservableObject
     {
-        [ObservableProperty] public partial object? Node { get; set; }
-        [ObservableProperty] public partial bool WantsFocus { get; set; }
+        [ObservableProperty]
+        public partial object? Node { get; set; }
+
+        [ObservableProperty]
+        public partial bool WantsFocus { get; set; }
     }
 
     [Fact]
@@ -24,7 +27,8 @@ public sealed partial class InteractionBehaviorTests
         var first = new TreeViewItem { Header = "first" };
         var second = new TreeViewItem { Header = "second" };
         var tree = new TreeView { DataContext = model };
-        tree.Items.Add(first); tree.Items.Add(second);
+        tree.Items.Add(first);
+        tree.Items.Add(second);
         Interaction.SetTrackSelection(tree, true);
         BindingOperations.SetBinding(tree, Interaction.SelectionSourceProperty, new Binding(nameof(Model.Node)));
         await Dispatcher.Yield(DispatcherPriority.ContextIdle);
@@ -68,7 +72,10 @@ public sealed partial class InteractionBehaviorTests
                 Assert.False(model.WantsFocus); // Cleared, so that the next request raises a change.
             }
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     });
 
     [Fact]
@@ -98,7 +105,10 @@ public sealed partial class InteractionBehaviorTests
             list.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, PresentationSource.FromVisual(list), Environment.TickCount, Key.Enter) { RoutedEvent = Keyboard.KeyDownEvent });
             Assert.Equal(["second", "first"], opened);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     });
 
     [Fact]
@@ -113,14 +123,19 @@ public sealed partial class InteractionBehaviorTests
         try
         {
             await Dispatcher.Yield(DispatcherPriority.ContextIdle); // A combo box cannot open before it has loaded.
-            box.IsDropDownOpen = true; box.IsDropDownOpen = false;
+            box.IsDropDownOpen = true;
+            box.IsDropDownOpen = false;
             Assert.Equal(0, runs);
 
             allowed = true;
-            box.IsDropDownOpen = true; box.IsDropDownOpen = false;
+            box.IsDropDownOpen = true;
+            box.IsDropDownOpen = false;
             Assert.Equal(1, runs);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
     });
 
     [Fact]
@@ -149,9 +164,19 @@ public sealed partial class InteractionBehaviorTests
             SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(dispatcher));
             dispatcher.BeginInvoke(async () =>
             {
-                try { await action(); completion.SetResult(); }
-                catch (Exception exception) { completion.SetException(exception); }
-                finally { dispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
+                try
+                {
+                    await action();
+                    completion.SetResult();
+                }
+                catch (Exception exception)
+                {
+                    completion.SetException(exception);
+                }
+                finally
+                {
+                    dispatcher.BeginInvokeShutdown(DispatcherPriority.Background);
+                }
             });
             Dispatcher.Run();
         });

@@ -17,8 +17,15 @@ public sealed partial class EventProviderRow(EventProviderChoice choice, Action<
     [ObservableProperty]
     public partial int Level { get; set; } = choice.Level;
 
-    partial void OnIsCheckedChanged(bool value) { if (!_syncing) changed(this); }
-    partial void OnLevelChanged(int value) { if (!_syncing && IsChecked) changed(this); }
+    partial void OnIsCheckedChanged(bool value)
+    {
+        if (!_syncing) changed(this);
+    }
+
+    partial void OnLevelChanged(int value)
+    {
+        if (!_syncing && IsChecked) changed(this);
+    }
 
     /// <summary>Shows what the text says about this provider, without writing it back.</summary>
     internal void Show(string? entry)
@@ -29,7 +36,10 @@ public sealed partial class EventProviderRow(EventProviderChoice choice, Action<
             IsChecked = entry is not null;
             Level = entry is null ? Choice.Level : EventProviderChoices.LevelOf(entry) ?? 5;
         }
-        finally { _syncing = false; }
+        finally
+        {
+            _syncing = false;
+        }
     }
 }
 
@@ -55,7 +65,13 @@ public sealed partial class PerformanceProfilerViewModel
         // A typed entry keeps its own keywords and arguments when only its level is chosen here.
         string? entry = !row.IsChecked ? null : existing is not null ? EventProviderChoices.WithLevel(existing, row.Level) : EventProviderChoices.Entry(row.Choice, row.Level);
         _writingProviders = true;
-        try { ExtraProviders = EventProviderChoices.Set(ExtraProviders, row.Name, entry); }
-        finally { _writingProviders = false; }
+        try
+        {
+            ExtraProviders = EventProviderChoices.Set(ExtraProviders, row.Name, entry);
+        }
+        finally
+        {
+            _writingProviders = false;
+        }
     }
 }

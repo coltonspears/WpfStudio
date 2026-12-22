@@ -36,17 +36,28 @@ public sealed partial class ShellViewModel : ICodingAgentHost
         return new(editor.State.Path, start, end);
     }
 
-    [RelayCommand] private Task OpenAgentsAsync() => GuardAsync(async () => { ToolRequested?.Invoke(Workbenches.Agents); await CodingAgents.InitializeAsync(); });
+    [RelayCommand]
+    private Task OpenAgentsAsync() => GuardAsync(async () =>
+    {
+        ToolRequested?.Invoke(Workbenches.Agents);
+        await CodingAgents.InitializeAsync();
+    });
 
     /// <summary>Types a reference to the current file, with the selected lines, into the agent's prompt.</summary>
-    [RelayCommand] private Task SendToAgentAsync() => GuardAsync(async () =>
+    [RelayCommand]
+    private Task SendToAgentAsync() => GuardAsync(async () =>
     {
-        if (AgentFileOf(CurrentEditor) is not { } file) { Status = "Open a file to send it to an agent"; return; }
+        if (AgentFileOf(CurrentEditor) is not { } file)
+        {
+            Status = "Open a file to send it to an agent";
+            return;
+        }
         await CodingAgents.SendFileAsync(file);
     });
 
     /// <summary>Asks the agent to fix the problems selected in the Problems pane, or the one problem given.</summary>
-    [RelayCommand] private Task AskAgentAboutProblemsAsync(object? selection) => GuardAsync(async () =>
+    [RelayCommand]
+    private Task AskAgentAboutProblemsAsync(object? selection) => GuardAsync(async () =>
     {
         WorkspaceDiagnostic[] chosen = selection switch
         {
@@ -55,18 +66,28 @@ public sealed partial class ShellViewModel : ICodingAgentHost
             _ => Problems.Selected is { } selected ? [selected] : []
         };
         var problems = chosen.Select(diagnostic => new AgentProblem(diagnostic.Severity, diagnostic.Id, diagnostic.Message, diagnostic.Path ?? "", diagnostic.Line)).ToArray();
-        if (problems.Length == 0) { Status = "Select one or more problems first"; return; }
+        if (problems.Length == 0)
+        {
+            Status = "Select one or more problems first";
+            return;
+        }
         var folder = Workspace is null ? null : WorkspaceRoot;
         await CodingAgents.HandOverAsync(_ => AgentPrompts.Problems(problems, folder));
     });
 
     /// <summary>Asks the agent why the selected test failed, with its message and the top of its stack trace.</summary>
-    [RelayCommand(CanExecute = nameof(CanAskAgentAboutTest))] private Task AskAgentAboutTestAsync(TestDetails? details) => GuardAsync(async () =>
+    [RelayCommand(CanExecute = nameof(CanAskAgentAboutTest))]
+    private Task AskAgentAboutTestAsync(TestDetails? details) => GuardAsync(async () =>
     {
         details ??= Tests.Details;
-        if (details is not { Failed: true }) { Status = "Select a failed test first"; return; }
+        if (details is not { Failed: true })
+        {
+            Status = "Select a failed test first";
+            return;
+        }
         await CodingAgents.HandOverAsync(_ => AgentPrompts.TestFailure(details.FullName, details.Message, details.StackTrace));
     });
+
     private static bool CanAskAgentAboutTest(TestDetails? details) => details is null || details.Failed;
 
     private IEnumerable<PaletteEntry> CodingAgentCommands()

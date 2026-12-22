@@ -62,18 +62,27 @@ public sealed class StickyScopeList
     public static StickyScopeList Build(List<(int Header, int End)> ranges)
     {
         ranges.Sort((a, b) => a.Header != b.Header ? a.Header.CompareTo(b.Header) : b.End.CompareTo(a.End));
-        var header = new List<int>(ranges.Count); var end = new List<int>(ranges.Count);
-        var parent = new List<int>(ranges.Count); var depth = new List<int>(ranges.Count);
+        var header = new List<int>(ranges.Count);
+        var end = new List<int>(ranges.Count);
+        var parent = new List<int>(ranges.Count);
+        var depth = new List<int>(ranges.Count);
         var open = new Stack<int>();
         int visits = 0, lastHeader = 0;
         foreach (var (start, last) in ranges)
         {
             if (last <= start || start < 1 || start == lastHeader) continue;
             // A scope that ends on this header's line, as an if block does at "} else {", is not around it.
-            while (open.Count > 0 && end[open.Peek()] <= start) { open.Pop(); visits++; }
+            while (open.Count > 0 && end[open.Peek()] <= start)
+            {
+                open.Pop();
+                visits++;
+            }
             if (open.Count > 0 && last > end[open.Peek()]) continue;
             visits++;
-            header.Add(start); end.Add(last); parent.Add(open.Count > 0 ? open.Peek() : -1); depth.Add(open.Count);
+            header.Add(start);
+            end.Add(last);
+            parent.Add(open.Count > 0 ? open.Peek() : -1);
+            depth.Add(open.Count);
             open.Push(header.Count - 1);
             lastHeader = start;
         }
@@ -89,7 +98,8 @@ public sealed class StickyScopeList
     /// </summary>
     public int Pin<TViewport>(TViewport viewport, double top, double rowHeight, int maximum, Span<int> rows, out double shift) where TViewport : IStickyViewport
     {
-        shift = 0; Visits = 0;
+        shift = 0;
+        Visits = 0;
         maximum = Math.Min(Math.Clamp(maximum, 1, MaximumRows), rows.Length);
         if (Count == 0 || rowHeight <= 0 || top <= 0 || maximum <= 0) return 0;
         Span<int> chain = stackalloc int[ChainLimit];
@@ -98,7 +108,8 @@ public sealed class StickyScopeList
         {
             int next = ChildAt(parent, viewport.LineAt(top + found * rowHeight));
             if (next < 0) break;
-            chain[found++] = next; parent = next;
+            chain[found++] = next;
+            parent = next;
         }
         // Keeping the innermost moves them up to rows nearer the top. One whose header would then show just below the shorter strip
         // is left to be read there, and the next scope out takes its place.
@@ -116,11 +127,19 @@ public sealed class StickyScopeList
     {
         int scope = LastHeaderBefore(line);
         // Scopes are nested, so the innermost one around the line is this one or one it is inside.
-        while (scope >= 0 && _end[scope] < line) { scope = _parent[scope]; Visits++; }
+        while (scope >= 0 && _end[scope] < line)
+        {
+            scope = _parent[scope];
+            Visits++;
+        }
         if (scope < 0) return -1;
         int depth = parent < 0 ? 0 : _depth[parent] + 1;
         if (_depth[scope] < depth) return -1;
-        while (_depth[scope] > depth) { scope = _parent[scope]; Visits++; }
+        while (_depth[scope] > depth)
+        {
+            scope = _parent[scope];
+            Visits++;
+        }
         return _parent[scope] == parent ? scope : -1;
     }
 
@@ -158,7 +177,11 @@ public sealed class LineStarts
     {
         offset = Math.Clamp(offset, 0, Text.Length);
         int low = 0, high = _starts.Length;
-        while (low < high) { int middle = (low + high) / 2; if (_starts[middle] <= offset) low = middle + 1; else high = middle; }
+        while (low < high)
+        {
+            int middle = (low + high) / 2;
+            if (_starts[middle] <= offset) low = middle + 1; else high = middle;
+        }
         return low;
     }
 

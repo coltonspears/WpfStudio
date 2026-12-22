@@ -45,7 +45,10 @@ internal sealed partial class TransformerLineGenerator : ILineGenerator
 
     private TransformerLineGenerator(InferenceSession session, ByteLevelBpeTokenizer tokenizer, LineModelSpec spec, LineGateSpec gate)
     {
-        _session = session; _tokenizer = tokenizer; _spec = spec; _gate = gate;
+        _session = session;
+        _tokenizer = tokenizer;
+        _spec = spec;
+        _gate = gate;
         _emptyPast = [spec.Layers * 2, spec.Heads, 0, spec.HiddenSize / spec.Heads];
         _emptyKeys = [0, spec.CopyKeys];
     }
@@ -78,7 +81,11 @@ internal sealed partial class TransformerLineGenerator : ILineGenerator
             AssistSession.RequireInput(session, model, "copy_keys", -1, spec.CopyKeys);
             AssistSession.RequireInput(session, model, "followers", -1);
         }
-        catch { session.Dispose(); throw; }
+        catch
+        {
+            session.Dispose();
+            throw;
+        }
         return new TransformerLineGenerator(session, tokenizer, spec, gate);
     }
 
@@ -160,7 +167,9 @@ internal sealed partial class TransformerLineGenerator : ILineGenerator
                 if (probs.Length != _spec.VocabSize)
                     throw new InvalidDataException($"Model output has {probs.Length} probabilities; expected {_spec.VocabSize}.");
                 var (next, confidence, gap) = Choose(probs, _spec.BosId, _spec.PadId, _spec.EosId);
-                line.Tokens.Add(next); line.Confidence.Add(confidence); line.Gaps.Add(gap);
+                line.Tokens.Add(next);
+                line.Confidence.Add(confidence);
+                line.Gaps.Add(gap);
                 string decoded = _tokenizer.Decode(line.Tokens.Where(id => id != _spec.EosId));
                 int newline = decoded.IndexOf('\n');
                 if (next == _spec.EosId || newline >= 0)
@@ -172,7 +181,10 @@ internal sealed partial class TransformerLineGenerator : ILineGenerator
                 feed = [next];
             }
         }
-        finally { memory?.Dispose(); }
+        finally
+        {
+            memory?.Dispose();
+        }
         return null;
     }
 
@@ -187,7 +199,12 @@ internal sealed partial class TransformerLineGenerator : ILineGenerator
             double value = probabilities[i];
             if (!double.IsFinite(value) || value < 0) continue;
             total += value;
-            if (value > best) { second = best; best = value; chosen = i; }
+            if (value > best)
+            {
+                second = best;
+                best = value;
+                chosen = i;
+            }
             else if (value > second) second = value;
         }
         if (chosen < 0 || !double.IsFinite(total) || total <= 0 || !double.IsFinite(best))

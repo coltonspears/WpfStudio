@@ -21,12 +21,18 @@ internal static class NativeFocusGeometry
             {
                 chain.Add(current);
                 if (current is UIElement layout && (!layout.IsMeasureValid || !layout.IsArrangeValid))
-                { status = "The focused layout box is pending layout."; return null; }
+                {
+                    status = "The focused layout box is pending layout.";
+                    return null;
+                }
                 if (ReferenceEquals(current, root)) break;
                 current = VisualTreeHelper.GetParent(current) as Visual;
             }
             if (chain.Count == 0 || !ReferenceEquals(chain[^1], root))
-            { status = "The focused object has no bounded 2D path to this presentation root."; return null; }
+            {
+                status = "The focused object has no bounded 2D path to this presentation root.";
+                return null;
+            }
 
             var matrix = Matrix.Identity;
             int transforms = 64;
@@ -34,10 +40,16 @@ internal static class NativeFocusGeometry
             {
                 var effect = VisualTreeHelper.GetEffect(visual);
                 if (effect is not null && effect.GetType() != typeof(BlurEffect) && effect.GetType() != typeof(DropShadowEffect))
-                { status = "Custom effect coordinate mapping is not evaluated for focus scrolling."; return null; }
+                {
+                    status = "Custom effect coordinate mapping is not evaluated for focus scrolling.";
+                    return null;
+                }
                 if (ReferenceEquals(visual, root)) break;
                 if (!TryMatrix(VisualTreeHelper.GetTransform(visual), ref transforms, 0, out var transform))
-                { status = "The focused visual transform cannot be mapped passively."; return null; }
+                {
+                    status = "The focused visual transform cannot be mapped passively.";
+                    return null;
+                }
                 var offset = VisualTreeHelper.GetOffset(visual);
                 if (!Finite(offset.X) || !Finite(offset.Y)) return null;
                 transform.Translate(offset.X, offset.Y);
@@ -91,6 +103,7 @@ internal static class NativeFocusGeometry
     }
 
     private static bool Finite(double value) => double.IsFinite(value) && Math.Abs(value) <= 1_000_000;
+
     private static bool Finite(Matrix matrix) => Finite(matrix.M11) && Finite(matrix.M12) && Finite(matrix.M21) &&
         Finite(matrix.M22) && Finite(matrix.OffsetX) && Finite(matrix.OffsetY);
 }

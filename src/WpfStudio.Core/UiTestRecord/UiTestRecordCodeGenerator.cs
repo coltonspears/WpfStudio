@@ -90,7 +90,11 @@ public static class UiTestRecordCodeGenerator
         {
             int middle = (low + high) / 2;
             var candidate = Write(steps, middle, options);
-            if (candidate.Text.Length <= options.MaximumCharacters) { best = candidate; low = middle + 1; }
+            if (candidate.Text.Length <= options.MaximumCharacters)
+            {
+                best = candidate;
+                low = middle + 1;
+            }
             else high = middle - 1;
         }
         return best;
@@ -278,12 +282,24 @@ public static class UiTestRecordCodeGenerator
             char c = text[i];
             switch (c)
             {
-                case '"': builder.Append("\\\""); break;
-                case '\\': builder.Append("\\\\"); break;
-                case '\n': builder.Append("\\n"); break;
-                case '\r': builder.Append("\\r"); break;
-                case '\t': builder.Append("\\t"); break;
-                case '\0': builder.Append("\\0"); break;
+                case '"':
+                    builder.Append("\\\"");
+                    break;
+                case '\\':
+                    builder.Append("\\\\");
+                    break;
+                case '\n':
+                    builder.Append("\\n");
+                    break;
+                case '\r':
+                    builder.Append("\\r");
+                    break;
+                case '\t':
+                    builder.Append("\\t");
+                    break;
+                case '\0':
+                    builder.Append("\\0");
+                    break;
                 default:
                     // A lone surrogate cannot be written to a UTF-8 file, so it is escaped; a pair is kept as it is.
                     bool pair = char.IsHighSurrogate(c) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]);

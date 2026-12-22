@@ -54,7 +54,10 @@ public static class HarImporter
             stream = copy;
         }
         JsonNode? document;
-        try { document = JsonNode.Parse(stream, documentOptions: Lenient); }
+        try
+        {
+            document = JsonNode.Parse(stream, documentOptions: Lenient);
+        }
         catch (JsonException exception)
         {
             throw new FormatException($"The HAR file could not be read near line {(exception.LineNumber ?? 0) + 1}: it may have been cut short or damaged while saving. Save it again from the browser's network tab (Save all as HAR).", exception);
@@ -75,8 +78,14 @@ public static class HarImporter
         {
             HarImportEntry? entry;
             // One entry another tool wrote oddly does not lose the rest.
-            try { entry = Read(node); }
-            catch (Exception exception) when (exception is FormatException or InvalidOperationException or ArgumentException or JsonException) { entry = null; }
+            try
+            {
+                entry = Read(node);
+            }
+            catch (Exception exception) when (exception is FormatException or InvalidOperationException or ArgumentException or JsonException)
+            {
+                entry = null;
+            }
             if (entry is null) malformed++;
             else entries.Add(entry);
         }
@@ -88,11 +97,21 @@ public static class HarImporter
         {
             switch (entry.Skip)
             {
-                case HarImportSkip.Static: statics++; continue;
-                case HarImportSkip.Address: addresses++; continue;
-                case HarImportSkip.WebSocket: sockets++; continue;
+                case HarImportSkip.Static:
+                    statics++;
+                    continue;
+                case HarImportSkip.Address:
+                    addresses++;
+                    continue;
+                case HarImportSkip.WebSocket:
+                    sockets++;
+                    continue;
             }
-            if (!seen.Add(entry.Identity)) { duplicates++; continue; }
+            if (!seen.Add(entry.Identity))
+            {
+                duplicates++;
+                continue;
+            }
             kept.Add(entry);
         }
         var leftOut = new List<string>();
@@ -121,7 +140,9 @@ public static class HarImporter
         foreach (var entry in kept)
         {
             credentials.Include(entry.Notes.Credentials);
-            dropped += entry.Notes.DroppedHeaders; binary += entry.Notes.BinaryBodies; files += entry.Notes.Files;
+            dropped += entry.Notes.DroppedHeaders;
+            binary += entry.Notes.BinaryBodies;
+            files += entry.Notes.Files;
             if (entry.Notes.UserInfo) userInfo++;
         }
         credentials.AddTo(collection, warnings, "capture");
@@ -168,7 +189,11 @@ public static class HarImporter
         {
             var name = header.Text("name")?.Trim() ?? "";
             if (name.Length == 0) continue;
-            if (IsBrowserHeader(name)) { notes.DroppedHeaders++; continue; }
+            if (IsBrowserHeader(name))
+            {
+                notes.DroppedHeaders++;
+                continue;
+            }
             var value = header.Text("value") ?? "";
             request.Headers.Add(new KeyValue(name, HarImportCredentials.IsCredentialHeader(name) ? credentials.Header(name, value) : value));
         }
@@ -247,9 +272,20 @@ public static class HarImporter
         var text = post.Text("text") ?? "";
         if (string.Equals(post.Text("encoding"), "base64", StringComparison.OrdinalIgnoreCase))
         {
-            if (!IsTextMime(mime)) { notes.BinaryBodies++; return; }
-            try { text = Encoding.UTF8.GetString(Convert.FromBase64String(text)); }
-            catch (FormatException) { notes.BinaryBodies++; return; }
+            if (!IsTextMime(mime))
+            {
+                notes.BinaryBodies++;
+                return;
+            }
+            try
+            {
+                text = Encoding.UTF8.GetString(Convert.FromBase64String(text));
+            }
+            catch (FormatException)
+            {
+                notes.BinaryBodies++;
+                return;
+            }
         }
         if (text.Length == 0) return;
         if (mime == "application/x-www-form-urlencoded")
@@ -264,10 +300,22 @@ public static class HarImporter
             RemoveContentType(request);
             return;
         }
-        if (mime.Contains("json", StringComparison.Ordinal)) { request.BodyMode = BodyMode.Json; request.Body = credentials.JsonBody(text); }
-        else if (mime.Contains("xml", StringComparison.Ordinal)) { request.BodyMode = BodyMode.Xml; request.Body = text; }
+        if (mime.Contains("json", StringComparison.Ordinal))
+        {
+            request.BodyMode = BodyMode.Json;
+            request.Body = credentials.JsonBody(text);
+        }
+        else if (mime.Contains("xml", StringComparison.Ordinal))
+        {
+            request.BodyMode = BodyMode.Xml;
+            request.Body = text;
+        }
         // A multipart body recorded only as text keeps its Content-Type header, whose boundary matches the text.
-        else { request.BodyMode = BodyMode.Text; request.Body = text; }
+        else
+        {
+            request.BodyMode = BodyMode.Text;
+            request.Body = text;
+        }
     }
 
     private static string FormValue(string name, string value, HarImportCredentials credentials, bool decode)
@@ -329,7 +377,11 @@ public static class HarImporter
             collection.Variables.Add(new KeyValue("baseUrl", origins[0]) { Description = "The address every request in the capture went to." });
             foreach (var entry in kept) entry.Request.Url = "{{baseUrl}}" + entry.Request.Url[origins[0].Length..];
         }
-        if (origins.Count <= 1) { Place(kept, collection.Folders, collection.Requests); return; }
+        if (origins.Count <= 1)
+        {
+            Place(kept, collection.Folders, collection.Requests);
+            return;
+        }
         var authorities = origins.Select(Authority).ToList();
         foreach (var origin in origins)
         {
@@ -345,12 +397,20 @@ public static class HarImporter
 
     private static void Place(List<HarImportEntry> entries, List<ApiFolder> folders, List<ApiRequest> requests)
     {
-        if (entries.Count <= FolderThreshold) { requests.AddRange(entries.Select(entry => entry.Request)); return; }
+        if (entries.Count <= FolderThreshold)
+        {
+            requests.AddRange(entries.Select(entry => entry.Request));
+            return;
+        }
         var bySegment = new Dictionary<string, ApiFolder>(StringComparer.Ordinal);
         foreach (var entry in entries)
         {
             var segment = Uri.UnescapeDataString(entry.Path.TrimStart('/').Split('/')[0]);
-            if (segment.Length == 0) { requests.Add(entry.Request); continue; }
+            if (segment.Length == 0)
+            {
+                requests.Add(entry.Request);
+                continue;
+            }
             if (!bySegment.TryGetValue(segment, out var folder)) folders.Add(bySegment[segment] = folder = new ApiFolder { Name = segment });
             folder.Requests.Add(entry.Request);
         }

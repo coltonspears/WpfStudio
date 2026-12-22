@@ -174,7 +174,10 @@ public sealed class XamlPropertyGridTests
             Assert.True(XamlPropertyGridValues.TryNumber(" 12.50 ", false, out var value, out _));
             Assert.Equal("12.5", value);
         }
-        finally { CultureInfo.CurrentCulture = culture; }
+        finally
+        {
+            CultureInfo.CurrentCulture = culture;
+        }
         Assert.False(XamlPropertyGridValues.TryNumber("NaN", true, out _, out var nan));
         Assert.NotNull(nan);
         Assert.False(XamlPropertyGridValues.TryNumber("Infinity", false, out _, out _));

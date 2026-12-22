@@ -10,7 +10,11 @@ public enum KeyModifiers { None = 0, Alt = 1, Control = 2, Shift = 4, Windows = 
 /// </summary>
 public readonly record struct KeyStroke
 {
-    public KeyStroke(string key, KeyModifiers modifiers = KeyModifiers.None) { Key = KeyNames.Canonical(key); Modifiers = modifiers; }
+    public KeyStroke(string key, KeyModifiers modifiers = KeyModifiers.None)
+    {
+        Key = KeyNames.Canonical(key);
+        Modifiers = modifiers;
+    }
 
     public string Key { get; }
     public KeyModifiers Modifiers { get; }
@@ -82,9 +86,21 @@ public static class KeyNames
     {
         var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var (key, text) in Printed) map[text] = key;
-        for (var digit = 0; digit <= 9; digit++) { map[digit.ToString(System.Globalization.CultureInfo.InvariantCulture)] = "D" + digit; map["Num " + digit] = "NumPad" + digit; }
-        map["Escape"] = "Escape"; map["Delete"] = "Delete"; map["Insert"] = "Insert"; map["Backspace"] = "Back"; map["+"] = "Add"; map["Plus"] = "OemPlus"; map["Minus"] = "OemMinus";
-        map["PageUp"] = "PageUp"; map["PageDown"] = "PageDown"; map["Spacebar"] = "Space";
+        for (var digit = 0; digit <= 9; digit++)
+        {
+            map[digit.ToString(System.Globalization.CultureInfo.InvariantCulture)] = "D" + digit;
+            map["Num " + digit] = "NumPad" + digit;
+        }
+        map["Escape"] = "Escape";
+        map["Delete"] = "Delete";
+        map["Insert"] = "Insert";
+        map["Backspace"] = "Back";
+        map["+"] = "Add";
+        map["Plus"] = "OemPlus";
+        map["Minus"] = "OemMinus";
+        map["PageUp"] = "PageUp";
+        map["PageDown"] = "PageDown";
+        map["Spacebar"] = "Space";
         return map;
     }
 

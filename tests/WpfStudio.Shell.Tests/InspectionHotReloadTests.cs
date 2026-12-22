@@ -16,6 +16,7 @@ public sealed partial class InspectionViewModelTests
           </StackPanel>
         </Window>
         """;
+
     private const string LaunchHash = "0123456789ABCDEF";
     private static readonly string XamlPath = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "WpfStudioHotReload", "MainWindow.xaml"));
 
@@ -216,7 +217,11 @@ public sealed partial class InspectionViewModelTests
     {
         var (session, host, document, edits) = HotReloadSetup(request => new(request.OperationId, "Unknown"));
         var checks = new ConcurrentQueue<string>();
-        session.EditStatus = request => { checks.Enqueue(request.OperationId); return Task.FromResult(new InspectionPropertyEditResult(request.OperationId, "Applied")); };
+        session.EditStatus = request =>
+        {
+            checks.Enqueue(request.OperationId);
+            return Task.FromResult(new InspectionPropertyEditResult(request.OperationId, "Applied"));
+        };
         await using var model = new InspectionViewModel(new InlineDispatcher()) { AutoRefresh = false, HotReloadOutcomeDelay = TimeSpan.Zero };
         model.AttachHotReloadHost(host);
         await model.AttachAsync(session);
@@ -295,27 +300,56 @@ public sealed partial class InspectionViewModelTests
         public List<XamlBuildSource> Sources { get; } = [];
         public List<DocumentState> Open { get; } = [];
         private readonly List<string> _output = [];
-        public string[] Output { get { lock (_gate) return [.. _output]; } }
+
+        public string[] Output
+        {
+            get
+            {
+                lock (_gate) return [.. _output];
+            }
+        }
+
         public List<(bool Debug, int? ProcessId)> Restarts { get; } = [];
         public int Watches { get; private set; }
         public IReadOnlyList<XamlBuildSource> HotReloadSources => Sources;
+
         public Task<XamlBuildSource?> ResolveHotReloadSourceAsync(InspectionSourceHint hint, InspectionModuleCatalog modules, CancellationToken cancellationToken) =>
             Task.FromResult(hint.Uri.EndsWith("MainWindow.xaml", StringComparison.Ordinal) ? Sources.FirstOrDefault() : null);
+
         public IDisposable WatchXamlDocuments(Action<DocumentState, XamlDocumentEvent> changed)
         {
-            Watches++; _watcher = changed;
+            Watches++;
+            _watcher = changed;
             foreach (var document in Open) changed(document, XamlDocumentEvent.Opened);
             return new Watch(this);
         }
+
         public DocumentState? FindOpenDocument(string path) => Open.FirstOrDefault(document => string.Equals(document.Path, path, StringComparison.OrdinalIgnoreCase));
-        public void AppendHotReloadOutput(string line) { lock (_gate) _output.Add(line); }
-        public Task RestartWithInspectionAsync(bool debug, int? processId) { Restarts.Add((debug, processId)); return Task.CompletedTask; }
+
+        public void AppendHotReloadOutput(string line)
+        {
+            lock (_gate) _output.Add(line);
+        }
+
+        public Task RestartWithInspectionAsync(bool debug, int? processId)
+        {
+            Restarts.Add((debug, processId));
+            return Task.CompletedTask;
+        }
+
         public void Raise(DocumentState document, XamlDocumentEvent change) => _watcher?.Invoke(document, change);
 
         private sealed class Watch(HotReloadHostStub owner) : IDisposable
         {
             private bool _disposed;
-            public void Dispose() { if (_disposed) return; _disposed = true; owner.Watches--; owner._watcher = null; }
+
+            public void Dispose()
+            {
+                if (_disposed) return;
+                _disposed = true;
+                owner.Watches--;
+                owner._watcher = null;
+            }
         }
     }
 }

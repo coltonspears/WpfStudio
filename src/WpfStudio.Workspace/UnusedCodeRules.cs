@@ -105,11 +105,13 @@ internal static class UnusedCodeRules
         {
             switch (current.DeclaredAccessibility)
             {
-                case Accessibility.Public: break;
+                case Accessibility.Public:
+                    break;
                 case Accessibility.Protected or Accessibility.ProtectedOrInternal:
                     if (current.ContainingType is { IsSealed: true }) return false;
                     break;
-                default: return false;
+                default:
+                    return false;
             }
         }
         return true;

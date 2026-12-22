@@ -126,6 +126,7 @@ public sealed class WpfToolProvider(IWpfHost host, IProblemsHost problems, IStud
     public string Id => "wpf";
     public string Title => "WPF views";
     public string Summary => "Render a XAML view to an image, list its XAML problems, and read the elements, properties and binding failures of the app running under Live XAML.";
+
     public string Instructions =>
         """
         Use these to check a WPF view you changed instead of guessing how it looks.
@@ -300,7 +301,11 @@ internal sealed class WpfTools(IWpfHost host, IProblemsHost problems, IStudioHos
             bool matches = search is null || ShortType(node.Type).Contains(search, StringComparison.OrdinalIgnoreCase) || (node.Name?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false);
             if (matches)
             {
-                if (rows.Count == maxNodes) { cut = true; break; }
+                if (rows.Count == maxNodes)
+                {
+                    cut = true;
+                    break;
+                }
                 rows.Add(Row(node, level, below.Count, ParentOf(node)));
             }
             // A search looks at every level; a plain listing stops at the depth asked for.

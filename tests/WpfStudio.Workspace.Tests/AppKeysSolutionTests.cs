@@ -13,7 +13,10 @@ public sealed class AppKeysSolutionTests : IDisposable
 
     public void Dispose()
     {
-        try { Directory.Delete(_folder, recursive: true); }
+        try
+        {
+            Directory.Delete(_folder, recursive: true);
+        }
         catch (IOException) { }
     }
 

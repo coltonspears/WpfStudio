@@ -51,6 +51,7 @@ public sealed class AppLogToolProvider(IAppLogHost host) : IMcpToolProvider
     public string Id => "logs";
     public string Title => "App logs";
     public string Summary => "Find the log files the app writes (Serilog, Microsoft.Extensions.Logging, NLog) and read their entries, filtered by level, category, text and time, or as the messages that repeat most.";
+
     public string Instructions =>
         """
         logs_list finds the log files of the startup project (or another project): in its build output, the logs folders under it, the paths Serilog's appsettings and NLog.config name, and the app's folders in %LOCALAPPDATA% and %APPDATA%. Files written since WpfStudio last started the app come first.
@@ -114,8 +115,14 @@ internal sealed class AppLogTools(IAppLogHost host)
     private async Task<AppLogSources> Find(string? project, CancellationToken cancellationToken)
     {
         if (project is { Length: > 300 }) throw new McpException("project is longer than 300 characters. Pass the project's name, file name or path.");
-        try { return await host.FindLogsAsync(string.IsNullOrWhiteSpace(project) ? null : project.Trim(), cancellationToken).ConfigureAwait(false); }
-        catch (InvalidOperationException ex) { throw new McpException(ToolInput.Clip(ex.Message, 2000)!); }
+        try
+        {
+            return await host.FindLogsAsync(string.IsNullOrWhiteSpace(project) ? null : project.Trim(), cancellationToken).ConfigureAwait(false);
+        }
+        catch (InvalidOperationException ex)
+        {
+            throw new McpException(ToolInput.Clip(ex.Message, 2000)!);
+        }
     }
 
     /// <summary>The file to read: one the search found, or one under the solution folder. Anything else on the machine is refused.</summary>
@@ -130,8 +137,14 @@ internal sealed class AppLogTools(IAppLogHost host)
             throw new McpException($"No log files were found for {sources.Project}, so give a path: a file under the solution folder{(sources.SolutionFolder is { } folder ? $" ({folder})" : "")}.");
         }
         string full;
-        try { full = Path.GetFullPath(Path.IsPathFullyQualified(wanted) || sources.SolutionFolder is not { } root ? wanted : Path.Combine(root, wanted)); }
-        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { throw new McpException($"'{wanted}' is not a valid file path."); }
+        try
+        {
+            full = Path.GetFullPath(Path.IsPathFullyQualified(wanted) || sources.SolutionFolder is not { } root ? wanted : Path.Combine(root, wanted));
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            throw new McpException($"'{wanted}' is not a valid file path.");
+        }
         bool found = listed.Any(file => ToolInput.SamePath(file, full));
         if (!found)
         {
@@ -144,7 +157,10 @@ internal sealed class AppLogTools(IAppLogHost host)
                 string target = ToolInput.WithLinksResolved(full);
                 if (!ToolInput.IsAtOrUnder(target, ToolInput.WithLinksResolved(Path.GetFullPath(solutionFolder)))) throw new McpException($"{full} is a link that leads to {target}, outside the solution folder. " + why);
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { throw new McpException($"{full} could not be followed to the file it stands for: {ex.Message}"); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                throw new McpException($"{full} could not be followed to the file it stands for: {ex.Message}");
+            }
         }
         if (!File.Exists(full)) throw new McpException(Directory.Exists(full) ? $"{full} is a folder. Give a file; logs_list lists them." : $"There is no file at {full}. logs_list lists the files that exist.");
         return full;
@@ -195,8 +211,14 @@ internal sealed class AppLogTools(IAppLogHost host)
     internal static AppLogReadResult ReadFile(string file, AppLogQuery query, int count, bool groups, CancellationToken cancellationToken, long mostBytes = MostBytes)
     {
         var index = new AppLogIndex(file, mostBytes);
-        try { index.Update(cancellationToken); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { throw new McpException($"{file} could not be read: {ex.Message}"); }
+        try
+        {
+            index.Update(cancellationToken);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new McpException($"{file} could not be read: {ex.Message}");
+        }
         var matches = AppLogSearch.Run(index, query, cancellationToken: cancellationToken);
         var levels = new Dictionary<string, int>();
         foreach (int position in matches.Positions)
@@ -219,7 +241,11 @@ internal sealed class AppLogTools(IAppLogHost host)
             int distinct = found.Count;
             var rows = found.Select(group => new AppLogGroupRow(ToolInput.Clip(group.Key, 500)!, Level(group.Level), group.Count,
                 group.First is { } first ? Stamp(first) : null, group.Last is { } lastTime ? Stamp(lastTime) : null)).ToArray();
-            if (rows.Length == count && matches.Positions.Count > rows.Sum(row => row.Count)) { truncated = true; notes.Add($"Only the {count} groups that repeat most are shown."); }
+            if (rows.Length == count && matches.Positions.Count > rows.Sum(row => row.Count))
+            {
+                truncated = true;
+                notes.Add($"Only the {count} groups that repeat most are shown.");
+            }
             return new(file, format, index.Count, matches.Positions.Count, levels, truncated, Groups: rows, Note: Join(notes, distinct == 0 ? "No entry matches." : null));
         }
         var newest = matches.Positions.Skip(Math.Max(0, matches.Positions.Count - count)).ToArray();
@@ -231,7 +257,11 @@ internal sealed class AppLogTools(IAppLogHost host)
         {
             var row = Row(entry, ref clipped);
             int size = row.Message.Length + (row.Exception?.Length ?? 0) + (row.Properties?.Sum(p => p.Key.Length + p.Value.Length) ?? 0) + 80;
-            if (used + size > Budget && entries.Count > 0) { left = newest.Length - entries.Count; break; }
+            if (used + size > Budget && entries.Count > 0)
+            {
+                left = newest.Length - entries.Count;
+                break;
+            }
             used += size;
             entries.Add(row);
         }
@@ -239,7 +269,11 @@ internal sealed class AppLogTools(IAppLogHost host)
         if (matches.Positions.Count > entries.Count) truncated = true;
         if (left > 0) notes.Add($"{left} more of the requested entries were left out to keep the answer short; narrow the filters or ask for fewer.");
         else if (matches.Positions.Count > entries.Count) notes.Add($"These are the newest {entries.Count} of {matches.Positions.Count:N0} matching entries.");
-        if (clipped) { truncated = true; notes.Add($"Long messages and exceptions were cut at {MostException:N0} characters, and properties at {MostProperties} per entry."); }
+        if (clipped)
+        {
+            truncated = true;
+            notes.Add($"Long messages and exceptions were cut at {MostException:N0} characters, and properties at {MostProperties} per entry.");
+        }
         return new(file, format, index.Count, matches.Positions.Count, levels, truncated, Items: entries, Note: Join(notes, matches.Positions.Count == 0 ? "No entry matches." : null));
     }
 
@@ -253,7 +287,11 @@ internal sealed class AppLogTools(IAppLogHost host)
             properties = [];
             foreach (var property in entry.Properties)
             {
-                if (properties.Count >= MostProperties) { clipped = true; break; }
+                if (properties.Count >= MostProperties)
+                {
+                    clipped = true;
+                    break;
+                }
                 properties.TryAdd(property.Name, Cut(property.Value, MostPropertyValue, ref clipped)!);
             }
         }

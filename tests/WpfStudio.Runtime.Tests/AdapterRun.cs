@@ -36,7 +36,11 @@ internal sealed class AdapterRun : IAsyncDisposable
     {
         await Session.DisposeAsync();
         if (_adapter is null) return;
-        try { if (!_adapter.HasExited) _adapter.Kill(); } catch (InvalidOperationException) { }
+        try
+        {
+            if (!_adapter.HasExited) _adapter.Kill();
+        }
+        catch (InvalidOperationException) { }
         _adapter.Dispose();
     }
 

@@ -58,8 +58,16 @@ public static class AppKeysScanner
                 var path = files[i];
                 progress?.Report($"Reading {System.IO.Path.GetFileName(path)} ({project.Name})");
                 var text = await read(path, token).ConfigureAwait(false);
-                if (text is null) { unread++; continue; }
-                if (text.Length > MostFileCharacters) { large++; continue; }
+                if (text is null)
+                {
+                    unread++;
+                    continue;
+                }
+                if (text.Length > MostFileCharacters)
+                {
+                    large++;
+                    continue;
+                }
                 if (path.EndsWith(".xaml", StringComparison.OrdinalIgnoreCase)) xaml.Add(AppKeysXamlScanner.Scan(path, text, token));
                 else code.Add(AppKeysCodeScanner.Scan(path, text, token));
             }
@@ -73,8 +81,16 @@ public static class AppKeysScanner
         }
         if (unread > 0) notes.Add($"{unread.ToString(CultureInfo.InvariantCulture)} file(s) could not be read.");
         if (large > 0) notes.Add($"{large.ToString(CultureInfo.InvariantCulture)} file(s) over {MostFileCharacters.ToString(CultureInfo.InvariantCulture)} characters were left out.");
-        if (rows.Count > MostRows) { truncated = true; notes.Add($"Only the first {MostRows.ToString(CultureInfo.InvariantCulture)} of {rows.Count.ToString(CultureInfo.InvariantCulture)} keys are listed."); }
-        if (findings.Count > MostFindings) { truncated = true; notes.Add($"Only the first {MostFindings.ToString(CultureInfo.InvariantCulture)} of {findings.Count.ToString(CultureInfo.InvariantCulture)} problems are listed."); }
+        if (rows.Count > MostRows)
+        {
+            truncated = true;
+            notes.Add($"Only the first {MostRows.ToString(CultureInfo.InvariantCulture)} of {rows.Count.ToString(CultureInfo.InvariantCulture)} keys are listed.");
+        }
+        if (findings.Count > MostFindings)
+        {
+            truncated = true;
+            notes.Add($"Only the first {MostFindings.ToString(CultureInfo.InvariantCulture)} of {findings.Count.ToString(CultureInfo.InvariantCulture)} problems are listed.");
+        }
         var sortedRows = rows.OrderBy(row => row.GestureText, Comparer<string>.Create(AppKeysGestureText.CompareNatural)).ThenBy(row => row.Kind)
             .ThenBy(row => row.Path, StringComparer.OrdinalIgnoreCase).ThenBy(row => row.Start).Take(MostRows).ToList();
         var sortedFindings = findings.OrderBy(finding => Rank(finding.Severity)).ThenBy(finding => finding.Path, StringComparer.OrdinalIgnoreCase).ThenBy(finding => finding.Start)

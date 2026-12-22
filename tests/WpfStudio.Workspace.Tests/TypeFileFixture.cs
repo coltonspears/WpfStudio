@@ -55,7 +55,11 @@ internal sealed class TypeFileFixture : IDisposable
         foreach (var (path, text) in texts)
         {
             var ids = solution.GetDocumentIdsWithFilePath(path);
-            if (ids.Length > 0) { foreach (var id in ids) solution = solution.WithDocumentText(id, SourceText.From(text)); continue; }
+            if (ids.Length > 0)
+            {
+                foreach (var id in ids) solution = solution.WithDocumentText(id, SourceText.From(text));
+                continue;
+            }
             if (!path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase)) continue;
             var owner = solution.Projects.First(project => path.StartsWith(Path.GetDirectoryName(project.FilePath!)! + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
             solution = solution.AddDocument(DocumentId.CreateNewId(owner.Id), Path.GetFileName(path), SourceText.From(text), filePath: path);

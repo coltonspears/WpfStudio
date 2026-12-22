@@ -16,13 +16,19 @@ public sealed class TerminalIntegrationTests
         var pingSeen = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var reader = Task.Run(async () =>
         {
-            var decoder = Encoding.UTF8.GetDecoder(); var characters = new char[32768];
+            var decoder = Encoding.UTF8.GetDecoder();
+            var characters = new char[32768];
             await foreach (var chunk in session.Output.ReadAllAsync(deadline.Token))
             {
-                var count = decoder.GetChars(chunk, 0, chunk.Length, characters, 0, false); text.Append(characters, 0, count);
+                var count = decoder.GetChars(chunk, 0, chunk.Length, characters, 0, false);
+                text.Append(characters, 0, count);
                 if (text.ToString().Contains("你好 λ")) unicodeSeen.TrySetResult();
                 if (text.ToString().Contains("Reply from 127.0.0.1")) pingSeen.TrySetResult();
-                if (text.ToString().Contains("AFTER_INTERRUPT")) { interruptSeen.TrySetResult(); break; }
+                if (text.ToString().Contains("AFTER_INTERRUPT"))
+                {
+                    interruptSeen.TrySetResult();
+                    break;
+                }
             }
         }, deadline.Token);
         await session.WriteAsync("chcp 65001 >nul\recho 你好 λ\r", deadline.Token);

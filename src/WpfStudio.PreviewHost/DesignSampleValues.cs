@@ -24,17 +24,23 @@ internal static class DesignSampleValues
     private static readonly string[] Currencies = ["USD", "EUR", "GBP", "JPY"];
     private static readonly string[] Cultures = ["en-US", "en-GB", "ja-JP", "de-DE"];
     private static readonly string[] Extensions = ["pdf", "docx", "xlsx", "png", "txt"];
+
     private static readonly string[] Lorem = ("lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua " +
         "ut enim ad minim veniam quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat").Split(' ');
+
     private static readonly string[] Palette = ["#FF3B82F6", "#FF10B981", "#FFF59E0B", "#FFEF4444", "#FF8B5CF6", "#FF06B6D4"];
 
     private static readonly HashSet<string> PersonOwners = Set("person people user customer employee contact member author student patient client owner friend account profile " +
         "player teacher driver guest attendee candidate applicant subscriber participant recipient sender staff worker agent");
+
     private static readonly HashSet<string> PersonMembers = Set("author owner assignee customer contact user person employee manager sender recipient creator member client " +
         "student teacher driver player reviewer approver host guest speaker artist director editor");
+
     private static readonly HashSet<string> TitleWords = Set("title subject headline heading caption header label");
+
     private static readonly HashSet<string> ProseWords = Set("description summary notes note body comment comments message text content details detail bio about remarks " +
         "overview abstract info tooltip hint reason feedback review excerpt preview snippet instructions");
+
     private static readonly HashSet<string> StatusWords = Set("status state stage phase condition");
     private static readonly HashSet<string> CategoryWords = Set("category type kind group genre department team section tag topic role class");
     private static readonly HashSet<string> PriorityWords = Set("priority severity importance level tier grade");
@@ -50,16 +56,21 @@ internal static class DesignSampleValues
     private static readonly HashSet<string> LengthWords = Set("width height size length depth radius thickness margin padding spacing offset");
     private static readonly HashSet<string> DurationWords = Set("duration seconds minutes hours days weeks months timeout interval delay elapsed");
     private static readonly HashSet<string> MeasureWords = Set("weight mass volume distance speed capacity area value");
+
     private static readonly HashSet<string> DateWords = Set("date time day datetime timestamp when birthday birth dob born due deadline expires expiry expiration created updated modified " +
         "changed joined registered published posted ordered scheduled started ended finished opened closed");
+
     private static readonly HashSet<string> FutureWords = Set("due deadline expires expiry expiration end until next scheduled delivery ship arrival checkout return ended finished");
     private static readonly HashSet<string> PastWords = Set("start started created joined registered opened since from begin hired published posted ordered purchase checkin");
     private static readonly HashSet<string> ListWords = Set("items children nodes rows entries list collection elements subitems");
     private static readonly HashSet<string> FlagPrefixes = Set("is has can should show shows allow allows supports enable enabled are was did will needs requires uses");
+
     private static readonly HashSet<string> FalseWords = Set("loading busy error errors empty fail failed failure invalid offline disabled hidden collapsed readonly dirty working " +
         "pending deleted removed running processing refreshing saving syncing uploading downloading locked archived muted blocked expired overdue cancelled canceled " +
         "warning fault faulted closed minimized dragging pressed recording paused stopped unknown indeterminate open opened popup editing");
+
     private static readonly HashSet<string> VaryingWords = Set("selected checked favorite favourite starred read flagged pinned done completed complete new important urgent subscribed following liked bookmarked");
+
     private static readonly HashSet<string> TrueWords = Set("has can show shows allow allows supports should enable enabled visible valid online available active loaded ready connected " +
         "authenticated authorized success successful succeeded initialized expanded");
 
@@ -285,13 +296,20 @@ internal static class DesignSampleValues
         if (words.Length == 0) return null;
         switch (Classify(words))
         {
-            case Kind.Command: return DesignCommand.Instance;
-            case Kind.Flag: return Flag(member, index);
-            case Kind.Picture: return DesignSamplePictures.Image(index);
-            case Kind.Date: return Date(member, words, index);
-            case Kind.Money: return (decimal)Number(member, words, index);
-            case Kind.Count: return (int)Number(member, words, index);
-            case Kind.Number: return Number(member, words, index);
+            case Kind.Command:
+                return DesignCommand.Instance;
+            case Kind.Flag:
+                return Flag(member, index);
+            case Kind.Picture:
+                return DesignSamplePictures.Image(index);
+            case Kind.Date:
+                return Date(member, words, index);
+            case Kind.Money:
+                return (decimal)Number(member, words, index);
+            case Kind.Count:
+                return (int)Number(member, words, index);
+            case Kind.Number:
+                return Number(member, words, index);
             case Kind.List:
                 var list = new System.Collections.ObjectModel.ObservableCollection<object>();
                 for (int item = 0; depth < 2 && item < 3; item++) list.Add(new DesignSampleItem(item, depth + 1));

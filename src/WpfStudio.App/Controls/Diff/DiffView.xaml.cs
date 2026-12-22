@@ -37,22 +37,72 @@ public partial class DiffView : UserControl
     public static readonly DependencyProperty OldLabelProperty = DependencyProperty.Register(nameof(OldLabel), typeof(string), typeof(DiffView), new PropertyMetadata("Before", (d, _) => ((DiffView)d).UpdateLabels()));
     public static readonly DependencyProperty NewLabelProperty = DependencyProperty.Register(nameof(NewLabel), typeof(string), typeof(DiffView), new PropertyMetadata("After", (d, _) => ((DiffView)d).UpdateLabels()));
 
-    public string? Before { get => (string?)GetValue(BeforeProperty); set => SetValue(BeforeProperty, value); }
-    public string? After { get => (string?)GetValue(AfterProperty); set => SetValue(AfterProperty, value); }
+    public string? Before
+    {
+        get => (string?)GetValue(BeforeProperty);
+        set => SetValue(BeforeProperty, value);
+    }
+
+    public string? After
+    {
+        get => (string?)GetValue(AfterProperty);
+        set => SetValue(AfterProperty, value);
+    }
+
     /// <summary>Selects syntax highlighting by extension.</summary>
-    public string? FilePath { get => (string?)GetValue(FilePathProperty); set => SetValue(FilePathProperty, value); }
+    public string? FilePath
+    {
+        get => (string?)GetValue(FilePathProperty);
+        set => SetValue(FilePathProperty, value);
+    }
+
     /// <summary>Shown instead of a diff, for example for binary files.</summary>
-    public string? Message { get => (string?)GetValue(MessageProperty); set => SetValue(MessageProperty, value); }
-    public string EmptyText { get => (string)GetValue(EmptyTextProperty); set => SetValue(EmptyTextProperty, value); }
+    public string? Message
+    {
+        get => (string?)GetValue(MessageProperty);
+        set => SetValue(MessageProperty, value);
+    }
+
+    public string EmptyText
+    {
+        get => (string)GetValue(EmptyTextProperty);
+        set => SetValue(EmptyTextProperty, value);
+    }
+
     /// <summary>The presentation asked for. A view too narrow for two columns keeps it for when it widens.</summary>
-    public DiffViewMode Mode { get => (DiffViewMode)GetValue(ModeProperty); set => SetValue(ModeProperty, value); }
+    public DiffViewMode Mode
+    {
+        get => (DiffViewMode)GetValue(ModeProperty);
+        set => SetValue(ModeProperty, value);
+    }
+
     /// <summary>The presentation the toolbar shows: <see cref="Mode"/>, or inline when there is no room for a split.</summary>
     public DiffViewMode EffectiveMode => (DiffViewMode)GetValue(EffectiveModeProperty);
-    public bool ShowWholeFile { get => (bool)GetValue(ShowWholeFileProperty); set => SetValue(ShowWholeFileProperty, value); }
+
+    public bool ShowWholeFile
+    {
+        get => (bool)GetValue(ShowWholeFileProperty);
+        set => SetValue(ShowWholeFileProperty, value);
+    }
+
     /// <summary>Content at the left of the toolbar, typically the file name.</summary>
-    public object? Header { get => GetValue(HeaderProperty); set => SetValue(HeaderProperty, value); }
-    public string OldLabel { get => (string)GetValue(OldLabelProperty); set => SetValue(OldLabelProperty, value); }
-    public string NewLabel { get => (string)GetValue(NewLabelProperty); set => SetValue(NewLabelProperty, value); }
+    public object? Header
+    {
+        get => GetValue(HeaderProperty);
+        set => SetValue(HeaderProperty, value);
+    }
+
+    public string OldLabel
+    {
+        get => (string)GetValue(OldLabelProperty);
+        set => SetValue(OldLabelProperty, value);
+    }
+
+    public string NewLabel
+    {
+        get => (string)GetValue(NewLabelProperty);
+        set => SetValue(NewLabelProperty, value);
+    }
 
     public TextDiff? Diff => _diff;
     public DiffLayout? Layout => _layout;
@@ -89,19 +139,26 @@ public partial class DiffView : UserControl
         InputBindings.Add(new KeyBinding(NextChangeCommand, Key.F8, ModifierKeys.None));
         InputBindings.Add(new KeyBinding(PreviousChangeCommand, Key.F8, ModifierKeys.Shift));
         string group = "DiffMode" + Guid.NewGuid().ToString("N");
-        SideBySideOption.GroupName = group; InlineOption.GroupName = group;
+        SideBySideOption.GroupName = group;
+        InlineOption.GroupName = group;
         SideBySideOption.Checked += (_, _) => Choose(DiffViewMode.SideBySide);
         InlineOption.Checked += (_, _) => Choose(DiffViewMode.Inline);
-        SizeChanged += (_, args) => { if (args.WidthChanged) Adapt(); };
+        SizeChanged += (_, args) =>
+        {
+            if (args.WidthChanged) Adapt();
+        };
         _left = CreateEditor(() => _leftLines, DiffNumberColumns.Old);
         _right = CreateEditor(() => _rightLines, DiffNumberColumns.New);
         _inline = CreateEditor(() => _inlineLines, DiffNumberColumns.Both);
         // The right side owns the vertical scroll bar; both sides keep a horizontal bar at the bottom so their rows stay aligned.
         _left.VerticalScrollBarVisibility = ScrollBarVisibility.Hidden;
         _left.HorizontalScrollBarVisibility = _right.HorizontalScrollBarVisibility = ScrollBarVisibility.Visible;
-        LeftHost.Child = _left; RightHost.Child = _right; InlineEditorHost.Child = _inline;
+        LeftHost.Child = _left;
+        RightHost.Child = _right;
+        InlineEditorHost.Child = _inline;
         HookSelection();
-        SplitRulerHost.Child = _splitRuler; InlineRulerHost.Child = _inlineRuler;
+        SplitRulerHost.Child = _splitRuler;
+        InlineRulerHost.Child = _inlineRuler;
         _left.TextArea.TextView.ScrollOffsetChanged += (_, _) => Sync(_left, _right);
         _right.TextArea.TextView.ScrollOffsetChanged += (_, _) => Sync(_right, _left);
         _inline.TextArea.TextView.ScrollOffsetChanged += (_, _) => UpdateRulerViewport();
@@ -112,7 +169,11 @@ public partial class DiffView : UserControl
         Loaded += (_, _) =>
         {
             ApplyHighlighting();
-            if (_computeInterrupted) { _computeInterrupted = false; Recompute(); }
+            if (_computeInterrupted)
+            {
+                _computeInterrupted = false;
+                Recompute();
+            }
         };
         Unloaded += (_, _) =>
         {
@@ -139,10 +200,14 @@ public partial class DiffView : UserControl
         };
         editor.SetResourceReference(BackgroundProperty, "EditorBrush");
         editor.SetResourceReference(ForegroundProperty, "TextBrush");
-        editor.Options.EnableHyperlinks = false; editor.Options.EnableEmailHyperlinks = false;
-        editor.Options.HighlightCurrentLine = false; editor.Options.EnableRectangularSelection = false;
+        editor.Options.EnableHyperlinks = false;
+        editor.Options.EnableEmailHyperlinks = false;
+        editor.Options.HighlightCurrentLine = false;
+        editor.Options.EnableRectangularSelection = false;
         editor.TextArea.SetResourceReference(ICSharpCode.AvalonEdit.Editing.TextArea.SelectionBrushProperty, "EditorSelectionBrush");
-        editor.TextArea.SelectionBorder = null; editor.TextArea.SelectionForeground = null; editor.TextArea.SelectionCornerRadius = 2;
+        editor.TextArea.SelectionBorder = null;
+        editor.TextArea.SelectionForeground = null;
+        editor.TextArea.SelectionCornerRadius = 2;
         editor.TextArea.Caret.CaretBrush = Brushes.Transparent;
         var margin = new DiffLineNumberMargin(editor, lines, columns);
         margin.SeparatorClicked += Expand;
@@ -188,7 +253,9 @@ public partial class DiffView : UserControl
     private void CancelCompute()
     {
         _computeVersion++;
-        _compute?.Cancel(); _compute?.Dispose(); _compute = null;
+        _compute?.Cancel();
+        _compute?.Dispose();
+        _compute = null;
     }
 
     /// <summary>Computes the diff; large inputs are diffed off the UI thread.</summary>
@@ -199,10 +266,24 @@ public partial class DiffView : UserControl
         var version = _computeVersion;
         _expanded.Clear();
         _current = -1;
-        if (!string.IsNullOrEmpty(Message)) { Clear(); ShowMessage(Message!, "Info"); return; }
-        if (Before is null && After is null) { Clear(); ShowMessage(EmptyText); return; }
+        if (!string.IsNullOrEmpty(Message))
+        {
+            Clear();
+            ShowMessage(Message!, "Info");
+            return;
+        }
+        if (Before is null && After is null)
+        {
+            Clear();
+            ShowMessage(EmptyText);
+            return;
+        }
         string before = Before ?? "", after = After ?? "";
-        if (before.Length + after.Length < 400_000) { Apply(TextDiff.Compute(before, after)); return; }
+        if (before.Length + after.Length < 400_000)
+        {
+            Apply(TextDiff.Compute(before, after));
+            return;
+        }
         ShowMessage("Comparing…");
         _compute = new CancellationTokenSource();
         CompareInBackgroundAsync(before, after, version, _compute.Token).Forget();
@@ -217,10 +298,18 @@ public partial class DiffView : UserControl
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         // A failure while laying out the result lands here too; without a message the view would stay as it was.
-        catch (Exception exception) when (version == _computeVersion) { Clear(); ShowMessage(exception.Message, "Warning"); }
+        catch (Exception exception) when (version == _computeVersion)
+        {
+            Clear();
+            ShowMessage(exception.Message, "Warning");
+        }
         finally
         {
-            if (version == _computeVersion) { _compute?.Dispose(); _compute = null; }
+            if (version == _computeVersion)
+            {
+                _compute?.Dispose();
+                _compute = null;
+            }
         }
     }
 
@@ -232,7 +321,8 @@ public partial class DiffView : UserControl
 
     private void Clear()
     {
-        _diff = null; _layout = null;
+        _diff = null;
+        _layout = null;
         _leftLines = _rightLines = _inlineLines = [];
         foreach (var editor in new[] { _left, _right, _inline }) editor.Document = new TextDocument();
         AddedText.Text = RemovedText.Text = ChangeText.Text = "";
@@ -243,7 +333,9 @@ public partial class DiffView : UserControl
     {
         if (_diff is not { } diff) return;
         _layout = DiffLayout.Build(diff, ShowWholeFile, _expanded);
-        _leftLines = _layout.Left; _rightLines = _layout.Right; _inlineLines = _layout.Inline;
+        _leftLines = _layout.Left;
+        _rightLines = _layout.Right;
+        _inlineLines = _layout.Inline;
         // A new or deleted file has only one side worth showing.
         ShowsSplit = EffectiveMode == DiffViewMode.SideBySide && diff.OldLineCount > 0 && diff.NewLineCount > 0;
         if (ShowsSplit)
@@ -268,7 +360,10 @@ public partial class DiffView : UserControl
         if (scrollToFirst)
         {
             _current = Changes.Count > 0 ? 0 : -1;
-            _ = Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => { if (_current >= 0) GoToChange(_current); else ScrollTop(); });
+            _ = Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+            {
+                if (_current >= 0) GoToChange(_current); else ScrollTop();
+            });
         }
         NotifyNavigation();
     }
@@ -290,7 +385,11 @@ public partial class DiffView : UserControl
     private static void SetText(TextEditor editor, IReadOnlyList<DiffDisplayLine> lines)
     {
         var text = new StringBuilder();
-        for (int i = 0; i < lines.Count; i++) { if (i > 0) text.Append('\n'); text.Append(lines[i].Text); }
+        for (int i = 0; i < lines.Count; i++)
+        {
+            if (i > 0) text.Append('\n');
+            text.Append(lines[i].Text);
+        }
         var highlighting = editor.SyntaxHighlighting;
         editor.Document = new TextDocument(text.ToString());
         editor.SyntaxHighlighting = highlighting;
@@ -308,9 +407,14 @@ public partial class DiffView : UserControl
     }
 
     private bool CanGoToNextChange() => Changes.Count > 0 && _current < Changes.Count - 1;
-    [RelayCommand(CanExecute = nameof(CanGoToNextChange))] private void NextChange() => GoToChange(_current + 1);
+
+    [RelayCommand(CanExecute = nameof(CanGoToNextChange))]
+    private void NextChange() => GoToChange(_current + 1);
+
     private bool CanGoToPreviousChange() => Changes.Count > 0 && _current > 0;
-    [RelayCommand(CanExecute = nameof(CanGoToPreviousChange))] private void PreviousChange() => GoToChange(_current - 1);
+
+    [RelayCommand(CanExecute = nameof(CanGoToPreviousChange))]
+    private void PreviousChange() => GoToChange(_current - 1);
 
     private void GoToChange(int index)
     {
@@ -328,7 +432,11 @@ public partial class DiffView : UserControl
 
     private void ScrollTop()
     {
-        foreach (var editor in new[] { _left, _right, _inline }) { editor.ScrollToVerticalOffset(0); editor.ScrollToHorizontalOffset(0); }
+        foreach (var editor in new[] { _left, _right, _inline })
+        {
+            editor.ScrollToVerticalOffset(0);
+            editor.ScrollToHorizontalOffset(0);
+        }
     }
 
     private void ScrollToFraction(TextEditor editor, double fraction)
@@ -352,7 +460,10 @@ public partial class DiffView : UserControl
             if (Math.Abs(to.HorizontalOffset - from.HorizontalOffset) > 0.5) to.SetHorizontalOffset(from.HorizontalOffset);
             to.ScrollOwner?.InvalidateScrollInfo();
         }
-        finally { _syncing = false; }
+        finally
+        {
+            _syncing = false;
+        }
         UpdateRulerViewport();
     }
 
@@ -392,13 +503,24 @@ public partial class DiffView : UserControl
         Grid.SetColumnSpan(ToolbarControls, stacked ? 2 : 1);
         Grid.SetColumnSpan(HeaderPresenter, stacked ? 2 : 1);
         ToolbarControls.Margin = new Thickness(0, stacked ? 4 : 0, 0, 0);
-        if (compact != _compact) { _compact = compact; NotifyNavigation(); }
+        if (compact != _compact)
+        {
+            _compact = compact;
+            NotifyNavigation();
+        }
         bool room = width <= 0 || width >= MinSplitWidth;
-        if (room != _roomForSplit) { _roomForSplit = room; ModeChanged(); }
+        if (room != _roomForSplit)
+        {
+            _roomForSplit = room;
+            ModeChanged();
+        }
     }
 
     // The options follow EffectiveMode, so an option checked to match it says nothing about the mode asked for.
-    private void Choose(DiffViewMode mode) { if (mode != EffectiveMode) Mode = mode; }
+    private void Choose(DiffViewMode mode)
+    {
+        if (mode != EffectiveMode) Mode = mode;
+    }
 
     private void ModeChanged()
     {
@@ -449,6 +571,7 @@ public partial class DiffView : UserControl
             editor.TextArea.TextView.Redraw();
             foreach (var margin in editor.TextArea.LeftMargins.OfType<DiffLineNumberMargin>()) margin.Refresh();
         }
-        _splitRuler.InvalidateVisual(); _inlineRuler.InvalidateVisual();
+        _splitRuler.InvalidateVisual();
+        _inlineRuler.InvalidateVisual();
     }
 }

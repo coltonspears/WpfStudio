@@ -52,8 +52,14 @@ public sealed class ViewSnapshotService(IViewSnapshotHost host, Func<IViewSnapsh
         var store = StoreFor(source.Project);
         string view = source.View, scenario = source.Settings.Scenario;
         SnapshotEntry? entry;
-        try { entry = (await store.LoadAsync(token).ConfigureAwait(false)).Find(view, scenario); }
-        catch (InvalidDataException exception) { return new(source.Project, view, scenario, store, null, new(SnapshotStatus.Failed, exception.Message), source); }
+        try
+        {
+            entry = (await store.LoadAsync(token).ConfigureAwait(false)).Find(view, scenario);
+        }
+        catch (InvalidDataException exception)
+        {
+            return new(source.Project, view, scenario, store, null, new(SnapshotStatus.Failed, exception.Message), source);
+        }
         if (asApproved && entry is not null) source = source with { Settings = entry.Settings };
         return await RenderAndCompareAsync(source, store, entry, renderer, token).ConfigureAwait(false);
     }
@@ -68,13 +74,24 @@ public sealed class ViewSnapshotService(IViewSnapshotHost host, Func<IViewSnapsh
         PreviewReferenceSet? references = null;
         if (source.Project.ResolveReferences is { } resolve)
         {
-            try { references = await resolve(token).ConfigureAwait(false); }
-            catch (Exception exception) when (exception is not OperationCanceledException) { references = new([], [], [$"Project references could not be resolved: {exception.Message}"]); }
+            try
+            {
+                references = await resolve(token).ConfigureAwait(false);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                references = new([], [], [$"Project references could not be resolved: {exception.Message}"]);
+            }
         }
         ViewSnapshotRender render;
-        try { render = await renderer.RenderAsync(source.ToRequest(Interlocked.Increment(ref _version), references), token).ConfigureAwait(false); }
+        try
+        {
+            render = await renderer.RenderAsync(source.ToRequest(Interlocked.Increment(ref _version), references), token).ConfigureAwait(false);
+        }
         catch (Exception exception) when (exception is not OperationCanceledException || !token.IsCancellationRequested)
-        { return Result(new(SnapshotStatus.Failed, exception.Message)); }
+        {
+            return Result(new(SnapshotStatus.Failed, exception.Message));
+        }
         if (render.Png is null) return Result(new(SnapshotStatus.Failed, render.Error ?? "The view could not be rendered."));
 
         byte[]? approved = entry is null ? null : await store.ReadAsync(entry, token).ConfigureAwait(false);
@@ -111,7 +128,10 @@ public sealed class ViewSnapshotService(IViewSnapshotHost host, Func<IViewSnapsh
             token.ThrowIfCancellationRequested();
             var store = StoreFor(project);
             SnapshotIndex index;
-            try { index = await store.LoadAsync(token).ConfigureAwait(false); }
+            try
+            {
+                index = await store.LoadAsync(token).ConfigureAwait(false);
+            }
             catch (InvalidDataException exception)
             {
                 immediate.Add(new(project, SnapshotIndex.FileName, "", store, null, new(SnapshotStatus.Failed, exception.Message)));
@@ -129,7 +149,10 @@ public sealed class ViewSnapshotService(IViewSnapshotHost host, Func<IViewSnapsh
                 }
                 var catalog = await PreviewScenarioCatalog.LoadAsync(project.Directory, path, token).ConfigureAwait(false);
                 string text;
-                try { text = openTexts.TryGetValue(path, out var open) ? open : await File.ReadAllTextAsync(path, token).ConfigureAwait(false); }
+                try
+                {
+                    text = openTexts.TryGetValue(path, out var open) ? open : await File.ReadAllTextAsync(path, token).ConfigureAwait(false);
+                }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
                 {
                     foreach (var entry in entries)
@@ -172,14 +195,22 @@ public sealed class ViewSnapshotService(IViewSnapshotHost host, Func<IViewSnapsh
                     token.ThrowIfCancellationRequested();
                     var (source, store, entry) = jobs[job];
                     ViewSnapshotCheck check;
-                    try { check = await RenderAndCompareAsync(source, store, entry, renderer, token).ConfigureAwait(false); }
+                    try
+                    {
+                        check = await RenderAndCompareAsync(source, store, entry, renderer, token).ConfigureAwait(false);
+                    }
                     // One view that cannot be read or compared must not end the run for the others.
                     catch (Exception exception) when (exception is not OperationCanceledException)
-                    { check = new(source.Project, source.View, source.Settings.Scenario, store, entry, new(SnapshotStatus.Failed, exception.Message), source); }
+                    {
+                        check = new(source.Project, source.View, source.Settings.Scenario, store, entry, new(SnapshotStatus.Failed, exception.Message), source);
+                    }
                     report(check);
                 }
             }
-            finally { await renderer.DisposeAsync().ConfigureAwait(false); }
+            finally
+            {
+                await renderer.DisposeAsync().ConfigureAwait(false);
+            }
         }
         int workers = Math.Clamp(MaxConcurrentRenders, 1, Math.Max(1, jobs.Count));
         if (jobs.Count > 0) await Task.WhenAll(Enumerable.Range(0, workers).Select(_ => Task.Run(WorkAsync, CancellationToken.None))).ConfigureAwait(false);

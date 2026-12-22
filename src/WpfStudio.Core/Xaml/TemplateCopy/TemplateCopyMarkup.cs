@@ -40,7 +40,10 @@ public static partial class TemplateCopyMarkupBuilder
             using var reader = XmlReader.Create(new StringReader(request.WriterXaml), new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null });
             root = XDocument.Load(reader).Root ?? throw new XmlException("The copy is empty.");
         }
-        catch (XmlException exception) { return Fail("The copied XAML could not be read: " + exception.Message); }
+        catch (XmlException exception)
+        {
+            return Fail("The copied XAML could not be read: " + exception.Message);
+        }
         string expected = request.Kind == TemplateCopyKind.Style ? "Style" : "ControlTemplate";
         if (root.Name.LocalName != expected) return Fail($"Expected a {expected}, but the copy is a {root.Name.LocalName}.");
         if (request.Kind == TemplateCopyKind.Template && string.IsNullOrWhiteSpace(request.Key)) return Fail("A template needs a key.");
@@ -128,7 +131,11 @@ public static partial class TemplateCopyMarkupBuilder
                 output.Append(' ').Append(AttributeName(attribute)).Append("=\"").Append(EscapeAttribute(RewriteValue(element, attribute.Value))).Append('"');
             }
             var children = element.Nodes().Where(node => node is XElement || node is XText text && (text is XCData || !string.IsNullOrWhiteSpace(text.Value))).ToArray();
-            if (children.Length == 0) { output.Append(" />"); return; }
+            if (children.Length == 0)
+            {
+                output.Append(" />");
+                return;
+            }
             if (children.All(node => node is XText))
             {
                 output.Append('>').Append(EscapeText(string.Concat(children.Cast<XText>().Select(text => text.Value)))).Append("</").Append(name).Append('>');

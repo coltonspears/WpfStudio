@@ -29,6 +29,7 @@ public sealed class EnvironmentFile
     /// <summary>Fields this build does not know, such as a newer build's, kept so that saving does not drop them.</summary>
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? Extra { get; set; }
+
     public List<ApiEnvironment> Environments { get; set; } = [];
     public string? ActiveEnvironmentId { get; set; }
 }
@@ -39,6 +40,7 @@ public sealed class SessionFile
     /// <summary>Fields this build does not know, such as a newer build's, kept so that saving does not drop them.</summary>
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? Extra { get; set; }
+
     public List<SessionTab> Tabs { get; set; } = [];
     public int SelectedIndex { get; set; }
 }
@@ -48,6 +50,7 @@ public sealed class SessionTab
     /// <summary>Fields this build does not know, such as a newer build's, kept so that saving does not drop them.</summary>
     [JsonExtensionData]
     public Dictionary<string, JsonElement>? Extra { get; set; }
+
     public ApiRequest Request { get; set; } = new();
     public string? CollectionId { get; set; }
     /// <summary>The saved request this tab edits, or null for a request not saved to a collection yet.</summary>
@@ -156,7 +159,10 @@ public sealed class ApiStore(
                 await using var stream = File.OpenRead(path);
                 current = await JsonSerializer.DeserializeAsync<ApiCollection>(stream, ApiJson.Options, cancellationToken).ConfigureAwait(false);
             }
-            catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException) { return false; }
+            catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
+            {
+                return false;
+            }
             if (current is null) return false;
             current.Id = id;
             current.HasSpecification = File.Exists(SpecificationPath(id));
@@ -167,7 +173,10 @@ public sealed class ApiStore(
             }
             return true;
         }
-        finally { _writes.Release(); }
+        finally
+        {
+            _writes.Release();
+        }
     }
 
     /// <summary>
@@ -190,7 +199,10 @@ public sealed class ApiStore(
                     await using var stream = File.OpenRead(path);
                     file = await JsonSerializer.DeserializeAsync<EnvironmentFile>(stream, ApiJson.Options, cancellationToken).ConfigureAwait(false);
                 }
-                catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException) { return false; }
+                catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
+                {
+                    return false;
+                }
                 if (file is null) return false;
             }
             foreach (var environment in file.Environments) RevealVariables(environment.Variables);
@@ -201,7 +213,10 @@ public sealed class ApiStore(
             }
             return true;
         }
-        finally { _writes.Release(); }
+        finally
+        {
+            _writes.Release();
+        }
     }
 
     public async Task DeleteCollectionAsync(string id, CancellationToken cancellationToken = default)
@@ -454,7 +469,10 @@ public sealed class ApiStore(
     private string Unprotect(string value)
     {
         if (!value.StartsWith(ProtectedPrefix, StringComparison.Ordinal)) return value;
-        try { return protector.Unprotect(value[ProtectedPrefix.Length..]); }
+        try
+        {
+            return protector.Unprotect(value[ProtectedPrefix.Length..]);
+        }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
             const string problem = "Some saved secrets were protected by another Windows user or computer and were cleared. Enter them again.";

@@ -28,7 +28,8 @@ public sealed class TestPlaylistShellTests
     [Fact]
     public Task AChosenPlaylistNarrowsTheListItsCountsAndWhatRunAllRuns() => ShellTestContext.OnUiThreadAsync(async test =>
     {
-        var shell = test.Shell; var tests = shell.Tests;
+        var shell = test.Shell;
+        var tests = shell.Tests;
         await OpenAsync(test);
         await test.CreateFileAsync("Smoke.playlist", TestPlaylistFile.Create(["Shop.CartTests.Adds", "Shop.OrderTests.Ships", "Shop.GoneTests.Left"]));
         await RunAllOnceAsync(tests, (name, _) => name == "Shop.CartTests.Saves" ? TestOutcome.Failed : TestOutcome.Passed);
@@ -73,7 +74,8 @@ public sealed class TestPlaylistShellTests
     [Fact]
     public Task TestsAreAddedToAPlaylistTakenOutOfItAndMadeIntoANewOne() => ShellTestContext.OnUiThreadAsync(async test =>
     {
-        var shell = test.Shell; var tests = shell.Tests;
+        var shell = test.Shell;
+        var tests = shell.Tests;
         await OpenAsync(test);
         var smoke = await test.CreateFileAsync("Smoke.playlist", TestPlaylistFile.Create(["Shop.CartTests.Adds"]));
         await RunAllOnceAsync(tests);
@@ -127,7 +129,8 @@ public sealed class TestPlaylistShellTests
     [Fact]
     public Task WhatAPlaylistSaysThatIsNotReadHereIsNotedAndTheFileIsLeftAsItIs() => ShellTestContext.OnUiThreadAsync(async test =>
     {
-        var shell = test.Shell; var tests = shell.Tests;
+        var shell = test.Shell;
+        var tests = shell.Tests;
         await OpenAsync(test);
         // Found in a folder below the solution's.
         var mixed = await test.CreateFileAsync(Path.Combine("Lists", "Mixed.playlist"), Mixed);

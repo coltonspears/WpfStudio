@@ -72,7 +72,11 @@ public sealed class TestRepeatTally
     /// <returns>Whether a test failed in it.</returns>
     public bool EndRun(bool completed)
     {
-        if (!completed) { _run.Clear(); return false; }
+        if (!completed)
+        {
+            _run.Clear();
+            return false;
+        }
         Runs++;
         bool failed = false;
         foreach (var (key, (projectPath, result)) in _run)
@@ -80,11 +84,20 @@ public sealed class TestRepeatTally
             if (!_tests.TryGetValue(key, out var counts)) _tests[key] = counts = new(projectPath, result);
             switch (result.Outcome)
             {
-                case TestOutcome.Passed: counts.Passed++; break;
-                case TestOutcome.Skipped: counts.Skipped++; break;
+                case TestOutcome.Passed:
+                    counts.Passed++;
+                    break;
+                case TestOutcome.Skipped:
+                    counts.Skipped++;
+                    break;
                 case TestOutcome.Failed:
-                    counts.Failed++; failed = true;
-                    if (counts.FirstFailure is null) { counts.FirstFailure = result; counts.FirstFailedRun = Runs; }
+                    counts.Failed++;
+                    failed = true;
+                    if (counts.FirstFailure is null)
+                    {
+                        counts.FirstFailure = result;
+                        counts.FirstFailedRun = Runs;
+                    }
                     break;
             }
         }

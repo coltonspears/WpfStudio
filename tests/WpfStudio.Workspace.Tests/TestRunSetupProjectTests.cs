@@ -7,7 +7,14 @@ public sealed class TestRunSetupProjectTests : IDisposable
 {
     private readonly string _root = Directory.CreateTempSubdirectory("WpfStudio-RunSetup-").FullName;
 
-    public void Dispose() { try { Directory.Delete(_root, recursive: true); } catch (IOException) { } }
+    public void Dispose()
+    {
+        try
+        {
+            Directory.Delete(_root, recursive: true);
+        }
+        catch (IOException) { }
+    }
 
     private static Dictionary<string, string> Properties(params (string Name, string Value)[] values) => values.ToDictionary(value => value.Name, value => value.Value, StringComparer.OrdinalIgnoreCase);
 
@@ -122,6 +129,7 @@ public sealed class TestRunSetupProjectTests : IDisposable
 
     // Stands in for Windows data protection: what it writes is plainly not what was typed.
     private static string Protect(string value) => "p:" + Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(new string(value.Reverse().ToArray())));
+
     private static string Unprotect(string value) => value.StartsWith("p:", StringComparison.Ordinal)
         ? new string(System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(value[2..])).Reverse().ToArray()) : throw new System.Security.Cryptography.CryptographicException("Another user's.");
 

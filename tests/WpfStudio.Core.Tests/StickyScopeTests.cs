@@ -289,19 +289,24 @@ public sealed class StickyScopeTests
             await File.WriteAllTextAsync(store.Path, "not json");
             Assert.Equal(new StickyScrollSettings(), await store.LoadAsync());
         }
-        finally { if (Directory.Exists(directory)) Directory.Delete(directory, true); }
+        finally
+        {
+            if (Directory.Exists(directory)) Directory.Delete(directory, true);
+        }
     }
 
     /// <summary>Lines of one row each, except one taller line.</summary>
     private readonly record struct TallLineViewport(int TallLine, int Rows) : IStickyViewport
     {
         private double Top(int line) => (line - 1) * Row + (line > TallLine ? (Rows - 1) * Row : 0);
+
         public int LineAt(double y)
         {
             int line = 1;
             while (Top(line + 1) <= y) line++;
             return line;
         }
+
         public double LineBottom(int line) => Top(line + 1);
     }
 }

@@ -10,18 +10,24 @@ internal static partial class XamlAccessibility
     internal static readonly string[] KeyHolders = ["Button", "ToggleButton", "RepeatButton", "CheckBox", "RadioButton", "Label", "MenuItem", "TabItem", "Expander", "GroupBox"];
     /// <summary>Where access keys are looked up: Alt and a key acts within the nearest of these.</summary>
     private static readonly HashSet<string> KeyScopes = new(StringComparer.Ordinal) { "Window", "UserControl", "Page", "Popup", "ContextMenu", "ToolTip", "TabItem", "Menu" };
+
     private static readonly string[] NotFocusable = ["Border", "Grid", "StackPanel", "DockPanel", "WrapPanel", "Canvas", "UniformGrid", "TextBlock", "Image", "Path",
         "Rectangle", "Ellipse", "Line", "Polyline", "Polygon", "Viewbox", "Label"];
+
     private static readonly string[] MouseEvents = ["MouseLeftButtonDown", "MouseLeftButtonUp", "MouseDown", "MouseUp", "PreviewMouseLeftButtonDown",
         "PreviewMouseLeftButtonUp", "PreviewMouseDown", "PreviewMouseUp"];
+
     private static readonly string[] KeyEvents = ["KeyDown", "KeyUp", "PreviewKeyDown", "PreviewKeyUp", "TextInput", "PreviewTextInput"];
     // Handlers for gestures that only make sense with a pointer: dragging a window, a splitter or a thumb has its keyboard way elsewhere.
     private static readonly string[] PointerGestures = ["drag", "move", "resize", "splitter", "capture", "thumb", "scroll", "pan"];
+
     private static readonly string[] Operable = ["Button", "ToggleButton", "CheckBox", "RadioButton", "TextBox", "PasswordBox", "ComboBox", "Slider", "ListBox",
         "ListView", "DataGrid", "TreeView", "Hyperlink", "DatePicker", "Expander", "TabControl", "RichTextBox"];
+
     /// <summary>Controls whose default template shows no keyboard focus: the focus visual is all there is.</summary>
     private static readonly HashSet<string> FocusByVisualOnly = new(StringComparer.Ordinal)
         { "Button", "ToggleButton", "RepeatButton", "CheckBox", "RadioButton", "ListBoxItem", "ListViewItem", "TreeViewItem", "ComboBoxItem", "TabItem", "Hyperlink", "Expander" };
+
     private static readonly string[] FocusProperties = ["IsKeyboardFocused", "IsFocused", "IsKeyboardFocusWithin", "IsFocusWithin", "IsSelectionActive"];
 
     // ------------------------------------------------------------------ WSA005

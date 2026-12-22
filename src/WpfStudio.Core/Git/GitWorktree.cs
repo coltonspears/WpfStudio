@@ -11,6 +11,7 @@ public sealed record GitWorktreeInfo(string Path, string? Head = null, string? B
 {
     /// <summary>The checked-out branch as people say it (<c>feature/x</c>); null when detached or bare.</summary>
     public string? Branch => BranchRef is null ? null : BranchRef.StartsWith("refs/heads/", StringComparison.Ordinal) ? BranchRef["refs/heads/".Length..] : BranchRef;
+
     /// <summary>The worktree's own folder name, the part that tells worktrees apart in a list.</summary>
     public string FolderName
     {
@@ -21,6 +22,7 @@ public sealed record GitWorktreeInfo(string Path, string? Head = null, string? B
             return trimmed.Length == 0 ? Path : slash < 0 ? trimmed : trimmed[(slash + 1)..];
         }
     }
+
     public string ShortHead => Head is null ? "" : Head[..Math.Min(7, Head.Length)];
     /// <summary>"feature/x", "detached at 1a2b3c4", "bare" or "no commits yet".</summary>
     public string BranchText => Branch ?? (IsBare ? "bare" : Head is null || Head.Trim('0').Length == 0 ? "no commits yet" : "detached at " + ShortHead);
@@ -34,12 +36,14 @@ public sealed record GitWorktreeState(GitWorktreeInfo Info, bool IsMain, bool Is
     /// <summary>Why it cannot be opened in another window; null when it can (a solution or project must still be found in it).</summary>
     public string? NewWindowProblem => CommonOpenProblem;
     private string? CommonOpenProblem => IsMissing ? "Its folder is missing. Prune missing worktrees to forget it." : Info.IsBare ? "A bare repository has no working files to open." : null;
+
     /// <summary>Why it cannot be removed; null when it can.</summary>
     public string? RemoveProblem =>
         IsMain ? "The main worktree holds the repository itself and cannot be removed."
         : IsCurrent ? "This window is working in this worktree. Open another one here first."
         : IsMissing ? "Its folder is already gone. Use Prune missing to forget it."
         : Info.IsLocked ? "It is locked. Unlock it first." : null;
+
     public string? LockProblem => IsMain ? "Git does not lock the main worktree." : Info.IsLocked ? "It is already locked." : null;
     public string? UnlockProblem => Info.IsLocked ? null : "It is not locked.";
     /// <summary>The reason shown on the "locked" mark.</summary>
@@ -65,11 +69,20 @@ public static class GitWorktreeListParser
         foreach (var raw in nul ? text.Split('\0') : text.Split('\n'))
         {
             var field = nul ? raw : raw.TrimEnd('\r');
-            if (field.Length == 0) { Flush(); continue; }
+            if (field.Length == 0)
+            {
+                Flush();
+                continue;
+            }
             var space = field.IndexOf(' ', StringComparison.Ordinal);
             var key = space < 0 ? field : field[..space];
             var value = space < 0 ? null : field[(space + 1)..];
-            if (key == "worktree") { Flush(); current = new(value ?? ""); continue; }
+            if (key == "worktree")
+            {
+                Flush();
+                current = new(value ?? "");
+                continue;
+            }
             if (current is null) continue;
             current = key switch
             {
@@ -112,7 +125,11 @@ public static class GitWorktreeListParser
                 continue;
             }
             FlushBytes();
-            if (c != '\\' || i + 1 >= end) { builder.Append(c); continue; }
+            if (c != '\\' || i + 1 >= end)
+            {
+                builder.Append(c);
+                continue;
+            }
             var next = text[++i];
             builder.Append(next switch { 'a' => '\a', 'b' => '\b', 't' => '\t', 'n' => '\n', 'v' => '\v', 'f' => '\f', 'r' => '\r', _ => next });
         }

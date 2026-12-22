@@ -42,12 +42,6 @@ public sealed partial class TestsViewModel
     [NotifyPropertyChangedFor(nameof(IsPlaylistPanelShown))]
     public partial TestRepeatReportViewModel? RepeatReport { get; private set; }
 
-    partial void OnIsHostBusyChanged(bool value)
-    {
-        RunUntilFailureCommand.NotifyCanExecuteChanged();
-        CheckForFlakyTestsCommand.NotifyCanExecuteChanged();
-    }
-
     // The run setup and these are shown in the same place, one at a time.
     partial void OnIsRunSetupOpenChanged(bool oldValue, bool newValue)
     {

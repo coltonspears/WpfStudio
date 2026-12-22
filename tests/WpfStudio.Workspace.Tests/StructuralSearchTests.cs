@@ -10,6 +10,7 @@ public sealed class StructuralSearchTests
 {
     private static readonly IReadOnlyList<MetadataReference> PlatformReferences = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
         .Split(Path.PathSeparator).Select(path => MetadataReference.CreateFromFile(path)).ToArray();
+
     private static readonly string Folder = Path.Combine(Path.GetTempPath(), "WpfStudio.StructuralSearch");
 
     /// <summary>A solution with one project per entry, each file named by its key.</summary>
@@ -164,7 +165,12 @@ public sealed class StructuralSearchTests
     public void AReplacementThatWouldNotParseIsRefusedBeforeAnySearch(string replacement, string? problem)
     {
         var (analysis, query) = StructuralSearchQuery.Read(new(1, "$x$ == null", replacement));
-        if (problem is null) { Assert.Null(analysis.ReplacementError); Assert.NotNull(query); return; }
+        if (problem is null)
+        {
+            Assert.Null(analysis.ReplacementError);
+            Assert.NotNull(query);
+            return;
+        }
         Assert.Null(query);
         Assert.Contains(problem, analysis.ReplacementError, StringComparison.OrdinalIgnoreCase);
     }

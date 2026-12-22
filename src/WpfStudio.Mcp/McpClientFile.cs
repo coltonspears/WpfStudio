@@ -44,7 +44,10 @@ public static class McpClientFile
                 : McpClientFileState.Outdated;
         }
         // An entry that repeats a name is WpfStudio's own to replace.
-        catch (ArgumentException) { return McpClientFileState.Outdated; }
+        catch (ArgumentException)
+        {
+            return McpClientFileState.Outdated;
+        }
     }
 
     /// <summary>The file's text with WpfStudio's entry added or replaced, in Cursor's notation. False when the file cannot be read as JSON.</summary>
@@ -87,7 +90,10 @@ public static class McpClientFile
             root = parsed;
             return true;
         }
-        catch (Exception exception) when (exception is JsonException or ArgumentException or InvalidOperationException) { return false; }
+        catch (Exception exception) when (exception is JsonException or ArgumentException or InvalidOperationException)
+        {
+            return false;
+        }
     }
 
     private static string? Text(JsonNode? node) => node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;

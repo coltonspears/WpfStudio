@@ -86,7 +86,11 @@ public sealed class BenchmarkHistory(string dataDirectory)
         var kept = new List<BenchmarkRunRecord>();
         foreach (var run in newestFirst)
         {
-            if (run.Pinned) { kept.Add(run); continue; }
+            if (run.Pinned)
+            {
+                kept.Add(run);
+                continue;
+            }
             var results = new List<BenchmarkResult>();
             foreach (var result in run.Results)
             {

@@ -9,6 +9,7 @@ namespace WpfStudio.Shell.Tests;
 public sealed class SolutionExplorerViewModelTests
 {
     private static readonly string Root = Path.Combine(Path.GetTempPath(), "Shop");
+
     private static WorkspaceProject Project(string name, params string[] files) =>
         new(name.ToLowerInvariant(), name, Path.Combine(Root, name, name + ".csproj"), "net10.0", null, true,
             files.Select(file => new WorkspaceFile(Path.Combine(Root, name, file), Path.GetFileName(file), file.EndsWith(".xaml", StringComparison.Ordinal) ? "Page" : "Compile")).ToArray());
@@ -26,7 +27,8 @@ public sealed class SolutionExplorerViewModelTests
         Assert.Equal(ExplorerNodeKind.Solution, solution.Kind);
         Assert.Equal(["Shop", "Shop.Tests"], solution.Children.Select(node => node.Name));
         Assert.False(explorer.ShowPlaceholder);
-        solution.IsExpanded = true; solution.Children[1].IsExpanded = true;
+        solution.IsExpanded = true;
+        solution.Children[1].IsExpanded = true;
 
         explorer.Filter = "customer";
         Assert.True(explorer.IsFiltered);
@@ -141,7 +143,13 @@ public sealed class SolutionExplorerViewModelTests
         public string Status { get; private set; } = "";
         public string? StartupProjectPath { get; set; }
         public WorkspaceProject? Startup { get; private set; }
-        public void SetStartupProject(WorkspaceProject project) { Startup = project; StartupProjectPath = project.ProjectPath; }
+
+        public void SetStartupProject(WorkspaceProject project)
+        {
+            Startup = project;
+            StartupProjectPath = project.ProjectPath;
+        }
+
         public event Action? DocumentsChanged;
         public void ChangeDocuments() => DocumentsChanged?.Invoke();
         public IReadOnlyList<string> WorkspaceFiles => [];
@@ -155,7 +163,13 @@ public sealed class SolutionExplorerViewModelTests
         public void ReportStatus(string status) => Status = status;
         public Task NavigateAsync(string path, int line, int column) => Task.CompletedTask;
         public List<string> Opened { get; } = [];
-        public Task OpenDocumentAsync(string path) { Opened.Add(path); return Task.CompletedTask; }
+
+        public Task OpenDocumentAsync(string path)
+        {
+            Opened.Add(path);
+            return Task.CompletedTask;
+        }
+
         public Task<bool> CloseDocumentAsync(string path) => Task.FromResult(true);
     }
 }

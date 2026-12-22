@@ -225,8 +225,14 @@ public sealed class XamlResourceEditorTests
         var action = SpellingFix(editor, data, Dictionary("Customer"), resource?.Version ?? 0);
         // Read-only evidence may establish a fix; it is never a mutation target.
         File.SetAttributes(data, File.GetAttributes(data) | FileAttributes.ReadOnly);
-        try { await test.Shell.ApplyXamlCodeActionAsync(editor, action); }
-        finally { File.SetAttributes(data, File.GetAttributes(data) & ~FileAttributes.ReadOnly); }
+        try
+        {
+            await test.Shell.ApplyXamlCodeActionAsync(editor, action);
+        }
+        finally
+        {
+            File.SetAttributes(data, File.GetAttributes(data) & ~FileAttributes.ReadOnly);
+        }
 
         Assert.Equal(View("Name"), editor.State.Content);
         Assert.Same(editor, test.Shell.ActiveDocument);
@@ -259,10 +265,20 @@ public sealed class XamlResourceEditorTests
         var action = SpellingFix(editor, data, Dictionary("Customer"), resource?.Version ?? 0);
         switch (change)
         {
-            case "closed-disk": case "open-disk": await File.WriteAllTextAsync(data, Dictionary("Order")); break;
-            case "open-version": resource!.Content += " "; resource.Content = Dictionary("Customer"); break;
-            case "missing-hash": action = action with { AdditionalEdits = [action.AdditionalEdits![0] with { ExpectedTextHash = null }] }; break;
-            case "resource-edit": action = action with { AdditionalEdits = [action.AdditionalEdits![0] with { Edits = [new(0, 0, "<!-- injected -->")] }] }; break;
+            case "closed-disk":
+            case "open-disk":
+                await File.WriteAllTextAsync(data, Dictionary("Order"));
+                break;
+            case "open-version":
+                resource!.Content += " ";
+                resource.Content = Dictionary("Customer");
+                break;
+            case "missing-hash":
+                action = action with { AdditionalEdits = [action.AdditionalEdits![0] with { ExpectedTextHash = null }] };
+                break;
+            case "resource-edit":
+                action = action with { AdditionalEdits = [action.AdditionalEdits![0] with { Edits = [new(0, 0, "<!-- injected -->")] }] };
+                break;
         }
 
         await Assert.ThrowsAnyAsync<Exception>(() => test.Shell.ApplyXamlCodeActionAsync(editor, action));
@@ -293,12 +309,14 @@ public sealed class XamlResourceEditorTests
     }
 
     private static int Position(string text) => text.IndexOf("Path=", StringComparison.Ordinal) + 5;
+
     private static string Dictionary(string type) => $$"""
         <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:m="clr-namespace:Fixture">
             <m:{{type}} x:Key="Current" />
         </ResourceDictionary>
         """;
+
     private static string View(string member) => $$"""
         <UserControl xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
             <UserControl.Resources><ResourceDictionary><ResourceDictionary.MergedDictionaries>
@@ -319,6 +337,7 @@ public sealed class XamlResourceEditorTests
         private readonly ConcurrentQueue<(Action Action, TaskCompletionSource Completion)> _invocations = new();
         public TaskCompletionSource InvocationReady { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public void Post(Action action) { } // Deliberately hold invalidation notifications until after publication.
+
         public Task InvokeAsync(Action action, CancellationToken cancellationToken = default)
         {
             var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -326,6 +345,7 @@ public sealed class XamlResourceEditorTests
             InvocationReady.TrySetResult();
             return completion.Task;
         }
+
         public void ReleaseInvocation()
         {
             Assert.True(_invocations.TryDequeue(out var invocation));

@@ -32,7 +32,11 @@ public sealed partial class ShellViewModel
     {
         if (!Editor.AutoRefreshProject || _disposed || Workspace is null) return;
         // The files changed again while they were being loaded, so what is being loaded is already behind.
-        if (_projectRefreshRunning) { _projectRefreshAgain = true; return; }
+        if (_projectRefreshRunning)
+        {
+            _projectRefreshAgain = true;
+            return;
+        }
         (_projectRefreshDelay ??= new(_lifetime.Token)).ScheduleAsync(ProjectRefreshPause, token => _dispatcher.Post(() =>
         {
             if (token.IsCancellationRequested || _disposed) return;
@@ -42,7 +46,8 @@ public sealed partial class ShellViewModel
 
     private void DisposeProjectRefresh()
     {
-        _projectRefreshDelay?.Dispose(); _projectRefreshDelay = null;
+        _projectRefreshDelay?.Dispose();
+        _projectRefreshDelay = null;
     }
 
     private Task RefreshChangedProjectModelAsync() => XamlAnalysis.ProjectReloadRequired
@@ -52,17 +57,33 @@ public sealed partial class ShellViewModel
     private async Task RefreshProjectModelAsync(string? status)
     {
         var afterBuild = status is null;
-        if (_projectRefreshRunning) { if (afterBuild) _projectRefreshAfterBuild = true; return; }
+        if (_projectRefreshRunning)
+        {
+            if (afterBuild) _projectRefreshAfterBuild = true;
+            return;
+        }
         if (Workspace is not { } workspace) return;
         // Without a worker there is nothing to refresh in place. A build used to bring one back by reloading, and still does.
-        if (!_workspace.IsConnected) { if (afterBuild) ReloadWhenFreeAsync().Forget(ReportBackgroundFault); return; }
+        if (!_workspace.IsConnected)
+        {
+            if (afterBuild) ReloadWhenFreeAsync().Forget(ReportBackgroundFault);
+            return;
+        }
         // A load or a reload holds the gate and reads the projects itself; a change seen meanwhile is looked at again once it is done.
-        if (WorkspaceLifecycle.IsLoading || IsBusy) { if (!afterBuild) ScheduleProjectModelRefresh(); return; }
+        if (WorkspaceLifecycle.IsLoading || IsBusy)
+        {
+            if (!afterBuild) ScheduleProjectModelRefresh();
+            return;
+        }
         _projectRefreshRunning = true;
         _projectRefreshAgain = false;
         var configuration = Configuration;
         var framework = Path.GetExtension(workspace.Path).Equals(".csproj", StringComparison.OrdinalIgnoreCase) ? TargetFramework : null;
-        if (status is not null) { Status = status; _statusShowsModelRefresh = true; }
+        if (status is not null)
+        {
+            Status = status;
+            _statusShowsModelRefresh = true;
+        }
         try
         {
             var snapshot = await _workspace.RefreshAsync(new(workspace.Path, configuration, framework, Projects: ChosenProjects), _lifetime.Token);
@@ -87,7 +108,11 @@ public sealed partial class ShellViewModel
         finally
         {
             _projectRefreshRunning = false;
-            if (_projectRefreshAfterBuild) { _projectRefreshAfterBuild = false; RefreshProjectModelAsync(status: null).Forget(ReportBackgroundFault); }
+            if (_projectRefreshAfterBuild)
+            {
+                _projectRefreshAfterBuild = false;
+                RefreshProjectModelAsync(status: null).Forget(ReportBackgroundFault);
+            }
             else if (_projectRefreshAgain) ScheduleProjectModelRefresh();
         }
     }

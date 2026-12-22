@@ -15,9 +15,18 @@ public sealed partial class BookmarkEntry(string path, int line, string label) :
 {
     public string Path { get; } = path;
     public string FileName => System.IO.Path.GetFileName(Path);
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Location))] public partial int Line { get; set; } = line;
-    [ObservableProperty] public partial string LineText { get; set; } = "";
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasLabel))] public partial string Label { get; set; } = label;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Location))]
+    public partial int Line { get; set; } = line;
+
+    [ObservableProperty]
+    public partial string LineText { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasLabel))]
+    public partial string Label { get; set; } = label;
+
     public bool HasLabel => Label.Length > 0;
     public string Location => $"{FileName}:{Line}";
     public BookmarkItem ToItem() => new(Path, Line, Label.Trim());
@@ -39,15 +48,22 @@ public sealed partial class BookmarksViewModel : ObservableObject, IDisposable
 
     public BookmarksViewModel(IWorkbenchHost host, WorkspaceStateStore<BookmarkItem> store, IMessenger messenger)
     {
-        _host = host; _store = store; _messenger = messenger;
+        _host = host;
+        _store = store;
+        _messenger = messenger;
         messenger.Register<BookmarksViewModel, WorkspaceChangedMessage>(this, static (bookmarks, _) => bookmarks.LoadAsync().Forget(bookmarks.Report));
     }
 
     /// <summary>In file and line order.</summary>
     public ObservableCollection<BookmarkEntry> Items { get; } = [];
-    [ObservableProperty] public partial BookmarkEntry? Selected { get; set; }
+
+    [ObservableProperty]
+    public partial BookmarkEntry? Selected { get; set; }
+
     /// <summary>The Task List pane's tab: 0 for comments, 1 for bookmarks.</summary>
-    [ObservableProperty] public partial int PaneTab { get; set; }
+    [ObservableProperty]
+    public partial int PaneTab { get; set; }
+
     public bool HasItems => Items.Count > 0;
     /// <summary>The files whose bookmarks changed; the editors of those files redraw their marks.</summary>
     public event Action<string>? Changed;
@@ -76,7 +92,10 @@ public sealed partial class BookmarksViewModel : ObservableObject, IDisposable
                 FillLineTextsAsync(Items.Where(entry => entry.LineText.Length == 0).ToArray()).Forget(Report);
             }
         }
-        finally { _loading = false; }
+        finally
+        {
+            _loading = false;
+        }
         foreach (var path in previous.Concat(Items.Select(item => item.Path)).Distinct(StringComparer.OrdinalIgnoreCase)) Changed?.Invoke(path);
         OnPropertyChanged(nameof(HasItems));
     }
@@ -86,8 +105,14 @@ public sealed partial class BookmarksViewModel : ObservableObject, IDisposable
         foreach (var file in entries.GroupBy(entry => entry.Path, StringComparer.OrdinalIgnoreCase))
         {
             string text;
-            try { text = await File.ReadAllTextAsync(file.Key, _host.Lifetime); }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { continue; }
+            try
+            {
+                text = await File.ReadAllTextAsync(file.Key, _host.Lifetime);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                continue;
+            }
             foreach (var entry in file) entry.LineText = LineAnchors.LineText(text, entry.Line);
         }
     }
@@ -99,7 +124,12 @@ public sealed partial class BookmarksViewModel : ObservableObject, IDisposable
     /// <summary>Adds a bookmark on the line, or removes the one there. True when the line is now bookmarked.</summary>
     public bool Toggle(string path, int line, string lineText)
     {
-        if (Find(path, line) is { } existing) { Items.Remove(existing); Touched(path); return false; }
+        if (Find(path, line) is { } existing)
+        {
+            Items.Remove(existing);
+            Touched(path);
+            return false;
+        }
         Insert(new BookmarkEntry(path, line, "") { LineText = lineText.Trim() });
         Touched(path);
         return true;
@@ -115,7 +145,11 @@ public sealed partial class BookmarksViewModel : ObservableObject, IDisposable
     {
         if (Items.Count == 0) return null;
         if (from is not { } place) return forward ? Items[0] : Items[^1];
-        int Compare(BookmarkEntry item) { int byPath = string.Compare(item.Path, place.Path, StringComparison.OrdinalIgnoreCase); return byPath != 0 ? byPath : item.Line.CompareTo(place.Line); }
+        int Compare(BookmarkEntry item)
+        {
+            int byPath = string.Compare(item.Path, place.Path, StringComparison.OrdinalIgnoreCase);
+            return byPath != 0 ? byPath : item.Line.CompareTo(place.Line);
+        }
         return forward ? Items.FirstOrDefault(item => Compare(item) > 0) ?? Items[0] : Items.LastOrDefault(item => Compare(item) < 0) ?? Items[^1];
     }
 
@@ -134,8 +168,17 @@ public sealed partial class BookmarksViewModel : ObservableObject, IDisposable
         for (int index = 0; index < entries.Length; index++)
         {
             int line = Math.Clamp(moved[index], 1, lineCount);
-            if (!kept.Add(line)) { Items.Remove(entries[index]); changed = true; continue; }
-            if (entries[index].Line != line) { entries[index].Line = line; changed = true; }
+            if (!kept.Add(line))
+            {
+                Items.Remove(entries[index]);
+                changed = true;
+                continue;
+            }
+            if (entries[index].Line != line)
+            {
+                entries[index].Line = line;
+                changed = true;
+            }
         }
         foreach (var entry in entries.Where(entry => Items.Contains(entry))) entry.LineText = LineAnchors.LineText(after, entry.Line);
         if (!changed) return;
@@ -143,27 +186,31 @@ public sealed partial class BookmarksViewModel : ObservableObject, IDisposable
         Touched(path);
     }
 
-    [RelayCommand] private Task NavigateAsync(BookmarkEntry? entry) => entry is null ? Task.CompletedTask : _host.GuardAsync(() => GoToAsync(entry));
+    [RelayCommand]
+    private Task NavigateAsync(BookmarkEntry? entry) => entry is null ? Task.CompletedTask : _host.GuardAsync(() => GoToAsync(entry));
 
     /// <summary>Goes to a bookmark; one whose file is gone is dropped instead.</summary>
     public async Task GoToAsync(BookmarkEntry entry)
     {
         if (!File.Exists(entry.Path) && !_host.OpenDocumentPaths.Contains(entry.Path, StringComparer.OrdinalIgnoreCase))
         {
-            Items.Remove(entry); Touched(entry.Path);
+            Items.Remove(entry);
+            Touched(entry.Path);
             _host.ReportStatus($"{entry.FileName} no longer exists; its bookmark was removed");
             return;
         }
         await _host.NavigateAsync(entry.Path, entry.Line, 1);
     }
 
-    [RelayCommand] private void Remove(BookmarkEntry? entry)
+    [RelayCommand]
+    private void Remove(BookmarkEntry? entry)
     {
         if (entry is null || !Items.Remove(entry)) return;
         Touched(entry.Path);
     }
 
-    [RelayCommand] private void Clear()
+    [RelayCommand]
+    private void Clear()
     {
         if (Items.Count == 0) return;
         var paths = Items.Select(item => item.Path).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
@@ -179,7 +226,10 @@ public sealed partial class BookmarksViewModel : ObservableObject, IDisposable
         int index = 0;
         while (index < Items.Count && Order(Items[index], entry) < 0) index++;
         Items.Insert(index, entry);
-        entry.PropertyChanged += (_, args) => { if (args.PropertyName == nameof(BookmarkEntry.Label) && !_loading) SaveSoon(); };
+        entry.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(BookmarkEntry.Label) && !_loading) SaveSoon();
+        };
     }
 
     private static int Order(BookmarkEntry first, BookmarkEntry second)
@@ -209,7 +259,8 @@ public sealed partial class BookmarksViewModel : ObservableObject, IDisposable
     private void SaveSoon()
     {
         if (_loading || _loadedFor is not { } workspace) return;
-        _pendingSave?.Cancel(); _pendingSave?.Dispose();
+        _pendingSave?.Cancel();
+        _pendingSave?.Dispose();
         var pending = _pendingSave = CancellationTokenSource.CreateLinkedTokenSource(_host.Lifetime);
         var items = Items.Select(item => item.ToItem()).ToArray();
         SaveAfterAsync(workspace, items, pending.Token).Forget(Report);
@@ -223,14 +274,22 @@ public sealed partial class BookmarksViewModel : ObservableObject, IDisposable
             await _store.SaveAsync(workspace, items, token);
         }
         catch (OperationCanceledException) { }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { _host.ReportStatus("Bookmarks could not be saved: " + exception.Message); }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            _host.ReportStatus("Bookmarks could not be saved: " + exception.Message);
+        }
     }
 
-    private void Report(Exception fault) { if (fault is not OperationCanceledException) _host.ReportStatus("Bookmarks: " + fault.Message); }
+    private void Report(Exception fault)
+    {
+        if (fault is not OperationCanceledException) _host.ReportStatus("Bookmarks: " + fault.Message);
+    }
 
     public void Dispose()
     {
         _messenger.UnregisterAll(this);
-        _pendingSave?.Cancel(); _pendingSave?.Dispose(); _pendingSave = null;
+        _pendingSave?.Cancel();
+        _pendingSave?.Dispose();
+        _pendingSave = null;
     }
 }

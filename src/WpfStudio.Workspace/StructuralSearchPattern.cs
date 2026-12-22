@@ -20,13 +20,19 @@ internal sealed partial class StructuralSearchPattern
 {
     internal const string Prefix = "__ssp_";
     internal static readonly CSharpParseOptions ParseOptions = new(LanguageVersion.Preview);
+
     [GeneratedRegex(@"\$([A-Za-z_][A-Za-z0-9_]*)\$", RegexOptions.CultureInvariant)]
     internal static partial Regex PlaceholderSyntax();
 
     private StructuralSearchPattern(StructuralSearchShape shape, SyntaxNode root, IReadOnlyList<SyntaxNode> nodes, IReadOnlyList<string> names,
         IReadOnlyDictionary<string, StructuralSearchPlaceholderKind[]> possible, IReadOnlyDictionary<string, StructuralSearchPlaceholderKind> kinds)
     {
-        Shape = shape; Root = root; Nodes = nodes; Names = names; Possible = possible; DefaultKinds = kinds;
+        Shape = shape;
+        Root = root;
+        Nodes = nodes;
+        Names = names;
+        Possible = possible;
+        DefaultKinds = kinds;
         RequiredWords = [.. root.DescendantTokens().Where(token => (token.IsKind(SyntaxKind.IdentifierToken) && !IsPlaceholder(token.ValueText)) || SyntaxFacts.IsKeywordKind(token.Kind()))
             .Select(token => token.ValueText).Where(word => word.Length > 0).Distinct(StringComparer.Ordinal)];
     }
@@ -58,7 +64,11 @@ internal sealed partial class StructuralSearchPattern
     public static StructuralSearchPattern? Read(string text, out string? error)
     {
         error = null;
-        if (string.IsNullOrWhiteSpace(text)) { error = "Write the code to find, with $name$ where anything may stand."; return null; }
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            error = "Write the code to find, with $name$ where anything may stand.";
+            return null;
+        }
         var attempts = new List<(StructuralSearchShape Shape, ParsedText Parsed)>();
         var expression = ParsedText.Parse(text, StructuralSearchShape.Expression);
         if (expression.Errors.Count == 0) return Build(expression, out error);
@@ -115,7 +125,9 @@ internal sealed partial class StructuralSearchPattern
             var (here, preferred) = Classify(token);
             if (!possible.TryGetValue(name, out var before))
             {
-                names.Add(name); possible[name] = here; kinds[name] = preferred;
+                names.Add(name);
+                possible[name] = here;
+                kinds[name] = preferred;
                 continue;
             }
             var common = before.Intersect(here).ToArray();
@@ -177,7 +189,11 @@ internal sealed partial class StructuralSearchPattern
         /// <summary>True for a replacement already filled with the matched code: <c>$name$</c> in it is that code's own text, never a placeholder.</summary>
         private bool _filled;
 
-        private ParsedText(string original, StructuralSearchShape shape) { _original = original; Shape = shape; }
+        private ParsedText(string original, StructuralSearchShape shape)
+        {
+            _original = original;
+            Shape = shape;
+        }
 
         public StructuralSearchShape Shape { get; }
         public SyntaxNode Root { get; private set; } = null!;
@@ -261,7 +277,8 @@ internal sealed partial class StructuralSearchPattern
             {
                 case StructuralSearchShape.Expression:
                     var expression = SyntaxFactory.ParseExpression(Text, options: ParseOptions);
-                    Root = Unparenthesize(expression); Nodes = [Root];
+                    Root = Unparenthesize(expression);
+                    Nodes = [Root];
                     Errors = Problems(expression);
                     break;
                 case StructuralSearchShape.Statements:
@@ -278,14 +295,19 @@ internal sealed partial class StructuralSearchPattern
                         Errors = [.. Problems(Root).DefaultIfEmpty((0, "", Unreadable))];
                         break;
                     }
-                    Root = member; Nodes = [member];
+                    Root = member;
+                    Nodes = [member];
                     Errors = Problems(member);
                     break;
                 default:
                     var wrapped = SyntaxFactory.ParseStatement(Text, options: ParseOptions);
                     Root = wrapped;
                     Errors = Problems(wrapped);
-                    if (Errors.Count == 0 && wrapped is TryStatementSyntax { Catches: [var clause], Finally: null }) { Root = clause; Nodes = [clause]; }
+                    if (Errors.Count == 0 && wrapped is TryStatementSyntax { Catches: [var clause], Finally: null })
+                    {
+                        Root = clause;
+                        Nodes = [clause];
+                    }
                     else if (Errors.Count == 0) Errors = [(_offset, "", Unreadable)];
                     break;
             }
@@ -341,7 +363,11 @@ internal sealed partial class StructuralSearchPattern
             int line = 1, column = 1;
             for (int index = 0; index < at; index++)
             {
-                if (_original[index] == '\n') { line++; column = 1; }
+                if (_original[index] == '\n')
+                {
+                    line++;
+                    column = 1;
+                }
                 else if (_original[index] != '\r') column++;
             }
             var message = error.Message.Replace(Prefix, "$", StringComparison.Ordinal);

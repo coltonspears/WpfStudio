@@ -39,11 +39,23 @@ public sealed partial class WorkspaceEngine
         var projectPath = project?.FilePath ?? (document.ProjectPath is { } given && File.Exists(given) ? given : NearestProjectFile(path));
         if (projectPath is null) return (null, "This view is in no project. Open the project that holds it, then extract.");
         string projectText;
-        try { projectText = await File.ReadAllTextAsync(projectPath, token).ConfigureAwait(false); }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return (null, $"{Path.GetFileName(projectPath)} could not be read: {exception.Message}"); }
+        try
+        {
+            projectText = await File.ReadAllTextAsync(projectPath, token).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return (null, $"{Path.GetFileName(projectPath)} could not be read: {exception.Message}");
+        }
         string? declared;
-        try { declared = new ProjectFileEditor(projectPath, projectText).DeclaredRootNamespace; }
-        catch (System.Xml.XmlException exception) { return (null, $"{Path.GetFileName(projectPath)} could not be read: {exception.Message}"); }
+        try
+        {
+            declared = new ProjectFileEditor(projectPath, projectText).DeclaredRootNamespace;
+        }
+        catch (System.Xml.XmlException exception)
+        {
+            return (null, $"{Path.GetFileName(projectPath)} could not be read: {exception.Message}");
+        }
         // The rule "New WPF item" uses: the evaluated root namespace, the declared one, or the project's file name.
         var rootNamespace = project?.DefaultNamespace is { Length: > 0 } evaluated ? evaluated
             : declared is { Length: > 0 } ? declared.Trim() : XamlExtractNames.DefaultRootNamespace(projectPath);
@@ -54,8 +66,14 @@ public sealed partial class WorkspaceEngine
             codeBehind = (await code.GetTextAsync(token).ConfigureAwait(false)).ToString();
         else if (File.Exists(codeBehindPath))
         {
-            try { codeBehind = await File.ReadAllTextAsync(codeBehindPath, token).ConfigureAwait(false); }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return (null, $"{Path.GetFileName(codeBehindPath)} could not be read: {exception.Message}"); }
+            try
+            {
+                codeBehind = await File.ReadAllTextAsync(codeBehindPath, token).ConfigureAwait(false);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                return (null, $"{Path.GetFileName(codeBehindPath)} could not be read: {exception.Message}");
+            }
         }
         var folders = XamlExtractFolders(projectPath, path, rootNamespace, compilation, token);
         var input = new XamlExtractInput(path, document.Text, document.Version, document.Position, folders, request.SelectionStart, request.SelectionLength,
@@ -70,8 +88,14 @@ public sealed partial class WorkspaceEngine
         for (var directory = Path.GetDirectoryName(path); directory is not null; directory = Path.GetDirectoryName(directory))
         {
             string[] projects;
-            try { projects = Directory.GetFiles(directory, "*.csproj"); }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return null; }
+            try
+            {
+                projects = Directory.GetFiles(directory, "*.csproj");
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                return null;
+            }
             if (projects.Length == 1) return projects[0];
             if (projects.Length > 1) return null;
         }
@@ -133,7 +157,11 @@ public sealed partial class WorkspaceEngine
             {
                 var name = Path.GetFileName(file);
                 foreach (var extension in new[] { ".xaml.cs", ".xaml", ".cs" })
-                    if (name.EndsWith(extension, StringComparison.OrdinalIgnoreCase)) { taken.Add(name[..^extension.Length]); break; }
+                    if (name.EndsWith(extension, StringComparison.OrdinalIgnoreCase))
+                    {
+                        taken.Add(name[..^extension.Length]);
+                        break;
+                    }
             }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }

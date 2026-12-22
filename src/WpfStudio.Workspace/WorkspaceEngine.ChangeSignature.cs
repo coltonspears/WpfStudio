@@ -49,7 +49,11 @@ public sealed partial class WorkspaceEngine
             {
                 var before = original.GetDocument(id)!;
                 if (before.FilePath is not { } path) continue;
-                if (IsGenerated(path)) { warnings.Add($"Skipped generated file {Path.GetFileName(path)}."); continue; }
+                if (IsGenerated(path))
+                {
+                    warnings.Add($"Skipped generated file {Path.GetFileName(path)}.");
+                    continue;
+                }
                 var changes = await outcome.Solution.GetDocument(id)!.GetTextChangesAsync(before, cancellationToken).ConfigureAwait(false);
                 var text = (await before.GetTextAsync(cancellationToken).ConfigureAwait(false)).ToString();
                 var edit = new DocumentEdits(path, versions.GetValueOrDefault(Path.GetFullPath(path)), changes.Select(ToEdit).ToArray(), TextHash(text));

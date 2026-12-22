@@ -14,20 +14,48 @@ public sealed class BenchmarkHistoryChart : FrameworkElement
 {
     public static readonly DependencyProperty PointsProperty = DependencyProperty.Register(nameof(Points), typeof(IReadOnlyList<BenchmarkChartPoint>), typeof(BenchmarkHistoryChart),
         new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+
     public static readonly DependencyProperty LineBrushProperty = DependencyProperty.Register(nameof(LineBrush), typeof(Brush), typeof(BenchmarkHistoryChart),
         new FrameworkPropertyMetadata(Brushes.SteelBlue, FrameworkPropertyMetadataOptions.AffectsRender));
+
     public static readonly DependencyProperty BandBrushProperty = DependencyProperty.Register(nameof(BandBrush), typeof(Brush), typeof(BenchmarkHistoryChart),
         new FrameworkPropertyMetadata(Brushes.LightSteelBlue, FrameworkPropertyMetadataOptions.AffectsRender));
+
     public static readonly DependencyProperty TextBrushProperty = DependencyProperty.Register(nameof(TextBrush), typeof(Brush), typeof(BenchmarkHistoryChart),
         new FrameworkPropertyMetadata(Brushes.Gray, FrameworkPropertyMetadataOptions.AffectsRender));
+
     public static readonly DependencyProperty GridBrushProperty = DependencyProperty.Register(nameof(GridBrush), typeof(Brush), typeof(BenchmarkHistoryChart),
         new FrameworkPropertyMetadata(Brushes.Gray, FrameworkPropertyMetadataOptions.AffectsRender));
 
-    public IReadOnlyList<BenchmarkChartPoint>? Points { get => (IReadOnlyList<BenchmarkChartPoint>?)GetValue(PointsProperty); set => SetValue(PointsProperty, value); }
-    public Brush LineBrush { get => (Brush)GetValue(LineBrushProperty); set => SetValue(LineBrushProperty, value); }
-    public Brush BandBrush { get => (Brush)GetValue(BandBrushProperty); set => SetValue(BandBrushProperty, value); }
-    public Brush TextBrush { get => (Brush)GetValue(TextBrushProperty); set => SetValue(TextBrushProperty, value); }
-    public Brush GridBrush { get => (Brush)GetValue(GridBrushProperty); set => SetValue(GridBrushProperty, value); }
+    public IReadOnlyList<BenchmarkChartPoint>? Points
+    {
+        get => (IReadOnlyList<BenchmarkChartPoint>?)GetValue(PointsProperty);
+        set => SetValue(PointsProperty, value);
+    }
+
+    public Brush LineBrush
+    {
+        get => (Brush)GetValue(LineBrushProperty);
+        set => SetValue(LineBrushProperty, value);
+    }
+
+    public Brush BandBrush
+    {
+        get => (Brush)GetValue(BandBrushProperty);
+        set => SetValue(BandBrushProperty, value);
+    }
+
+    public Brush TextBrush
+    {
+        get => (Brush)GetValue(TextBrushProperty);
+        set => SetValue(TextBrushProperty, value);
+    }
+
+    public Brush GridBrush
+    {
+        get => (Brush)GetValue(GridBrushProperty);
+        set => SetValue(GridBrushProperty, value);
+    }
 
     private const double LabelWidth = 72, Pad = 6, Dot = 3;
 
@@ -44,7 +72,11 @@ public sealed class BenchmarkHistoryChart : FrameworkElement
         double low = points.Min(point => point.MeanNs - point.ErrorNs), high = points.Max(point => point.MeanNs + point.ErrorNs);
         if (!double.IsFinite(low) || !double.IsFinite(high)) return;
         // A flat history, even one of zeros (an empty method can measure 0 ns), still gets a scale to draw on.
-        if (high - low <= Math.Abs(high) * 0.02) { low -= Math.Abs(high) * 0.01 + 0.5; high += Math.Abs(high) * 0.01 + 0.5; }
+        if (high - low <= Math.Abs(high) * 0.02)
+        {
+            low -= Math.Abs(high) * 0.01 + 0.5;
+            high += Math.Abs(high) * 0.01 + 0.5;
+        }
         low = Math.Max(0, low);
         double X(int index) => points.Count == 1 ? (left + right) / 2 : left + (right - left) * index / (points.Count - 1);
         double Y(double value) => bottom - (bottom - top) * (value - low) / (high - low);

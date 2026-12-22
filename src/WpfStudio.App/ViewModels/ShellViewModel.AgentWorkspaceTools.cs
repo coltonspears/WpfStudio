@@ -51,7 +51,10 @@ public sealed partial class ShellViewModel : IAgentWorkspaceShell
         var action = listed.Actions.FirstOrDefault(entry => entry.Id == id)
             ?? throw new InvalidOperationException("code_actions did not list this id the last time it was called for this file. Call code_actions again and pass one of its ids.");
         WorkspaceEditResult result;
-        try { result = await _workspace.ApplyCodeActionAsync(new(path, version, action.Id), token); }
+        try
+        {
+            result = await _workspace.ApplyCodeActionAsync(new(path, version, action.Id), token);
+        }
         catch (InvalidOperationException)
         {
             // The language service keeps only the latest list, which the editor's own Ctrl+. may have replaced: the same place is asked again.
@@ -65,7 +68,11 @@ public sealed partial class ShellViewModel : IAgentWorkspaceShell
         if (note.Length > 0) result = result with { Warnings = [note, .. result.Warnings] };
         var before = targets.ToDictionary(document => document.Path, document => (Version: _store.Find(document.Path)?.Version, Dirty: _store.Find(document.Path)?.IsDirty ?? false), StringComparer.OrdinalIgnoreCase);
         Status = action.Title + "…";
-        if (!await ReviewAndApplyAsync(action.Title, result)) { EndProgressStatus(action.Title + "…"); return new(action.Title, false, [], result.Warnings); }
+        if (!await ReviewAndApplyAsync(action.Title, result))
+        {
+            EndProgressStatus(action.Title + "…");
+            return new(action.Title, false, [], result.Warnings);
+        }
         Status = "Applied: " + action.Title + (note.Length > 0 ? " · " + note : "");
         _agentCodeActions = null;
         var files = new List<CodeFileEdit>();
@@ -85,10 +92,18 @@ public sealed partial class ShellViewModel : IAgentWorkspaceShell
             try
             {
                 if (OpenEditor(path) is { } open) saved = await DocumentSessions.SaveDocumentAsync(open);
-                else { await _store.SaveAsync(document!, cancellationToken: CancellationToken.None); _store.Close(document!); saved = true; }
+                else
+                {
+                    await _store.SaveAsync(document!, cancellationToken: CancellationToken.None);
+                    _store.Close(document!);
+                    saved = true;
+                }
                 if (!saved) error = NullIfEmpty(Status) ?? "The IDE did not save it.";
             }
-            catch (Exception ex) when (ex is not OutOfMemoryException) { error = ex.Message; }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                error = ex.Message;
+            }
         }
         if (changed && !saved && OpenEditor(path) is null && _store.Find(path) is { } kept) AddDocument(kept);
         return new(path, edits, created, saved, error);
@@ -111,10 +126,18 @@ public sealed partial class ShellViewModel : IAgentWorkspaceShell
             if (e.PropertyName == nameof(Status) && ReferenceEquals(sender, this)) progress.Report(new(Status));
             else if (e.PropertyName == nameof(Tests.Status) && ReferenceEquals(sender, Tests) && Tests.IsRunning) progress.Report(new(Tests.Status));
         }
-        PropertyChanged += Narrate; Tests.PropertyChanged += Narrate;
+        PropertyChanged += Narrate;
+        Tests.PropertyChanged += Narrate;
         StudioCoverageRun run;
-        try { run = await Coverage.RunForAgentAsync(choices, token); }
-        finally { PropertyChanged -= Narrate; Tests.PropertyChanged -= Narrate; }
+        try
+        {
+            run = await Coverage.RunForAgentAsync(choices, token);
+        }
+        finally
+        {
+            PropertyChanged -= Narrate;
+            Tests.PropertyChanged -= Narrate;
+        }
         // The status bar says why nothing ran: the build failed, or the workspace was busy.
         return run.Ran ? run : run with { Status = "No test was run: " + Status };
     }
@@ -127,8 +150,14 @@ public sealed partial class ShellViewModel : IAgentWorkspaceShell
         if (Workspace is null) throw new InvalidOperationException(NoWorkspaceForAgent);
         var pattern = SearchPattern(query.Query, query.MatchCase, query.WholeWord, query.Regex);
         GlobFilter filter;
-        try { filter = GlobFilter.Parse(query.Include ?? "", query.Exclude ?? ""); }
-        catch (ArgumentException exception) { throw new InvalidOperationException("A file pattern cannot be read: " + exception.Message, exception); }
+        try
+        {
+            filter = GlobFilter.Parse(query.Include ?? "", query.Exclude ?? "");
+        }
+        catch (ArgumentException exception)
+        {
+            throw new InvalidOperationException("A file pattern cannot be read: " + exception.Message, exception);
+        }
         var root = WorkspaceRoot;
         var files = _allFiles.Where(path =>
         {
@@ -142,7 +171,10 @@ public sealed partial class ShellViewModel : IAgentWorkspaceShell
         var literal = query.Regex || !query.Query.All(char.IsAscii) ? null : query.Query;
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, _lifetime.Token);
         // Batches arrive on worker threads, in the order of the files' paths.
-        var summary = await TextSearch.SearchAsync(files, buffers, pattern, SearchResultLimit, batch => { lock (found) found.AddRange(batch); }, linked.Token, literal, query.MatchCase);
+        var summary = await TextSearch.SearchAsync(files, buffers, pattern, SearchResultLimit, batch =>
+        {
+            lock (found) found.AddRange(batch);
+        }, linked.Token, literal, query.MatchCase);
         FileMatches[] ordered;
         lock (found) ordered = [.. found.OrderBy(file => file.Path, StringComparer.OrdinalIgnoreCase)];
         var lines = ordered.SelectMany(file => file.Lines).Select(line => new StudioTextMatch(line.Path, line.Line, line.First.Start + 1, line.First.Length, line.Spans.Count, line.Text)).ToArray();
@@ -204,6 +236,7 @@ public sealed partial class ShellViewModel : IAgentWorkspaceShell
     // ------------------------------------------------------------------ API client
 
     Task<StudioApiCatalog> IAgentWorkspaceShell.ApiRequestsForAgentAsync() => Features.ApiClient.CatalogForAgentAsync();
+
     Task<StudioApiResponse> IAgentWorkspaceShell.SendApiRequestForAgentAsync(string requestId, string? environment, Func<string, string?> refusal, CancellationToken token) =>
         Features.ApiClient.SendForAgentAsync(requestId, environment, refusal, token);
 }

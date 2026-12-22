@@ -17,6 +17,7 @@ public sealed record TestFrame(StackFrameText Frame)
 public sealed class TestDetails(TestResult result)
 {
     public string Title => result.Case.StartsWith('(') ? result.Method + result.Case : result.Case.Length > 0 ? result.Case : result.Method;
+
     public string Subtitle => result.ClassName + " · " + result.Outcome switch
     {
         TestOutcome.Passed => "passed in " + TestCounts.Describe(result.Duration),
@@ -24,6 +25,7 @@ public sealed class TestDetails(TestResult result)
         TestOutcome.Skipped => "skipped",
         _ => "not run"
     };
+
     public string Message => result.Message;
     public IReadOnlyList<TestFrame> Frames { get; } = StackTraceText.Parse(result.StackTrace).Select(frame => new TestFrame(frame)).ToArray();
     public string Output => result.Output;

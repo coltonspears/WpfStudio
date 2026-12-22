@@ -37,8 +37,14 @@ public static class SessionGitHead
     /// <summary>The branch <paramref name="headFile"/> names, or null for a detached HEAD or a file that cannot be read.</summary>
     public static string? ReadBranch(string headFile)
     {
-        try { return BranchOf(File.ReadAllText(headFile)); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+        try
+        {
+            return BranchOf(File.ReadAllText(headFile));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     /// <summary>The branch in the text of a HEAD file: <c>ref: refs/heads/feature/x</c> is <c>feature/x</c>; a commit id is no branch.</summary>

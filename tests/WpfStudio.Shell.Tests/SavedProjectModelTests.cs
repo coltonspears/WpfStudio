@@ -37,13 +37,22 @@ public sealed class SavedProjectModelTests
             Assert.Contains("Project model refresh:", test.Shell.Output, StringComparison.Ordinal);
             Assert.Contains(await test.Workspace.SearchSymbolsAsync(new("OrderSto")), symbol => symbol.Name == "OrderStore");
         }
-        finally { Environment.SetEnvironmentVariable("WPFSTUDIO_WORKSPACE_CACHE", previous); }
+        finally
+        {
+            Environment.SetEnvironmentVariable("WPFSTUDIO_WORKSPACE_CACHE", previous);
+        }
     }
 
     /// <summary>A cached model's text, or empty while a worker is writing or replacing it: the loop looks again.</summary>
     private static string Saved(string path)
     {
-        try { return File.ReadAllText(path); }
-        catch (IOException) { return ""; }
+        try
+        {
+            return File.ReadAllText(path);
+        }
+        catch (IOException)
+        {
+            return "";
+        }
     }
 }

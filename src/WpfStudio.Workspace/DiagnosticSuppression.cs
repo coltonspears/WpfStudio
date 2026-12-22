@@ -14,6 +14,7 @@ namespace WpfStudio.Workspace;
 public static class DiagnosticSuppression
 {
     public const string FileName = "GlobalSuppressions.cs";
+
     // Visual Studio's opening comment for the file, so a file either one writes reads the same.
     private static readonly string[] HeaderLines =
     [
@@ -70,9 +71,15 @@ public static class DiagnosticSuppression
         {
             moved = false;
             if (Straddling(root, lines[first].Start) is { } above && lines.GetLineFromPosition(above.Start).LineNumber < first)
-            { first = lines.GetLineFromPosition(above.Start).LineNumber; moved = true; }
+            {
+                first = lines.GetLineFromPosition(above.Start).LineNumber;
+                moved = true;
+            }
             if (last + 1 < lines.Count && Straddling(root, lines[last + 1].Start) is { } below && lines.GetLineFromPosition(below.End - 1).LineNumber > last)
-            { last = lines.GetLineFromPosition(below.End - 1).LineNumber; moved = true; }
+            {
+                last = lines.GetLineFromPosition(below.End - 1).LineNumber;
+                moved = true;
+            }
         }
         var newLine = NewLineOf(text);
         var firstLine = lines[first];

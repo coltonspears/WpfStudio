@@ -69,14 +69,22 @@ namespace System.Collections.Generic
     {
         public static bool TryPop<T>(this Stack<T> stack, out T item)
         {
-            if (stack.Count == 0) { item = default!; return false; }
+            if (stack.Count == 0)
+            {
+                item = default!;
+                return false;
+            }
             item = stack.Pop();
             return true;
         }
 
         public static bool TryDequeue<T>(this Queue<T> queue, out T item)
         {
-            if (queue.Count == 0) { item = default!; return false; }
+            if (queue.Count == 0)
+            {
+                item = default!;
+                return false;
+            }
             item = queue.Dequeue();
             return true;
         }
@@ -114,6 +122,7 @@ namespace System.Linq
             first.Zip(second, (a, b) => (a, b));
 
         public static IOrderedEnumerable<T> Order<T>(this IEnumerable<T> source, IComparer<T>? comparer = null) => source.OrderBy(item => item, comparer);
+
         public static IEnumerable<T> TakeLast<T>(this IEnumerable<T> source, int count)
         {
             var items = source as IList<T> ?? source.ToList();

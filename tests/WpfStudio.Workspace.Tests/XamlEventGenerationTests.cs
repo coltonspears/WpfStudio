@@ -12,6 +12,7 @@ public sealed class XamlEventGenerationTests
 {
     private static readonly IReadOnlyList<MetadataReference> References = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
         .Split(Path.PathSeparator).Select(path => MetadataReference.CreateFromFile(path)).ToArray();
+
     private const string Xaml = "<local:View xmlns:local='clr-namespace:Demo' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' x:Class='Demo.View' Activated='OnActivated'/>";
 
     [Theory]
@@ -186,7 +187,10 @@ public sealed class XamlEventGenerationTests
             var emptyBuild = await new BuildService().RunAsync(new(project, BuildOperation.Build, "Release"));
             Assert.True(emptyBuild.ExitCode == 0, string.Join("\n", emptyBuild.Diagnostics.Select(diagnostic => diagnostic.Message)));
         }
-        finally { Directory.Delete(directory, recursive: true); }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
     }
 
     private static string Apply(string text, TextEdit edit) => text.Remove(edit.Start, edit.Length).Insert(edit.Start, edit.NewText);
@@ -212,13 +216,16 @@ public sealed class XamlEventGenerationTests
                 filePath: path, loader: TextLoader.From(TextAndVersion.Create(SourceText.From(source), VersionStamp.Create()))));
             return fixture;
         }
+
         public void AddDocument(string path, string text) => _workspace.AddDocument(DocumentInfo.Create(DocumentId.CreateNewId(Project.Id), Path.GetFileName(path),
             filePath: path, loader: TextLoader.From(TextAndVersion.Create(SourceText.From(text), VersionStamp.Create()))));
+
         public void Update(string text)
         {
             Assert.True(_workspace.TryApplyChanges(Project.Solution.WithDocumentText(Document.Id, SourceText.From(text))));
             Document = _workspace.CurrentSolution.GetDocument(Document.Id)!;
         }
+
         public async Task<XamlEventHandlerProposal?> GenerateAsync(string xaml = Xaml, CancellationToken token = default)
         {
             var compilation = (await Project.GetCompilationAsync(token))!;
@@ -226,6 +233,11 @@ public sealed class XamlEventGenerationTests
             var target = new XamlEventService().GetTarget(xaml, caret, compilation, token);
             return target is null ? null : await XamlEventHandlerGenerator.CreateAsync(Project, compilation, target, token, Path.Combine(Directory, "View.xaml"));
         }
-        public void Dispose() { _workspace.Dispose(); System.IO.Directory.Delete(Directory, recursive: true); }
+
+        public void Dispose()
+        {
+            _workspace.Dispose();
+            System.IO.Directory.Delete(Directory, recursive: true);
+        }
     }
 }

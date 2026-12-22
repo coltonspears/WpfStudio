@@ -14,6 +14,7 @@ public sealed class XamlCleanupViewModelTests
     private const string Styles = @"C:\Shop\App\Styles.xaml";
     private const string Text = "<ResourceDictionary>\n    <SolidColorBrush x:Key=\"Spare\" Color=\"Red\"/>\n    <SolidColorBrush x:Key=\"Old\" Color=\"Red\"/>\n</ResourceDictionary>";
     private static string Hash(string text) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
+
     private static XamlCleanupFinding Unused(string key, string confidence = "Certain")
     {
         int start = Text.IndexOf($"    <SolidColorBrush x:Key=\"{key}\"", StringComparison.Ordinal);
@@ -36,36 +37,77 @@ public sealed class XamlCleanupViewModelTests
         public XamlCleanupRequest? Request;
         /// <summary>When set, the analysis waits for it, as a slow worker would.</summary>
         public TaskCompletionSource<XamlCleanupResult>? Pending;
+
         public Task<XamlCleanupResult> AnalyzeXamlCleanupAsync(XamlCleanupRequest request, CancellationToken token)
         {
             Request = request;
             return Pending is { } pending ? pending.Task.WaitAsync(token) : Task.FromResult(Result with { Generation = request.Generation });
         }
+
         public (string Path, int Line)? Navigated;
-        public Task NavigateAsync(string path, int line, int column) { Navigated = (path, line); return Task.CompletedTask; }
+
+        public Task NavigateAsync(string path, int line, int column)
+        {
+            Navigated = (path, line);
+            return Task.CompletedTask;
+        }
+
         public string Current = Text;
-        public Task<string> ReadCurrentTextAsync(string path, CancellationToken token) { ReadOutsideRelease |= !_releasing; return Task.FromResult(Current); }
+
+        public Task<string> ReadCurrentTextAsync(string path, CancellationToken token)
+        {
+            ReadOutsideRelease |= !_releasing;
+            return Task.FromResult(Current);
+        }
+
         /// <summary>Paths each Remove asked to release, and whether the reads and the review all ran inside that call.</summary>
         public List<IReadOnlyList<string>> Released = [];
         private bool _releasing;
         public bool ReadOutsideRelease;
+
         public async Task ReleasingOpenedFilesAsync(IReadOnlyList<string> paths, Func<Task> body)
         {
             Released.Add(paths);
             _releasing = true;
-            try { await body(); }
-            finally { _releasing = false; }
+            try
+            {
+                await body();
+            }
+            finally
+            {
+                _releasing = false;
+            }
         }
+
         public IReadOnlyList<FileChange>? Reviewed;
         public string? Warnings;
         public bool Accept = true;
-        public Task<bool> ReviewAndApplyAsync(string title, IReadOnlyList<FileChange> changes, string warnings) { ReadOutsideRelease |= !_releasing; Reviewed = changes; Warnings = warnings; return Task.FromResult(Accept); }
+
+        public Task<bool> ReviewAndApplyAsync(string title, IReadOnlyList<FileChange> changes, string warnings)
+        {
+            ReadOutsideRelease |= !_releasing;
+            Reviewed = changes;
+            Warnings = warnings;
+            return Task.FromResult(Accept);
+        }
+
         public string? Copied;
-        public bool CopyText(string text) { Copied = text; return true; }
+
+        public bool CopyText(string text)
+        {
+            Copied = text;
+            return true;
+        }
+
         public Task<string?> PickExportPathAsync(string suggestedFileName) => Task.FromResult<string?>(null);
         public List<string> Ignored = [];
         public Task<IReadOnlyList<string>> LoadIgnoredAsync(string workspacePath, CancellationToken token) => Task.FromResult<IReadOnlyList<string>>([.. Ignored]);
-        public Task SaveIgnoredAsync(string workspacePath, IReadOnlyList<string> keys, CancellationToken token) { Ignored = [.. keys]; return Task.CompletedTask; }
+
+        public Task SaveIgnoredAsync(string workspacePath, IReadOnlyList<string> keys, CancellationToken token)
+        {
+            Ignored = [.. keys];
+            return Task.CompletedTask;
+        }
     }
 
     private static async Task<(XamlCleanupViewModel Cleanup, Host Host)> AnalyzedAsync()

@@ -24,7 +24,8 @@ internal static class BoundedLineReader
                 {
                     if (line.Length > 0 && line[^1] == '\r') line.Length--;
                     yield return line.ToString() + (truncated ? " [line truncated]" : "");
-                    line.Clear(); truncated = false;
+                    line.Clear();
+                    truncated = false;
                 }
                 else if (line.Length < MaximumLength) line.Append(character);
                 else truncated = true;

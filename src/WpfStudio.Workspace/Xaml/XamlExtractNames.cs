@@ -12,6 +12,7 @@ public static partial class XamlExtractNames
 {
     [GeneratedRegex("[^A-Za-z0-9_]")]
     private static partial Regex NotIdentifierCharacter();
+
     [GeneratedRegex("[^A-Za-z0-9]")]
     private static partial Regex NotLetterOrDigit();
 

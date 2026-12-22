@@ -108,7 +108,10 @@ public sealed partial class WorkspaceEngine
                 }
             }
         }
-        finally { _pages.BuildGate.Release(); }
+        finally
+        {
+            _pages.BuildGate.Release();
+        }
     }
 
     private async Task<DocumentUpdateResult> UpdateXamlProjectionDocumentAsync(UpdateDocumentRequest request, CancellationToken token)

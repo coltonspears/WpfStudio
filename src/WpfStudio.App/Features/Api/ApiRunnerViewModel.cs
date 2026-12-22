@@ -20,9 +20,11 @@ public sealed class RunResultViewModel(RequestRunResult result, bool showIterati
     public string StatusText => Result.StatusCode is { } status ? $"{status} {Result.ReasonPhrase}" : "No response";
     public string TimeText => Result.StatusCode is null ? "" : Result.ElapsedMilliseconds.ToString("N0", CultureInfo.CurrentCulture) + " ms";
     public string TestsText => Result.Tests.Count == 0 ? "" : $"{Result.TestsPassed}/{Result.Tests.Count} tests";
+
     /// <summary>What went wrong: the error, or each failed test with why.</summary>
     public IReadOnlyList<string> Problems { get; } =
         result.Error is { } error ? [error] : result.Tests.Where(test => !test.Passed).Select(test => test.Description + ": " + test.Message).ToArray();
+
     public bool HasProblems => Problems.Count > 0;
 }
 

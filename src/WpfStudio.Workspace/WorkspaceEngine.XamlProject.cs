@@ -162,7 +162,10 @@ public sealed partial class WorkspaceEngine
             await EnsurePageProjectionAsync(cancellationToken).ConfigureAwait(false);
             return result with { Changed = result.Changed || pagesChanged };
         }
-        finally { _disk.RefreshGate.Release(); }
+        finally
+        {
+            _disk.RefreshGate.Release();
+        }
     }
 
     public async Task<XamlProjectAnalysisResult> AnalyzeXamlProjectAsync(XamlProjectAnalysisRequest request,
@@ -221,9 +224,14 @@ public sealed partial class WorkspaceEngine
         }
 
         ResourceSnapshot resources;
-        try { resources = await CaptureXamlResourcesAsync(solution, inventory.Select(item => item.Project.Id).Distinct(),
-            request.Overlays, cancellationToken).ConfigureAwait(false); }
-        catch (InvalidOperationException exception) { return new(request.Generation, revision, false, [], inventory.Length, Status: exception.Message); }
+        try {
+            resources = await CaptureXamlResourcesAsync(solution, inventory.Select(item => item.Project.Id).Distinct(),
+            request.Overlays, cancellationToken).ConfigureAwait(false);
+        }
+        catch (InvalidOperationException exception)
+        {
+            return new(request.Generation, revision, false, [], inventory.Length, Status: exception.Message);
+        }
         var files = new List<XamlFileAnalysisResult>();
         var compilations = new Dictionary<ProjectId, Compilation?>();
         int totalCharacters = 0, diagnosticCount = 0;
@@ -352,6 +360,7 @@ public sealed partial class WorkspaceEngine
     /// Latin-1 where there is none.
     /// </summary>
     private static readonly Encoding LegacySourceEncoding = FindLegacySourceEncoding();
+
     private static Encoding FindLegacySourceEncoding()
     {
         try
@@ -369,13 +378,25 @@ public sealed partial class WorkspaceEngine
     /// </param>
     internal static async Task<DiskText> ReadBoundedTextAsync(string path, int maximumCharacters, CancellationToken cancellationToken, bool codePageSource = false)
     {
-        try { return await ReadBoundedTextAsync(path, maximumCharacters, new UTF8Encoding(false, true), cancellationToken).ConfigureAwait(false); }
+        try
+        {
+            return await ReadBoundedTextAsync(path, maximumCharacters, new UTF8Encoding(false, true), cancellationToken).ConfigureAwait(false);
+        }
         catch (DecoderFallbackException) when (codePageSource)
         {
-            try { return await ReadBoundedTextAsync(path, maximumCharacters, LegacySourceEncoding, cancellationToken).ConfigureAwait(false); }
-            catch (DecoderFallbackException exception) { return new(null, "Unavailable", $"The source file could not be read ({exception.GetType().Name})."); }
+            try
+            {
+                return await ReadBoundedTextAsync(path, maximumCharacters, LegacySourceEncoding, cancellationToken).ConfigureAwait(false);
+            }
+            catch (DecoderFallbackException exception)
+            {
+                return new(null, "Unavailable", $"The source file could not be read ({exception.GetType().Name}).");
+            }
         }
-        catch (DecoderFallbackException exception) { return new(null, "Unavailable", $"The source file could not be read ({exception.GetType().Name})."); }
+        catch (DecoderFallbackException exception)
+        {
+            return new(null, "Unavailable", $"The source file could not be read ({exception.GetType().Name}).");
+        }
     }
 
     private static async Task<DiskText> ReadBoundedTextAsync(string path, int maximumCharacters, Encoding unmarked, CancellationToken cancellationToken)
@@ -407,9 +428,13 @@ public sealed partial class WorkspaceEngine
             }
         }
         catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
-        { return new(null, "Missing", "The evaluated source file is missing from disk."); }
+        {
+            return new(null, "Missing", "The evaluated source file is missing from disk.");
+        }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        { return new(null, "Unavailable", $"The source file could not be read ({exception.GetType().Name})."); }
+        {
+            return new(null, "Unavailable", $"The source file could not be read ({exception.GetType().Name}).");
+        }
     }
 
     /// <summary>The stream's bytes from its position to its end, or null when it holds more than its length said (it grew while read).</summary>

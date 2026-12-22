@@ -15,7 +15,11 @@ public sealed class PerfPassDiskTextTests : IDisposable
 
     public void Dispose()
     {
-        try { Directory.Delete(_folder, recursive: true); } catch (IOException) { }
+        try
+        {
+            Directory.Delete(_folder, recursive: true);
+        }
+        catch (IOException) { }
     }
 
     public static TheoryData<string, byte[]> Files()
@@ -83,13 +87,25 @@ public sealed class PerfPassDiskTextTests : IDisposable
     /// <summary>The reading this replaced, unchanged but for the legacy encoding, which it took from the engine.</summary>
     private static async Task<(string? Text, string State, string? Status)> ReferenceAsync(string path, int maximumCharacters, bool codePageSource)
     {
-        try { return await ReferenceAsync(path, maximumCharacters, new UTF8Encoding(false, true)); }
+        try
+        {
+            return await ReferenceAsync(path, maximumCharacters, new UTF8Encoding(false, true));
+        }
         catch (DecoderFallbackException) when (codePageSource)
         {
-            try { return await ReferenceAsync(path, maximumCharacters, LegacyEncoding()); }
-            catch (DecoderFallbackException exception) { return (null, "Unavailable", $"The source file could not be read ({exception.GetType().Name})."); }
+            try
+            {
+                return await ReferenceAsync(path, maximumCharacters, LegacyEncoding());
+            }
+            catch (DecoderFallbackException exception)
+            {
+                return (null, "Unavailable", $"The source file could not be read ({exception.GetType().Name}).");
+            }
         }
-        catch (DecoderFallbackException exception) { return (null, "Unavailable", $"The source file could not be read ({exception.GetType().Name})."); }
+        catch (DecoderFallbackException exception)
+        {
+            return (null, "Unavailable", $"The source file could not be read ({exception.GetType().Name}).");
+        }
     }
 
     private static async Task<(string? Text, string State, string? Status)> ReferenceAsync(string path, int maximumCharacters, Encoding unmarked)

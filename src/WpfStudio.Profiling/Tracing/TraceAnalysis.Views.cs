@@ -59,7 +59,11 @@ internal sealed partial class TraceAnalysis
                 {
                     float weight = weights[offset + state];
                     total += weight;
-                    if (weight > bestWeight) { bestWeight = weight; best = state; }
+                    if (weight > bestWeight)
+                    {
+                        bestWeight = weight;
+                        best = state;
+                    }
                 }
                 float busy = weights[offset + (int)TraceThreadState.Running] + weights[offset + (int)TraceThreadState.Native];
                 active += busy;

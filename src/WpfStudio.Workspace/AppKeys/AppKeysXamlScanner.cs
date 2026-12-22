@@ -16,9 +16,11 @@ internal static class AppKeysXamlScanner
 {
     private static readonly HashSet<string> KeyHolders = new(StringComparer.Ordinal)
         { "Button", "ToggleButton", "RepeatButton", "CheckBox", "RadioButton", "Label", "MenuItem", "TabItem", "Expander", "GroupBox" };
+
     private static readonly HashSet<string> Headered = new(StringComparer.Ordinal) { "MenuItem", "TabItem", "Expander", "GroupBox" };
     /// <summary>Where WPF looks up access keys: Alt and a letter acts within the nearest of these (a menu item within its menu level).</summary>
     private static readonly HashSet<string> KeyScopes = new(StringComparer.Ordinal) { "Window", "UserControl", "Page", "Popup", "ContextMenu", "ToolTip", "TabItem", "Menu" };
+
     private static readonly HashSet<string> MarkupNamespaces = new(StringComparer.Ordinal)
         { Presentation, Language, Design, "http://schemas.openxmlformats.org/markup-compatibility/2006" };
 
@@ -78,10 +80,18 @@ internal static class AppKeysXamlScanner
                 if (element.LocalName.Contains('.', StringComparison.Ordinal) || !IsWpf(element)) continue;
                 switch (element.LocalName)
                 {
-                    case "KeyBinding": KeyBinding(element); break;
-                    case "MouseBinding": MouseBinding(element); break;
-                    case "CommandBinding": CommandBinding(element); break;
-                    case "AccessText": if (!_consumed.Contains(element)) StandaloneAccessText(element); break;
+                    case "KeyBinding":
+                        KeyBinding(element);
+                        break;
+                    case "MouseBinding":
+                        MouseBinding(element);
+                        break;
+                    case "CommandBinding":
+                        CommandBinding(element);
+                        break;
+                    case "AccessText":
+                        if (!_consumed.Contains(element)) StandaloneAccessText(element);
+                        break;
                 }
                 if (KeyHolders.Contains(element.LocalName)) Holder(element);
             }
@@ -98,7 +108,11 @@ internal static class AppKeysXamlScanner
             foreach (var setting in Settings(element, "KeyBinding", "Key", "Modifiers", "Gesture"))
             {
                 any = true;
-                if (setting.Value is null || Markup.IsMarkup(setting.Value)) { bound = true; continue; }
+                if (setting.Value is null || Markup.IsMarkup(setting.Value))
+                {
+                    bound = true;
+                    continue;
+                }
                 var value = setting.Value.Trim();
                 switch (setting.Name)
                 {
@@ -167,12 +181,20 @@ internal static class AppKeysXamlScanner
             string written = "";
             foreach (var setting in Settings(element, "MouseBinding", "MouseAction", "Gesture"))
             {
-                if (setting.Value is null || Markup.IsMarkup(setting.Value)) { bound = true; continue; }
+                if (setting.Value is null || Markup.IsMarkup(setting.Value))
+                {
+                    bound = true;
+                    continue;
+                }
                 var value = setting.Value.Trim();
                 written = value;
                 if (setting.Name == "Gesture")
                 {
-                    if (TryParseMouseGesture(value, out var gesture, out var error)) { (action, modifiers) = (gesture.Key, gesture.Modifiers); continue; }
+                    if (TryParseMouseGesture(value, out var gesture, out var error))
+                    {
+                        (action, modifiers) = (gesture.Key, gesture.Modifiers);
+                        continue;
+                    }
                     unreadable = true;
                     Report(AppKeysRules.Unreadable, "Error", $"WPF cannot read the mouse gesture \"{value}\": {error}. Loading this markup throws.",
                         "Write modifiers and a mouse action joined with +, such as Ctrl+LeftClick or LeftDoubleClick.", setting.Start, setting.Length, value);
@@ -474,7 +496,12 @@ internal static class AppKeysXamlScanner
         var builder = new System.Text.StringBuilder(text.Length);
         for (var i = 0; i < text.Length; i++)
         {
-            if (text[i] == '_' && i + 1 < text.Length && text[i + 1] == '_') { builder.Append('_'); i++; continue; }
+            if (text[i] == '_' && i + 1 < text.Length && text[i + 1] == '_')
+            {
+                builder.Append('_');
+                i++;
+                continue;
+            }
             if (text[i] != '_') builder.Append(text[i]);
         }
         return builder.ToString().Trim();
@@ -497,7 +524,11 @@ internal static class AppKeysXamlScanner
             {
                 int same = 0, index = 0;
                 foreach (var sibling in parent.Children)
-                    if (sibling.Name == current.Name) { same++; if (ReferenceEquals(sibling, current)) index = same; }
+                    if (sibling.Name == current.Name)
+                    {
+                        same++;
+                        if (ReferenceEquals(sibling, current)) index = same;
+                    }
                 if (same > 1) label += $"[{index.ToString(CultureInfo.InvariantCulture)}]";
             }
             parts.Add(label);

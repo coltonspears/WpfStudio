@@ -26,7 +26,10 @@ public static class ScalarPropertyValues
             string[] names = Enum.GetNames(type);
             return names.Length is > 0 and <= MaximumStandardValues && names.Sum(name => name.Length) <= MaximumStandardValueCharacters ? names : null;
         }
-        catch (Exception) { return null; }
+        catch (Exception)
+        {
+            return null;
+        }
     }
 
     public static bool Supports(Type type)
@@ -40,7 +43,8 @@ public static class ScalarPropertyValues
 
     public static bool TryConvert(Type propertyType, string? text, bool isNull, out object? value, out string? error)
     {
-        value = null; error = null;
+        value = null;
+        error = null;
         try
         {
             if (!Supports(propertyType)) throw new InvalidOperationException("This property type does not support scalar editing.");
@@ -117,7 +121,10 @@ public static class ScalarPropertyValues
             string? literal = Converter(type)?.ConvertToInvariantString(value);
             return literal is not null && literal.Length <= MaximumTextLength && TryConvert(type, literal, false, out var roundTrip, out _) && Equals(value, roundTrip) ? literal : null;
         }
-        catch (Exception) { return null; }
+        catch (Exception)
+        {
+            return null;
+        }
     }
 
     private static TypeConverter? Converter(Type type) =>

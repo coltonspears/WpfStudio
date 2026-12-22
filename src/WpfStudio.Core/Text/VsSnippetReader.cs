@@ -28,7 +28,10 @@ public static class VsSnippetReader
             using var reader = XmlReader.Create(new StringReader(xml), settings);
             document = XDocument.Load(reader);
         }
-        catch (XmlException exception) { return new([], [$"not valid XML ({exception.Message})"]); }
+        catch (XmlException exception)
+        {
+            return new([], [$"not valid XML ({exception.Message})"]);
+        }
         var root = document.Root;
         IEnumerable<XElement> snippets = root?.Name.LocalName switch
         {
@@ -58,14 +61,26 @@ public static class VsSnippetReader
         var header = Child(element, "Header");
         var body = Child(element, "Snippet");
         var code = Child(body, "Code");
-        if (code is null) { problem = "it has no <Code> element"; return null; }
+        if (code is null)
+        {
+            problem = "it has no <Code> element";
+            return null;
+        }
         var language = code.Attribute("Language")?.Value.Trim() ?? "";
         var extension = ExtensionFor(language);
-        if (extension is null) { problem = $"the language '{language}' is not supported; use csharp, xaml or xml"; return null; }
+        if (extension is null)
+        {
+            problem = $"the language '{language}' is not supported; use csharp, xaml or xml";
+            return null;
+        }
         var types = Children(Child(header, "SnippetTypes"), "SnippetType").Select(type => type.Value.Trim()).ToArray();
         bool expansion = types.Length == 0 || types.Contains("Expansion", StringComparer.OrdinalIgnoreCase);
         bool surround = types.Contains("SurroundsWith", StringComparer.OrdinalIgnoreCase);
-        if (!expansion && !surround) { problem = $"its type ({string.Join(", ", types)}) is not supported; use Expansion or SurroundsWith"; return null; }
+        if (!expansion && !surround)
+        {
+            problem = $"its type ({string.Join(", ", types)}) is not supported; use Expansion or SurroundsWith";
+            return null;
+        }
         var delimiter = code.Attribute("Delimiter")?.Value is { Length: 1 } single ? single[0] : '$';
         var literals = new Dictionary<string, Literal>(StringComparer.Ordinal);
         foreach (var declaration in Child(body, "Declarations")?.Elements() ?? [])
@@ -87,7 +102,11 @@ public static class VsSnippetReader
         if (surround && !converted.Contains("$selected$", StringComparison.Ordinal))
         {
             surround = false;
-            if (!expansion) { problem = "it is of type SurroundsWith but its code has no $selected$"; return null; }
+            if (!expansion)
+            {
+                problem = "it is of type SurroundsWith but its code has no $selected$";
+                return null;
+            }
         }
         return new CodeSnippet(shortcut, title, extension, converted)
         {
@@ -105,9 +124,17 @@ public static class VsSnippetReader
         void Literal(string text) => body.Append(text.Replace("$", "$$", StringComparison.Ordinal));
         for (var i = 0; i < code.Length; i++)
         {
-            if (code[i] != delimiter) { Literal(code[i].ToString()); continue; }
+            if (code[i] != delimiter)
+            {
+                Literal(code[i].ToString());
+                continue;
+            }
             var close = code.IndexOf(delimiter, i + 1);
-            if (close < 0) { Literal(code[i..]); break; }
+            if (close < 0)
+            {
+                Literal(code[i..]);
+                break;
+            }
             var token = code[(i + 1)..close];
             i = close;
             if (token.Length == 0) Literal(delimiter.ToString());

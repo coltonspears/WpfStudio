@@ -14,10 +14,24 @@ public sealed class Glyph : FrameworkElement
     public static readonly DependencyProperty ForegroundProperty = TextElement.ForegroundProperty.AddOwner(typeof(Glyph), new FrameworkPropertyMetadata(Brushes.Gray, FrameworkPropertyMetadataOptions.Inherits | FrameworkPropertyMetadataOptions.AffectsRender));
     public static readonly DependencyProperty StrokeWeightProperty = DependencyProperty.Register(nameof(StrokeWeight), typeof(double), typeof(Glyph), new FrameworkPropertyMetadata(1.35d, FrameworkPropertyMetadataOptions.AffectsRender));
 
-    public string Kind { get => (string)GetValue(KindProperty); set => SetValue(KindProperty, value); }
-    public Brush Foreground { get => (Brush)GetValue(ForegroundProperty); set => SetValue(ForegroundProperty, value); }
+    public string Kind
+    {
+        get => (string)GetValue(KindProperty);
+        set => SetValue(KindProperty, value);
+    }
+
+    public Brush Foreground
+    {
+        get => (Brush)GetValue(ForegroundProperty);
+        set => SetValue(ForegroundProperty, value);
+    }
+
     /// <summary>Stroke width in 16-unit grid space; it scales with the rendered size.</summary>
-    public double StrokeWeight { get => (double)GetValue(StrokeWeightProperty); set => SetValue(StrokeWeightProperty, value); }
+    public double StrokeWeight
+    {
+        get => (double)GetValue(StrokeWeightProperty);
+        set => SetValue(StrokeWeightProperty, value);
+    }
 
     public static bool Exists(string? kind) => kind != null && Shapes.ContainsKey(kind);
 
@@ -44,11 +58,18 @@ public sealed class Glyph : FrameworkElement
             pen.Freeze();
             drawing.DrawGeometry(null, pen, shape.Stroke);
         }
-        drawing.Pop(); drawing.Pop();
+        drawing.Pop();
+        drawing.Pop();
     }
 
     private sealed record Shape(Geometry? Stroke, Geometry? Fill);
-    private static Geometry Parse(string data) { var geometry = Geometry.Parse(data); geometry.Freeze(); return geometry; }
+
+    private static Geometry Parse(string data)
+    {
+        var geometry = Geometry.Parse(data);
+        geometry.Freeze();
+        return geometry;
+    }
 
     private static readonly Dictionary<string, Shape> Shapes = new(StringComparer.OrdinalIgnoreCase)
     {

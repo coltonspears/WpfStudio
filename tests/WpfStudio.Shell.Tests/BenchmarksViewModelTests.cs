@@ -22,7 +22,11 @@ public sealed class BenchmarksViewModelTests : IDisposable
 
     public void Dispose()
     {
-        try { Directory.Delete(_root, recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        try
+        {
+            Directory.Delete(_root, recursive: true);
+        }
+        catch (IOException) { } catch (UnauthorizedAccessException) { }
     }
 
     private string Project => Path.Combine(_root, "solution", "Shop.Benchmarks", "Shop.Benchmarks.csproj");
@@ -395,8 +399,14 @@ public sealed class BenchmarksViewModelTests : IDisposable
             line?.Invoke("// a line of BenchmarkDotNet");
             if (HoldUntilCancelled)
             {
-                try { await Task.Delay(Timeout.Infinite, cancellationToken); }
-                catch (OperationCanceledException) { return Outcome(new(request.RunId!, startedAt, request.ProjectPath, request.Filters, request.Job, request.Memory, TimeSpan.FromSeconds(1), true, null, [], Note: "The run was cancelled.")); }
+                try
+                {
+                    await Task.Delay(Timeout.Infinite, cancellationToken);
+                }
+                catch (OperationCanceledException)
+                {
+                    return Outcome(new(request.RunId!, startedAt, request.ProjectPath, request.Filters, request.Job, request.Memory, TimeSpan.FromSeconds(1), true, null, [], Note: "The run was cancelled."));
+                }
             }
             var results = Results.TryDequeue(out var queued) ? queued : [];
             return Outcome(new(request.RunId!, startedAt, request.ProjectPath, request.Filters, request.Job, request.Memory, TimeSpan.FromSeconds(3), false, 0, results,

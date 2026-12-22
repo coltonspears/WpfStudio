@@ -135,10 +135,18 @@ public sealed partial class ApiSender : IDisposable
             if (request.Settings.TimeoutSeconds > 0) timeout.CancelAfter(TimeSpan.FromSeconds(request.Settings.TimeoutSeconds));
             var startedAt = _time.GetTimestamp();
             HttpResponseMessage response;
-            try { response = await lease.Client.SendAsync(prepared.Message, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false); }
+            try
+            {
+                response = await lease.Client.SendAsync(prepared.Message, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
+            }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-            { throw new ApiRequestException($"No response within {request.Settings.TimeoutSeconds} seconds. Raise the timeout under Settings, or check the address and proxy ({proxy.Describe()})."); }
-            catch (HttpRequestException exception) { throw new ApiRequestException(Explain(exception, prepared.Address, proxy), exception); }
+            {
+                throw new ApiRequestException($"No response within {request.Settings.TimeoutSeconds} seconds. Raise the timeout under Settings, or check the address and proxy ({proxy.Describe()}).");
+            }
+            catch (HttpRequestException exception)
+            {
+                throw new ApiRequestException(Explain(exception, prepared.Address, proxy), exception);
+            }
             using (response)
             {
                 var headersAt = ElapsedMillisecondsSince(startedAt);
@@ -387,7 +395,10 @@ public sealed partial class ApiSender : IDisposable
         var encoding = Encoding.UTF8;
         if (contentType?.CharSet is { Length: > 0 } charset)
         {
-            try { encoding = Encoding.GetEncoding(charset.Trim('"')); }
+            try
+            {
+                encoding = Encoding.GetEncoding(charset.Trim('"'));
+            }
             catch (ArgumentException exception)
             {
                 if (logger?.IsEnabled(LogLevel.Debug) == true)

@@ -79,7 +79,11 @@ public static class TaskCatalog
         foreach (var task in files.SelectMany(file => file.Tasks))
         {
             if (positions.TryGetValue(task.Label, out var position)) merged[position] = task;
-            else { positions[task.Label] = merged.Count; merged.Add(task); }
+            else
+            {
+                positions[task.Label] = merged.Count;
+                merged.Add(task);
+            }
         }
         return merged;
     }

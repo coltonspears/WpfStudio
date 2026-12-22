@@ -1,4 +1,3 @@
-using WpfStudio.Contracts;
 using WpfStudio.Core.EditorConfig;
 
 namespace WpfStudio.App.Features.Workbench;
@@ -13,10 +12,4 @@ public sealed partial class ProblemsViewModel
     public bool HasSelectedHelpLink => IsWebLink(Selected?.HelpLink);
 
     public static bool IsWebLink(string? link) => Uri.TryCreate(link, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp);
-
-    partial void OnSelectedChanged(WorkspaceDiagnostic? value)
-    {
-        OnPropertyChanged(nameof(CanConfigureSelected));
-        OnPropertyChanged(nameof(HasSelectedHelpLink));
-    }
 }

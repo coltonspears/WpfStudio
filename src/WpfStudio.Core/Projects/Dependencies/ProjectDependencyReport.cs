@@ -45,7 +45,10 @@ public static class ProjectDependencyAnalysis
             ? "This project lists its packages in packages.config, which records no dependency graph. Only its own references are shown."
             : "The project has not been restored, so what its references bring in is unknown. Restore it (Build > Restore) and refresh.");
         DependencyAssets assets;
-        try { assets = DependencyAssetsReader.Read(assetsPath, cancellationToken); }
+        try
+        {
+            assets = DependencyAssetsReader.Read(assetsPath, cancellationToken);
+        }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
         {
             return Unrestored(project, $"Its restore file could not be read ({exception.Message}). Restore the project and refresh.");

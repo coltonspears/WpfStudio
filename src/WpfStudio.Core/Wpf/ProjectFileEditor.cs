@@ -17,7 +17,8 @@ public sealed partial class ProjectFileEditor
 
     public ProjectFileEditor(string projectPath, string projectText)
     {
-        _projectPath = projectPath; _projectText = projectText;
+        _projectPath = projectPath;
+        _projectText = projectText;
         _project = XDocument.Parse(projectText, LoadOptions.PreserveWhitespace);
         _rootDirectory = Path.GetDirectoryName(projectPath)!;
     }
@@ -64,7 +65,8 @@ public sealed partial class ProjectFileEditor
             }
         }
         else package.Add(new XAttribute("Version", ToolkitVersion));
-        group.Add(package); _project.Root.Add(group);
+        group.Add(package);
+        _project.Root.Add(group);
         changes.Add(Change($"Add {ToolkitPackage} dependency"));
         return changes;
     }
@@ -119,8 +121,14 @@ public sealed partial class ProjectFileEditor
         {
             var identity = (string?)item.Attribute("Include") ?? (string?)item.Attribute("Update") ?? (string?)item.Attribute("Remove");
             if (identity == null || identity.IndexOfAny(['*', '?', ';']) >= 0 || identity.Contains("$(", StringComparison.Ordinal)) return false;
-            try { return string.Equals(Path.GetFullPath(identity.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar), projectDirectory), assetPath, StringComparison.OrdinalIgnoreCase); }
-            catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException) { return false; }
+            try
+            {
+                return string.Equals(Path.GetFullPath(identity.Replace('/', Path.DirectorySeparatorChar).Replace('\\', Path.DirectorySeparatorChar), projectDirectory), assetPath, StringComparison.OrdinalIgnoreCase);
+            }
+            catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+            {
+                return false;
+            }
         }
         var metadataUpdates = new List<XElement>();
         foreach (var item in project.Descendants().Where(e => e.Name.LocalName is "Resource" or "Content" or "None" or "Page").Where(MatchesAsset).ToArray())

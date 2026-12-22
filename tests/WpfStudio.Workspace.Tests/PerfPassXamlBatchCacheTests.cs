@@ -22,7 +22,11 @@ public sealed class PerfPassXamlBatchCacheTests
             for (int file = 0; file < files; file++)
             {
                 var key = Key(file, version(file));
-                if (cache.Find(key) is { } found) { Assert.Equal("file " + file, found.Status); continue; }
+                if (cache.Find(key) is { } found)
+                {
+                    Assert.Equal("file " + file, found.Status);
+                    continue;
+                }
                 analyzed++;
                 cache.Add(key, Analysis(file));
             }

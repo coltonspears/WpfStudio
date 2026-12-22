@@ -17,7 +17,6 @@ namespace WpfStudio.App.Features.Testing;
 /// </summary>
 public sealed partial class TestsViewModel : ITestRunSetupHost
 {
-    private TestRunSetupStore? _setupStore;
     private string? _setupWorkspace;
     private (string Workspace, Task Task)? _setupLoading;
     private CancellationTokenSource? _setupSave;
@@ -67,7 +66,7 @@ public sealed partial class TestsViewModel : ITestRunSetupHost
         await RunSetup.OpenedAsync();
     }
 
-    private TestRunSetupStore SetupStore => _setupStore ??= CreateSetupStore(_host.DataDirectory);
+    private TestRunSetupStore SetupStore => field ??= CreateSetupStore(_host.DataDirectory);
 
     private static TestRunSetupStore CreateSetupStore(string directory)
     {
@@ -89,8 +88,14 @@ public sealed partial class TestsViewModel : ITestRunSetupHost
         (TestRunSetup Setup, IReadOnlyList<string> Unreadable) loaded;
         var store = SetupStore;
         // Windows data protection and the file are off the UI thread.
-        try { loaded = await Task.Run(() => store.LoadAsync(workspace, _host.Lifetime), _host.Lifetime); }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException) { loaded = (TestRunSetup.None, []); }
+        try
+        {
+            loaded = await Task.Run(() => store.LoadAsync(workspace, _host.Lifetime), _host.Lifetime);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
+        {
+            loaded = (TestRunSetup.None, []);
+        }
         if (!string.Equals(_host.WorkspacePath, workspace, StringComparison.OrdinalIgnoreCase)) return;
         _setupWorkspace = workspace;
         RunSetup.Load(loaded.Setup, loaded.Unreadable);

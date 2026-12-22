@@ -9,7 +9,8 @@ public static class MemorySize
 {
     public static string Format(long bytes)
     {
-        var size = Math.Abs((double)bytes); var sign = bytes < 0 ? "−" : "";
+        var size = Math.Abs((double)bytes);
+        var sign = bytes < 0 ? "−" : "";
         return size >= 1024 * 1024 * 1024 ? $"{sign}{size / (1024 * 1024 * 1024):N2} GiB"
             : size >= 1024 * 1024 ? $"{sign}{size / (1024 * 1024):N2} MiB"
             : size >= 1024 ? $"{sign}{size / 1024:N1} KiB" : $"{bytes:N0} B";
@@ -29,6 +30,7 @@ public sealed class MemorySizeConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
         value is long size ? MemorySize.Format(size) : value is int count ? MemorySize.Format(count) : "—";
+
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
 }
 
@@ -39,6 +41,7 @@ public sealed class GenerationTextConverter : IValueConverter
     {
         "Gen0" => "Gen 0", "Gen1" => "Gen 1", "Gen2" => "Gen 2", var other => other
     } : "";
+
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
 }
 
@@ -48,10 +51,18 @@ public sealed class GroupBytesConverter : IValueConverter
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
     {
         if (value is not IEnumerable items) return "";
-        long bytes = 0; var count = 0; var types = 0;
-        foreach (var item in items) if (item is MemoryTypeRow row) { bytes += row.Bytes; count += row.Count; types++; }
+        long bytes = 0;
+        var count = 0;
+        var types = 0;
+        foreach (var item in items) if (item is MemoryTypeRow row)
+        {
+            bytes += row.Bytes;
+            count += row.Count;
+            types++;
+        }
         return $"{MemorySize.Format(bytes)} · {count:N0} objects · {types:N0} types";
     }
+
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
 }
 
@@ -81,6 +92,7 @@ public sealed record MemoryTypeRow(MemoryTypeSummary Type, int? BaselineCount, l
     public bool IsGrowing => BytesDelta > 0;
     public string Growth => BytesDelta is long delta ? (delta > 0 ? "+" : "") + MemorySize.Format(delta) : "—";
     public string CountGrowth => BaselineCount.HasValue ? (Count - BaselineCount.Value).ToString("+0;-0;0", CultureInfo.InvariantCulture) : "—";
+
     public string ToolTipText => $"{Name}\n{Module}\n{Count:N0} objects ({Type.ReachableCount:N0} reachable) · own {MemorySize.Format(Bytes)} · retains {RetainedText}" +
         (HasBaseline ? $"\nSince baseline: {CountGrowth} objects, {Growth}" : "");
 }
@@ -169,7 +181,9 @@ public sealed record TrailItem(int Id, string Label, bool IsCurrent);
 public sealed class SeriesBrushConverter : IValueConverter
 {
     public static SeriesBrushConverter Instance { get; } = new();
+
     public object? Convert(object value, Type targetType, object parameter, CultureInfo culture) =>
         System.Windows.Application.Current?.TryFindResource(value is int index && index >= 0 ? $"Chart{index % 8 + 1}Brush" : "SubtleBrush");
+
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => Binding.DoNothing;
 }

@@ -55,7 +55,9 @@ public sealed class SplitViewBook
     /// <summary>Replaces the book with saved entries; the first entry is the most recent, as <see cref="Snapshot"/> writes them.</summary>
     public void Load(IEnumerable<SplitDocumentState> entries)
     {
-        _files.Clear(); LastLayout = SplitLayout.Default; _clock = 0;
+        _files.Clear();
+        LastLayout = SplitLayout.Default;
+        _clock = 0;
         var list = entries.Where(entry => entry is { Path.Length: > 0, Layout: not null }).ToList();
         for (int index = list.Count - 1; index >= 0; index--)
         {

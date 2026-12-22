@@ -120,7 +120,8 @@ public static class DependencyUseClassifier
         void Claim(DependencyLibrary library, ProjectDependencyReferenceUse reference)
         {
             if (!owned.TryGetValue(library.Name, out var list)) owned[library.Name] = list = [];
-            list.Add(reference); claimed.Add(reference);
+            list.Add(reference);
+            claimed.Add(reference);
         }
         var files = references.Where(reference => reference.Path is not null).Select(reference => (Reference: reference, Path: "/" + DependencyNames.Normalize(reference.Path!))).ToArray();
         foreach (var library in target.Libraries.Where(library => !library.IsProject && library.Path is not null))

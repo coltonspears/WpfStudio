@@ -36,7 +36,11 @@ internal static partial class XamlNamespaceIndex
             string? ignore = null;
             while (reader.MoveToNextAttribute())
             {
-                if (reader.Prefix == "xmlns" || reader.Name == "xmlns") { declared.Add(reader.Value); continue; }
+                if (reader.Prefix == "xmlns" || reader.Name == "xmlns")
+                {
+                    declared.Add(reader.Value);
+                    continue;
+                }
                 if (reader.NamespaceURI.Length > 0) used.Add(reader.NamespaceURI);
                 if (reader.NamespaceURI == MarkupCompatibility && reader.LocalName == "Ignorable") ignore = reader.Value;
                 else values.Add(reader.Value);

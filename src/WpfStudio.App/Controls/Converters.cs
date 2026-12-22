@@ -16,6 +16,7 @@ public sealed class FileIconKindConverter : IValueConverter
         if (path?.EndsWith("ViewModel.cs", StringComparison.OrdinalIgnoreCase) == true) return "ViewModel";
         return FileTypes.For(path).Icon;
     }
+
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => KindFor(value as string);
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
 }
@@ -25,6 +26,7 @@ public sealed class FileNameVisibilityConverter : IValueConverter
 {
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
         => Path.HasExtension(value as string ?? "") ? Visibility.Visible : Visibility.Collapsed;
+
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
 }
 
@@ -54,6 +56,7 @@ public sealed class ContentGlyphConverter : IValueConverter
         Workbenches.Welcome => "Window",
         _ => ""
     };
+
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => KindFor(value as string);
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
 }
@@ -96,6 +99,7 @@ public sealed class PresenceVisibilityConverter : IValueConverter
         if (string.Equals(parameter as string, "Invert", StringComparison.OrdinalIgnoreCase)) present = !present;
         return present ? Visibility.Visible : Visibility.Collapsed;
     }
+
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
 }
 
@@ -104,6 +108,7 @@ public sealed class LinesConverter : IValueConverter
 {
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
         => value is IEnumerable items and not string ? string.Join(Environment.NewLine, items.Cast<object?>()) : value?.ToString() ?? "";
+
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
 }
 
@@ -119,6 +124,7 @@ public sealed class KeyCapsConverter : IValueConverter
 {
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
         => value is string text && text.Length > 0 ? text.Split(", ").SelectMany(chord => chord.Split('+')).Where(k => k.Length > 0).ToArray() : Array.Empty<string>();
+
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
 }
 
@@ -139,6 +145,7 @@ public sealed class ScaffoldKindTextConverter : IValueConverter
             var other => icon ? "File" : detail ? "" : other ?? ""
         };
     }
+
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
 }
 
@@ -152,6 +159,7 @@ public sealed class SeverityGlyphConverter : IValueConverter
             return Application.Current?.TryFindResource(severity.Equals("Error", StringComparison.OrdinalIgnoreCase) ? "DangerBrush" : severity.Equals("Warning", StringComparison.OrdinalIgnoreCase) ? "WarningBrush" : "AccentBrush") ?? DependencyProperty.UnsetValue;
         return severity.Equals("Error", StringComparison.OrdinalIgnoreCase) ? "Error" : severity.Equals("Warning", StringComparison.OrdinalIgnoreCase) ? "Warning" : "Info";
     }
+
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
 }
 
@@ -160,6 +168,7 @@ public sealed class EqualsVisibilityConverter : IValueConverter
 {
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
         string.Equals(value?.ToString(), parameter?.ToString(), StringComparison.OrdinalIgnoreCase) ? Visibility.Visible : Visibility.Collapsed;
+
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
 }
 

@@ -26,10 +26,13 @@ public sealed class EditorCompletionTests
     {
         await using var workspace = new WorkspaceClient();
         var model = new EditorViewModel(new DocumentState(Path.Combine(Path.GetTempPath(), "Disposed.cs"), "class C { }"), workspace, new XamlCompletionService(), new InlineDispatcher(), _ => { });
-        model.ShowInlineBlame = false; model.ShowInlineBlame = true;
+        model.ShowInlineBlame = false;
+        model.ShowInlineBlame = true;
         model.Dispose();
-        model.ShowInlineBlame = false; model.ShowInlineBlame = true;
-        model.ShowCodeLens = false; model.ShowCodeLens = true;
+        model.ShowInlineBlame = false;
+        model.ShowInlineBlame = true;
+        model.ShowCodeLens = false;
+        model.ShowCodeLens = true;
         model.Dispose();
     });
 
@@ -85,7 +88,10 @@ public sealed class EditorCompletionTests
             await commit;
             Assert.Contains("System.Console.WriteLine(\"hello\");", state.Content);
         }
-        finally { Directory.Delete(directory, true); }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
     });
 
     [Fact]
@@ -183,9 +189,19 @@ public sealed class EditorCompletionTests
             SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(dispatcher));
             dispatcher.BeginInvoke(async () =>
             {
-                try { await action(); completion.SetResult(); }
-                catch (Exception exception) { completion.SetException(exception); }
-                finally { dispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
+                try
+                {
+                    await action();
+                    completion.SetResult();
+                }
+                catch (Exception exception)
+                {
+                    completion.SetException(exception);
+                }
+                finally
+                {
+                    dispatcher.BeginInvokeShutdown(DispatcherPriority.Background);
+                }
             });
             Dispatcher.Run();
         });

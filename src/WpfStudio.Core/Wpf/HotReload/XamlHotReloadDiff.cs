@@ -29,7 +29,11 @@ public static class XamlHotReloadDiff
                 match.Work++;
                 bool had = old.Properties.TryGetValue(property, out var was), has = current.Properties.TryGetValue(property, out var value);
                 if (had && has && was == value) continue;
-                if (match.RestartReason(old, current, property, had ? was : null, has ? value : null) is { } reason) { match.Restart(current, reason); continue; }
+                if (match.RestartReason(old, current, property, had ? was : null, has ? value : null) is { } reason)
+                {
+                    match.Restart(current, reason);
+                    continue;
+                }
                 var (line, column) = after.Position(current.Start);
                 changes.Add(new(old.Index, current.LocalName, current.Identity, property,
                     !has ? XamlLiveChangeKind.Clear : value.Kind == XamlValueKind.Null ? XamlLiveChangeKind.SetNull : XamlLiveChangeKind.Set,
@@ -49,7 +53,8 @@ public static class XamlHotReloadDiff
             return match;
         }
         // Named elements first, wherever they are: a name is the strongest identity XAML has.
-        var oldNames = UniqueNames(before); var newNames = UniqueNames(after);
+        var oldNames = UniqueNames(before);
+        var newNames = UniqueNames(after);
         foreach (var (name, old) in oldNames)
             if (newNames.TryGetValue(name, out var current)) match.Link(old, current);
         match.Link(before.Root, after.Root);
@@ -99,7 +104,11 @@ public static class XamlHotReloadDiff
         foreach (var child in old.Children)
         {
             match.Work++;
-            if (match.NewFor(child) is not { } linked) { restOld.Add(child); continue; }
+            if (match.NewFor(child) is not { } linked)
+            {
+                restOld.Add(child);
+                continue;
+            }
             if (!ReferenceEquals(linked.Parent, current)) match.Restart(linked, $"<{linked.LocalName}>{Named(linked)} moved");
             else
             {
@@ -132,7 +141,8 @@ public static class XamlHotReloadDiff
         {
             foreach (var (gl, gr) in Lcs(match, left, leftNext, l, right, rightNext, r, static node => node.Signature)) pairs.Add((left[gl], right[gr]));
             pairs.Add((left[l], right[r]));
-            leftNext = l + 1; rightNext = r + 1;
+            leftNext = l + 1;
+            rightNext = r + 1;
         }
         foreach (var (gl, gr) in Lcs(match, left, leftNext, left.Count, right, rightNext, right.Count, static node => node.Signature)) pairs.Add((left[gl], right[gr]));
         return pairs;
@@ -143,9 +153,17 @@ public static class XamlHotReloadDiff
         List<XamlHotReloadNode> right, int rightStart, int rightEnd, Func<XamlHotReloadNode, string> key)
     {
         var pairs = new List<(int, int)>();
-        while (leftStart < leftEnd && rightStart < rightEnd && key(left[leftStart]) == key(right[rightStart])) { match.Work++; pairs.Add((leftStart++, rightStart++)); }
+        while (leftStart < leftEnd && rightStart < rightEnd && key(left[leftStart]) == key(right[rightStart]))
+        {
+            match.Work++;
+            pairs.Add((leftStart++, rightStart++));
+        }
         var tail = new List<(int, int)>();
-        while (leftEnd > leftStart && rightEnd > rightStart && key(left[leftEnd - 1]) == key(right[rightEnd - 1])) { match.Work++; tail.Add((--leftEnd, --rightEnd)); }
+        while (leftEnd > leftStart && rightEnd > rightStart && key(left[leftEnd - 1]) == key(right[rightEnd - 1]))
+        {
+            match.Work++;
+            tail.Add((--leftEnd, --rightEnd));
+        }
         int rows = leftEnd - leftStart, columns = rightEnd - rightStart;
         if (rows > 0 && columns > 0 && (long)rows * columns <= AlignmentLimit)
         {
@@ -156,7 +174,12 @@ public static class XamlHotReloadDiff
                     lengths[i, j] = key(left[leftStart + i]) == key(right[rightStart + j]) ? lengths[i + 1, j + 1] + 1 : Math.Max(lengths[i + 1, j], lengths[i, j + 1]);
             for (int i = 0, j = 0; i < rows && j < columns;)
             {
-                if (key(left[leftStart + i]) == key(right[rightStart + j])) { pairs.Add((leftStart + i, rightStart + j)); i++; j++; }
+                if (key(left[leftStart + i]) == key(right[rightStart + j]))
+                {
+                    pairs.Add((leftStart + i, rightStart + j));
+                    i++;
+                    j++;
+                }
                 else if (lengths[i + 1, j] >= lengths[i, j + 1]) i++;
                 else j++;
             }
@@ -181,8 +204,18 @@ internal sealed class XamlHotReloadMatch(XamlHotReloadTree before, XamlHotReload
 
     public XamlHotReloadNode? NewFor(XamlHotReloadNode old) => _newFor[old.Index];
     public XamlHotReloadNode? OldFor(XamlHotReloadNode current) => _oldFor[current.Index];
-    public void Link(XamlHotReloadNode old, XamlHotReloadNode current) { _newFor[old.Index] = current; _oldFor[current.Index] = old; }
-    public void Unlink(XamlHotReloadNode old, XamlHotReloadNode current) { _newFor[old.Index] = null; _oldFor[current.Index] = null; }
+
+    public void Link(XamlHotReloadNode old, XamlHotReloadNode current)
+    {
+        _newFor[old.Index] = current;
+        _oldFor[current.Index] = old;
+    }
+
+    public void Unlink(XamlHotReloadNode old, XamlHotReloadNode current)
+    {
+        _newFor[old.Index] = null;
+        _oldFor[current.Index] = null;
+    }
 
     /// <summary>Records a reason once, placed in the new text, written as it is shown. Inside a template, style or resources, the whole context is the reason.</summary>
     public void Restart(XamlHotReloadNode at, string reason)
@@ -208,9 +241,12 @@ internal sealed class XamlHotReloadMatch(XamlHotReloadTree before, XamlHotReload
         foreach (var side in new[] { was, value })
             switch (side?.Kind)
             {
-                case XamlValueKind.Directive: return $"{property} on {element} changed";
-                case XamlValueKind.Event: return $"The {property} event handler on {element} changed";
-                case XamlValueKind.Complex: return was?.Kind == value?.Kind ? null : $"{property} on {element} changed between an attribute and a property element";
+                case XamlValueKind.Directive:
+                    return $"{property} on {element} changed";
+                case XamlValueKind.Event:
+                    return $"The {property} event handler on {element} changed";
+                case XamlValueKind.Complex:
+                    return was?.Kind == value?.Kind ? null : $"{property} on {element} changed between an attribute and a property element";
             }
         if (value is { Kind: XamlValueKind.Markup } markup)
         {

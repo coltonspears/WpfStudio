@@ -19,7 +19,8 @@ public sealed class DebugThreadsDebuggerSource : IDebugThreadsSource
 
     public DebugThreadsDebuggerSource(DebuggerViewModel debugger, IUiDispatcher dispatcher)
     {
-        this.debugger = debugger; this.dispatcher = dispatcher;
+        this.debugger = debugger;
+        this.dispatcher = dispatcher;
         debugger.PropertyChanged += DebuggerChanged;
         debugger.Threads.CollectionChanged += ThreadsChanged;
     }
@@ -33,14 +34,21 @@ public sealed class DebugThreadsDebuggerSource : IDebugThreadsSource
         if (e.PropertyName == nameof(DebuggerViewModel.IsActive) || (e.PropertyName == nameof(DebuggerViewModel.IsStopped) && !debugger.IsStopped)) Raise();
     }
 
-    private void ThreadsChanged(object? sender, NotifyCollectionChangedEventArgs e) { if (e.Action == NotifyCollectionChangedAction.Reset) Raise(); }
+    private void ThreadsChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (e.Action == NotifyCollectionChangedAction.Reset) Raise();
+    }
 
     /// <summary>One notice for the burst of changes a stop makes (the list is cleared, then filled), after all of them.</summary>
     private void Raise()
     {
         if (pending || StateChanged is null) return;
         pending = true;
-        dispatcher.Post(() => { pending = false; StateChanged?.Invoke(); });
+        dispatcher.Post(() =>
+        {
+            pending = false;
+            StateChanged?.Invoke();
+        });
     }
 
     public async Task<DebugThreadsSnapshot> ReadAsync(int maxThreads, int maxFrames, Action<int, int> progress, CancellationToken cancellationToken)

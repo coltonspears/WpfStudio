@@ -18,9 +18,18 @@ public sealed record GitBlameLineSettings
     /// <summary>The saved toggles; the defaults when there is no file or it cannot be read.</summary>
     public static async Task<GitBlameLineSettings> LoadAsync(string path, CancellationToken token = default)
     {
-        try { return File.Exists(path) ? JsonSerializer.Deserialize<GitBlameLineSettings>(await File.ReadAllTextAsync(path, token)) ?? new() : new(); }
-        catch (JsonException) { return new(); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return new(); }
+        try
+        {
+            return File.Exists(path) ? JsonSerializer.Deserialize<GitBlameLineSettings>(await File.ReadAllTextAsync(path, token)) ?? new() : new();
+        }
+        catch (JsonException)
+        {
+            return new();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return new();
+        }
     }
 
     public Task SaveAsync(string path, CancellationToken token = default) => AtomicFile.WriteAsync(path, JsonSerializer.SerializeToUtf8Bytes(this, Indented), token);

@@ -52,7 +52,10 @@ public sealed class CompositionTests
             Assert.Same(provider.GetRequiredService<ISharedTraceProfiler>(), provider.GetRequiredService<ITraceProfiler>());
             Assert.Equal(data, shell.DataFolder);
         }
-        finally { Directory.Delete(data, true); }
+        finally
+        {
+            Directory.Delete(data, true);
+        }
     }
 
     [Fact]
@@ -83,7 +86,10 @@ public sealed class CompositionTests
             var installer = Assert.IsType<DebuggerInstaller>(provider.GetRequiredService<IDebugAdapterProvider>());
             Assert.StartsWith(data, installer.InstallDirectory);
         }
-        finally { Directory.Delete(data, true); }
+        finally
+        {
+            Directory.Delete(data, true);
+        }
     }
 
     [Fact]
@@ -91,7 +97,12 @@ public sealed class CompositionTests
     {
         var watchers = new List<FakeSourceWatcher>();
         await using var context = new ShellTestContext(configure: services =>
-            services.AddSingleton<KnownSourceWatcherFactory>((_, _, _, _, _) => { var watcher = new FakeSourceWatcher(); watchers.Add(watcher); return watcher; }));
+            services.AddSingleton<KnownSourceWatcherFactory>((_, _, _, _, _) =>
+            {
+                var watcher = new FakeSourceWatcher();
+                watchers.Add(watcher);
+                return watcher;
+            }));
         context.Shell.Workspace = new(Path.Combine(context.Root, "First.sln"), "10.0", [], []);
         context.Shell.Workspace = new(Path.Combine(context.Root, "Second.sln"), "10.0", [], []);
         Assert.Equal(2, watchers.Count);

@@ -66,7 +66,10 @@ public sealed class XamlWorkspaceTests
             Assert.Empty(unowned.Diagnostics);
             Assert.NotNull(unowned.Status);
         }
-        finally { Directory.Delete(directory, true); }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
     }
 
     [Fact]
@@ -107,6 +110,9 @@ public sealed class XamlWorkspaceTests
             Assert.True(second.Accepted, second.Status);
             Assert.Single(second.Diagnostics);
         }
-        finally { Directory.Delete(directory, true); }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
     }
 }

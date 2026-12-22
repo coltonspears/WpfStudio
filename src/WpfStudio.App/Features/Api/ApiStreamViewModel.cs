@@ -64,7 +64,10 @@ public sealed partial class StreamEntryViewModel : ObservableObject
             using var document = JsonDocument.Parse(text);
             return JsonSerializer.Serialize(document.RootElement, ApiJson.Readable);
         }
-        catch (JsonException) { return text; }
+        catch (JsonException)
+        {
+            return text;
+        }
     }
 }
 
@@ -104,6 +107,9 @@ public sealed partial class ApiStreamViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(IsWebSocket))]
     [NotifyPropertyChangedFor(nameof(IsActive))]
     [NotifyCanExecuteChangedFor(nameof(DisconnectCommand))]
+    [NotifyPropertyChangedFor(nameof(IsSignalR))]
+    [NotifyPropertyChangedFor(nameof(CanChooseKind))]
+    [NotifyPropertyChangedFor(nameof(EmptyText))]
     public partial StreamMode Mode { get; set; }
 
     /// <summary>Events are arriving, or the WebSocket is connected.</summary>

@@ -174,8 +174,14 @@ public sealed class TaskFileTests
     public void EnvironmentVariablesExpandAndMissingOnesAreEmpty()
     {
         Environment.SetEnvironmentVariable("WPFSTUDIO_TASK_VARIABLE", "set");
-        try { Assert.Equal("set-", TaskVariables.Expand("${env:WPFSTUDIO_TASK_VARIABLE}-${env:WPFSTUDIO_TASK_UNSET}", Context)); }
-        finally { Environment.SetEnvironmentVariable("WPFSTUDIO_TASK_VARIABLE", null); }
+        try
+        {
+            Assert.Equal("set-", TaskVariables.Expand("${env:WPFSTUDIO_TASK_VARIABLE}-${env:WPFSTUDIO_TASK_UNSET}", Context));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("WPFSTUDIO_TASK_VARIABLE", null);
+        }
     }
 
     [Fact]
@@ -188,6 +194,7 @@ public sealed class TaskFileTests
 
     // Shells and programs are looked for on disk, so stand-ins are made for them.
     private static readonly string Tools = MakeTools();
+
     private static string MakeTools()
     {
         var folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "WpfStudio-TaskTools");
@@ -195,6 +202,7 @@ public sealed class TaskFileTests
         foreach (var name in new[] { "pwsh.exe", "cmd.exe", "dotnet.exe" }) File.WriteAllText(System.IO.Path.Combine(folder, name), "");
         return folder;
     }
+
     private static string Tool(string name) => System.IO.Path.Combine(Tools, name);
     private static readonly TaskShell PowerShell = new(Tool("pwsh.exe"), []);
     private static string? Find(string name) => name switch { "dotnet" or "dotnet.exe" => Tool("dotnet.exe"), "cmd.exe" => Tool("cmd.exe"), "pwsh.exe" => Tool("pwsh.exe"), _ => null };

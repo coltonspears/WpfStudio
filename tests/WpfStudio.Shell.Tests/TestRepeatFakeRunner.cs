@@ -26,15 +26,26 @@ internal sealed class TestRepeatFakeRunner(params string[] tests)
 
     public int Builds => Volatile.Read(ref _builds);
     public int Runs => Volatile.Read(ref _runs);
+
     /// <summary>The tests each run was asked for.</summary>
-    public IReadOnlyList<string[]> Asked { get { lock (_asked) return [.. _asked]; } }
+    public IReadOnlyList<string[]> Asked
+    {
+        get
+        {
+            lock (_asked) return [.. _asked];
+        }
+    }
 
     public IDisposable Substitute() => BuildService.SubstituteProcesses(RunAsync);
 
     private async Task<int> RunAsync(ProcessStartInfo start, Action<string, bool> line, CancellationToken cancellationToken)
     {
         var arguments = start.ArgumentList;
-        if (arguments.Count == 0 || arguments[0] != "test") { Interlocked.Increment(ref _builds); return 0; }
+        if (arguments.Count == 0 || arguments[0] != "test")
+        {
+            Interlocked.Increment(ref _builds);
+            return 0;
+        }
         int run = Interlocked.Increment(ref _runs);
         int filter = arguments.IndexOf("--filter");
         var terms = filter < 0 ? null : arguments[filter + 1].Split('|');

@@ -70,6 +70,7 @@ public sealed partial class ApiCodeGeneratorViewModel : ObservableObject, IDispo
         new(JsonFramework.SystemTextJson, "System.Text.Json", "Built into .NET. Attributes from System.Text.Json.Serialization."),
         new(JsonFramework.NewtonsoftJson, "Newtonsoft.Json", "Json.NET. Needs the Newtonsoft.Json package."),
     ];
+
     public IReadOnlyList<Choice<CSharpVersion>> Versions { get; } =
     [
         new(CSharpVersion.CSharp11, "C# 11 or later", "File-scoped namespaces, nullable annotations, records, init and required members."),
@@ -77,10 +78,12 @@ public sealed partial class ApiCodeGeneratorViewModel : ObservableObject, IDispo
         new(CSharpVersion.CSharp8, "C# 8", "Nullable annotations in block namespaces."),
         new(CSharpVersion.CSharp6, "C# 6", "No nullable annotations, for older projects."),
     ];
+
     public IReadOnlyList<Choice<ArrayStyle>> ArrayStyles { get; } = [new(ArrayStyle.List, "List<T>"), new(ArrayStyle.Array, "T[]"), new(ArrayStyle.ReadOnlyList, "IReadOnlyList<T>")];
     public IReadOnlyList<Choice<NumberStyle>> NumberStyles { get; } = [new(NumberStyle.Double, "double"), new(NumberStyle.Decimal, "decimal")];
     public IReadOnlyList<Choice<AnyStyle>> AnyStyles { get; } = [new(AnyStyle.Object, "object"), new(AnyStyle.Dynamic, "dynamic"), new(AnyStyle.JsonDom, "JsonElement / JToken")];
     public IReadOnlyList<Choice<DateStyle>> DateStyles { get; } = [new(DateStyle.DateTimeOffset, "DateTimeOffset"), new(DateStyle.DateTime, "DateTime")];
+
     public IReadOnlyList<Choice<OutputFeatures>> FeatureChoices { get; } =
     [
         new(OutputFeatures.Complete, "Complete", "Types, attributes, converters and FromJson/ToJson helpers."),
@@ -88,6 +91,7 @@ public sealed partial class ApiCodeGeneratorViewModel : ObservableObject, IDispo
         new(OutputFeatures.JustTypesAndNamespace, "Just types and namespace", "Plain types in a namespace, without attributes."),
         new(OutputFeatures.JustTypes, "Just types", "Plain types only, without a namespace."),
     ];
+
     public IReadOnlyList<Choice<PropertyDensity>> Densities { get; } = [new(PropertyDensity.Normal, "Normal"), new(PropertyDensity.Dense, "Dense")];
     public IReadOnlyList<Choice<FileLayout>> Layouts { get; } = [new(FileLayout.SingleFile, "One file"), new(FileLayout.FilePerType, "One file per type")];
 
@@ -260,6 +264,7 @@ public sealed partial class ApiCodeGeneratorViewModel : ObservableObject, IDispo
     public string FileNameLabel => Layout == FileLayout.SingleFile ? "File name" : "Shared helpers file";
     public int SelectedSchemaCount => Schemas.Count(schema => schema.IsSelected);
     public string SchemaSummary => $"{SelectedSchemaCount} of {Schemas.Count} schemas";
+
     public string SaveSummary
     {
         get
@@ -332,7 +337,10 @@ public sealed partial class ApiCodeGeneratorViewModel : ObservableObject, IDispo
             }
             SchemaFilter = "";
         }
-        finally { _loading = false; }
+        finally
+        {
+            _loading = false;
+        }
         OnPropertyChanged(nameof(SchemaSummary));
         IsOpen = true;
         Regenerate();
@@ -487,7 +495,9 @@ public sealed partial class ApiCodeGeneratorViewModel : ObservableObject, IDispo
             await SaveOptionsAsync();
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
-        { _owner.Report("The files could not be saved: " + exception.Message); }
+        {
+            _owner.Report("The files could not be saved: " + exception.Message);
+        }
     }
 
     // ------------------------------------------------------------------ generating
@@ -503,8 +513,14 @@ public sealed partial class ApiCodeGeneratorViewModel : ObservableObject, IDispo
 
     private async Task RegenerateLaterAsync(CancellationToken cancellationToken)
     {
-        try { await Task.Delay(250, cancellationToken); }
-        catch (OperationCanceledException) { return; }
+        try
+        {
+            await Task.Delay(250, cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
         await RegenerateNowAsync();
     }
 
@@ -559,7 +575,9 @@ public sealed partial class ApiCodeGeneratorViewModel : ObservableObject, IDispo
             return (CSharpCodeGenerator.Generate(graph, options), null);
         }
         catch (Exception exception) when (exception is JsonException or FormatException or InvalidOperationException)
-        { return (null, "The input could not be read: " + exception.Message); }
+        {
+            return (null, "The input could not be read: " + exception.Message);
+        }
     }
 
     // ------------------------------------------------------------------ options
@@ -666,7 +684,13 @@ public sealed partial class ApiCodeGeneratorViewModel : ObservableObject, IDispo
     internal async Task SaveOptionsAsync()
     {
         if (!_optionsLoaded) return;
-        try { await _store.WriteSettingsAsync(OptionsFile, ToOptions()); }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { _owner.Report("The generator's options could not be saved: " + exception.Message); }
+        try
+        {
+            await _store.WriteSettingsAsync(OptionsFile, ToOptions());
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            _owner.Report("The generator's options could not be saved: " + exception.Message);
+        }
     }
 }

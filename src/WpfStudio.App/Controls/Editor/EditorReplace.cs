@@ -19,10 +19,13 @@ public static class EditorReplace
 
     /// <summary>Set on a find panel whose editor can replace, which is what shows the switch for the replace row.</summary>
     public static readonly DependencyProperty IsAvailableProperty = DependencyProperty.RegisterAttached("IsAvailable", typeof(bool), typeof(EditorReplace), new PropertyMetadata(false));
+
     public static readonly DependencyProperty IsVisibleProperty = DependencyProperty.RegisterAttached("IsVisible", typeof(bool), typeof(EditorReplace),
         new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault));
+
     public static readonly DependencyProperty TextProperty = DependencyProperty.RegisterAttached("Text", typeof(string), typeof(EditorReplace),
         new FrameworkPropertyMetadata("", FrameworkPropertyMetadataOptions.BindsTwoWayByDefault));
+
     /// <summary>Marks the replacement text box: Enter in it replaces, where in the rest of the panel it finds.</summary>
     public static readonly DependencyProperty IsReplaceBoxProperty = DependencyProperty.RegisterAttached("IsReplaceBox", typeof(bool), typeof(EditorReplace), new PropertyMetadata(false, ReplaceBoxChanged));
 
@@ -57,9 +60,21 @@ public static class EditorReplace
     internal static void Attach(SearchPanel panel, TextArea area, Func<bool> canEdit, Action<string> report)
     {
         SetIsAvailable(panel, true);
-        void CanReplace(object sender, CanExecuteRoutedEventArgs e) { e.CanExecute = canEdit() && !string.IsNullOrEmpty(panel.SearchPattern); e.Handled = true; }
-        panel.CommandBindings.Add(new CommandBinding(ReplaceNext, (_, e) => { e.Handled = true; report(Next(panel, area).Status); }, CanReplace));
-        panel.CommandBindings.Add(new CommandBinding(ReplaceAll, (_, e) => { e.Handled = true; report(All(panel, area).Status); }, CanReplace));
+        void CanReplace(object sender, CanExecuteRoutedEventArgs e)
+        {
+            e.CanExecute = canEdit() && !string.IsNullOrEmpty(panel.SearchPattern);
+            e.Handled = true;
+        }
+        panel.CommandBindings.Add(new CommandBinding(ReplaceNext, (_, e) =>
+        {
+            e.Handled = true;
+            report(Next(panel, area).Status);
+        }, CanReplace));
+        panel.CommandBindings.Add(new CommandBinding(ReplaceAll, (_, e) =>
+        {
+            e.Handled = true;
+            report(All(panel, area).Status);
+        }, CanReplace));
     }
 
     /// <summary>
@@ -144,9 +159,20 @@ public static class EditorReplace
     private static ISearchStrategy? Strategy(SearchPanel panel, out string problem)
     {
         problem = "";
-        if (string.IsNullOrEmpty(panel.SearchPattern)) { problem = "Type what to find first"; return null; }
-        try { return SearchStrategyFactory.Create(panel.SearchPattern, !panel.MatchCase, panel.WholeWords, panel.UseRegex ? SearchMode.RegEx : SearchMode.Normal); }
-        catch (SearchPatternException exception) { problem = "The search pattern is not valid: " + exception.Message; return null; }
+        if (string.IsNullOrEmpty(panel.SearchPattern))
+        {
+            problem = "Type what to find first";
+            return null;
+        }
+        try
+        {
+            return SearchStrategyFactory.Create(panel.SearchPattern, !panel.MatchCase, panel.WholeWords, panel.UseRegex ? SearchMode.RegEx : SearchMode.Normal);
+        }
+        catch (SearchPatternException exception)
+        {
+            problem = "The search pattern is not valid: " + exception.Message;
+            return null;
+        }
     }
 
     // A regular expression's replacement may use $1 and the like. Plain text is inserted as typed, dollar signs included.

@@ -47,7 +47,12 @@ public sealed class CoveragePathMapper
         {
             int same = 0;
             while (same < segments.Length && same < fileSegments.Length && segments[^(same + 1)].Equals(fileSegments[^(same + 1)], StringComparison.OrdinalIgnoreCase)) same++;
-            if (same > score) { best = file; score = same; isTied = false; }
+            if (same > score)
+            {
+                best = file;
+                score = same;
+                isTied = false;
+            }
             else if (same == score) isTied = true;
         }
         return isTied ? null : best;

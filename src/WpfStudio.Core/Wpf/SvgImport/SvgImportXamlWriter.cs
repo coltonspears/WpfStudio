@@ -42,7 +42,11 @@ public static class SvgImportXamlWriter
         public string Measure(double value) => SvgImportNumbers.Format(value, Math.Max(Decimals, 2));
         public string Point(double x, double y) => Number(x) + "," + Number(y);
         public string Matrix(SvgImportMatrix m) => string.Join(",", Ratio(m.A), Ratio(m.B), Ratio(m.C), Ratio(m.D), Number(m.E), Number(m.F));
-        public void Tick() { if (++_nodes % 256 == 0) token.ThrowIfCancellationRequested(); }
+
+        public void Tick()
+        {
+            if (++_nodes % 256 == 0) token.ThrowIfCancellationRequested();
+        }
     }
 
     // ------------------------------------------------------------------ DrawingImage
@@ -275,7 +279,11 @@ public static class SvgImportXamlWriter
         {
             context.Tick();
             var matrix = outer.Then(node.Transform);
-            if (node is SvgImportGroup group) { foreach (var child in group.Children) Collect(child, matrix); return; }
+            if (node is SvgImportGroup group)
+            {
+                foreach (var child in group.Children) Collect(child, matrix);
+                return;
+            }
             var shape = (SvgImportShape)node;
             evenOdd = shape.EvenOdd;
             segments.AddRange(SvgImportPathData.Transform(shape.Segments, matrix));
@@ -302,14 +310,27 @@ public static class SvgImportXamlWriter
             return this;
         }
 
-        public Node Add(Node child) { _children.Add(child); return this; }
-        public Node Text(string text) { _text = text; return this; }
+        public Node Add(Node child)
+        {
+            _children.Add(child);
+            return this;
+        }
+
+        public Node Text(string text)
+        {
+            _text = text;
+            return this;
+        }
 
         public void Write(StringBuilder builder, int depth)
         {
             builder.Append(' ', depth * 2).Append('<').Append(Name);
             foreach (var (attribute, value) in _attributes) Escape(builder.Append(' ').Append(attribute).Append("=\""), value, attribute: true).Append('"');
-            if (_children.Count == 0 && _text is null) { builder.Append(" />"); return; }
+            if (_children.Count == 0 && _text is null)
+            {
+                builder.Append(" />");
+                return;
+            }
             builder.Append('>');
             if (_text is not null) Escape(builder, _text, attribute: false);
             else
@@ -330,15 +351,33 @@ public static class SvgImportXamlWriter
             {
                 switch (c)
                 {
-                    case '&': builder.Append("&amp;"); break;
-                    case '<': builder.Append("&lt;"); break;
-                    case '>': builder.Append("&gt;"); break;
-                    case '"' when attribute: builder.Append("&quot;"); break;
-                    case '\n' when attribute: builder.Append("&#xA;"); break;
-                    case '\r' when attribute: builder.Append("&#xD;"); break;
-                    case '\t' when attribute: builder.Append("&#x9;"); break;
-                    case '\n' or '\r' or '\t': builder.Append(c); break;
-                    default: if (!char.IsControl(c)) builder.Append(c); break; // XML 1.0 has no other control characters
+                    case '&':
+                        builder.Append("&amp;");
+                        break;
+                    case '<':
+                        builder.Append("&lt;");
+                        break;
+                    case '>':
+                        builder.Append("&gt;");
+                        break;
+                    case '"' when attribute:
+                        builder.Append("&quot;");
+                        break;
+                    case '\n' when attribute:
+                        builder.Append("&#xA;");
+                        break;
+                    case '\r' when attribute:
+                        builder.Append("&#xD;");
+                        break;
+                    case '\t' when attribute:
+                        builder.Append("&#x9;");
+                        break;
+                    case '\n' or '\r' or '\t':
+                        builder.Append(c);
+                        break;
+                    default:
+                        if (!char.IsControl(c)) builder.Append(c);
+                        break; // XML 1.0 has no other control characters
                 }
             }
             return builder;

@@ -46,12 +46,18 @@ public sealed partial class NativePreviewPaneTests
             Assert.Equal(new[] { PreviewLayoutGesturePhase.Begin, PreviewLayoutGesturePhase.Update, PreviewLayoutGesturePhase.Commit }, command.Packets.Select(packet => packet.Phase));
             var commit = command.Packets[^1];
             Assert.Equal(handle, commit.Handle);
-            Assert.Equal(24 / zoom, commit.DeltaX, 8); Assert.Equal(16 / zoom, commit.DeltaY, 8);
-            Assert.Equal(zoom, commit.Zoom); Assert.True(commit.BypassSnap);
+            Assert.Equal(24 / zoom, commit.DeltaX, 8);
+            Assert.Equal(16 / zoom, commit.DeltaY, 8);
+            Assert.Equal(zoom, commit.Zoom);
+            Assert.True(commit.BypassSnap);
             Assert.False(surface.HandlePointerUp(start, ModifierKeys.None));
             Assert.Equal(3, command.Packets.Count);
         }
-        finally { window.Close(); await Idle(); }
+        finally
+        {
+            window.Close();
+            await Idle();
+        }
     });
 
     [Fact]
@@ -63,9 +69,11 @@ public sealed partial class NativePreviewPaneTests
         try
         {
             await Idle();
-            scroll.ScrollToHorizontalOffset(400); scroll.ScrollToVerticalOffset(360);
+            scroll.ScrollToHorizontalOffset(400);
+            scroll.ScrollToVerticalOffset(360);
             await Idle();
-            Assert.True(scroll.HorizontalOffset > 0); Assert.True(scroll.VerticalOffset > 0);
+            Assert.True(scroll.HorizontalOffset > 0);
+            Assert.True(scroll.VerticalOffset > 0);
             var start = new Point(640, 480);
             Point viewport = surface.TranslatePoint(start, scroll);
             Point local = scroll.TranslatePoint(viewport, surface);
@@ -74,9 +82,14 @@ public sealed partial class NativePreviewPaneTests
             surface.HandlePointerMove(local + new Vector(30, -20), ModifierKeys.None);
             surface.HandlePointerUp(local + new Vector(30, -20), ModifierKeys.None);
             var committed = Assert.Single(command.Packets, packet => packet.Phase == PreviewLayoutGesturePhase.Commit);
-            Assert.Equal(15, committed.DeltaX); Assert.Equal(-10, committed.DeltaY);
+            Assert.Equal(15, committed.DeltaX);
+            Assert.Equal(-10, committed.DeltaY);
         }
-        finally { window.Close(); await Idle(); }
+        finally
+        {
+            window.Close();
+            await Idle();
+        }
     });
 
     [Theory]
@@ -99,13 +112,27 @@ public sealed partial class NativePreviewPaneTests
             Assert.Contains(command.Packets, packet => packet.Phase == PreviewLayoutGesturePhase.Update);
             switch (change)
             {
-                case "image": surface.ImageBytes = SurfacePng(); break;
-                case "selection": surface.Selection = new(0, 0, 30, 30); break;
-                case "context": surface.LayoutEditing = surface.LayoutEditing! with { Token = "another observation" }; break;
-                case "zoom": surface.Scale = 2; break;
-                case "disable": surface.IsLayoutEditingEnabled = false; break;
-                case "capture": surface.ReleaseMouseCapture(); break;
-                case "unload": window.Close(); break;
+                case "image":
+                    surface.ImageBytes = SurfacePng();
+                    break;
+                case "selection":
+                    surface.Selection = new(0, 0, 30, 30);
+                    break;
+                case "context":
+                    surface.LayoutEditing = surface.LayoutEditing! with { Token = "another observation" };
+                    break;
+                case "zoom":
+                    surface.Scale = 2;
+                    break;
+                case "disable":
+                    surface.IsLayoutEditingEnabled = false;
+                    break;
+                case "capture":
+                    surface.ReleaseMouseCapture();
+                    break;
+                case "unload":
+                    window.Close();
+                    break;
             }
             await Idle();
             Assert.Single(command.Packets, packet => packet.Phase == PreviewLayoutGesturePhase.Cancel);
@@ -113,7 +140,11 @@ public sealed partial class NativePreviewPaneTests
             Assert.False(surface.IsMouseCaptured);
             Assert.False(surface.HandlePointerUp(new(340, 260), ModifierKeys.None));
         }
-        finally { window.Close(); await Idle(); }
+        finally
+        {
+            window.Close();
+            await Idle();
+        }
     });
 
     [Fact]
@@ -121,11 +152,15 @@ public sealed partial class NativePreviewPaneTests
     {
         var (surface, command) = LayoutSurface();
         var other = new TextBox();
-        var grid = new DockPanel(); DockPanel.SetDock(other, Dock.Top); grid.Children.Add(other); grid.Children.Add(surface);
+        var grid = new DockPanel();
+        DockPanel.SetDock(other, Dock.Top);
+        grid.Children.Add(other);
+        grid.Children.Add(surface);
         var window = OpenLayoutSurface(grid);
         try
         {
-            await Idle(); Keyboard.Focus(surface);
+            await Idle();
+            Keyboard.Focus(surface);
             Assert.True(surface.IsKeyboardFocused);
             Assert.True(surface.HandleLayoutKey(Key.Right, ModifierKeys.None));
             Assert.True(surface.HandleLayoutKey(Key.Down, ModifierKeys.Shift));
@@ -134,14 +169,17 @@ public sealed partial class NativePreviewPaneTests
             var move = command.Packets[^1];
             Assert.Equal(PreviewLayoutGesturePhase.Commit, move.Phase);
             Assert.Equal(XamlLayoutHandle.Move, move.Handle);
-            Assert.Equal(1, move.DeltaX); Assert.Equal(10, move.DeltaY); Assert.True(move.BypassSnap);
+            Assert.Equal(1, move.DeltaX);
+            Assert.Equal(10, move.DeltaY);
+            Assert.True(move.BypassSnap);
             command.Packets.Clear();
             surface.HandleLayoutKey(Key.Right, ModifierKeys.Control);
             surface.HandleLayoutKey(Key.Up, ModifierKeys.Control | ModifierKeys.Shift);
             surface.HandleLayoutKey(Key.Enter, ModifierKeys.None);
             var resize = command.Packets[^1];
             Assert.Equal(XamlLayoutHandle.BottomRight, resize.Handle);
-            Assert.Equal(1, resize.DeltaX); Assert.Equal(-10, resize.DeltaY);
+            Assert.Equal(1, resize.DeltaX);
+            Assert.Equal(-10, resize.DeltaY);
             command.Packets.Clear();
             surface.HandleLayoutKey(Key.Right, ModifierKeys.None);
             Assert.False(surface.HandleLayoutKey(Key.Tab, ModifierKeys.None));
@@ -151,7 +189,11 @@ public sealed partial class NativePreviewPaneTests
             Assert.False(surface.HandleLayoutKey(Key.Right, ModifierKeys.None));
             Assert.Equal(count, command.Packets.Count);
         }
-        finally { window.Close(); await Idle(); }
+        finally
+        {
+            window.Close();
+            await Idle();
+        }
     });
 
     [Fact]
@@ -161,7 +203,8 @@ public sealed partial class NativePreviewPaneTests
         var window = OpenLayoutSurface(surface);
         try
         {
-            await Idle(); Keyboard.Focus(surface);
+            await Idle();
+            Keyboard.Focus(surface);
             surface.HandleLayoutKey(Key.Right, ModifierKeys.None);
             surface.LayoutDraft = new(true, new(201, 160, 240, 160), []);
             Assert.DoesNotContain(command.Packets, packet => packet.Phase == PreviewLayoutGesturePhase.Cancel);
@@ -170,7 +213,11 @@ public sealed partial class NativePreviewPaneTests
             Assert.DoesNotContain(command.Packets, packet => packet.Phase == PreviewLayoutGesturePhase.Commit);
             Assert.False(surface.HandleLayoutKey(Key.Enter, ModifierKeys.None));
         }
-        finally { window.Close(); await Idle(); }
+        finally
+        {
+            window.Close();
+            await Idle();
+        }
     });
 
     [Fact]
@@ -182,19 +229,28 @@ public sealed partial class NativePreviewPaneTests
         var window = OpenLayoutSurface(surface);
         try
         {
-            await Idle(); var plain = SurfacePixels(surface);
+            await Idle();
+            var plain = SurfacePixels(surface);
             surface.IsLayoutEditingEnabled = true;
-            await Idle(); var handles = SurfacePixels(surface);
+            await Idle();
+            var handles = SurfacePixels(surface);
             Assert.False(plain.SequenceEqual(handles));
             surface.LayoutDraft = new(true, new(220, 180, 240, 160), [new(true, 220, 40, 460), new(false, 180, 100, 640), new(true, double.NaN, 0, 20)]);
-            await Idle(); Assert.False(handles.SequenceEqual(SurfacePixels(surface)));
+            await Idle();
+            Assert.False(handles.SequenceEqual(SurfacePixels(surface)));
             var peer = UIElementAutomationPeer.CreatePeerForElement(surface)!;
-            Assert.Equal("Preview canvas", peer.GetName()); Assert.Contains("Enter reviews", peer.GetHelpText());
+            Assert.Equal("Preview canvas", peer.GetName());
+            Assert.Contains("Enter reviews", peer.GetHelpText());
             surface.LayoutEditing = surface.LayoutEditing! with { Bounds = new(double.NaN, 0, 100, 100) };
             Assert.Null(surface.LayoutHandleAt(new(20, 20)));
-            await Idle(); _ = SurfacePixels(surface);
+            await Idle();
+            _ = SurfacePixels(surface);
         }
-        finally { window.Close(); await Idle(); }
+        finally
+        {
+            window.Close();
+            await Idle();
+        }
     });
 
     private static (PreviewSurface Surface, LayoutPacketCommand Command) LayoutSurface(double scale = 1)
@@ -205,6 +261,7 @@ public sealed partial class NativePreviewPaneTests
             IsLayoutEditingEnabled = true, LayoutEditing = new(true, 1, "selected", Token: "observation", Bounds: bounds),
             LayoutGestureCommand = command, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top }, command);
     }
+
     private static Window OpenLayoutSurface(FrameworkElement content)
     {
         var window = new Window { Content = content, Width = 360, Height = 300, Left = -32000, Top = -32000,
@@ -213,15 +270,21 @@ public sealed partial class NativePreviewPaneTests
         // These adapter tests supply their own coordinates; exclude that unrelated
         // routed move without replacing the real capture or lifecycle behavior.
         window.PreviewMouseMove += (_, args) => args.Handled = true;
-        window.Show(); return window;
+        window.Show();
+        return window;
     }
+
     private static byte[] SurfacePng()
     {
         var pixels = Enumerable.Repeat((byte)255, 800 * 600 * 4).ToArray();
         var bitmap = BitmapSource.Create(800, 600, 96, 96, PixelFormats.Pbgra32, null, pixels, 800 * 4);
-        var encoder = new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(bitmap));
-        using var stream = new MemoryStream(); encoder.Save(stream); return stream.ToArray();
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+        using var stream = new MemoryStream();
+        encoder.Save(stream);
+        return stream.ToArray();
     }
+
     private static byte[] SurfacePixels(PreviewSurface surface)
     {
         surface.UpdateLayout();
@@ -229,12 +292,21 @@ public sealed partial class NativePreviewPaneTests
         int height = Math.Max(1, (int)Math.Ceiling(surface.ActualHeight));
         var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
         bitmap.Render(surface);
-        var bytes = new byte[width * height * 4]; bitmap.CopyPixels(bytes, width * 4, 0); return bytes;
+        var bytes = new byte[width * height * 4];
+        bitmap.CopyPixels(bytes, width * 4, 0);
+        return bytes;
     }
+
     private sealed class LayoutPacketCommand : ICommand
     {
         public List<PreviewLayoutGesture> Packets { get; } = [];
-        public event EventHandler? CanExecuteChanged { add { } remove { } }
+
+        public event EventHandler? CanExecuteChanged
+        {
+            add { }
+            remove { }
+        }
+
         public bool CanExecute(object? parameter) => parameter is PreviewLayoutGesture;
         public void Execute(object? parameter) => Packets.Add((PreviewLayoutGesture)parameter!);
     }

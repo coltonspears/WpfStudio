@@ -46,8 +46,14 @@ public sealed partial class GitService : IGitRecoverRunner, IGitWorktreeService
         var directory = Directory.Exists(workspacePath) ? workspacePath : System.IO.Path.GetDirectoryName(workspacePath);
         if (directory is null || !Directory.Exists(directory)) return GitSnapshot.Unavailable("The workspace folder is no longer available.");
         GitResult discovery;
-        try { discovery = await RunAsync(directory, ["rev-parse", "--show-toplevel"], cancellationToken, allowFailure: true); }
-        catch (Win32Exception) { return GitSnapshot.Unavailable("Git was not found. Install Git for Windows, then restart WpfStudio."); }
+        try
+        {
+            discovery = await RunAsync(directory, ["rev-parse", "--show-toplevel"], cancellationToken, allowFailure: true);
+        }
+        catch (Win32Exception)
+        {
+            return GitSnapshot.Unavailable("Git was not found. Install Git for Windows, then restart WpfStudio.");
+        }
         if (discovery.ExitCode != 0)
         {
             if (discovery.Error.Contains("not a git repository", StringComparison.OrdinalIgnoreCase))
@@ -139,8 +145,14 @@ public sealed partial class GitService : IGitRecoverRunner, IGitWorktreeService
     {
         if (!Uri.TryCreate(httpsUrl, UriKind.Absolute, out var uri) || uri.Scheme != "https") throw new ArgumentException("Credentials are read for HTTPS addresses only.", nameof(httpsUrl));
         GitResult result;
-        try { result = await RunAsync(root, ["credential", "fill"], cancellationToken, allowFailure: true, input: $"url={uri.AbsoluteUri}\n\n", signIn: interactive); }
-        catch (Win32Exception) { return null; }
+        try
+        {
+            result = await RunAsync(root, ["credential", "fill"], cancellationToken, allowFailure: true, input: $"url={uri.AbsoluteUri}\n\n", signIn: interactive);
+        }
+        catch (Win32Exception)
+        {
+            return null;
+        }
         if (result.ExitCode != 0) return null;
         foreach (var line in result.Output.Split('\n'))
             if (line.StartsWith("password=", StringComparison.Ordinal) && line.Length > 9) return line[9..].TrimEnd('\r');
@@ -258,7 +270,11 @@ public sealed partial class GitService : IGitRecoverRunner, IGitWorktreeService
                 text = tracked ? blob.Output : null;
             }
             // Only an existing blob can be too large to read.
-            catch (GitOutputLimitException) { tracked = true; text = null; }
+            catch (GitOutputLimitException)
+            {
+                tracked = true;
+                text = null;
+            }
             if (IsBinary(text)) text = null;
         }
         return new(root, relative, text, tracked, head, remote);
@@ -267,8 +283,14 @@ public sealed partial class GitService : IGitRecoverRunner, IGitWorktreeService
     private static async Task<string?> FindRootAsync(string directory, CancellationToken cancellationToken)
     {
         GitResult discovery;
-        try { discovery = await RunAsync(directory, ["rev-parse", "--show-toplevel"], cancellationToken, allowFailure: true, readOnly: true); }
-        catch (Win32Exception) { return null; }
+        try
+        {
+            discovery = await RunAsync(directory, ["rev-parse", "--show-toplevel"], cancellationToken, allowFailure: true, readOnly: true);
+        }
+        catch (Win32Exception)
+        {
+            return null;
+        }
         return discovery.ExitCode != 0 ? null : System.IO.Path.GetFullPath(discovery.Output.TrimEnd('\r', '\n'));
     }
 
@@ -423,7 +445,10 @@ public sealed partial class GitService : IGitRecoverRunner, IGitWorktreeService
                 }
             }
         }
-        catch (GitOutputLimitException) { message = TooLargeMessage; }
+        catch (GitOutputLimitException)
+        {
+            message = TooLargeMessage;
+        }
         if (message is null && (IsBinary(before) || IsBinary(after))) message = BinaryMessage;
         if (message is null && before is null && after is null) message = "There is no text to compare for this change. It may be a submodule or a special file.";
         if (message is not null) before = after = null;
@@ -475,7 +500,10 @@ public sealed partial class GitService : IGitRecoverRunner, IGitWorktreeService
                 if (parent is not null && file.Status != 'A') before = await ReadBlobAsync(root, $"{parent}:{file.OriginalPath ?? file.Path}", cancellationToken);
                 if (file.Status != 'D') after = await ReadBlobAsync(root, $"{commit.Id}:{file.Path}", cancellationToken);
             }
-            catch (GitOutputLimitException) { message = TooLargeMessage; }
+            catch (GitOutputLimitException)
+            {
+                message = TooLargeMessage;
+            }
             if (message is null && (IsBinary(before) || IsBinary(after))) message = BinaryMessage;
             if (message is null && before is null && after is null) message = "There is no text to compare for this entry. It may be a submodule or a special file.";
             if (message is not null) before = after = null;
@@ -584,7 +612,11 @@ public sealed partial class GitService : IGitRecoverRunner, IGitWorktreeService
         start.Environment["GIT_TERMINAL_PROMPT"] = "0";
         start.Environment["GCM_INTERACTIVE"] = signIn ? "Auto" : "Never";
         // GIT_EDITOR overrides core.editor, and Git never launches the editor ":".
-        if (noEditor) { start.Environment["GIT_EDITOR"] = ":"; start.Environment["GIT_SEQUENCE_EDITOR"] = ":"; }
+        if (noEditor)
+        {
+            start.Environment["GIT_EDITOR"] = ":";
+            start.Environment["GIT_SEQUENCE_EDITOR"] = ":";
+        }
         // A developer's shell tracing preferences must not leak HTTP credentials
         // into this pane's operation log.
         foreach (var trace in new[] { "GIT_TRACE", "GIT_TRACE_CURL", "GIT_CURL_VERBOSE", "GIT_TRACE_PACKET", "GIT_TRACE2", "GIT_TRACE2_EVENT", "GIT_TRACE2_PERF" })
@@ -604,12 +636,22 @@ public sealed partial class GitService : IGitRecoverRunner, IGitWorktreeService
         }
         catch
         {
-            try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
+            try
+            {
+                if (!process.HasExited) process.Kill(entireProcessTree: true);
+            }
             catch (Exception kill) when (kill is InvalidOperationException or System.ComponentModel.Win32Exception) { /* Exited meanwhile; the original failure is what matters. */ }
             await process.WaitForExitAsync(CancellationToken.None);
             // A hook's MSYS children are not in the tree Kill walks, and they can hold these pipes until they finish. Cancelling does not wait for them.
-            try { await Task.WhenAll(outputTask, errorTask).WaitAsync(TimeSpan.FromSeconds(2)); }
-            catch (TimeoutException) { outputTask.Forget(); errorTask.Forget(); }
+            try
+            {
+                await Task.WhenAll(outputTask, errorTask).WaitAsync(TimeSpan.FromSeconds(2));
+            }
+            catch (TimeoutException)
+            {
+                outputTask.Forget();
+                errorTask.Forget();
+            }
             throw;
         }
         var output = await outputTask;
@@ -682,8 +724,14 @@ public sealed partial class GitService : IGitRecoverRunner, IGitWorktreeService
             return [.. GitOutput.ParseStatus(status.Output).SelectMany(change => change.OriginalPath is { } original ? [change.Path, original] : new[] { change.Path })
                 .Select(path => Path.GetFullPath(Path.Combine(root, path))).Distinct(StringComparer.OrdinalIgnoreCase)];
         }
-        catch (Win32Exception) { return null; } // Git is not installed.
-        catch (GitOutputLimitException) { return null; } // More changes than are worth narrowing down.
+        catch (Win32Exception)
+        {
+            return null;
+        } // Git is not installed.
+        catch (GitOutputLimitException)
+        {
+            return null;
+        } // More changes than are worth narrowing down.
     }
 
     // ------------------------------------------------------------------ Worktrees

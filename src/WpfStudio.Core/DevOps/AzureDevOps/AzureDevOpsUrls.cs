@@ -151,16 +151,25 @@ public static partial class AzureDevOpsUrls
 
     private static string Decode(string segment)
     {
-        try { return Uri.UnescapeDataString(segment); }
-        catch (UriFormatException) { return segment; }
+        try
+        {
+            return Uri.UnescapeDataString(segment);
+        }
+        catch (UriFormatException)
+        {
+            return segment;
+        }
     }
 
     [GeneratedRegex("^[A-Za-z0-9][A-Za-z0-9_.-]*$")]
     private static partial Regex OrganizationName();
+
     [GeneratedRegex("^[a-z][a-z0-9+.-]*://", RegexOptions.IgnoreCase)]
     private static partial Regex Scheme();
+
     [GeneratedRegex("^([a-z0-9][a-z0-9-]*)\\.visualstudio\\.com$", RegexOptions.IgnoreCase)]
     private static partial Regex LegacyHost();
+
     [GeneratedRegex("^(?:[^@/]+@)?(?<host>[^:/]+):(?<path>.+)$")]
     private static partial Regex ScpLike();
 }

@@ -35,6 +35,10 @@ public sealed class PreviewViewSnapshotRenderer(TimeSpan? requestTimeout = null,
 
     public async ValueTask DisposeAsync()
     {
-        if (_client is { } client) { _client = null; await client.DisposeAsync().ConfigureAwait(false); }
+        if (_client is { } client)
+        {
+            _client = null;
+            await client.DisposeAsync().ConfigureAwait(false);
+        }
     }
 }

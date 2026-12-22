@@ -39,44 +39,93 @@ public sealed partial class EfMigrationsViewModel(IEfMigrationsHost host) : Obse
     /// <summary>The migrations, oldest first.</summary>
     public ObservableCollection<EfMigrationsRow> ScriptToChoices { get; } = [];
 
-    [ObservableProperty] public partial bool IsOpen { get; private set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(InstallNote))] public partial WorkspaceProject? SelectedProject { get; set; }
-    [ObservableProperty] public partial WorkspaceProject? SelectedStartupProject { get; set; }
-    [ObservableProperty] public partial EfMigrationsContext? SelectedContext { get; set; }
-    [ObservableProperty] public partial string? Configuration { get; set; }
-    [ObservableProperty] public partial string? TargetFramework { get; set; }
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(UpdateDatabaseCommand))] public partial EfMigrationsRow? SelectedMigration { get; set; }
+    [ObservableProperty]
+    public partial bool IsOpen { get; private set; }
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanChoose))]
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(InstallNote))]
+    public partial WorkspaceProject? SelectedProject { get; set; }
+
+    [ObservableProperty]
+    public partial WorkspaceProject? SelectedStartupProject { get; set; }
+
+    [ObservableProperty]
+    public partial EfMigrationsContext? SelectedContext { get; set; }
+
+    [ObservableProperty]
+    public partial string? Configuration { get; set; }
+
+    [ObservableProperty]
+    public partial string? TargetFramework { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(UpdateDatabaseCommand))]
+    public partial EfMigrationsRow? SelectedMigration { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanChoose))]
     [NotifyCanExecuteChangedFor(nameof(RefreshCommand), nameof(ShowAddCommand), nameof(AddCommand), nameof(RemoveLastCommand), nameof(UpdateDatabaseCommand), nameof(ShowScriptCommand),
         nameof(ScriptCommand), nameof(InstallToolCommand), nameof(RestoreToolsCommand), nameof(CancelCommand))]
     public partial bool IsRunning { get; private set; }
-    /// <summary>What is running, shown beside Cancel.</summary>
-    [ObservableProperty] public partial string RunningText { get; private set; } = "";
-    /// <summary>The last failure in one sentence, ending with where the details are.</summary>
-    [ObservableProperty] public partial string Error { get; private set; } = "";
-    /// <summary>Something the list cannot show, such as the applied state when the database was out of reach.</summary>
-    [ObservableProperty] public partial string Notice { get; private set; } = "";
-    [ObservableProperty] public partial string Status { get; private set; } = "";
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsToolMissing), nameof(IsToolUnrestored), nameof(IsToolReady))]
+    /// <summary>What is running, shown beside Cancel.</summary>
+    [ObservableProperty]
+    public partial string RunningText { get; private set; } = "";
+
+    /// <summary>The last failure in one sentence, ending with where the details are.</summary>
+    [ObservableProperty]
+    public partial string Error { get; private set; } = "";
+
+    /// <summary>Something the list cannot show, such as the applied state when the database was out of reach.</summary>
+    [ObservableProperty]
+    public partial string Notice { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string Status { get; private set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsToolMissing), nameof(IsToolUnrestored), nameof(IsToolReady))]
     [NotifyCanExecuteChangedFor(nameof(RefreshCommand), nameof(ShowAddCommand), nameof(RemoveLastCommand), nameof(UpdateDatabaseCommand), nameof(ShowScriptCommand), nameof(InstallToolCommand), nameof(RestoreToolsCommand))]
     public partial EfMigrationsToolState ToolState { get; private set; }
+
     /// <summary>The tool's version and where it comes from, such as "dotnet-ef 9.0.1, local tool".</summary>
-    [ObservableProperty] public partial string ToolText { get; private set; } = "";
-    [ObservableProperty] public partial EfMigrationsToolVersion? InstallVersion { get; set; }
+    [ObservableProperty]
+    public partial string ToolText { get; private set; } = "";
 
-    [ObservableProperty] public partial bool IsAdding { get; private set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(NameProblem)), NotifyCanExecuteChangedFor(nameof(AddCommand))] public partial string NewMigrationName { get; set; } = "";
-    [ObservableProperty] public partial EfMigrationsFolderChoice? OutputFolder { get; set; }
+    [ObservableProperty]
+    public partial EfMigrationsToolVersion? InstallVersion { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsAdding { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NameProblem))]
+    [NotifyCanExecuteChangedFor(nameof(AddCommand))]
+    public partial string NewMigrationName { get; set; } = "";
+
+    [ObservableProperty]
+    public partial EfMigrationsFolderChoice? OutputFolder { get; set; }
+
     /// <summary>Also revert the last migration in the database when removing it (<c>--force</c>).</summary>
-    [ObservableProperty] public partial bool ForceRemove { get; set; }
-    /// <summary>The migration file the last Add wrote, which Open shows in an editor.</summary>
-    [ObservableProperty] public partial string? AddedMigrationFile { get; private set; }
+    [ObservableProperty]
+    public partial bool ForceRemove { get; set; }
 
-    [ObservableProperty] public partial bool IsScripting { get; private set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ScriptProblem)), NotifyCanExecuteChangedFor(nameof(ScriptCommand))] public partial EfMigrationsRow? ScriptFrom { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ScriptProblem)), NotifyCanExecuteChangedFor(nameof(ScriptCommand))] public partial EfMigrationsRow? ScriptTo { get; set; }
+    /// <summary>The migration file the last Add wrote, which Open shows in an editor.</summary>
+    [ObservableProperty]
+    public partial string? AddedMigrationFile { get; private set; }
+
+    [ObservableProperty]
+    public partial bool IsScripting { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ScriptProblem))]
+    [NotifyCanExecuteChangedFor(nameof(ScriptCommand))]
+    public partial EfMigrationsRow? ScriptFrom { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ScriptProblem))]
+    [NotifyCanExecuteChangedFor(nameof(ScriptCommand))]
+    public partial EfMigrationsRow? ScriptTo { get; set; }
 
     public bool CanChoose => !IsRunning;
     public bool IsToolMissing => ToolState == EfMigrationsToolState.Missing;
@@ -92,6 +141,7 @@ public sealed partial class EfMigrationsViewModel(IEfMigrationsHost host) : Obse
     /// <summary>Why the name in the Add box cannot be used, in one sentence; empty while it is empty or can be used.</summary>
     public string NameProblem => NewMigrationName.Trim().Length == 0 ? "" : EfMigrationsNames.Check(NewMigrationName, MigrationNames());
     public string ScriptProblem => ScriptFrom is { } from && ScriptTo is { } to && from.Id == to.Id ? "Choose two different migrations: from one to itself is an empty script." : "";
+
     public string InstallNote => "Adds .config/dotnet-tools.json to the solution's folder if it has none, and installs dotnet-ef from NuGet into it. "
         + "Commit the manifest so everyone gets the same version with dotnet tool restore.";
 
@@ -104,9 +154,14 @@ public sealed partial class EfMigrationsViewModel(IEfMigrationsHost host) : Obse
         host.OverlayChanged(true);
         // Reopened while a command still runs: it keeps its state and reports when it is done.
         if (IsRunning) return;
-        Error = ""; Notice = ""; Status = ""; IsAdding = false; IsScripting = false;
+        Error = "";
+        Notice = "";
+        Status = "";
+        IsAdding = false;
+        IsScripting = false;
         // The editors could change the code while the window was closed, so the first command builds again.
-        _builtFor = null; _frameworksFor = null;
+        _builtFor = null;
+        _frameworksFor = null;
         if (!string.Equals(_workspacePath, host.WorkspacePath, StringComparison.OrdinalIgnoreCase)) ClearListed();
         _workspacePath = host.WorkspacePath;
         _updating = true;
@@ -125,7 +180,10 @@ public sealed partial class EfMigrationsViewModel(IEfMigrationsHost host) : Obse
             SelectedStartupProject = Find(StartupProjects, previousStartup) ?? Find(StartupProjects, host.StartupProject?.ProjectPath)
                 ?? Find(StartupProjects, SelectedProject?.ProjectPath) ?? StartupProjects.FirstOrDefault();
         }
-        finally { _updating = false; }
+        finally
+        {
+            _updating = false;
+        }
         OnPropertyChanged(nameof(HasProjects));
         ProjectChosen();
         if (SelectedProject is null)
@@ -145,7 +203,9 @@ public sealed partial class EfMigrationsViewModel(IEfMigrationsHost host) : Obse
     private void Close()
     {
         if (!IsOpen) return;
-        IsOpen = false; IsAdding = false; IsScripting = false;
+        IsOpen = false;
+        IsAdding = false;
+        IsScripting = false;
         host.OverlayChanged(false);
     }
 
@@ -157,10 +217,22 @@ public sealed partial class EfMigrationsViewModel(IEfMigrationsHost host) : Obse
         Close();
         ClearListed();
         _updating = true;
-        try { Projects.Clear(); StartupProjects.Clear(); SelectedProject = null; SelectedStartupProject = null; }
-        finally { _updating = false; }
-        _workspacePath = workspacePath; _builtFor = null; _frameworksFor = null;
-        ToolState = EfMigrationsToolState.Unknown; ToolText = "";
+        try
+        {
+            Projects.Clear();
+            StartupProjects.Clear();
+            SelectedProject = null;
+            SelectedStartupProject = null;
+        }
+        finally
+        {
+            _updating = false;
+        }
+        _workspacePath = workspacePath;
+        _builtFor = null;
+        _frameworksFor = null;
+        ToolState = EfMigrationsToolState.Unknown;
+        ToolText = "";
     }
 
     [RelayCommand(CanExecute = nameof(CanRefresh))]
@@ -187,7 +259,11 @@ public sealed partial class EfMigrationsViewModel(IEfMigrationsHost host) : Obse
             && await StepAsync("Create a tool manifest", EfMigrationsCommandLine.NewToolManifest(), false, token) is not { Succeeded: true }) return;
         if (await StepAsync("Install dotnet-ef", EfMigrationsCommandLine.InstallTool(InstallVersion?.Version), false, token) is not { Succeeded: true }) return;
         await DetectToolAsync(token);
-        if (IsToolReady) { Status = $"Installed {ToolText}."; await ListAsync(token); }
+        if (IsToolReady)
+        {
+            Status = $"Installed {ToolText}.";
+            await ListAsync(token);
+        }
     });
 
     private bool CanInstallTool() => !IsRunning && IsToolMissing;
@@ -209,7 +285,12 @@ public sealed partial class EfMigrationsViewModel(IEfMigrationsHost host) : Obse
         var manifest = await Task.Run(() => EfMigrationsTool.FindManifest(folder), token);
         var listed = manifest is null ? null : await Task.Run(() => EfMigrationsTool.LocalVersion(manifest), token);
         var run = await host.RunAsync(new("Check dotnet ef", folder, EfMigrationsCommandLine.ToolVersion(), Exclusive: false), token);
-        if (run is null) { ToolState = EfMigrationsToolState.Unknown; Error = "The tool check did not start. Try again in a moment."; return; }
+        if (run is null)
+        {
+            ToolState = EfMigrationsToolState.Unknown;
+            Error = "The tool check did not start. Try again in a moment.";
+            return;
+        }
         token.ThrowIfCancellationRequested();
         if (run.Succeeded && EfMigrationsOutput.ReadToolVersion(run.Output) is { } version)
         {
@@ -238,8 +319,16 @@ public sealed partial class EfMigrationsViewModel(IEfMigrationsHost host) : Obse
     {
         if (await TargetAsync(token) is not { } target) return;
         var run = await StepAsync("List contexts", EfMigrationsCommandLine.ListContexts(target), true, token);
-        if (run is not { Succeeded: true }) { if (run is not null) ClearListed(); return; }
-        if (EfMigrationsOutput.ReadContexts(run.Output) is not { } contexts) { Unreadable(run, "contexts"); return; }
+        if (run is not { Succeeded: true })
+        {
+            if (run is not null) ClearListed();
+            return;
+        }
+        if (EfMigrationsOutput.ReadContexts(run.Output) is not { } contexts)
+        {
+            Unreadable(run, "contexts");
+            return;
+        }
         _builtFor = BuildKey();
         var previous = SelectedContext?.SafeName;
         _updating = true;
@@ -248,7 +337,10 @@ public sealed partial class EfMigrationsViewModel(IEfMigrationsHost host) : Obse
             Reset(Contexts, contexts);
             SelectedContext = Contexts.FirstOrDefault(context => context.SafeName == previous) ?? Contexts.FirstOrDefault();
         }
-        finally { _updating = false; }
+        finally
+        {
+            _updating = false;
+        }
         OnPropertyChanged(nameof(ShowsContext));
         if (Contexts.Count == 0)
         {
@@ -264,7 +356,11 @@ public sealed partial class EfMigrationsViewModel(IEfMigrationsHost host) : Obse
         if (await TargetAsync(token) is not { } target) return;
         var run = await StepAsync("List migrations", EfMigrationsCommandLine.ListMigrations(target), true, token);
         if (run is not { Succeeded: true }) return;
-        if (EfMigrationsOutput.ReadMigrations(run.Output) is not { } migrations) { Unreadable(run, "migrations"); return; }
+        if (EfMigrationsOutput.ReadMigrations(run.Output) is not { } migrations)
+        {
+            Unreadable(run, "migrations");
+            return;
+        }
         _builtFor = BuildKey();
         ShowMigrations(migrations);
         if (migrations.Any(migration => migration.Applied is null))
@@ -286,17 +382,29 @@ public sealed partial class EfMigrationsViewModel(IEfMigrationsHost host) : Obse
             Reset(ScriptToChoices, rows);
             Reset(ScriptFromChoices, rows.Length > 0 ? [EfMigrationsRow.EmptyDatabase, .. rows] : []);
         }
-        finally { _updating = false; }
+        finally
+        {
+            _updating = false;
+        }
         if (rows.Length == 0) IsScripting = false;
-        OnPropertyChanged(nameof(HasMigrations)); OnPropertyChanged(nameof(ListCaption)); OnPropertyChanged(nameof(NameProblem));
+        OnPropertyChanged(nameof(HasMigrations));
+        OnPropertyChanged(nameof(ListCaption));
+        OnPropertyChanged(nameof(NameProblem));
         NotifyCommands();
     }
 
     private void ClearListed()
     {
         _updating = true;
-        try { Contexts.Clear(); SelectedContext = null; }
-        finally { _updating = false; }
+        try
+        {
+            Contexts.Clear();
+            SelectedContext = null;
+        }
+        finally
+        {
+            _updating = false;
+        }
         OnPropertyChanged(nameof(ShowsContext));
         ShowMigrations([]);
         AddedMigrationFile = null;
@@ -349,7 +457,10 @@ public sealed partial class EfMigrationsViewModel(IEfMigrationsHost host) : Obse
             return Directory.EnumerateFiles(folder, "*_" + name + ".cs", SearchOption.AllDirectories)
                 .Where(path => !IsBuildFolder(Path.GetRelativePath(folder, path))).OrderByDescending(Path.GetFileName, StringComparer.Ordinal).FirstOrDefault();
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return null; }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     [RelayCommand]
@@ -375,7 +486,11 @@ public sealed partial class EfMigrationsViewModel(IEfMigrationsHost host) : Obse
         await OperateAsync($"Removing the migration {last.Name}…", async token =>
         {
             // What was confirmed: that migration, of that context. Anything else is not removed.
-            if (!ReferenceEquals(SelectedContext, context) || !ReferenceEquals(Migrations.FirstOrDefault(row => !row.IsEmptyDatabase), last)) { ListChanged(); return; }
+            if (!ReferenceEquals(SelectedContext, context) || !ReferenceEquals(Migrations.FirstOrDefault(row => !row.IsEmptyDatabase), last))
+            {
+                ListChanged();
+                return;
+            }
             if (await TargetAsync(token) is not { } target) return;
             var run = await StepAsync("Remove last migration", EfMigrationsCommandLine.RemoveMigration(target, force), true, token);
             if (run is not { Succeeded: true }) return;
@@ -410,7 +525,11 @@ public sealed partial class EfMigrationsViewModel(IEfMigrationsHost host) : Obse
         }
         await OperateAsync(chosen.IsEmptyDatabase ? "Reverting every migration in the database…" : $"Updating the database to {chosen.Name}…", async token =>
         {
-            if (!ReferenceEquals(SelectedContext, context) || !Migrations.Contains(chosen)) { ListChanged(); return; }
+            if (!ReferenceEquals(SelectedContext, context) || !Migrations.Contains(chosen))
+            {
+                ListChanged();
+                return;
+            }
             if (await TargetAsync(token) is not { } target) return;
             var run = await StepAsync("Update database", EfMigrationsCommandLine.UpdateDatabase(target, chosen.Id), true, token);
             if (run is not { Succeeded: true }) return;
@@ -472,9 +591,20 @@ public sealed partial class EfMigrationsViewModel(IEfMigrationsHost host) : Obse
         Relist();
     }
 
-    partial void OnSelectedStartupProjectChanged(WorkspaceProject? value) { if (!_updating) Relist(); }
-    partial void OnConfigurationChanged(string? value) { if (!_updating) Relist(); }
-    partial void OnTargetFrameworkChanged(string? value) { if (!_updating) Relist(); }
+    partial void OnSelectedStartupProjectChanged(WorkspaceProject? value)
+    {
+        if (!_updating) Relist();
+    }
+
+    partial void OnConfigurationChanged(string? value)
+    {
+        if (!_updating) Relist();
+    }
+
+    partial void OnTargetFrameworkChanged(string? value)
+    {
+        if (!_updating) Relist();
+    }
 
     partial void OnSelectedContextChanged(EfMigrationsContext? value)
     {
@@ -488,14 +618,18 @@ public sealed partial class EfMigrationsViewModel(IEfMigrationsHost host) : Obse
         OperateAsync("Listing the migrations…", ListMigrationsAsync).Forget(ShowFault);
     }
 
-    partial void OnIsAddingChanged(bool value) { if (value) NotifyCommands(); }
+    partial void OnIsAddingChanged(bool value)
+    {
+        if (value) NotifyCommands();
+    }
 
     /// <summary>A choice that changes what is built: what was listed is for the old one, so list again, building first.</summary>
     private void Relist()
     {
         _builtFor = null;
         ClearListed();
-        Error = ""; Status = "";
+        Error = "";
+        Status = "";
         if (!IsOpen || IsRunning || SelectedProject is null || SelectedStartupProject is null) return;
         OperateAsync("Building and listing the migrations…", async token =>
         {
@@ -544,16 +678,28 @@ public sealed partial class EfMigrationsViewModel(IEfMigrationsHost host) : Obse
         if (IsRunning) return;
         using var cancel = new CancellationTokenSource();
         _operation = cancel;
-        IsRunning = true; RunningText = text; Error = "";
-        try { await work(cancel.Token); }
+        IsRunning = true;
+        RunningText = text;
+        Error = "";
+        try
+        {
+            await work(cancel.Token);
+        }
         // Cancel here, or the shell's own Cancel, which ends the operation that holds its gate.
-        catch (OperationCanceledException) { Status = "Cancelled."; }
+        catch (OperationCanceledException)
+        {
+            Status = "Cancelled.";
+        }
         // dotnet missing from PATH, a folder that cannot be read: said here rather than lost in a command.
-        catch (Exception exception) { Error = exception.Message; }
+        catch (Exception exception)
+        {
+            Error = exception.Message;
+        }
         finally
         {
             _operation = null;
-            IsRunning = false; RunningText = "";
+            IsRunning = false;
+            RunningText = "";
             NotifyCommands();
         }
     }
@@ -592,7 +738,11 @@ public sealed partial class EfMigrationsViewModel(IEfMigrationsHost host) : Obse
     /// <summary>The choices as the tool's switches; null (after saying why) when a choice is missing. Loads the startup project's frameworks first.</summary>
     private async Task<EfMigrationsTarget?> TargetAsync(CancellationToken token)
     {
-        if (SelectedProject is not { } project || SelectedStartupProject is not { } startup) { Error = "Choose a project and a startup project."; return null; }
+        if (SelectedProject is not { } project || SelectedStartupProject is not { } startup)
+        {
+            Error = "Choose a project and a startup project.";
+            return null;
+        }
         if (!string.Equals(_frameworksFor, startup.ProjectPath, StringComparison.OrdinalIgnoreCase))
         {
             var frameworks = await host.TargetFrameworksAsync(startup, token);
@@ -603,7 +753,10 @@ public sealed partial class EfMigrationsViewModel(IEfMigrationsHost host) : Obse
                 Reset(Frameworks, frameworks);
                 TargetFramework = Frameworks.FirstOrDefault(framework => framework == previous) ?? Frameworks.FirstOrDefault();
             }
-            finally { _updating = false; }
+            finally
+            {
+                _updating = false;
+            }
             _frameworksFor = startup.ProjectPath;
             OnPropertyChanged(nameof(ShowsFramework));
         }
@@ -622,8 +775,13 @@ public sealed partial class EfMigrationsViewModel(IEfMigrationsHost host) : Obse
 
     private void NotifyCommands()
     {
-        RefreshCommand.NotifyCanExecuteChanged(); ShowAddCommand.NotifyCanExecuteChanged(); AddCommand.NotifyCanExecuteChanged();
-        RemoveLastCommand.NotifyCanExecuteChanged(); UpdateDatabaseCommand.NotifyCanExecuteChanged(); ShowScriptCommand.NotifyCanExecuteChanged(); ScriptCommand.NotifyCanExecuteChanged();
+        RefreshCommand.NotifyCanExecuteChanged();
+        ShowAddCommand.NotifyCanExecuteChanged();
+        AddCommand.NotifyCanExecuteChanged();
+        RemoveLastCommand.NotifyCanExecuteChanged();
+        UpdateDatabaseCommand.NotifyCanExecuteChanged();
+        ShowScriptCommand.NotifyCanExecuteChanged();
+        ScriptCommand.NotifyCanExecuteChanged();
     }
 
     private static WorkspaceProject? Find(IEnumerable<WorkspaceProject> projects, string? path) =>

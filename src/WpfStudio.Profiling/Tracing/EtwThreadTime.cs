@@ -44,6 +44,7 @@ internal sealed class EtwThreadTime(TraceModelBuilder builder)
         /// <summary>The method that waits blocked inside the runtime (<see cref="TraceModelBuilder.BlocksInRuntime"/>).</summary>
         Shaped,
     }
+
     private double _total;
 
     /// <summary>A thread created while recording: its first wait starts here, not at the start of the recording.</summary>
@@ -155,7 +156,11 @@ internal sealed class EtwThreadTime(TraceModelBuilder builder)
             else if (kind != LockWait.No)
             {
                 if (latest.TryGetValue(thread, out int index) && locks[index].Stack == stack && start - locks[index].EndMs <= SameWaitMs) locks[index] = locks[index] with { EndMs = end };
-                else { latest[thread] = locks.Count; locks.Add((thread, start, end, stack, kind)); }
+                else
+                {
+                    latest[thread] = locks.Count;
+                    locks.Add((thread, start, end, stack, kind));
+                }
             }
             for (double time = start; time < end; time += slice)
                 builder.AddSample(time, thread, stack, state, Math.Min(slice, end - time));

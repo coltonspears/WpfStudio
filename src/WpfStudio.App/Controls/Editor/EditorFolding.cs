@@ -66,14 +66,23 @@ internal sealed class EditorFolding
 
     public void ScheduleUpdate()
     {
-        if (_manager != null) { _timer.Stop(); _timer.Start(); }
+        if (_manager != null)
+        {
+            _timer.Stop();
+            _timer.Start();
+        }
     }
 
     private void Update()
     {
         _timer.Stop();
         if (_manager is null || _owner.ViewModel is not { } vm) return;
-        if (_owner.Document.TextLength > MaximumFoldingCharacters) { _manager.Clear(); SetHoveredFold(null); return; }
+        if (_owner.Document.TextLength > MaximumFoldingCharacters)
+        {
+            _manager.Clear();
+            SetHoveredFold(null);
+            return;
+        }
         if (vm.State.Extension is ".cs" or ".sln")
             _manager.UpdateFoldings((vm.State.Extension == ".cs" ? CSharpFoldingCache.Find(_owner.Text) : SolutionFolding.Find(_owner.Text)).Select(region => new NewFolding(region.Start, region.End) { Name = region.Title }), -1);
         else _xmlFolding.UpdateFoldings(_manager, _owner.Document); // Keeps the previous foldings while XML is malformed.
@@ -122,7 +131,10 @@ internal sealed class EditorFolding
         if (_foldingGutter is not null) _owner.TextArea.LeftMargins.Remove(_foldingGutter);
         if (_foldedBlocks is not null) _owner.TextArea.TextView.ElementGenerators.Remove(_foldedBlocks);
         if (_foldRange is not null) _owner.TextArea.TextView.BackgroundRenderers.Remove(_foldRange);
-        _foldingGutter = null; _foldedBlocks = null; _foldRange = null; _hoveredFold = null;
+        _foldingGutter = null;
+        _foldedBlocks = null;
+        _foldRange = null;
+        _hoveredFold = null;
     }
 
     private void SetHoveredFold(FoldingSection? section)
@@ -173,8 +185,18 @@ internal sealed class EditorFolding
                 var geometry = new StreamGeometry();
                 using (var g = geometry.Open())
                 {
-                    if (section.IsFolded) { g.BeginFigure(new Point(x - 1.5, middle - 3.5), false, false); g.LineTo(new Point(x + 2, middle), true, true); g.LineTo(new Point(x - 1.5, middle + 3.5), true, true); }
-                    else { g.BeginFigure(new Point(x - 3.5, middle - 1.5), false, false); g.LineTo(new Point(x, middle + 2), true, true); g.LineTo(new Point(x + 3.5, middle - 1.5), true, true); }
+                    if (section.IsFolded)
+                    {
+                        g.BeginFigure(new Point(x - 1.5, middle - 3.5), false, false);
+                        g.LineTo(new Point(x + 2, middle), true, true);
+                        g.LineTo(new Point(x - 1.5, middle + 3.5), true, true);
+                    }
+                    else
+                    {
+                        g.BeginFigure(new Point(x - 3.5, middle - 1.5), false, false);
+                        g.LineTo(new Point(x, middle + 2), true, true);
+                        g.LineTo(new Point(x + 3.5, middle - 1.5), true, true);
+                    }
                 }
                 geometry.Freeze();
                 context.DrawGeometry(null, pen, geometry);
@@ -227,7 +249,12 @@ internal sealed class EditorFolding
             folding.SetHoveredFold(section);
         }
 
-        protected override void OnMouseEnter(MouseEventArgs e) { base.OnMouseEnter(e); _pointerInside = true; InvalidateVisual(); }
+        protected override void OnMouseEnter(MouseEventArgs e)
+        {
+            base.OnMouseEnter(e);
+            _pointerInside = true;
+            InvalidateVisual();
+        }
 
         protected override void OnMouseLeave(MouseEventArgs e)
         {
@@ -291,13 +318,21 @@ internal sealed class EditorFolding
             int until = -1;
             FoldingSection? section = null;
             foreach (var candidate in manager.GetFoldingsContaining(offset))
-                if (candidate.IsFolded && candidate.EndOffset > until) { until = candidate.EndOffset; section = candidate; }
+                if (candidate.IsFolded && candidate.EndOffset > until)
+                {
+                    until = candidate.EndOffset;
+                    section = candidate;
+                }
             if (section is null || until <= offset) return null;
             for (var extended = true; extended;)
             {
                 extended = false;
                 foreach (var candidate in manager.GetFoldingsContaining(until))
-                    if (candidate.IsFolded && candidate.EndOffset > until) { until = candidate.EndOffset; extended = true; }
+                    if (candidate.IsFolded && candidate.EndOffset > until)
+                    {
+                        until = candidate.EndOffset;
+                        extended = true;
+                    }
             }
             var document = CurrentContext.Document;
             var lines = document.GetLineByOffset(Math.Min(until, document.TextLength)).LineNumber - document.GetLineByOffset(offset).LineNumber + 1;
@@ -328,7 +363,11 @@ internal sealed class EditorFolding
             TextBlock.SetBaselineOffset(pill, padding.Top + 1 + size * owner.FontFamily.Baseline);
             pill.MouseEnter += (_, _) => pill.SetResourceReference(Border.BorderBrushProperty, "AccentBrush");
             pill.MouseLeave += (_, _) => pill.SetResourceReference(Border.BorderBrushProperty, "FoldPlaceholderBorderBrush");
-            pill.MouseLeftButtonDown += (_, e) => { section.IsFolded = false; e.Handled = true; };
+            pill.MouseLeftButtonDown += (_, e) =>
+            {
+                section.IsFolded = false;
+                e.Handled = true;
+            };
             // The preview is built when the tooltip opens; a pill is created on every redraw.
             pill.ToolTip = "";
             pill.ToolTipOpening += (_, _) => pill.ToolTip = Preview(document, start, end);

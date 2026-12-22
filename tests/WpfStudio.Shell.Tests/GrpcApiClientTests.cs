@@ -215,6 +215,10 @@ public sealed class GrpcApiClientTests : IAsyncLifetime
     public async Task DisposeAsync()
     {
         foreach (var client in _clients) await client.DisposeAsync();
-        try { Directory.Delete(_root, recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        try
+        {
+            Directory.Delete(_root, recursive: true);
+        }
+        catch (IOException) { } catch (UnauthorizedAccessException) { }
     }
 }

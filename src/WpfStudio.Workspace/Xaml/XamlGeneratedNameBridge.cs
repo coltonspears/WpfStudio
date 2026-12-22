@@ -20,6 +20,7 @@ internal static class XamlGeneratedNameBridge
     private const int MaximumGeneratedCharacters = 2_000_000;
     private static readonly Guid Sha1 = new("ff1816ec-aa5e-4d10-87f7-6f4963833460");
     private static readonly Guid Sha256 = new("8829d00f-11b8-4213-878b-770e8597ac16");
+
     private sealed record Authored(XamlNameScopeIndex Index, XamlNameScopeIndex.Declaration Declaration,
         XamlSyntax.Element Root, INamedTypeSymbol? RootType);
 
@@ -84,8 +85,14 @@ internal static class XamlGeneratedNameBridge
             || algorithm != Sha1 && algorithm != Sha256)
             return Unavailable("The generated document has no unique supported checksum for this XAML source.");
         byte[] expected;
-        try { expected = Convert.FromHexString(checksums[0].Bytes.ValueText); }
-        catch (FormatException) { return Unavailable("The compiler's XAML checksum is malformed."); }
+        try
+        {
+            expected = Convert.FromHexString(checksums[0].Bytes.ValueText);
+        }
+        catch (FormatException)
+        {
+            return Unavailable("The compiler's XAML checksum is malformed.");
+        }
         if (expected.Length != (algorithm == Sha1 ? 20 : 32)) return Unavailable("The compiler's XAML checksum has an invalid length.");
         try
         {
@@ -102,7 +109,9 @@ internal static class XamlGeneratedNameBridge
                 return Unavailable("The current XAML buffer differs from the source used to generate this field; save and rebuild first.");
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or DecoderFallbackException or NotSupportedException or RegexMatchTimeoutException)
-        { return Unavailable("The exact XAML source bytes could not be verified: " + exception.Message); }
+        {
+            return Unavailable("The exact XAML source bytes could not be verified: " + exception.Message);
+        }
         token.ThrowIfCancellationRequested();
         return new(XamlGeneratedNameBridgeState.Verified, field, source.Path, authored.Declaration.Start, authored.Declaration.Length);
     }
@@ -134,7 +143,11 @@ internal static class XamlGeneratedNameBridge
         int? start, CancellationToken token, out string? status)
     {
         status = "The XAML name declaration is missing, ambiguous, or in an unsupported scope.";
-        if (source.Text.Length > XamlNameScopeIndex.MaximumCharacters) { status = "The XAML source exceeds the name-analysis text budget."; return null; }
+        if (source.Text.Length > XamlNameScopeIndex.MaximumCharacters)
+        {
+            status = "The XAML source exceeds the name-analysis text budget.";
+            return null;
+        }
         try
         {
             using var reader = XmlReader.Create(new StringReader(source.Text), new XmlReaderSettings
@@ -144,15 +157,26 @@ internal static class XamlGeneratedNameBridge
             {
                 token.ThrowIfCancellationRequested();
                 if (reader.Depth > 256 || reader.NodeType == XmlNodeType.Element && ++count > XamlNameScopeIndex.MaximumElements)
-                { status = "The XAML source exceeds the name-analysis structural budget."; return null; }
+                {
+                    status = "The XAML source exceeds the name-analysis structural budget.";
+                    return null;
+                }
             }
         }
-        catch (XmlException) { status = "Generated-name verification requires well-formed XAML."; return null; }
+        catch (XmlException)
+        {
+            status = "Generated-name verification requires well-formed XAML.";
+            return null;
+        }
         var elements = XamlSyntax.Read(source.Text, token);
         var roots = elements.Where(element => element.Parent is null).Take(2).ToArray();
         if (roots.Length != 1) return null;
         var index = new XamlNameScopeIndex(elements, compilation, token);
-        if (!index.IsComplete) { status = index.Status; return null; }
+        if (!index.IsComplete)
+        {
+            status = index.Status;
+            return null;
+        }
         var matches = index.Declarations.Where(item => (name is null || item.Name == name) && (start is null || item.Start == start)
             && (start is not null || item.Scope.Kind == "page" && ReferenceEquals(item.Scope.Owner, roots[0]))
             && index.GetDeclaration(item.Element) == item.Attribute).Take(2).ToArray();
@@ -208,11 +232,27 @@ internal static class XamlGeneratedNameBridge
     {
         int skip = 0;
         Encoding encoding = new UTF8Encoding(false, true);
-        if (bytes.AsSpan().StartsWith(new byte[] { 0, 0, 0xFE, 0xFF })) { encoding = new UTF32Encoding(true, false, true); skip = 4; }
-        else if (bytes.AsSpan().StartsWith(new byte[] { 0xFF, 0xFE, 0, 0 })) { encoding = new UTF32Encoding(false, false, true); skip = 4; }
+        if (bytes.AsSpan().StartsWith(new byte[] { 0, 0, 0xFE, 0xFF }))
+        {
+            encoding = new UTF32Encoding(true, false, true);
+            skip = 4;
+        }
+        else if (bytes.AsSpan().StartsWith(new byte[] { 0xFF, 0xFE, 0, 0 }))
+        {
+            encoding = new UTF32Encoding(false, false, true);
+            skip = 4;
+        }
         else if (bytes.AsSpan().StartsWith(new byte[] { 0xEF, 0xBB, 0xBF })) skip = 3;
-        else if (bytes.AsSpan().StartsWith(new byte[] { 0xFF, 0xFE })) { encoding = new UnicodeEncoding(false, false, true); skip = 2; }
-        else if (bytes.AsSpan().StartsWith(new byte[] { 0xFE, 0xFF })) { encoding = new UnicodeEncoding(true, false, true); skip = 2; }
+        else if (bytes.AsSpan().StartsWith(new byte[] { 0xFF, 0xFE }))
+        {
+            encoding = new UnicodeEncoding(false, false, true);
+            skip = 2;
+        }
+        else if (bytes.AsSpan().StartsWith(new byte[] { 0xFE, 0xFF }))
+        {
+            encoding = new UnicodeEncoding(true, false, true);
+            skip = 2;
+        }
         else if (bytes.AsSpan().StartsWith(new byte[] { 0, 0, 0, 0x3C })) encoding = new UTF32Encoding(true, false, true);
         else if (bytes.AsSpan().StartsWith(new byte[] { 0x3C, 0, 0, 0 })) encoding = new UTF32Encoding(false, false, true);
         else if (bytes.AsSpan().StartsWith(new byte[] { 0, 0x3C, 0, 0x3F })) encoding = new UnicodeEncoding(true, false, true);
@@ -239,16 +279,31 @@ internal static class XamlGeneratedNameBridge
     }
 
     private static bool GeneratedPath(string path) => path.EndsWith(".g.cs", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".g.i.cs", StringComparison.OrdinalIgnoreCase);
+
     private static string? ResolvePath(string value, string generatedPath)
     {
-        try { return string.IsNullOrWhiteSpace(value) ? null : Path.GetFullPath(value, Path.GetDirectoryName(Path.GetFullPath(generatedPath))!); }
-        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException) { return null; }
+        try
+        {
+            return string.IsNullOrWhiteSpace(value) ? null : Path.GetFullPath(value, Path.GetDirectoryName(Path.GetFullPath(generatedPath))!);
+        }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return null;
+        }
     }
+
     private static bool SamePath(string? left, string? right)
     {
         if (left is null || right is null) return false;
-        try { return string.Equals(Path.GetFullPath(left), Path.GetFullPath(right), StringComparison.OrdinalIgnoreCase); }
-        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException) { return false; }
+        try
+        {
+            return string.Equals(Path.GetFullPath(left), Path.GetFullPath(right), StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return false;
+        }
     }
+
     private static XamlGeneratedNameBridgeResult Unavailable(string status) => new(XamlGeneratedNameBridgeState.Unavailable, Status: status);
 }

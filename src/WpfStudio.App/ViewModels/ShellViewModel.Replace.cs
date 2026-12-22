@@ -19,20 +19,31 @@ namespace WpfStudio.App.ViewModels;
 public sealed partial class ShellViewModel
 {
     /// <summary>The Replace row under the query.</summary>
-    [ObservableProperty] public partial bool IsReplaceShown { get; set; }
-    [ObservableProperty] public partial string ReplaceText { get; set; } = "";
+    [ObservableProperty]
+    public partial bool IsReplaceShown { get; set; }
+
+    [ObservableProperty]
+    public partial string ReplaceText { get; set; } = "";
+
     /// <summary>Gives each replacement the case of the text it replaces: FOO, foo or Foo.</summary>
-    [ObservableProperty] public partial bool ReplacePreserveCase { get; set; }
-    [ObservableProperty] public partial bool IsReplaceFocusRequested { get; set; }
+    [ObservableProperty]
+    public partial bool ReplacePreserveCase { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsReplaceFocusRequested { get; set; }
 
     partial void ReplaceAvailabilityChanged()
     {
-        ReplaceAllCommand.NotifyCanExecuteChanged(); ReplaceLineCommand.NotifyCanExecuteChanged(); ReplaceInFileCommand.NotifyCanExecuteChanged();
+        ReplaceAllCommand.NotifyCanExecuteChanged();
+        ReplaceLineCommand.NotifyCanExecuteChanged();
+        ReplaceInFileCommand.NotifyCanExecuteChanged();
     }
+
     partial void OnIsSearchingChanged(bool value) => ReplaceAvailabilityChanged();
 
     /// <summary>Ctrl+Shift+H: the Search pane with its Replace row, the query box focused and filled from the editor's selection.</summary>
-    [RelayCommand] private void ReplaceInFiles()
+    [RelayCommand]
+    private void ReplaceInFiles()
     {
         if (ActiveDocument?.SelectedText is { Length: > 0 and < 200 } selected && !selected.Contains('\n')) SearchQuery = selected;
         IsReplaceShown = true;
@@ -44,14 +55,17 @@ public sealed partial class ShellViewModel
     private bool CanReplaceRow(NavigationResult? row) => row is not null && CanReplace() && _textSearch!.Files.ContainsKey(row.Path);
 
     /// <summary>Replaces every match the list shows, after the review.</summary>
-    [RelayCommand(CanExecute = nameof(CanReplace))] private Task ReplaceAllAsync() => GuardAsync(() => ReplaceAsync(_ => true, "all files"));
+    [RelayCommand(CanExecute = nameof(CanReplace))]
+    private Task ReplaceAllAsync() => GuardAsync(() => ReplaceAsync(_ => true, "all files"));
 
     /// <summary>Replaces the matches on one row's line.</summary>
-    [RelayCommand(CanExecute = nameof(CanReplaceRow))] private Task ReplaceLineAsync(NavigationResult? row) => row is null ? Task.CompletedTask
+    [RelayCommand(CanExecute = nameof(CanReplaceRow))]
+    private Task ReplaceLineAsync(NavigationResult? row) => row is null ? Task.CompletedTask
         : GuardAsync(() => ReplaceAsync(line => line.Path.Equals(row.Path, StringComparison.OrdinalIgnoreCase) && line.Line == row.Line, $"line {row.Line} of {row.FileName}"));
 
     /// <summary>Replaces the matches in the file of a row.</summary>
-    [RelayCommand(CanExecute = nameof(CanReplaceRow))] private Task ReplaceInFileAsync(NavigationResult? row) => row is null ? Task.CompletedTask
+    [RelayCommand(CanExecute = nameof(CanReplaceRow))]
+    private Task ReplaceInFileAsync(NavigationResult? row) => row is null ? Task.CompletedTask
         : GuardAsync(() => ReplaceAsync(line => line.Path.Equals(row.Path, StringComparison.OrdinalIgnoreCase), row.FileName));
 
     /// <summary>
@@ -60,12 +74,20 @@ public sealed partial class ShellViewModel
     /// </summary>
     private async Task ReplaceAsync(Func<LineMatch, bool> take, string where)
     {
-        if (_textSearch is not { } run || IsSearching) { Status = "Search first: Replace works on the matches the Search pane shows"; return; }
+        if (_textSearch is not { } run || IsSearching)
+        {
+            Status = "Search first: Replace works on the matches the Search pane shows";
+            return;
+        }
         var shown = SearchResults.Select(row => (row.Path, row.Line)).ToHashSet();
         var targets = run.Files.Values
             .Select(file => file with { Lines = file.Lines.Where(line => take(line) && shown.Contains((line.Path, line.Line))).ToArray() })
             .Where(file => file.Lines.Count > 0).OrderBy(file => file.Path, StringComparer.OrdinalIgnoreCase).ToArray();
-        if (targets.Length == 0) { Status = "No match to replace"; return; }
+        if (targets.Length == 0)
+        {
+            Status = "No match to replace";
+            return;
+        }
         var request = new ReplaceRequest(run.Pattern, ReplaceText, run.UseRegex, ReplacePreserveCase);
         var workspace = Workspace;
         var root = WorkspaceRoot;
@@ -74,7 +96,11 @@ public sealed partial class ShellViewModel
         if (protectedFiles.Length > 0)
             notes.Add($"Not changed, generated or read-only: {string.Join(", ", protectedFiles.Select(file => Path.GetFileName(file.Path)).Take(8))}{(protectedFiles.Length > 8 ? $" and {protectedFiles.Length - 8} more" : "")}.");
         var writable = targets.Except(protectedFiles).ToArray();
-        if (writable.Length == 0) { Status = "The matches are only in generated or read-only files, which Replace does not change"; return; }
+        if (writable.Length == 0)
+        {
+            Status = "The matches are only in generated or read-only files, which Replace does not change";
+            return;
+        }
 
         var changes = new List<FileChange>();
         var documents = new List<DocumentState>();
@@ -89,30 +115,54 @@ public sealed partial class ShellViewModel
             foreach (var file in writable)
             {
                 DocumentState document;
-                try { document = await _store.OpenAsync(file.Path, _lifetime.Token); }
-                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { unreadable.Add(Path.GetFileName(file.Path)); continue; }
+                try
+                {
+                    document = await _store.OpenAsync(file.Path, _lifetime.Token);
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    unreadable.Add(Path.GetFileName(file.Path));
+                    continue;
+                }
                 // A buffer with unsaved edits and no tab (another edit can leave one) would be saved with edits nobody saw:
                 // show it instead, and leave it alone.
                 if (document.IsDirty && !Documents.Any(editor => ReferenceEquals(editor.State, document)))
-                { unsavedElsewhere.Add(Path.GetFileName(file.Path)); AddDocument(document); continue; }
-                if (TextReplace.Replace(file, document.Content, request) is not { } replacement) { changedSince.Add(Path.GetFileName(file.Path)); continue; }
+                {
+                    unsavedElsewhere.Add(Path.GetFileName(file.Path));
+                    AddDocument(document);
+                    continue;
+                }
+                if (TextReplace.Replace(file, document.Content, request) is not { } replacement)
+                {
+                    changedSince.Add(Path.GetFileName(file.Path));
+                    continue;
+                }
                 if (replacement.Count == 0 || replacement.Before == replacement.After) continue;
                 count += replacement.Count;
                 changes.Add(new FileChange(document.Path, replacement.Before, replacement.After, Count(replacement.Count, "replacement", "replacements")));
-                documents.Add(document); guards.Add(_verifiedEdits.Remember(document));
+                documents.Add(document);
+                guards.Add(_verifiedEdits.Remember(document));
             }
             if (changedSince.Count > 0) notes.Add($"Changed since the search, so not changed: {string.Join(", ", changedSince.Take(8))}{(changedSince.Count > 8 ? $" and {changedSince.Count - 8} more" : "")}. Search again to include them.");
             if (unreadable.Count > 0) notes.Add($"Could not be read: {string.Join(", ", unreadable.Take(8))}.");
             if (unsavedElsewhere.Count > 0) notes.Add($"Had unsaved edits that were not in a tab, so not changed and opened instead: {string.Join(", ", unsavedElsewhere.Take(8))}.");
             if (TextReplace.SavedAtOnceNote(documents.Count(document => !Documents.Any(editor => ReferenceEquals(editor.State, document)))) is { } saved) notes.Add(saved);
-            if (changes.Count == 0) { Status = "Nothing to replace. " + string.Join(" ", notes); return; }
+            if (changes.Count == 0)
+            {
+                Status = "Nothing to replace. " + string.Join(" ", notes);
+                return;
+            }
 
             bool Current() => !_disposed && ReferenceEquals(workspace, Workspace) && guards.All(unchanged => unchanged());
             var title = $"{TextReplace.Describe(run.Query, ReplaceText)}: {Count(count, "replacement", "replacements")} in {Count(changes.Count, "file", "files")}";
             switch (await _verifiedEdits.ReviewAsync(title, changes, string.Join(Environment.NewLine, notes), Current))
             {
-                case VerifiedEditReview.Unchanged: Status = "Nothing to replace"; return;
-                case VerifiedEditReview.Declined: Status = "Replace cancelled"; return;
+                case VerifiedEditReview.Unchanged:
+                    Status = "Nothing to replace";
+                    return;
+                case VerifiedEditReview.Declined:
+                    Status = "Replace cancelled";
+                    return;
                 case VerifiedEditReview.StaleBeforeReview or VerifiedEditReview.StaleAfterReview:
                     throw new InvalidOperationException("Files changed while the replace was being reviewed. Search again, then replace.");
             }
@@ -164,7 +214,11 @@ public sealed partial class ShellViewModel
             else run.Files[change.Path] = new FileMatches(change.Path, TextSearch.HashOf(change.After), left);
         }
         var rows = run.Files.Values.OrderBy(file => file.Path, StringComparer.OrdinalIgnoreCase)
-            .SelectMany(file => { var folder = RelativeDirectory(file.Path); return file.Lines.Select(line => RowFor(line) with { Folder = folder }); }).ToArray();
+            .SelectMany(file =>
+            {
+                var folder = RelativeDirectory(file.Path);
+                return file.Lines.Select(line => RowFor(line) with { Folder = folder });
+            }).ToArray();
         SearchResults.ReplaceAll(rows);
         int matches = run.Files.Values.Sum(file => file.MatchCount);
         SearchResultsTitle = rows.Length == 0 ? $"No match of “{run.Query}” left in the files searched"
@@ -177,7 +231,14 @@ public sealed partial class ShellViewModel
     {
         var relative = root.Length > 0 && IsUnder(path, root) ? Path.GetRelativePath(root, path) : Path.GetFileName(path);
         if (TextReplace.IsGenerated(relative)) return true;
-        try { EnsureCodeActionTargetEditable(path); return false; }
-        catch (InvalidOperationException) { return true; }
+        try
+        {
+            EnsureCodeActionTargetEditable(path);
+            return false;
+        }
+        catch (InvalidOperationException)
+        {
+            return true;
+        }
     }
 }

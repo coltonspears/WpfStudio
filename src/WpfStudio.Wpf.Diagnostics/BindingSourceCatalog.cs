@@ -13,6 +13,7 @@ namespace WpfStudio.Wpf.Diagnostics;
 public sealed class BindingSourceCatalog
 {
     private sealed record Identity(string Value);
+
     private sealed class ExpressionIdentity(string id)
     {
         internal string Id { get; } = id;
@@ -41,15 +42,27 @@ public sealed class BindingSourceCatalog
         bool truncated = false;
         while (pending.Count > 0)
         {
-            if (rows.Count >= maximumDeclarations) { truncated = true; break; }
+            if (rows.Count >= maximumDeclarations)
+            {
+                truncated = true;
+                break;
+            }
             var item = pending.Pop();
-            if (!visited.Add(item.Expression) || item.Depth > 8) { truncated = true; continue; }
+            if (!visited.Add(item.Expression) || item.Depth > 8)
+            {
+                truncated = true;
+                continue;
+            }
             var entry = IdentityFor(item.Expression, identity);
             var binding = item.Expression.ParentBindingBase;
             var declarationId = _declarations.GetValue(binding, _ => new(Guid.NewGuid().ToString("N"))).Value;
             var row = Describe(item.Expression, entry.Id, declarationId, item.Parent, item.Index);
             int length = CharacterCount(row);
-            if (length > maximumCharacters - characters) { truncated = true; break; }
+            if (length > maximumCharacters - characters)
+            {
+                truncated = true;
+                break;
+            }
             characters += length;
             rows.Add(row);
             rowExpressions.Add(item.Expression);
@@ -68,10 +81,18 @@ public sealed class BindingSourceCatalog
         {
             for (int i = 0; i < rows.Count; i++)
             {
-                if (maximumCharacters - characters < 256) { truncated = true; break; }
+                if (maximumCharacters - characters < 256)
+                {
+                    truncated = true;
+                    break;
+                }
                 var observation = observe(rowExpressions[i]) with { Sources = null };
                 int length = BindingDetailBudget.GetCharacterCount(observation);
-                if (length > maximumCharacters - characters) { truncated = true; continue; }
+                if (length > maximumCharacters - characters)
+                {
+                    truncated = true;
+                    continue;
+                }
                 characters += length;
                 rows[i] = rows[i] with { Observation = observation };
             }
@@ -157,7 +178,8 @@ public sealed class BindingSourceCatalog
         string? reason = kind == "Unsupported" ? "This custom binding declaration type cannot be verified as a standard XAML binding." : null;
         if (path?.Length > 2048 || xpath?.Length > 2048)
         {
-            path = null; xpath = null;
+            path = null;
+            xpath = null;
             reason = "The complete binding path exceeds the declaration navigation limit; it was omitted rather than truncated.";
         }
         InspectionSourceHint? hint = null;
@@ -171,7 +193,9 @@ public sealed class BindingSourceCatalog
                 else reason = "WPF supplied no complete loader source location for this actual binding declaration. Code-created bindings and some template clones have no location.";
             }
             catch (Exception exception) when (exception is not OutOfMemoryException)
-            { reason = "WPF's loader source metadata could not be read for this declaration."; }
+            {
+                reason = "WPF's loader source metadata could not be read for this declaration.";
+            }
         }
         return new(id, declarationId, parentId, childIndex, kind, path, xpath, expression.Status.ToString(), hint, reason);
     }

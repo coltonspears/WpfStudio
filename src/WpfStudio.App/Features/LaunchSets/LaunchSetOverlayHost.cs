@@ -25,6 +25,7 @@ public static class LaunchSetOverlayHost
         public PropertyChangedEventHandler? Handler;
         public FrameworkElement? Host;
     }
+
     private static readonly ConditionalWeakTable<FrameworkElement, Attachment> Attachments = [];
 
     private static void ModelChanged(DependencyObject element, DependencyPropertyChangedEventArgs e)

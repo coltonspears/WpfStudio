@@ -20,7 +20,13 @@ public sealed record RuntimeCheckServices(IDotNetInventorySource Inventory, DotN
 /// <summary>One thing the workspace needs that the machine lacks: a runtime, the SDK, or a .NET Framework developer pack.</summary>
 public sealed partial class MissingRuntimeItem : ObservableObject
 {
-    private MissingRuntimeItem(string title, string detail, Uri downloadPage) { Title = title; Detail = detail; DownloadPage = downloadPage; }
+    private MissingRuntimeItem(string title, string detail, Uri downloadPage)
+    {
+        Title = title;
+        Detail = detail;
+        DownloadPage = downloadPage;
+    }
+
     public string Title { get; }
     public string Detail { get; }
     public Uri DownloadPage { get; }
@@ -29,8 +35,14 @@ public sealed partial class MissingRuntimeItem : ObservableObject
     public TargetingPackRequirement? TargetingPack { get; private init; }
     /// <summary>Runtimes and SDKs come with their installer in Microsoft's release metadata; a developer pack only has a download page.</summary>
     public bool CanInstall => Runtime is not null || Sdk is not null;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasStatus))] public partial string Status { get; set; } = "";
-    [ObservableProperty] public partial bool IsInstalling { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasStatus))]
+    public partial string Status { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool IsInstalling { get; set; }
+
     public bool HasStatus => Status.Length > 0;
     public string Key => Runtime is { } runtime ? runtime.Framework + runtime.Channel : Sdk is { } sdk ? "sdk" + sdk.Version : "pack" + TargetingPack?.Version;
 
@@ -75,7 +87,11 @@ public sealed partial class RuntimeCheckViewModel(IRuntimeCheckHost host, Runtim
     private readonly Dictionary<string, Task<SdkRequirement?>> _sdks = new(StringComparer.OrdinalIgnoreCase);
 
     public ObservableCollection<MissingRuntimeItem> Missing { get; } = [];
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsVisible))] public partial bool IsDismissed { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsVisible))]
+    public partial bool IsDismissed { get; set; }
+
     public bool IsVisible => Missing.Count > 0 && !IsDismissed;
     public string Summary => Missing.Count == 1 ? "Something this workspace needs isn't installed" : $"{Missing.Count} things this workspace needs aren't installed";
 
@@ -84,8 +100,13 @@ public sealed partial class RuntimeCheckViewModel(IRuntimeCheckHost host, Runtim
     {
         var check = ++_checks;
         var changedWorkspace = !string.Equals(_workspacePath, workspacePath, StringComparison.OrdinalIgnoreCase);
-        _workspacePath = workspacePath; _projects = projects;
-        if (workspacePath is null) { Replace([]); return; }
+        _workspacePath = workspacePath;
+        _projects = projects;
+        if (workspacePath is null)
+        {
+            Replace([]);
+            return;
+        }
         var directory = Path.GetDirectoryName(Path.GetFullPath(workspacePath))!;
         if (!_sdks.TryGetValue(directory, out var sdkCheck) || sdkCheck.IsFaulted || sdkCheck.IsCanceled)
             _sdks[directory] = sdkCheck = services.Inventory.FindMissingSdkAsync(directory, host.Lifetime);
@@ -108,21 +129,36 @@ public sealed partial class RuntimeCheckViewModel(IRuntimeCheckHost host, Runtim
     {
         Missing.Clear();
         foreach (var item in items) Missing.Add(item);
-        OnPropertyChanged(nameof(IsVisible)); OnPropertyChanged(nameof(Summary));
+        OnPropertyChanged(nameof(IsVisible));
+        OnPropertyChanged(nameof(Summary));
     }
 
-    [RelayCommand] private void Dismiss() => IsDismissed = true;
+    [RelayCommand]
+    private void Dismiss() => IsDismissed = true;
+
     /// <summary>Asks dotnet again, as after installing something from its download page.</summary>
-    [RelayCommand] private Task CheckAgainAsync() => host.GuardAsync(async () =>
+    [RelayCommand]
+    private Task CheckAgainAsync() => host.GuardAsync(async () =>
     {
         Forget();
         await CheckAsync(_workspacePath, _projects);
         if (Missing.Count == 0) host.ReportStatus("Everything the workspace needs is installed");
     });
-    private void Forget() { _inventory = null; _sdks.Clear(); }
-    [RelayCommand] private void OpenDownloadPage(MissingRuntimeItem? item) { if (item is not null) host.OpenUrl(item.DownloadPage.AbsoluteUri); }
 
-    [RelayCommand] private Task InstallAsync(MissingRuntimeItem? item) => item is not { CanInstall: true, IsInstalling: false } ? Task.CompletedTask : host.GuardAsync(async () =>
+    private void Forget()
+    {
+        _inventory = null;
+        _sdks.Clear();
+    }
+
+    [RelayCommand]
+    private void OpenDownloadPage(MissingRuntimeItem? item)
+    {
+        if (item is not null) host.OpenUrl(item.DownloadPage.AbsoluteUri);
+    }
+
+    [RelayCommand]
+    private Task InstallAsync(MissingRuntimeItem? item) => item is not { CanInstall: true, IsInstalling: false } ? Task.CompletedTask : host.GuardAsync(async () =>
     {
         item.IsInstalling = true;
         item.Status = "Looking up the installer…";
@@ -135,7 +171,10 @@ public sealed partial class RuntimeCheckViewModel(IRuntimeCheckHost host, Runtim
             var support = file.OutOfSupport ? " Microsoft no longer updates this version." : "";
             if (!await host.Dialogs.ConfirmAsync("Install " + file.Title,
                     $"WpfStudio downloads {file.FileName} from {file.Url.Host}, checks its SHA-512 hash against Microsoft's release list, and runs it. Windows asks for permission to change the computer.{support}"))
-            { item.Status = ""; return; }
+            {
+                item.Status = "";
+                return;
+            }
             var result = await services.Installer.InstallAsync(file, new Progress<string>(message => item.Status = message), host.Lifetime);
             item.Status = result.Outcome switch
             {
@@ -158,6 +197,9 @@ public sealed partial class RuntimeCheckViewModel(IRuntimeCheckHost host, Runtim
             item.Status = ex is System.ComponentModel.Win32Exception { NativeErrorCode: 1223 } ? "The installation was cancelled." : ex.Message;
             host.ReportStatus(item.Status);
         }
-        finally { item.IsInstalling = false; }
+        finally
+        {
+            item.IsInstalling = false;
+        }
     });
 }

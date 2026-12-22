@@ -321,7 +321,12 @@ public sealed class PublishViewModelTests : IDisposable
         public IReadOnlyList<string> Configurations => ["Debug", "Release"];
         public IReadOnlyList<string> GuardedFolders => [];
         public Task<IReadOnlyList<PublishHistoryRecord>> LoadHistoryAsync(CancellationToken cancellationToken) => Task.FromResult(History);
-        public Task SaveHistoryAsync(IReadOnlyList<PublishHistoryRecord> records) { History = records; return Task.CompletedTask; }
+
+        public Task SaveHistoryAsync(IReadOnlyList<PublishHistoryRecord> records)
+        {
+            History = records;
+            return Task.CompletedTask;
+        }
 
         /// <summary>Stands in for the shell and dotnet publish: runs the step before, then writes the files a publish would.</summary>
         public async Task<BuildResult?> PublishAsync(PublishRunRequest request, CancellationToken cancel)
@@ -337,7 +342,12 @@ public sealed class PublishViewModelTests : IDisposable
             return Result;
         }
 
-        public Task ProfileWrittenAsync(string path) { WrittenProfile = path; return Task.CompletedTask; }
+        public Task ProfileWrittenAsync(string path)
+        {
+            WrittenProfile = path;
+            return Task.CompletedTask;
+        }
+
         public void ShowProblems() => ProblemsShown = true;
     }
 }

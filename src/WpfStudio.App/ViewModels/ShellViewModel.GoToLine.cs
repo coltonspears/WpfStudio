@@ -14,9 +14,14 @@ public sealed partial class ShellViewModel
     // Where the caret and selection were when the first line was previewed.
     private (EditorViewModel Document, int Caret, int Start, int Length, int Line)? _lineOrigin;
 
-    [RelayCommand] private void GoToLine()
+    [RelayCommand]
+    private void GoToLine()
     {
-        if (ActiveDocument is null) { Status = "Open a file to go to a line in it"; return; }
+        if (ActiveDocument is null)
+        {
+            Status = "Open a file to go to a line in it";
+            return;
+        }
         Palette.OpenLine();
     }
 

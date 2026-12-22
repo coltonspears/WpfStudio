@@ -190,7 +190,12 @@ public sealed class McpIdeToolsTests
 
         // A run that outlives the call is not cancelled with it.
         var started = new TaskCompletionSource<CancellationToken>();
-        ide.Run = async (_, _, _, token) => { started.SetResult(token); await Task.Delay(5000, CancellationToken.None); return new(true, "", TimeSpan.Zero, [], []); };
+        ide.Run = async (_, _, _, token) =>
+        {
+            started.SetResult(token);
+            await Task.Delay(5000, CancellationToken.None);
+            return new(true, "", TimeSpan.Zero, [], []);
+        };
         var background = await agent.CallAsync("tests_run", new { wait = false });
         Assert.False(background.GetProperty("completed").GetBoolean());
         Assert.False((await started.Task).CanBeCanceled);
@@ -445,7 +450,10 @@ public sealed class McpIdeToolsTests
             if (fileLinked) Assert.Contains("is a link that leads to", await agent.FailAsync("editor_read", new { path = "secret.txt" }));
             Assert.Equal("disk", (await agent.CallAsync("editor_read", new { path = "inside/Shop/Cart.cs" })).Str("source"));
         }
-        finally { Directory.Delete(outside, true); }
+        finally
+        {
+            Directory.Delete(outside, true);
+        }
     }
 
     /// <summary>
@@ -454,7 +462,10 @@ public sealed class McpIdeToolsTests
     /// </summary>
     private static void LinkFolder(string link, string target)
     {
-        try { Directory.CreateSymbolicLink(link, target); }
+        try
+        {
+            Directory.CreateSymbolicLink(link, target);
+        }
         catch (Exception ex) when (OperatingSystem.IsWindows() && ex is IOException or UnauthorizedAccessException)
         {
             using var made = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c mklink /J \"{link}\" \"{target}\"")
@@ -470,7 +481,14 @@ public sealed class McpIdeToolsTests
     /// <summary>A file link, where this process may make one: Windows has no junction for files. False where it may not.</summary>
     private static bool TryLinkFile(string link, string target)
     {
-        try { File.CreateSymbolicLink(link, target); return true; }
-        catch (Exception ex) when (OperatingSystem.IsWindows() && ex is IOException or UnauthorizedAccessException) { return false; }
+        try
+        {
+            File.CreateSymbolicLink(link, target);
+            return true;
+        }
+        catch (Exception ex) when (OperatingSystem.IsWindows() && ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 }

@@ -19,8 +19,11 @@ public sealed partial class StickyScrollPreferences : ObservableObject
     private bool _loading, _changed;
     private Task _saved = Task.CompletedTask;
 
-    [ObservableProperty] public partial bool IsEnabled { get; set; } = true;
-    [ObservableProperty] public partial int MaximumLines { get; set; } = StickyScopeList.DefaultRows;
+    [ObservableProperty]
+    public partial bool IsEnabled { get; set; } = true;
+
+    [ObservableProperty]
+    public partial int MaximumLines { get; set; } = StickyScopeList.DefaultRows;
 
     /// <summary>The choices of the settings page's list.</summary>
     public static IReadOnlyList<int> LineChoices { get; } = [.. Enumerable.Range(1, StickyScopeList.MaximumRows)];
@@ -46,13 +49,18 @@ public sealed partial class StickyScrollPreferences : ObservableObject
 
     partial void OnMaximumLinesChanged(int value)
     {
-        if (value is < 1 or > StickyScopeList.MaximumRows) { MaximumLines = Math.Clamp(value, 1, StickyScopeList.MaximumRows); return; }
+        if (value is < 1 or > StickyScopeList.MaximumRows)
+        {
+            MaximumLines = Math.Clamp(value, 1, StickyScopeList.MaximumRows);
+            return;
+        }
         Save();
     }
 
     partial void OnIsEnabledChanged(bool value) => Save();
 
-    [RelayCommand] private void Toggle() => IsEnabled = !IsEnabled;
+    [RelayCommand]
+    private void Toggle() => IsEnabled = !IsEnabled;
 
     private async Task LoadAsync()
     {
@@ -63,8 +71,14 @@ public sealed partial class StickyScrollPreferences : ObservableObject
         {
             if (_changed) return; // Changed before the file was read: the change wins, and is saved.
             _loading = true;
-            try { (IsEnabled, MaximumLines) = (settings.Enabled, settings.MaximumLines); }
-            finally { _loading = false; }
+            try
+            {
+                (IsEnabled, MaximumLines) = (settings.Enabled, settings.MaximumLines);
+            }
+            finally
+            {
+                _loading = false;
+            }
         });
     }
 
@@ -82,7 +96,11 @@ public sealed partial class StickyScrollPreferences : ObservableObject
 
     private static async Task SaveAfterAsync(Task previous, StickyScrollSettingsStore store, StickyScrollSettings settings)
     {
-        try { await previous.ConfigureAwait(false); } catch (Exception) { } // The earlier write reported its own failure.
+        try
+        {
+            await previous.ConfigureAwait(false);
+        }
+        catch (Exception) { } // The earlier write reported its own failure.
         await store.SaveAsync(settings).ConfigureAwait(false);
     }
 }

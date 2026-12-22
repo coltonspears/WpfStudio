@@ -17,7 +17,10 @@ public sealed partial class WorkspaceEngine
     /// </summary>
     public async Task<UnusedCodeReport> FindUnusedCodeAsync(UnusedCodeRequest request, CancellationToken cancellationToken)
     {
-        try { return await FindUnusedCodeInRunAsync(request, cancellationToken).ConfigureAwait(false); }
+        try
+        {
+            return await FindUnusedCodeInRunAsync(request, cancellationToken).ConfigureAwait(false);
+        }
         finally
         {
             // The snapshot holds a whole solution's compilations: it is let go as soon as the run's last request is over.
@@ -101,8 +104,14 @@ public sealed partial class WorkspaceEngine
         SymbolSnapshot? snapshot = null;
         for (int attempt = 0; snapshot is null; attempt++)
         {
-            try { snapshot = await CaptureSymbolSnapshotAsync(new SymbolReferenceRequest(origin, 0, 0, null, null, request.XamlOverlays), acceptRecentVerification: true, token).ConfigureAwait(false); }
-            catch (InvalidOperationException) when (attempt < 2 && !token.IsCancellationRequested) { await EnsurePageProjectionAsync(token).ConfigureAwait(false); }
+            try
+            {
+                snapshot = await CaptureSymbolSnapshotAsync(new SymbolReferenceRequest(origin, 0, 0, null, null, request.XamlOverlays), acceptRecentVerification: true, token).ConfigureAwait(false);
+            }
+            catch (InvalidOperationException) when (attempt < 2 && !token.IsCancellationRequested)
+            {
+                await EnsurePageProjectionAsync(token).ConfigureAwait(false);
+            }
         }
         var xaml = snapshot.Files.Select(file => new UnusedCodeXamlFile(file.Project.Id, file.Path, file.Text, file.Occurrences)).ToList();
         // The scan can stop short of a large solution's XAML, and leaves out files it could not tie to a project. Their words are searched
@@ -138,8 +147,14 @@ public sealed partial class WorkspaceEngine
                     {
                         if (!seen.Add(Path.GetFullPath(path))) continue;
                         string? text;
-                        try { text = File.ReadAllText(path); }
-                        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { text = null; }
+                        try
+                        {
+                            text = File.ReadAllText(path);
+                        }
+                        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                        {
+                            text = null;
+                        }
                         found.Add(new(project.Id, path, text, []));
                     }
                 }

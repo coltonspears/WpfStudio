@@ -221,7 +221,10 @@ public static class GraphQLCompletion
             if (named?.Kind == GraphQLTypeKind.Enum)
                 items.AddRange(named.EnumValues.Select(enumValue => new GraphQLCompletionItem(enumValue.Name, GraphQLCompletionKind.EnumValue, named.Name, Describe(enumValue.Description, enumValue.DeprecationReason, enumValue.IsDeprecated), IsDeprecated: enumValue.IsDeprecated)));
             else if (type.NamedType == "Boolean")
-                { items.Add(new("true", GraphQLCompletionKind.Keyword, "Boolean")); items.Add(new("false", GraphQLCompletionKind.Keyword, "Boolean")); }
+                {
+                    items.Add(new("true", GraphQLCompletionKind.Keyword, "Boolean"));
+                    items.Add(new("false", GraphQLCompletionKind.Keyword, "Boolean"));
+                }
         }
         items.AddRange(Variables(context, type));
         return items;
@@ -247,7 +250,10 @@ public static class GraphQLCompletion
         for (int i = lineStart; i < offset; i++)
         {
             var c = text[i];
-            if (inString) { if (c == '\\') i++; else if (c == '"') inString = false; }
+            if (inString)
+            {
+                if (c == '\\') i++; else if (c == '"') inString = false;
+            }
             else if (c == '"') inString = true;
             else if (c == '#') return true;
         }

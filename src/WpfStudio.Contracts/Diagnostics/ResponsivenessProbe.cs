@@ -90,13 +90,22 @@ public sealed class ResponsivenessProbe(PerfMonitor perf, string area, string na
             answered?.Invoke();
         }
         catch (Exception) { /* Measuring must never fault what it measures. */ }
-        finally { Volatile.Write(ref _pending, 0); }
+        finally
+        {
+            Volatile.Write(ref _pending, 0);
+        }
     }
 
     private string? Describe(bool answered)
     {
-        try { return describe?.Invoke(answered); }
-        catch (Exception) { return null; }
+        try
+        {
+            return describe?.Invoke(answered);
+        }
+        catch (Exception)
+        {
+            return null;
+        }
     }
 
     public void Dispose()

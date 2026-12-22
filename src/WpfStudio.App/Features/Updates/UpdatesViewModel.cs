@@ -34,23 +34,41 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
     private Task _cleanup = Task.CompletedTask;
     private CancellationTokenSource? _work;
 
-    public UpdatesViewModel(UpdateService service, IUpdateHost host, IUiDispatcher dispatcher) { _service = service; _host = host; _dispatcher = dispatcher; }
+    public UpdatesViewModel(UpdateService service, IUpdateHost host, IUiDispatcher dispatcher)
+    {
+        _service = service;
+        _host = host;
+        _dispatcher = dispatcher;
+    }
 
     public string CurrentVersion => _service.CurrentVersion?.ToString() ?? "a development build";
     public string ApplicationDirectory => _service.ApplicationDirectory;
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsBusy), nameof(IsReady), nameof(CanInstall), nameof(ShowInstall), nameof(InstallLabel), nameof(ShowActivity), nameof(ShowProgress))]
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsBusy), nameof(IsReady), nameof(CanInstall), nameof(ShowInstall), nameof(InstallLabel), nameof(ShowActivity), nameof(ShowProgress))]
     [NotifyCanExecuteChangedFor(nameof(CheckCommand), nameof(InstallCommand), nameof(CancelCommand))]
     public partial UpdateState State { get; private set; }
+
     /// <summary>The page's headline: what was found, or what is happening.</summary>
-    [ObservableProperty] public partial string Message { get; private set; } = "";
+    [ObservableProperty]
+    public partial string Message { get; private set; } = "";
+
     /// <summary>The sentence under it: why an update cannot be installed here, what went wrong, or the download's progress.</summary>
-    [ObservableProperty] public partial string Detail { get; private set; } = "";
-    [ObservableProperty] public partial double Progress { get; private set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowActivity), nameof(ShowProgress))] public partial bool IsProgressIndeterminate { get; private set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasRelease), nameof(ReleaseHeading), nameof(ReleaseNotes), nameof(CanInstall), nameof(ShowInstall))]
+    [ObservableProperty]
+    public partial string Detail { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial double Progress { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowActivity), nameof(ShowProgress))]
+    public partial bool IsProgressIndeterminate { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasRelease), nameof(ReleaseHeading), nameof(ReleaseNotes), nameof(CanInstall), nameof(ShowInstall))]
     [NotifyCanExecuteChangedFor(nameof(InstallCommand))]
     public partial UpdateCheck? LastCheck { get; private set; }
+
     public StagedUpdate? Staged { get; private set; }
 
     public bool IsBusy => State is UpdateState.Checking or UpdateState.Downloading;
@@ -62,9 +80,11 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
     public bool ShowInstall => CanInstall || IsReady;
     public string InstallLabel => IsReady ? "Restart to update" : "Update and restart";
     public bool HasRelease => LastCheck?.Release is not null;
+
     public string ReleaseHeading => LastCheck?.Release is { } release
         ? release.Title + (release.PublishedAt is { } published ? " · " + published.ToLocalTime().ToString("d", CultureInfo.CurrentCulture) : "")
         : "";
+
     public string ReleaseNotes => LastCheck?.Release is { } release ? ReleaseNotesText.ToPlainText(release.Notes) is { Length: > 0 } notes ? notes : "This release has no notes." : "";
 
     /// <summary>
@@ -75,7 +95,10 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
     {
         _cleanup = Task.Run(() =>
         {
-            try { _service.RemoveLeftovers(); }
+            try
+            {
+                _service.RemoveLeftovers();
+            }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { /* The next start tries again. */ }
         });
         return UpdateCommandLine.UpdatedFrom(arguments) is { } previous ? $"Updated WpfStudio from {previous} to {CurrentVersion}" : null;
@@ -87,7 +110,10 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
     private async Task CheckAsync()
     {
         var work = Begin();
-        State = UpdateState.Checking; Message = "Checking for updates…"; Detail = ""; IsProgressIndeterminate = true;
+        State = UpdateState.Checking;
+        Message = "Checking for updates…";
+        Detail = "";
+        IsProgressIndeterminate = true;
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(work.Token);
         limit.CancelAfter(CheckTimeout);
         try
@@ -125,7 +151,10 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
         {
             Fail("Could not check for updates.", exception.Message, keepCheck: false);
         }
-        finally { End(work); }
+        finally
+        {
+            End(work);
+        }
     }
 
     [RelayCommand(CanExecute = nameof(ShowInstall))]
@@ -133,7 +162,11 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
     {
         if (IsReady)
         {
-            if (File.Exists(Staged!.Executable)) { await _host.RestartToUpdateAsync(Staged, automatic: false); return; }
+            if (File.Exists(Staged!.Executable))
+            {
+                await _host.RestartToUpdateAsync(Staged, automatic: false);
+                return;
+            }
             // Removed since it was downloaded, by hand or by a cleanup: closing now would only fail to start it.
             var version = Staged.Version;
             Staged = null;
@@ -144,7 +177,11 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
         }
         if (LastCheck is not { CanInstall: true, Release: { } release } check) return;
         var work = Begin();
-        State = UpdateState.Downloading; Message = $"Downloading WpfStudio {release.Version}…"; Detail = ""; Progress = 0; IsProgressIndeterminate = true;
+        State = UpdateState.Downloading;
+        Message = $"Downloading WpfStudio {release.Version}…";
+        Detail = "";
+        Progress = 0;
+        IsProgressIndeterminate = true;
         var progress = new UiProgress(this);
         StagedUpdate staged;
         try
@@ -155,11 +192,14 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
             State = UpdateState.Ready;
             Message = $"WpfStudio {staged.Version} is ready to install.";
             Detail = "WpfStudio closes, asking about unsaved files first, then updates and starts again with the same workspace and files.";
-            Progress = 1; IsProgressIndeterminate = false;
+            Progress = 1;
+            IsProgressIndeterminate = false;
         }
         catch (OperationCanceledException) when (work.IsCancellationRequested)
         {
-            State = UpdateState.Available; Message = $"WpfStudio {release.Version} is available."; Detail = "The download was cancelled.";
+            State = UpdateState.Available;
+            Message = $"WpfStudio {release.Version} is available.";
+            Detail = "The download was cancelled.";
             return;
         }
         catch (Exception exception) when (exception is UpdateException or IOException or UnauthorizedAccessException)
@@ -167,7 +207,10 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
             Fail($"WpfStudio {release.Version} could not be downloaded.", exception.Message, keepCheck: true);
             return;
         }
-        finally { End(work); }
+        finally
+        {
+            End(work);
+        }
         await _host.RestartToUpdateAsync(staged, automatic: true);
     }
 
@@ -201,7 +244,9 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
     private void Fail(string message, string detail, bool keepCheck)
     {
         if (!keepCheck) LastCheck = null;
-        State = UpdateState.Failed; Message = message; Detail = detail;
+        State = UpdateState.Failed;
+        Message = message;
+        Detail = detail;
     }
 
     /// <summary>Shows the download's progress on the UI thread. Reports that arrive after it ended are ignored.</summary>

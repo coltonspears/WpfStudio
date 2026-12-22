@@ -79,11 +79,21 @@ internal static class PythonSnippet
         {
             switch (c)
             {
-                case '"': builder.Append("\\\""); break;
-                case '\\': builder.Append("\\\\"); break;
-                case '\n': builder.Append("\\n"); break;
-                case '\r': builder.Append("\\r"); break;
-                case '\t': builder.Append("\\t"); break;
+                case '"':
+                    builder.Append("\\\"");
+                    break;
+                case '\\':
+                    builder.Append("\\\\");
+                    break;
+                case '\n':
+                    builder.Append("\\n");
+                    break;
+                case '\r':
+                    builder.Append("\\r");
+                    break;
+                case '\t':
+                    builder.Append("\\t");
+                    break;
                 default:
                     if (char.IsControl(c) || c is '\u2028' or '\u2029') builder.Append("\\u").Append(((int)c).ToString("x4", CultureInfo.InvariantCulture));
                     else builder.Append(c);
@@ -108,7 +118,10 @@ internal static class PythonSnippet
             Write(document.RootElement, builder, 1);
             return builder.ToString();
         }
-        catch (JsonException) { return null; }
+        catch (JsonException)
+        {
+            return null;
+        }
 
         static void Write(JsonElement value, StringBuilder builder, int depth)
         {
@@ -116,7 +129,11 @@ internal static class PythonSnippet
             switch (value.ValueKind)
             {
                 case JsonValueKind.Object:
-                    if (!value.EnumerateObject().Any()) { builder.Append("{}"); break; }
+                    if (!value.EnumerateObject().Any())
+                    {
+                        builder.Append("{}");
+                        break;
+                    }
                     builder.Append("{\n");
                     foreach (var property in value.EnumerateObject())
                     {
@@ -127,7 +144,11 @@ internal static class PythonSnippet
                     builder.Append(indent).Append('}');
                     break;
                 case JsonValueKind.Array:
-                    if (value.GetArrayLength() == 0) { builder.Append("[]"); break; }
+                    if (value.GetArrayLength() == 0)
+                    {
+                        builder.Append("[]");
+                        break;
+                    }
                     builder.Append("[\n");
                     foreach (var item in value.EnumerateArray())
                     {
@@ -137,11 +158,21 @@ internal static class PythonSnippet
                     }
                     builder.Append(indent).Append(']');
                     break;
-                case JsonValueKind.String: builder.Append(Literal(value.GetString() ?? "")); break;
-                case JsonValueKind.True: builder.Append("True"); break;
-                case JsonValueKind.False: builder.Append("False"); break;
-                case JsonValueKind.Null: builder.Append("None"); break;
-                default: builder.Append(value.GetRawText()); break;
+                case JsonValueKind.String:
+                    builder.Append(Literal(value.GetString() ?? ""));
+                    break;
+                case JsonValueKind.True:
+                    builder.Append("True");
+                    break;
+                case JsonValueKind.False:
+                    builder.Append("False");
+                    break;
+                case JsonValueKind.Null:
+                    builder.Append("None");
+                    break;
+                default:
+                    builder.Append(value.GetRawText());
+                    break;
             }
         }
     }

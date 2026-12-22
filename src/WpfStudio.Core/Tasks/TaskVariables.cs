@@ -111,19 +111,28 @@ public static class TaskCommandLine
             foreach (var extension in extensions)
             {
                 string candidate;
-                try { candidate = Path.Combine(directory.Trim().Trim('"'), name + extension); } catch (ArgumentException) { continue; }
+                try
+                {
+                    candidate = Path.Combine(directory.Trim().Trim('"'), name + extension);
+                }
+                catch (ArgumentException)
+                {
+                    continue;
+                }
                 if (File.Exists(candidate)) return candidate;
             }
         return null;
     }
 
     private enum ShellStyle { PowerShell, Cmd, Posix }
+
     private static ShellStyle StyleOf(string shell) => Path.GetFileNameWithoutExtension(shell).ToLowerInvariant() switch
     {
         "cmd" => ShellStyle.Cmd,
         "pwsh" or "powershell" => ShellStyle.PowerShell,
         _ => ShellStyle.Posix
     };
+
     private static IReadOnlyList<string> DefaultArguments(ShellStyle style) => style switch
     {
         ShellStyle.Cmd => ["/d", "/s", "/c"],
@@ -150,12 +159,14 @@ public static class TaskCommandLine
 
     // With arguments, the command is one word of the line; on its own it is the whole line, as Visual Studio Code reads it.
     private static string QuoteCommand(string command, ShellStyle style) => !NeedsQuotes(command, style) ? command : style == ShellStyle.PowerShell ? "& " + Quote(command, style) : Quote(command, style);
+
     private static string Quote(string value, ShellStyle style) => !NeedsQuotes(value, style) ? value : style switch
     {
         ShellStyle.PowerShell => "'" + value.Replace("'", "''", StringComparison.Ordinal) + "'",
         ShellStyle.Posix => "'" + value.Replace("'", "'\\''", StringComparison.Ordinal) + "'",
         _ => QuoteForCmd(value)
     };
+
     private static bool NeedsQuotes(string value, ShellStyle style) =>
         value.Length == 0
         || value.AsSpan().IndexOfAny(ShellMetacharacters) >= 0
@@ -172,10 +183,18 @@ public static class TaskCommandLine
             switch (c)
             {
                 // Close the quoted span, emit a caret-escaped metacharacter outside quotes, then reopen quotes so quote parity never breaks.
-                case '"': text.Append("\"^\"\""); break;
-                case '%': text.Append("\"^%\""); break;
-                case '!': text.Append("\"^!\""); break;
-                default: text.Append(c); break;
+                case '"':
+                    text.Append("\"^\"\"");
+                    break;
+                case '%':
+                    text.Append("\"^%\"");
+                    break;
+                case '!':
+                    text.Append("\"^!\"");
+                    break;
+                default:
+                    text.Append(c);
+                    break;
             }
         }
         return text.Append('"').ToString();
@@ -189,7 +208,11 @@ public static class TaskCommandLine
         var backslashes = 0;
         foreach (var c in value)
         {
-            if (c == '\\') { backslashes++; continue; }
+            if (c == '\\')
+            {
+                backslashes++;
+                continue;
+            }
             if (c == '"') text.Append('\\', backslashes * 2 + 1);
             else text.Append('\\', backslashes);
             backslashes = 0;

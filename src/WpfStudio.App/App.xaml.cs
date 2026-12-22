@@ -15,6 +15,7 @@ namespace WpfStudio.App;
 public partial class App : Application
 {
     private IHost? _host;
+
     private static TimeSpan SinceProcessStart()
     {
         using var process = System.Diagnostics.Process.GetCurrentProcess();
@@ -26,14 +27,23 @@ public partial class App : Application
     {
         base.OnStartup(e);
         // Started by Help > Check for updates from a staged package: install it over the closing WpfStudio instead of running the IDE.
-        if (WpfStudio.Core.Updates.UpdateCommandLine.TryParseApply(e.Args, out var update)) { Shutdown(await UpdateInstallation.RunAsync(update)); return; }
+        if (WpfStudio.Core.Updates.UpdateCommandLine.TryParseApply(e.Args, out var update))
+        {
+            Shutdown(await UpdateInstallation.RunAsync(update));
+            return;
+        }
         var faults = new UnhandledFaultReporter(Dispatcher, AppPaths.DataDirectory, () => _host?.Services.GetService<ILogger<App>>(), (status, details) =>
         {
             if (MainWindow?.DataContext is not ShellViewModel shell) return;
-            shell.Status = status; shell.AppendOutput(details);
+            shell.Status = status;
+            shell.AppendOutput(details);
         });
         DispatcherUnhandledException += (_, args) => args.Handled = faults.Report(args.Exception, "UI thread");
-        TaskScheduler.UnobservedTaskException += (_, args) => { args.SetObserved(); faults.Report(args.Exception, "background task"); };
+        TaskScheduler.UnobservedTaskException += (_, args) =>
+        {
+            args.SetObserved();
+            faults.Report(args.Exception, "background task");
+        };
         AppDomain.CurrentDomain.UnhandledException += (_, args) => faults.Report(args.ExceptionObject as Exception ?? new InvalidOperationException(args.ExceptionObject?.ToString()), "process");
         UiThreadMonitor? uiThread = null;
         ResponsivenessProbe? threadPool = null;
@@ -45,33 +55,67 @@ public partial class App : Application
             // By factory so the container owns it: disposing the host writes the last queued lines. An instance given to AddProvider is never disposed.
             builder.Services.AddSingleton<ILoggerProvider>(sp => new StudioLogProvider(sp.GetRequiredService<IOptions<StudioPaths>>().Value.DataDirectory));
             builder.Services.AddWpfStudio(new UiDispatcher(Dispatcher));
-            _host = builder.Build(); await _host.StartAsync();
+            _host = builder.Build();
+            await _host.StartAsync();
             // Watching starts before the shell and the window exist, so what building them costs the UI thread is measured too.
             var perf = _host.Services.GetRequiredService<PerfMonitor>();
             var performance = _host.Services.GetRequiredService<PerfLog>();
             uiThread = new UiThreadMonitor(Dispatcher, perf);
             threadPool = ResponsivenessProbe.ForThreadPool(perf);
-            try { uiThread.Start(); threadPool.Start(); }
-            catch (Exception ex) { _host.Services.GetService<ILogger<App>>()?.LogWarning(ex, "Performance monitoring could not start"); }
+            try
+            {
+                uiThread.Start();
+                threadPool.Start();
+            }
+            catch (Exception ex)
+            {
+                _host.Services.GetService<ILogger<App>>()?.LogWarning(ex, "Performance monitoring could not start");
+            }
             var shell = _host.Services.GetRequiredService<ShellViewModel>();
             var window = _host.Services.GetRequiredService<MainWindow>();
-            window.DataContext = shell; MainWindow = window;
-            performance.Noticed += notice => { _ = Dispatcher.BeginInvoke(() => shell.AppendOutput(notice)); };
+            window.DataContext = shell;
+            MainWindow = window;
+            performance.Noticed += notice =>
+            {
+                _ = Dispatcher.BeginInvoke(() => shell.AppendOutput(notice));
+            };
 #pragma warning disable VSTHRD101 // A WPF event handler; the awaits below are guarded.
             window.Closed += async (_, _) =>
             {
                 // The session's measurements, written while the host that owns the log is still whole.
-                try { uiThread?.Dispose(); threadPool?.Dispose(); performance.WriteReport(); }
+                try
+                {
+                    uiThread?.Dispose();
+                    threadPool?.Dispose();
+                    performance.WriteReport();
+                }
                 catch (Exception) { /* A report that cannot be written must not keep the application from closing. */ }
-                try { await _host.StopAsync(TimeSpan.FromSeconds(5)); if (_host is IAsyncDisposable asyncHost) await asyncHost.DisposeAsync(); else _host.Dispose(); }
-                catch (Exception ex) { File.AppendAllText(Path.Combine(AppPaths.DataDirectory, "shutdown-error.log"), ex.ToString()); }
-                finally { Shutdown(); }
+                try
+                {
+                    await _host.StopAsync(TimeSpan.FromSeconds(5));
+                    if (_host is IAsyncDisposable asyncHost) await asyncHost.DisposeAsync(); else _host.Dispose();
+                }
+                catch (Exception ex)
+                {
+                    File.AppendAllText(Path.Combine(AppPaths.DataDirectory, "shutdown-error.log"), ex.ToString());
+                }
+                finally
+                {
+                    Shutdown();
+                }
             };
 #pragma warning restore VSTHRD101
             await window.ShowWhenBoundAsync();
             perf.Record(PerfAreas.Startup, "window shown, since the process started", SinceProcessStart());
-            try { await shell.InitializeAsync(e.Args); }
-            catch (Exception ex) { shell.Status = ex.Message; shell.AppendOutput(ex.ToString()); }
+            try
+            {
+                await shell.InitializeAsync(e.Args);
+            }
+            catch (Exception ex)
+            {
+                shell.Status = ex.Message;
+                shell.AppendOutput(ex.ToString());
+            }
             perf.Record(PerfAreas.Startup, "shell initialized, since the process started", SinceProcessStart());
         }
         catch (Exception ex)
@@ -87,8 +131,16 @@ public partial class App : Application
 
     internal static async Task DisposeStartupResourcesAsync(IDisposable? uiThread, IDisposable? threadPool, IHost? host)
     {
-        try { uiThread?.Dispose(); } catch (Exception) { }
-        try { threadPool?.Dispose(); } catch (Exception) { }
+        try
+        {
+            uiThread?.Dispose();
+        }
+        catch (Exception) { }
+        try
+        {
+            threadPool?.Dispose();
+        }
+        catch (Exception) { }
         try
         {
             if (host is IAsyncDisposable asyncHost) await asyncHost.DisposeAsync();

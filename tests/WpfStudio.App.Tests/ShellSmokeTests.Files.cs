@@ -65,8 +65,10 @@ public sealed partial class ShellSmokeTests
         double last = 0, longest = 0, step = (editor.ExtentHeight - editor.ViewportHeight) / 40;
         for (var index = 1; index <= 40; index++)
         {
-            editor.ScrollToVerticalOffset(index * step); await Idle();
-            longest = Math.Max(longest, Math.Abs(Scroller().VerticalOffset - last)); last = Scroller().VerticalOffset;
+            editor.ScrollToVerticalOffset(index * step);
+            await Idle();
+            longest = Math.Max(longest, Math.Abs(Scroller().VerticalOffset - last));
+            last = Scroller().VerticalOffset;
         }
         Assert.True(longest < Scroller().ScrollableHeight / 40 * 3, $"The page moved {longest:N0} of its {Scroller().ScrollableHeight:N0} at once");
         Assert.True(last > Scroller().ScrollableHeight - 80, $"The page stopped at {last:N0} of {Scroller().ScrollableHeight:N0}");
@@ -152,7 +154,11 @@ public sealed partial class ShellSmokeTests
         T[] Views<T>() where T : FrameworkElement => [.. Descendants<T>(window).Where(view => view.IsVisible)];
         FlowDocument Page() => Descendants<FlowDocumentScrollViewer>(Views<MarkdownView>().Single()).First().Document;
         string Title() => TextOf(0);
-        string TextOf(int index) { var block = Page().Blocks.ElementAt(index); return new TextRange(block.ContentStart, block.ContentEnd).Text.Trim(); }
+        string TextOf(int index)
+        {
+            var block = Page().Blocks.ElementAt(index);
+            return new TextRange(block.ContentStart, block.ContentEnd).Text.Trim();
+        }
         ScrollViewer Scroller() => Descendants<ScrollViewer>(Views<MarkdownView>().Single()).First();
         DataGrid Grid() => Descendants<DataGrid>(Views<TableView>().Single()).Single();
         string[] Tabs() => [.. manager.Layout.Descendents().OfType<LayoutDocument>().Select(tab => tab.ContentId).Where(File.Exists)];

@@ -15,8 +15,15 @@ public sealed partial class SignatureParameterRow : ObservableObject
     public SignatureParameterRow(ChangeSignatureFormViewModel form, int? original, string name, string type, string modifiers, string? defaultValue,
         string? callSiteValue = null, bool named = false)
     {
-        _form = form; Original = original; OriginalName = name; Type = type; Modifiers = modifiers; DefaultValue = defaultValue;
-        CallSiteValue = callSiteValue; Named = named; Name = name;
+        _form = form;
+        Original = original;
+        OriginalName = name;
+        Type = type;
+        Modifiers = modifiers;
+        DefaultValue = defaultValue;
+        CallSiteValue = callSiteValue;
+        Named = named;
+        Name = name;
     }
 
     /// <summary>The parameter's index in the declaration; null for a parameter the form adds.</summary>
@@ -32,8 +39,11 @@ public sealed partial class SignatureParameterRow : ObservableObject
     public bool IsParams => Modifiers.Split(' ').Contains("params");
     public bool IsOptional => !string.IsNullOrWhiteSpace(DefaultValue);
 
-    [ObservableProperty] public partial string Name { get; set; }
-    [ObservableProperty] public partial bool IsRemoved { get; set; }
+    [ObservableProperty]
+    public partial string Name { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsRemoved { get; set; }
 
     /// <summary>The parameter as the new declaration writes it.</summary>
     public string Display => SignatureText.Parameter(Modifiers, Type, Name, DefaultValue);
@@ -46,18 +56,33 @@ public sealed partial class SignatureParameterRow : ObservableObject
         : IsRemoved ? "Removed · calls drop its argument"
         : Name != OriginalName ? "Was " + OriginalName : "";
 
-    partial void OnNameChanged(string value) { Changed(); }
-    partial void OnIsRemovedChanged(bool value) { Changed(); }
+    partial void OnNameChanged(string value)
+    {
+        Changed();
+    }
+
+    partial void OnIsRemovedChanged(bool value)
+    {
+        Changed();
+    }
 
     private void Changed()
     {
-        OnPropertyChanged(nameof(Display)); OnPropertyChanged(nameof(NameProblem)); OnPropertyChanged(nameof(Note)); OnPropertyChanged(nameof(RemoveLabel));
+        OnPropertyChanged(nameof(Display));
+        OnPropertyChanged(nameof(NameProblem));
+        OnPropertyChanged(nameof(Note));
+        OnPropertyChanged(nameof(RemoveLabel));
         _form.Refresh();
     }
 
-    [RelayCommand] private void MoveUp() => _form.Move(this, -1);
-    [RelayCommand] private void MoveDown() => _form.Move(this, 1);
-    [RelayCommand] private void ToggleRemove() => _form.ToggleRemove(this);
+    [RelayCommand]
+    private void MoveUp() => _form.Move(this, -1);
+
+    [RelayCommand]
+    private void MoveDown() => _form.Move(this, 1);
+
+    [RelayCommand]
+    private void ToggleRemove() => _form.ToggleRemove(this);
 }
 
 /// <summary>
@@ -66,13 +91,22 @@ public sealed partial class SignatureParameterRow : ObservableObject
 /// </summary>
 public sealed partial class ChangeSignatureFormViewModel(Func<ChangeSignatureFormViewModel, Task<string?>> submit) : ObservableObject
 {
-    [ObservableProperty] public partial bool IsOpen { get; private set; }
-    [ObservableProperty] public partial bool IsBusy { get; private set; }
+    [ObservableProperty]
+    public partial bool IsOpen { get; private set; }
+
+    [ObservableProperty]
+    public partial bool IsBusy { get; private set; }
+
     /// <summary>Why the worker refused the last attempt. The form stays open so the list can be changed.</summary>
-    [ObservableProperty] public partial string Error { get; set; } = "";
+    [ObservableProperty]
+    public partial string Error { get; set; } = "";
+
     /// <summary>Asks the view to focus the list; the view clears it once done.</summary>
-    [ObservableProperty] public partial bool FocusFirst { get; set; }
-    [ObservableProperty] public partial SignatureParameterRow? SelectedRow { get; set; }
+    [ObservableProperty]
+    public partial bool FocusFirst { get; set; }
+
+    [ObservableProperty]
+    public partial SignatureParameterRow? SelectedRow { get; set; }
 
     public ObservableCollection<SignatureParameterRow> Rows { get; } = [];
     public ChangeSignatureInfo? Info { get; private set; }
@@ -85,19 +119,30 @@ public sealed partial class ChangeSignatureFormViewModel(Func<ChangeSignatureFor
 
     public string Title => Info is null ? "Change signature" : $"Change signature: {Info.Name}";
     public string Preview => Info is null ? "" : SignatureText.Preview(Info.Prefix, Info.Open, Info.Close, Rows.Where(row => !row.IsRemoved).Select(row => row.Display));
+
     public string Reach => Info is null ? "" : CallsText(Info.CallSites, Info.Files) + (Info.RelatedMembers.Count == 0 ? ""
         : Info.RelatedMembers.Count == 1 ? $" · also changes {Info.RelatedMembers[0]}" : $" · also changes {Info.RelatedMembers.Count} related declarations");
+
     public string RelatedList => Info is null ? "" : string.Join(Environment.NewLine, Info.RelatedMembers);
 
     // ------------------------------------------------------------------ Add parameter
 
-    [ObservableProperty] public partial string NewType { get; set; } = "";
-    [ObservableProperty] public partial string NewName { get; set; } = "";
+    [ObservableProperty]
+    public partial string NewType { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string NewName { get; set; } = "";
+
     /// <summary>Written in the declaration; empty makes the parameter required.</summary>
-    [ObservableProperty] public partial string NewDefault { get; set; } = "";
+    [ObservableProperty]
+    public partial string NewDefault { get; set; } = "";
+
     /// <summary>Written at every call; may be empty when the parameter has a default value.</summary>
-    [ObservableProperty] public partial string NewCallSiteValue { get; set; } = "";
-    [ObservableProperty] public partial bool NewNamed { get; set; }
+    [ObservableProperty]
+    public partial string NewCallSiteValue { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool NewNamed { get; set; }
 
     /// <summary>What is wrong with the parameter about to be added, once something has been typed; null when it can be added.</summary>
     public string? AddProblem
@@ -112,6 +157,7 @@ public sealed partial class ChangeSignatureFormViewModel(Func<ChangeSignatureFor
             return null;
         }
     }
+
     public bool CanAdd => IsOpen && NewType.Trim().Length > 0 && NewName.Trim().Length > 0 && AddProblem is null;
 
     // ------------------------------------------------------------------ The whole list
@@ -138,12 +184,16 @@ public sealed partial class ChangeSignatureFormViewModel(Func<ChangeSignatureFor
 
     public bool HasChanges => Rows.Any(row => row.IsNew || row.IsRemoved || row.Name != row.OriginalName)
         || Rows.Where(row => !row.IsNew).Select(row => row.Original).Where((original, index) => original != index).Any();
+
     public bool CanReview => IsOpen && !IsBusy && HasChanges && Problem is null;
 
     /// <summary>Shows the form for the member <paramref name="info"/> describes.</summary>
     public void Open(EditorViewModel editor, ChangeSignatureRequest request, string content, ChangeSignatureInfo info)
     {
-        Editor = editor; Request = request; Content = content; Info = info;
+        Editor = editor;
+        Request = request;
+        Content = content;
+        Info = info;
         Rows.Clear();
         for (var index = 0; index < info.Parameters.Count; index++)
         {
@@ -156,7 +206,10 @@ public sealed partial class ChangeSignatureFormViewModel(Func<ChangeSignatureFor
         IsBusy = false;
         IsOpen = true;
         FocusFirst = true;
-        OnPropertyChanged(nameof(Title)); OnPropertyChanged(nameof(Reach)); OnPropertyChanged(nameof(RelatedList)); OnPropertyChanged(nameof(TypeNames));
+        OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(Reach));
+        OnPropertyChanged(nameof(RelatedList));
+        OnPropertyChanged(nameof(TypeNames));
         Refresh();
     }
 
@@ -181,7 +234,12 @@ public sealed partial class ChangeSignatureFormViewModel(Func<ChangeSignatureFor
 
     internal void ToggleRemove(SignatureParameterRow row)
     {
-        if (row.IsNew) { Rows.Remove(row); Refresh(); return; }
+        if (row.IsNew)
+        {
+            Rows.Remove(row);
+            Refresh();
+            return;
+        }
         row.IsRemoved = !row.IsRemoved;
         Error = "";
     }
@@ -206,14 +264,30 @@ public sealed partial class ChangeSignatureFormViewModel(Func<ChangeSignatureFor
         if (!CanReview) return;
         IsBusy = true;
         Error = "";
-        try { if (await submit(this) is { } error) Error = error; }
-        finally { IsBusy = false; }
+        try
+        {
+            if (await submit(this) is { } error) Error = error;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
     }
 
-    [RelayCommand] private void Cancel() => IsOpen = false;
+    [RelayCommand]
+    private void Cancel() => IsOpen = false;
 
-    [RelayCommand] private void MoveSelectedUp() { if (SelectedRow is { } row) Move(row, -1); }
-    [RelayCommand] private void MoveSelectedDown() { if (SelectedRow is { } row) Move(row, 1); }
+    [RelayCommand]
+    private void MoveSelectedUp()
+    {
+        if (SelectedRow is { } row) Move(row, -1);
+    }
+
+    [RelayCommand]
+    private void MoveSelectedDown()
+    {
+        if (SelectedRow is { } row) Move(row, 1);
+    }
 
     partial void OnNewTypeChanged(string value) => RefreshAdd();
     partial void OnNewNameChanged(string value) => RefreshAdd();
@@ -222,17 +296,28 @@ public sealed partial class ChangeSignatureFormViewModel(Func<ChangeSignatureFor
     partial void OnIsBusyChanged(bool value) => Refresh();
     partial void OnIsOpenChanged(bool value) => Refresh();
 
-    private void ClearNew() { NewType = ""; NewName = ""; NewDefault = ""; NewCallSiteValue = ""; NewNamed = false; }
+    private void ClearNew()
+    {
+        NewType = "";
+        NewName = "";
+        NewDefault = "";
+        NewCallSiteValue = "";
+        NewNamed = false;
+    }
 
     private void RefreshAdd()
     {
-        OnPropertyChanged(nameof(AddProblem)); OnPropertyChanged(nameof(CanAdd));
+        OnPropertyChanged(nameof(AddProblem));
+        OnPropertyChanged(nameof(CanAdd));
         AddParameterCommand.NotifyCanExecuteChanged();
     }
 
     internal void Refresh()
     {
-        OnPropertyChanged(nameof(Preview)); OnPropertyChanged(nameof(Problem)); OnPropertyChanged(nameof(HasChanges)); OnPropertyChanged(nameof(CanReview));
+        OnPropertyChanged(nameof(Preview));
+        OnPropertyChanged(nameof(Problem));
+        OnPropertyChanged(nameof(HasChanges));
+        OnPropertyChanged(nameof(CanReview));
         ReviewCommand.NotifyCanExecuteChanged();
         RefreshAdd();
     }

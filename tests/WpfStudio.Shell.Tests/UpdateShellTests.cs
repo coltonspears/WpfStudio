@@ -18,6 +18,7 @@ public sealed class UpdateShellTests
     {
         public List<ProcessStartInfo> Started { get; } = [];
         public bool Fail { get; set; }
+
         public void Start(ProcessStartInfo start)
         {
             if (Fail) throw new InvalidOperationException("No such file.");

@@ -17,10 +17,22 @@ internal sealed class McpAccessGuard(StudioMcpOptions options)
 
     public async Task InvokeAsync(HttpContext context, RequestDelegate next)
     {
-        if (context.Connection.RemoteIpAddress is not { } remote || !IPAddress.IsLoopback(remote)) { await Refuse(context, StatusCodes.Status403Forbidden, "This server accepts connections from this machine only."); return; }
-        if (!IsLocalHost(context.Request.Host)) { await Refuse(context, StatusCodes.Status403Forbidden, "The Host header does not name this machine."); return; }
+        if (context.Connection.RemoteIpAddress is not { } remote || !IPAddress.IsLoopback(remote))
+        {
+            await Refuse(context, StatusCodes.Status403Forbidden, "This server accepts connections from this machine only.");
+            return;
+        }
+        if (!IsLocalHost(context.Request.Host))
+        {
+            await Refuse(context, StatusCodes.Status403Forbidden, "The Host header does not name this machine.");
+            return;
+        }
         // A browser sends Origin with every cross-site request; a local client either sends none or names this machine.
-        if (context.Request.Headers.Origin is { Count: > 0 } origin && !origin.All(IsLocalOrigin)) { await Refuse(context, StatusCodes.Status403Forbidden, "Requests from web pages are not accepted."); return; }
+        if (context.Request.Headers.Origin is { Count: > 0 } origin && !origin.All(IsLocalOrigin))
+        {
+            await Refuse(context, StatusCodes.Status403Forbidden, "Requests from web pages are not accepted.");
+            return;
+        }
         if (!HasToken(context.Request))
         {
             context.Response.Headers.WWWAuthenticate = "Bearer realm=\"WpfStudio\"";

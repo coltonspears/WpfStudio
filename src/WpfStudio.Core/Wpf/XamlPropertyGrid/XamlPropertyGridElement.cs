@@ -101,8 +101,13 @@ public static class XamlPropertyGridReader
 
     internal static bool TryParse(string text, out XamlPropertySourceDocument? document, out string? error)
     {
-        document = null; error = null;
-        try { document = XamlPropertySourceDocument.Parse(text); return true; }
+        document = null;
+        error = null;
+        try
+        {
+            document = XamlPropertySourceDocument.Parse(text);
+            return true;
+        }
         catch (XmlException exception)
         {
             error = exception.LineNumber > 0

@@ -16,6 +16,7 @@ public sealed class CoverageTests
     private static CoberturaReport Read(string xml) => CoberturaReader.Read(new MemoryStream(Encoding.UTF8.GetBytes(xml)));
     private static CoveragePathMapper Mapper(params string[] files) => new(files.Length == 0 ? Workspace : files, _ => false);
     private static CoverageResult Merge(params string[] xml) => CoverageMerger.Merge(xml.Select(Read), Mapper(), "test", RanAt, _ => null);
+
     private static CoverageType Type(CoverageResult result, string assembly, string fullName) =>
         Assert.Single(Assert.Single(result.Assemblies, each => each.Name == assembly).Types, type => type.FullName == fullName);
 
@@ -223,8 +224,14 @@ public sealed class CoverageTests
     {
         var file = Path.Combine(Path.GetTempPath(), "WpfStudio-Coverage-" + Guid.NewGuid().ToString("N") + ".cs");
         File.WriteAllText(file, "class A { }");
-        try { Assert.Equal<(string, bool)?>((file, true), new CoveragePathMapper([]).Map([], file)); }
-        finally { File.Delete(file); }
+        try
+        {
+            Assert.Equal<(string, bool)?>((file, true), new CoveragePathMapper([]).Map([], file));
+        }
+        finally
+        {
+            File.Delete(file);
+        }
     }
 
     [Theory]
@@ -271,7 +278,10 @@ public sealed class CoverageTests
             // A file that is not here has nothing to compare with.
             Assert.False(new FileCoverage("x.cs", false, [], null).Matches(""));
         }
-        finally { Directory.Delete(folder, recursive: true); }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
     }
 
     [Fact]
@@ -355,7 +365,10 @@ public sealed class CoverageTests
             store.Delete(@"C:\src\Shop\Shop.sln");
             Assert.Null(await store.LoadAsync(@"C:\src\Shop\Shop.sln", Workspace));
         }
-        finally { Directory.Delete(data, recursive: true); }
+        finally
+        {
+            Directory.Delete(data, recursive: true);
+        }
     }
 
     // ------------------------------------------------------------------ Collecting
@@ -396,7 +409,10 @@ public sealed class CoverageTests
             // A solution's projects run in one go, and each has the Microsoft collector.
             Assert.Equal(CoverageCollector.Microsoft, CoverageCollectors.Choose(Path.Combine(folder, "Shop.sln")).Collector);
         }
-        finally { Directory.Delete(folder, recursive: true); }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
     }
 
     [Fact]

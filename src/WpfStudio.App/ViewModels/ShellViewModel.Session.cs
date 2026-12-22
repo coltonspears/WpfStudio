@@ -26,7 +26,10 @@ public sealed partial class ShellViewModel : ISessionHost
         _openTabs.CollectionChanged += (_, change) => Session.TabsChanged(change);
         PropertyChanged += SessionShellChanged;
         // An image coming to the front from another image or from a tool pane changes no editor, so nothing above reports it.
-        Images.PropertyChanged += (_, args) => { if (args.PropertyName == nameof(ImageDocumentsViewModel.Active) && Images.Active is not null) Session.ActiveTabChanged(); };
+        Images.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(ImageDocumentsViewModel.Active) && Images.Active is not null) Session.ActiveTabChanged();
+        };
         LayoutRestoreRequested += Session.StartupFinished;
         // Raised as WpfStudio closes, once unsaved documents were dealt with and while the tabs are still open (and by Save current layout).
         LayoutSaveRequested += Session.Closing;
@@ -55,29 +58,41 @@ public sealed partial class ShellViewModel : ISessionHost
     CancellationToken ISessionHost.Lifetime => _lifetime.Token;
     Task<DocumentState?> ISessionHost.PrefetchAsync(string path, CancellationToken token) => DocumentSessions.PrefetchDocumentAsync(path, token);
     void ISessionHost.AddDocument(DocumentState state) => AddDocument(state);
-    void ISessionHost.ReleasePrefetched(DocumentState state) { if (!Documents.Any(document => ReferenceEquals(document.State, state))) _store.Close(state); }
+
+    void ISessionHost.ReleasePrefetched(DocumentState state)
+    {
+        if (!Documents.Any(document => ReferenceEquals(document.State, state))) _store.Close(state);
+    }
+
     IReadOnlyList<IDocumentTab> ISessionHost.Tabs => _openTabs;
     IDocumentTab? ISessionHost.ActiveTab => ActiveTab;
     void ISessionHost.Activate(IDocumentTab tab) => ActivateTab(tab);
+
     bool ISessionHost.AddImage(string path)
     {
         if (FileTypes.For(path).Opening != FileOpening.Image) return false;
         // A file deleted since it was found is only counted as gone, by the restore that asked for it.
-        Images.OpenAsync(path).Forget(fault => { if (fault is not FileNotFoundException) ReportBackgroundFault(fault); });
+        Images.OpenAsync(path).Forget(fault =>
+        {
+            if (fault is not FileNotFoundException) ReportBackgroundFault(fault);
+        });
         return true;
     }
+
     Task<bool> ISessionHost.CloseTabAsync(IDocumentTab tab)
     {
         if (tab is EditorViewModel document) return CloseDocumentAsync(document);
         if (tab is ImageDocumentViewModel image) CloseImage(image);
         return Task.FromResult(true);
     }
+
     void ISessionHost.Pin(IDocumentTab tab)
     {
         tab.IsPinned = true;
         KeepPinnedFirst();
         SavePinsAsync(except: null).Forget(ReportBackgroundFault);
     }
+
     bool ISessionHost.IsClosingByHand(string path)
     {
         // The newest entry of the closed-tab stack, if it is new since the last tab left: a tab closed on its own is pushed just before
@@ -87,5 +102,6 @@ public sealed partial class ShellViewModel : ISessionHost
         _sessionClosedTop = top;
         return byHand;
     }
+
     void ISessionHost.ReportBackgroundFault(Exception fault) => ReportBackgroundFault(fault);
 }

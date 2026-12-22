@@ -16,10 +16,16 @@ public static class StoreMerge
         {
             var name = value.Key.Trim();
             var existing = target.FirstOrDefault(variable => variable.Key.Trim() == name);
-            if (existing is null) { target.Add(ApiJson.Clone(value)); changed = true; }
+            if (existing is null)
+            {
+                target.Add(ApiJson.Clone(value));
+                changed = true;
+            }
             else if (existing.Value != value.Value || !existing.Enabled || value.Secret && !existing.Secret)
             {
-                existing.Value = value.Value; existing.Enabled = true; existing.Secret |= value.Secret;
+                existing.Value = value.Value;
+                existing.Enabled = true;
+                existing.Secret |= value.Secret;
                 changed = true;
             }
         }

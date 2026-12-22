@@ -15,7 +15,9 @@ public sealed class AppearanceReader(Action changed)
     public void Clear(string status)
     {
         ++_sequence;
-        _read?.Cancel(); _read?.Dispose(); _read = null;
+        _read?.Cancel();
+        _read?.Dispose();
+        _read = null;
         Details.Clear(status);
         changed();
     }
@@ -36,11 +38,20 @@ public sealed class AppearanceReader(Action changed)
         {
             var response = await read(request, token);
             if (!Current()) return;
-            if (response.Request != request) { Details.Clear("Appearance response did not match the selected property. Refresh to try again."); return; }
+            if (response.Request != request)
+            {
+                Details.Clear("Appearance response did not match the selected property. Refresh to try again.");
+                return;
+            }
             Details.Apply(response.Snapshot);
         }
-        catch (OperationCanceledException) { if (Current()) Details.Clear("Appearance request cancelled. Refresh to try again."); }
+        catch (OperationCanceledException)
+        {
+            if (Current()) Details.Clear("Appearance request cancelled. Refresh to try again.");
+        }
         catch (Exception exception) when (exception is not OutOfMemoryException)
-        { if (Current()) Details.Clear("Appearance unavailable: " + exception.Message); }
+        {
+            if (Current()) Details.Clear("Appearance unavailable: " + exception.Message);
+        }
     }
 }

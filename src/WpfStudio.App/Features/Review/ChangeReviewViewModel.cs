@@ -16,7 +16,8 @@ public sealed class ChangeReviewFile
     {
         Change = change;
         var diff = TextDiff.Compute(change.Before, change.After);
-        Added = diff.AddedLines; Removed = diff.RemovedLines;
+        Added = diff.AddedLines;
+        Removed = diff.RemovedLines;
         IsNew = change.Before.Length == 0 && change.After.Length > 0;
         IsDeleted = change.After.Length == 0 && change.Before.Length > 0;
         Name = Path.GetFileName(change.Path);
@@ -59,7 +60,8 @@ public sealed partial class ChangeReviewViewModel : ObservableObject
 
     public ChangeReviewViewModel(IChangeReviewHost host, IUiDispatcher dispatcher)
     {
-        _host = host; _dispatcher = dispatcher;
+        _host = host;
+        _dispatcher = dispatcher;
         // A review adds its files one at a time; summarize them once, after the batch.
         Changes.CollectionChanged += (_, _) =>
         {
@@ -71,12 +73,23 @@ public sealed partial class ChangeReviewViewModel : ObservableObject
 
     public ObservableCollection<FileChange> Changes { get; } = [];
     public ObservableCollection<ChangeReviewFile> Files { get; } = [];
-    [ObservableProperty] public partial bool IsOpen { get; private set; }
+
+    [ObservableProperty]
+    public partial bool IsOpen { get; private set; }
+
     partial void OnIsOpenChanged(bool value) => _host.ReviewOpenChanged();
-    [ObservableProperty] public partial string Title { get; private set; } = "Preview changes";
-    [ObservableProperty] public partial string Warnings { get; private set; } = "";
-    [ObservableProperty] public partial FileChange? SelectedChange { get; set; }
-    [ObservableProperty] public partial ChangeReviewFile? SelectedFile { get; set; }
+
+    [ObservableProperty]
+    public partial string Title { get; private set; } = "Preview changes";
+
+    [ObservableProperty]
+    public partial string Warnings { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial FileChange? SelectedChange { get; set; }
+
+    [ObservableProperty]
+    public partial ChangeReviewFile? SelectedFile { get; set; }
 
     public string Summary
     {
@@ -86,21 +99,45 @@ public sealed partial class ChangeReviewViewModel : ObservableObject
             return $"{Files.Count} file{(Files.Count == 1 ? "" : "s")}" + (added > 0 ? $" · +{added}" : "") + (removed > 0 ? $" −{removed}" : "");
         }
     }
+
     public bool HasManyFiles => Files.Count > 1;
 
     /// <summary>Opens the review and completes with true when the user applies the changes. False when cancelled, empty or already open.</summary>
     public async Task<bool> ShowAsync(string title, IReadOnlyList<FileChange> changes, string warnings)
     {
-        if (_completion is { Task.IsCompleted: false }) { _host.ReportStatus("Finish the current change preview first"); return false; }
-        if (changes.Count == 0) { _host.ReportStatus("No changes required"); return false; }
-        Title = title; Warnings = warnings;
-        Changes.Clear(); foreach (var change in changes) Changes.Add(change);
+        if (_completion is { Task.IsCompleted: false })
+        {
+            _host.ReportStatus("Finish the current change preview first");
+            return false;
+        }
+        if (changes.Count == 0)
+        {
+            _host.ReportStatus("No changes required");
+            return false;
+        }
+        Title = title;
+        Warnings = warnings;
+        Changes.Clear();
+        foreach (var change in changes) Changes.Add(change);
         SelectedChange = changes[0];
-        _completion = new(TaskCreationOptions.RunContinuationsAsynchronously); IsOpen = true;
+        _completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        IsOpen = true;
         return await _completion.Task;
     }
-    [RelayCommand] private void Accept() { IsOpen = false; _completion?.TrySetResult(true); }
-    [RelayCommand] private void Cancel() { IsOpen = false; _completion?.TrySetResult(false); }
+
+    [RelayCommand]
+    private void Accept()
+    {
+        IsOpen = false;
+        _completion?.TrySetResult(true);
+    }
+
+    [RelayCommand]
+    private void Cancel()
+    {
+        IsOpen = false;
+        _completion?.TrySetResult(false);
+    }
 
     private void RebuildFiles()
     {
@@ -134,6 +171,7 @@ public sealed partial class ChangeReviewViewModel : ObservableObject
     {
         if (value is not null && !ReferenceEquals(value.Change, SelectedChange)) SelectedChange = value.Change;
     }
+
     partial void OnSelectedChangeChanged(FileChange? value)
     {
         if (!ReferenceEquals(SelectedFile?.Change, value)) SelectedFile = Files.FirstOrDefault(file => ReferenceEquals(file.Change, value));

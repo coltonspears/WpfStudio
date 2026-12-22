@@ -14,9 +14,13 @@ public sealed partial class ShellViewModel
     private async Task ApplyXamlCodeActionCoreAsync(EditorViewModel editor, XamlCodeAction action)
     {
         var state = editor.State;
-        var version = state.Version; var content = state.Content;
-        var contextRevision = editor.XamlContextRevision; var selectionRevision = editor.QuickFixContextRevision;
-        var caret = state.CaretOffset; var selectionStart = editor.SelectionStart; var selectionLength = editor.SelectionLength;
+        var version = state.Version;
+        var content = state.Content;
+        var contextRevision = editor.XamlContextRevision;
+        var selectionRevision = editor.QuickFixContextRevision;
+        var caret = state.CaretOffset;
+        var selectionStart = editor.SelectionStart;
+        var selectionLength = editor.SelectionLength;
         var additional = action.AdditionalEdits ?? [];
         var edits = new[] { action.Edit }.Concat(additional).ToArray();
         bool SourceCurrent() => !_disposed && ReferenceEquals(ActiveDocument, editor) && Documents.Contains(editor)
@@ -68,7 +72,10 @@ public sealed partial class ShellViewModel
         {
             var changedEditor = Documents.FirstOrDefault(document => document.State.Path.Equals(change.Path, StringComparison.OrdinalIgnoreCase));
             if (changedEditor is null) continue;
-            try { await changedEditor.SyncAsync(_lifetime.Token); }
+            try
+            {
+                await changedEditor.SyncAsync(_lifetime.Token);
+            }
             catch (Exception exception)
             {
                 Status = action.Title + ". Applied in the editor; language-service refresh is pending.";

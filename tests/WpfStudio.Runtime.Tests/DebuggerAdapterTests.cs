@@ -53,7 +53,10 @@ public sealed class DebuggerAdapterTests
             model.SelectedProcess = model.Processes.First(process => process.Id == other.Id);
             Assert.Equal(other.Id, model.AttachProcessId);
         }
-        finally { other.Kill(true); }
+        finally
+        {
+            other.Kill(true);
+        }
     }
 
     private sealed class FakeAdapters : IDebugAdapterProvider
@@ -63,13 +66,23 @@ public sealed class DebuggerAdapterTests
         public int Installs { get; private set; }
         public string Description => "the fake adapter";
         public string? Locate() => Located;
-        public Task<string> InstallAsync(IProgress<string>? progress = null, CancellationToken cancellationToken = default) { Installs++; return Task.FromResult(Installed); }
+
+        public Task<string> InstallAsync(IProgress<string>? progress = null, CancellationToken cancellationToken = default)
+        {
+            Installs++;
+            return Task.FromResult(Installed);
+        }
     }
 
     private sealed class Inline : IUiDispatcher
     {
         public void Post(Action action) => action();
-        public Task InvokeAsync(Action action, CancellationToken cancellationToken = default) { action(); return Task.CompletedTask; }
+
+        public Task InvokeAsync(Action action, CancellationToken cancellationToken = default)
+        {
+            action();
+            return Task.CompletedTask;
+        }
     }
 }
 

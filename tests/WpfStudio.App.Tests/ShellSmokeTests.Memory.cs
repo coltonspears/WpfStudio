@@ -13,13 +13,20 @@ public sealed partial class ShellSmokeTests
 {
     private static async Task VerifyMemoryProfilerAsync(string root, MainWindow window, DockingManager manager, ShellViewModel shell)
     {
-        shell.ShowToolCommand.Execute("Profiler"); await Idle();
+        shell.ShowToolCommand.Execute("Profiler");
+        await Idle();
         var tab = manager.Layout.Descendents().OfType<LayoutDocument>().Single(d => d.ContentId == "Profiler");
         var pane = Descendants<MemoryProfilerPane>((System.Windows.DependencyObject)tab.Content).Single();
-        Assert.Same(shell.MemoryProfiler, pane.DataContext); Assert.Equal("Profiler", shell.ActiveWorkbench);
+        Assert.Same(shell.MemoryProfiler, pane.DataContext);
+        Assert.Equal("Profiler", shell.ActiveWorkbench);
         var focused = Environment.GetEnvironmentVariable("WPFSTUDIO_TEST_MEMORY_ONLY") == "1";
         // The focused run gives the docked workbench a desktop-sized document area for review screenshots.
-        if (focused) { window.Width = 1880; window.Height = 1120; await Idle(); }
+        if (focused)
+        {
+            window.Width = 1880;
+            window.Height = 1120;
+            await Idle();
+        }
         Assert.True(pane.ActualHeight > 300);
         Screenshot(pane, Path.Combine(root, "artifacts/screenshots/memory-empty.png"));
         var configuration = typeof(ShellSmokeTests).Assembly.GetCustomAttribute<AssemblyConfigurationAttribute>()!.Configuration;
@@ -39,11 +46,16 @@ public sealed partial class ShellSmokeTests
             // The empty state watches the selected process live while the pane is visible.
             using (var live = new CancellationTokenSource(TimeSpan.FromSeconds(20)))
                 while (model.Timeline.LiveSamples.Count < 3) await Task.Delay(50, live.Token);
-            Assert.True(model.Timeline.IsMonitorActive); Assert.Contains("Private", model.Timeline.LiveMemoryText);
-            await Idle(); Screenshot(pane, Path.Combine(root, "artifacts/screenshots/memory-empty-live.png"));
+            Assert.True(model.Timeline.IsMonitorActive);
+            Assert.Contains("Private", model.Timeline.LiveMemoryText);
+            await Idle();
+            Screenshot(pane, Path.Combine(root, "artifacts/screenshots/memory-empty-live.png"));
             await model.CaptureCommand.ExecuteAsync(null);
-            Assert.True(model.HasCapture, model.Status); Assert.True(model.Summary!.IsComplete, model.Status);
-            Assert.Equal(5, model.Kpis.Count); Assert.NotEmpty(model.GenerationSegments); Assert.NotEmpty(model.CompositionItems);
+            Assert.True(model.HasCapture, model.Status);
+            Assert.True(model.Summary!.IsComplete, model.Status);
+            Assert.Equal(5, model.Kpis.Count);
+            Assert.NotEmpty(model.GenerationSegments);
+            Assert.NotEmpty(model.CompositionItems);
             Assert.NotEmpty(model.Summary.TopRetainers!);
             using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(60));
             while (model.Retention.DominatorRoots.Count == 0 || model.Browser.IsInspecting) await Task.Delay(20, deadline.Token);
@@ -60,7 +72,8 @@ public sealed partial class ShellSmokeTests
             while (model.Browser.Details?.Object.Type != pageType.Name || model.Browser.IsInspecting || model.Flow is null || model.IsLoadingFlow) await Task.Delay(20, deadline.Token);
             Assert.Contains(model.Flow!.Nodes, n => n.Kind == "Static" && n.Label.Contains("Cache.Pages"));
             Assert.Equal(3, model.Flow.Nodes.Single(n => n.Kind == "Target").Count);
-            Assert.NotEmpty(model.Browser.RootPaths); Assert.Contains(model.Browser.FieldNodes, f => f.Name == "CustomerId");
+            Assert.NotEmpty(model.Browser.RootPaths);
+            Assert.Contains(model.Browser.FieldNodes, f => f.Name == "CustomerId");
             await Idle();
             var sankey = Descendants<MemorySankey>(pane).Single();
             Assert.True(sankey.ActualWidth > 300 && sankey.ActualHeight > 150, $"Sankey is {sankey.ActualWidth} × {sankey.ActualHeight}");
@@ -79,22 +92,31 @@ public sealed partial class ShellSmokeTests
             Assert.Contains(typeRow.ContextMenu!.Items.OfType<System.Windows.Controls.MenuItem>(), i => (string)i.Header == "Group instances by retention");
 
             // Grouping: all three pages share one static retention path; their payload arrays are identical.
-            model.TypeDetailTab = 1; model.InstanceGrouping = "Retention";
+            model.TypeDetailTab = 1;
+            model.InstanceGrouping = "Retention";
             while (model.GroupRows.Count == 0 || model.IsLoadingGroups) await Task.Delay(20, deadline.Token);
             var cacheGroup = model.GroupRows.First();
-            Assert.Equal(3, cacheGroup.Group.Count); Assert.True(cacheGroup.IsRoot); Assert.True(cacheGroup.HasSteps);
-            cacheGroup.IsExpanded = true; await Idle();
+            Assert.Equal(3, cacheGroup.Group.Count);
+            Assert.True(cacheGroup.IsRoot);
+            Assert.True(cacheGroup.HasSteps);
+            cacheGroup.IsExpanded = true;
+            await Idle();
             Screenshot(pane, Path.Combine(root, "artifacts/screenshots/memory-groups.png"));
             var bytesType = model.Types.Single(t => t.Name == "System.Byte[]");
-            model.InstanceGrouping = "Value"; model.OpenTypeCommand.Execute(bytesType.Key);
+            model.InstanceGrouping = "Value";
+            model.OpenTypeCommand.Execute(bytesType.Key);
             while (model.InstanceGroups?.TypeKey != bytesType.Key || model.IsLoadingGroups) await Task.Delay(20, deadline.Token);
             Assert.Contains(model.GroupRows, g => g.Kind == "Value" && g.Group.Count == 3 && g.HasWaste);
-            await Idle(); Screenshot(pane, Path.Combine(root, "artifacts/screenshots/memory-groups-value.png"));
-            model.InstanceGrouping = "None"; model.TypeDetailTab = 0; model.OpenTypeCommand.Execute(pageType.Key);
+            await Idle();
+            Screenshot(pane, Path.Combine(root, "artifacts/screenshots/memory-groups-value.png"));
+            model.InstanceGrouping = "None";
+            model.TypeDetailTab = 0;
+            model.OpenTypeCommand.Execute(pageType.Key);
             while (model.Objects.FirstOrDefault()?.TypeKey != pageType.Key || model.Browser.IsInspecting) await Task.Delay(20, deadline.Token);
 
             // Graph: vertical layout with roots on top and a minimap.
-            model.SelectedView = MemoryProfilerViewModel.GraphView; await Idle();
+            model.SelectedView = MemoryProfilerViewModel.GraphView;
+            await Idle();
             var graph = Descendants<MemoryGraphSurface>(pane).Single();
             Assert.True(graph.ActualWidth > 300 && graph.ActualHeight > 200, $"Graph is {graph.ActualWidth} × {graph.ActualHeight}");
             Assert.Contains(model.Graph!.References, r => r.Label.StartsWith("Static ", StringComparison.Ordinal));
@@ -104,17 +126,22 @@ public sealed partial class ShellSmokeTests
             await model.ExpandGraphCommand.ExecuteAsync(new GraphExpandRequest(focusNode.Object.Id, false));
             Assert.True(model.Graph.Nodes.Count >= owners);
             var inlineWidth = graph.ActualWidth;
-            model.ToggleGraphFocusCommand.Execute(null); await Idle();
+            model.ToggleGraphFocusCommand.Execute(null);
+            await Idle();
             Assert.False(model.IsBrowserVisible);
             Assert.True(graph.ActualWidth >= inlineWidth + 250, $"Focused graph is {graph.ActualWidth} wide; inline it was {inlineWidth}");
             Screenshot(pane, Path.Combine(root, "artifacts/screenshots/memory-graph-focus.png"));
-            model.ToggleGraphFocusCommand.Execute(null); await Idle();
-            MemoryGraphSurface.FitGraphCommand.Execute(null, graph); await Idle();
+            model.ToggleGraphFocusCommand.Execute(null);
+            await Idle();
+            MemoryGraphSurface.FitGraphCommand.Execute(null, graph);
+            await Idle();
             var initialZoom = graph.Zoom;
-            MemoryGraphSurface.ZoomInCommand.Execute(null, graph); Assert.True(graph.Zoom > initialZoom);
+            MemoryGraphSurface.ZoomInCommand.Execute(null, graph);
+            Assert.True(graph.Zoom > initialZoom);
 
             // Retention: dominator tree and treemap.
-            model.SelectedView = MemoryProfilerViewModel.RetentionView; await Idle();
+            model.SelectedView = MemoryProfilerViewModel.RetentionView;
+            await Idle();
             Assert.NotEmpty(model.Retention.RetentionMapItems);
             Screenshot(pane, Path.Combine(root, "artifacts/screenshots/memory-retention.png"));
             model.Retention.RetentionChart = "Sunburst";
@@ -130,22 +157,29 @@ public sealed partial class ShellSmokeTests
             // Why alive, then the shared-root and exclusive-release estimates.
             model.SelectedView = MemoryProfilerViewModel.TypesView;
             await model.Browser.InspectObjectCommand.ExecuteAsync(model.Objects[0].Id);
-            model.Browser.InspectorTab = MemoryProfilerViewModel.RootsTab; await Idle();
+            model.Browser.InspectorTab = MemoryProfilerViewModel.RootsTab;
+            await Idle();
             Screenshot(pane, Path.Combine(root, "artifacts/screenshots/memory-roots.png"));
             model.Browser.SelectedReference = model.Browser.Details!.Incoming.First(r => !r.IsRoot && r.Owner.Contains("[]"));
-            await model.Browser.EstimateReferenceCommand.ExecuteAsync(null); await Idle();
+            await model.Browser.EstimateReferenceCommand.ExecuteAsync(null);
+            await Idle();
             Assert.True(model.Browser.ReleaseEstimate!.SelectedObjectRemainsReachable);
             Assert.NotNull(model.Browser.ReleaseEstimate.RemainingRootPath);
             Assert.Equal(MemoryProfilerViewModel.KeepsAliveTab, model.Browser.InspectorTab);
             Screenshot(pane, Path.Combine(root, "artifacts/screenshots/memory-shared-root.png"));
-            await model.Browser.EstimateObjectCommand.ExecuteAsync(null); await Idle();
-            Assert.True(model.Browser.ReleaseEstimate.ReclaimableBytes >= 65_536); Assert.False(model.Browser.ReleaseEstimate.SelectedObjectRemainsReachable);
+            await model.Browser.EstimateObjectCommand.ExecuteAsync(null);
+            await Idle();
+            Assert.True(model.Browser.ReleaseEstimate.ReclaimableBytes >= 65_536);
+            Assert.False(model.Browser.ReleaseEstimate.SelectedObjectRemainsReachable);
             Screenshot(pane, Path.Combine(root, "artifacts/screenshots/memory-release.png"));
-            shell.Theme.Apply("Light"); await Idle();
+            shell.Theme.Apply("Light");
+            await Idle();
             Screenshot(pane, Path.Combine(root, "artifacts/screenshots/memory-release-light.png"));
-            model.SelectedView = MemoryProfilerViewModel.OverviewView; await Idle();
+            model.SelectedView = MemoryProfilerViewModel.OverviewView;
+            await Idle();
             Screenshot(pane, Path.Combine(root, "artifacts/screenshots/memory-overview-light.png"));
-            model.SelectedView = MemoryProfilerViewModel.GraphView; await Idle();
+            model.SelectedView = MemoryProfilerViewModel.GraphView;
+            await Idle();
             Screenshot(pane, Path.Combine(root, "artifacts/screenshots/memory-graph-light.png"));
             shell.Theme.Apply(shell.ThemeName);
 
@@ -158,14 +192,20 @@ public sealed partial class ShellSmokeTests
             Assert.Contains(model.GrowthRows, g => g.Type.Key == pageType.Key);
             model.SelectedView = MemoryProfilerViewModel.OverviewView;
             while (model.Browser.IsInspecting) await Task.Delay(20, deadline.Token);
-            await Idle(); Screenshot(pane, Path.Combine(root, "artifacts/screenshots/memory-comparison.png"));
-            model.TypeSort = "Growth since baseline"; model.TypeFilter = "RetentionFixture"; model.SelectedView = MemoryProfilerViewModel.TypesView;
-            await Idle(); Screenshot(pane, Path.Combine(root, "artifacts/screenshots/memory-comparison-types.png"));
+            await Idle();
+            Screenshot(pane, Path.Combine(root, "artifacts/screenshots/memory-comparison.png"));
+            model.TypeSort = "Growth since baseline";
+            model.TypeFilter = "RetentionFixture";
+            model.SelectedView = MemoryProfilerViewModel.TypesView;
+            await Idle();
+            Screenshot(pane, Path.Combine(root, "artifacts/screenshots/memory-comparison-types.png"));
             model.TypeFilter = "";
 
             // Snapshots: history, live timeline and type changes; a third capture confirms steady growth.
-            model.SelectedView = MemoryProfilerViewModel.SnapshotsView; await Idle();
-            Assert.Equal(2, model.Snapshots.Count); Assert.True(model.HasComparison);
+            model.SelectedView = MemoryProfilerViewModel.SnapshotsView;
+            await Idle();
+            Assert.Equal(2, model.Snapshots.Count);
+            Assert.True(model.HasComparison);
             Assert.Contains(model.ComparisonRows, r => r.Key == pageType.Key && r.CountDelta == 1);
             Screenshot(pane, Path.Combine(root, "artifacts/screenshots/memory-snapshots.png"));
             await Command(fixture, "grow");
@@ -175,24 +215,42 @@ public sealed partial class ShellSmokeTests
             Assert.True(model.ComparisonRows.First(r => r.Key == pageType.Key).GrowsEveryTime);
             Assert.Contains(model.Findings, f => f.Insight.Id == "steady-growth");
             Assert.Equal(3, model.TimelineMarkers.Count);
-            await Idle(); Screenshot(pane, Path.Combine(root, "artifacts/screenshots/memory-snapshots-steady.png"));
-            shell.Theme.Apply("Light"); await Idle();
+            await Idle();
+            Screenshot(pane, Path.Combine(root, "artifacts/screenshots/memory-snapshots-steady.png"));
+            shell.Theme.Apply("Light");
+            await Idle();
             Screenshot(pane, Path.Combine(root, "artifacts/screenshots/memory-snapshots-light.png"));
-            shell.Theme.Apply(shell.ThemeName); await Idle();
+            shell.Theme.Apply(shell.ThemeName);
+            await Idle();
             // A short docked workbench still leaves room for the views and the browser.
-            if (focused) { pane.Height = 460; await Idle(); Screenshot(pane, Path.Combine(root, "artifacts/screenshots/memory-short.png")); pane.Height = double.NaN; await Idle(); }
+            if (focused)
+            {
+                pane.Height = 460;
+                await Idle();
+                Screenshot(pane, Path.Combine(root, "artifacts/screenshots/memory-short.png"));
+                pane.Height = double.NaN;
+                await Idle();
+            }
             await model.CloseCaptureCommand.ExecuteAsync(null);
-            Assert.False(model.HasCapture); Assert.False(fixture.HasExited);
+            Assert.False(model.HasCapture);
+            Assert.False(fixture.HasExited);
             // Closing/reopening the docked workbench preserves its view model and pinned baseline.
-            tab.Close(); await Idle(); shell.ShowToolCommand.Execute("Profiler"); await Idle();
+            tab.Close();
+            await Idle();
+            shell.ShowToolCommand.Execute("Profiler");
+            await Idle();
             Assert.True(model.HasBaseline);
             Assert.Same(pane, Descendants<MemoryProfilerPane>((System.Windows.DependencyObject)manager.Layout.Descendents().OfType<LayoutDocument>().Single(d => d.ContentId == "Profiler").Content).Single());
         }
-        finally { if (!fixture.HasExited) fixture.Kill(); }
+        finally
+        {
+            if (!fixture.HasExited) fixture.Kill();
+        }
 
         static async Task Command(Process process, string command)
         {
-            await process.StandardInput.WriteLineAsync(command); await process.StandardInput.FlushAsync();
+            await process.StandardInput.WriteLineAsync(command);
+            await process.StandardInput.FlushAsync();
             Assert.Equal("DONE", await process.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(10)));
         }
     }

@@ -20,7 +20,11 @@ public sealed partial class GitDailyWorkTests
         var dialogs = new Answers();
         var seen = new List<string>();
         // file.cs is clean on disk; the editor holds an unsaved edit that saving writes out.
-        Task<bool> Save(CancellationToken _) { File.WriteAllText(f.File("file.cs"), "unsaved edit\n"); return Task.FromResult(true); }
+        Task<bool> Save(CancellationToken _)
+        {
+            File.WriteAllText(f.File("file.cs"), "unsaved edit\n");
+            return Task.FromResult(true);
+        }
         using var model = new GitViewModel(f.Service, new NoDesktop(), Save) { Dialogs = dialogs, BeforeDiscard = (paths, _) => { seen.AddRange(paths); return Task.CompletedTask; } };
         await model.SetWorkspaceAsync(f.Root);
         var head = model.CommitHistory.History[0];
@@ -48,7 +52,11 @@ public sealed partial class GitDailyWorkTests
         await f.InitialCommitAsync();
         await File.WriteAllTextAsync(f.File("file.cs"), "changed\n");
         var dialogs = new Answers();
-        Task<bool> Save(CancellationToken _) { File.WriteAllText(f.File("file.cs"), "one\ntwo\nthree\nfour\n"); return Task.FromResult(true); }
+        Task<bool> Save(CancellationToken _)
+        {
+            File.WriteAllText(f.File("file.cs"), "one\ntwo\nthree\nfour\n");
+            return Task.FromResult(true);
+        }
         using var model = new GitViewModel(f.Service, new NoDesktop(), Save) { Dialogs = dialogs };
         await model.SetWorkspaceAsync(f.Root);
         dialogs.Confirmations.Enqueue(false);
@@ -360,6 +368,7 @@ public sealed partial class GitDailyWorkTests
     private sealed class FailingRecycleBin(IGitRecycleBin inner, string failOn) : IGitRecycleBin
     {
         public string Name => inner.Name;
+
         public void Recycle(string path)
         {
             if (path == failOn) throw new IOException("The file is in use.");
@@ -381,7 +390,11 @@ public sealed partial class GitDailyWorkTests
         var dialogs = new Answers();
         var save = false;
         // The editor holds a different, unsaved edit of the same line: the diff on screen does not show it.
-        Task<bool> Save(CancellationToken _) { if (save) File.WriteAllText(f.File("file.cs"), "Z\nb\nc\nd\ne\nf\ng\nh\ni\nj\n"); return Task.FromResult(true); }
+        Task<bool> Save(CancellationToken _)
+        {
+            if (save) File.WriteAllText(f.File("file.cs"), "Z\nb\nc\nd\ne\nf\ng\nh\ni\nj\n");
+            return Task.FromResult(true);
+        }
         using var model = new GitViewModel(f.Service, new NoDesktop(), Save) { Dialogs = dialogs };
         await model.SetWorkspaceAsync(f.Root);
         model.SelectedUnstaged = model.Unstaged.Single();

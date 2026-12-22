@@ -84,7 +84,6 @@ public static partial class SnippetCatalog
         new("cmd", "Button bound to a command", ".xaml", "<Button Content=\"$text=Save$\" Command=\"{Binding $command=SaveCommand$}\" />$end$"),
     ];
 
-    private static IReadOnlyList<CodeSnippet> _user = [];
     private static IReadOnlyList<CodeSnippet> _effective = All;
 
     /// <summary>
@@ -93,14 +92,14 @@ public static partial class SnippetCatalog
     /// </summary>
     public static IReadOnlyList<CodeSnippet> User
     {
-        get => Volatile.Read(ref _user);
+        get => Volatile.Read(ref field);
         set
         {
             IReadOnlyList<CodeSnippet> user = value ?? [];
             Volatile.Write(ref _effective, UserSnippets.Merge(All, user));
-            Volatile.Write(ref _user, user);
+            Volatile.Write(ref field, user);
         }
-    }
+    } = [];
 
     /// <summary>Your snippets, then the built-in ones that none of yours overrides.</summary>
     public static IReadOnlyList<CodeSnippet> Effective => Volatile.Read(ref _effective);
@@ -124,13 +123,29 @@ public static partial class SnippetCatalog
         var fields = new HashSet<string>(StringComparer.Ordinal);
         for (var i = 0; i < body.Length; i++)
         {
-            if (body[i] != '$') { literal.Append(body[i]); continue; }
+            if (body[i] != '$')
+            {
+                literal.Append(body[i]);
+                continue;
+            }
             var close = body.IndexOf('$', i + 1);
-            if (close < 0) { literal.Append(body, i, body.Length - i); break; }
+            if (close < 0)
+            {
+                literal.Append(body, i, body.Length - i);
+                break;
+            }
             var token = body[(i + 1)..close];
             i = close;
-            if (token.Length == 0) { literal.Append('$'); continue; }
-            if (literal.Length > 0) { parts.Add(new SnippetLiteral(literal.ToString())); literal.Clear(); }
+            if (token.Length == 0)
+            {
+                literal.Append('$');
+                continue;
+            }
+            if (literal.Length > 0)
+            {
+                parts.Add(new SnippetLiteral(literal.ToString()));
+                literal.Clear();
+            }
             var equals = token.IndexOf('=');
             var name = equals < 0 ? token : token[..equals];
             if (name == "end") parts.Add(new SnippetCaret());

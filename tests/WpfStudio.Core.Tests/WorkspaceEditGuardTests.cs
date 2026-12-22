@@ -80,6 +80,7 @@ public sealed class WorkspaceEditGuardTests
     {
         private readonly System.Collections.Concurrent.BlockingCollection<(SendOrPostCallback Callback, object? State)> _queue = [];
         private readonly Thread _thread;
+
         public SingleThreadContext()
         {
             _thread = new Thread(() =>
@@ -89,19 +90,33 @@ public sealed class WorkspaceEditGuardTests
             }) { IsBackground = true };
             _thread.Start();
         }
+
         public int ThreadId => _thread.ManagedThreadId;
         public override void Post(SendOrPostCallback d, object? state) => _queue.Add((d, state));
+
         public Task<T> RunAsync<T>(Func<Task<T>> action)
         {
             var result = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
             Post(async _ =>
             {
-                try { result.SetResult(await action()); }
-                catch (Exception ex) { result.SetException(ex); }
+                try
+                {
+                    result.SetResult(await action());
+                }
+                catch (Exception ex)
+                {
+                    result.SetException(ex);
+                }
             }, null);
             return result.Task;
         }
-        public void Dispose() { _queue.CompleteAdding(); _thread.Join(TimeSpan.FromSeconds(5)); _queue.Dispose(); }
+
+        public void Dispose()
+        {
+            _queue.CompleteAdding();
+            _thread.Join(TimeSpan.FromSeconds(5));
+            _queue.Dispose();
+        }
     }
 
     [Fact]
@@ -129,7 +144,11 @@ public sealed class WorkspaceEditGuardTests
         int calls = 0;
         var transaction = new WorkspaceEditTransaction(store);
         await Assert.ThrowsAsync<InvalidOperationException>(() => transaction.ApplyAsync(
-            [new(document.Path, "before", "after", "edit")], canApply: () => { calls++; return true; }));
+            [new(document.Path, "before", "after", "edit")], canApply: () =>
+            {
+                calls++;
+                return true;
+            }));
         Assert.Equal(0, calls);
         Assert.Equal("newer", document.Content);
         Assert.False(transaction.CanUndo);

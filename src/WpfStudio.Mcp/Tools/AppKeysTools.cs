@@ -81,6 +81,7 @@ public sealed class AppKeysToolProvider(IAppKeysMcpHost host) : IMcpToolProvider
     public string Id => "app-keys";
     public string Title => "Keyboard map of the app";
     public string Summary => "Read the shortcuts, mouse gestures and access keys of the WPF app being built, the problems with them, and which shortcuts are still free.";
+
     public string Instructions =>
         """
         wpf_key_map reads the keys of the app the solution builds from its XAML and C#, without a build and without running it. Before adding a shortcut, call it with freeWith (Ctrl, Ctrl+Shift, Alt…) and the root the key will belong to, and pick one of freeKeys. After changing bindings, menus or access keys, call it with findingsOnly to check them.
@@ -133,9 +134,17 @@ internal sealed class AppKeysTools(IAppKeysMcpHost host)
             notes.Add($"Only the first {MostFindings} of {map.Findings.Count} problems are listed, errors first. Pass project or root to see the rest.");
         }
         bool listRoots = query.Root is null && !findingsOnly;
-        if (listRoots && map.Roots.Count > MostRoots) { truncated = true; notes.Add($"Only {MostRoots} of the {map.Roots.Count} windows and views with keys are listed."); }
+        if (listRoots && map.Roots.Count > MostRoots)
+        {
+            truncated = true;
+            notes.Add($"Only {MostRoots} of the {map.Roots.Count} windows and views with keys are listed.");
+        }
         bool listProjects = query.Project is null && map.Projects.Count > 1;
-        if (listProjects && map.Projects.Count > MostProjects) { truncated = true; notes.Add($"Only {MostProjects} of the {map.Projects.Count} WPF projects are listed."); }
+        if (listProjects && map.Projects.Count > MostProjects)
+        {
+            truncated = true;
+            notes.Add($"Only {MostProjects} of the {map.Projects.Count} WPF projects are listed.");
+        }
         if (map.Keys.Count == 0) notes.Add("No key binding, mouse binding, command gesture, menu gesture or access key was found here.");
 
         string[]? free = null;

@@ -179,9 +179,19 @@ public sealed class ApiDataRunViewModelTests : IAsyncLifetime
             SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(dispatcher));
             dispatcher.BeginInvoke(async () =>
             {
-                try { await action(); completion.SetResult(); }
-                catch (Exception exception) { completion.SetException(exception); }
-                finally { dispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
+                try
+                {
+                    await action();
+                    completion.SetResult();
+                }
+                catch (Exception exception)
+                {
+                    completion.SetException(exception);
+                }
+                finally
+                {
+                    dispatcher.BeginInvokeShutdown(DispatcherPriority.Background);
+                }
             });
             Dispatcher.Run();
         }) { IsBackground = true };
@@ -214,8 +224,14 @@ public sealed class ApiDataRunViewModelTests : IAsyncLifetime
             while (!_stop.IsCancellationRequested)
             {
                 TcpClient client;
-                try { client = await _listener.AcceptTcpClientAsync(_stop.Token); }
-                catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException or SocketException) { return; }
+                try
+                {
+                    client = await _listener.AcceptTcpClientAsync(_stop.Token);
+                }
+                catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException or SocketException)
+                {
+                    return;
+                }
                 using (client)
                 {
                     var stream = client.GetStream();
@@ -238,7 +254,10 @@ public sealed class ApiDataRunViewModelTests : IAsyncLifetime
         {
             await _stop.CancelAsync();
             _listener.Stop();
-            try { await _loop; }
+            try
+            {
+                await _loop;
+            }
             catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException or SocketException or IOException) { }
             _stop.Dispose();
         }
@@ -248,7 +267,10 @@ public sealed class ApiDataRunViewModelTests : IAsyncLifetime
 
     public Task DisposeAsync()
     {
-        try { if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true); }
+        try
+        {
+            if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true);
+        }
         catch (IOException) { }
         return Task.CompletedTask;
     }

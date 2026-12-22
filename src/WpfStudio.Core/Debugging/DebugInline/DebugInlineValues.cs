@@ -132,8 +132,12 @@ public static class DebugInlineValues
             var token = tokens[index];
             switch (token.Kind)
             {
-                case DebugInlineTokenKind.HoleOpen: open.Push(('H', false)); continue;
-                case DebugInlineTokenKind.HoleClose: PopTo(open, 'H'); continue;
+                case DebugInlineTokenKind.HoleOpen:
+                    open.Push(('H', false));
+                    continue;
+                case DebugInlineTokenKind.HoleClose:
+                    PopTo(open, 'H');
+                    continue;
                 case DebugInlineTokenKind.Punctuation:
                     if (token.Text is "(" or "[") open.Push((token.Text[0], false));
                     else if (token.Text == "{") open.Push(('{', IsInitializerBrace(tokens, index)));
@@ -147,7 +151,11 @@ public static class DebugInlineValues
                     if (token.Line < first) continue;
                     if (!building.TryGetValue(token.Line, out var line)) building[token.Line] = line = ([], new(StringComparer.Ordinal), false);
                     if (!line.Seen.Add(found.Key)) continue;
-                    if (line.Values.Count == MaxValuesPerLine) { building[token.Line] = line with { More = true }; continue; }
+                    if (line.Values.Count == MaxValuesPerLine)
+                    {
+                        building[token.Line] = line with { More = true };
+                        continue;
+                    }
                     bool changed = previous is not null && previous.TryGetValue(found.Key, out var before) && before != found.Variable.Value;
                     line.Values.Add(new(found.Label, Shorten(found.Variable.Value), changed));
                     continue;
@@ -225,7 +233,10 @@ public static class DebugInlineValues
         {
             var token = tokens[at];
             if (token.Is(")") || token.Is("]")) depth++;
-            else if (token.Is("(") || token.Is("[")) { if (--depth < 0) return false; }
+            else if (token.Is("(") || token.Is("["))
+            {
+                if (--depth < 0) return false;
+            }
             else if (depth == 0 && (token.Is(";") || token.Is("{") || token.Is("}") || token.Is("=>") || token.Kind is DebugInlineTokenKind.HoleOpen or DebugInlineTokenKind.HoleClose)) return false;
             else if (depth == 0 && token.IsName("new")) return true;
         }
@@ -240,7 +251,10 @@ public static class DebugInlineValues
         {
             var token = tokens[at];
             if (token.Is("}") || token.Is(")") || token.Is("]")) depth++;
-            else if (token.Is("(") || token.Is("[")) { if (--depth < 0) return false; }
+            else if (token.Is("(") || token.Is("["))
+            {
+                if (--depth < 0) return false;
+            }
             else if (token.Is("{"))
             {
                 if (--depth < 0) return IsInitializerBrace(tokens, at);

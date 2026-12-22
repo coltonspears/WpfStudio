@@ -61,7 +61,11 @@ public sealed partial class ShellSmokeTests
         foreach (var (old, typed) in new[] { ("Increment()", "Advance"), ("private void", "internal") })
         {
             editor.Select(editor.Text.IndexOf(old, StringComparison.Ordinal), old.TrimEnd('(', ')').Split(' ')[0].Length);
-            foreach (var character in typed) { editor.TextArea.PerformTextInput(character.ToString()); await Idle(); }
+            foreach (var character in typed)
+            {
+                editor.TextArea.PerformTextInput(character.ToString());
+                await Idle();
+            }
         }
         Assert.Contains("internal void Advance()", document.State.Content, StringComparison.Ordinal);
         Assert.True(document.CodeLensVersion != document.State.Version, "The counts arrived while typing, so this says less.");
@@ -90,7 +94,11 @@ public sealed partial class ShellSmokeTests
                     || args.Exception.Message.Contains("invalid thread", StringComparison.Ordinal)))
                 violations.Enqueue(args.Exception.Message + Environment.NewLine + Environment.StackTrace);
         }
-        void Unobserved(object? sender, UnobservedTaskExceptionEventArgs args) { args.SetObserved(); unobserved.Enqueue(args.Exception.ToString()); }
+        void Unobserved(object? sender, UnobservedTaskExceptionEventArgs args)
+        {
+            args.SetObserved();
+            unobserved.Enqueue(args.Exception.ToString());
+        }
         // Why UnhandledFaultReporter marshals: on the finalizer thread this read would throw, and that exception ends the process.
         var offThread = await Task.Run(() => Record.Exception(() => Application.Current.MainWindow));
         Assert.Contains("different thread owns", Assert.IsType<InvalidOperationException>(offThread).Message);
@@ -116,10 +124,14 @@ public sealed partial class ShellSmokeTests
             var other = shell.ActiveDocument!;
             await Task.Delay(400);
             shell.ActiveDocument = document;
-            shell.ShowCodeLens = false; await Idle();
-            shell.ShowCodeLens = true; await Idle();
-            shell.ShowInlineBlame = !shell.ShowInlineBlame; await Idle();
-            shell.ShowInlineBlame = !shell.ShowInlineBlame; await Idle();
+            shell.ShowCodeLens = false;
+            await Idle();
+            shell.ShowCodeLens = true;
+            await Idle();
+            shell.ShowInlineBlame = !shell.ShowInlineBlame;
+            await Idle();
+            shell.ShowInlineBlame = !shell.ShowInlineBlame;
+            await Idle();
             await shell.CloseDocumentAsync(other, discardChanges: true);
             await Idle();
 
@@ -137,7 +149,8 @@ public sealed partial class ShellSmokeTests
 
             for (var pass = 0; pass < 3; pass++)
             {
-                GC.Collect(); GC.WaitForPendingFinalizers();
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
                 await Idle();
             }
             output.WriteLine($"Thread violations: {violations.Count}; unobserved faults: {unobserved.Count}");

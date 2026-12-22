@@ -15,8 +15,10 @@ public sealed class WorkbenchToolTests
         var root = NewDirectory();
         try
         {
-            var onDisk = Path.Combine(root, "Disk.cs"); await File.WriteAllTextAsync(onDisk, "// TODO disk work\nclass Disk { }");
-            var open = Path.Combine(root, "Open.cs"); await File.WriteAllTextAsync(open, "// TODO stale text on disk");
+            var onDisk = Path.Combine(root, "Disk.cs");
+            await File.WriteAllTextAsync(onDisk, "// TODO disk work\nclass Disk { }");
+            var open = Path.Combine(root, "Open.cs");
+            await File.WriteAllTextAsync(open, "// TODO stale text on disk");
             var host = new FakeHost(root) { Files = [onDisk, open], Buffers = { [open] = "// HACK buffered text" } };
             var tasks = new TaskListViewModel(host, new WorkspaceStateStore<UserTaskItem>("tasks", root), new WeakReferenceMessenger());
 
@@ -29,7 +31,10 @@ public sealed class WorkbenchToolTests
             tasks.UpdateComments(onDisk, "class Disk { }");
             Assert.Empty(tasks.Comments);
         }
-        finally { Directory.Delete(root, true); }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 
     [Fact]
@@ -56,7 +61,10 @@ public sealed class WorkbenchToolTests
             Assert.Contains("5000 comments", tasks.Status);
             Assert.Equal("", host.Status);
         }
-        finally { Directory.Delete(root, true); }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 
     [Fact]
@@ -68,8 +76,10 @@ public sealed class WorkbenchToolTests
             var host = new FakeHost(root) { Active = (Path.Combine(root, "Main.xaml"), 12) };
             var store = new WorkspaceStateStore<UserTaskItem>("tasks", root);
             var tasks = new TaskListViewModel(host, store, new WeakReferenceMessenger());
-            tasks.NewTaskText = "@ wire the button"; await tasks.AddCommand.ExecuteAsync(null);
-            tasks.NewTaskText = "write docs"; await tasks.AddCommand.ExecuteAsync(null);
+            tasks.NewTaskText = "@ wire the button";
+            await tasks.AddCommand.ExecuteAsync(null);
+            tasks.NewTaskText = "write docs";
+            await tasks.AddCommand.ExecuteAsync(null);
             Assert.Equal("", tasks.NewTaskText);
             Assert.Equal("Main.xaml:12", tasks.UserTasks[0].Location);
             Assert.False(tasks.UserTasks[1].HasLocation);
@@ -80,7 +90,10 @@ public sealed class WorkbenchToolTests
             await reloaded.LoadUserTasksAsync();
             Assert.Equal("wire the button", Assert.Single(reloaded.UserTasks).Text);
         }
-        finally { Directory.Delete(root, true); }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 
     [Fact]
@@ -88,7 +101,8 @@ public sealed class WorkbenchToolTests
     {
         var host = new FakeHost(null);
         var tasks = new TaskListViewModel(host, new WorkspaceStateStore<UserTaskItem>("tasks", Path.GetTempPath()), new WeakReferenceMessenger());
-        tasks.NewTaskText = "anything"; await tasks.AddCommand.ExecuteAsync(null);
+        tasks.NewTaskText = "anything";
+        await tasks.AddCommand.ExecuteAsync(null);
         Assert.Empty(tasks.UserTasks);
         Assert.Equal("Open a solution to keep a task list for it", host.Status);
     }
@@ -99,9 +113,12 @@ public sealed class WorkbenchToolTests
         var root = NewDirectory();
         try
         {
-            var view = Path.Combine(root, "InvoiceView.xaml"); await File.WriteAllTextAsync(view, "<Grid />");
-            var model = Path.Combine(root, "InvoiceViewModel.cs"); await File.WriteAllTextAsync(model, "class InvoiceViewModel { }");
-            var other = Path.Combine(root, "Other.cs"); await File.WriteAllTextAsync(other, "class Other { }");
+            var view = Path.Combine(root, "InvoiceView.xaml");
+            await File.WriteAllTextAsync(view, "<Grid />");
+            var model = Path.Combine(root, "InvoiceViewModel.cs");
+            await File.WriteAllTextAsync(model, "class InvoiceViewModel { }");
+            var other = Path.Combine(root, "Other.cs");
+            await File.WriteAllTextAsync(other, "class Other { }");
             var host = new FakeHost(root) { OpenPaths = [view, model] };
             var messenger = new WeakReferenceMessenger();
             string? shownTool = null;
@@ -131,7 +148,10 @@ public sealed class WorkbenchToolTests
             await reloaded.LoadAsync();
             Assert.Equal(["InvoiceView.xaml", "InvoiceViewModel.cs"], Assert.Single(reloaded.Groups).Files.Select(f => f.Name));
         }
-        finally { Directory.Delete(root, true); }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 
     [Fact]
@@ -184,7 +204,10 @@ public sealed class WorkbenchToolTests
             Assert.Equal(["Orders", "Billing"], groups.Groups.Select(g => g.Name));
             Assert.Equal(["B.cs"], groups.Groups[1].Files.Select(f => f.Name));
         }
-        finally { Directory.Delete(root, true); }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 
     [Fact]
@@ -202,7 +225,10 @@ public sealed class WorkbenchToolTests
             Assert.Equal("Two", groups.Groups[1].Name);
             Assert.Equal("A group named one already exists", host.Status);
         }
-        finally { Directory.Delete(root, true); }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 
     private static string NewDirectory() => Directory.CreateTempSubdirectory("WpfStudio-Workbench-").FullName;
@@ -232,8 +258,24 @@ public sealed class WorkbenchToolTests
         public CancellationToken Lifetime => CancellationToken.None;
         public Task GuardAsync(Func<Task> action) => action();
         public void ReportStatus(string status) => Status = status;
-        public Task NavigateAsync(string path, int line, int column) { Navigations.Add((path, line, column)); return Task.CompletedTask; }
-        public Task OpenDocumentAsync(string path) { Opened.Add(path); return Task.CompletedTask; }
-        public Task<bool> CloseDocumentAsync(string path) { Closed.Add(path); OpenPaths.Remove(path); return Task.FromResult(true); }
+
+        public Task NavigateAsync(string path, int line, int column)
+        {
+            Navigations.Add((path, line, column));
+            return Task.CompletedTask;
+        }
+
+        public Task OpenDocumentAsync(string path)
+        {
+            Opened.Add(path);
+            return Task.CompletedTask;
+        }
+
+        public Task<bool> CloseDocumentAsync(string path)
+        {
+            Closed.Add(path);
+            OpenPaths.Remove(path);
+            return Task.FromResult(true);
+        }
     }
 }

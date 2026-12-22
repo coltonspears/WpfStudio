@@ -78,7 +78,8 @@ public sealed class ProxyEnvironmentShellTests
         var agents = context.Shell.CodingAgents;
         await agents.InitializeAsync();
         var program = await context.CreateFileAsync(Path.Combine("bin", "proxy-agent.exe"), "");
-        agents.NewAgentName = "Proxy agent"; agents.NewAgentCommand = program;
+        agents.NewAgentName = "Proxy agent";
+        agents.NewAgentCommand = program;
         agents.AddAgentCommand.Execute(null);
         var item = agents.Agents.Last();
         await WaitAsync(() => item.IsDetected);

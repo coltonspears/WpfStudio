@@ -20,7 +20,9 @@ internal sealed class StructuralSearchQuery
 
     private StructuralSearchQuery(StructuralSearchPattern pattern, IReadOnlyDictionary<string, StructuralSearchSpec> specs, string? replacement)
     {
-        Pattern = pattern; Specs = specs; Replacement = replacement;
+        Pattern = pattern;
+        Specs = specs;
+        Replacement = replacement;
     }
 
     public StructuralSearchPattern Pattern { get; }
@@ -50,8 +52,14 @@ internal sealed class StructuralSearchQuery
             Regex? regex = null;
             if (asked?.TextPattern is { Length: > 0 } text)
             {
-                try { regex = new Regex(text, RegexOptions.CultureInvariant, RegexTimeout); }
-                catch (ArgumentException exception) { constraintError ??= $"The text rule of ${name}$ is not a valid regular expression: {exception.Message}"; }
+                try
+                {
+                    regex = new Regex(text, RegexOptions.CultureInvariant, RegexTimeout);
+                }
+                catch (ArgumentException exception)
+                {
+                    constraintError ??= $"The text rule of ${name}$ is not a valid regular expression: {exception.Message}";
+                }
             }
             bool expression = kind == StructuralSearchPlaceholderKind.Expression;
             var typeName = expression ? asked?.TypeName?.Trim() : null;

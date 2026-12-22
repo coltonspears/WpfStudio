@@ -41,7 +41,10 @@ internal static class BindingValidationStateReader
             return new(errors.ToArray(), (mask & ((1u << shape.Error) | (1u << shape.Notifications))) != 0,
                 count + (single is null ? 0 : 1) > errors.Count, true);
         }
-        catch (Exception exception) when (exception is not OutOfMemoryException) { return new([], false, true, false); }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            return new([], false, true, false);
+        }
     }
 
     private sealed record Shape(FieldInfo Values, FieldInfo Mask, FieldInfo Table, int Error, int Notifications)
@@ -64,7 +67,10 @@ internal static class BindingValidationStateReader
                 if (error is < 0 or >= 32 || notifications is < 0 or >= 32 || error == notifications) return null;
                 return new(values!, mask, table, error, notifications);
             }
-            catch (Exception exception) when (exception is not OutOfMemoryException) { return null; }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                return null;
+            }
         }
     }
 }

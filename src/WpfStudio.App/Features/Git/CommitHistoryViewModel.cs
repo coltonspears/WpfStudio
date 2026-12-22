@@ -30,6 +30,7 @@ public sealed partial class CommitHistoryViewModel(GitService service, IGitOpera
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsHistoryFiltered))]
+    [NotifyCanExecuteChangedFor(nameof(SearchHistoryCommand))]
     public partial string HistoryFilter { get; set; } = "";
 
     [ObservableProperty]
@@ -53,9 +54,11 @@ public sealed partial class CommitHistoryViewModel(GitService service, IGitOpera
 
     public bool IsHistoryFiltered => HistoryFilter.Trim().Length > 0;
     public bool HistoryFilterHasNoMatches => IsHistoryFiltered && SearchKind == GitHistorySearchKind.Loaded && VisibleHistory.Count == 0 && History.Count > 0;
+
     public string HistoryHeading => SearchHeading ?? (IsHistoryFiltered
         ? $"{VisibleHistory.Count} of {History.Count} loaded commits match"
         : $"{History.Count}{(HasMoreHistory ? "+" : "")} commit{(History.Count == 1 ? "" : "s")} on {host.Branch}");
+
     /// <summary>How many commits a refresh should keep: as many as the reader has paged in.</summary>
     internal int RefreshLimit => Math.Max(PageSize, History.Count);
 
@@ -64,10 +67,17 @@ public sealed partial class CommitHistoryViewModel(GitService service, IGitOpera
         // Typing another name puts the author list back to its prompt, so the same author can be picked again.
         if (ChosenAuthor is not null && value.Trim() != ChosenAuthor) ChosenAuthor = null;
         ResetSearch();
-        SearchHistoryCommand.NotifyCanExecuteChanged();
     }
-    partial void OnSelectedCommitChanged(GitCommit? value) { if (!_quietSelection) LoadCommit(value).Forget(); }
-    partial void OnSelectedCommitFileChanged(GitCommitFile? value) { if (!_quietSelection) LoadCommitFile(value).Forget(); }
+
+    partial void OnSelectedCommitChanged(GitCommit? value)
+    {
+        if (!_quietSelection) LoadCommit(value).Forget();
+    }
+
+    partial void OnSelectedCommitFileChanged(GitCommitFile? value)
+    {
+        if (!_quietSelection) LoadCommitFile(value).Forget();
+    }
 
     private bool CanLoadMoreHistory() => host.CanOperate && HasMoreHistory && _searchResults is null;
     private bool CanOpenCommitFile(GitCommitFile? file) => host.RepositoryRoot is not null && file is not null && file.Status != 'D';
@@ -309,7 +319,13 @@ public sealed partial class CommitHistoryViewModel(GitService service, IGitOpera
     {
         var previous = _quietSelection;
         _quietSelection = true;
-        try { action(); }
-        finally { _quietSelection = previous; }
+        try
+        {
+            action();
+        }
+        finally
+        {
+            _quietSelection = previous;
+        }
     }
 }

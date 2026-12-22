@@ -101,7 +101,12 @@ public sealed class CompletionInputQueueTests
 
     private sealed class NotRouted : ICommand
     {
-        public event EventHandler? CanExecuteChanged { add { } remove { } }
+        public event EventHandler? CanExecuteChanged
+        {
+            add { }
+            remove { }
+        }
+
         public bool CanExecute(object? parameter) => true;
         public void Execute(object? parameter) { }
     }

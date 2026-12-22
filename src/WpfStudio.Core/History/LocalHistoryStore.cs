@@ -61,8 +61,14 @@ public sealed class LocalHistoryStore
     public string? RelativePath(string fullPath)
     {
         string full;
-        try { full = Path.GetFullPath(fullPath); }
-        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { return null; }
+        try
+        {
+            full = Path.GetFullPath(fullPath);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return null;
+        }
         var relative = Path.GetRelativePath(WorkspaceFolder, full);
         if (relative == "." || Path.IsPathRooted(relative) || relative == ".." || relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal)
             || relative.StartsWith("../", StringComparison.Ordinal)) return null;
@@ -117,7 +123,8 @@ public sealed class LocalHistoryStore
             if (previous is not null && await ReadObjectAsync(previous.Hash!, cancellationToken).ConfigureAwait(false) is { } before)
             {
                 var diff = await Task.Run(() => TextDiff.Compute(before, text, cancellationToken: cancellationToken, wordSpans: false), cancellationToken).ConfigureAwait(false);
-                added = diff.AddedLines; removed = diff.RemovedLines;
+                added = diff.AddedLines;
+                removed = diff.RemovedLines;
             }
             await WriteObjectAsync(hash, bytes, cancellationToken).ConfigureAwait(false);
             var line = new IndexLine
@@ -129,7 +136,10 @@ public sealed class LocalHistoryStore
             await AppendCoreAsync(line, cancellationToken).ConfigureAwait(false);
             return line.ToEntry();
         }
-        finally { _gate.Release(); }
+        finally
+        {
+            _gate.Release();
+        }
     }
 
     /// <summary>Names the present moment for the whole workspace.</summary>
@@ -147,7 +157,10 @@ public sealed class LocalHistoryStore
             await AppendCoreAsync(line, cancellationToken).ConfigureAwait(false);
             return new LocalHistoryLabel(name, line.Time);
         }
-        finally { _gate.Release(); }
+        finally
+        {
+            _gate.Release();
+        }
     }
 
     /// <summary>Every kept version and label, newest first.</summary>
@@ -161,7 +174,10 @@ public sealed class LocalHistoryStore
             var labels = _lines.Where(line => line.Kind == IndexLine.LabelKind && !line.IsForeign && line.Label is not null).Select(line => new LocalHistoryLabel(line.Label!, line.Time)).Reverse().ToArray();
             return new(entries, labels);
         }
-        finally { _gate.Release(); }
+        finally
+        {
+            _gate.Release();
+        }
     }
 
     /// <summary>The kept versions of one file, newest first.</summary>
@@ -190,7 +206,10 @@ public sealed class LocalHistoryStore
             await RefreshCoreAsync(cancellationToken).ConfigureAwait(false);
             return await Task.Run(() => PruneCoreAsync(cancellationToken), cancellationToken).ConfigureAwait(false);
         }
-        finally { _gate.Release(); }
+        finally
+        {
+            _gate.Release();
+        }
     }
 
     /// <summary>
@@ -211,7 +230,10 @@ public sealed class LocalHistoryStore
             var deleted = await Task.Run(() => files.Count(file => !keptFiles.Contains(file) && (FullPath(file) is not { } full || !File.Exists(full))), cancellationToken).ConfigureAwait(false);
             return new(removed.Count, files.Count, deleted);
         }
-        finally { _gate.Release(); }
+        finally
+        {
+            _gate.Release();
+        }
     }
 
     private async Task<LocalHistoryPruneResult> PruneCoreAsync(CancellationToken cancellationToken)
@@ -234,7 +256,10 @@ public sealed class LocalHistoryStore
             foreach (var line in rewritten) builder.Append(line.Raw ?? JsonSerializer.Serialize(line, Json)).Append('\n');
             var bytes = Encoding.UTF8.GetBytes(builder.ToString());
             await AtomicFile.WriteAsync(Path.Combine(Folder, IndexFile), bytes, cancellationToken, writeThrough: true).ConfigureAwait(false);
-            _lines.Clear(); _lines.AddRange(rewritten); _indexLength = bytes.Length; _generation = generation.Id;
+            _lines.Clear();
+            _lines.AddRange(rewritten);
+            _indexLength = bytes.Length;
+            _generation = generation.Id;
         }
         var removedObjects = 0;
         var objects = Path.Combine(Folder, ObjectsFolder);
@@ -246,7 +271,11 @@ public sealed class LocalHistoryStore
                 if (references.ContainsKey(name)) continue;
                 // A temporary file of a write still under way in another window is not ours to remove yet.
                 if (name.StartsWith('.') && _time.GetUtcNow() - File.GetLastWriteTimeUtc(file) < TimeSpan.FromHours(1)) continue;
-                try { File.Delete(file); removedObjects++; }
+                try
+                {
+                    File.Delete(file);
+                    removedObjects++;
+                }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
             }
         return new(removedEntries, removedObjects, references.Keys.Sum(sizeOf));
@@ -264,7 +293,14 @@ public sealed class LocalHistoryStore
         long SizeOf(string hash)
         {
             if (sizes.TryGetValue(hash, out var size)) return size;
-            try { size = new FileInfo(ObjectPath(hash)).Length; } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { size = 0; }
+            try
+            {
+                size = new FileInfo(ObjectPath(hash)).Length;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                size = 0;
+            }
             return sizes[hash] = size;
         }
         var kept = live.Where(keep.Contains).ToList();
@@ -275,7 +311,11 @@ public sealed class LocalHistoryStore
         {
             if (total <= limits.MaxWorkspaceBytes) break;
             keep.Remove(line);
-            if (--references[line.Hash!] == 0) { references.Remove(line.Hash!); total -= SizeOf(line.Hash!); }
+            if (--references[line.Hash!] == 0)
+            {
+                references.Remove(line.Hash!);
+                total -= SizeOf(line.Hash!);
+            }
         }
         return (keep, references, SizeOf);
     }
@@ -290,11 +330,16 @@ public sealed class LocalHistoryStore
             await using var held = await LockAsync(cancellationToken).ConfigureAwait(false);
             // The empty index first: if deleting the texts fails halfway, nothing lists the ones that are left.
             await AtomicFile.WriteAsync(Path.Combine(Folder, IndexFile), [], cancellationToken, writeThrough: true).ConfigureAwait(false);
-            _lines.Clear(); _indexLength = 0; _generation = null;
+            _lines.Clear();
+            _indexLength = 0;
+            _generation = null;
             var objects = Path.Combine(Folder, ObjectsFolder);
             if (Directory.Exists(objects)) await Task.Run(() => Directory.Delete(objects, recursive: true), cancellationToken).ConfigureAwait(false);
         }
-        finally { _gate.Release(); }
+        finally
+        {
+            _gate.Release();
+        }
     }
 
     /// <summary>Reads the retention the user chose for this workspace into <see cref="Limits"/>.</summary>
@@ -345,7 +390,10 @@ public sealed class LocalHistoryStore
             };
         }
         // A code page this computer does not have: the text is still readable, and is written back as UTF-8.
-        catch (Exception ex) when (ex is ArgumentException or NotSupportedException) { return null; }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException)
+        {
+            return null;
+        }
     }
 
     /// <summary>A version kept because the text is about to be replaced by something other than the user's typing.</summary>
@@ -362,11 +410,22 @@ public sealed class LocalHistoryStore
     private async Task RefreshCoreAsync(CancellationToken cancellationToken)
     {
         var path = Path.Combine(Folder, IndexFile);
-        if (!File.Exists(path)) { _lines.Clear(); _indexLength = 0; _generation = null; return; }
+        if (!File.Exists(path))
+        {
+            _lines.Clear();
+            _indexLength = 0;
+            _generation = null;
+            return;
+        }
         await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 4096, FileOptions.Asynchronous);
         var length = stream.Length;
         var generation = await ReadGenerationAsync(stream, cancellationToken).ConfigureAwait(false);
-        if (length < _indexLength || generation != _generation) { _lines.Clear(); _indexLength = 0; _generation = generation; }
+        if (length < _indexLength || generation != _generation)
+        {
+            _lines.Clear();
+            _indexLength = 0;
+            _generation = generation;
+        }
         if (length == _indexLength) return;
         stream.Position = _indexLength;
         var buffer = new byte[length - _indexLength];
@@ -385,8 +444,14 @@ public sealed class LocalHistoryStore
         await stream.ReadExactlyAsync(head, cancellationToken).ConfigureAwait(false);
         var end = Array.IndexOf(head, (byte)'\n');
         if (end < 0) return null;
-        try { return JsonSerializer.Deserialize<IndexLine>(head.AsSpan(0, end), Json) is { Kind: IndexLine.GenerationKind, Id: { } id } ? id : null; }
-        catch (JsonException) { return null; }
+        try
+        {
+            return JsonSerializer.Deserialize<IndexLine>(head.AsSpan(0, end), Json) is { Kind: IndexLine.GenerationKind, Id: { } id } ? id : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     private IndexLine NewGeneration() => new() { Kind = IndexLine.GenerationKind, Id = Guid.NewGuid().ToString("N"), Time = _time.GetUtcNow() };
@@ -406,8 +471,14 @@ public sealed class LocalHistoryStore
     {
         if (raw.Length == 0) return null;
         IndexLine? line;
-        try { line = JsonSerializer.Deserialize<IndexLine>(raw, Json); }
-        catch (JsonException) { line = null; }
+        try
+        {
+            line = JsonSerializer.Deserialize<IndexLine>(raw, Json);
+        }
+        catch (JsonException)
+        {
+            line = null;
+        }
         if (line is not null)
         {
             line.Raw = raw;
@@ -425,7 +496,10 @@ public sealed class LocalHistoryStore
                 && value.All(char.IsAsciiHexDigit) ? value : null;
             return new IndexLine { Kind = kind ?? "", Hash = hash, Raw = raw, IsForeign = true };
         }
-        catch (JsonException) { return null; }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     // Called with _gate and the lock file held, after a refresh: a line cut short by a crash gets its line end first, so the new line stays whole.
@@ -438,7 +512,8 @@ public sealed class LocalHistoryStore
         {
             var generation = NewGeneration();
             bytes = [.. Encoding.UTF8.GetBytes(JsonSerializer.Serialize(generation, Json) + "\n"), .. bytes];
-            _lines.Clear(); _generation = generation.Id;
+            _lines.Clear();
+            _generation = generation.Id;
         }
         else if (!await EndsWithNewLineAsync(stream, cancellationToken).ConfigureAwait(false)) bytes = [(byte)'\n', .. bytes];
         stream.Position = stream.Length;
@@ -472,7 +547,10 @@ public sealed class LocalHistoryStore
             using var reader = new StreamReader(gzip, new UTF8Encoding(false));
             return await reader.ReadToEndAsync(cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { return null; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            return null;
+        }
     }
 
     /// <summary>
@@ -484,8 +562,14 @@ public sealed class LocalHistoryStore
         var path = Path.Combine(Folder, LockFile);
         for (var attempt = 0; ; attempt++)
         {
-            try { return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.None); }
-            catch (IOException) when (attempt < 200) { await Task.Delay(50, cancellationToken).ConfigureAwait(false); }
+            try
+            {
+                return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.None);
+            }
+            catch (IOException) when (attempt < 200)
+            {
+                await Task.Delay(50, cancellationToken).ConfigureAwait(false);
+            }
         }
     }
 
@@ -513,10 +597,15 @@ public sealed class LocalHistoryStore
         public int? CodePage { get; set; }
         /// <summary>True when the file started with a byte order mark.</summary>
         public bool? Bom { get; set; }
+
         /// <summary>The line as it was read from the index; null for a line this window wrote.</summary>
-        [JsonIgnore] public string? Raw { get; set; }
+        [JsonIgnore]
+        public string? Raw { get; set; }
+
         /// <summary>A line this build cannot read, from a newer build: kept and written back as it is.</summary>
-        [JsonIgnore] public bool IsForeign { get; set; }
+        [JsonIgnore]
+        public bool IsForeign { get; set; }
+
         public LocalHistoryEntry ToEntry() => new(Id!, Path!, Time, Reason, Size, Hash!, Label, Added, Removed, EncodingOf(CodePage, Bom));
     }
 }

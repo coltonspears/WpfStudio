@@ -41,41 +41,84 @@ internal static class DesignDataObjectReader
 
         public object? Element(XElement element, int depth)
         {
-            if (++_elements > MaximumElements || depth > MaximumDepth) { Problem("The file is larger or deeper than design data is read; the rest was left out."); return null; }
+            if (++_elements > MaximumElements || depth > MaximumDepth)
+            {
+                Problem("The file is larger or deeper than design data is read; the rest was left out.");
+                return null;
+            }
             if (element.Name == XName.Get("Null", XamlNamespace)) return null;
             var type = resolve(element.Name);
-            if (type is null) { Problem($"'{element.Name.LocalName}' names no type the project's build contains."); return null; }
+            if (type is null)
+            {
+                Problem($"'{element.Name.LocalName}' names no type the project's build contains.");
+                return null;
+            }
             bool plain = !element.Elements().Any() && !Attributes(element).Any();
             if (plain && IsText(type)) return Convert(element.Value, type, element.Name.LocalName);
             object instance;
-            try { instance = Create(type); }
+            try
+            {
+                instance = Create(type);
+            }
             // Allocation runs the type's static constructor, which is project code.
-            catch (Exception exception) { Problem($"{type.Name} could not be created: {exception.GetBaseException().Message}"); return null; }
+            catch (Exception exception)
+            {
+                Problem($"{type.Name} could not be created: {exception.GetBaseException().Message}");
+                return null;
+            }
             foreach (var attribute in Attributes(element))
             {
                 string name = attribute.Name.LocalName;
-                if (name.Contains('.')) { Problem($"{type.Name}: attached property '{name}' is not design data and was skipped."); continue; }
-                if (Property(type, name) is not { } property) { Problem($"{type.Name} has no public property '{name}'."); continue; }
+                if (name.Contains('.'))
+                {
+                    Problem($"{type.Name}: attached property '{name}' is not design data and was skipped.");
+                    continue;
+                }
+                if (Property(type, name) is not { } property)
+                {
+                    Problem($"{type.Name} has no public property '{name}'.");
+                    continue;
+                }
                 string text = attribute.Value;
-                if (text.Trim() == "{x:Null}") { Assign(instance, type, property, null); continue; }
+                if (text.Trim() == "{x:Null}")
+                {
+                    Assign(instance, type, property, null);
+                    continue;
+                }
                 if (text.StartsWith("{}", StringComparison.Ordinal)) text = text.Substring(2);
-                else if (text.StartsWith('{')) { Problem($"{type.Name}.{name}: markup extensions are not read in design data; the value was skipped."); continue; }
+                else if (text.StartsWith('{'))
+                {
+                    Problem($"{type.Name}.{name}: markup extensions are not read in design data; the value was skipped.");
+                    continue;
+                }
                 if (TryConvert(text, property.PropertyType, $"{type.Name}.{name}", out object? value)) Assign(instance, type, property, value);
             }
             foreach (var child in element.Elements())
             {
                 string local = child.Name.LocalName;
                 int dot = local.LastIndexOf('.');
-                if (dot < 0) { Problem($"{type.Name}: content without a property element is not read; '{local}' was skipped."); continue; }
+                if (dot < 0)
+                {
+                    Problem($"{type.Name}: content without a property element is not read; '{local}' was skipped.");
+                    continue;
+                }
                 string name = local.Substring(dot + 1);
-                if (Property(type, name) is not { } property) { Problem($"{type.Name} has no public property '{name}'."); continue; }
+                if (Property(type, name) is not { } property)
+                {
+                    Problem($"{type.Name} has no public property '{name}'.");
+                    continue;
+                }
                 if (IsSequence(property.PropertyType))
                 {
                     if (List(property.PropertyType, child, depth, $"{type.Name}.{name}") is { } list) Assign(instance, type, property, list);
                     continue;
                 }
                 var values = child.Elements().ToArray();
-                if (values.Length != 1) { Problem($"{type.Name}.{name} holds {values.Length} values; one was expected."); continue; }
+                if (values.Length != 1)
+                {
+                    Problem($"{type.Name}.{name} holds {values.Length} values; one was expected.");
+                    continue;
+                }
                 Assign(instance, type, property, Element(values[0], depth + 1));
             }
             return instance;
@@ -90,7 +133,10 @@ internal static class DesignDataObjectReader
             {
                 object? item = Element(child, depth + 1);
                 if (item is null ? itemType.IsValueType && Nullable.GetUnderlyingType(itemType) is null : !itemType.IsInstanceOfType(item))
-                { Problem($"{member}: an item of the wrong type was left out."); continue; }
+                {
+                    Problem($"{member}: an item of the wrong type was left out.");
+                    continue;
+                }
                 items.Add(item);
             }
             try
@@ -119,14 +165,22 @@ internal static class DesignDataObjectReader
                 }
             }
             // A collection's constructor or Add is project code for a project's own collection class.
-            catch (Exception exception) { Problem($"{member}: the list could not be filled ({exception.GetBaseException().Message})."); return null; }
+            catch (Exception exception)
+            {
+                Problem($"{member}: the list could not be filled ({exception.GetBaseException().Message}).");
+                return null;
+            }
             Problem($"{member}: no list of type {declared.Name} can be created for the design data.");
             return null;
         }
 
         private static object Fill(object collection, Type itemType, List<object?> items)
         {
-            if (collection is IList list) { foreach (object? item in items) list.Add(item); return collection; }
+            if (collection is IList list)
+            {
+                foreach (object? item in items) list.Add(item);
+                return collection;
+            }
             var add = typeof(ICollection<>).MakeGenericType(itemType).GetMethod("Add")!;
             foreach (object? item in items) add.Invoke(collection, [item]);
             return collection;
@@ -136,7 +190,10 @@ internal static class DesignDataObjectReader
         {
             Type target = property.PropertyType;
             if (value is null ? target.IsValueType && Nullable.GetUnderlyingType(target) is null : !target.IsInstanceOfType(value))
-            { Problem($"{type.Name}.{property.Name} does not take that value."); return; }
+            {
+                Problem($"{type.Name}.{property.Name} does not take that value.");
+                return;
+            }
             try
             {
                 // The field is preferred: no constructor ran, so a setter may meet fields it expects to be set up.
@@ -145,7 +202,10 @@ internal static class DesignDataObjectReader
                 else Problem($"{type.Name}.{property.Name} is computed or has no field to hold the value; it shows what the other values make of it.");
             }
             // A setter is project code and can fail in any way, most often for want of what the constructor would have set up.
-            catch (Exception exception) { Problem($"{type.Name}.{property.Name} could not be set: {exception.GetBaseException().Message}"); }
+            catch (Exception exception)
+            {
+                Problem($"{type.Name}.{property.Name} could not be set: {exception.GetBaseException().Message}");
+            }
         }
 
         private object? Convert(string text, Type type, string member) => TryConvert(text, type, member, out object? value) ? value : null;
@@ -153,20 +213,40 @@ internal static class DesignDataObjectReader
         private bool TryConvert(string text, Type type, string member, out object? value)
         {
             value = null;
-            if (type == typeof(string) || type == typeof(object)) { value = text; return true; }
+            if (type == typeof(string) || type == typeof(object))
+            {
+                value = text;
+                return true;
+            }
             try
             {
                 // As XAML reads a date: a time written with Z or an offset keeps its kind.
                 Type core = Nullable.GetUnderlyingType(type) ?? type;
-                if (core == typeof(DateTime) && text.Trim().Length > 0) { value = DateTime.Parse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind); return true; }
-                if (core == typeof(DateTimeOffset) && text.Trim().Length > 0) { value = DateTimeOffset.Parse(text, CultureInfo.InvariantCulture); return true; }
+                if (core == typeof(DateTime) && text.Trim().Length > 0)
+                {
+                    value = DateTime.Parse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
+                    return true;
+                }
+                if (core == typeof(DateTimeOffset) && text.Trim().Length > 0)
+                {
+                    value = DateTimeOffset.Parse(text, CultureInfo.InvariantCulture);
+                    return true;
+                }
                 var converter = TypeDescriptor.GetConverter(type);
-                if (!converter.CanConvertFrom(typeof(string))) { Problem($"{member}: {type.Name} cannot be written as text."); return false; }
+                if (!converter.CanConvertFrom(typeof(string)))
+                {
+                    Problem($"{member}: {type.Name} cannot be written as text.");
+                    return false;
+                }
                 value = converter.ConvertFromString(null, CultureInfo.InvariantCulture, text);
                 return true;
             }
             // Converters report bad text with whatever exception they like; the value is simply left out.
-            catch (Exception exception) { Problem($"{member}: '{Shorten(text)}' is not a {type.Name} ({exception.GetBaseException().Message})."); return false; }
+            catch (Exception exception)
+            {
+                Problem($"{member}: '{Shorten(text)}' is not a {type.Name} ({exception.GetBaseException().Message}).");
+                return false;
+            }
         }
 
         private void Problem(string text)

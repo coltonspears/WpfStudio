@@ -23,7 +23,10 @@ public sealed partial class DebuggerViewModel
             var thread = threads[index];
             IReadOnlyList<DebugFrame> frames;
             string? error = null;
-            try { frames = await client.GetStackTraceAsync(thread.Id, maxFrames, cancellationToken); }
+            try
+            {
+                frames = await client.GetStackTraceAsync(thread.Id, maxFrames, cancellationToken);
+            }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 frames = [];

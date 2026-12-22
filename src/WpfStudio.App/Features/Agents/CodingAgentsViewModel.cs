@@ -71,7 +71,15 @@ public sealed partial class CodingAgentsViewModel : ObservableObject, IAsyncDisp
         IClipboardService clipboard, IDesktopService desktop, IUiDispatcher dispatcher, IMessenger messenger, Microsoft.Extensions.Options.IOptions<WpfStudio.Core.StudioPaths> paths,
         NetworkPreferences network)
     {
-        _starter = starter; _store = store; _server = server; _dialogs = dialogs; _files = files; _clipboard = clipboard; _desktop = desktop; _dispatcher = dispatcher; _messenger = messenger;
+        _starter = starter;
+        _store = store;
+        _server = server;
+        _dialogs = dialogs;
+        _files = files;
+        _clipboard = clipboard;
+        _desktop = desktop;
+        _dispatcher = dispatcher;
+        _messenger = messenger;
         _network = network;
         _dataDirectory = paths.Value.DataDirectory;
         _userHome = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
@@ -95,22 +103,40 @@ public sealed partial class CodingAgentsViewModel : ObservableObject, IAsyncDisp
     public string PlaceholderText { get; } = string.Join("  ", AgentCommandLine.Placeholders.Select(name => "{" + name + "}"));
 
     /// <summary>The agent New session starts, and the one a hand-over starts when no session runs. Remembered.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsCursorDefault))] public partial AgentItemViewModel? DefaultAgent { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsCursorDefault))]
+    public partial AgentItemViewModel? DefaultAgent { get; set; }
+
     partial void OnDefaultAgentChanged(AgentItemViewModel? value)
     {
         if (value is not null && value.Agent.Wiring == AgentToolWiring.UserFile) RefreshCursorInBackground();
         ScheduleSave();
     }
-    /// <summary>Whether a session is told about WpfStudio's MCP server while that server runs.</summary>
-    [ObservableProperty] public partial bool ConnectToTools { get; set; } = true;
-    partial void OnConnectToToolsChanged(bool value) { RefreshConnection(); ScheduleSave(); }
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasSelectedSession))] public partial AgentSessionViewModel? SelectedSession { get; set; }
+    /// <summary>Whether a session is told about WpfStudio's MCP server while that server runs.</summary>
+    [ObservableProperty]
+    public partial bool ConnectToTools { get; set; } = true;
+
+    partial void OnConnectToToolsChanged(bool value)
+    {
+        RefreshConnection();
+        ScheduleSave();
+    }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSelectedSession))]
+    public partial AgentSessionViewModel? SelectedSession { get; set; }
+
     public bool HasSelectedSession => SelectedSession is not null;
     public bool HasSessions => Sessions.Count > 0;
+
     /// <summary>At least one agent's program was found: the Start page's third step is done.</summary>
-    [ObservableProperty] public partial bool HasInstalledAgent { get; private set; }
-    [ObservableProperty] public partial string Status { get; set; } = "";
+    [ObservableProperty]
+    public partial bool HasInstalledAgent { get; private set; }
+
+    [ObservableProperty]
+    public partial string Status { get; set; } = "";
+
     /// <summary>Raised after a hand-over typed into a session, so the view can put the keyboard in its terminal.</summary>
     public event Action<AgentSessionViewModel>? FocusRequested;
 
@@ -123,7 +149,11 @@ public sealed partial class CodingAgentsViewModel : ObservableObject, IAsyncDisp
     {
         var (settings, problem) = await _store.ReadAsync(_lifetime.Token);
         // A connection file left behind by a crash still holds a token; another window's is in use and stays.
-        await Task.Run(() => { AgentConnectionFile.DeleteLeftovers(_dataDirectory); AgentSettingsStore.DeleteRetiredFiles(_dataDirectory); }, _lifetime.Token);
+        await Task.Run(() =>
+        {
+            AgentConnectionFile.DeleteLeftovers(_dataDirectory);
+            AgentSettingsStore.DeleteRetiredFiles(_dataDirectory);
+        }, _lifetime.Token);
         if (_disposed) return;
         Load(settings);
         if (problem is not null)
@@ -144,10 +174,14 @@ public sealed partial class CodingAgentsViewModel : ObservableObject, IAsyncDisp
             DefaultAgent = Agents.First(item => item.Agent == chosen);
             ConnectToTools = settings.ConnectToTools;
         }
-        finally { _loading = false; }
+        finally
+        {
+            _loading = false;
+        }
     }
 
-    [RelayCommand] private Task RefreshAsync() => DetectAsync(refresh: true);
+    [RelayCommand]
+    private Task RefreshAsync() => DetectAsync(refresh: true);
 
     /// <summary>Looks for each agent's program off the UI thread. Results are kept; Refresh looks again, as after installing one.</summary>
     private async Task DetectAsync(bool refresh)
@@ -175,7 +209,8 @@ public sealed partial class CodingAgentsViewModel : ObservableObject, IAsyncDisp
     private void ApplyDetection(AgentItemViewModel item)
     {
         if (!_found.TryGetValue(item.Agent.Command, out var path)) return;
-        item.Path = path; item.IsDetected = true;
+        item.Path = path;
+        item.IsDetected = true;
     }
 
     // ------------------------------------------------------------------ Settings
@@ -190,21 +225,34 @@ public sealed partial class CodingAgentsViewModel : ObservableObject, IAsyncDisp
             Arguments = item.Arguments.Trim(),
             ToolArguments = item.ToolArguments.Trim()
         };
-        if (!_found.ContainsKey(item.Agent.Command)) { item.IsDetected = false; DetectAsync(refresh: false).Forget(ReportFault); }
+        if (!_found.ContainsKey(item.Agent.Command))
+        {
+            item.IsDetected = false;
+            DetectAsync(refresh: false).Forget(ReportFault);
+        }
         else ApplyDetection(item);
         ScheduleSave();
     }
 
-    [ObservableProperty] public partial string NewAgentName { get; set; } = "";
-    [ObservableProperty] public partial string NewAgentCommand { get; set; } = "";
-    [ObservableProperty] public partial string NewAgentArguments { get; set; } = "";
+    [ObservableProperty]
+    public partial string NewAgentName { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string NewAgentCommand { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string NewAgentArguments { get; set; } = "";
 
     [RelayCommand]
     private void AddAgent()
     {
         var name = NewAgentName.Trim();
         var command = NewAgentCommand.Trim();
-        if (name.Length == 0 || command.Length == 0) { Status = "Give the agent a name and the program that starts it."; return; }
+        if (name.Length == 0 || command.Length == 0)
+        {
+            Status = "Give the agent a name and the program that starts it.";
+            return;
+        }
         var stem = string.Concat(name.ToLowerInvariant().Select(c => char.IsAsciiLetterOrDigit(c) ? c : '-')).Trim('-');
         var id = "custom-" + (stem.Length > 0 ? stem : "agent");
         for (var suffix = 2; Agents.Any(item => item.Id.Equals(id, StringComparison.OrdinalIgnoreCase)); suffix++) id = "custom-" + stem + "-" + suffix;
@@ -249,7 +297,8 @@ public sealed partial class CodingAgentsViewModel : ObservableObject, IAsyncDisp
         ScheduleSave();
     }
 
-    [RelayCommand] private void ResetAgent(AgentItemViewModel? item) => item?.Reset();
+    [RelayCommand]
+    private void ResetAgent(AgentItemViewModel? item) => item?.Reset();
 
     [RelayCommand]
     private void CopyInstallCommand(AgentItemViewModel? item)
@@ -264,7 +313,8 @@ public sealed partial class CodingAgentsViewModel : ObservableObject, IAsyncDisp
         if (item is { HasInstallUrl: true }) _desktop.OpenUrl(item.InstallUrl);
     }
 
-    [RelayCommand] private void OpenSettings() => Host.OpenAgentSettings();
+    [RelayCommand]
+    private void OpenSettings() => Host.OpenAgentSettings();
 
     private void ScheduleSave()
     {
@@ -291,10 +341,15 @@ public sealed partial class CodingAgentsViewModel : ObservableObject, IAsyncDisp
 
     // ------------------------------------------------------------------ WpfStudio's tools
 
-    [ObservableProperty] public partial string ConnectionText { get; private set; } = "";
+    [ObservableProperty]
+    public partial string ConnectionText { get; private set; } = "";
+
     /// <summary>The tools are off and Turn on would start them.</summary>
-    [ObservableProperty] public partial bool CanTurnOnTools { get; private set; }
-    [ObservableProperty] public partial bool IsConnected { get; private set; }
+    [ObservableProperty]
+    public partial bool CanTurnOnTools { get; private set; }
+
+    [ObservableProperty]
+    public partial bool IsConnected { get; private set; }
 
     private void ServerChanged() => _dispatcher.Post(() =>
     {
@@ -319,8 +374,14 @@ public sealed partial class CodingAgentsViewModel : ObservableObject, IAsyncDisp
     [RelayCommand]
     private async Task TurnOnToolsAsync()
     {
-        try { await _server.ApplyAsync(configuration => configuration with { Enabled = true }, _lifetime.Token); }
-        catch (ArgumentException ex) { Status = ex.Message; }
+        try
+        {
+            await _server.ApplyAsync(configuration => configuration with { Enabled = true }, _lifetime.Token);
+        }
+        catch (ArgumentException ex)
+        {
+            Status = ex.Message;
+        }
         RefreshConnection();
         if (_server.IsRunning) Status = "WpfStudio's tools are on. Sessions started from now on can use them.";
     }
@@ -340,10 +401,19 @@ public sealed partial class CodingAgentsViewModel : ObservableObject, IAsyncDisp
 
     public string CursorFile => McpClientFile.CursorPath(_userHome);
     public bool IsCursorDefault => DefaultAgent?.Agent.Wiring == AgentToolWiring.UserFile;
-    [ObservableProperty] public partial string CursorText { get; private set; } = "";
-    [ObservableProperty] public partial bool CanAddToCursor { get; private set; }
-    [ObservableProperty] public partial bool CanRemoveFromCursor { get; private set; }
-    [ObservableProperty] public partial string AddToCursorLabel { get; private set; } = "Add WpfStudio to Cursor's configuration";
+
+    [ObservableProperty]
+    public partial string CursorText { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial bool CanAddToCursor { get; private set; }
+
+    [ObservableProperty]
+    public partial bool CanRemoveFromCursor { get; private set; }
+
+    [ObservableProperty]
+    public partial string AddToCursorLabel { get; private set; } = "Add WpfStudio to Cursor's configuration";
+
     private int _cursorReads;
 
     private void RefreshCursorInBackground() => RefreshCursorAsync().Forget(ReportFault);
@@ -373,7 +443,11 @@ public sealed partial class CodingAgentsViewModel : ObservableObject, IAsyncDisp
     [RelayCommand]
     private async Task AddToCursorAsync()
     {
-        if (!_server.IsRunning) { Status = "Turn on WpfStudio's tools first: Cursor's configuration needs their address and token."; return; }
+        if (!_server.IsRunning)
+        {
+            Status = "Turn on WpfStudio's tools first: Cursor's configuration needs their address and token.";
+            return;
+        }
         var path = CursorFile;
         if (!await _dialogs.ConfirmAsync("Add WpfStudio to Cursor", $"WpfStudio will add a \"{McpClientSetup.ServerName}\" entry with its address and token to\n\n{path}\n\nand keep everything else in that file. The token is then stored there as plain text for Cursor to read. Continue?")) return;
         var existing = await Task.Run(() => ReadOrNull(path), _lifetime.Token);
@@ -407,14 +481,21 @@ public sealed partial class CodingAgentsViewModel : ObservableObject, IAsyncDisp
 
     private static string? ReadOrNull(string path)
     {
-        try { return File.Exists(path) ? File.ReadAllText(path) : null; }
+        try
+        {
+            return File.Exists(path) ? File.ReadAllText(path) : null;
+        }
         // A file that exists but cannot be read must not look like a missing one, which Add would replace.
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return "\0unreadable"; }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return "\0unreadable";
+        }
     }
 
     // ------------------------------------------------------------------ Sessions
 
-    [RelayCommand] private Task NewSessionAsync() => DefaultAgent is { } item ? StartAsync(item, replacing: null) : Task.CompletedTask;
+    [RelayCommand]
+    private Task NewSessionAsync() => DefaultAgent is { } item ? StartAsync(item, replacing: null) : Task.CompletedTask;
 
     /// <summary>Starts <paramref name="item"/> in a new tab, or in <paramref name="replacing"/>'s tab. Null when it could not start.</summary>
     internal async Task<AgentSessionViewModel?> StartAsync(AgentItemViewModel item, AgentSessionViewModel? replacing)
@@ -426,7 +507,9 @@ public sealed partial class CodingAgentsViewModel : ObservableObject, IAsyncDisp
         var program = item.Path ?? await Task.Run(() => AgentLocator.Find(command, AgentSearchPath.Current()), _lifetime.Token);
         if (program is not null && item.Path is null && item.Agent.Command == command)
         {
-            _found[command] = program; ApplyDetection(item); HasInstalledAgent = true;
+            _found[command] = program;
+            ApplyDetection(item);
+            HasInstalledAgent = true;
         }
         if (program is null)
         {
@@ -467,7 +550,11 @@ public sealed partial class CodingAgentsViewModel : ObservableObject, IAsyncDisp
             Status = agent.Name + " could not start: " + ex.Message;
             return null;
         }
-        if (_disposed || session.Generation != generation || !Sessions.Contains(session)) { await process.DisposeAsync(); return null; }
+        if (_disposed || session.Generation != generation || !Sessions.Contains(session))
+        {
+            await process.DisposeAsync();
+            return null;
+        }
         // The solution it was started for closed while it started: it must not go on working in that folder.
         if (session.StopRequested || !SameFolder(workspace, _host?.AgentWorkspaceFolder))
         {
@@ -518,7 +605,11 @@ public sealed partial class CodingAgentsViewModel : ObservableObject, IAsyncDisp
         session ??= SelectedSession;
         if (session is null) return Task.CompletedTask;
         var item = Agents.FirstOrDefault(candidate => candidate.Id == session.Agent.Id);
-        if (item is null) { Status = session.Agent.Name + " is no longer in the list of agents."; return Task.CompletedTask; }
+        if (item is null)
+        {
+            Status = session.Agent.Name + " is no longer in the list of agents.";
+            return Task.CompletedTask;
+        }
         return StartAsync(item, session);
     }
 
@@ -540,7 +631,10 @@ public sealed partial class CodingAgentsViewModel : ObservableObject, IAsyncDisp
     {
         if (_disposed) return;
         string? folder = null;
-        try { folder = workspacePath is null ? null : Path.GetDirectoryName(Path.GetFullPath(workspacePath)); }
+        try
+        {
+            folder = workspacePath is null ? null : Path.GetDirectoryName(Path.GetFullPath(workspacePath));
+        }
         catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException) { }
         // A session still starting is marked too; StartAsync ends its program as soon as it has one.
         foreach (var session in Sessions.Where(session => session.State != AgentSessionState.Exited && session.WorkspaceFolder is not null && !SameFolder(session.WorkspaceFolder, folder)))
@@ -576,7 +670,11 @@ public sealed partial class CodingAgentsViewModel : ObservableObject, IAsyncDisp
     {
         if (prompt is null) return Task.CompletedTask;
         AgentFileContext? file = null;
-        if (prompt.NeedsFile && (file = _host?.AgentFile) is null) { Status = "Open a file first: this prompt is about the current file."; return Task.CompletedTask; }
+        if (prompt.NeedsFile && (file = _host?.AgentFile) is null)
+        {
+            Status = "Open a file first: this prompt is about the current file.";
+            return Task.CompletedTask;
+        }
         return HandOverAsync(agent => AgentPrompts.Fill(prompt, file is null ? "" : FileReference(agent, file, withLines: false)));
     }
 
@@ -594,7 +692,12 @@ public sealed partial class CodingAgentsViewModel : ObservableObject, IAsyncDisp
     {
         if (_disposed) return;
         var saved = await Host.SaveForAgentAsync();
-        if (saved < 0) { Status = "Nothing was sent: the open documents could not all be saved, and an agent reads files from disk."; Host.ShowAgents(); return; }
+        if (saved < 0)
+        {
+            Status = "Nothing was sent: the open documents could not all be saved, and an agent reads files from disk.";
+            Host.ShowAgents();
+            return;
+        }
         Host.ShowAgents();
         // Paths in the text are relative to the open solution, so only a session that works in that folder may receive it.
         var workspace = _host?.AgentWorkspaceFolder;
@@ -609,17 +712,30 @@ public sealed partial class CodingAgentsViewModel : ObservableObject, IAsyncDisp
         SelectedSession = session;
         await Task.WhenAny(session.Ready, Task.Delay(ReadyTimeout, _lifetime.Token));
         session.AssumeReady();
-        if (_disposed || session.Process is not { } process || !session.IsRunning) { Status = session.Agent.Name + " ended before it could be given the text."; return; }
+        if (_disposed || session.Process is not { } process || !session.IsRunning)
+        {
+            Status = session.Agent.Name + " ended before it could be given the text.";
+            return;
+        }
         var text = TerminalPaste.Encode(prompt(session.Agent), session.Paste.Enabled);
         if (text.Length == 0) return;
-        try { await process.WriteAsync(text, _lifetime.Token); }
+        try
+        {
+            await process.WriteAsync(text, _lifetime.Token);
+        }
         catch (Exception ex) when (ex is System.Threading.Channels.ChannelClosedException or OperationCanceledException or IOException or ObjectDisposedException)
-        { Status = session.Agent.Name + " could not be given the text: " + ex.Message; return; }
+        {
+            Status = session.Agent.Name + " could not be given the text: " + ex.Message;
+            return;
+        }
         Status = (saved > 0 ? $"Saved {saved} file{(saved == 1 ? "" : "s")} so that the agent reads what you see. " : "") + "Add to the prompt if you like, then press Enter.";
         FocusRequested?.Invoke(session);
     }
 
-    private void ReportFault(Exception exception) => _dispatcher.Post(() => { if (!_disposed) Status = exception.Message; });
+    private void ReportFault(Exception exception) => _dispatcher.Post(() =>
+    {
+        if (!_disposed) Status = exception.Message;
+    });
 
     // ------------------------------------------------------------------ Shutting down
 
@@ -636,15 +752,26 @@ public sealed partial class CodingAgentsViewModel : ObservableObject, IAsyncDisp
         _save.Dispose();
         await _lifetime.CancelAsync();
         IAgentProcess[] processes = [];
-        await _dispatcher.InvokeAsync(() => { processes = [.. Sessions.Select(session => session.Detach()).OfType<IAgentProcess>()]; Sessions.Clear(); SelectedSession = null; });
+        await _dispatcher.InvokeAsync(() =>
+        {
+            processes = [.. Sessions.Select(session => session.Detach()).OfType<IAgentProcess>()];
+            Sessions.Clear();
+            SelectedSession = null;
+        });
         foreach (var process in processes)
         {
-            try { await process.DisposeAsync(); }
+            try
+            {
+                await process.DisposeAsync();
+            }
             catch (Exception exception) when (exception is IOException or InvalidOperationException or Win32Exception) { }
         }
         if (_unsaved && settings is not null)
         {
-            try { await _store.SaveAsync(settings); }
+            try
+            {
+                await _store.SaveAsync(settings);
+            }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
         }
         AgentConnectionFile.Delete(AgentConnectionFile.PathIn(_dataDirectory));

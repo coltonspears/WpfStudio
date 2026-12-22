@@ -23,7 +23,10 @@ internal sealed class XamlOccurrenceCollector
     {
         token.ThrowIfCancellationRequested();
         if (text.Length > MaximumCharacters)
-        { Warn("The XAML document exceeds the symbol-analysis text budget.", coverageLimited: true); return false; }
+        {
+            Warn("The XAML document exceeds the symbol-analysis text budget.", coverageLimited: true);
+            return false;
+        }
         try
         {
             using var reader = XmlReader.Create(new StringReader(text), new XmlReaderSettings
@@ -33,18 +36,27 @@ internal sealed class XamlOccurrenceCollector
             {
                 token.ThrowIfCancellationRequested();
                 if (reader.Depth > 256 || reader.NodeType == XmlNodeType.Element && ++elements > 32768)
-                { Warn("The XAML tree exceeds the bounded depth or element budget for symbol analysis.", coverageLimited: true); return false; }
+                {
+                    Warn("The XAML tree exceeds the bounded depth or element budget for symbol analysis.", coverageLimited: true);
+                    return false;
+                }
             }
             return true;
         }
         catch (XmlException)
-        { Warn("The XAML document is not well formed; symbol occurrences cannot be trusted until its XML syntax is repaired.", coverageLimited: true); return false; }
+        {
+            Warn("The XAML document is not well formed; symbol occurrences cannot be trusted until its XML syntax is repaired.", coverageLimited: true);
+            return false;
+        }
     }
 
     internal bool Add(ISymbol symbol, int start, int length, string kind)
     {
         if (_occurrences.Count >= MaximumOccurrences)
-        { Warn("The XAML symbol-occurrence budget was reached; coverage is incomplete.", coverageLimited: true); return false; }
+        {
+            Warn("The XAML symbol-occurrence budget was reached; coverage is incomplete.", coverageLimited: true);
+            return false;
+        }
         _occurrences.Add(new(symbol.OriginalDefinition, start, length, kind));
         return true;
     }

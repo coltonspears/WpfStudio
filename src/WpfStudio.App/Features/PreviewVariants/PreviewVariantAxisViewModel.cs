@@ -11,7 +11,10 @@ public sealed partial class PreviewVariantOptionViewModel(PreviewVariantValue va
 {
     public PreviewVariantValue Value { get; } = value;
     public string Label => Value.Label;
-    [ObservableProperty] public partial bool IsTicked { get; set; } = isTicked;
+
+    [ObservableProperty]
+    public partial bool IsTicked { get; set; } = isTicked;
+
     partial void OnIsTickedChanged(bool value) => changed();
 }
 
@@ -39,8 +42,12 @@ public sealed partial class PreviewVariantAxisViewModel : ObservableObject
     public string Name { get; }
     public IReadOnlyList<PreviewVariantValue> Values { get; }
     public IReadOnlyList<PreviewVariantOptionViewModel> Options { get; }
-    [ObservableProperty] public partial PreviewVariantValue? Fixed { get; set; }
-    [ObservableProperty] public partial bool IsVarying { get; set; }
+
+    [ObservableProperty]
+    public partial PreviewVariantValue? Fixed { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsVarying { get; set; }
 
     partial void OnFixedChanged(PreviewVariantValue? value) => _changed();
 

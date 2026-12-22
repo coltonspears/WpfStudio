@@ -25,7 +25,11 @@ public partial class ImageDocumentView : UserControl
         Scroller.PreviewMouseLeftButtonDown += StartDrag;
         Scroller.PreviewMouseMove += Drag;
         Scroller.PreviewMouseLeftButtonUp += (_, _) => Scroller.ReleaseMouseCapture();
-        Scroller.LostMouseCapture += (_, _) => { _drag = null; Cursor = null; };
+        Scroller.LostMouseCapture += (_, _) =>
+        {
+            _drag = null;
+            Cursor = null;
+        };
     }
 
     private void Attach(ImageDocumentViewModel? model)
@@ -43,7 +47,11 @@ public partial class ImageDocumentView : UserControl
         else if (args.PropertyName == nameof(ImageDocumentViewModel.Zoom)) ZoomAround(_zoomCentre ?? new Point(Scroller.ViewportWidth / 2, Scroller.ViewportHeight / 2));
     }
 
-    protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi) { base.OnDpiChanged(oldDpi, newDpi); Arrange(); }
+    protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
+    {
+        base.OnDpiChanged(oldDpi, newDpi);
+        Arrange();
+    }
 
     private void Arrange()
     {
@@ -60,19 +68,30 @@ public partial class ImageDocumentView : UserControl
     }
 
     private Point? _zoomCentre;
+
     private void Wheel(object sender, MouseWheelEventArgs args)
     {
         if (_model is not { HasImage: true } model || !Keyboard.Modifiers.HasFlag(ModifierKeys.Control)) return;
         args.Handled = true;
         _zoomCentre = args.GetPosition(Scroller);
-        try { (args.Delta > 0 ? model.ZoomInCommand : model.ZoomOutCommand).Execute(null); }
-        finally { _zoomCentre = null; }
+        try
+        {
+            (args.Delta > 0 ? model.ZoomInCommand : model.ZoomOutCommand).Execute(null);
+        }
+        finally
+        {
+            _zoomCentre = null;
+        }
     }
 
     /// <summary>Applies the new zoom so that the part of the picture at <paramref name="centre"/>, a point of the scroller, stays there.</summary>
     private void ZoomAround(Point centre)
     {
-        if (Picture.ActualWidth <= 0 || _model is { IsFitted: true }) { Arrange(); return; }
+        if (Picture.ActualWidth <= 0 || _model is { IsFitted: true })
+        {
+            Arrange();
+            return;
+        }
         var before = Scroller.TranslatePoint(centre, Picture);
         double x = before.X / Picture.ActualWidth, y = before.Y / Picture.ActualHeight;
         Arrange();

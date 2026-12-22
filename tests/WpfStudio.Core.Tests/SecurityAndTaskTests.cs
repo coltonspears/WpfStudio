@@ -6,6 +6,7 @@ namespace WpfStudio.Core.Tests;
 public sealed class SecurityAndTaskTests
 {
     private static readonly string Tools = MakeTools();
+
     private static string MakeTools()
     {
         var folder = Path.Combine(Path.GetTempPath(), "WpfStudio-SecurityTaskTools");
@@ -13,8 +14,10 @@ public sealed class SecurityAndTaskTests
         foreach (var name in new[] { "pwsh.exe", "cmd.exe", "sh" }) File.WriteAllText(Path.Combine(folder, name), "");
         return folder;
     }
+
     private static string Tool(string name) => Path.Combine(Tools, name);
     private static readonly TaskShell PowerShell = new(Tool("pwsh.exe"), []);
+
     private static string? Find(string name) => name switch
     {
         "pwsh.exe" => Tool("pwsh.exe"),
@@ -22,6 +25,7 @@ public sealed class SecurityAndTaskTests
         "sh" => Tool("sh"),
         _ => null
     };
+
     private static TaskLaunch Launch(StudioTask task) =>
         TaskCommandLine.Create(task, new TaskVariableContext { WorkspaceFolder = Tools }, PowerShell, Find, Tools);
 

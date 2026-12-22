@@ -15,7 +15,11 @@ public sealed class UiTestRecordStepTests : IDisposable
 
     public void Dispose()
     {
-        try { Directory.Delete(_root, true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        try
+        {
+            Directory.Delete(_root, true);
+        }
+        catch (IOException) { } catch (UnauthorizedAccessException) { }
     }
 
     private static UiTestRecordStep Typing(string kind = UiTestRecordKinds.Type) =>
@@ -28,7 +32,11 @@ public sealed class UiTestRecordStepTests : IDisposable
     public void PrefersAutomationIdThenXNameThenAutomationNameThenTextThenPath()
     {
         int pathReads = 0;
-        IReadOnlyList<UiTestRecordPathPart> Path() { pathReads++; return [new("Pane", 0), new("Button", 1)]; }
+        IReadOnlyList<UiTestRecordPathPart> Path()
+        {
+            pathReads++;
+            return [new("Pane", 0), new("Button", 1)];
+        }
 
         var id = UiTestRecordLocatorChooser.Choose(new("Button", "SaveButton", "SaveCommand", "Save", "Save"), Path);
         var name = UiTestRecordLocatorChooser.Choose(new("Button", null, "SaveCommand", "Save", "Save"), Path);

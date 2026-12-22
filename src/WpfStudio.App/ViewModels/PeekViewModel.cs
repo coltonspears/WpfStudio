@@ -27,7 +27,12 @@ public sealed partial class PeekViewModel : ObservableObject
 
     public PeekViewModel(int anchorOffset, string symbol, IReadOnlyList<PeekTarget> targets, Func<string, CancellationToken, Task<string?>> read, Func<PeekTarget, Task> open, QuickInfoResult? info = null)
     {
-        AnchorOffset = anchorOffset; Symbol = symbol; Targets = targets; Info = info; _read = read; _open = open;
+        AnchorOffset = anchorOffset;
+        Symbol = symbol;
+        Targets = targets;
+        Info = info;
+        _read = read;
+        _open = open;
         Selected = targets.FirstOrDefault();
     }
 
@@ -38,10 +43,18 @@ public sealed partial class PeekViewModel : ObservableObject
     public bool HasSeveral => Targets.Count > 1;
     /// <summary>Set for a symbol without source: what hovering it shows.</summary>
     public QuickInfoResult? Info { get; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Header))] public partial PeekTarget? Selected { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Header))]
+    public partial PeekTarget? Selected { get; set; }
+
     /// <summary>The text of <see cref="Selected"/>'s file, or null until it has been read or when it cannot be.</summary>
-    [ObservableProperty] public partial string? Text { get; private set; }
-    [ObservableProperty] public partial string? Problem { get; private set; }
+    [ObservableProperty]
+    public partial string? Text { get; private set; }
+
+    [ObservableProperty]
+    public partial string? Problem { get; private set; }
+
     public string Header => Selected is { } target ? $"{target.FileName}  ·  line {target.Line}" : Symbol;
     /// <summary>The card closed, by Esc, by opening its file, or because the text under it changed.</summary>
     public event Action? Closed;
@@ -51,21 +64,35 @@ public sealed partial class PeekViewModel : ObservableObject
 
     private async Task LoadAsync(PeekTarget? target)
     {
-        _reading?.Cancel(); _reading?.Dispose();
+        _reading?.Cancel();
+        _reading?.Dispose();
         _reading = new();
         var token = _reading.Token;
-        Text = null; Problem = null;
+        Text = null;
+        Problem = null;
         if (target is null) return;
         string? text;
-        try { text = await _read(target.Path, token); }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { text = null; Problem = exception.Message; }
+        try
+        {
+            text = await _read(target.Path, token);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            text = null;
+            Problem = exception.Message;
+        }
         if (token.IsCancellationRequested) return;
-        if (text is null) { Problem ??= $"{target.FileName} could not be read. Press Enter to open it."; return; }
+        if (text is null)
+        {
+            Problem ??= $"{target.FileName} could not be read. Press Enter to open it.";
+            return;
+        }
         Text = text;
     }
 
     /// <summary>Opens the selected place in its tab, where it can be edited, and closes the card.</summary>
-    [RelayCommand] private async Task OpenAsync()
+    [RelayCommand]
+    private async Task OpenAsync()
     {
         if (Selected is not { } target) return;
         Close();

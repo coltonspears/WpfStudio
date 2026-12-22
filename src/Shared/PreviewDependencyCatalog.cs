@@ -27,7 +27,8 @@ internal sealed record PreviewDependencyCatalog(IReadOnlyList<PreviewDependencyA
         var inputs = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { assembly };
         if (Directory.Exists(output))
         {
-            var pending = new Stack<string>(); pending.Push(output);
+            var pending = new Stack<string>();
+            pending.Push(output);
             while (pending.TryPop(out var directory))
             {
                 if ((File.GetAttributes(directory) & FileAttributes.ReparsePoint) != 0)
@@ -84,8 +85,14 @@ internal sealed record PreviewDependencyCatalog(IReadOnlyList<PreviewDependencyA
     /// <summary>The DLLs directly in a folder, as far as they are counted. None for a folder that cannot be read: a setting must not stop every preview.</summary>
     public static IReadOnlyList<string> Libraries(string directory)
     {
-        try { return Directory.EnumerateFiles(directory, "*.dll").Take(2_000).ToArray(); }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return []; }
+        try
+        {
+            return Directory.EnumerateFiles(directory, "*.dll").Take(2_000).ToArray();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
     }
 
     /// <summary>
@@ -99,7 +106,10 @@ internal sealed record PreviewDependencyCatalog(IReadOnlyList<PreviewDependencyA
             return Directory.EnumerateDirectories(directory).Where(folder => IsCultureName(Path.GetFileName(folder))).Take(256)
                 .SelectMany(folder => Directory.EnumerateFiles(folder, "*.resources.dll").Take(2_000)).Take(4_000).ToArray();
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return []; }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
     }
 
     // "fr", "pt-BR", "zh-Hans", "sr-Cyrl-RS", "es-419": a language of two or three letters, then subtags.
@@ -114,8 +124,14 @@ internal sealed record PreviewDependencyCatalog(IReadOnlyList<PreviewDependencyA
     {
         directory = "";
         if (string.IsNullOrWhiteSpace(path) || !IsLocalAbsolute(path!)) return false;
-        try { directory = Path.GetFullPath(path!); }
-        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException) { return false; }
+        try
+        {
+            directory = Path.GetFullPath(path!);
+        }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return false;
+        }
         // Without the separator a drive's root would name the drive's current folder instead.
         if (directory.Length > Path.GetPathRoot(directory)!.Length) directory = directory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         return true;
@@ -145,6 +161,7 @@ internal sealed record PreviewDependencyCatalog(IReadOnlyList<PreviewDependencyA
     // A reference, so that renders on different threads read and replace it whole.
     private sealed record RestoredFolders(string Path, long Length, long WrittenTicks, string[] Folders);
     private static RestoredFolders? _packageFolders;
+
     private static string[] PackageFolders(string assetsPath)
     {
         var file = new FileInfo(assetsPath);

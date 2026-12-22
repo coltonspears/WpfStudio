@@ -26,20 +26,30 @@ public sealed partial class TypeFileSyncViewModel : ObservableObject
     private string? _path;
     private string? _projectPath;
 
-    [ObservableProperty] public partial bool IsOpen { get; private set; }
+    [ObservableProperty]
+    public partial bool IsOpen { get; private set; }
+
     /// <summary>Raised when the form opens or closes, so the designer's native preview can step aside.</summary>
     public event Action? OpenChanged;
     partial void OnIsOpenChanged(bool value) => OpenChanged?.Invoke();
 
     /// <summary>Where the command was asked from: "Customer.cs in Shop", or the solution when no file is open.</summary>
-    [ObservableProperty] public partial string Context { get; private set; } = "";
-    [ObservableProperty] public partial IReadOnlyList<TypeFileScopeOption> Scopes { get; private set; } = [];
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(PreviewCommand))] public partial TypeFileScopeOption? Scope { get; set; }
-    /// <summary>On by default: XAML that names a moved type, by xmlns or x:Class, changes with it.</summary>
-    [ObservableProperty] public partial bool UpdateXaml { get; set; } = true;
-    public string Error => Scope is null ? "Choose which files to look at." : Scope.Unavailable ?? "";
+    [ObservableProperty]
+    public partial string Context { get; private set; } = "";
 
-    partial void OnScopeChanged(TypeFileScopeOption? value) => OnPropertyChanged(nameof(Error));
+    [ObservableProperty]
+    public partial IReadOnlyList<TypeFileScopeOption> Scopes { get; private set; } = [];
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(PreviewCommand))]
+    [NotifyPropertyChangedFor(nameof(Error))]
+    public partial TypeFileScopeOption? Scope { get; set; }
+
+    /// <summary>On by default: XAML that names a moved type, by xmlns or x:Class, changes with it.</summary>
+    [ObservableProperty]
+    public partial bool UpdateXaml { get; set; } = true;
+
+    public string Error => Scope is null ? "Choose which files to look at." : Scope.Unavailable ?? "";
 
     /// <summary>
     /// Opens the form for the file at <paramref name="path"/> (null when no file is open) in the project at
@@ -49,7 +59,8 @@ public sealed partial class TypeFileSyncViewModel : ObservableObject
     {
         _completion?.TrySetResult(null);
         _completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        _path = path; _projectPath = projectPath;
+        _path = path;
+        _projectPath = projectPath;
         var isCode = path is not null && path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase);
         var noFile = path is null ? "Open a file first." : null;
         Scopes =

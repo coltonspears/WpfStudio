@@ -25,7 +25,10 @@ public sealed record ResxProject(string ProjectPath, string RootNamespace, strin
             {
                 if (System.IO.Directory.EnumerateFiles(directory, "*.csproj").OrderBy(path => path, StringComparer.OrdinalIgnoreCase).FirstOrDefault() is { } project) return project;
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return null;
+            }
             directory = Path.GetDirectoryName(directory);
         }
         return null;
@@ -36,8 +39,14 @@ public sealed record ResxProject(string ProjectPath, string RootNamespace, strin
     {
         var fallback = Path.GetFileNameWithoutExtension(projectPath);
         XDocument document;
-        try { document = XDocument.Parse(projectText); }
-        catch (XmlException) { return new(projectPath, Sanitize(fallback), fallback, true, null); }
+        try
+        {
+            document = XDocument.Parse(projectText);
+        }
+        catch (XmlException)
+        {
+            return new(projectPath, Sanitize(fallback), fallback, true, null);
+        }
         var root = document.Root!;
         bool sdk = root.Attribute("Sdk") is not null || root.Elements().Any(element => element.Name.LocalName == "Sdk");
         string? Property(string name) => root.Elements().Where(element => element.Name.LocalName == "PropertyGroup")
@@ -143,6 +152,7 @@ public sealed record ResxClassInfo(string ResxPath, ResxClassOptions? Options, R
     public bool HasClass => Options is not null;
     public string DesignerPath => Path.Combine(Path.GetDirectoryName(ResxPath) ?? "", Path.GetFileNameWithoutExtension(ResxPath) + ".Designer.cs");
     public string DesignerName => Path.GetFileName(DesignerPath);
+
     /// <summary>The info line of the table: which file holds the class, or that there is none.</summary>
     public string Summary => HasClass
         ? $"Strongly typed class: {DesignerName} ({(Options!.IsPublic ? "public" : "internal")} {Options.FullName}), updated on save"

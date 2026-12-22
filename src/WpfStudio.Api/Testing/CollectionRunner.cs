@@ -189,11 +189,18 @@ public sealed class CollectionRunner(ApiSender sender, TimeProvider? time = null
                     var result = await RunOneAsync(request, path, iteration, collection, environment, target, captured, pass, checksStatus?.Contains(request.Id) == true, cancellationToken).ConfigureAwait(false);
                     report.Results.Add(result);
                     progress?.Report(new RunProgress(report.Results.Count, report.Planned, null, result));
-                    if (options.StopOnFailure && result.Outcome != RunOutcome.Passed) { report.StoppedOnFailure = report.Results.Count < report.Planned; break; }
+                    if (options.StopOnFailure && result.Outcome != RunOutcome.Passed)
+                    {
+                        report.StoppedOnFailure = report.Results.Count < report.Planned;
+                        break;
+                    }
                 }
             }
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { report.Cancelled = true; }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            report.Cancelled = true;
+        }
         report.DurationMilliseconds = (long)_time.GetElapsedTime(started).TotalMilliseconds;
         report.CapturedVariables.AddRange(target.Where(variable => captured.Contains(variable.Key.Trim())).Select(ApiJson.Clone));
         if (collection.Auth.OAuth?.Token is { } token && !ReferenceEquals(token, tokenBefore)) report.CollectionToken = token;
@@ -208,7 +215,10 @@ public sealed class CollectionRunner(ApiSender sender, TimeProvider? time = null
         var sendWith = pass is null ? environment : pass.Environment(environment);
         var row = pass?.Row.Index;
         ApiResponse response;
-        try { response = await sender.SendAsync(request, collection, sendWith, cancellationToken).ConfigureAwait(false); }
+        try
+        {
+            response = await sender.SendAsync(request, collection, sendWith, cancellationToken).ConfigureAwait(false);
+        }
         catch (Exception exception) when (exception is ApiRequestException or IOException or InvalidOperationException or UnauthorizedAccessException)
         {
             return new RequestRunResult { Iteration = iteration, DataRowIndex = row, RequestId = request.Id, Name = request.Name, Folder = path, Method = request.Method, Url = request.Url, Error = exception.Message };

@@ -22,8 +22,14 @@ internal static partial class UnusedCodeFinder
         private void ResolveXaml(UnusedCodeXamlFile file, string text, Compilation compilation, CancellationToken token)
         {
             IReadOnlyList<Element> elements;
-            try { elements = Read(text, token); }
-            catch (Exception exception) when (exception is not OperationCanceledException) { return; }
+            try
+            {
+                elements = Read(text, token);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                return;
+            }
             var resolver = new SchemaTypeResolver(compilation, token);
             SourceText? lines = null;
             foreach (var element in elements)
@@ -80,7 +86,10 @@ internal static partial class UnusedCodeFinder
                 }
             }
 
-            void Use(ISymbol? symbol) { if (symbol is not null) Mark(symbol.OriginalDefinition, file.Path, 0, UseKind.Xaml, false, false); }
+            void Use(ISymbol? symbol)
+            {
+                if (symbol is not null) Mark(symbol.OriginalDefinition, file.Path, 0, UseKind.Xaml, false, false);
+            }
 
             // The member and the dependency property, routed event and attached accessors that go with its name, in the type or its bases.
             void UseMembers(INamedTypeSymbol? type, string name)

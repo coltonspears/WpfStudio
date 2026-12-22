@@ -24,8 +24,14 @@ public static class BindingBuilderPropertyDefaults
         if (!Types.Value.TryGetValue(owner, out var ownerType)) return default;
         var target = Types.Value.GetValueOrDefault(element) ?? ownerType;
         DependencyPropertyDescriptor? descriptor;
-        try { descriptor = DependencyPropertyDescriptor.FromName(property, ownerType, target); }
-        catch (ArgumentException) { return default; }
+        try
+        {
+            descriptor = DependencyPropertyDescriptor.FromName(property, ownerType, target);
+        }
+        catch (ArgumentException)
+        {
+            return default;
+        }
         if (descriptor is null) return default;
         if (descriptor.Metadata is not FrameworkPropertyMetadata metadata) return ("OneWay", "PropertyChanged");
         var trigger = metadata.DefaultUpdateSourceTrigger == UpdateSourceTrigger.Default ? UpdateSourceTrigger.PropertyChanged : metadata.DefaultUpdateSourceTrigger;

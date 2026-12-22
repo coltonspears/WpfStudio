@@ -29,12 +29,14 @@ public sealed partial class ViewSnapshotsViewModel : ObservableObject
 
     public ViewSnapshotsViewModel(IViewSnapshotHost host, IUiDispatcher dispatcher, Func<IViewSnapshotRenderer> renderers)
     {
-        _host = host; _dispatcher = dispatcher;
+        _host = host;
+        _dispatcher = dispatcher;
         Service = new(host, renderers);
     }
 
     public ViewSnapshotService Service { get; }
     public ObservableCollection<ViewSnapshotItem> Items { get; } = [];
+
     public IReadOnlyList<ViewSnapshotLocationChoice> Locations { get; } =
     [
         new(SnapshotLocation.ProjectFolder, "Project folder", "Snapshots folder in each project, to commit with it"),
@@ -42,28 +44,61 @@ public sealed partial class ViewSnapshotsViewModel : ObservableObject
         new(SnapshotLocation.DataFolder, "This computer only", "The WpfStudio data folder; never in the repository"),
     ];
 
-    [ObservableProperty] public partial bool IsOpen { get; set; }
-    [ObservableProperty] public partial string Title { get; set; } = "View snapshots";
-    [ObservableProperty] public partial string Subtitle { get; set; } = "";
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(CancelCommand), nameof(CompareAllCommand))] public partial bool IsRunning { get; set; }
-    [ObservableProperty] public partial string ProgressText { get; set; } = "";
-    [ObservableProperty] public partial int Completed { get; set; }
-    [ObservableProperty] public partial int Planned { get; set; }
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(ApproveSelectedCommand), nameof(OpenXamlCommand))] public partial ViewSnapshotItem? SelectedItem { get; set; }
-    [ObservableProperty] public partial BitmapSource? ApprovedImage { get; set; }
-    [ObservableProperty] public partial BitmapSource? CurrentImage { get; set; }
-    [ObservableProperty] public partial BitmapSource? DifferencesImage { get; set; }
-    [ObservableProperty] public partial string ViewerMessage { get; set; } = "Select a result to see the approved and current pictures.";
-    [ObservableProperty] public partial bool IsLoadingPictures { get; set; }
+    [ObservableProperty]
+    public partial bool IsOpen { get; set; }
+
+    [ObservableProperty]
+    public partial string Title { get; set; } = "View snapshots";
+
+    [ObservableProperty]
+    public partial string Subtitle { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CancelCommand), nameof(CompareAllCommand))]
+    [NotifyPropertyChangedFor(nameof(EmptyText))]
+    public partial bool IsRunning { get; set; }
+
+    [ObservableProperty]
+    public partial string ProgressText { get; set; } = "";
+
+    [ObservableProperty]
+    public partial int Completed { get; set; }
+
+    [ObservableProperty]
+    public partial int Planned { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ApproveSelectedCommand), nameof(OpenXamlCommand))]
+    public partial ViewSnapshotItem? SelectedItem { get; set; }
+
+    [ObservableProperty]
+    public partial BitmapSource? ApprovedImage { get; set; }
+
+    [ObservableProperty]
+    public partial BitmapSource? CurrentImage { get; set; }
+
+    [ObservableProperty]
+    public partial BitmapSource? DifferencesImage { get; set; }
+
+    [ObservableProperty]
+    public partial string ViewerMessage { get; set; } = "Select a result to see the approved and current pictures.";
+
+    [ObservableProperty]
+    public partial bool IsLoadingPictures { get; set; }
+
     /// <summary>0: side by side; 1: differences highlighted.</summary>
-    [ObservableProperty] public partial int ViewerTab { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(LocationDescription))] public partial SnapshotLocation Location { get; set; } = SnapshotLocation.ProjectFolder;
+    [ObservableProperty]
+    public partial int ViewerTab { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(LocationDescription))]
+    public partial SnapshotLocation Location { get; set; } = SnapshotLocation.ProjectFolder;
+
     public string LocationDescription => Locations.First(choice => choice.Value == Location).Description;
     public bool IsEmpty => Items.Count == 0;
     public string EmptyText => IsRunning ? "Looking for approved snapshots…" : "No results. Approve a snapshot from the designer, then compare.";
 
     partial void OnIsOpenChanged(bool value) => _host.SnapshotOverlayChanged(value);
-    partial void OnIsRunningChanged(bool value) => OnPropertyChanged(nameof(EmptyText));
 
     partial void OnLocationChanged(SnapshotLocation value)
     {
@@ -85,8 +120,15 @@ public sealed partial class ViewSnapshotsViewModel : ObservableObject
         var location = await _host.LoadSnapshotLocationAsync(workspace, _host.Lifetime);
         _locationWorkspace = workspace;
         _loadingLocation = true;
-        try { Location = location; Service.Location = location; }
-        finally { _loadingLocation = false; }
+        try
+        {
+            Location = location;
+            Service.Location = location;
+        }
+        finally
+        {
+            _loadingLocation = false;
+        }
     }
 
     /// <summary>WPF › Compare all view snapshots…: renders every view that has approved snapshots and lists what changed.</summary>
@@ -94,7 +136,11 @@ public sealed partial class ViewSnapshotsViewModel : ObservableObject
     public async Task CompareAllAsync()
     {
         if (IsRunning) return;
-        if (_host.WorkspacePath is null) { _host.ReportStatus("Open a solution to compare its view snapshots"); return; }
+        if (_host.WorkspacePath is null)
+        {
+            _host.ReportStatus("Open a solution to compare its view snapshots");
+            return;
+        }
         // Clearing ends any earlier run and moves the run number on; this run's number is taken after that, so its
         // results, progress and end are the ones shown, and an earlier run's late results are dropped.
         ClearResults();
@@ -103,7 +149,8 @@ public sealed partial class ViewSnapshotsViewModel : ObservableObject
         Title = "Compare all view snapshots";
         Subtitle = "Rendering each view that has approved snapshots, " + Service.MaxConcurrentRenders + " at a time…";
         // Running from here on, before the first wait, so a second Compare all started meanwhile does nothing.
-        IsOpen = true; IsRunning = true;
+        IsOpen = true;
+        IsRunning = true;
         bool cancelled = false;
         string? failure = null;
         try
@@ -112,10 +159,21 @@ public sealed partial class ViewSnapshotsViewModel : ObservableObject
             // Taken on the UI thread: the comparison itself runs on pool threads.
             var projects = _host.SnapshotProjects();
             var openTexts = _host.OpenXamlTexts();
-            await Service.CompareAllAsync(projects, openTexts, planned => _dispatcher.Post(() => { if (id == _runId) { _planned = planned; Planned = planned; UpdateProgress(); } }),
+            await Service.CompareAllAsync(projects, openTexts, planned => _dispatcher.Post(() =>
+            {
+                if (id == _runId)
+                {
+                    _planned = planned;
+                    Planned = planned;
+                    UpdateProgress();
+                }
+            }),
                 check => _dispatcher.Post(() => Report(id, check)), run.Token);
         }
-        catch (OperationCanceledException) { cancelled = true; }
+        catch (OperationCanceledException)
+        {
+            cancelled = true;
+        }
         catch (Exception exception)
         {
             // Reading an index or a project folder failed outside any one view: say so where the run is shown.
@@ -130,6 +188,7 @@ public sealed partial class ViewSnapshotsViewModel : ObservableObject
             _dispatcher.Post(() => Finish(id, cancelled, failure));
         }
     }
+
     private bool CanCompareAll() => !IsRunning;
 
     [RelayCommand(CanExecute = nameof(IsRunning))]
@@ -180,7 +239,10 @@ public sealed partial class ViewSnapshotsViewModel : ObservableObject
         SelectedItem = null;
         Items.Clear();
         OnPropertyChanged(nameof(IsEmpty));
-        Completed = 0; Planned = 0; _planned = 0; ProgressText = "";
+        Completed = 0;
+        Planned = 0;
+        _planned = 0;
+        ProgressText = "";
         IsRunning = false;
     }
 
@@ -195,8 +257,10 @@ public sealed partial class ViewSnapshotsViewModel : ObservableObject
         string name = Describe(check);
         switch (check.Status)
         {
-            case SnapshotStatus.Failed: return $"{name} could not be approved: {check.Outcome.Message}";
-            case SnapshotStatus.Unchanged: return $"{name} already matches its approved snapshot. Nothing was written.";
+            case SnapshotStatus.Failed:
+                return $"{name} could not be approved: {check.Outcome.Message}";
+            case SnapshotStatus.Unchanged:
+                return $"{name} already matches its approved snapshot. Nothing was written.";
             case SnapshotStatus.Changed when !await _host.ConfirmAsync("Replace the approved snapshot?",
                 $"{name} no longer looks like its approved snapshot ({check.Outcome.Message}). Approving keeps the new look as the one to compare with."):
                 return "Approval cancelled. The approved snapshot is unchanged.";
@@ -235,8 +299,14 @@ public sealed partial class ViewSnapshotsViewModel : ObservableObject
     {
         if (SelectedItem is not { CanApprove: true } item) return;
         SnapshotEntry entry;
-        try { entry = await Service.ApproveAsync(item.Check, _host.Lifetime); }
-        catch (OperationCanceledException) { return; }
+        try
+        {
+            entry = await Service.ApproveAsync(item.Check, _host.Lifetime);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
         {
             ViewerMessage = "The snapshot could not be written: " + exception.Message;
@@ -255,7 +325,11 @@ public sealed partial class ViewSnapshotsViewModel : ObservableObject
     {
         if (SelectedItem is not { } item) return;
         string path = item.Check.Source?.ViewPath ?? Path.Combine(item.Check.Project.Directory, item.View.Replace('/', Path.DirectorySeparatorChar));
-        if (!File.Exists(path)) { ViewerMessage = "The view no longer exists: " + path; return; }
+        if (!File.Exists(path))
+        {
+            ViewerMessage = "The view no longer exists: " + path;
+            return;
+        }
         IsOpen = false;
         await _host.OpenViewAsync(path);
     }
@@ -290,8 +364,15 @@ public sealed partial class ViewSnapshotsViewModel : ObservableObject
     private async Task LoadPicturesAsync(ViewSnapshotItem? item)
     {
         _pictures?.Cancel();
-        ApprovedImage = null; CurrentImage = null; DifferencesImage = null;
-        if (item is null) { ViewerMessage = "Select a result to see the approved and current pictures."; IsLoadingPictures = false; return; }
+        ApprovedImage = null;
+        CurrentImage = null;
+        DifferencesImage = null;
+        if (item is null)
+        {
+            ViewerMessage = "Select a result to see the approved and current pictures.";
+            IsLoadingPictures = false;
+            return;
+        }
         var cancellation = _pictures = CancellationTokenSource.CreateLinkedTokenSource(_host.Lifetime);
         IsLoadingPictures = true;
         ViewerMessage = item.Message;
@@ -301,7 +382,9 @@ public sealed partial class ViewSnapshotsViewModel : ObservableObject
             byte[]? approved = check.Entry is null ? null : await check.Store.ReadAsync(check.Entry, cancellation.Token);
             var pictures = await ViewSnapshotPictures.CreateAsync(approved, check.CurrentPng, Service.Options, cancellation.Token);
             if (!ReferenceEquals(_pictures, cancellation) || !ReferenceEquals(SelectedItem, item)) return;
-            ApprovedImage = pictures.Approved; CurrentImage = pictures.Current; DifferencesImage = pictures.Differences;
+            ApprovedImage = pictures.Approved;
+            CurrentImage = pictures.Current;
+            DifferencesImage = pictures.Differences;
             ViewerMessage = pictures.Problem ?? item.Message;
             if (pictures.Differences is null && ViewerTab == 1 && check.Status != SnapshotStatus.Changed) ViewerTab = 0;
         }
@@ -310,6 +393,9 @@ public sealed partial class ViewSnapshotsViewModel : ObservableObject
         {
             if (ReferenceEquals(_pictures, cancellation)) ViewerMessage = "The pictures could not be read: " + exception.Message;
         }
-        finally { if (ReferenceEquals(_pictures, cancellation)) IsLoadingPictures = false; }
+        finally
+        {
+            if (ReferenceEquals(_pictures, cancellation)) IsLoadingPictures = false;
+        }
     }
 }

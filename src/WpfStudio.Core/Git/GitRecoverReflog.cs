@@ -18,6 +18,7 @@ public sealed record GitRecoverEntry(int Index, string Selector, string Id, GitR
     /// <summary>No branch, remote branch or tag reaches the commit: once the reflog entry expires, Git deletes it.</summary>
     public bool IsLost { get; init; }
     public string ShortId => Id[..Math.Min(7, Id.Length)];
+
     /// <summary>The reflog message after its action word, such as <c>moving to HEAD~2</c>; the whole message when it has none.</summary>
     public string Detail
     {
@@ -27,6 +28,7 @@ public sealed record GitRecoverEntry(int Index, string Selector, string Id, GitR
             return colon < 0 ? ReflogSubject : ReflogSubject[(colon + 2)..];
         }
     }
+
     /// <summary>
     /// The line a list shows: the commit's subject for an entry that wrote a commit, where the reflog moved for a checkout or reset,
     /// and the whole reflog message otherwise, since "merge topic: Fast-forward" names the branch only before its colon.
@@ -45,6 +47,7 @@ public sealed record GitRecoverEntry(int Index, string Selector, string Id, GitR
 public sealed record GitRecoverStash(string Id, int ParentCount, DateTimeOffset When, string Subject)
 {
     public string ShortId => Id[..Math.Min(7, Id.Length)];
+
     /// <summary>The branch it was made on, from Git's subject ("On main: …" or "WIP on main: …").</summary>
     public string Branch
     {
@@ -55,6 +58,7 @@ public sealed record GitRecoverStash(string Id, int ParentCount, DateTimeOffset 
             return colon > 0 ? text[..colon] : "";
         }
     }
+
     /// <summary>The message given when stashing, or the commit Git named for a stash made without one.</summary>
     public string Message
     {
@@ -65,6 +69,7 @@ public sealed record GitRecoverStash(string Id, int ParentCount, DateTimeOffset 
             return Subject.StartsWith("WIP on ", StringComparison.Ordinal) ? "Work in progress · " + message : message;
         }
     }
+
     public bool HasUntrackedFiles => ParentCount == 3;
 }
 

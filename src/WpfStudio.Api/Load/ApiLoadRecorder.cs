@@ -37,7 +37,11 @@ public sealed class ApiLoadRecorder
             bucket.Bytes += bytes;
             if (status is { } code) bucket.Statuses[code] = bucket.Statuses.GetValueOrDefault(code) + 1;
             if (failure != ApiLoadFailure.None) bucket.Failures[failure] = bucket.Failures.GetValueOrDefault(failure) + 1;
-            if (failure == ApiLoadFailure.Cancelled) { bucket.Cancelled++; return; }
+            if (failure == ApiLoadFailure.Cancelled)
+            {
+                bucket.Cancelled++;
+                return;
+            }
             bucket.Completed++;
             if (failure == ApiLoadFailure.NotChecked) bucket.Unchecked++;
             else if (failure != ApiLoadFailure.None) bucket.Errors++;
@@ -86,7 +90,11 @@ public sealed class ApiLoadRecorder
             Times.Add(other.Times);
             foreach (var (code, count) in other.Statuses) Statuses[code] = Statuses.GetValueOrDefault(code) + count;
             foreach (var (kind, count) in other.Failures) Failures[kind] = Failures.GetValueOrDefault(kind) + count;
-            Completed += other.Completed; Errors += other.Errors; Cancelled += other.Cancelled; Unchecked += other.Unchecked; Bytes += other.Bytes;
+            Completed += other.Completed;
+            Errors += other.Errors;
+            Cancelled += other.Cancelled;
+            Unchecked += other.Unchecked;
+            Bytes += other.Bytes;
         }
 
         public ApiLoadFigures Figures(double seconds) => new()

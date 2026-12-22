@@ -27,6 +27,7 @@ internal sealed class EditorAnnotations
 {
     private readonly EditorSurface _owner;
     private readonly GitChangeMargin _changeMargin;
+
     /// <summary>A declaration's lens; its offsets follow edits until the next counts arrive.</summary>
     private sealed class TrackedLens(int position, int start, int end, CodeLensEntry entry)
     {
@@ -35,6 +36,7 @@ internal sealed class EditorAnnotations
         /// <summary>What the row last said about Git history, kept while blame catches up with the text.</summary>
         public BlameHistory? History { get; set; }
     }
+
     private List<TrackedLens> _lenses = [];
     /// <summary>Where declarations start, while lenses are still to come for them. One that has its lens already shows that.</summary>
     private List<int> _reserved = [];
@@ -62,11 +64,19 @@ internal sealed class EditorAnnotations
 
     public void CloseChangePopup() => _changePopup.IsOpen = false;
 
-    public void ClosePopups() { _changePopup.IsOpen = false; _historyPopup.IsOpen = false; }
+    public void ClosePopups()
+    {
+        _changePopup.IsOpen = false;
+        _historyPopup.IsOpen = false;
+    }
 
     public bool IsHistoryOpen => _historyPopup.IsOpen;
 
-    public void ClearCodeLens() { _lenses = []; DropReserved(); }
+    public void ClearCodeLens()
+    {
+        _lenses = [];
+        DropReserved();
+    }
 
     private bool ShowsLensRows => _owner.ViewModel is { IsCSharp: true } vm && (vm.ShowCodeLens || vm.ShowInlineBlame);
 
@@ -85,7 +95,12 @@ internal sealed class EditorAnnotations
         _reserved = [.. CSharpDeclarations.Find(_owner.Text, CodeLensResult.MaximumDeclarations)];
         _startOverwritten = false;
     }
-    private void DropReserved() { _reserved = []; _startOverwritten = false; }
+
+    private void DropReserved()
+    {
+        _reserved = [];
+        _startOverwritten = false;
+    }
 
     public void ApplyCodeLens()
     {
@@ -127,8 +142,13 @@ internal sealed class EditorAnnotations
             var start = DecorationOffsets.MapPoint(lens.Start, offset, removed, inserted);
             // The name is still there, so what now stands before it on its line starts the declaration.
             if (start is null && position is not null && StartsLine(offset, inserted)) start = offset;
-            if (start is not { } first) { _startOverwritten = true; continue; }
-            lens.Position = position ?? offset; lens.Start = first;
+            if (start is not { } first)
+            {
+                _startOverwritten = true;
+                continue;
+            }
+            lens.Position = position ?? offset;
+            lens.Start = first;
             lens.End = DecorationOffsets.MapPoint(lens.End, offset, removed, inserted) ?? Math.Max(first, offset + inserted);
             kept.Add(lens);
         }
@@ -167,7 +187,11 @@ internal sealed class EditorAnnotations
     private static void OnClick(FrameworkElement element, Action action)
     {
         bool pressed = false;
-        element.MouseLeftButtonDown += (_, e) => { pressed = true; e.Handled = true; };
+        element.MouseLeftButtonDown += (_, e) =>
+        {
+            pressed = true;
+            e.Handled = true;
+        };
         element.MouseLeave += (_, _) => pressed = false;
         element.MouseLeftButtonUp += (_, e) =>
         {
@@ -180,14 +204,20 @@ internal sealed class EditorAnnotations
 
     /// <summary>Opens a popup once the click that asked for it is over.</summary>
     private void OpenAfterClick(Popup popup) =>
-        _ = _owner.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, () => { if (popup.Child is not null) popup.IsOpen = true; });
+        _ = _owner.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input, () =>
+        {
+            if (popup.Child is not null) popup.IsOpen = true;
+        });
 
     /// <summary>The lens row for the declarations starting on one line: counts, then Git history.</summary>
     private UIElement? CreateLensRow(IReadOnlyList<TrackedLens> lenses)
     {
         if (_owner.ViewModel is not { } vm) return null;
         var row = new StackPanel { Orientation = Orientation.Horizontal };
-        void Separator() { if (row.Children.Count > 0) row.Children.Add(Annotation("  |  ")); }
+        void Separator()
+        {
+            if (row.Children.Count > 0) row.Children.Add(Annotation("  |  "));
+        }
         if (vm.ShowCodeLens)
             foreach (var lens in lenses)
             {
@@ -206,14 +236,20 @@ internal sealed class EditorAnnotations
                 var entry = lens.Entry;
                 var what = test.Method is null ? "the tests of " + entry.Name : entry.Name;
                 Separator();
-                if (OutcomeText(vm.TestOutcomes?.Invoke(entry) ?? TestOutcome.NotRun) is { } outcome) { row.Children.Add(outcome); row.Children.Add(Annotation("  ")); }
+                if (OutcomeText(vm.TestOutcomes?.Invoke(entry) ?? TestOutcome.NotRun) is { } outcome)
+                {
+                    row.Children.Add(outcome);
+                    row.Children.Add(Annotation("  "));
+                }
                 var run = LensLink(test.Method is null ? "Run tests" : "Run test");
                 run.ToolTip = "Build, then run " + what;
                 OnClick(run, () => vm.RequestTest(entry, debug: false));
                 var debug = LensLink("Debug");
                 debug.ToolTip = "Run " + what + " with the debugger attached";
                 OnClick(debug, () => vm.RequestTest(entry, debug: true));
-                row.Children.Add(run); row.Children.Add(Annotation("  ")); row.Children.Add(debug);
+                row.Children.Add(run);
+                row.Children.Add(Annotation("  "));
+                row.Children.Add(debug);
             }
         if (vm.ShowInlineBlame)
         {
@@ -310,7 +346,11 @@ internal sealed class EditorAnnotations
                 _historyPopup.IsOpen = false;
                 if (commit is not null) vm.RequestBlameCommit(commit);
             }),
-            new RelayCommand(() => { _historyPopup.IsOpen = false; _owner.Focus(); }));
+            new RelayCommand(() =>
+            {
+                _historyPopup.IsOpen = false;
+                _owner.Focus();
+            }));
     }
 
     /// <summary>Subtle text in the editor's font, used for lens rows.</summary>
@@ -363,15 +403,21 @@ internal sealed class EditorAnnotations
     public LineChangeCard CreateChangeCard(LineChange change)
     {
         // The popup can outlive its editor's state; revert only the same buffer while the change is still current.
-        var model = _owner.ViewModel; var document = _owner.Document;
+        var model = _owner.ViewModel;
+        var document = _owner.Document;
         return LineChangeCard.Create(change, !_owner.IsReadOnly,
             new RelayCommand(() =>
             {
                 _changePopup.IsOpen = false;
                 if (!ReferenceEquals(model, _owner.ViewModel) || !ReferenceEquals(document, _owner.Document) || model?.LineChanges.Contains(change) != true) return;
-                RevertChange(change); _owner.Focus();
+                RevertChange(change);
+                _owner.Focus();
             }),
-            new RelayCommand(() => { _changePopup.IsOpen = false; _owner.Focus(); })) with { Preferences = model?.Preferences };
+            new RelayCommand(() =>
+            {
+                _changePopup.IsOpen = false;
+                _owner.Focus();
+            })) with { Preferences = model?.Preferences };
     }
 
     /// <summary>Thin bars beside the line numbers: added (green), changed (accent) and deleted (red marker) since the last commit.</summary>
@@ -379,6 +425,7 @@ internal sealed class EditorAnnotations
     {
         // As wide outside a repository: Git answers after the file is drawn, and a margin that appeared then would move the code aside.
         protected override Size MeasureOverride(Size availableSize) => new(6, 0);
+
         protected override void OnRender(DrawingContext context)
         {
             if (TextView is not { VisualLinesValid: true } view || owner.ViewModel is not { } vm || vm.LineChanges.Count == 0) return;
@@ -399,7 +446,12 @@ internal sealed class EditorAnnotations
                     {
                         var y = change.StartLine > lineCount ? top + height : top;
                         var marker = new StreamGeometry();
-                        using (var g = marker.Open()) { g.BeginFigure(new Point(0, y - 4), true, true); g.LineTo(new Point(6, y), true, false); g.LineTo(new Point(0, y + 4), true, false); }
+                        using (var g = marker.Open())
+                        {
+                            g.BeginFigure(new Point(0, y - 4), true, true);
+                            g.LineTo(new Point(6, y), true, false);
+                            g.LineTo(new Point(0, y + 4), true, false);
+                        }
                         marker.Freeze();
                         context.DrawGeometry(deleted, null, marker);
                     }
@@ -407,18 +459,22 @@ internal sealed class EditorAnnotations
                 }
             }
         }
+
         private LineChange? ChangeAt(MouseEventArgs e, out int line)
         {
             line = TextView?.GetVisualLineFromVisualTop(e.GetPosition(TextView).Y + TextView.VerticalOffset)?.FirstDocumentLine.LineNumber ?? -1;
             return owner.ViewModel is { } vm ? LineChanges.At(vm.LineChanges, line, owner.Document.LineCount).FirstOrDefault() : null;
         }
+
         // The change under the press. Its popup opens on the release: opened on the press, the release would close it again.
         private LineChange? _pressed;
+
         protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
         {
             _pressed = ChangeAt(e, out _);
             if (_pressed is not null) e.Handled = true;
         }
+
         protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
         {
             var pressed = _pressed;
@@ -427,7 +483,13 @@ internal sealed class EditorAnnotations
             annotations.ShowChange(change, line);
             e.Handled = true;
         }
-        protected override void OnMouseLeave(MouseEventArgs e) { base.OnMouseLeave(e); _pressed = null; }
+
+        protected override void OnMouseLeave(MouseEventArgs e)
+        {
+            base.OnMouseLeave(e);
+            _pressed = null;
+        }
+
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e);
@@ -440,12 +502,14 @@ internal sealed class EditorAnnotations
                 _ => "Changed since the last commit. Click to compare or revert."
             } : null;
         }
+
         protected override void OnTextViewChanged(TextView? oldTextView, TextView? newTextView)
         {
             if (oldTextView != null) oldTextView.VisualLinesChanged -= Refresh;
             base.OnTextViewChanged(oldTextView, newTextView);
             if (newTextView != null) newTextView.VisualLinesChanged += Refresh;
         }
+
         private void Refresh(object? sender, EventArgs e) => InvalidateVisual();
         public void Update() => InvalidateVisual();
     }
@@ -458,6 +522,7 @@ internal sealed class EditorAnnotations
     private sealed class LensRowGenerator(EditorSurface owner, EditorAnnotations annotations) : VisualLineElementGenerator
     {
         private int _emittedAt = -1;
+
         public override void StartGeneration(ITextRunConstructionContext context)
         {
             base.StartGeneration(context);
@@ -497,6 +562,7 @@ internal sealed class EditorAnnotations
             return new LensElement(host);
         }
     }
+
     private sealed class LensElement(UIElement element) : InlineObjectElement(0, element)
     {
         public override int GetNextCaretPosition(int visualColumn, System.Windows.Documents.LogicalDirection direction, CaretPositioningMode mode) => -1;

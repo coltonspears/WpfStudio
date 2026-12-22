@@ -43,7 +43,10 @@ public static class BenchmarkReportReader
         var problems = new List<string>();
         foreach (var path in paths)
         {
-            try { reports.Add(Read(File.ReadAllText(path))); }
+            try
+            {
+                reports.Add(Read(File.ReadAllText(path)));
+            }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
             {
                 problems.Add($"{Path.GetFileName(path)} could not be read: {exception.Message}");
@@ -209,7 +212,10 @@ public static class BenchmarkReportReader
     {
         if (Get(element, names) is not { } value) return null;
         double number;
-        if (value.ValueKind == JsonValueKind.Number) { if (!value.TryGetDouble(out number)) return null; }
+        if (value.ValueKind == JsonValueKind.Number)
+        {
+            if (!value.TryGetDouble(out number)) return null;
+        }
         else if (value.ValueKind != JsonValueKind.String || !double.TryParse(value.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out number)) return null;
         return double.IsFinite(number) ? number : null;
     }

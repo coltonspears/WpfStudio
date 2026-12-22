@@ -47,8 +47,10 @@ public sealed class EditorNavigationTests
         var history = new EditHistory();
         static NavigationLocation At(string path, int line) => new(path, line * 10, line);
         Assert.Null(history.Previous(null));
-        history.Record(At("a.cs", 10)); history.Record(At("a.cs", 12)); // One place.
-        history.Record(At("b.cs", 3)); history.Record(At("a.cs", 200));
+        history.Record(At("a.cs", 10));
+        history.Record(At("a.cs", 12)); // One place.
+        history.Record(At("b.cs", 3));
+        history.Record(At("a.cs", 200));
         Assert.Equal(3, history.Count);
 
         Assert.Equal(200, history.Previous(At("c.cs", 1))!.Line);

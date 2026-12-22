@@ -25,6 +25,7 @@ public sealed partial class ShellSmokeTests
           </ItemGroup>
         </Project>
         """;
+
     private const string TestSource = """
         using Xunit;
         using Xunit.Abstractions;

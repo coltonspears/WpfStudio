@@ -21,7 +21,10 @@ public sealed class ApiClientSignalRTests : IAsyncLifetime
     public async Task DisposeAsync()
     {
         if (_client is not null) await _client.DisposeAsync();
-        try { Directory.Delete(_root, recursive: true); }
+        try
+        {
+            Directory.Delete(_root, recursive: true);
+        }
         catch (DirectoryNotFoundException) { }
         catch (IOException) { }
     }

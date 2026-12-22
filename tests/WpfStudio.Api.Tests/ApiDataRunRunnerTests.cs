@@ -295,7 +295,10 @@ public sealed class ApiDataRunRunnerTests
             await settings.SaveAsync("c3", new ApiDataRunMemory { DataFile = data });
             Assert.Equal(data, (await settings.LoadAsync("c3"))!.DataFile);
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, recursive: true); }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
+        }
     }
 
     /// <summary>Reports progress on the calling thread, so a test sees every report before the run returns.</summary>

@@ -338,7 +338,11 @@ public static class CSharpBodyRefactorings
         var readsThis = false;
         foreach (var node in expression.DescendantNodesAndSelf())
         {
-            if (node is ThisExpressionSyntax or BaseExpressionSyntax) { readsThis = true; continue; }
+            if (node is ThisExpressionSyntax or BaseExpressionSyntax)
+            {
+                readsThis = true;
+                continue;
+            }
             if (node is not SimpleNameSyntax simple) continue;
             var symbol = model.GetSymbolInfo(simple, token).Symbol;
             switch (symbol)

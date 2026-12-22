@@ -15,13 +15,11 @@ namespace WpfStudio.App.Features.Api;
 /// <summary>GraphQL colours for the query editor, from the theme's syntax brushes so they follow light and dark.</summary>
 internal static class GraphQLHighlighting
 {
-    private static IHighlightingDefinition? _definition;
-
     public static IHighlightingDefinition Definition
     {
         get
         {
-            if (_definition is not null) return _definition;
+            if (field is not null) return field;
             using var reader = XmlReader.Create(new StringReader(Xshd));
             var definition = HighlightingLoader.Load(reader, HighlightingManager.Instance);
             foreach (var color in definition.NamedHighlightingColors)
@@ -29,7 +27,7 @@ internal static class GraphQLHighlighting
                 {
                     "Comment" => "SyntaxComment", "String" => "SyntaxString", "Number" => "SyntaxNumber", "Variable" => "SyntaxAttribute", "Type" => "SyntaxType", _ => "SyntaxKeyword",
                 });
-            return _definition = definition;
+            return field = definition;
         }
     }
 

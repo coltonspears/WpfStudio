@@ -54,18 +54,37 @@ public static class SvgImportPathData
             char next = data[position];
             if (char.IsAsciiLetter(next))
             {
-                if ("MmLlHhVvCcSsQqTtAaZz".IndexOf(next) < 0) { error = Fail(position, $"'{next}' is not a path command"); return segments; }
-                if (segments.Count == 0 && next is not ('M' or 'm')) { error = Fail(position, "path data must start with M"); return segments; }
-                command = next; position++;
+                if ("MmLlHhVvCcSsQqTtAaZz".IndexOf(next) < 0)
+                {
+                    error = Fail(position, $"'{next}' is not a path command");
+                    return segments;
+                }
+                if (segments.Count == 0 && next is not ('M' or 'm'))
+                {
+                    error = Fail(position, "path data must start with M");
+                    return segments;
+                }
+                command = next;
+                position++;
                 if (command is 'Z' or 'z')
                 {
                     segments.Add(SvgImportSegment.Close);
-                    x = startX; y = startY; cubicX = quadX = null;
+                    x = startX;
+                    y = startY;
+                    cubicX = quadX = null;
                 }
-                else if (!StartsNumber(data, position)) { error = Fail(position, $"'{command}' needs numbers after it"); return segments; }
+                else if (!StartsNumber(data, position))
+                {
+                    error = Fail(position, $"'{command}' needs numbers after it");
+                    return segments;
+                }
                 continue;
             }
-            if (command is '\0' or 'Z' or 'z') { error = Fail(position, "numbers must follow a command"); return segments; }
+            if (command is '\0' or 'Z' or 'z')
+            {
+                error = Fail(position, "numbers must follow a command");
+                return segments;
+            }
             bool relative = char.IsLower(command);
             char upper = char.ToUpperInvariant(command);
             int count = upper switch { 'M' or 'L' or 'T' => 2, 'H' or 'V' => 1, 'C' => 6, 'S' or 'Q' => 4, _ => 7 };
@@ -83,12 +102,17 @@ public static class SvgImportPathData
             switch (upper)
             {
                 case 'M':
-                    x = numbers[0] + dx; y = numbers[1] + dy; startX = x; startY = y;
+                    x = numbers[0] + dx;
+                    y = numbers[1] + dy;
+                    startX = x;
+                    startY = y;
                     segments.Add(new('M', [x, y]));
                     command = relative ? 'l' : 'L'; // further pairs are lines
                     cubicX = quadX = null;
                     break;
-                case 'L': case 'H': case 'V':
+                case 'L':
+                case 'H':
+                case 'V':
                     if (upper != 'V') x = numbers[0] + dx;
                     if (upper == 'V') y = numbers[0] + dy;
                     else if (upper == 'L') y = numbers[1] + dy;
@@ -100,29 +124,57 @@ public static class SvgImportPathData
                 {
                     double x1, y1;
                     int at = 0;
-                    if (upper == 'C') { x1 = numbers[0] + dx; y1 = numbers[1] + dy; at = 2; }
-                    else { x1 = cubicX is { } cx ? 2 * x - cx : x; y1 = cubicY is { } cy ? 2 * y - cy : y; }
+                    if (upper == 'C')
+                    {
+                        x1 = numbers[0] + dx;
+                        y1 = numbers[1] + dy;
+                        at = 2;
+                    }
+                    else
+                    {
+                        x1 = cubicX is { } cx ? 2 * x - cx : x;
+                        y1 = cubicY is { } cy ? 2 * y - cy : y;
+                    }
                     double x2 = numbers[at] + dx, y2 = numbers[at + 1] + dy;
-                    x = numbers[at + 2] + dx; y = numbers[at + 3] + dy;
+                    x = numbers[at + 2] + dx;
+                    y = numbers[at + 3] + dy;
                     segments.Add(new('C', [x1, y1, x2, y2, x, y]));
-                    cubicX = x2; cubicY = y2; quadX = null;
+                    cubicX = x2;
+                    cubicY = y2;
+                    quadX = null;
                     break;
                 }
                 case 'Q':
                 case 'T':
                 {
                     double x1, y1;
-                    if (upper == 'Q') { x1 = numbers[0] + dx; y1 = numbers[1] + dy; x = numbers[2] + dx; y = numbers[3] + dy; }
-                    else { x1 = quadX is { } qx ? 2 * x - qx : x; y1 = quadY is { } qy ? 2 * y - qy : y; x = numbers[0] + dx; y = numbers[1] + dy; }
+                    if (upper == 'Q')
+                    {
+                        x1 = numbers[0] + dx;
+                        y1 = numbers[1] + dy;
+                        x = numbers[2] + dx;
+                        y = numbers[3] + dy;
+                    }
+                    else
+                    {
+                        x1 = quadX is { } qx ? 2 * x - qx : x;
+                        y1 = quadY is { } qy ? 2 * y - qy : y;
+                        x = numbers[0] + dx;
+                        y = numbers[1] + dy;
+                    }
                     segments.Add(new('Q', [x1, y1, x, y]));
-                    quadX = x1; quadY = y1; cubicX = null;
+                    quadX = x1;
+                    quadY = y1;
+                    cubicX = null;
                     break;
                 }
                 default:
                 {
                     double endX = numbers[5] + dx, endY = numbers[6] + dy;
                     AddArc(segments, x, y, numbers[0], numbers[1], numbers[2], numbers[3] != 0, numbers[4] != 0, endX, endY);
-                    x = endX; y = endY; cubicX = quadX = null;
+                    x = endX;
+                    y = endY;
+                    cubicX = quadX = null;
                     break;
                 }
             }
@@ -136,14 +188,24 @@ public static class SvgImportPathData
     internal static void AddArc(List<SvgImportSegment> segments, double x1, double y1, double rx, double ry, double rotation, bool large, bool sweep, double x2, double y2)
     {
         if (x1 == x2 && y1 == y2) return;
-        rx = Math.Abs(rx); ry = Math.Abs(ry);
-        if (rx == 0 || ry == 0) { segments.Add(new('L', [x2, y2])); return; }
+        rx = Math.Abs(rx);
+        ry = Math.Abs(ry);
+        if (rx == 0 || ry == 0)
+        {
+            segments.Add(new('L', [x2, y2]));
+            return;
+        }
         var phi = rotation * Math.PI / 180;
         double cos = Math.Cos(phi), sin = Math.Sin(phi);
         double hx = (x1 - x2) / 2, hy = (y1 - y2) / 2;
         double px = cos * hx + sin * hy, py = -sin * hx + cos * hy;
         var lambda = px * px / (rx * rx) + py * py / (ry * ry);
-        if (lambda > 1) { var grow = Math.Sqrt(lambda); rx *= grow; ry *= grow; }
+        if (lambda > 1)
+        {
+            var grow = Math.Sqrt(lambda);
+            rx *= grow;
+            ry *= grow;
+        }
         segments.Add(new('A', [rx, ry, rotation, large ? 1 : 0, sweep ? 1 : 0, x2, y2]));
     }
 
@@ -183,7 +245,11 @@ public static class SvgImportPathData
             if (position >= text.Length || !ReadNumber(text, ref position, out var value)) break;
             values.Add(value);
         }
-        if (values.Count % 2 == 1) { odd = true; values.RemoveAt(values.Count - 1); }
+        if (values.Count % 2 == 1)
+        {
+            odd = true;
+            values.RemoveAt(values.Count - 1);
+        }
         var segments = new List<SvgImportSegment>();
         for (int i = 0; i + 1 < values.Count; i += 2) segments.Add(new(i == 0 ? 'M' : 'L', [values[i], values[i + 1]]));
         if (closed && segments.Count > 0) segments.Add(SvgImportSegment.Close);
@@ -213,22 +279,32 @@ public static class SvgImportPathData
                 {
                     var (px, py) = matrix.Apply(v[0], v[1]);
                     result.Add(new(segment.Command, [px, py]));
-                    x = v[0]; y = v[1];
-                    if (segment.Command == 'M') { startX = x; startY = y; }
+                    x = v[0];
+                    y = v[1];
+                    if (segment.Command == 'M')
+                    {
+                        startX = x;
+                        startY = y;
+                    }
                     break;
                 }
                 case 'C':
                 {
-                    var (ax, ay) = matrix.Apply(v[0], v[1]); var (bx, by) = matrix.Apply(v[2], v[3]); var (cx, cy) = matrix.Apply(v[4], v[5]);
+                    var (ax, ay) = matrix.Apply(v[0], v[1]);
+                    var (bx, by) = matrix.Apply(v[2], v[3]);
+                    var (cx, cy) = matrix.Apply(v[4], v[5]);
                     result.Add(new('C', [ax, ay, bx, by, cx, cy]));
-                    x = v[4]; y = v[5];
+                    x = v[4];
+                    y = v[5];
                     break;
                 }
                 case 'Q':
                 {
-                    var (ax, ay) = matrix.Apply(v[0], v[1]); var (bx, by) = matrix.Apply(v[2], v[3]);
+                    var (ax, ay) = matrix.Apply(v[0], v[1]);
+                    var (bx, by) = matrix.Apply(v[2], v[3]);
                     result.Add(new('Q', [ax, ay, bx, by]));
-                    x = v[2]; y = v[3];
+                    x = v[2];
+                    y = v[3];
                     break;
                 }
                 case 'A':
@@ -244,15 +320,19 @@ public static class SvgImportPathData
                     else
                         foreach (var cubic in ArcToCubics(x, y, v[0], v[1], v[2], v[3] != 0, v[4] != 0, v[5], v[6]))
                         {
-                            var (ax, ay) = matrix.Apply(cubic[0], cubic[1]); var (bx, by) = matrix.Apply(cubic[2], cubic[3]); var (cx, cy) = matrix.Apply(cubic[4], cubic[5]);
+                            var (ax, ay) = matrix.Apply(cubic[0], cubic[1]);
+                            var (bx, by) = matrix.Apply(cubic[2], cubic[3]);
+                            var (cx, cy) = matrix.Apply(cubic[4], cubic[5]);
                             result.Add(new('C', [ax, ay, bx, by, cx, cy]));
                         }
-                    x = v[5]; y = v[6];
+                    x = v[5];
+                    y = v[6];
                     break;
                 }
                 default:
                     result.Add(segment);
-                    x = startX; y = startY;
+                    x = startX;
+                    y = startY;
                     break;
             }
         }
@@ -275,16 +355,23 @@ public static class SvgImportPathData
         double x = 0, y = 0, startX = 0, startY = 0;
         void Add(double px, double py)
         {
-            minX = Math.Min(minX, px); minY = Math.Min(minY, py);
-            maxX = Math.Max(maxX, px); maxY = Math.Max(maxY, py);
+            minX = Math.Min(minX, px);
+            minY = Math.Min(minY, py);
+            maxX = Math.Max(maxX, px);
+            maxY = Math.Max(maxY, py);
         }
         foreach (var segment in segments)
         {
             var v = segment.Values;
             switch (segment.Command)
             {
-                case 'M': (x, y, startX, startY) = (v[0], v[1], v[0], v[1]); Add(x, y); break;
-                case 'Z': (x, y) = (startX, startY); break;
+                case 'M':
+                    (x, y, startX, startY) = (v[0], v[1], v[0], v[1]);
+                    Add(x, y);
+                    break;
+                case 'Z':
+                    (x, y) = (startX, startY);
+                    break;
                 case 'A':
                     foreach (var cubic in ArcToCubics(x, y, v[0], v[1], v[2], v[3] != 0, v[4] != 0, v[5], v[6]))
                         for (int i = 0; i < 6; i += 2) Add(cubic[i], cubic[i + 1]);
@@ -309,9 +396,15 @@ public static class SvgImportPathData
         double cos = Math.Cos(phi), sin = Math.Sin(phi);
         double hx = (x1 - x2) / 2, hy = (y1 - y2) / 2;
         double px = cos * hx + sin * hy, py = -sin * hx + cos * hy;
-        rx = Math.Abs(rx); ry = Math.Abs(ry);
+        rx = Math.Abs(rx);
+        ry = Math.Abs(ry);
         var lambda = px * px / (rx * rx) + py * py / (ry * ry);
-        if (lambda > 1) { var grow = Math.Sqrt(lambda); rx *= grow; ry *= grow; }
+        if (lambda > 1)
+        {
+            var grow = Math.Sqrt(lambda);
+            rx *= grow;
+            ry *= grow;
+        }
         double numerator = rx * rx * ry * ry - rx * rx * py * py - ry * ry * px * px, denominator = rx * rx * py * py + ry * ry * px * px;
         var factor = denominator == 0 ? 0 : Math.Sqrt(Math.Max(0, numerator / denominator)) * (large == sweep ? -1 : 1);
         double cxp = factor * rx * py / ry, cyp = -factor * ry * px / rx;
@@ -333,10 +426,20 @@ public static class SvgImportPathData
         for (int i = 0; i < pieces; i++)
         {
             double a = theta + i * step, b = a + step;
-            var (ax, ay) = Point(a); var (bx, by) = Point(b);
-            var (dax, day) = Derivative(a); var (dbx, dby) = Derivative(b);
-            if (i == 0) { ax = x1; ay = y1; }
-            if (i == pieces - 1) { bx = x2; by = y2; }
+            var (ax, ay) = Point(a);
+            var (bx, by) = Point(b);
+            var (dax, day) = Derivative(a);
+            var (dbx, dby) = Derivative(b);
+            if (i == 0)
+            {
+                ax = x1;
+                ay = y1;
+            }
+            if (i == pieces - 1)
+            {
+                bx = x2;
+                by = y2;
+            }
             result.Add([ax + k * dax, ay + k * day, bx - k * dbx, by - k * dby, bx, by]);
         }
         return result;
@@ -415,11 +518,19 @@ public static class SvgImportPathData
         int start = position, i = position;
         if (i < text.Length && text[i] is '+' or '-') i++;
         int digits = 0;
-        while (i < text.Length && char.IsAsciiDigit(text[i])) { i++; digits++; }
+        while (i < text.Length && char.IsAsciiDigit(text[i]))
+        {
+            i++;
+            digits++;
+        }
         if (i < text.Length && text[i] == '.')
         {
             i++;
-            while (i < text.Length && char.IsAsciiDigit(text[i])) { i++; digits++; }
+            while (i < text.Length && char.IsAsciiDigit(text[i]))
+            {
+                i++;
+                digits++;
+            }
         }
         if (digits == 0) return false;
         if (i < text.Length && text[i] is 'e' or 'E')

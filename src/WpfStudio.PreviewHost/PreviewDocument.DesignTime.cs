@@ -16,6 +16,7 @@ internal sealed partial class PreviewDocument
     private sealed record DesignMember(DependencyProperty Property, XName AttributeName, XName ElementName);
     /// <param name="Data">The design-time data the value stands for, recorded and reported once the value is applied.</param>
     private sealed record DesignValue(XObject Source, DesignMember Member, string? Literal, XElement? Element, PreviewDesignData? Data = null);
+
     // Bookkeeping the Visual Studio and Blend designers keep on elements. None of it changes what is drawn.
     private static readonly HashSet<string> DesignerBookkeeping = new(StringComparer.Ordinal)
         { "LayoutOverrides", "IsLocked", "IsDataSource", "LayoutRounding", "IsOptimized", "UseSampleData", "IsStaticText", "DataContextSource" };
@@ -82,12 +83,14 @@ internal sealed partial class PreviewDocument
                     {
                         // The designers' eye toggle: hidden on the design surface only.
                         if (!bool.TryParse(literal, out bool hidden) || !hidden || attributes.Any(other => other.Name.LocalName == "Visibility")) continue;
-                        name = "Visibility"; literal = "Hidden";
+                        name = "Visibility";
+                        literal = "Hidden";
                     }
                     else if (name == "IsEffectDisabled")
                     {
                         if (!bool.TryParse(literal, out bool disabled) || !disabled || element.GetPrefixOfNamespace(Xaml) is not { } language) continue;
-                        name = "Effect"; literal = "{" + language + ":Null}";
+                        name = "Effect";
+                        literal = "{" + language + ":Null}";
                     }
                     // The data sources window writes d:DesignSource on a CollectionViewSource for its design-time list.
                     else if (name == "DesignSource" && type is not null && typeof(System.Windows.Data.CollectionViewSource).IsAssignableFrom(type)) name = "Source";

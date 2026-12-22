@@ -15,17 +15,22 @@ public sealed class XamlRepeatedValuesTests
     private static string ProjectPath(string name) => $"/work/{name}/{name}.csproj";
     private static XamlCleanupProject Exe(string name = "App", params string[] references) => new(ProjectPath(name), name, name, true, [.. references.Select(ProjectPath)]);
     private static XamlCleanupProject Library(string name) => new(ProjectPath(name), name, name, false, []);
+
     private static XamlCleanupFile Xaml(string project, string relative, string? text, string kind = "Page") =>
         new($"/work/{project}/{relative}", text, [ProjectPath(project)], relative, kind);
+
     private static XamlCleanupFile Application(string body, string project = "App") =>
         Xaml(project, "App.xaml", $"<Application x:Class=\"App.App\" {Ns}>\n<Application.Resources>{body}</Application.Resources>\n</Application>", "ApplicationDefinition");
+
     private static XamlCleanupFile Window(string content, string name = "MainWindow.xaml", string project = "App", string resources = "") =>
         Xaml(project, name, $"<Window x:Class=\"App.MainWindow\" {Ns}>\n{(resources.Length > 0 ? $"<Window.Resources>{resources}</Window.Resources>\n" : "")}<StackPanel>\n{content}\n</StackPanel>\n</Window>");
+
     private static XamlCleanupFile Dictionary(string project, string relative, string body) => Xaml(project, relative, $"<ResourceDictionary {Ns}>\n{body}\n</ResourceDictionary>");
     private const string MergeColors = "<ResourceDictionary><ResourceDictionary.MergedDictionaries><ResourceDictionary Source=\"Themes/Colors.xaml\"/></ResourceDictionary.MergedDictionaries></ResourceDictionary>";
 
     private static IReadOnlyList<XamlRepeatedValueGroup> Find(IEnumerable<XamlCleanupProject> projects, IEnumerable<XamlCleanupFile> files, int minimum = 4) =>
         XamlRepeatedValues.Find(new([.. projects], [.. files], XamlCleanupSources.Read([], default), []), minimum, 300, default).Groups;
+
     private static IReadOnlyList<XamlRepeatedValueGroup> Find(params XamlCleanupFile[] files) => Find([Exe()], files);
     private static string Repeat(string element, int count) => string.Join("\n", Enumerable.Repeat(element, count));
 

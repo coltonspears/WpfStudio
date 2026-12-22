@@ -19,11 +19,36 @@ public sealed class MemoryTreemap : FrameworkElement
     public static readonly DependencyProperty SelectCommandProperty = DependencyProperty.Register(nameof(SelectCommand), typeof(ICommand), typeof(MemoryTreemap));
     public static readonly DependencyProperty OpenCommandProperty = DependencyProperty.Register(nameof(OpenCommand), typeof(ICommand), typeof(MemoryTreemap));
     public static readonly DependencyProperty EmptyTextProperty = DependencyProperty.Register(nameof(EmptyText), typeof(string), typeof(MemoryTreemap), new FrameworkPropertyMetadata("Nothing to show", FrameworkPropertyMetadataOptions.AffectsRender));
-    public IReadOnlyList<TreemapItem>? Items { get => (IReadOnlyList<TreemapItem>?)GetValue(ItemsProperty); set => SetValue(ItemsProperty, value); }
-    public string? SelectedKey { get => (string?)GetValue(SelectedKeyProperty); set => SetValue(SelectedKeyProperty, value); }
-    public ICommand? SelectCommand { get => (ICommand?)GetValue(SelectCommandProperty); set => SetValue(SelectCommandProperty, value); }
-    public ICommand? OpenCommand { get => (ICommand?)GetValue(OpenCommandProperty); set => SetValue(OpenCommandProperty, value); }
-    public string EmptyText { get => (string)GetValue(EmptyTextProperty); set => SetValue(EmptyTextProperty, value); }
+
+    public IReadOnlyList<TreemapItem>? Items
+    {
+        get => (IReadOnlyList<TreemapItem>?)GetValue(ItemsProperty);
+        set => SetValue(ItemsProperty, value);
+    }
+
+    public string? SelectedKey
+    {
+        get => (string?)GetValue(SelectedKeyProperty);
+        set => SetValue(SelectedKeyProperty, value);
+    }
+
+    public ICommand? SelectCommand
+    {
+        get => (ICommand?)GetValue(SelectCommandProperty);
+        set => SetValue(SelectCommandProperty, value);
+    }
+
+    public ICommand? OpenCommand
+    {
+        get => (ICommand?)GetValue(OpenCommandProperty);
+        set => SetValue(OpenCommandProperty, value);
+    }
+
+    public string EmptyText
+    {
+        get => (string)GetValue(EmptyTextProperty);
+        set => SetValue(EmptyTextProperty, value);
+    }
 
     private const double Gap = 2, Header = 18;
     private readonly List<Cell> _cells = [];
@@ -34,23 +59,35 @@ public sealed class MemoryTreemap : FrameworkElement
 
     public MemoryTreemap()
     {
-        Focusable = true; ClipToBounds = true; SnapsToDevicePixels = true;
+        Focusable = true;
+        ClipToBounds = true;
+        SnapsToDevicePixels = true;
         ToolTipService.SetInitialShowDelay(this, 250);
         ToolTipService.SetBetweenShowDelay(this, 0);
     }
 
-    private void Invalidate() { _laidOutFor = default; _hover = null; InvalidateVisual(); }
+    private void Invalidate()
+    {
+        _laidOutFor = default;
+        _hover = null;
+        InvalidateVisual();
+    }
 
     protected override Size MeasureOverride(Size availableSize) =>
         new(double.IsInfinity(availableSize.Width) ? 320 : 0, double.IsInfinity(availableSize.Height) ? 220 : 0);
 
-    protected override void OnRenderSizeChanged(SizeChangedInfo sizeInfo) { base.OnRenderSizeChanged(sizeInfo); _laidOutFor = default; }
+    protected override void OnRenderSizeChanged(SizeChangedInfo sizeInfo)
+    {
+        base.OnRenderSizeChanged(sizeInfo);
+        _laidOutFor = default;
+    }
 
     private void Layout()
     {
         var size = new Size(ActualWidth, ActualHeight);
         if (size == _laidOutFor) return;
-        _laidOutFor = size; _cells.Clear();
+        _laidOutFor = size;
+        _cells.Clear();
         if (Items is not { Count: > 0 } items || size.Width < 4 || size.Height < 4) return;
         var surface = ChartPalette.Resource(this, "SurfaceBrush", Colors.Black);
         var top = items.Where(i => i.Value > 0).OrderByDescending(i => i.Value).ToArray();
@@ -88,18 +125,24 @@ public sealed class MemoryTreemap : FrameworkElement
         var total = items.Sum(i => i.Value);
         if (total <= 0 || bounds.Width <= 0 || bounds.Height <= 0) return result;
         var scale = bounds.Width * bounds.Height / total;
-        var rect = bounds; var index = 0;
+        var rect = bounds;
+        var index = 0;
         while (index < items.Count)
         {
             var side = Math.Min(rect.Width, rect.Height);
             if (side <= 0) break;
-            var row = new List<TreemapItem>(); double rowArea = 0; var worst = double.MaxValue;
+            var row = new List<TreemapItem>();
+            double rowArea = 0;
+            var worst = double.MaxValue;
             while (index < items.Count)
             {
                 var area = items[index].Value * scale;
                 var candidate = Worst(row.Select(r => r.Value * scale).Append(area), rowArea + area, side);
                 if (row.Count > 0 && candidate > worst) break;
-                row.Add(items[index]); rowArea += area; worst = candidate; index++;
+                row.Add(items[index]);
+                rowArea += area;
+                worst = candidate;
+                index++;
             }
             var thickness = rowArea / side;
             var horizontal = rect.Width >= rect.Height; // Row runs along the short (vertical) side when the box is wide.
@@ -108,7 +151,8 @@ public sealed class MemoryTreemap : FrameworkElement
             {
                 var length = item.Value * scale / Math.Max(thickness, 1e-9);
                 var cell = horizontal ? new Rect(rect.X, rect.Y + offset, thickness, length) : new Rect(rect.X + offset, rect.Y, length, thickness);
-                result.Add((item, cell)); offset += length;
+                result.Add((item, cell));
+                offset += length;
             }
             rect = horizontal ? new Rect(rect.X + thickness, rect.Y, Math.Max(0, rect.Width - thickness), rect.Height)
                 : new Rect(rect.X, rect.Y + thickness, rect.Width, Math.Max(0, rect.Height - thickness));
@@ -118,8 +162,13 @@ public sealed class MemoryTreemap : FrameworkElement
         static double Worst(IEnumerable<double> areas, double sum, double side)
         {
             double max = 0, min = double.MaxValue;
-            foreach (var a in areas) { max = Math.Max(max, a); min = Math.Min(min, a); }
-            var s2 = sum * sum; var w2 = side * side;
+            foreach (var a in areas)
+            {
+                max = Math.Max(max, a);
+                min = Math.Min(min, a);
+            }
+            var s2 = sum * sum;
+            var w2 = side * side;
             return Math.Max(w2 * max / s2, s2 / (w2 * Math.Max(min, 1e-9)));
         }
     }
@@ -139,7 +188,8 @@ public sealed class MemoryTreemap : FrameworkElement
         var muted = ChartPalette.Resource(this, "MutedBrush", Colors.Gray);
         foreach (var cell in _cells)
         {
-            var r = cell.Bounds; var radius = cell.IsGroup ? 6 : 4;
+            var r = cell.Bounds;
+            var radius = cell.IsGroup ? 6 : 4;
             dc.DrawRoundedRectangle(ChartPalette.Frozen(cell.Fill), null, r, Math.Min(radius, r.Width / 2), Math.Min(radius, r.Height / 2));
             var ink = ChartPalette.ReadableText(cell.Fill);
             if (cell.IsGroup)
@@ -189,16 +239,23 @@ public sealed class MemoryTreemap : FrameworkElement
         InvalidateVisual();
     }
 
-    protected override void OnMouseLeave(MouseEventArgs e) { base.OnMouseLeave(e); _hover = null; InvalidateVisual(); }
+    protected override void OnMouseLeave(MouseEventArgs e)
+    {
+        base.OnMouseLeave(e);
+        _hover = null;
+        InvalidateVisual();
+    }
 
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
     {
-        base.OnMouseLeftButtonDown(e); Focus();
+        base.OnMouseLeftButtonDown(e);
+        Focus();
         if (Hit(e.GetPosition(this)) is not { } hit) return;
         SetCurrentValue(SelectedKeyProperty, hit.Item.Key);
         var command = e.ClickCount >= 2 ? OpenCommand : SelectCommand;
         if (command?.CanExecute(hit.Item) == true) command.Execute(hit.Item);
-        e.Handled = true; InvalidateVisual();
+        e.Handled = true;
+        InvalidateVisual();
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
@@ -210,14 +267,21 @@ public sealed class MemoryTreemap : FrameworkElement
         var index = leaves.FindIndex(c => c.Item.Key == SelectedKey);
         if (e.Key is Key.Right or Key.Down) index = Math.Min(leaves.Count - 1, index + 1);
         else if (e.Key is Key.Left or Key.Up) index = Math.Max(0, index - 1);
-        else if (e.Key == Key.Enter && index >= 0) { if (OpenCommand?.CanExecute(leaves[index].Item) == true) OpenCommand.Execute(leaves[index].Item); e.Handled = true; return; }
+        else if (e.Key == Key.Enter && index >= 0)
+        {
+            if (OpenCommand?.CanExecute(leaves[index].Item) == true) OpenCommand.Execute(leaves[index].Item);
+            e.Handled = true;
+            return;
+        }
         else return;
         SetCurrentValue(SelectedKeyProperty, leaves[Math.Max(0, index)].Item.Key);
         if (SelectCommand?.CanExecute(leaves[Math.Max(0, index)].Item) == true) SelectCommand.Execute(leaves[Math.Max(0, index)].Item);
-        e.Handled = true; InvalidateVisual();
+        e.Handled = true;
+        InvalidateVisual();
     }
 
     protected override AutomationPeer OnCreateAutomationPeer() => new TreemapPeer(this);
+
     private sealed class TreemapPeer(MemoryTreemap owner) : FrameworkElementAutomationPeer(owner)
     {
         protected override string GetClassNameCore() => nameof(MemoryTreemap);

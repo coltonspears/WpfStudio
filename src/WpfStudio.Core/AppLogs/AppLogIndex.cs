@@ -16,10 +16,15 @@ public readonly struct AppLogRow
 
     internal AppLogRow(long offset, int length, int line, DateTimeOffset? time, bool hasOffset, AppLogLevel level, int category)
     {
-        Offset = offset; Length = length; Line = line; Level = level; Category = category;
+        Offset = offset;
+        Length = length;
+        Line = line;
+        Level = level;
+        Category = category;
         if (time is { } known)
         {
-            _timeTicks = known.UtcTicks; _offsetMinutes = (short)known.Offset.TotalMinutes;
+            _timeTicks = known.UtcTicks;
+            _offsetMinutes = (short)known.Offset.TotalMinutes;
             _flags = (byte)(1 | (hasOffset ? 2 : 0));
         }
     }
@@ -167,14 +172,19 @@ public sealed class AppLogIndex
         byte[] block = ArrayPool<byte>.Shared.Rent(BlockSize);
         try
         {
-            long blockStart = -1; int blockLength = 0;
+            long blockStart = -1;
+            int blockLength = 0;
             foreach (int index in indices)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var row = this[index];
                 if (row.Offset < blockStart || row.Offset + row.Length > blockStart + blockLength)
                 {
-                    if (row.Length > block.Length) { ArrayPool<byte>.Shared.Return(block); block = ArrayPool<byte>.Shared.Rent(row.Length); }
+                    if (row.Length > block.Length)
+                    {
+                        ArrayPool<byte>.Shared.Return(block);
+                        block = ArrayPool<byte>.Shared.Rent(row.Length);
+                    }
                     blockStart = row.Offset;
                     blockLength = RandomAccess.Read(handle, block.AsSpan(0, Math.Max(row.Length, Math.Min(block.Length, BlockSize))), row.Offset);
                 }
@@ -183,7 +193,10 @@ public sealed class AppLogIndex
                 yield return AppLogParser.Parse(Format, Text(bytes), index, row.Line, row.Offset, row.Length);
             }
         }
-        finally { ArrayPool<byte>.Shared.Return(block); }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(block);
+        }
     }
 
     /// <summary>One entry, read in full.</summary>
@@ -202,11 +215,19 @@ public sealed class AppLogIndex
     {
         if (_initialized) Generation++;
         _initialized = true;
-        _chunks = []; _count = 0; _tentative = null; _entryLines = 0;
-        _categoryIds.Clear(); _categories.Clear(); _categoryCounts.Clear();
+        _chunks = [];
+        _count = 0;
+        _tentative = null;
+        _entryLines = 0;
+        _categoryIds.Clear();
+        _categories.Clear();
+        _categoryCounts.Clear();
         Array.Clear(_levelCounts);
-        _fingerprint = []; _tail = []; _tailAt = 0;
-        StartOffset = 0; _lines = 0;
+        _fingerprint = [];
+        _tail = [];
+        _tailAt = 0;
+        StartOffset = 0;
+        _lines = 0;
         if (length > _maxBytes)
         {
             // Only the end of a huge file: from the first line start in its last _maxBytes, with the lines before it counted.
@@ -214,7 +235,8 @@ public sealed class AppLogIndex
             StartOffset = NextLineStart(handle, from, length);
             _lines = CountLines(handle, StartOffset, cancellationToken);
         }
-        _stable = StartOffset; _stableLines = _lines;
+        _stable = StartOffset;
+        _stableLines = _lines;
         Format = Detect(handle, length);
     }
 
@@ -223,7 +245,11 @@ public sealed class AppLogIndex
     {
         int size = (int)Math.Min(SampleBytes, length - StartOffset);
         _sampleBytes = Math.Max(0, size);
-        if (size <= 0) { _sampleFull = false; return AppLogFormat.Plain; }
+        if (size <= 0)
+        {
+            _sampleFull = false;
+            return AppLogFormat.Plain;
+        }
         var buffer = new byte[size];
         int read = RandomAccess.Read(handle, buffer, StartOffset);
         var lines = Text(buffer.AsSpan(0, read)).Split('\n');
@@ -281,7 +307,8 @@ public sealed class AppLogIndex
                     consumed = read;
                 }
                 position += consumed;
-                _stable = position; _stableLines = _lines;
+                _stable = position;
+                _stableLines = _lines;
             }
             if (position < length)
             {
@@ -292,7 +319,10 @@ public sealed class AppLogIndex
                 Line(block.AsSpan(0, read), position, position + read);
             }
         }
-        finally { ArrayPool<byte>.Shared.Return(block); }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(block);
+        }
     }
 
     /// <summary>One line, without its \n: it starts an entry or continues the last one.</summary>
@@ -310,11 +340,23 @@ public sealed class AppLogIndex
             Span<char> chars = stackalloc char[HeadBytes];
             int count = Encoding.UTF8.GetChars(bytes[..Math.Min(bytes.Length, HeadBytes)], chars);
             var text = chars[..count];
-            if (AppLogFormatDetector.IsJson(Format)) { starts = !blank; if (starts) head = AppLogTextRules.Plain(text); }
-            else if (Format == AppLogFormat.Plain) { starts = !blank; if (starts) head = AppLogTextRules.Plain(text); }
+            if (AppLogFormatDetector.IsJson(Format))
+            {
+                starts = !blank;
+                if (starts) head = AppLogTextRules.Plain(text);
+            }
+            else if (Format == AppLogFormat.Plain)
+            {
+                starts = !blank;
+                if (starts) head = AppLogTextRules.Plain(text);
+            }
             else starts = AppLogTextRules.TryHead(Format, text, out head);
             // Text before the file's first entry is an entry of its own.
-            if (!starts && _count == 0) { starts = true; head = AppLogTextRules.Plain(text); }
+            if (!starts && _count == 0)
+            {
+                starts = true;
+                head = AppLogTextRules.Plain(text);
+            }
         }
         if (!starts && _count > 0)
         {
@@ -363,7 +405,9 @@ public sealed class AppLogIndex
     {
         if (_categoryIds.TryGetValue(name, out int id)) return id;
         id = _categories.Count;
-        _categoryIds[name] = id; _categories.Add(name); _categoryCounts.Add(0);
+        _categoryIds[name] = id;
+        _categories.Add(name);
+        _categoryCounts.Add(0);
         return id;
     }
 
@@ -420,6 +464,9 @@ public sealed class AppLogIndex
             }
             return lines;
         }
-        finally { ArrayPool<byte>.Shared.Return(block); }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(block);
+        }
     }
 }

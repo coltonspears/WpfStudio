@@ -29,7 +29,10 @@ public sealed class CodeAssistEditorTests
             Assert.False(loaded.CodeAssist.Enabled);
             Assert.False(loaded.CodeAssist.LineSuggestions);
         }
-        finally { Directory.Delete(directory, true); }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
     }
 
     [Fact]
@@ -46,7 +49,10 @@ public sealed class CodeAssistEditorTests
             preferences.Load((await store.LoadAsync()).CodeAssist);
             Assert.Equal(saved, preferences.ToSettings());
         }
-        finally { Directory.Delete(directory, true); }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
     }
 
     [Fact]
@@ -220,7 +226,14 @@ public sealed class CodeAssistEditorTests
             Assert.Equal("Clear", edit.NewText);
             Assert.Equal(caret, edit.Start);
         }
-        finally { try { Directory.Delete(directory, true); } catch (IOException) { } catch (UnauthorizedAccessException) { } }
+        finally
+        {
+            try
+            {
+                Directory.Delete(directory, true);
+            }
+            catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
     });
 
     private static Task OnDispatcherAsync(Func<Task> action)
@@ -232,9 +245,19 @@ public sealed class CodeAssistEditorTests
             SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(dispatcher));
             dispatcher.BeginInvoke(async () =>
             {
-                try { await action(); completion.SetResult(); }
-                catch (Exception exception) { completion.SetException(exception); }
-                finally { dispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
+                try
+                {
+                    await action();
+                    completion.SetResult();
+                }
+                catch (Exception exception)
+                {
+                    completion.SetException(exception);
+                }
+                finally
+                {
+                    dispatcher.BeginInvokeShutdown(DispatcherPriority.Background);
+                }
             });
             Dispatcher.Run();
         });

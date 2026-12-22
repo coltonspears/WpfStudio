@@ -10,7 +10,10 @@ public static class TaskObservation
         _ = task.ContinueWith(static (completed, state) =>
         {
             var fault = completed.Exception!.GetBaseException(); // Reading Exception is what marks the fault observed.
-            try { (state as Action<Exception>)?.Invoke(fault); }
+            try
+            {
+                (state as Action<Exception>)?.Invoke(fault);
+            }
             catch (Exception) { /* A failing reporter must not become the unobserved fault this method prevents. */ }
         }, failed, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
 
@@ -25,7 +28,10 @@ public static class TaskObservation
         ArgumentNullException.ThrowIfNull(failed);
         task.Forget(fault => dispatcher.Post(() =>
         {
-            try { failed(fault); }
+            try
+            {
+                failed(fault);
+            }
             catch (Exception) { /* A failing reporter must not become an unhandled UI-thread exception. */ }
         }));
     }

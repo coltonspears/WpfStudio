@@ -59,15 +59,22 @@ public sealed partial class AzureDevOpsProvider
         string wiql;
         switch (query.Id)
         {
-            case AssignedQuery: wiql = $"{select} AND [System.AssignedTo] = @me{hidden}{order}"; break;
-            case CreatedQuery: wiql = $"{select} AND [System.CreatedBy] = @me{hidden}{order}"; break;
-            case RecentQuery: wiql = $"{select} AND [System.ChangedBy] = @me AND [System.ChangedDate] >= @today - 14{order}"; break;
+            case AssignedQuery:
+                wiql = $"{select} AND [System.AssignedTo] = @me{hidden}{order}";
+                break;
+            case CreatedQuery:
+                wiql = $"{select} AND [System.CreatedBy] = @me{hidden}{order}";
+                break;
+            case RecentQuery:
+                wiql = $"{select} AND [System.ChangedBy] = @me AND [System.ChangedDate] >= @today - 14{order}";
+                break;
             case IterationQuery:
                 var iterations = await GetAsync(ProjectUrl("_apis/work/teamsettings/iterations", ("$timeframe", "current")), AzureDevOpsScopes.Work, cancellationToken).ConfigureAwait(false);
                 if (iterations.Items("value").FirstOrDefault().Str("path") is not { } path) return [];
                 wiql = $"{select} AND [System.IterationPath] = {DevOpsText.WiqlString(path)}{hidden} ORDER BY [Microsoft.VSTS.Common.Priority] ASC, [System.Id] ASC";
                 break;
-            default: throw new DevOpsException("Unknown work item list.");
+            default:
+                throw new DevOpsException("Unknown work item list.");
         }
         return await WiqlAsync(wiql, top, cancellationToken).ConfigureAwait(false);
     }
@@ -229,8 +236,14 @@ public sealed partial class AzureDevOpsProvider
 
     private async Task<IReadOnlyList<DevOpsWorkItem>> OptionalWorkItemsAsync(IReadOnlyList<int> ids, CancellationToken cancellationToken)
     {
-        try { return await WorkItemsAsync(ids, cancellationToken).ConfigureAwait(false); }
-        catch (DevOpsException) { return []; }
+        try
+        {
+            return await WorkItemsAsync(ids, cancellationToken).ConfigureAwait(false);
+        }
+        catch (DevOpsException)
+        {
+            return [];
+        }
     }
 
     private DevOpsWorkItem WorkItem(JsonElement item)

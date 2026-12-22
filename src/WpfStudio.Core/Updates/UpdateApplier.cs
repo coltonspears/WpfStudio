@@ -25,14 +25,27 @@ public sealed class UpdateApplier(TimeSpan? lockTimeout = null, TimeProvider? ti
     public static async Task<bool> WaitForExitAsync(int processId, TimeSpan timeout, CancellationToken cancellationToken)
     {
         Process process;
-        try { process = Process.GetProcessById(processId); }
-        catch (ArgumentException) { return true; } // Already gone.
+        try
+        {
+            process = Process.GetProcessById(processId);
+        }
+        catch (ArgumentException)
+        {
+            return true;
+        } // Already gone.
         using (process)
         {
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             limit.CancelAfter(timeout);
-            try { await process.WaitForExitAsync(limit.Token).ConfigureAwait(false); return true; }
-            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { return false; }
+            try
+            {
+                await process.WaitForExitAsync(limit.Token).ConfigureAwait(false);
+                return true;
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                return false;
+            }
         }
     }
 
@@ -116,7 +129,10 @@ public sealed class UpdateApplier(TimeSpan? lockTimeout = null, TimeProvider? ti
                 if (change.Saved) await RetryAsync(() => File.Move(saved, destination, overwrite: true), CancellationToken.None).ConfigureAwait(false);
                 else if (!change.Existed && File.Exists(destination)) await RetryAsync(() => File.Delete(destination), CancellationToken.None).ConfigureAwait(false);
             }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { complete = false; }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                complete = false;
+            }
         }
         if (complete) UpdateDownloader.DeleteDirectory(backup);
         return complete;
@@ -132,7 +148,11 @@ public sealed class UpdateApplier(TimeSpan? lockTimeout = null, TimeProvider? ti
         var startedAt = _time.GetTimestamp();
         for (var delay = 100; ; delay = Math.Min(delay * 2, 1000))
         {
-            try { action(); return; }
+            try
+            {
+                action();
+                return;
+            }
             catch (Exception exception) when (IsHeldOpen(exception) && _time.GetElapsedTime(startedAt) < _lockTimeout)
             {
                 await Task.Delay(TimeSpan.FromMilliseconds(delay), _time, cancellationToken).ConfigureAwait(false);

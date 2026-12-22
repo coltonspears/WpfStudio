@@ -87,10 +87,18 @@ public sealed class ImageFile
     /// <summary>The codecs report damaged or unknown content through whichever exception the failing step maps to.</summary>
     private static T Decoding<T>(Func<T> work)
     {
-        try { return work(); }
-        catch (NotSupportedException exception) { throw new InvalidDataException("The file is not an image Windows can decode on this computer.", exception); }
+        try
+        {
+            return work();
+        }
+        catch (NotSupportedException exception)
+        {
+            throw new InvalidDataException("The file is not an image Windows can decode on this computer.", exception);
+        }
         catch (Exception exception) when (exception is FormatException or ArgumentException or InvalidOperationException or OverflowException or COMException or IOException)
-        { throw new InvalidDataException("Windows cannot decode this image. It may be damaged, or of a variant Windows does not support.", exception); }
+        {
+            throw new InvalidDataException("Windows cannot decode this image. It may be damaged, or of a variant Windows does not support.", exception);
+        }
     }
 
     private static int Orientation(BitmapFrame frame)

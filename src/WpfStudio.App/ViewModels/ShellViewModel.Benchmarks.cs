@@ -43,7 +43,11 @@ public sealed partial class ShellViewModel : IBenchmarkHost, IBenchmarkAgentShel
     [RelayCommand]
     private Task OpenBenchmarksAsync() => GuardAsync(async () =>
     {
-        if (Workspace is null) { Status = "Open a solution to run its benchmarks"; return; }
+        if (Workspace is null)
+        {
+            Status = "Open a solution to run its benchmarks";
+            return;
+        }
         await EnsureBenchmarks().OpenAsync();
     });
 
@@ -51,8 +55,16 @@ public sealed partial class ShellViewModel : IBenchmarkHost, IBenchmarkAgentShel
     [RelayCommand(CanExecute = nameof(CanRunWorkspaceOperation))]
     private Task RunBenchmarkAtCaretAsync() => GuardAsync(async () =>
     {
-        if (Workspace is null) { Status = "Open a solution to run its benchmarks"; return; }
-        if (ActiveDocument is not { IsCSharp: true } document) { Status = "Open a C# file with benchmarks first"; return; }
+        if (Workspace is null)
+        {
+            Status = "Open a solution to run its benchmarks";
+            return;
+        }
+        if (ActiveDocument is not { IsCSharp: true } document)
+        {
+            Status = "Open a C# file with benchmarks first";
+            return;
+        }
         await EnsureBenchmarks().RunAtAsync(document.State.Path, document.State.CaretLine);
     });
 
@@ -70,7 +82,11 @@ public sealed partial class ShellViewModel : IBenchmarkHost, IBenchmarkAgentShel
     async Task<BenchmarkRunOutcome?> IBenchmarkHost.RunAsync(BenchmarkRunRequest request, Action<string>? line, CancellationToken cancellationToken)
     {
         // dotnet run builds the project: never at the same time as a build of the shell's own.
-        if (WorkspaceLifecycle.TryEnter(cancellationToken) is not { } lease) { Status = "Wait for the current workspace operation to finish, then run the benchmarks"; return null; }
+        if (WorkspaceLifecycle.TryEnter(cancellationToken) is not { } lease)
+        {
+            Status = "Wait for the current workspace operation to finish, then run the benchmarks";
+            return null;
+        }
         try
         {
             if (!await DocumentSessions.SaveAllDocumentsAsync()) return null;
@@ -83,9 +99,15 @@ public sealed partial class ShellViewModel : IBenchmarkHost, IBenchmarkAgentShel
                     line?.Invoke(text);
                 }, lease.Token);
             }
-            finally { progress.Flush(); }
+            finally
+            {
+                progress.Flush();
+            }
         }
-        finally { WorkspaceLifecycle.EndOperation(lease); }
+        finally
+        {
+            WorkspaceLifecycle.EndOperation(lease);
+        }
     }
 
     Task<bool> IBenchmarkHost.ConfirmAsync(string title, string message) => _dialogs.ConfirmAsync(title, message);
@@ -93,7 +115,12 @@ public sealed partial class ShellViewModel : IBenchmarkHost, IBenchmarkAgentShel
     Task<string?> IBenchmarkHost.PickSavePathAsync(string title, string filter, string suggestedFileName) => _files.SaveFileAsync(title, filter, suggestedFileName);
     bool IBenchmarkHost.CopyText(string text) => _clipboard.TrySetText(text);
     void IBenchmarkHost.ShowOutput() => ToolRequested?.Invoke(Workbenches.Output);
-    void IBenchmarkHost.OverlayChanged(bool open) { if (open) Designer.IsOverlayOpen = true; else UpdateDesignerOverlay(); }
+
+    void IBenchmarkHost.OverlayChanged(bool open)
+    {
+        if (open) Designer.IsOverlayOpen = true; else UpdateDesignerOverlay();
+    }
+
     void IBenchmarkHost.ReportStatus(string status) => Status = status;
 
     // ------------------------------------------------------------------ The agents' tools

@@ -27,7 +27,10 @@ public sealed partial class XamlLanguageService
             // Only whether it is well formed matters here, so nothing is built from it.
             while (reader.Read()) { }
         }
-        catch (XmlException) { return []; }
+        catch (XmlException)
+        {
+            return [];
+        }
 
         var resolver = new SourceResolver(compilation, token, resources);
         var diagnostics = new List<WorkspaceDiagnostic>();
@@ -163,6 +166,7 @@ public sealed partial class XamlLanguageService
         if (!char.IsLetter(name[0]) && name[0] != '_') return false;
         return name.All(c => char.IsLetterOrDigit(c) || c == '_' || char.GetUnicodeCategory(c) is System.Globalization.UnicodeCategory.NonSpacingMark or System.Globalization.UnicodeCategory.SpacingCombiningMark or System.Globalization.UnicodeCategory.ConnectorPunctuation);
     }
+
     private static bool IsPresentationElement(Element element, string name) => element.LocalName == name && (element.Namespace is null || element.Namespace == Presentation);
 
     private static INamedTypeSymbol? Normalize(ITypeSymbol? symbol)
@@ -175,6 +179,7 @@ public sealed partial class XamlLanguageService
         if (type.ToDisplayString() is "System.ComponentModel.ICustomTypeDescriptor" or "System.Dynamic.IDynamicMetaObjectProvider" or "System.Reflection.ICustomTypeProvider") return null;
         return type;
     }
+
     private static bool IsCollectionSource(ITypeSymbol symbol) => symbol is INamedTypeSymbol type
         && type.SpecialType != SpecialType.System_String
         && (type.AllInterfaces.Any(i => i.ToDisplayString() == "System.Collections.IEnumerable") || type.ToDisplayString() == "System.Collections.IEnumerable");
@@ -206,6 +211,7 @@ public sealed partial class XamlLanguageService
         }
         return false;
     }
+
     private static IEnumerable<IPropertySymbol> Properties(ITypeSymbol symbol)
     {
         var type = Normalize(symbol);
@@ -221,6 +227,7 @@ public sealed partial class XamlLanguageService
                 yield return property;
         }
     }
+
     private static string? Suggest(string name, IEnumerable<string> candidates)
     {
         if (name.Length > 128) return null;
@@ -229,6 +236,7 @@ public sealed partial class XamlLanguageService
         return candidates.Where(candidate => candidate.Length <= 128).Distinct(StringComparer.Ordinal).Select(candidate => (Name: candidate, Distance: Distance(name, candidate)))
             .Where(c => c.Distance <= limit).OrderBy(c => c.Distance).ThenBy(c => c.Name, StringComparer.Ordinal).Select(c => c.Name).FirstOrDefault();
     }
+
     private static int Distance(string left, string right)
     {
         if (Math.Abs(left.Length - right.Length) > 2) return 3;
@@ -238,7 +246,8 @@ public sealed partial class XamlLanguageService
         for (var i = 1; i <= left.Length; i++)
         for (var j = 1; j <= right.Length; j++)
         {
-            var a = char.ToUpperInvariant(left[i - 1]); var b = char.ToUpperInvariant(right[j - 1]);
+            var a = char.ToUpperInvariant(left[i - 1]);
+            var b = char.ToUpperInvariant(right[j - 1]);
             matrix[i, j] = Math.Min(Math.Min(matrix[i - 1, j] + 1, matrix[i, j - 1] + 1), matrix[i - 1, j - 1] + (a == b ? 0 : 1));
             if (i > 1 && j > 1 && a == char.ToUpperInvariant(right[j - 2]) && char.ToUpperInvariant(left[i - 2]) == b)
                 matrix[i, j] = Math.Min(matrix[i, j], matrix[i - 2, j - 2] + 1);

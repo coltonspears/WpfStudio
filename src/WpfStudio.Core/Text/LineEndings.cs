@@ -33,9 +33,21 @@ public static class LineEndings
             var found = span[offset..].IndexOfAny('\r', '\n');
             if (found < 0) break;
             var at = offset + found;
-            if (span[at] == '\n') { lf++; offset = at + 1; }
-            else if (at + 1 < span.Length && span[at + 1] == '\n') { crlf++; offset = at + 2; }
-            else { cr++; offset = at + 1; }
+            if (span[at] == '\n')
+            {
+                lf++;
+                offset = at + 1;
+            }
+            else if (at + 1 < span.Length && span[at + 1] == '\n')
+            {
+                crlf++;
+                offset = at + 2;
+            }
+            else
+            {
+                cr++;
+                offset = at + 1;
+            }
         }
         return new(crlf, lf, cr);
     }

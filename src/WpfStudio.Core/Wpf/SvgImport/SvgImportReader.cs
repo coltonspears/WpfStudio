@@ -21,10 +21,13 @@ public sealed class SvgImportReader
     /// <summary>Elements WPF has nothing for, counted by name; their content is not looked at.</summary>
     private static readonly HashSet<string> SkippedElements = ["text", "image", "filter", "mask", "pattern", "marker", "foreignObject", "script",
         "animate", "animateTransform", "animateMotion", "animateColor", "set"];
+
     /// <summary>Elements that draw nothing themselves and are read where they are referenced, or not at all.</summary>
     private static readonly HashSet<string> SilentElements = ["defs", "symbol", "clipPath", "linearGradient", "radialGradient", "stop", "style",
         "title", "desc", "metadata", "font-face", "view", "cursor"];
+
     private static readonly HashSet<string> ContainerElements = ["svg", "g", "a", "switch"];
+
     private static readonly HashSet<string> StyleProperties = ["fill", "fill-rule", "fill-opacity", "stroke", "stroke-width", "stroke-linecap",
         "stroke-linejoin", "stroke-miterlimit", "stroke-dasharray", "stroke-dashoffset", "stroke-opacity", "opacity", "display", "visibility",
         "transform", "clip-path", "clip-rule", "color", "stop-color", "stop-opacity"];
@@ -47,13 +50,22 @@ public sealed class SvgImportReader
     {
         ArgumentNullException.ThrowIfNull(svg);
         if (svg.Length > MaxInputLength) throw new InvalidDataException("The SVG is larger than 5 MB, which is more than the importer reads. Simplify it in a vector editor first.");
-        try { return new SvgImportReader(token).ReadPicture(svg); }
-        catch (SvgImportException ex) { throw new InvalidDataException(ex.Message); }
+        try
+        {
+            return new SvgImportReader(token).ReadPicture(svg);
+        }
+        catch (SvgImportException ex)
+        {
+            throw new InvalidDataException(ex.Message);
+        }
         catch (XmlException ex) when (ex.Message.Contains("undeclared entity", StringComparison.OrdinalIgnoreCase))
         {
             throw new InvalidDataException($"The SVG uses an entity from its DOCTYPE, which the importer never expands (line {ex.LineNumber}). Save it again as plain SVG, or replace the entity with its text.");
         }
-        catch (XmlException ex) { throw new InvalidDataException("The SVG is not well-formed XML: " + ex.Message); }
+        catch (XmlException ex)
+        {
+            throw new InvalidDataException("The SVG is not well-formed XML: " + ex.Message);
+        }
     }
 
     private SvgImportPicture ReadPicture(string svg)
@@ -292,7 +304,10 @@ public sealed class SvgImportReader
                 _ => BuildShape(element, style),
             };
         }
-        finally { _building.Remove(element); }
+        finally
+        {
+            _building.Remove(element);
+        }
         if (node is null) return null;
         if (specified.TryGetValue("transform", out var transformText))
         {
@@ -327,16 +342,30 @@ public sealed class SvgImportReader
             _report.Note($"<use> points outside the file ({Shorten(href)}); only references inside it are followed.");
             return null;
         }
-        if (!_ids.TryGetValue(href[1..], out var target)) { _report.Note($"<use> points to {href}, which is not in the file."); return null; }
-        if (_building.Contains(target)) { _report.Note($"<use> of {href} refers back to itself; the cycle was not followed."); return null; }
+        if (!_ids.TryGetValue(href[1..], out var target))
+        {
+            _report.Note($"<use> points to {href}, which is not in the file.");
+            return null;
+        }
+        if (_building.Contains(target))
+        {
+            _report.Note($"<use> of {href} refers back to itself; the cycle was not followed.");
+            return null;
+        }
         Count(1);
         SvgImportNode? content;
         if (target.Name == "symbol")
         {
             if (target.Attribute("viewBox") is not null) _report.Note("The viewBox of a <symbol> is ignored: its content is placed unscaled.");
             _building.Add(target);
-            try { content = BuildGroup(target, target.Children, Inherit(style, Specified(target)), depth + 1); }
-            finally { _building.Remove(target); }
+            try
+            {
+                content = BuildGroup(target, target.Children, Inherit(style, Specified(target)), depth + 1);
+            }
+            finally
+            {
+                _building.Remove(target);
+            }
         }
         else content = Build(target, style, depth + 1);
         if (content is null) return null;
@@ -399,7 +428,8 @@ public sealed class SvgImportReader
                 else
                 {
                     double? x = Length(element.Attribute("rx"), Axis.X), y = Length(element.Attribute("ry"), Axis.Y);
-                    rx = x ?? y ?? 0; ry = y ?? x ?? 0;
+                    rx = x ?? y ?? 0;
+                    ry = y ?? x ?? 0;
                 }
                 if (rx <= 0 || ry <= 0) return null;
                 kind = SvgImportShapeKind.Ellipse;
@@ -646,7 +676,11 @@ public sealed class SvgImportReader
             var matrix = outer.Then(node.Transform);
             // Transforms are applied to the numbers of a combined geometry; opacity and clips cannot be.
             effects |= node.Opacity < 1 || node.Clip is not null;
-            if (node is SvgImportGroup group) { foreach (var child in group.Children) Walk(child, matrix); return; }
+            if (node is SvgImportGroup group)
+            {
+                foreach (var child in group.Children) Walk(child, matrix);
+                return;
+            }
             var shape = (SvgImportShape)node;
             any = true;
             foreach (var paint in new[] { shape.Fill, shape.Stroke?.Paint })

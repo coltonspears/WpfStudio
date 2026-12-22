@@ -23,6 +23,7 @@ public class ProjectDependencyTests
           <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
         </Project>
         """;
+
     private const string PackagesConfig = """
         <?xml version="1.0" encoding="utf-8"?>
         <packages>

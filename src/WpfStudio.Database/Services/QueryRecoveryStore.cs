@@ -27,7 +27,10 @@ public sealed class QueryRecoveryStore : IQueryRecoveryStore
             await using var stream = File.OpenRead(_path);
             return await JsonSerializer.DeserializeAsync<List<QueryRecoveryDocument>>(stream, cancellationToken: cancellationToken).ConfigureAwait(false) ?? [];
         }
-        finally { _gate.Release(); }
+        finally
+        {
+            _gate.Release();
+        }
     }
 
     public async Task SaveAsync(IReadOnlyList<QueryRecoveryDocument> documents, CancellationToken cancellationToken = default)
@@ -36,9 +39,16 @@ public sealed class QueryRecoveryStore : IQueryRecoveryStore
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (documents.Count == 0) { if (File.Exists(_path)) File.Delete(_path); return; }
+            if (documents.Count == 0)
+            {
+                if (File.Exists(_path)) File.Delete(_path);
+                return;
+            }
             await AtomicFile.WriteAsync(_path, JsonSerializer.SerializeToUtf8Bytes(documents), cancellationToken, writeThrough: true).ConfigureAwait(false);
         }
-        finally { _gate.Release(); }
+        finally
+        {
+            _gate.Release();
+        }
     }
 }

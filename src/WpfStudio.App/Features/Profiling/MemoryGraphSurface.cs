@@ -35,41 +35,49 @@ public sealed class MemoryGraphSurface : FrameworkElement
         get => (MemoryGraph?)GetValue(GraphProperty);
         set => SetValue(GraphProperty, value);
     }
+
     public ICommand? InspectObjectCommand
     {
         get => (ICommand?)GetValue(InspectObjectCommandProperty);
         set => SetValue(InspectObjectCommandProperty, value);
     }
+
     public ICommand? ExpandCommand
     {
         get => (ICommand?)GetValue(ExpandCommandProperty);
         set => SetValue(ExpandCommandProperty, value);
     }
+
     public MemoryReferenceInfo? SelectedReference
     {
         get => (MemoryReferenceInfo?)GetValue(SelectedReferenceProperty);
         set => SetValue(SelectedReferenceProperty, value);
     }
+
     public int? SelectedObjectId
     {
         get => (int?)GetValue(SelectedObjectIdProperty);
         set => SetValue(SelectedObjectIdProperty, value);
     }
+
     public IReadOnlyList<int>? ReleasedObjects
     {
         get => (IReadOnlyList<int>?)GetValue(ReleasedObjectsProperty);
         set => SetValue(ReleasedObjectsProperty, value);
     }
+
     public double Zoom
     {
         get => (double)GetValue(ZoomProperty);
         set => SetValue(ZoomProperty, value);
     }
+
     public bool FocusMode
     {
         get => (bool)GetValue(FocusModeProperty);
         set => SetValue(FocusModeProperty, value);
     }
+
     public bool ShowMinimap
     {
         get => (bool)GetValue(ShowMinimapProperty);
@@ -178,7 +186,10 @@ public sealed class MemoryGraphSurface : FrameworkElement
         _hoverHandle = null;
         _dragNode = null;
         var keyboardKey = _keyboardNode?.Key;
-        try { _layout = Graph is { Nodes.Count: > 0 } graph ? GraphLayout.Build(graph, _expandedGroups, MeasureText) : null; }
+        try
+        {
+            _layout = Graph is { Nodes.Count: > 0 } graph ? GraphLayout.Build(graph, _expandedGroups, MeasureText) : null;
+        }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or KeyNotFoundException or IndexOutOfRangeException)
         {
             // A layout defect must not take down the workbench; show the empty state instead.
@@ -485,6 +496,7 @@ public sealed class MemoryGraphSurface : FrameworkElement
     }
 
     private Point Mini(Point world) => new(_minimapBox.X + (world.X - _minimapOrigin.X) * _minimapScale, _minimapBox.Y + (world.Y - _minimapOrigin.Y) * _minimapScale);
+
     private void NavigateMinimap(Point screen)
     {
         if (_minimapScale <= 0) return;
@@ -579,7 +591,12 @@ public sealed class MemoryGraphSurface : FrameworkElement
             NavigateMinimap(point);
             return;
         }
-        if (_dragNode is { } dragged) { MoveNode(dragged, delta / Zoom); InvalidateVisual(); return; }
+        if (_dragNode is { } dragged)
+        {
+            MoveNode(dragged, delta / Zoom);
+            InvalidateVisual();
+            return;
+        }
         if (_panning)
         {
             _pan += delta;
@@ -653,7 +670,9 @@ public sealed class MemoryGraphSurface : FrameworkElement
         _minimapDragging = false;
         ReleaseMouseCapture();
     }
+
     private Point _rightDown;
+
     protected override void OnLostMouseCapture(MouseEventArgs e)
     {
         base.OnLostMouseCapture(e);
@@ -661,7 +680,18 @@ public sealed class MemoryGraphSurface : FrameworkElement
         _panning = false;
         _minimapDragging = false;
     }
-    protected override void OnMouseLeave(MouseEventArgs e) { base.OnMouseLeave(e); if (_hoverNode is not null || _hoverHandle is not null) { _hoverNode = null; _hoverHandle = null; InvalidateVisual(); } }
+
+    protected override void OnMouseLeave(MouseEventArgs e)
+    {
+        base.OnMouseLeave(e);
+        if (_hoverNode is not null || _hoverHandle is not null)
+        {
+            _hoverNode = null;
+            _hoverHandle = null;
+            InvalidateVisual();
+        }
+    }
+
     protected override void OnMouseWheel(MouseWheelEventArgs e)
     {
         base.OnMouseWheel(e);
@@ -730,6 +760,7 @@ public sealed class MemoryGraphSurface : FrameworkElement
     }
 
     protected override AutomationPeer OnCreateAutomationPeer() => new GraphPeer(this);
+
     private sealed class GraphPeer(MemoryGraphSurface owner) : FrameworkElementAutomationPeer(owner)
     {
         protected override string GetClassNameCore() => nameof(MemoryGraphSurface);

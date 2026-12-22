@@ -71,7 +71,10 @@ public sealed partial class BuildService
             if (part is not null) request = request with { Path = path = filter ?? part.SolutionPath, Projects = null };
             return await RunAsync(request, path, directory, output, cancellationToken).ConfigureAwait(false);
         }
-        finally { if (filter is not null) ProjectDiscovery.DeleteTemporary(filter); }
+        finally
+        {
+            if (filter is not null) ProjectDiscovery.DeleteTemporary(filter);
+        }
     }
 
     private async Task<BuildResult> RunAsync(BuildRequest request, string path, string directory, BuildOutput output, CancellationToken cancellationToken)
@@ -176,18 +179,40 @@ public sealed partial class BuildService
         private readonly HashSet<WorkspaceDiagnostic> _known = [];
         private readonly object _gate = new();
         private bool _reportedLimit;
-        public IReadOnlyList<WorkspaceDiagnostic> Diagnostics { get { lock (_gate) return _diagnostics.ToArray(); } }
+
+        public IReadOnlyList<WorkspaceDiagnostic> Diagnostics
+        {
+            get
+            {
+                lock (_gate) return _diagnostics.ToArray();
+            }
+        }
+
         public void Info(string text) => progress?.Report(new BuildOutputEvent(text));
+
         public void Report(string line, bool error)
         {
             var diagnostic = ParseDiagnostic(watch ? DotnetWatchOutput.Body(line) : line, baseDirectory);
-            if (watch) { progress?.Report(new BuildOutputEvent(line, error, diagnostic)); return; }
+            if (watch)
+            {
+                progress?.Report(new BuildOutputEvent(line, error, diagnostic));
+                return;
+            }
             var reportLimit = false;
             if (diagnostic is not null) lock (_gate)
             {
                 if (_known.Contains(diagnostic)) diagnostic = null;
-                else if (_diagnostics.Count < 2000) { _known.Add(diagnostic); _diagnostics.Add(diagnostic); }
-                else { diagnostic = null; reportLimit = !_reportedLimit; _reportedLimit = true; }
+                else if (_diagnostics.Count < 2000)
+                {
+                    _known.Add(diagnostic);
+                    _diagnostics.Add(diagnostic);
+                }
+                else
+                {
+                    diagnostic = null;
+                    reportLimit = !_reportedLimit;
+                    _reportedLimit = true;
+                }
             }
             if (reportLimit) progress?.Report(new BuildOutputEvent("Additional build diagnostics omitted after 2,000 entries. See the build output for details."));
             progress?.Report(new BuildOutputEvent(line, error, diagnostic));
@@ -195,6 +220,7 @@ public sealed partial class BuildService
     }
 
     private string? _frameworkMSBuild;
+
     /// <summary>MSBuild from Visual Studio or Build Tools for Visual Studio, located through the vswhere tool both installers include.</summary>
     private async Task<string?> FindFrameworkMSBuildAsync(CancellationToken cancellationToken)
     {
@@ -272,13 +298,26 @@ public sealed partial class BuildService
         var args = new List<string>();
         switch (request.Operation)
         {
-            case BuildOperation.Restore: args.AddRange(["restore", request.Path]); break;
-            case BuildOperation.Build: args.AddRange(["build", request.Path]); break;
-            case BuildOperation.Rebuild: args.AddRange(["build", request.Path, "-t:Rebuild"]); break;
-            case BuildOperation.Clean: args.AddRange(["clean", request.Path]); break;
-            case BuildOperation.Run: args.AddRange(["run", "--project", request.Path]); break;
-            case BuildOperation.Test: args.AddRange(["test", request.Path]); break;
-            default: throw new ArgumentOutOfRangeException(nameof(request));
+            case BuildOperation.Restore:
+                args.AddRange(["restore", request.Path]);
+                break;
+            case BuildOperation.Build:
+                args.AddRange(["build", request.Path]);
+                break;
+            case BuildOperation.Rebuild:
+                args.AddRange(["build", request.Path, "-t:Rebuild"]);
+                break;
+            case BuildOperation.Clean:
+                args.AddRange(["clean", request.Path]);
+                break;
+            case BuildOperation.Run:
+                args.AddRange(["run", "--project", request.Path]);
+                break;
+            case BuildOperation.Test:
+                args.AddRange(["test", request.Path]);
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(request));
         }
         if (request.Operation != BuildOperation.Restore) args.AddRange(["--configuration", request.Configuration]);
         else args.Add($"-p:Configuration={request.Configuration}");
@@ -294,7 +333,11 @@ public sealed partial class BuildService
         if (request.Operation == BuildOperation.Run)
         {
             if (!string.IsNullOrWhiteSpace(request.LaunchProfile)) args.AddRange(["--launch-profile", request.LaunchProfile]);
-            if (!string.IsNullOrWhiteSpace(request.Arguments)) { args.Add("--"); args.AddRange(SplitArguments(request.Arguments)); }
+            if (!string.IsNullOrWhiteSpace(request.Arguments))
+            {
+                args.Add("--");
+                args.AddRange(SplitArguments(request.Arguments));
+            }
         }
         else args.Add("--nologo");
         return args;
@@ -315,11 +358,20 @@ public sealed partial class BuildService
         var args = new List<string> { request.Path, "-nologo", "-maxCpuCount", "-nodeReuse:false", "-verbosity:minimal" };
         switch (request.Operation)
         {
-            case BuildOperation.Restore: args.AddRange(["-t:Restore", "-p:RestorePackagesConfig=true"]); break;
-            case BuildOperation.Build: args.AddRange(["-restore", "-p:RestorePackagesConfig=true", "-t:Build"]); break;
-            case BuildOperation.Rebuild: args.AddRange(["-restore", "-p:RestorePackagesConfig=true", "-t:Rebuild"]); break;
-            case BuildOperation.Clean: args.Add("-t:Clean"); break;
-            default: throw new ArgumentOutOfRangeException(nameof(request), "Visual Studio MSBuild restores, builds, rebuilds and cleans; it does not run or test projects.");
+            case BuildOperation.Restore:
+                args.AddRange(["-t:Restore", "-p:RestorePackagesConfig=true"]);
+                break;
+            case BuildOperation.Build:
+                args.AddRange(["-restore", "-p:RestorePackagesConfig=true", "-t:Build"]);
+                break;
+            case BuildOperation.Rebuild:
+                args.AddRange(["-restore", "-p:RestorePackagesConfig=true", "-t:Rebuild"]);
+                break;
+            case BuildOperation.Clean:
+                args.Add("-t:Clean");
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(request), "Visual Studio MSBuild restores, builds, rebuilds and cleans; it does not run or test projects.");
         }
         args.Add($"-p:Configuration={request.Configuration}");
         if (!string.IsNullOrWhiteSpace(request.TargetFramework)) args.Add($"-p:TargetFramework={request.TargetFramework}");
@@ -341,7 +393,10 @@ public sealed partial class BuildService
         string? path = null;
         if (line > 0 || file.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase))
         {
-            try { path = Path.GetFullPath(file, baseDirectory); }
+            try
+            {
+                path = Path.GetFullPath(file, baseDirectory);
+            }
             catch (ArgumentException) { }
         }
         return new WorkspaceDiagnostic(match.Groups["code"].Value, match.Groups["message"].Value, match.Groups["severity"].Value.Equals("error", StringComparison.OrdinalIgnoreCase) ? "Error" : "Warning", path, line, column, 0, 0);
@@ -361,7 +416,11 @@ public sealed partial class BuildService
             while (index < commandLine.Length && (quoted || !char.IsWhiteSpace(commandLine[index])))
             {
                 var backslashes = 0;
-                while (index < commandLine.Length && commandLine[index] == '\\') { backslashes++; index++; }
+                while (index < commandLine.Length && commandLine[index] == '\\')
+                {
+                    backslashes++;
+                    index++;
+                }
                 if (index < commandLine.Length && commandLine[index] == '"')
                 {
                     text.Append('\\', backslashes / 2);

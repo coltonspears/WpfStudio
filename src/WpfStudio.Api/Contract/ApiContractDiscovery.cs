@@ -15,6 +15,7 @@ public static partial class ApiContractDiscovery
     public const int MaxFound = 50;
     /// <summary>How much of a file is read to see whether it declares <c>openapi</c>.</summary>
     public const int HeadBytes = 16 * 1024;
+
     private static readonly HashSet<string> Skipped = new(StringComparer.OrdinalIgnoreCase)
     {
         "bin", "obj", "node_modules", "packages", "artifacts", "TestResults", ".git", ".vs", ".vscode", ".idea",
@@ -38,7 +39,10 @@ public static partial class ApiContractDiscovery
                 files = Directory.GetFiles(current);
                 folders = depth < MaxDepth ? Directory.GetDirectories(current) : [];
             }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { continue; }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                continue;
+            }
             Array.Sort(files, StringComparer.OrdinalIgnoreCase);
             foreach (var file in files)
             {
@@ -52,8 +56,14 @@ public static partial class ApiContractDiscovery
             {
                 var name = Path.GetFileName(child);
                 if (Skipped.Contains(name) || name.StartsWith('.')) continue;
-                try { if ((File.GetAttributes(child) & FileAttributes.ReparsePoint) != 0) continue; }
-                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { continue; }
+                try
+                {
+                    if ((File.GetAttributes(child) & FileAttributes.ReparsePoint) != 0) continue;
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    continue;
+                }
                 pending.Enqueue((child, depth + 1));
             }
         }
@@ -72,13 +82,22 @@ public static partial class ApiContractDiscovery
             var read = stream.ReadAtLeast(buffer, buffer.Length, throwOnEndOfStream: false);
             return DeclaresOpenApiText(Encoding.UTF8.GetString(buffer, 0, read));
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return false; }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     public static bool DeclaresOpenApiText(string head)
     {
-        try { return JsonDeclaration().IsMatch(head) || YamlDeclaration().IsMatch(head); }
-        catch (RegexMatchTimeoutException) { return false; }
+        try
+        {
+            return JsonDeclaration().IsMatch(head) || YamlDeclaration().IsMatch(head);
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return false;
+        }
     }
 
     [GeneratedRegex("\"openapi\"\\s*:\\s*\"?3\\.", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 1000)]

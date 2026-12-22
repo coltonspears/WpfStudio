@@ -81,10 +81,21 @@ public static partial class ResxClassGenerator
         {
             if (entry.Name.StartsWith('$') || entry.Name.StartsWith(">>", StringComparison.Ordinal)) continue;
             var property = PropertyName(entry.Name);
-            if (property is null) { skips.Add(new(entry.Name, "It cannot be made a C# property name.")); continue; }
+            if (property is null)
+            {
+                skips.Add(new(entry.Name, "It cannot be made a C# property name."));
+                continue;
+            }
             if (property is "ResourceManager" or "Culture" || property == options.ClassName || property is "resourceMan" or "resourceCulture")
-            { skips.Add(new(entry.Name, $"{property} is a member of the generated class.")); continue; }
-            if (properties.TryGetValue(property, out var earlier)) { skips.Add(new(entry.Name, $"Another resource already becomes the property {earlier.Name}.")); continue; }
+            {
+                skips.Add(new(entry.Name, $"{property} is a member of the generated class."));
+                continue;
+            }
+            if (properties.TryGetValue(property, out var earlier))
+            {
+                skips.Add(new(entry.Name, $"Another resource already becomes the property {earlier.Name}."));
+                continue;
+            }
             properties.Add(property, entry);
         }
         skipped = skips;
@@ -93,9 +104,14 @@ public static partial class ResxClassGenerator
         string access = options.IsPublic ? "public" : "internal";
         w.Raw(options.Header ?? (options.NewLine == "\r\n" ? DefaultHeader : DefaultHeader.Replace("\r\n", options.NewLine)));
         bool hasNamespace = options.Namespace.Length != 0;
-        if (hasNamespace) { w.Line($"namespace {options.Namespace} {{"); w.Indent++; }
+        if (hasNamespace)
+        {
+            w.Line($"namespace {options.Namespace} {{");
+            w.Indent++;
+        }
         w.Line("using System;");
-        w.Line(""); w.Line("");
+        w.Line("");
+        w.Line("");
         w.Line("/// <summary>");
         w.Line("///   A strongly-typed resource class, for looking up localized strings, etc.");
         w.Line("/// </summary>");
@@ -144,8 +160,16 @@ public static partial class ResxClassGenerator
         w.Line("[global::System.ComponentModel.EditorBrowsableAttribute(global::System.ComponentModel.EditorBrowsableState.Advanced)]");
         w.Line($"{access} static global::System.Globalization.CultureInfo Culture {{");
         w.Indent++;
-        w.Line("get {"); w.Indent++; w.Line("return resourceCulture;"); w.Indent--; w.Line("}");
-        w.Line("set {"); w.Indent++; w.Line("resourceCulture = value;"); w.Indent--; w.Line("}");
+        w.Line("get {");
+        w.Indent++;
+        w.Line("return resourceCulture;");
+        w.Indent--;
+        w.Line("}");
+        w.Line("set {");
+        w.Indent++;
+        w.Line("resourceCulture = value;");
+        w.Indent--;
+        w.Line("}");
         w.Indent--;
         w.Line("}");
         foreach (var (property, entry) in properties)
@@ -155,7 +179,11 @@ public static partial class ResxClassGenerator
         }
         w.Indent--;
         w.Line("}");
-        if (hasNamespace) { w.Indent--; w.Line("}"); }
+        if (hasNamespace)
+        {
+            w.Indent--;
+            w.Line("}");
+        }
         return w.ToString();
     }
 
@@ -171,9 +199,14 @@ public static partial class ResxClassGenerator
             w.Comment("  Looks up a localized string similar to " + System.Security.SecurityElement.Escape(value) + ".");
             w.Line("/// </summary>");
             w.Line($"{access} static string {property} {{");
-            w.Indent++; w.Line("get {"); w.Indent++;
+            w.Indent++;
+            w.Line("get {");
+            w.Indent++;
             w.Line($"return ResourceManager.GetString(\"{name}\", resourceCulture);");
-            w.Indent--; w.Line("}"); w.Indent--; w.Line("}");
+            w.Indent--;
+            w.Line("}");
+            w.Indent--;
+            w.Line("}");
             return;
         }
         if (typeName is "System.IO.MemoryStream" or "System.IO.UnmanagedMemoryStream")
@@ -181,19 +214,29 @@ public static partial class ResxClassGenerator
             w.Comment("  Looks up a localized resource of type System.IO.UnmanagedMemoryStream similar to " + typeName + ".");
             w.Line("/// </summary>");
             w.Line($"{access} static System.IO.UnmanagedMemoryStream {property} {{");
-            w.Indent++; w.Line("get {"); w.Indent++;
+            w.Indent++;
+            w.Line("get {");
+            w.Indent++;
             w.Line($"return ResourceManager.GetStream(\"{name}\", resourceCulture);");
-            w.Indent--; w.Line("}"); w.Indent--; w.Line("}");
+            w.Indent--;
+            w.Line("}");
+            w.Indent--;
+            w.Line("}");
             return;
         }
         var type = CSharpType(typeName);
         w.Comment("  Looks up a localized resource of type " + typeName + ".");
         w.Line("/// </summary>");
         w.Line($"{access} static {type} {property} {{");
-        w.Indent++; w.Line("get {"); w.Indent++;
+        w.Indent++;
+        w.Line("get {");
+        w.Indent++;
         w.Line($"object obj = ResourceManager.GetObject(\"{name}\", resourceCulture);");
         w.Line($"return (({type})(obj));");
-        w.Indent--; w.Line("}"); w.Indent--; w.Line("}");
+        w.Indent--;
+        w.Line("}");
+        w.Indent--;
+        w.Line("}");
     }
 
     /// <summary>
@@ -275,7 +318,11 @@ public static partial class ResxClassGenerator
                 _builder.Append(c);
                 if (c == '\r')
                 {
-                    if (i + 1 < text.Length && text[i + 1] == '\n') { _builder.Append('\n'); i++; }
+                    if (i + 1 < text.Length && text[i + 1] == '\n')
+                    {
+                        _builder.Append('\n');
+                        i++;
+                    }
                     _builder.Append(Tabs).Append("///");
                 }
                 else if (c == '\n') _builder.Append(Tabs).Append("///");
@@ -289,12 +336,16 @@ public static partial class ResxClassGenerator
 
     [GeneratedRegex(@"^[ \t]*namespace[ \t]+([\w.]+)[ \t]*\{", RegexOptions.Multiline)]
     private static partial Regex NamespacePattern();
+
     [GeneratedRegex(@"^using[ \t]+System;", RegexOptions.Multiline)]
     private static partial Regex UsingPattern();
+
     [GeneratedRegex(@"\b(public|internal)[ \t]+(?:partial[ \t]+)?class[ \t]+(\w+)")]
     private static partial Regex ClassPattern();
+
     [GeneratedRegex("new global::System\\.Resources\\.ResourceManager\\(\"((?:[^\"\\\\]|\\\\.)*)\"")]
     private static partial Regex ResourceNamePattern();
+
     [GeneratedRegex("StronglyTypedResourceBuilder\", \"([^\"]+)\"")]
     private static partial Regex VersionPattern();
 }

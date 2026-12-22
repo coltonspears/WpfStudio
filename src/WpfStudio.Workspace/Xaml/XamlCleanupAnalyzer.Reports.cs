@@ -101,7 +101,11 @@ internal sealed partial class XamlCleanupAnalyzer
             if (_sourceTargets.Contains(document) || document.Root!.Attribute(Language, "Class") is not null) continue;
             var name = FileName(document);
             bool namesItself = document.Elements.SelectMany(element => element.Attributes).Any(attribute => FileWords(attribute.Value.Text).Contains(name, StringComparer.OrdinalIgnoreCase));
-            if (_fileWords.GetValueOrDefault(name) > (namesItself ? 1 : 0) || _input.CSharp.MentionsFile(name)) { _loadedByName.Add(document); continue; }
+            if (_fileWords.GetValueOrDefault(name) > (namesItself ? 1 : 0) || _input.CSharp.MentionsFile(name))
+            {
+                _loadedByName.Add(document);
+                continue;
+            }
             _unmerged.Add(document);
             var root = document.Root!;
             Add(document, XamlCleanupKinds.UnmergedDictionary, Likely, name, root.NameStart, root.NameLength,
@@ -156,7 +160,12 @@ internal sealed partial class XamlCleanupAnalyzer
         bool uncertain = dictionary.Uncertain;
         if (dictionary.Source is not null)
         {
-            if (dictionary.SourceTarget is { } target) { var inner = Flatten(target); declarations.AddRange(inner.Declarations); uncertain |= inner.Uncertain; }
+            if (dictionary.SourceTarget is { } target)
+            {
+                var inner = Flatten(target);
+                declarations.AddRange(inner.Declarations);
+                uncertain |= inner.Uncertain;
+            }
         }
         else
         {
@@ -252,7 +261,11 @@ internal sealed partial class XamlCleanupAnalyzer
             }
             else if (inTag)
             {
-                if (char.IsWhiteSpace(c)) { space = true; continue; }
+                if (char.IsWhiteSpace(c))
+                {
+                    space = true;
+                    continue;
+                }
                 if (space && text[^1] is not ('<' or '=') && c is not ('/' or '>' or '=')) text.Append(' ');
                 space = false;
                 text.Append(c);
@@ -266,7 +279,12 @@ internal sealed partial class XamlCleanupAnalyzer
                 text.Append(markup, i, end - i);
                 i = end - 1;
             }
-            else if (c == '<') { inTag = true; space = false; text.Append(c); }
+            else if (c == '<')
+            {
+                inTag = true;
+                space = false;
+                text.Append(c);
+            }
             else
             {
                 int end = markup.IndexOf('<', i);

@@ -110,12 +110,23 @@ public sealed class CommandPaletteLineTests
         public (int Line, int Count)? ActiveLines => Lines;
         public void PreviewLine(LineTarget target) => Previews.Add(target);
         public void EndLinePreview(bool accepted) => PreviewEnds.Add(accepted);
-        public Task GoToLineAsync(LineTarget target) { Gone.Add(target); return Task.CompletedTask; }
+
+        public Task GoToLineAsync(LineTarget target)
+        {
+            Gone.Add(target);
+            return Task.CompletedTask;
+        }
 
         public void PaletteOpenChanged() { }
         public List<string> Files { get; set; } = [];
         public List<(string Path, int Line, int Column)> Navigations { get; } = [];
-        public event Action? DocumentsChanged { add { } remove { } }
+
+        public event Action? DocumentsChanged
+        {
+            add { }
+            remove { }
+        }
+
         public IEnumerable<PaletteEntry> CommandEntries() => [];
         public PaletteEntry FileEntry(string path) => new(Path.GetFileName(path), Path.GetDirectoryName(path) ?? "", () => Task.CompletedTask, IconKind: "File");
         public string WorkspaceRoot => @"C:\Shop";
@@ -133,7 +144,13 @@ public sealed class CommandPaletteLineTests
         public CancellationToken Lifetime => CancellationToken.None;
         public Task GuardAsync(Func<Task> action) => action();
         public void ReportStatus(string status) { }
-        public Task NavigateAsync(string path, int line, int column) { Navigations.Add((path, line, column)); return Task.CompletedTask; }
+
+        public Task NavigateAsync(string path, int line, int column)
+        {
+            Navigations.Add((path, line, column));
+            return Task.CompletedTask;
+        }
+
         public Task OpenDocumentAsync(string path) => Task.CompletedTask;
         public Task<bool> CloseDocumentAsync(string path) => Task.FromResult(true);
     }

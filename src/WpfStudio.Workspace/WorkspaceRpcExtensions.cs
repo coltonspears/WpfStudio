@@ -21,7 +21,11 @@ public static class WorkspaceRpcExtensions
         while (true)
         {
             var result = await workspace.RefreshDiskDocumentsAsync(new(), cancellationToken).ConfigureAwait(false);
-            if (result.Changed) { changed = true; partChanged?.Invoke(); }
+            if (result.Changed)
+            {
+                changed = true;
+                partChanged?.Invoke();
+            }
             if (!result.Accepted || result.PendingFiles == 0 || result.RefreshedFiles == 0) return result with { Changed = changed };
         }
     }

@@ -30,7 +30,11 @@ public sealed class EditorNavigationAidTests
     {
         int caret = editor.CaretOffset;
         var seen = new List<string>();
-        for (int i = 0; i < 4; i++) { await editor.ResizeSelectionAsync(extend: true); seen.Add(editor.SelectedText); }
+        for (int i = 0; i < 4; i++)
+        {
+            await editor.ResizeSelectionAsync(extend: true);
+            seen.Add(editor.SelectedText);
+        }
         Assert.Equal(["words", "Some words", "Text=\"Some words\"", "<TextBlock Text=\"Some words\" />"], seen);
         await editor.ResizeSelectionAsync(extend: false);
         Assert.Equal("Text=\"Some words\"", editor.SelectedText);
@@ -114,7 +118,8 @@ public sealed class EditorNavigationAidTests
         var bar = new EditorMarkerBar { Editor = editor };
         var panel = new System.Windows.Controls.DockPanel { Width = 400, Height = 300 };
         System.Windows.Controls.DockPanel.SetDock(bar, System.Windows.Controls.Dock.Right);
-        panel.Children.Add(bar); panel.Children.Add(editor);
+        panel.Children.Add(bar);
+        panel.Children.Add(editor);
         var window = new Window { Content = panel, Width = 420, Height = 340, ShowInTaskbar = false, ShowActivated = false, WindowStyle = WindowStyle.None, Left = -4000, Top = -4000 };
         window.Show();
         try
@@ -129,7 +134,10 @@ public sealed class EditorNavigationAidTests
             model.Preferences.ShowMarkerBar = true;
             Assert.Equal(Visibility.Visible, bar.Visibility);
         }
-        finally { window.Close(); }
+        finally
+        {
+            window.Close();
+        }
         return Task.CompletedTask;
     });
 
@@ -154,9 +162,19 @@ public sealed class EditorNavigationAidTests
             SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(dispatcher));
             dispatcher.BeginInvoke(async () =>
             {
-                try { await action(); completion.SetResult(); }
-                catch (Exception exception) { completion.SetException(exception); }
-                finally { dispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
+                try
+                {
+                    await action();
+                    completion.SetResult();
+                }
+                catch (Exception exception)
+                {
+                    completion.SetException(exception);
+                }
+                finally
+                {
+                    dispatcher.BeginInvokeShutdown(DispatcherPriority.Background);
+                }
             });
             Dispatcher.Run();
         });

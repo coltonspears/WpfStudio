@@ -12,18 +12,32 @@ public sealed partial class LayoutInspectorViewModel(Action? overlayChanged = nu
     public ObservableCollection<LayoutFact> OtherFacts { get; } = [];
     public ObservableCollection<string> Notices { get; } = [];
     public LayoutSnapshot? Snapshot { get; private set; }
-    [ObservableProperty] public partial bool Available { get; set; }
-    [ObservableProperty] public partial string Status { get; set; } = "Select an element to inspect its layout.";
-    [ObservableProperty] public partial bool CanShowOverlay { get; set; }
-    [ObservableProperty] public partial bool ShowOverlay { get; set; }
-    [ObservableProperty] public partial string OverlayStatus { get; set; } = "Select an element to display layout outlines.";
+
+    [ObservableProperty]
+    public partial bool Available { get; set; }
+
+    [ObservableProperty]
+    public partial string Status { get; set; } = "Select an element to inspect its layout.";
+
+    [ObservableProperty]
+    public partial bool CanShowOverlay { get; set; }
+
+    [ObservableProperty]
+    public partial bool ShowOverlay { get; set; }
+
+    [ObservableProperty]
+    public partial string OverlayStatus { get; set; } = "Select an element to display layout outlines.";
+
     public IReadOnlyList<LayoutOverlay> VisibleOverlays => Available && CanShowOverlay && ShowOverlay ? Snapshot?.Overlays ?? [] : [];
 
     public void Apply(LayoutSnapshot? snapshot, bool supportsOverlay, string unavailable)
     {
         Snapshot = snapshot is { Available: true } ? snapshot : null;
         Available = Snapshot is not null;
-        Facts.Clear(); KeyFacts.Clear(); OtherFacts.Clear(); Notices.Clear();
+        Facts.Clear();
+        KeyFacts.Clear();
+        OtherFacts.Clear();
+        Notices.Clear();
         if (Snapshot is { } current)
         {
             foreach (var fact in current.Facts)
@@ -45,7 +59,13 @@ public sealed partial class LayoutInspectorViewModel(Action? overlayChanged = nu
     }
 
     public void Clear(string status) => Apply(null, false, status);
-    partial void OnShowOverlayChanged(bool value) { Publish(); overlayChanged?.Invoke(); }
+
+    partial void OnShowOverlayChanged(bool value)
+    {
+        Publish();
+        overlayChanged?.Invoke();
+    }
+
     private void Publish()
     {
         OnPropertyChanged(nameof(Snapshot));

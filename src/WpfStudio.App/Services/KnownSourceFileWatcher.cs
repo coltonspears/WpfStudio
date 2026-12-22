@@ -37,7 +37,8 @@ public sealed class KnownSourceFileWatcher : IKnownSourceWatcher
     public KnownSourceFileWatcher(IEnumerable<string> paths, Action<KnownSourceChange> changed, TimeSpan? fallbackInterval = null,
         Action? reconcile = null, IEnumerable<string>? contextFiles = null, Action<Exception>? failed = null)
     {
-        _changed = changed; _failed = failed;
+        _changed = changed;
+        _failed = failed;
         var candidates = paths.Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase).Take(MaximumFiles + 1).ToArray();
         _paths = candidates.Take(MaximumFiles).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var allDirectories = _paths.Select(Path.GetDirectoryName).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(path => path.Length).ToArray();
@@ -65,15 +66,23 @@ public sealed class KnownSourceFileWatcher : IKnownSourceWatcher
                     NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite | NotifyFilters.Size,
                     InternalBufferSize = 65536 // The most the system allows: a build's burst under bin and obj is what overflows it.
                 };
-                watcher.Changed += Changed; watcher.Created += MembershipChanged; watcher.Deleted += MembershipChanged;
-                watcher.Renamed += Renamed; watcher.Error += Error;
+                watcher.Changed += Changed;
+                watcher.Created += MembershipChanged;
+                watcher.Deleted += MembershipChanged;
+                watcher.Renamed += Renamed;
+                watcher.Error += Error;
                 watcher.EnableRaisingEvents = true;
                 _watchers.Add(watcher);
                 watcher = null;
             }
             catch (Exception exception) when (exception is IOException or ArgumentException or UnauthorizedAccessException)
-            { partial = true; }
-            finally { watcher?.Dispose(); }
+            {
+                partial = true;
+            }
+            finally
+            {
+                watcher?.Dispose();
+            }
         }
         // Ancestor build configuration is watched at its exact directory only;
         // never turn an ancestor (potentially a drive root) into a recursive watch.
@@ -88,21 +97,42 @@ public sealed class KnownSourceFileWatcher : IKnownSourceWatcher
             {
                 watcher = new FileSystemWatcher(group.Key) { IncludeSubdirectories = false,
                     NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size };
-                FileSystemEventHandler change = (_, args) => { if (exact.Contains(args.FullPath)) Notify(args.FullPath, true); };
-                watcher.Changed += change; watcher.Created += change; watcher.Deleted += change;
-                watcher.Renamed += (_, args) => { if (exact.Contains(args.OldFullPath) || exact.Contains(args.FullPath)) Notify(args.FullPath, true); };
-                watcher.Error += Error; watcher.EnableRaisingEvents = true; _watchers.Add(watcher);
+                FileSystemEventHandler change = (_, args) =>
+                {
+                    if (exact.Contains(args.FullPath)) Notify(args.FullPath, true);
+                };
+                watcher.Changed += change;
+                watcher.Created += change;
+                watcher.Deleted += change;
+                watcher.Renamed += (_, args) =>
+                {
+                    if (exact.Contains(args.OldFullPath) || exact.Contains(args.FullPath)) Notify(args.FullPath, true);
+                };
+                watcher.Error += Error;
+                watcher.EnableRaisingEvents = true;
+                _watchers.Add(watcher);
                 watcher = null;
             }
-            catch (Exception exception) when (exception is IOException or ArgumentException or UnauthorizedAccessException) { partial = true; }
-            finally { watcher?.Dispose(); }
+            catch (Exception exception) when (exception is IOException or ArgumentException or UnauthorizedAccessException)
+            {
+                partial = true;
+            }
+            finally
+            {
+                watcher?.Dispose();
+            }
         }
         if (partial) Status = "Some source directories could not be watched; periodic reconciliation remains active.";
         // Reconciliation also covers dropped notifications and newly recreated
         // directories. It deliberately does not trust timestamps as text identity.
         var interval = fallbackInterval ?? TimeSpan.FromSeconds(15);
         if (interval > TimeSpan.Zero) _fallback = new Timer(_ =>
-        { if (Volatile.Read(ref _disposed) == 0) { if (reconcile is null) Notify(null); else Guarded(reconcile); } }, null, interval, interval);
+        {
+            if (Volatile.Read(ref _disposed) == 0)
+            {
+                if (reconcile is null) Notify(null); else Guarded(reconcile);
+            }
+        }, null, interval, interval);
     }
 
     private void Changed(object sender, FileSystemEventArgs args) => Guarded(() =>
@@ -111,22 +141,37 @@ public sealed class KnownSourceFileWatcher : IKnownSourceWatcher
         if (IsProjectShape(args.FullPath) || IsSource(args.FullPath) && !_paths.Contains(args.FullPath)) Notify(args.FullPath, true);
         else if (_paths.Contains(args.FullPath)) Notify(args.FullPath);
     });
+
     private void MembershipChanged(object sender, FileSystemEventArgs args) => Guarded(() =>
     {
         if (Ignored(args.FullPath)) return;
-        if (IsKnownSourceDirectory(args.FullPath)) { Notify(args.FullPath, true); return; }
+        if (IsKnownSourceDirectory(args.FullPath))
+        {
+            Notify(args.FullPath, true);
+            return;
+        }
         if (!IsSource(args.FullPath) && !IsProjectShape(args.FullPath)) return;
-        if (IsProjectShape(args.FullPath) || !_paths.Contains(args.FullPath)) { Notify(args.FullPath, true); return; }
-        if (args.ChangeType != WatcherChangeTypes.Deleted) { Notify(args.FullPath); return; }
+        if (IsProjectShape(args.FullPath) || !_paths.Contains(args.FullPath))
+        {
+            Notify(args.FullPath, true);
+            return;
+        }
+        if (args.ChangeType != WatcherChangeTypes.Deleted)
+        {
+            Notify(args.FullPath);
+            return;
+        }
         // Editors may replace a file atomically. Allow the replacement to finish
         // before treating a known file's disappearance as project membership loss.
         ConfirmDeletionAsync(args.FullPath).Forget();
     });
+
     private async Task ConfirmDeletionAsync(string path)
     {
         await Task.Delay(200).ConfigureAwait(false);
         Guarded(() => Notify(path, !File.Exists(path)));
     }
+
     private void Renamed(object sender, RenamedEventArgs args) => Guarded(() =>
     {
         if (Ignored(args.FullPath) && Ignored(args.OldFullPath)) return;
@@ -136,25 +181,36 @@ public sealed class KnownSourceFileWatcher : IKnownSourceWatcher
         else if (IsSource(args.FullPath) || IsSource(args.OldFullPath) || IsProjectShape(args.FullPath) || IsProjectShape(args.OldFullPath)
             || IsKnownSourceDirectory(args.OldFullPath) || Directory.Exists(args.FullPath)) Notify(args.FullPath, true);
     });
+
     /// <summary>Runs a notification on a watcher or timer thread, where an escaping exception would end the process.</summary>
     private void Guarded(Action action)
     {
-        try { action(); }
+        try
+        {
+            action();
+        }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
-            try { _failed?.Invoke(exception); }
+            try
+            {
+                _failed?.Invoke(exception);
+            }
             catch { /* The failure handler is the caller's last resort; a fault in it has nowhere further to go. */ }
         }
     }
+
     private static bool IsSource(string path) => Path.GetExtension(path).ToLowerInvariant() is ".cs" or ".xaml";
     internal static string DirectoryPrefix(string directory) => Path.EndsInDirectorySeparator(directory) ? directory : directory + Path.DirectorySeparatorChar;
+
     private bool IsKnownSourceDirectory(string path)
     {
         // Built once, not once per known file: this runs for every file created or deleted anywhere under the watched folders.
         var prefix = DirectoryPrefix(path);
         return _paths.Any(source => source.StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
     }
+
     private static bool IsProjectShape(string path) => Path.GetExtension(path).ToLowerInvariant() is ".csproj" or ".props" or ".targets" or ".sln" or ".slnx" or ".slnf";
+
     internal bool Ignored(string path)
     {
         if (_paths.Contains(path)) return false;
@@ -164,6 +220,7 @@ public sealed class KnownSourceFileWatcher : IKnownSourceWatcher
             .Any(part => part.Equals("obj", StringComparison.OrdinalIgnoreCase) || part.Equals("bin", StringComparison.OrdinalIgnoreCase)
                 || part.Equals(".git", StringComparison.OrdinalIgnoreCase) || part.Equals("artifacts", StringComparison.OrdinalIgnoreCase));
     }
+
     // Notifications were lost, usually because a build wrote thousands of files under bin and obj at once. What was lost
     // is unknown, but whether the project still has the files it had is cheap to look up, and only a change to that
     // needs the projects loaded again. Changed text is found by the reconciliation every notification without a path asks for.
@@ -199,10 +256,19 @@ public sealed class KnownSourceFileWatcher : IKnownSourceWatcher
             }
             return false;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return true; }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return true;
+        }
     }
-    private void Notify(string? path, bool requiresReload = false) { if (Volatile.Read(ref _disposed) == 0) _changed(new(path, requiresReload)); }
+
+    private void Notify(string? path, bool requiresReload = false)
+    {
+        if (Volatile.Read(ref _disposed) == 0) _changed(new(path, requiresReload));
+    }
+
     public void Reconcile() => Guarded(() => Notify(null, true));
+
     public void Dispose()
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return;

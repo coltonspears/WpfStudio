@@ -20,7 +20,15 @@ internal sealed class PreviewProcessLease : IDisposable
 
     public int ProcessId { get; }
     public string SessionId { get; }
-    public string? Reason { get { lock (_ownership) return _reason; } }
+
+    public string? Reason
+    {
+        get
+        {
+            lock (_ownership) return _reason;
+        }
+    }
+
     public bool IsAlive
     {
         get
@@ -29,7 +37,14 @@ internal sealed class PreviewProcessLease : IDisposable
                 return !_disposed && !_revoked && !_worker.HasExited;
         }
     }
-    public bool HasExited { get { lock (_ownership) return _disposed || _worker.HasExited; } }
+
+    public bool HasExited
+    {
+        get
+        {
+            lock (_ownership) return _disposed || _worker.HasExited;
+        }
+    }
 
     /// <summary>Revokes the lease and ends the process. Never throws: callers run this inside their own cleanup, which must finish.</summary>
     public void Terminate(string reason)
@@ -57,8 +72,15 @@ internal sealed class PreviewProcessLease : IDisposable
         lock (_ownership)
         {
             if (_disposed) return;
-            try { TerminateCore("Preview process disposed."); }
-            finally { _disposed = true; _worker.Dispose(); }
+            try
+            {
+                TerminateCore("Preview process disposed.");
+            }
+            finally
+            {
+                _disposed = true;
+                _worker.Dispose();
+            }
         }
     }
 }

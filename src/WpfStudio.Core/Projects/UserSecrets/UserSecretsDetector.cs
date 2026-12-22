@@ -26,6 +26,7 @@ public static partial class UserSecretsDetector
 {
     private static readonly string[] SecretNames = ["password", "passwd", "pwd", "passphrase", "secret", "token", "apikey", "accesskey", "privatekey"];
     private static readonly string[] TokenPrefixes = ["sk-", "sk_", "pk_live_", "rk_live_", "ghp_", "gho_", "ghs_", "github_pat_", "xoxb-", "xoxp-", "AKIA", "AIza", "glpat-"];
+
     private static readonly HashSet<string> PlaceholderWords = new(StringComparer.OrdinalIgnoreCase)
     {
         "changeme", "change-me", "change_me", "change me", "todo", "tbd", "placeholder", "replaceme", "replace-me", "replace_me",

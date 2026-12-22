@@ -42,7 +42,10 @@ public sealed class GeneratedPathsTests : IDisposable
 
     public void Dispose()
     {
-        try { Directory.Delete(Path.GetDirectoryName(Path.GetDirectoryName(_root))!, recursive: true); }
+        try
+        {
+            Directory.Delete(Path.GetDirectoryName(Path.GetDirectoryName(_root))!, recursive: true);
+        }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
     }
 }

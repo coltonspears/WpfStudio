@@ -35,7 +35,10 @@ public sealed partial class DocumentPreviewViewModel : ObservableObject, IDispos
 
     private DocumentPreviewViewModel(DocumentState state, PreviewKind kind, EditorPreferences preferences, IUiDispatcher dispatcher, Action<string> report)
     {
-        _state = state; _preferences = preferences; _dispatcher = dispatcher; _report = report;
+        _state = state;
+        _preferences = preferences;
+        _dispatcher = dispatcher;
+        _report = report;
         Kind = kind;
         Mode = kind == PreviewKind.Markdown ? preferences.MarkdownLayout : preferences.TableLayout;
         state.ContentChanged += ContentChanged;
@@ -48,8 +51,13 @@ public sealed partial class DocumentPreviewViewModel : ObservableObject, IDispos
 
     public PreviewKind Kind { get; }
     public string DocumentPath => _state.Path;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowsPreview), nameof(Choice))] public partial DocumentLayout Mode { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsPreview), nameof(Choice))]
+    public partial DocumentLayout Mode { get; private set; }
+
     public bool ShowsPreview => Mode != DocumentLayout.Source;
+
     /// <summary>The mode as the user chooses it, which is also what the next file of this kind opens in.</summary>
     public DocumentLayout Choice
     {
@@ -62,15 +70,24 @@ public sealed partial class DocumentPreviewViewModel : ObservableObject, IDispos
     }
 
     /// <summary>The page, for Markdown; null until it was first read.</summary>
-    [ObservableProperty] public partial MarkdownDocument? Markdown { get; private set; }
+    [ObservableProperty]
+    public partial MarkdownDocument? Markdown { get; private set; }
+
     /// <summary>The rows and columns, for comma-separated text; null until it was first read.</summary>
-    [ObservableProperty] public partial TableContent? Table { get; private set; }
+    [ObservableProperty]
+    public partial TableContent? Table { get; private set; }
+
     /// <summary>What was read: the size of a table.</summary>
-    [ObservableProperty] public partial string Details { get; private set; } = "";
+    [ObservableProperty]
+    public partial string Details { get; private set; } = "";
+
     /// <summary>What is missing from the view or wrong with the file, or empty.</summary>
-    [ObservableProperty] public partial string Note { get; private set; } = "";
+    [ObservableProperty]
+    public partial string Note { get; private set; } = "";
+
     /// <summary>The file has nothing in it to show.</summary>
-    [ObservableProperty] public partial bool IsEmpty { get; private set; }
+    [ObservableProperty]
+    public partial bool IsEmpty { get; private set; }
 
     /// <summary>The table's first row names its columns. It follows a guess until someone says otherwise.</summary>
     public bool HasHeader
@@ -95,10 +112,14 @@ public sealed partial class DocumentPreviewViewModel : ObservableObject, IDispos
     public event Action<int>? LineRequested;
 
     /// <summary>Between the rendered view and the text, with one key.</summary>
-    [RelayCommand] private void Toggle() => Choice = Mode == DocumentLayout.Preview ? DocumentLayout.Source : DocumentLayout.Preview;
+    [RelayCommand]
+    private void Toggle() => Choice = Mode == DocumentLayout.Preview ? DocumentLayout.Source : DocumentLayout.Preview;
 
     /// <summary>Something in the text is about to be shown, so the text has to be on screen. This is no choice of the user's to remember.</summary>
-    public void RevealSource() { if (Mode == DocumentLayout.Preview) Mode = DocumentLayout.Split; }
+    public void RevealSource()
+    {
+        if (Mode == DocumentLayout.Preview) Mode = DocumentLayout.Split;
+    }
 
     /// <summary>Goes to a line of the text.</summary>
     public void ShowLine(int line) => LineRequested?.Invoke(line);
@@ -112,7 +133,10 @@ public sealed partial class DocumentPreviewViewModel : ObservableObject, IDispos
         else if (kind == MarkdownTargetKind.File)
         {
             // "README.md#usage" in README.md is a place on this page.
-            if (string.Equals(value, _state.Path, StringComparison.OrdinalIgnoreCase)) { if (target.IndexOf('#', StringComparison.Ordinal) is > 0 and var at) AnchorRequested?.Invoke(MarkdownTarget.Resolve(_state.Path, target[at..]).Value); }
+            if (string.Equals(value, _state.Path, StringComparison.OrdinalIgnoreCase))
+            {
+                if (target.IndexOf('#', StringComparison.Ordinal) is > 0 and var at) AnchorRequested?.Invoke(MarkdownTarget.Resolve(_state.Path, target[at..]).Value);
+            }
             else if (File.Exists(value)) FileRequested?.Invoke(value);
             else _report(Directory.Exists(value) ? $"The link leads to a folder: {value}" : $"The linked file does not exist: {value}");
         }
@@ -125,7 +149,11 @@ public sealed partial class DocumentPreviewViewModel : ObservableObject, IDispos
     private void Read(TimeSpan delay)
     {
         // Nobody sees it. It catches up when the view is opened.
-        if (_disposed || !ShowsPreview || _readVersion == _state.Version) { _reading.Cancel(); return; }
+        if (_disposed || !ShowsPreview || _readVersion == _state.Version)
+        {
+            _reading.Cancel();
+            return;
+        }
         var (text, version) = (_state.Content, _state.Version);
         _reading.ScheduleBackgroundAsync(delay, async token =>
         {
@@ -136,7 +164,8 @@ public sealed partial class DocumentPreviewViewModel : ObservableObject, IDispos
                 var page = whole.Take(MaximumPieces);
                 show = () =>
                 {
-                    Markdown = page; IsEmpty = page.Blocks.Count == 0;
+                    Markdown = page;
+                    IsEmpty = page.Blocks.Count == 0;
                     Note = ReferenceEquals(page, whole) ? "" : "This document is too long to show in full. The rest of it is only in the source.";
                 };
             }

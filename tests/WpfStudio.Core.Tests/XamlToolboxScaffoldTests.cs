@@ -112,7 +112,10 @@ public sealed class XamlToolboxScaffoldTests
             Assert.DoesNotContain(created, change => change.Path.EndsWith("ThemeInfo.cs", StringComparison.Ordinal));
             Assert.DoesNotContain(created, change => change.Path.EndsWith("AssemblyInfo.cs", StringComparison.Ordinal));
         }
-        finally { Directory.Delete(directory, true); }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
     }
 
     [Fact]
@@ -160,7 +163,10 @@ public sealed class XamlToolboxScaffoldTests
             Assert.Equal(assemblyInfo.Replace("None)]", "SourceAssembly)]", StringComparison.Ordinal), info.After);
             Assert.DoesNotContain(merged, change => change.Path.EndsWith("ThemeInfo.cs", StringComparison.Ordinal));
         }
-        finally { Directory.Delete(directory, true); }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
     }
 
     [Fact]
@@ -187,7 +193,10 @@ public sealed class XamlToolboxScaffoldTests
             await Assert.ThrowsAsync<IOException>(() => new ScaffoldingService().CreateAsync(project, directory, "Main", ScaffoldKind.Window));
             await Assert.ThrowsAsync<ArgumentException>(() => new ScaffoldingService().CreateAsync(project, directory, "class", ScaffoldKind.Page));
         }
-        finally { Directory.Delete(directory, true); }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
     }
 
     private static string NewDirectory() => Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "WpfStudioTests", Guid.NewGuid().ToString("N"))).FullName;

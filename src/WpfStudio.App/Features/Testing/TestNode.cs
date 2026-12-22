@@ -33,6 +33,7 @@ public sealed partial class TestNode : ObservableObject, ITreeRow
     /// <summary>Muted text after the name: the namespace of a class.</summary>
     public string Detail { get; }
     public string ToolTip => Kind switch { TestNodeKind.Project => ProjectPath, TestNodeKind.Class => Test.ClassName, TestNodeKind.Group => Name, _ => Test.FullName };
+
     /// <summary>Where the test is declared. Null when only a result tells of it, as for one a source generator wrote.</summary>
     public TestMethodEntry? Entry
     {
@@ -143,6 +144,7 @@ internal readonly record struct TestCounts(int Passed = 0, int Failed = 0, int S
         TestOutcome.Skipped => new(Skipped: 1),
         _ => new(NotRun: 1)
     };
+
     public static TestCounts operator +(TestCounts a, TestCounts b) =>
         new(a.Passed + b.Passed, a.Failed + b.Failed, a.Skipped + b.Skipped, a.NotRun + b.NotRun, a.Running + b.Running, a.Duration + b.Duration);
 

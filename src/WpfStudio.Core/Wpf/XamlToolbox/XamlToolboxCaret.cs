@@ -10,6 +10,7 @@ public enum XamlToolboxCaretPlace { Content, StartTag, AttributeValue, EndTag, C
 public sealed record XamlToolboxCaretContext(XamlToolboxCaretPlace Place, string? Parent = null, bool ParentTakesOneChild = false, bool ParentHasContent = false)
 {
     public bool CanInsert => Place == XamlToolboxCaretPlace.Content;
+
     /// <summary>Why nothing can be inserted here, said for the status bar; null when an element can go here.</summary>
     public string? Problem => Place switch
     {
@@ -21,6 +22,7 @@ public sealed record XamlToolboxCaretContext(XamlToolboxCaretPlace Place, string
         XamlToolboxCaretPlace.OutsideRoot => "The caret is outside the root element. Move it inside to insert a control.",
         _ => "The caret is not between elements. Move it there to insert a control."
     };
+
     /// <summary>The note for an insert into an element that already has its one child; null otherwise.</summary>
     public string? OneChildWarning => Place == XamlToolboxCaretPlace.Content && ParentTakesOneChild && ParentHasContent && Parent is { } parent
         ? $"{parent} takes one child and already has one. Wrap both in a panel, such as a Grid or StackPanel." : null;
@@ -29,7 +31,11 @@ public sealed record XamlToolboxCaretContext(XamlToolboxCaretPlace Place, string
 /// <summary>Classifies a caret in XAML text with a forgiving scan, so text that is being typed and does not parse still answers.</summary>
 public static class XamlToolboxCaret
 {
-    private sealed class Frame(string name) { public string Name { get; } = name; public bool HasContent { get; set; } }
+    private sealed class Frame(string name)
+    {
+        public string Name { get; } = name;
+        public bool HasContent { get; set; }
+    }
 
     public static XamlToolboxCaretContext Classify(string text, int caret)
     {
@@ -45,7 +51,8 @@ public static class XamlToolboxCaret
             if (found is null && i == caret)
             {
                 if (stack.Count == 0) return new(XamlToolboxCaretPlace.OutsideRoot);
-                parent = stack[^1]; foundDepth = stack.Count;
+                parent = stack[^1];
+                foundDepth = stack.Count;
                 found = new(XamlToolboxCaretPlace.Content, parent.Name, XamlToolboxCatalog.TakesOneChild(parent.Name));
             }
             // Once the caret is placed, the scan goes on only until its element ends, to learn whether that element has content.
@@ -62,20 +69,23 @@ public static class XamlToolboxCaret
             {
                 var end = IndexOrEnd(text, "-->", i + 4, 3);
                 if (found is null && caret > i && caret < end) return new(XamlToolboxCaretPlace.Comment);
-                i = end; continue;
+                i = end;
+                continue;
             }
             if (Starts(text, i, "<![CDATA["))
             {
                 var end = IndexOrEnd(text, "]]>", i + 9, 3);
                 if (found is null && caret > i && caret < end) return new(XamlToolboxCaretPlace.Other);
                 if (stack.Count > 0) stack[^1].HasContent = true;
-                i = end; continue;
+                i = end;
+                continue;
             }
             if (Starts(text, i, "<?") || Starts(text, i, "<!"))
             {
                 var end = IndexOrEnd(text, ">", i + 2, 1);
                 if (found is null && caret > i && caret < end) return new(XamlToolboxCaretPlace.Other);
-                i = end; continue;
+                i = end;
+                continue;
             }
             if (Starts(text, i, "</"))
             {
@@ -85,7 +95,8 @@ public static class XamlToolboxCaret
                 var match = stack.FindLastIndex(frame => frame.Name == name);
                 if (match >= 0) stack.RemoveRange(match, stack.Count - match);
                 else if (stack.Count > 0) stack.RemoveAt(stack.Count - 1);
-                i = end; continue;
+                i = end;
+                continue;
             }
             // A start tag: its name, then attributes whose quoted values may hold '>' and '/'.
             int nameStart = i + 1, nameEnd = nameStart;
@@ -100,12 +111,27 @@ public static class XamlToolboxCaret
                 char d = text[j];
                 if (quote != '\0')
                 {
-                    if (d == quote) { if (found is null && caret > valueStart && caret <= j) return new(XamlToolboxCaretPlace.AttributeValue); quote = '\0'; }
+                    if (d == quote)
+                    {
+                        if (found is null && caret > valueStart && caret <= j) return new(XamlToolboxCaretPlace.AttributeValue);
+                        quote = '\0';
+                    }
                     continue;
                 }
-                if (d is '"' or '\'') { quote = d; valueStart = j; continue; }
+                if (d is '"' or '\'')
+                {
+                    quote = d;
+                    valueStart = j;
+                    continue;
+                }
                 if (d == '<') break; // An unfinished tag: the next tag starts here.
-                if (d == '>') { selfClosing = j > nameEnd && text[j - 1] == '/'; closed = true; j++; break; }
+                if (d == '>')
+                {
+                    selfClosing = j > nameEnd && text[j - 1] == '/';
+                    closed = true;
+                    j++;
+                    break;
+                }
             }
             if (found is null && caret > i && (caret < j || !closed && caret == j)) return new(quote != '\0' ? XamlToolboxCaretPlace.AttributeValue : XamlToolboxCaretPlace.StartTag);
             if (elementName.Length > 0)
@@ -121,6 +147,7 @@ public static class XamlToolboxCaret
     }
 
     private static bool Starts(string text, int index, string value) => string.CompareOrdinal(text, index, value, 0, value.Length) == 0;
+
     private static int IndexOrEnd(string text, string value, int from, int length)
     {
         var index = text.IndexOf(value, Math.Min(from, text.Length), StringComparison.Ordinal);

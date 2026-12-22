@@ -106,12 +106,24 @@ public static class ResxEdits
             char c = value[i];
             switch (c)
             {
-                case '&': builder.Append("&amp;"); break;
-                case '<': builder.Append("&lt;"); break;
-                case '>': builder.Append("&gt;"); break;
-                case '\r': builder.Append("&#xD;"); break;
-                case '\n': builder.Append(newLine); break;
-                default: builder.Append(c); break;
+                case '&':
+                    builder.Append("&amp;");
+                    break;
+                case '<':
+                    builder.Append("&lt;");
+                    break;
+                case '>':
+                    builder.Append("&gt;");
+                    break;
+                case '\r':
+                    builder.Append("&#xD;");
+                    break;
+                case '\n':
+                    builder.Append(newLine);
+                    break;
+                default:
+                    builder.Append(c);
+                    break;
             }
         }
         return builder.ToString();
@@ -126,7 +138,11 @@ public static class ResxEdits
         for (int i = 0; i < value.Length; i++)
         {
             char c = value[i];
-            if (char.IsHighSurrogate(c) && i + 1 < value.Length && char.IsLowSurrogate(value[i + 1])) { i++; continue; }
+            if (char.IsHighSurrogate(c) && i + 1 < value.Length && char.IsLowSurrogate(value[i + 1]))
+            {
+                i++;
+                continue;
+            }
             if (!XmlConvert.IsXmlChar(c))
                 return $"The text holds U+{(int)c:X4}, which a .resx cannot store: XML has no way to write it.";
         }

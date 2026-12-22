@@ -18,11 +18,13 @@ public sealed partial class DebuggerViewModel
     /// <summary>Stop where an exception leaves the solution's own code unhandled. On by default, as it always was.</summary>
     [ObservableProperty]
     public partial bool BreakWhenUserUnhandled { get; set; } = true;
+
     partial void OnBreakWhenUserUnhandledChanged(bool value) => ExceptionSettingsChanged();
 
     /// <summary>Which thrown exceptions stop the program while <see cref="BreakOnThrown"/> is on.</summary>
     [ObservableProperty]
     public partial ThrownExceptionScope ThrownScope { get; set; }
+
     partial void OnThrownScopeChanged(ThrownExceptionScope value) => ExceptionSettingsChanged();
     /// <summary>The exception types <see cref="ThrownScope"/> names, as full type names.</summary>
     public ObservableCollection<string> ExceptionTypes { get; } = [];
@@ -36,7 +38,9 @@ public sealed partial class DebuggerViewModel
     /// <summary>What the debugger in use cannot do of these settings; empty when it does them all.</summary>
     [ObservableProperty]
     public partial string ExceptionSettingsNote { get; set; } = "";
+
     public IReadOnlyList<string> CommonExceptionTypes => ExceptionBreakSettings.CommonTypes;
+
     public IReadOnlyList<ThrownScopeChoice> ThrownScopes { get; } =
     [
         new(ThrownExceptionScope.Every, "Every exception type"),
@@ -46,6 +50,7 @@ public sealed partial class DebuggerViewModel
 
     /// <summary>False once an adapter has said it cannot tell exception types apart; before any session it is not known, so the choice is offered.</summary>
     public bool CanFilterExceptionTypes => !AdapterCapabilities.IsKnown || AdapterCapabilities.ExceptionFilterOptions;
+
     public string ExceptionTypesToolTip => CanFilterExceptionTypes
         ? "Which thrown exceptions stop the program. Type names are compared exactly: a derived type is another type."
         : "The debugger in use cannot tell exception types apart: it stops on every thrown exception.";
@@ -61,6 +66,7 @@ public sealed partial class DebuggerViewModel
     [NotifyPropertyChangedFor(nameof(HasExceptionReport))]
     [NotifyPropertyChangedFor(nameof(ExceptionText))]
     public partial DebugExceptionReport? ExceptionReport { get; set; }
+
     public bool HasExceptionReport => ExceptionReport is not null;
     /// <summary>The stack trace of the exception, or the adapter's raw details when it sent no trace.</summary>
     public string ExceptionText => ExceptionReport is { StackTrace.Length: > 0 } report ? report.StackTrace : ExceptionDetails;
@@ -89,7 +95,10 @@ public sealed partial class DebuggerViewModel
             if (ThrownScope == ThrownExceptionScope.Every) ThrownScope = ThrownExceptionScope.OnlyListed;
             BreakOnThrown = true;
         }
-        finally { loadingExceptionSettings = false; }
+        finally
+        {
+            loadingExceptionSettings = false;
+        }
         ExceptionSettingsChanged();
     }
 
@@ -128,7 +137,10 @@ public sealed partial class DebuggerViewModel
             SelectedExceptionType = null;
             ExceptionSettingsNote = "";
         }
-        finally { loadingExceptionSettings = false; }
+        finally
+        {
+            loadingExceptionSettings = false;
+        }
     }
 
     /// <summary>Called on the UI thread as a session starts: what it sends while starting is read now, and the last adapter's capabilities are forgotten.</summary>
@@ -150,14 +162,23 @@ public sealed partial class DebuggerViewModel
         var capabilities = DebugCapabilities.Read(session.Capabilities);
         var starting = new DebugRequests((command, arguments, token) => session.RequestAsync(command, arguments, token), () => capabilities);
         string note;
-        try { note = (await starting.SetExceptionBreakpointsAsync(startingExceptions, cancellationToken).ConfigureAwait(false)).Note; }
-        catch (Exception ex) when (ex is not OperationCanceledException) { note = "The debugger did not take the exception settings: " + ex.Message; }
+        try
+        {
+            note = (await starting.SetExceptionBreakpointsAsync(startingExceptions, cancellationToken).ConfigureAwait(false)).Note;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            note = "The debugger did not take the exception settings: " + ex.Message;
+        }
         dispatcher.Post(() =>
         {
             ExceptionSettingsNote = note;
             CapabilitiesChanged();
         });
-        try { await ConfigureFunctionBreakpointsAsync(starting, capabilities, startingFunctions, cancellationToken).ConfigureAwait(false); }
+        try
+        {
+            await ConfigureFunctionBreakpointsAsync(starting, capabilities, startingFunctions, cancellationToken).ConfigureAwait(false);
+        }
         catch (Exception ex) when (ex is not OperationCanceledException) { }
     }
 

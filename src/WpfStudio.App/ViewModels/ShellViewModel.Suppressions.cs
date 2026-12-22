@@ -13,14 +13,25 @@ namespace WpfStudio.App.ViewModels;
 /// </summary>
 public sealed partial class ShellViewModel
 {
-    [RelayCommand] private Task SuppressInSourceAsync(WorkspaceDiagnostic? diagnostic) => SuppressAsync(diagnostic, SuppressionTarget.Source);
-    [RelayCommand] private Task SuppressInSuppressionFileAsync(WorkspaceDiagnostic? diagnostic) => SuppressAsync(diagnostic, SuppressionTarget.SuppressionFile);
+    [RelayCommand]
+    private Task SuppressInSourceAsync(WorkspaceDiagnostic? diagnostic) => SuppressAsync(diagnostic, SuppressionTarget.Source);
+
+    [RelayCommand]
+    private Task SuppressInSuppressionFileAsync(WorkspaceDiagnostic? diagnostic) => SuppressAsync(diagnostic, SuppressionTarget.SuppressionFile);
 
     private Task SuppressAsync(WorkspaceDiagnostic? diagnostic, SuppressionTarget target) => GuardAsync(async () =>
     {
         diagnostic ??= Problems.Selected;
-        if (diagnostic is not { Path: { } file } || !EditorConfigSeverityWriter.IsCSharpRule(file, diagnostic.Id)) { Status = "Select a problem in a C# file to suppress it. Problems in XAML cannot be suppressed."; return; }
-        if (Workspace is null) { Status = "Open the solution the file belongs to, then suppress the problem."; return; }
+        if (diagnostic is not { Path: { } file } || !EditorConfigSeverityWriter.IsCSharpRule(file, diagnostic.Id))
+        {
+            Status = "Select a problem in a C# file to suppress it. Problems in XAML cannot be suppressed.";
+            return;
+        }
+        if (Workspace is null)
+        {
+            Status = "Open the solution the file belongs to, then suppress the problem.";
+            return;
+        }
         var path = Path.GetFullPath(file);
         // The worker answers for the text it has; an open buffer is sent first so the problem's position is read against it.
         long version = 0;
@@ -44,11 +55,20 @@ public sealed partial class ShellViewModel
     /// Sets the selected problem's rule to <paramref name="severity"/> in the nearest <c>.editorconfig</c>, or in a new one at the solution's
     /// folder; for a file outside that folder, in a new one in its project's folder or beside it, since the solution's would not cover it.
     /// </summary>
-    [RelayCommand] private Task SetRuleSeverityAsync(string? severity) => GuardAsync(async () =>
+    [RelayCommand]
+    private Task SetRuleSeverityAsync(string? severity) => GuardAsync(async () =>
     {
-        if (Problems.Selected is not { Path: { } file } diagnostic || !EditorConfigSeverityWriter.IsCSharpRule(file, diagnostic.Id)) { Status = "Select a problem in a C# file to set its rule's severity."; return; }
+        if (Problems.Selected is not { Path: { } file } diagnostic || !EditorConfigSeverityWriter.IsCSharpRule(file, diagnostic.Id))
+        {
+            Status = "Select a problem in a C# file to set its rule's severity.";
+            return;
+        }
         if (severity is null || !EditorConfigSeverityWriter.Severities.Contains(severity, StringComparer.Ordinal)) return;
-        if (Workspace is null || Path.GetDirectoryName(Workspace.Path) is not { } root) { Status = "Open a solution or project first: the rule's severity goes in its .editorconfig."; return; }
+        if (Workspace is null || Path.GetDirectoryName(Workspace.Path) is not { } root)
+        {
+            Status = "Open a solution or project first: the rule's severity goes in its .editorconfig.";
+            return;
+        }
         var (path, exists) = EditorConfigSeverityWriter.Target(file, root, Path.GetDirectoryName(diagnostic.ProjectPath));
         var relative = Path.GetRelativePath(Path.GetDirectoryName(path)!, Path.GetFullPath(file)).Replace('\\', '/');
         var title = $"Set {diagnostic.Id} to {severity}";
@@ -57,7 +77,11 @@ public sealed partial class ShellViewModel
         if (!exists && _store.Find(path) is null)
         {
             var change = new FileChange(path, "", EditorConfigSeverityWriter.Apply((string?)null, diagnostic.Id, severity, relative, root: true, newLine: Environment.NewLine), "New file");
-            if (!await PreviewAsync(title, [change], note)) { Status = "The rule's severity was not changed."; return; }
+            if (!await PreviewAsync(title, [change], note))
+            {
+                Status = "The rule's severity was not changed.";
+                return;
+            }
             await ApplyChangesAsync([change]);
             applied = await SaveEditorConfigAsync(path, wasDirty: false);
         }
@@ -68,9 +92,17 @@ public sealed partial class ShellViewModel
                 var document = await _store.OpenAsync(path);
                 var wasDirty = document.IsDirty;
                 var after = EditorConfigSeverityWriter.Apply(document.Content, diagnostic.Id, severity, relative, root: false);
-                if (after == document.Content) { Status = $"{diagnostic.Id} is already {severity} in {path}."; return; }
+                if (after == document.Content)
+                {
+                    Status = $"{diagnostic.Id} is already {severity} in {path}.";
+                    return;
+                }
                 var change = new FileChange(path, document.Content, after, "Set the rule's severity");
-                if (!await PreviewAsync(title, [change], note)) { Status = "The rule's severity was not changed."; return; }
+                if (!await PreviewAsync(title, [change], note))
+                {
+                    Status = "The rule's severity was not changed.";
+                    return;
+                }
                 await ApplyChangesAsync([change]);
                 applied = await SaveEditorConfigAsync(path, wasDirty);
             });
@@ -84,23 +116,37 @@ public sealed partial class ShellViewModel
     /// </summary>
     private async Task<bool> SaveEditorConfigAsync(string path, bool wasDirty)
     {
-        if (wasDirty) { Status = "The rule's severity was added to the open .editorconfig, which has other unsaved edits. Save it to apply the severity."; return false; }
+        if (wasDirty)
+        {
+            Status = "The rule's severity was added to the open .editorconfig, which has other unsaved edits. Save it to apply the severity.";
+            return false;
+        }
         if (Documents.FirstOrDefault(document => document.State.Path.Equals(Path.GetFullPath(path), StringComparison.OrdinalIgnoreCase)) is not { } editor || !await SaveDocumentAsync(editor)) return false;
         RefreshEditorConfig();
         return true;
     }
 
-    [RelayCommand] private void CopyProblemMessage(WorkspaceDiagnostic? diagnostic)
+    [RelayCommand]
+    private void CopyProblemMessage(WorkspaceDiagnostic? diagnostic)
     {
         diagnostic ??= Problems.Selected;
-        if (diagnostic is null) { Status = "Select a problem first"; return; }
+        if (diagnostic is null)
+        {
+            Status = "Select a problem first";
+            return;
+        }
         Status = _clipboard.TrySetText(diagnostic.Message) ? "Problem message copied" : "Another application is using the clipboard. Try again.";
     }
 
-    [RelayCommand] private void OpenProblemDocumentation(WorkspaceDiagnostic? diagnostic)
+    [RelayCommand]
+    private void OpenProblemDocumentation(WorkspaceDiagnostic? diagnostic)
     {
         diagnostic ??= Problems.Selected;
-        if (diagnostic?.HelpLink is not { } link || !ProblemsViewModel.IsWebLink(link)) { Status = "This rule has no documentation page."; return; }
+        if (diagnostic?.HelpLink is not { } link || !ProblemsViewModel.IsWebLink(link))
+        {
+            Status = "This rule has no documentation page.";
+            return;
+        }
         _desktop.OpenUrl(link);
     }
 }

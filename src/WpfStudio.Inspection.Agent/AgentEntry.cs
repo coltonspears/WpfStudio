@@ -56,7 +56,10 @@ public static class AgentEntry
             return int.TryParse(text, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int milliseconds) &&
                 milliseconds is > 0 and <= 120_000 ? TimeSpan.FromMilliseconds(milliseconds) : ResourceStyleReader.DefaultBudget;
         }
-        catch (Exception) { return ResourceStyleReader.DefaultBudget; }
+        catch (Exception)
+        {
+            return ResourceStyleReader.DefaultBudget;
+        }
     }
 
     private static async Task RunAsync(string pipeName, string token, int ownerPid, BindingTraceBuffer traces, StaticResourceEvidenceCollector resources,
@@ -84,10 +87,17 @@ public static class AgentEntry
             using var writing = new SemaphoreSlim(1, 1);
             inspector.UiTestRecordNotify = async message =>
             {
-                try { await WriteAsync(pipe, writing, message, lifetime.Token).ConfigureAwait(false); }
+                try
+                {
+                    await WriteAsync(pipe, writing, message, lifetime.Token).ConfigureAwait(false);
+                }
                 catch (Exception)
                 {
-                    try { lifetime.Cancel(); } catch (ObjectDisposedException) { }
+                    try
+                    {
+                        lifetime.Cancel();
+                    }
+                    catch (ObjectDisposedException) { }
                     throw;
                 }
             };
@@ -182,7 +192,10 @@ public static class AgentEntry
             write.CancelAfter(TimeSpan.FromSeconds(5));
             await InspectionWire.WriteAsync(pipe, message, write.Token).ConfigureAwait(false);
         }
-        finally { writing.Release(); }
+        finally
+        {
+            writing.Release();
+        }
     }
 
     private static async Task<InspectionMessage?> ReadNextAsync(Stream pipe, CancellationTokenSource lifetime)
@@ -194,7 +207,11 @@ public static class AgentEntry
             if (message is not null) return message;
         }
         catch (Exception) { }
-        try { lifetime.Cancel(); } catch (ObjectDisposedException) { }
+        try
+        {
+            lifetime.Cancel();
+        }
+        catch (ObjectDisposedException) { }
         return null;
     }
 
@@ -234,7 +251,14 @@ public static class AgentEntry
             }
             catch (OperationCanceledException) { }
             catch (ObjectDisposedException) { }
-            catch (Exception) { try { _deadline.Cancel(); } catch (ObjectDisposedException) { } }
+            catch (Exception)
+            {
+                try
+                {
+                    _deadline.Cancel();
+                }
+                catch (ObjectDisposedException) { }
+            }
         }
 
         public void Dispose()

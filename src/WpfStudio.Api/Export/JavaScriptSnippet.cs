@@ -81,6 +81,9 @@ internal static class JavaScriptSnippet
             if (!JsonAsCode.Survives(document.RootElement, integersAreExact: false, specialName: "__proto__")) return null;
             return JsonSerializer.Serialize(document.RootElement, Indented).ReplaceLineEndings("\n");
         }
-        catch (JsonException) { return null; }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 }

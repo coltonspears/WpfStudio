@@ -21,12 +21,11 @@ public sealed partial class ShellViewModel
     private readonly RecentLocations _places = new();
     // The text each file had when its places were last moved, so an edit, even one made while it was not in front, moves them.
     private readonly Dictionary<string, string> _placeTexts = new(StringComparer.OrdinalIgnoreCase);
-    private WorkspaceStateStore<string>? _pinStore;
     private HashSet<string> _pinned = new(StringComparer.OrdinalIgnoreCase);
     private string? _pinsFor;
     private Task _pinsLoaded = Task.CompletedTask;
 
-    private WorkspaceStateStore<string> PinStore => _pinStore ??= new("pinned-tabs", _paths.DataDirectory);
+    private WorkspaceStateStore<string> PinStore => field ??= new("pinned-tabs", _paths.DataDirectory);
 
     /// <summary>The tab a command acts on: the one given, or the active one when the command came from a menu or a shortcut.</summary>
     private IDocumentTab? TabFor(object? tab) => tab is null ? ActiveTab : tab as IDocumentTab;
@@ -36,11 +35,16 @@ public sealed partial class ShellViewModel
         var target = TabFor(tab);
         if (tab is not null && target is null) return Task.CompletedTask;
         var closing = TabOrder.ToClose(OpenTabs, target, kind, open => open.IsPinned, open => open is EditorViewModel { State.IsDirty: true });
-        if (closing.Count == 0) { Status = OpenTabs.Any(open => open.IsPinned) ? "Pinned tabs stay open; unpin a tab to close it this way" : "No tabs to close"; return Task.CompletedTask; }
+        if (closing.Count == 0)
+        {
+            Status = OpenTabs.Any(open => open.IsPinned) ? "Pinned tabs stay open; unpin a tab to close it this way" : "No tabs to close";
+            return Task.CompletedTask;
+        }
         return DocumentSessions.CloseTabsAsync(closing);
     }
 
-    [RelayCommand] private Task TogglePinTabAsync(object? tab) => GuardAsync(async () =>
+    [RelayCommand]
+    private Task TogglePinTabAsync(object? tab) => GuardAsync(async () =>
     {
         if (TabFor(tab) is not { } target) return;
         await _pinsLoaded;
@@ -51,24 +55,40 @@ public sealed partial class ShellViewModel
     });
 
     /// <summary>Opens the tab closed last again, where its caret and scroll were, pinned if it was.</summary>
-    [RelayCommand] private Task ReopenClosedTabAsync() => GuardAsync(async () =>
+    [RelayCommand]
+    private Task ReopenClosedTabAsync() => GuardAsync(async () =>
     {
         var closed = _closedTabs.Pop(path => FindTab(path) is not null, File.Exists);
-        if (closed is null) { Status = "No closed tab to reopen"; return; }
+        if (closed is null)
+        {
+            Status = "No closed tab to reopen";
+            return;
+        }
         RecordNavigationOrigin();
         await OpenDocumentAsync(closed.Path);
         if (FindTab(closed.Path) is not { } reopened) return;
-        if (reopened is EditorViewModel document) { document.RestoreCaret(closed.CaretOffset); document.PendingScroll = closed.VerticalOffset; }
-        if (closed.WasPinned && !reopened.IsPinned) { reopened.IsPinned = true; KeepPinnedFirst(); await SavePinsAsync(except: null); }
+        if (reopened is EditorViewModel document)
+        {
+            document.RestoreCaret(closed.CaretOffset);
+            document.PendingScroll = closed.VerticalOffset;
+        }
+        if (closed.WasPinned && !reopened.IsPinned)
+        {
+            reopened.IsPinned = true;
+            KeepPinnedFirst();
+            await SavePinsAsync(except: null);
+        }
     });
 
-    [RelayCommand] private void CopyTabPath(object? tab)
+    [RelayCommand]
+    private void CopyTabPath(object? tab)
     {
         if (TabFor(tab) is not { } target) return;
         Status = _clipboard.TrySetText(target.ContentId) ? "Full path copied" : "Another application is using the clipboard. Try again.";
     }
 
-    [RelayCommand] private void CopyTabRelativePath(object? tab)
+    [RelayCommand]
+    private void CopyTabRelativePath(object? tab)
     {
         if (TabFor(tab) is not { } target) return;
         var root = WorkspaceRoot;
@@ -78,10 +98,15 @@ public sealed partial class ShellViewModel
         Status = _clipboard.TrySetText(path) ? "Relative path copied" : "Another application is using the clipboard. Try again.";
     }
 
-    [RelayCommand] private void RevealTab(object? tab)
+    [RelayCommand]
+    private void RevealTab(object? tab)
     {
         if (TabFor(tab) is not { } target) return;
-        if (!File.Exists(target.ContentId)) { Status = Path.GetFileName(target.ContentId) + " is not saved on disk"; return; }
+        if (!File.Exists(target.ContentId))
+        {
+            Status = Path.GetFileName(target.ContentId) + " is not saved on disk";
+            return;
+        }
         _desktop.Reveal(target.ContentId);
     }
 
@@ -120,7 +145,9 @@ public sealed partial class ShellViewModel
         _pinsFor = workspace;
         _pinned = new(StringComparer.OrdinalIgnoreCase);
         // Another solution's closed tabs and places are not ways back into this one.
-        _closedTabs.Clear(); _places.Clear(); _placeTexts.Clear();
+        _closedTabs.Clear();
+        _places.Clear();
+        _placeTexts.Clear();
         if (workspace is null) return;
         _pinsLoaded = LoadPinsAsync(workspace);
         _pinsLoaded.Forget(ReportBackgroundFault);
@@ -132,7 +159,11 @@ public sealed partial class ShellViewModel
         if (!string.Equals(workspace, _pinsFor, StringComparison.OrdinalIgnoreCase)) return;
         _pinned = new(pins, StringComparer.OrdinalIgnoreCase);
         bool any = false;
-        foreach (var tab in OpenTabs.Where(tab => _pinned.Contains(tab.ContentId))) { tab.IsPinned = true; any = true; }
+        foreach (var tab in OpenTabs.Where(tab => _pinned.Contains(tab.ContentId)))
+        {
+            tab.IsPinned = true;
+            any = true;
+        }
         if (any) KeepPinnedFirst();
     }
 
@@ -154,7 +185,11 @@ public sealed partial class ShellViewModel
     private void RestorePin(IDocumentTab tab)
     {
         EnsurePinsLoaded();
-        if (_pinned.Contains(tab.ContentId)) { tab.IsPinned = true; KeepPinnedFirst(); }
+        if (_pinned.Contains(tab.ContentId))
+        {
+            tab.IsPinned = true;
+            KeepPinnedFirst();
+        }
     }
 
     void IDocumentSessionHost.TabClosing(IDocumentTab tab)
@@ -168,7 +203,8 @@ public sealed partial class ShellViewModel
 
     // ------------------------------------------------------------------ Recent locations
     /// <summary>Lists the places edited or jumped from lately, across files, each with its code.</summary>
-    [RelayCommand] private void ShowRecentLocations() => Palette.OpenLocations();
+    [RelayCommand]
+    private void ShowRecentLocations() => Palette.OpenLocations();
 
     /// <summary>Remembers the caret as a place one was, before a jump takes it elsewhere.</summary>
     private void RecordJumpPlace()
@@ -204,7 +240,11 @@ public sealed partial class ShellViewModel
             int line = text is null ? 1 : LocationLine(text, offset);
             var target = new NavigationLocation(place.Path, offset, line);
             entries.Add(new PaletteEntry($"{Path.GetFileName(place.Path)}:{line}", RelatedFileLocator.RelativeDirectory(place.Path, root),
-                async () => { RecordNavigationOrigin(); await ReplayLocationAsync(target); }, place.IsEdit ? "Edited" : "Visited",
+                async () =>
+                {
+                    RecordNavigationOrigin();
+                    await ReplayLocationAsync(target);
+                }, place.IsEdit ? "Edited" : "Visited",
                 IconKind: FileIconKindConverter.KindFor(place.Path), Preview: text is null ? "" : TwoLines(text, offset)));
         }
         return entries;

@@ -53,7 +53,11 @@ internal static class StructuralSearchRunner
         {
             token.ThrowIfCancellationRequested();
             var found = await FindInAsync(query, document, prefilter, token).ConfigureAwait(false);
-            if (found is null) { skipped++; continue; }
+            if (found is null)
+            {
+                skipped++;
+                continue;
+            }
             searched++;
             total += found.Value.Found.Count;
             foreach (var item in found.Value.Found)
@@ -101,9 +105,18 @@ internal static class StructuralSearchRunner
             {
                 changed++;
                 // The text changed, or its file now reads as generated: whatever was chosen in it is gone or no longer offered.
-                if (found is null) { missing += target.Keys?.Count ?? 0; continue; }
+                if (found is null)
+                {
+                    missing += target.Keys?.Count ?? 0;
+                    continue;
+                }
                 // The chosen matches were chosen in other text: never guess which code they are now.
-                if (target.Keys is { } chosenBefore) { stale += chosenBefore.Count; staleFiles++; continue; }
+                if (target.Keys is { } chosenBefore)
+                {
+                    stale += chosenBefore.Count;
+                    staleFiles++;
+                    continue;
+                }
             }
             if (found is not { } current) continue;
             var chosen = current.Found;
@@ -115,7 +128,9 @@ internal static class StructuralSearchRunner
             }
             if (chosen.Count == 0) continue;
             var outcome = await StructuralSearchRewriter.RewriteAsync(document, [.. chosen.Select(item => item.Raw)], query.Pattern, replacement, token).ConfigureAwait(false);
-            replaced += outcome.Replaced; nested += outcome.Nested; failed += outcome.Failed;
+            replaced += outcome.Replaced;
+            nested += outcome.Nested;
+            failed += outcome.Failed;
             if (outcome.Replaced == 0) continue;
             var changes = await outcome.Document.GetTextChangesAsync(document, token).ConfigureAwait(false);
             if (!changes.Any()) continue;

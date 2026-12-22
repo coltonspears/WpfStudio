@@ -44,7 +44,8 @@ public static partial class BuildInsightLogReader
         {
             body.Facts.TryGetValue(path, out var facts);
             times.TryGetValue(path, out var time);
-            var warnings = facts?.Warnings.Count ?? 0; var errors = facts?.Errors.Count ?? 0;
+            var warnings = facts?.Warnings.Count ?? 0;
+            var errors = facts?.Errors.Count ?? 0;
             var state = facts is null ? BuildInsightProjectState.NotCompiled
                 : facts.Failed || errors > 0 ? BuildInsightProjectState.Failed
                 : facts.Compiled ? BuildInsightProjectState.Built
@@ -131,12 +132,21 @@ public static partial class BuildInsightLogReader
                 if (trimmed.Contains("\"CoreCompile\"", StringComparison.Ordinal)) compiling.CompileSkipped = true;
                 else compiling.Compiled = true;
             }
-            if (trimmed == "CoreCompile:") { compileHeader.Add(current); continue; }
+            if (trimmed == "CoreCompile:")
+            {
+                compileHeader.Add(current);
+                continue;
+            }
 
             if (ProjectStart().Match(trimmed) is { Success: true } start)
             {
                 var parent = start.Groups["parent"].Value;
-                if (!start.Groups["child"].Success) { contexts[current] = parent; Facts(parent); continue; }
+                if (!start.Groups["child"].Success)
+                {
+                    contexts[current] = parent;
+                    Facts(parent);
+                    continue;
+                }
                 var child = start.Groups["child"].Value;
                 contexts[int.Parse(start.Groups["id"].Value, CultureInfo.InvariantCulture)] = child;
                 var childFacts = Facts(child);
@@ -187,11 +197,14 @@ public static partial class BuildInsightLogReader
             var j = i + 1;
             for (; j < lines.Length && ParseRow(lines[j]) is { } row; j++) rows.Add(row);
             tables.Add((i, j, rows));
-            last = j; i = j - 1;
+            last = j;
+            i = j - 1;
         }
         if (tables.Count < 3) return null;
         // Projects, targets and tasks are the last three; an evaluation table before them is not used.
-        var projects = tables[^3].Rows; var targets = tables[^2].Rows; var tasks = tables[^1].Rows;
+        var projects = tables[^3].Rows;
+        var targets = tables[^2].Rows;
+        var tasks = tables[^1].Rows;
         // In the projects table a project's own rows are indented below it, by a dozen columns; only the projects
         // themselves are read. A time of six digits or more pushes its row's end a little to the right.
         var column = projects.Count == 0 ? 0 : projects.Min(row => row.Column);
@@ -220,7 +233,8 @@ public static partial class BuildInsightLogReader
     /// <summary>After the summary: "Build succeeded." or "Build FAILED.", the diagnostics again, and the elapsed time.</summary>
     private static Trailer ReadTrailer(string[] lines, int start)
     {
-        bool? succeeded = null; TimeSpan? elapsed = null;
+        bool? succeeded = null;
+        TimeSpan? elapsed = null;
         for (var i = start; i < lines.Length; i++)
         {
             var line = lines[i].Trim();

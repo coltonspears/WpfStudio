@@ -246,6 +246,7 @@ public sealed class XamlSchemaTests
     }
 
     private static string Window(string body) => $"<Window {Namespaces}>\n{body}\n</Window>";
+
     [Fact]
     public void GetterOnlyAttachedCollectionsAreValidPropertyElements()
     {
@@ -259,6 +260,7 @@ public sealed class XamlSchemaTests
     }
 
     private static IReadOnlyList<WorkspaceDiagnostic> Analyze(string text) => new XamlSchemaService().Analyze("View.xaml", text, 1, Fixture.Value);
+
     private static (string Text, CompletionResult Result) Complete(string marked)
     {
         var position = marked.IndexOf("$$", StringComparison.Ordinal);
@@ -268,6 +270,7 @@ public sealed class XamlSchemaTests
         Assert.NotNull(result);
         return (text, result);
     }
+
     private static void AssertSpan(WorkspaceDiagnostic diagnostic, string text, string expected)
     {
         Assert.Equal(expected, text.Substring(diagnostic.Start, diagnostic.Length));
@@ -275,6 +278,7 @@ public sealed class XamlSchemaTests
         Assert.Equal(text.AsSpan(0, diagnostic.Start).Count('\n') + 1, diagnostic.Line);
         Assert.Equal(diagnostic.Start - text.LastIndexOf('\n', diagnostic.Start), diagnostic.Column);
     }
+
     private static IReadOnlyList<MetadataReference> PlatformReferences() => ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
         .Split(Path.PathSeparator).Select(path => MetadataReference.CreateFromFile(path)).ToArray();
 

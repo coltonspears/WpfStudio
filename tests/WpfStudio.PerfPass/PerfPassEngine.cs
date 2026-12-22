@@ -45,11 +45,17 @@ internal sealed class PerfPassEngine(PerfPassRecorder recorder, string solution,
         allocated = GC.GetTotalAllocatedBytes();
         // Everything is loaded when every project's errors have been checked once, which compiles each project.
         ProjectErrorsResult errors;
-        do { errors = await engine.GetProjectErrorsAsync(CancellationToken.None).ConfigureAwait(false); if (errors.PendingProjects > 0) await Task.Delay(100).ConfigureAwait(false); }
+        do
+        {
+            errors = await engine.GetProjectErrorsAsync(CancellationToken.None).ConfigureAwait(false);
+            if (errors.PendingProjects > 0) await Task.Delay(100).ConfigureAwait(false);
+        }
         while (errors.PendingProjects > 0 && everything.Elapsed < TimeSpan.FromMinutes(10));
         recorder.Add("Load: until every project is compiled and checked", load.Elapsed.TotalMilliseconds, GC.GetTotalAllocatedBytes() - allocated);
         recorder.Result("Load: until every project is compiled and checked", $"{errors.Total} errors, pending {errors.PendingProjects}");
-        GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
         process.Refresh();
         recorder.Notes.Add(string.Format(CultureInfo.InvariantCulture, "Memory after load: managed heap {0:0} MB, working set {1:0} MB",
             GC.GetTotalMemory(false) / 1048576.0, process.WorkingSet64 / 1048576.0));
@@ -215,7 +221,10 @@ internal sealed class PerfPassEngine(PerfPassRecorder recorder, string solution,
             var result = await engine.RenameAsync(new(path, position, _open[path].Version, newName), CancellationToken.None).ConfigureAwait(false);
             return $"{result.Documents.Count} files, " + SortedDigest(result.Documents.SelectMany(d => d.Edits.Select(e => $"{d.Path}:{e.Start}:{e.Length}:{e.NewText}")).Concat(result.Warnings));
         }
-        catch (InvalidOperationException exception) { return "refused: " + exception.Message[..Math.Min(120, exception.Message.Length)]; }
+        catch (InvalidOperationException exception)
+        {
+            return "refused: " + exception.Message[..Math.Min(120, exception.Message.Length)];
+        }
     }
 
     private async Task XamlAsync(WorkspaceEngine engine)

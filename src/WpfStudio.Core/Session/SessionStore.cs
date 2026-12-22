@@ -24,6 +24,7 @@ public sealed class SessionStore(string dataDirectory)
     private static string Hash(string text, int length) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..length];
     /// <summary>The part of the file name every session of a workspace shares. Paths compare without case, as Windows does.</summary>
     private static string WorkspacePrefix(string workspace) => Hash(Path.GetFullPath(workspace).ToUpperInvariant(), 20) + "-";
+
     /// <summary>Branch names are case-sensitive in Git, so their hash is too.</summary>
     public string PathFor(string workspace, string? branch) =>
         Path.Combine(Directory, WorkspacePrefix(workspace) + (branch is null ? WorkspaceOnly : Hash(branch, 16)) + ".json");
@@ -40,8 +41,14 @@ public sealed class SessionStore(string dataDirectory)
             if (record is null || record.Workspace is null || !string.Equals(Path.GetFullPath(record.Workspace), Path.GetFullPath(workspace), StringComparison.OrdinalIgnoreCase) || record.Branch != branch) return null;
             return record with { Tabs = record.Tabs ?? [] };
         }
-        catch (JsonException) { return null; }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { return null; }
+        catch (JsonException)
+        {
+            return null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return null;
+        }
     }
 
     /// <summary>
@@ -83,14 +90,24 @@ public sealed class SessionStore(string dataDirectory)
                 File.WriteAllBytes(temporary, bytes);
                 for (int attempt = 0; ; attempt++)
                 {
-                    try { File.Move(temporary, path, true); break; }
-                    catch (Exception exception) when (attempt < RetryDelays.Length && AtomicFile.IsHeldByAnotherProgram(exception)) { Thread.Sleep(RetryDelays[attempt]); }
+                    try
+                    {
+                        File.Move(temporary, path, true);
+                        break;
+                    }
+                    catch (Exception exception) when (attempt < RetryDelays.Length && AtomicFile.IsHeldByAnotherProgram(exception))
+                    {
+                        Thread.Sleep(RetryDelays[attempt]);
+                    }
                 }
                 _written[path] = sequence;
             }
             finally
             {
-                try { if (File.Exists(temporary)) File.Delete(temporary); }
+                try
+                {
+                    if (File.Exists(temporary)) File.Delete(temporary);
+                }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
             }
         }
@@ -103,7 +120,11 @@ public sealed class SessionStore(string dataDirectory)
         int count = 0;
         lock (_writeGate)
             foreach (var file in System.IO.Directory.EnumerateFiles(Directory, WorkspacePrefix(workspace) + "*.json"))
-                try { File.Delete(file); count++; }
+                try
+                {
+                    File.Delete(file);
+                    count++;
+                }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
         return count;
     }
@@ -118,7 +139,8 @@ public sealed class SessionStore(string dataDirectory)
                 try
                 {
                     if (nowUtc - File.GetLastWriteTimeUtc(file) <= age) continue;
-                    File.Delete(file); count++;
+                    File.Delete(file);
+                    count++;
                 }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
         return count;
@@ -133,9 +155,18 @@ public sealed class SessionSettingsStore(string dataDirectory)
 
     public async Task<SessionSettings> LoadAsync(CancellationToken token = default)
     {
-        try { return File.Exists(Path) ? JsonSerializer.Deserialize<SessionSettings>(await File.ReadAllTextAsync(Path, token).ConfigureAwait(false)) ?? new() : new(); }
-        catch (JsonException) { return new(); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return new(); }
+        try
+        {
+            return File.Exists(Path) ? JsonSerializer.Deserialize<SessionSettings>(await File.ReadAllTextAsync(Path, token).ConfigureAwait(false)) ?? new() : new();
+        }
+        catch (JsonException)
+        {
+            return new();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return new();
+        }
     }
 
     public Task SaveAsync(SessionSettings settings, CancellationToken token = default) =>

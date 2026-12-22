@@ -163,7 +163,10 @@ public sealed class MockServerViewModelTests : IAsyncLifetime
     {
         _http.Dispose();
         foreach (var client in _clients) await client.DisposeAsync();
-        try { if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true); }
+        try
+        {
+            if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true);
+        }
         catch (IOException) { }
     }
 }

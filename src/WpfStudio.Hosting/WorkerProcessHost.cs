@@ -50,19 +50,34 @@ public sealed class WorkerProcessHost(WorkerProcessOptions options) : IDisposabl
     /// <summary>The launched process's id, valid from <see cref="Start"/>.</summary>
     public int ProcessId { get; private set; }
     public DateTime StartTimeUtc => (_process ?? throw new InvalidOperationException("The worker has not started.")).StartTime.ToUniversalTime();
+
     /// <summary>Also true before the start and after <see cref="Dispose"/>.</summary>
     public bool HasExited
     {
         get
         {
-            try { return _process is not { } process || process.HasExited; }
-            catch (InvalidOperationException) { return true; } // A concurrent stop disposed the process.
+            try
+            {
+                return _process is not { } process || process.HasExited;
+            }
+            catch (InvalidOperationException)
+            {
+                return true;
+            } // A concurrent stop disposed the process.
         }
     }
+
     /// <summary>The connected pipe, valid after <see cref="ConnectAsync"/>.</summary>
     public NamedPipeClientStream Pipe => _pipe ?? throw new InvalidOperationException("The worker's pipe is not connected.");
+
     /// <summary>The last lines the worker wrote to stderr, so a crash report keeps its exception message and not only the final stack frame.</summary>
-    public string ErrorTail { get { lock (_errorLines) return string.Join(Environment.NewLine, _errorLines); } }
+    public string ErrorTail
+    {
+        get
+        {
+            lock (_errorLines) return string.Join(Environment.NewLine, _errorLines);
+        }
+    }
 
     private void RecordError(string line)
     {
@@ -83,7 +98,10 @@ public sealed class WorkerProcessHost(WorkerProcessOptions options) : IDisposabl
             ["--pipe", options.PipeName, .. options.Arguments], options.DotNetPath);
         options.ConfigureStart?.Invoke(start);
         var process = new Process { StartInfo = start, EnableRaisingEvents = true };
-        process.ErrorDataReceived += (_, args) => { if (args.Data is { } line) RecordError(line); };
+        process.ErrorDataReceived += (_, args) =>
+        {
+            if (args.Data is { } line) RecordError(line);
+        };
         process.OutputDataReceived += (_, _) => { };
         process.Exited += (_, _) => Exited?.Invoke();
         _process = process;
@@ -93,9 +111,14 @@ public sealed class WorkerProcessHost(WorkerProcessOptions options) : IDisposabl
             // Accessing Handle retains the launch's original OS object even after its id is reusable.
             _ = process.Handle;
             ProcessId = process.Id;
-            process.BeginErrorReadLine(); process.BeginOutputReadLine();
+            process.BeginErrorReadLine();
+            process.BeginOutputReadLine();
         }
-        catch { Dispose(); throw; }
+        catch
+        {
+            Dispose();
+            throw;
+        }
     }
 
     /// <summary>Connects to the worker's pipe and checks who serves it.</summary>
@@ -121,9 +144,14 @@ public sealed class WorkerProcessHost(WorkerProcessOptions options) : IDisposabl
             connected.Forget();
             throw new WorkerConnectionException($"The worker exited with code {process.ExitCode} before connecting. {ErrorTail}", ErrorTail, process.ExitCode);
         }
-        try { await connected.ConfigureAwait(false); }
+        try
+        {
+            await connected.ConfigureAwait(false);
+        }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        { throw new WorkerConnectionException($"The worker did not connect within {options.ConnectTimeout.TotalSeconds:0.#} s. {ErrorTail}", ErrorTail); }
+        {
+            throw new WorkerConnectionException($"The worker did not connect within {options.ConnectTimeout.TotalSeconds:0.#} s. {ErrorTail}", ErrorTail);
+        }
         if (options.VerifyServerProcess && (!NamedPipeIdentity.TryGetServerProcessId(pipe, out var server) || server != ProcessId))
             throw new InvalidDataException("The worker's pipe server is not the process launched for this session.");
     }
@@ -134,7 +162,10 @@ public sealed class WorkerProcessHost(WorkerProcessOptions options) : IDisposabl
         if (_process is not { } process) return;
         ProcessLaunch.TryKill(process, options.KillProcessTree);
         if (waitForExit is not { } wait) return;
-        try { process.WaitForExit(wait); }
+        try
+        {
+            process.WaitForExit(wait);
+        }
         catch (Exception exception) when (exception is InvalidOperationException or Win32Exception) { }
     }
 
@@ -149,15 +180,28 @@ public sealed class WorkerProcessHost(WorkerProcessOptions options) : IDisposabl
             ProcessLaunch.TryKill(process, options.KillProcessTree);
             await ExitedWithinAsync(process, ExitWait).ConfigureAwait(false);
         }
-        finally { Dispose(); }
+        finally
+        {
+            Dispose();
+        }
     }
 
     private static async Task<bool> ExitedWithinAsync(Process process, TimeSpan wait)
     {
         using var deadline = new CancellationTokenSource(wait);
-        try { await process.WaitForExitAsync(deadline.Token).ConfigureAwait(false); return true; }
-        catch (OperationCanceledException) { return false; }
-        catch (InvalidOperationException) { return true; } // A concurrent stop disposed the process.
+        try
+        {
+            await process.WaitForExitAsync(deadline.Token).ConfigureAwait(false);
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            return false;
+        }
+        catch (InvalidOperationException)
+        {
+            return true;
+        } // A concurrent stop disposed the process.
     }
 
     /// <summary>Closes the pipe and kills the worker if it is still running, without waiting for its exit.</summary>

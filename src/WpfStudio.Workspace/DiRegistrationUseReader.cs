@@ -81,7 +81,11 @@ internal sealed class DiRegistrationUseReader(SemanticModel model, IReadOnlySet<
             var value = typeArgument.Value;
             while (value is IConversionOperation conversion) value = conversion.Operand;
             type = (value as ITypeOfOperation)?.TypeOperand;
-            if (type is null) { DynamicResolutions.Add(invocation.GetLocation()); return; }
+            if (type is null)
+            {
+                DynamicResolutions.Add(invocation.GetLocation());
+                return;
+            }
         }
         if (type is null) return;
         if (type is ITypeParameterSymbol { TypeParameterKind: TypeParameterKind.Method, DeclaringMethod: { } declaring } parameter)

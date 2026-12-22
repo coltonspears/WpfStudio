@@ -46,7 +46,12 @@ public static class PostmanImporter
             .Select(value => new KeyValue(value.Text("key") ?? "", value["value"].AsParameterText(), value["enabled"] is null || value.Flag("enabled")) { Secret = value.Text("type") == "secret" }).ToList(),
     };
 
-    private sealed class ScriptCount { public int Checks; public int Recognized; public int Skipped; }
+    private sealed class ScriptCount
+    {
+        public int Checks;
+        public int Recognized;
+        public int Skipped;
+    }
 
     private static void Items(JsonArray? items, List<ApiFolder> folders, List<ApiRequest> requests, ScriptCount scripts)
     {
@@ -66,7 +71,11 @@ public static class PostmanImporter
                 {
                     var text = Script(script.Object("script")?["exec"]);
                     if (text.Trim().Length == 0) continue;
-                    if (script.Text("listen") != "test") { scripts.Skipped++; continue; }
+                    if (script.Text("listen") != "test")
+                    {
+                        scripts.Skipped++;
+                        continue;
+                    }
                     var outcome = PostmanScripts.Read(text, request);
                     scripts.Checks += outcome.Total;
                     scripts.Recognized += outcome.Recognized;

@@ -81,6 +81,7 @@ public sealed partial class XamlLanguageService
     }
 
     private sealed record SelectedBindingStep(BindingStep Step, int Start, int Length);
+
     private static SelectedBindingStep? SelectedStep(IReadOnlyList<Element> elements, int position, SourceResolver resolver)
     {
         foreach (var attribute in elements.SelectMany(e => e.Attributes))
@@ -104,6 +105,7 @@ public sealed partial class XamlLanguageService
         }
         return null;
     }
+
     private static XamlSyntax.Attribute? NamedReference(IReadOnlyList<Element> elements, string text, int position,
         SourceResolver resolver, CancellationToken token)
     {

@@ -23,14 +23,21 @@ public static class XamlAbbreviationFinder
             char c = text[i];
             if (c is '\n' or '\r') break;
             if (c is ']' or '}' or ')') depth++;
-            else if (c is '[' or '{' or '(') { if (depth > 0) depth--; }
+            else if (c is '[' or '{' or '(')
+            {
+                if (depth > 0) depth--;
+            }
             else if (c is '"' or '\'' && depth > 0)
             {
                 int open = text.LastIndexOf(c, i - 1 < limit ? i : i - 1, i - limit);
                 if (open >= limit && open < i) i = open;
             }
             // Outside brackets an abbreviation has no white space, quotes or '=': those belong to the markup before it.
-            else if (depth == 0 && (char.IsWhiteSpace(c) || c is '"' or '\'' or '=')) { inMarkup = !char.IsWhiteSpace(c); break; }
+            else if (depth == 0 && (char.IsWhiteSpace(c) || c is '"' or '\'' or '='))
+            {
+                inMarkup = !char.IsWhiteSpace(c);
+                break;
+            }
             start = i;
         }
         // What is left of a tag or comment that the scan stopped in: <Button Content="Save">sp, <Button Content="Save" />sp, <!-- note -->sp.
@@ -44,13 +51,21 @@ public static class XamlAbbreviationFinder
         {
             char c = text[i];
             if (c is '[' or '{' or '(') depth++;
-            else if (c is ']' or '}' or ')') { if (depth > 0) depth--; }
-            else if (c is '"' or '\'' && depth > 0) { int close = text.IndexOf(c, i + 1, caret - i - 1); if (close >= 0) i = close; }
+            else if (c is ']' or '}' or ')')
+            {
+                if (depth > 0) depth--;
+            }
+            else if (c is '"' or '\'' && depth > 0)
+            {
+                int close = text.IndexOf(c, i + 1, caret - i - 1);
+                if (close >= 0) i = close;
+            }
             else if (c == '<' && depth == 0 && i + 1 < caret && (char.IsLetter(text[i + 1]) || text[i + 1] is '/' or '!' or '?' or '_'))
             {
                 int end = TagEnd(text, i, caret);
                 if (end < 0) return null; // The caret is inside a tag.
-                i = end; start = end + 1;
+                i = end;
+                start = end + 1;
             }
         }
         return start < caret ? (start, caret - start) : null;
@@ -68,7 +83,12 @@ public static class XamlAbbreviationFinder
         }
         for (int i = open + 1; i < limit; i++)
         {
-            if (text[i] is '"' or '\'') { int close = text.IndexOf(text[i], i + 1, limit - i - 1); if (close < 0) return -1; i = close; }
+            if (text[i] is '"' or '\'')
+            {
+                int close = text.IndexOf(text[i], i + 1, limit - i - 1);
+                if (close < 0) return -1;
+                i = close;
+            }
             else if (text[i] == '>') return i;
         }
         return -1;
@@ -92,15 +112,36 @@ public static class XamlAbbreviationFinder
         (int Start, int Length)? best = null, endingHere = null;
         void Consider(int start, int end)
         {
-            if (start <= offset && offset < end) { if (best is null || end - start < best.Value.Length) best = (start, end - start); }
+            if (start <= offset && offset < end)
+            {
+                if (best is null || end - start < best.Value.Length) best = (start, end - start);
+            }
             else if (end == offset && (endingHere is null || end - start < endingHere.Value.Length)) endingHere = (start, end - start);
         }
         for (int i = 0; i < text.Length; i++)
         {
             if (text[i] != '<') continue;
-            if (string.CompareOrdinal(text, i, "<!--", 0, 4) == 0) { int close = text.IndexOf("-->", i + 4, StringComparison.Ordinal); if (close < 0) break; i = close + 2; continue; }
-            if (string.CompareOrdinal(text, i, "<![CDATA[", 0, 9) == 0) { int close = text.IndexOf("]]>", i + 9, StringComparison.Ordinal); if (close < 0) break; i = close + 2; continue; }
-            if (i + 1 < text.Length && text[i + 1] is '?' or '!') { int close = text.IndexOf('>', i + 1); if (close < 0) break; i = close; continue; }
+            if (string.CompareOrdinal(text, i, "<!--", 0, 4) == 0)
+            {
+                int close = text.IndexOf("-->", i + 4, StringComparison.Ordinal);
+                if (close < 0) break;
+                i = close + 2;
+                continue;
+            }
+            if (string.CompareOrdinal(text, i, "<![CDATA[", 0, 9) == 0)
+            {
+                int close = text.IndexOf("]]>", i + 9, StringComparison.Ordinal);
+                if (close < 0) break;
+                i = close + 2;
+                continue;
+            }
+            if (i + 1 < text.Length && text[i + 1] is '?' or '!')
+            {
+                int close = text.IndexOf('>', i + 1);
+                if (close < 0) break;
+                i = close;
+                continue;
+            }
             int end = TagEnd(text, i, text.Length);
             if (end < 0) break;
             bool closing = i + 1 < text.Length && text[i + 1] == '/';
@@ -113,7 +154,11 @@ public static class XamlAbbreviationFinder
                 while (open.Count > 0)
                 {
                     var (openName, openStart) = open.Pop();
-                    if (openName == name) { Consider(openStart, end + 1); break; }
+                    if (openName == name)
+                    {
+                        Consider(openStart, end + 1);
+                        break;
+                    }
                 }
             }
             else if (text[end - 1] == '/') Consider(i, end + 1);

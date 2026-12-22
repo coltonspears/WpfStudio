@@ -56,7 +56,10 @@ internal static class XamlInspections
             while (reader.Read()) token.ThrowIfCancellationRequested();
             return true;
         }
-        catch (XmlException) { return false; }
+        catch (XmlException)
+        {
+            return false;
+        }
     }
 
     internal static string NewLine(string text) => text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";

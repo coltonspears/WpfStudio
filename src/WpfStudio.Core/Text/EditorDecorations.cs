@@ -39,7 +39,12 @@ public sealed class ShiftingRanges<T>
         _items = [.. ranges.OrderBy(range => range.Start)];
         Count = _items.Length;
     }
-    public void Clear() { _items = []; Count = 0; }
+
+    public void Clear()
+    {
+        _items = [];
+        Count = 0;
+    }
 
     /// <summary>Applies an edit as <see cref="DecorationOffsets.MapRange"/> does for each range: those the edit touches are dropped.</summary>
     public void Shift(int offset, int removed, int inserted)
@@ -65,7 +70,11 @@ public sealed class ShiftingRanges<T>
     public int FirstStartingAt(int position)
     {
         int low = 0, high = Count;
-        while (low < high) { var middle = (low + high) / 2; if (_items[middle].Start < position) low = middle + 1; else high = middle; }
+        while (low < high)
+        {
+            var middle = (low + high) / 2;
+            if (_items[middle].Start < position) low = middle + 1; else high = middle;
+        }
         return low;
     }
 }
@@ -86,7 +95,8 @@ public static class CSharpFolding
         var directives = new Stack<(int Start, string Name)>();
         int index = 0;
         int usingStart = -1, usingEnd = -1, usingCount = 0;
-        int docStart = -1, docEnd = -1, docCount = 0; string docTitle = "";
+        int docStart = -1, docEnd = -1, docCount = 0;
+        string docTitle = "";
         while (index < text.Length)
         {
             // Line-level constructs are recognized at the first non-blank character of a line.
@@ -95,55 +105,86 @@ public static class CSharpFolding
                 var lineStart = index;
                 var first = index;
                 while (first < text.Length && text[first] is ' ' or '\t') first++;
-                var lineEnd = text.IndexOf('\n', first); if (lineEnd < 0) lineEnd = text.Length;
+                var lineEnd = text.IndexOf('\n', first);
+                if (lineEnd < 0) lineEnd = text.Length;
                 var contentEnd = lineEnd > first && text[lineEnd - 1] == '\r' ? lineEnd - 1 : lineEnd;
                 var line = text.AsSpan(first, contentEnd - first);
                 if (line.StartsWith("///"))
                 {
-                    if (docCount == 0) { docStart = first; docTitle = DocTitle(line.ToString()); }
+                    if (docCount == 0)
+                    {
+                        docStart = first;
+                        docTitle = DocTitle(line.ToString());
+                    }
                     else if (docTitle.Length == 0) docTitle = DocTitle(line.ToString());
-                    docEnd = contentEnd; docCount++;
-                    index = lineEnd; continue;
+                    docEnd = contentEnd;
+                    docCount++;
+                    index = lineEnd;
+                    continue;
                 }
                 CloseDocumentation(regions, ref docStart, ref docEnd, ref docCount, docTitle);
                 if (line.StartsWith("using ") && !line.Contains('(') && line.EndsWith(";"))
                 {
                     if (usingCount == 0) usingStart = first;
-                    usingEnd = contentEnd; usingCount++;
-                    index = lineEnd; continue;
+                    usingEnd = contentEnd;
+                    usingCount++;
+                    index = lineEnd;
+                    continue;
                 }
                 if (line.Length > 0) CloseGroup(regions, ref usingStart, ref usingEnd, ref usingCount, "using …");
                 if (line.StartsWith("#region"))
                 {
                     directives.Push((first, line[7..].Trim().ToString()));
-                    index = lineEnd; continue;
+                    index = lineEnd;
+                    continue;
                 }
                 if (line.StartsWith("#endregion"))
                 {
                     if (directives.TryPop(out var region)) regions.Add(new(region.Start, contentEnd, region.Name.Length > 0 ? region.Name : "#region"));
-                    index = lineEnd; continue;
+                    index = lineEnd;
+                    continue;
                 }
-                if (line.StartsWith("#")) { index = lineEnd; continue; } // Other directives contain no braces to match.
+                if (line.StartsWith("#"))
+                {
+                    index = lineEnd;
+                    continue;
+                } // Other directives contain no braces to match.
                 index = first;
                 if (index >= text.Length) break;
             }
             var c = text[index];
-            if (c == '/' && index + 1 < text.Length && text[index + 1] == '/') { index = LineEnd(text, index); continue; }
+            if (c == '/' && index + 1 < text.Length && text[index + 1] == '/')
+            {
+                index = LineEnd(text, index);
+                continue;
+            }
             if (c == '/' && index + 1 < text.Length && text[index + 1] == '*')
             {
                 var close = text.IndexOf("*/", index + 2, StringComparison.Ordinal);
                 var end = close < 0 ? text.Length : close + 2;
                 if (text.AsSpan(index, end - index).Contains('\n')) regions.Add(new(index, end, "/* … */"));
-                index = end; continue;
+                index = end;
+                continue;
             }
-            if (c == '"' || c == '\'') { index = SkipLiteral(text, index); continue; }
-            if (c == '@' && index + 1 < text.Length && text[index + 1] == '"') { index = SkipVerbatim(text, index + 1); continue; }
+            if (c == '"' || c == '\'')
+            {
+                index = SkipLiteral(text, index);
+                continue;
+            }
+            if (c == '@' && index + 1 < text.Length && text[index + 1] == '"')
+            {
+                index = SkipVerbatim(text, index + 1);
+                continue;
+            }
             if (c == '$')
             {
                 var quote = index + 1;
                 while (quote < text.Length && text[quote] is '$' or '@') quote++;
                 if (quote < text.Length && text[quote] == '"')
-                { index = text[(index + 1)..quote].Contains('@') ? SkipVerbatim(text, quote) : SkipLiteral(text, quote); continue; }
+                {
+                    index = text[(index + 1)..quote].Contains('@') ? SkipVerbatim(text, quote) : SkipLiteral(text, quote);
+                    continue;
+                }
             }
             if (c == '{') braces.Push(BraceFoldStart(text, index));
             else if (c == '}' && braces.TryPop(out var open) && text.AsSpan(open, index - open).Contains('\n'))
@@ -180,7 +221,8 @@ public static class CSharpFolding
     private static void CloseGroup(List<FoldRegion> regions, ref int start, ref int end, ref int count, string title)
     {
         if (count >= 2) regions.Add(new(start, end, title));
-        start = end = -1; count = 0;
+        start = end = -1;
+        count = 0;
     }
 
     // The title is made only for a group that folds: this is reached at the start of every line that is not documentation.
@@ -217,7 +259,11 @@ public static class CSharpFolding
         }
         for (var i = index + 1; i < text.Length; i++)
         {
-            if (text[i] == '\\') { i++; continue; }
+            if (text[i] == '\\')
+            {
+                i++;
+                continue;
+            }
             if (text[i] == quote || text[i] == '\n') return i + 1;
         }
         return text.Length;
@@ -228,7 +274,11 @@ public static class CSharpFolding
         for (var i = quote + 1; i < text.Length; i++)
         {
             if (text[i] != '"') continue;
-            if (i + 1 < text.Length && text[i + 1] == '"') { i++; continue; }
+            if (i + 1 < text.Length && text[i + 1] == '"')
+            {
+                i++;
+                continue;
+            }
             return i + 1;
         }
         return text.Length;

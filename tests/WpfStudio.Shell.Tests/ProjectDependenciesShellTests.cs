@@ -246,7 +246,12 @@ public sealed class ProjectDependenciesShellTests
             return Task.FromResult(false);
         }
 
-        public Task RestoreProjectAsync(string projectPath) { Restored++; return Task.CompletedTask; }
+        public Task RestoreProjectAsync(string projectPath)
+        {
+            Restored++;
+            return Task.CompletedTask;
+        }
+
         public void ProjectFilesChanged(string status) { }
         public void DependenciesOverlayChanged() { }
 

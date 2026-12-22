@@ -46,7 +46,10 @@ public sealed class DebugInlineScanner
 
     private DebugInlineScanner(string text, int start, int end, int line)
     {
-        _text = text; _position = start; _end = end; _line = line;
+        _text = text;
+        _position = start;
+        _end = end;
+        _line = line;
     }
 
     /// <summary>How many characters were looked at.</summary>
@@ -74,17 +77,51 @@ public sealed class DebugInlineScanner
         {
             Steps++;
             char c = _text[_position];
-            if (c == '\n') { _line++; _position++; _lineStart = true; continue; }
-            if (c is ' ' or '\t' or '\r' or '\f' or '\v') { _position++; continue; }
+            if (c == '\n')
+            {
+                _line++;
+                _position++;
+                _lineStart = true;
+                continue;
+            }
+            if (c is ' ' or '\t' or '\r' or '\f' or '\v')
+            {
+                _position++;
+                continue;
+            }
             bool lineStart = _lineStart;
             _lineStart = false;
-            if (lineStart && c == '#' && holeBraces == 0) { SkipToLineEnd(); continue; }
-            if (c == '/' && At(_position + 1) == '/') { SkipToLineEnd(); continue; }
-            if (c == '/' && At(_position + 1) == '*') { SkipBlockComment(); continue; }
-            if (c == '\'') { SkipCharacter(); continue; }
+            if (lineStart && c == '#' && holeBraces == 0)
+            {
+                SkipToLineEnd();
+                continue;
+            }
+            if (c == '/' && At(_position + 1) == '/')
+            {
+                SkipToLineEnd();
+                continue;
+            }
+            if (c == '/' && At(_position + 1) == '*')
+            {
+                SkipBlockComment();
+                continue;
+            }
+            if (c == '\'')
+            {
+                SkipCharacter();
+                continue;
+            }
             if (TryString()) continue;
-            if (IsNameStart(c) || (c == '@' && IsNameStart(At(_position + 1)))) { ReadName(); continue; }
-            if (char.IsAsciiDigit(c) || (c == '.' && char.IsAsciiDigit(At(_position + 1)))) { ReadNumber(); continue; }
+            if (IsNameStart(c) || (c == '@' && IsNameStart(At(_position + 1))))
+            {
+                ReadName();
+                continue;
+            }
+            if (char.IsAsciiDigit(c) || (c == '.' && char.IsAsciiDigit(At(_position + 1))))
+            {
+                ReadNumber();
+                continue;
+            }
             if (holeBraces > 0)
             {
                 if (c is '(' or '[' or '{') depth++;
@@ -93,7 +130,11 @@ public sealed class DebugInlineScanner
                 {
                     if (depth <= 0)
                     {
-                        for (int closed = 0; closed < holeBraces && At(_position) == '}'; closed++) { _position++; Steps++; }
+                        for (int closed = 0; closed < holeBraces && At(_position) == '}'; closed++)
+                        {
+                            _position++;
+                            Steps++;
+                        }
                         Add(DebugInlineTokenKind.HoleClose, "}");
                         return;
                     }
@@ -103,7 +144,11 @@ public sealed class DebugInlineScanner
                 {
                     // A format clause, such as {total:N2}: text up to the closing brace.
                     _position++;
-                    while (_position < _end && _text[_position] is not ('}' or '"' or '\n')) { _position++; Steps++; }
+                    while (_position < _end && _text[_position] is not ('}' or '"' or '\n'))
+                    {
+                        _position++;
+                        Steps++;
+                    }
                     continue;
                 }
             }
@@ -120,8 +165,16 @@ public sealed class DebugInlineScanner
     {
         int start = _position, line = _line;
         bool verbatim = _text[_position] == '@';
-        if (verbatim) { _position++; start++; }
-        while (_position < _end && IsNamePart(_text[_position])) { _position++; Steps++; }
+        if (verbatim)
+        {
+            _position++;
+            start++;
+        }
+        while (_position < _end && IsNamePart(_text[_position]))
+        {
+            _position++;
+            Steps++;
+        }
         _tokens.Add(new(DebugInlineTokenKind.Identifier, _text[start.._position], line, verbatim));
     }
 
@@ -129,7 +182,11 @@ public sealed class DebugInlineScanner
     {
         int line = _line;
         _position++;
-        while (_position < _end && (IsNamePart(_text[_position]) || (_text[_position] == '.' && char.IsAsciiDigit(At(_position + 1))))) { _position++; Steps++; }
+        while (_position < _end && (IsNamePart(_text[_position]) || (_text[_position] == '.' && char.IsAsciiDigit(At(_position + 1)))))
+        {
+            _position++;
+            Steps++;
+        }
         _tokens.Add(new(DebugInlineTokenKind.Literal, "0", line));
     }
 
@@ -139,7 +196,13 @@ public sealed class DebugInlineScanner
         {
             var pair = _text.AsSpan(_position, 2);
             foreach (var candidate in TwoCharacterOperators)
-                if (pair.SequenceEqual(candidate)) { Add(DebugInlineTokenKind.Punctuation, candidate); _position += 2; Steps++; return; }
+                if (pair.SequenceEqual(candidate))
+                {
+                    Add(DebugInlineTokenKind.Punctuation, candidate);
+                    _position += 2;
+                    Steps++;
+                    return;
+                }
         }
         Add(DebugInlineTokenKind.Punctuation, _text[_position].ToString());
         _position++;
@@ -147,7 +210,11 @@ public sealed class DebugInlineScanner
 
     private void SkipToLineEnd()
     {
-        while (_position < _end && _text[_position] != '\n') { _position++; Steps++; }
+        while (_position < _end && _text[_position] != '\n')
+        {
+            _position++;
+            Steps++;
+        }
     }
 
     private void SkipBlockComment()
@@ -156,7 +223,11 @@ public sealed class DebugInlineScanner
         while (_position < _end)
         {
             Steps++;
-            if (_text[_position] == '*' && At(_position + 1) == '/') { _position += 2; return; }
+            if (_text[_position] == '*' && At(_position + 1) == '/')
+            {
+                _position += 2;
+                return;
+            }
             if (_text[_position] == '\n') _line++;
             _position++;
         }
@@ -170,7 +241,11 @@ public sealed class DebugInlineScanner
         {
             Steps++;
             char c = _text[_position];
-            if (c == '\\') { _position += 2; continue; }
+            if (c == '\\')
+            {
+                _position += 2;
+                continue;
+            }
             if (c == '\n') break; // Broken text: the literal ends with its line.
             _position++;
             if (c == '\'') break;
@@ -183,11 +258,20 @@ public sealed class DebugInlineScanner
     {
         int index = _position, dollars = 0;
         bool verbatim = false;
-        while (At(index) == '$') { dollars++; index++; }
+        while (At(index) == '$')
+        {
+            dollars++;
+            index++;
+        }
         if (At(index) == '@')
         {
-            verbatim = true; index++;
-            while (dollars == 0 && At(index) == '$') { dollars++; index++; }
+            verbatim = true;
+            index++;
+            while (dollars == 0 && At(index) == '$')
+            {
+                dollars++;
+                index++;
+            }
             if (dollars > 0) while (At(index) == '$') index++; // "@$$" is not C#, but reads as "@$".
         }
         if (At(index) != '"') return false;
@@ -197,10 +281,22 @@ public sealed class DebugInlineScanner
         // The literal's token goes first, on the line the string starts on, so the tokens of its holes, which may be on later
         // lines, come after it: tokens are always in line order.
         _tokens.Add(new(DebugInlineTokenKind.Literal, "\"", _line));
-        if (verbatim) { _position = index + 1; ReadVerbatim(dollars > 0 ? 1 : 0); }
-        else if (quotes >= 3) { _position = index + quotes; ReadRaw(quotes, dollars); }
+        if (verbatim)
+        {
+            _position = index + 1;
+            ReadVerbatim(dollars > 0 ? 1 : 0);
+        }
+        else if (quotes >= 3)
+        {
+            _position = index + quotes;
+            ReadRaw(quotes, dollars);
+        }
         else if (quotes == 2) _position = index + 2; // An empty string.
-        else { _position = index + 1; ReadRegular(dollars > 0 ? 1 : 0); }
+        else
+        {
+            _position = index + 1;
+            ReadRegular(dollars > 0 ? 1 : 0);
+        }
         if (At(_position) is 'u' or 'U' && At(_position + 1) == '8') _position += 2; // A UTF-8 string: "u8" is not a name.
         return true;
     }
@@ -211,9 +307,17 @@ public sealed class DebugInlineScanner
         {
             Steps++;
             char c = _text[_position];
-            if (c == '\\') { _position += 2; continue; }
+            if (c == '\\')
+            {
+                _position += 2;
+                continue;
+            }
             if (c == '\n') return; // Broken text: a regular string cannot span lines.
-            if (c == '"') { _position++; return; }
+            if (c == '"')
+            {
+                _position++;
+                return;
+            }
             if (dollars > 0 && TryHole(dollars)) continue;
             _position++;
         }
@@ -227,8 +331,13 @@ public sealed class DebugInlineScanner
             char c = _text[_position];
             if (c == '"')
             {
-                if (At(_position + 1) == '"') { _position += 2; continue; }
-                _position++; return;
+                if (At(_position + 1) == '"')
+                {
+                    _position += 2;
+                    continue;
+                }
+                _position++;
+                return;
             }
             if (c == '\n') _line++;
             if (dollars > 0 && TryHole(dollars)) continue;
@@ -267,7 +376,11 @@ public sealed class DebugInlineScanner
         if (_text[_position] == '}')
         {
             // A closing brace in the text: "}}" in a string with one dollar, or any run shorter than a raw string's dollars.
-            while (At(_position) == '}') { _position++; Steps++; }
+            while (At(_position) == '}')
+            {
+                _position++;
+                Steps++;
+            }
             return true;
         }
         if (_text[_position] != '{') return false;
@@ -277,16 +390,29 @@ public sealed class DebugInlineScanner
         {
             // "{{" is a brace in the text; a third opens a hole after it.
             int literal = run - run % 2;
-            _position += literal; Steps += literal;
+            _position += literal;
+            Steps += literal;
             return true;
         }
-        if (run < dollars) { _position += run; Steps += run; return true; }
-        _position += run; Steps += run;
+        if (run < dollars)
+        {
+            _position += run;
+            Steps += run;
+            return true;
+        }
+        _position += run;
+        Steps += run;
         Add(DebugInlineTokenKind.HoleOpen, "{");
         if (_nesting >= DeepestNesting) return true;
         _nesting++;
-        try { ScanCode(dollars); }
-        finally { _nesting--; }
+        try
+        {
+            ScanCode(dollars);
+        }
+        finally
+        {
+            _nesting--;
+        }
         return true;
     }
 }

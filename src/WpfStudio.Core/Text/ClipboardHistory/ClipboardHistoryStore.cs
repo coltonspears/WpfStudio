@@ -35,8 +35,21 @@ public sealed class ClipboardHistoryStore(int capacity = ClipboardHistoryStore.D
     public int MaxLength { get; } = Math.Max(1, maxLength);
 
     /// <summary>A snapshot, newest first.</summary>
-    public IReadOnlyList<ClipboardHistoryEntry> Entries { get { lock (_gate) return [.. _entries]; } }
-    public int Count { get { lock (_gate) return _entries.Count; } }
+    public IReadOnlyList<ClipboardHistoryEntry> Entries
+    {
+        get
+        {
+            lock (_gate) return [.. _entries];
+        }
+    }
+
+    public int Count
+    {
+        get
+        {
+            lock (_gate) return _entries.Count;
+        }
+    }
 
     /// <summary>Keeps a copy at the front. False, changing nothing, when it is empty or longer than <see cref="MaxLength"/>.</summary>
     public bool Add(ClipboardHistoryEntry entry)
@@ -68,7 +81,10 @@ public sealed class ClipboardHistoryStore(int capacity = ClipboardHistoryStore.D
         lock (_gate) return _entries.RemoveAll(existing => string.Equals(existing.Text, entry.Text, StringComparison.Ordinal)) > 0;
     }
 
-    public void Clear() { lock (_gate) _entries.Clear(); }
+    public void Clear()
+    {
+        lock (_gate) _entries.Clear();
+    }
 
     /// <summary>
     /// What the picker lists: the history, with the system clipboard's text first when it is text the history does not

@@ -19,7 +19,8 @@ public sealed class ResxRowViewModel : ObservableObject
 
     internal ResxRowViewModel(ResxTableViewModel owner, ResxRow row, IReadOnlyList<ResxColumn> columns)
     {
-        _owner = owner; _row = row;
+        _owner = owner;
+        _row = row;
         Cells = columns.Select(column => new ResxCellViewModel(this, column.Culture)).ToArray();
         Update(row);
     }
@@ -43,7 +44,8 @@ public sealed class ResxRowViewModel : ObservableObject
         set
         {
             if (!IsString || _neutral == value) return;
-            _neutral = value; OnPropertyChanged();
+            _neutral = value;
+            OnPropertyChanged();
             _owner.RequestValue(this, "", value);
         }
     }
@@ -54,7 +56,8 @@ public sealed class ResxRowViewModel : ObservableObject
         set
         {
             if (_comment == value) return;
-            _comment = value; OnPropertyChanged();
+            _comment = value;
+            OnPropertyChanged();
             _owner.RequestComment(this, value);
         }
     }
@@ -64,14 +67,25 @@ public sealed class ResxRowViewModel : ObservableObject
     {
         bool shapeChanged = _row.IsString != row.IsString || _row.Neutral?.Type != row.Neutral?.Type || (_row.Neutral is null) != (row.Neutral is null);
         _row = row;
-        if (_neutral != row.NeutralValue) { _neutral = row.NeutralValue; OnPropertyChanged(nameof(NeutralValue)); }
-        if (_comment != row.Comment) { _comment = row.Comment; OnPropertyChanged(nameof(Comment)); }
+        if (_neutral != row.NeutralValue)
+        {
+            _neutral = row.NeutralValue;
+            OnPropertyChanged(nameof(NeutralValue));
+        }
+        if (_comment != row.Comment)
+        {
+            _comment = row.Comment;
+            OnPropertyChanged(nameof(Comment));
+        }
         foreach (var cell in Cells) cell.Update(row.Translations.GetValueOrDefault(cell.Culture));
         OnPropertyChanged(nameof(IsMissingTranslation));
         OnPropertyChanged(nameof(IsMultiLine));
         if (shapeChanged)
         {
-            OnPropertyChanged(nameof(IsString)); OnPropertyChanged(nameof(TypeLabel)); OnPropertyChanged(nameof(IsNeutralMissing)); OnPropertyChanged(nameof(NeutralValue));
+            OnPropertyChanged(nameof(IsString));
+            OnPropertyChanged(nameof(TypeLabel));
+            OnPropertyChanged(nameof(IsNeutralMissing));
+            OnPropertyChanged(nameof(NeutralValue));
             foreach (var cell in Cells) cell.ShapeChanged();
         }
     }
@@ -87,6 +101,7 @@ public sealed class ResxCellViewModel(ResxRowViewModel row, string culture) : Ob
 {
     private string? _value;
     public string Culture { get; } = culture;
+
     public string Value
     {
         get => _value ?? "";
@@ -94,17 +109,22 @@ public sealed class ResxCellViewModel(ResxRowViewModel row, string culture) : Ob
         {
             if ((_value ?? "") == value) return;
             _value = value.Length == 0 ? null : value;
-            OnPropertyChanged(); OnPropertyChanged(nameof(IsMissing));
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IsMissing));
             row.RequestCell(this, value);
         }
     }
+
     /// <summary>True for a string this culture has no value for.</summary>
     public bool IsMissing => string.IsNullOrEmpty(_value) && row.IsString;
+
     internal void Update(string? value)
     {
         if (_value == value) return;
         _value = value;
-        OnPropertyChanged(nameof(Value)); OnPropertyChanged(nameof(IsMissing));
+        OnPropertyChanged(nameof(Value));
+        OnPropertyChanged(nameof(IsMissing));
     }
+
     internal void ShapeChanged() => OnPropertyChanged(nameof(IsMissing));
 }

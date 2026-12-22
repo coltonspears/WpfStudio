@@ -140,7 +140,8 @@ public static class FileNestingRules
                     }
                     break;
                 }
-                state[current] = false; walk.Add(current);
+                state[current] = false;
+                walk.Add(current);
                 if (!parents.TryGetValue(current, out var next)) break;
                 current = next;
             }

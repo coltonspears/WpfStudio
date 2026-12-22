@@ -39,7 +39,11 @@ internal sealed class StructuralSearchMatcher
     private readonly List<(ExpressionSyntax, string)> _checks = [];
     private int _steps;
 
-    public StructuralSearchMatcher(StructuralSearchPattern pattern, IReadOnlyDictionary<string, StructuralSearchSpec> specs) { _pattern = pattern; _specs = specs; }
+    public StructuralSearchMatcher(StructuralSearchPattern pattern, IReadOnlyDictionary<string, StructuralSearchSpec> specs)
+    {
+        _pattern = pattern;
+        _specs = specs;
+    }
 
     /// <summary>Every match in the tree, in document order. Several statements match runs that do not overlap within a block.</summary>
     public IReadOnlyList<StructuralSearchRawMatch> Find(SyntaxNode root, CancellationToken token)
@@ -79,7 +83,13 @@ internal sealed class StructuralSearchMatcher
         return matches;
     }
 
-    private void Reset() { _bound.Clear(); _boundOrder.Clear(); _checks.Clear(); _steps = 0; }
+    private void Reset()
+    {
+        _bound.Clear();
+        _boundOrder.Clear();
+        _checks.Clear();
+        _steps = 0;
+    }
 
     private StructuralSearchRawMatch Capture(TextSpan span, SyntaxNode first) =>
         new(span, first, new Dictionary<string, StructuralSearchBound>(_bound, StringComparer.Ordinal), [.. _checks]);
@@ -88,11 +98,19 @@ internal sealed class StructuralSearchMatcher
 
     private void Undo((int Bindings, int Checks) mark)
     {
-        while (_boundOrder.Count > mark.Bindings) { _bound.Remove(_boundOrder[^1]); _boundOrder.RemoveAt(_boundOrder.Count - 1); }
+        while (_boundOrder.Count > mark.Bindings)
+        {
+            _bound.Remove(_boundOrder[^1]);
+            _boundOrder.RemoveAt(_boundOrder.Count - 1);
+        }
         if (_checks.Count > mark.Checks) _checks.RemoveRange(mark.Checks, _checks.Count - mark.Checks);
     }
 
-    private void Bind(string name, StructuralSearchBound bound) { _bound[name] = bound; _boundOrder.Add(name); }
+    private void Bind(string name, StructuralSearchBound bound)
+    {
+        _bound[name] = bound;
+        _boundOrder.Add(name);
+    }
 
     // ------------------------------------------------------------------ nodes
 
@@ -199,8 +217,14 @@ internal sealed class StructuralSearchMatcher
 
     private static bool Test(Regex regex, string text)
     {
-        try { return regex.IsMatch(text); }
-        catch (RegexMatchTimeoutException) { return false; }
+        try
+        {
+            return regex.IsMatch(text);
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return false;
+        }
     }
 
     /// <summary>A statement that stands as the body of an if, else, loop, using, lock or fixed, where a block of one statement means the same.</summary>

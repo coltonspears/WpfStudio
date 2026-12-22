@@ -137,9 +137,15 @@ internal sealed partial class PreviewDocument
         }
         bool sequence = !asList && DesignSampleFactory.IsSequence(declared);
         object? value;
-        try { value = asList ? _samples.CreateList(declared, 5) : sequence ? _samples.CreateSequence(declared) : _samples.Create(declared); }
+        try
+        {
+            value = asList ? _samples.CreateList(declared, 5) : sequence ? _samples.CreateSequence(declared) : _samples.Create(declared);
+        }
         // Filling a collection runs its constructor, which is project code for a project's own collection class.
-        catch (Exception) { value = null; }
+        catch (Exception)
+        {
+            value = null;
+        }
         if (value is IList { Count: > 0 } or not (null or IList))
             return (value, PreviewDesignDataKinds.Sample, name,
                 asList ? $"Design data: a list of sample {name} items, generated without running a constructor."
@@ -267,9 +273,15 @@ internal sealed partial class PreviewDocument
         int colon = text.IndexOf(':');
         string local = text.Substring(colon + 1);
         if (local.Length == 0 || NamespaceOf(element, colon < 0 ? null : text.Substring(0, colon)) is not { } scope) return null;
-        try { return ResolveType(scope.NamespaceName, local, assembly); }
+        try
+        {
+            return ResolveType(scope.NamespaceName, local, assembly);
+        }
         // A mapping that names an assembly the build does not contain. The caller reports the type as not loadable.
-        catch (Exception exception) when (exception is IOException or BadImageFormatException or ArgumentException) { return null; }
+        catch (Exception exception) when (exception is IOException or BadImageFormatException or ArgumentException)
+        {
+            return null;
+        }
     }
 
     /// <summary>
@@ -289,8 +301,14 @@ internal sealed partial class PreviewDocument
             return;
         }
         object? value;
-        try { value = (_samples ??= new DesignSampleFactory(assembly)).Create(viewModel); }
-        catch (Exception) { value = null; }
+        try
+        {
+            value = (_samples ??= new DesignSampleFactory(assembly)).Create(viewModel);
+        }
+        catch (Exception)
+        {
+            value = null;
+        }
         if (value is null) return;
         string name = viewModel.FullName ?? viewModel.Name;
         string summary = $"Design data: sample values generated from {name}, matched to this view by name; its constructor was not run.";

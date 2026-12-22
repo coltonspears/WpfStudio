@@ -30,7 +30,11 @@ internal sealed class LightBulbMargin : AbstractMargin
         _owner = owner;
         // Long enough that moving through the text, or typing, asks nothing.
         _rest = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(500) };
-        _rest.Tick += (_, _) => { _rest.Stop(); _ = ProbeAsync(); };
+        _rest.Tick += (_, _) =>
+        {
+            _rest.Stop();
+            _ = ProbeAsync();
+        };
         owner.TextArea.Caret.PositionChanged += (_, _) => Restart();
         Unloaded += (_, _) => Hide();
     }
@@ -76,25 +80,38 @@ internal sealed class LightBulbMargin : AbstractMargin
         _rest.Stop();
         _probe?.Cancel();
         if (_kind == LightBulbKind.None && _line == 0) return;
-        _kind = LightBulbKind.None; _line = 0;
-        ToolTip = null; Cursor = null;
+        _kind = LightBulbKind.None;
+        _line = 0;
+        ToolTip = null;
+        Cursor = null;
         InvalidateVisual();
     }
 
     private async Task ProbeAsync()
     {
         if (_owner.ViewModel is not { IsCSharp: true, IsReadOnly: false } model || !IsVisible) return;
-        _probe?.Cancel(); _probe?.Dispose();
+        _probe?.Cancel();
+        _probe?.Dispose();
         _probe = new CancellationTokenSource();
         var token = _probe.Token;
         int offset = _owner.CaretOffset, line = _owner.TextArea.Caret.Line;
         LightBulbKind kind;
-        try { kind = await model.ProbeQuickActionsAsync(offset, token); }
-        catch (OperationCanceledException) { return; }
+        try
+        {
+            kind = await model.ProbeQuickActionsAsync(offset, token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
         // A stale buffer or a file outside the loaded projects has no answer; the bulb just stays away.
-        catch (Exception) { kind = LightBulbKind.None; }
+        catch (Exception)
+        {
+            kind = LightBulbKind.None;
+        }
         if (token.IsCancellationRequested || _owner.CaretOffset != offset || !ReferenceEquals(model, _owner.ViewModel)) return;
-        _kind = kind; _line = kind == LightBulbKind.None ? 0 : line;
+        _kind = kind;
+        _line = kind == LightBulbKind.None ? 0 : line;
         ToolTip = kind == LightBulbKind.Fix ? "Fixes and refactorings (Ctrl+.)" : kind == LightBulbKind.Refactoring ? "Refactorings (Ctrl+.)" : null;
         Cursor = kind == LightBulbKind.None ? null : Cursors.Hand;
         InvalidateVisual();
@@ -110,7 +127,8 @@ internal sealed class LightBulbMargin : AbstractMargin
         context.PushTransform(new TranslateTransform((RenderSize.Width - size) / 2, top));
         context.PushTransform(new ScaleTransform(size / 16, size / 16));
         context.DrawGeometry(null, new Pen(brush, 1.35) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round }, Bulb);
-        context.Pop(); context.Pop();
+        context.Pop();
+        context.Pop();
     }
 
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
@@ -123,5 +141,9 @@ internal sealed class LightBulbMargin : AbstractMargin
         _owner.ShowQuickActionsFromLightBulb();
     }
 
-    private static Geometry Frozen(Geometry geometry) { geometry.Freeze(); return geometry; }
+    private static Geometry Frozen(Geometry geometry)
+    {
+        geometry.Freeze();
+        return geometry;
+    }
 }

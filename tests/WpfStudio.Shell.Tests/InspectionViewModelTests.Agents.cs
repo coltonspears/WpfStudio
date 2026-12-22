@@ -37,7 +37,11 @@ public sealed partial class InspectionViewModelTests
         Assert.Equal((123, ".NET 10.0", false), (tree.App.ProcessId, tree.App.Runtime, tree.App.Paused));
 
         var requests = new List<InspectionNodeRequest>();
-        session.Inspect = request => { requests.Add(request); return Task.FromResult(Element(request, "For the agent")); };
+        session.Inspect = request =>
+        {
+            requests.Add(request);
+            return Task.FromResult(Element(request, "For the agent"));
+        };
         var element = await model.InspectForAgentAsync("second", CancellationToken.None);
         Assert.Equal("second", element!.Node.Id);
         Assert.Equal("For the agent", Assert.Single(element.Element.Properties).Value);

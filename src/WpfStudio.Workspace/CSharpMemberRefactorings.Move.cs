@@ -145,8 +145,10 @@ public static partial class CSharpMemberRefactorings
                     ? generator.IndexerDeclaration(property.Parameters.Select(parameter => generator.ParameterDeclaration(parameter)), type, Accessibility.NotApplicable, modifiers)
                     : generator.PropertyDeclaration(Escape(property.Name), type, Accessibility.NotApplicable, modifiers);
             }
-            case IEventSymbol @event: return generator.EventDeclaration(Escape(@event.Name), generator.TypeExpression(@event.Type));
-            default: throw new InvalidOperationException($"{member.Name} cannot be declared in an interface.");
+            case IEventSymbol @event:
+                return generator.EventDeclaration(Escape(@event.Name), generator.TypeExpression(@event.Type));
+            default:
+                throw new InvalidOperationException($"{member.Name} cannot be declared in an interface.");
         }
     }
 

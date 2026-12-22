@@ -50,7 +50,11 @@ public sealed class XamlHotReloadDocument
                     if (applied) changes.Add(Change(launch, current, property, XamlLiveChangeKind.Reset, null));
                     continue;
                 }
-                if (match.RestartReason(launch, current, property, had ? original : null, has ? desired : null) is { } reason) { match.Restart(current, reason); continue; }
+                if (match.RestartReason(launch, current, property, had ? original : null, has ? desired : null) is { } reason)
+                {
+                    match.Restart(current, reason);
+                    continue;
+                }
                 if (!has)
                 {
                     // Taking away a value the application started with would need the property's own default, which only a restart restores
@@ -82,9 +86,15 @@ public sealed class XamlHotReloadDocument
         var key = (change.Element, change.Property);
         switch (change.Kind)
         {
-            case XamlLiveChangeKind.Reset: _applied.Remove(key); break;
-            case XamlLiveChangeKind.SetNull: _applied[key] = new(XamlValueKind.Null, ""); break;
-            case XamlLiveChangeKind.Set: _applied[key] = new(XamlValueKind.Literal, change.Value ?? ""); break;
+            case XamlLiveChangeKind.Reset:
+                _applied.Remove(key);
+                break;
+            case XamlLiveChangeKind.SetNull:
+                _applied[key] = new(XamlValueKind.Null, "");
+                break;
+            case XamlLiveChangeKind.Set:
+                _applied[key] = new(XamlValueKind.Literal, change.Value ?? "");
+                break;
         }
     }
 

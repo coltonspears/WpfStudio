@@ -35,6 +35,7 @@ public sealed partial class RecordingItem(TraceRecordingStatus status) : Observa
     }
 
     private static readonly string[] Shown = ["cpu-usage", "gc-heap-size", "threadpool-thread-count", "exception-count", "monitor-lock-contention-count"];
+
     private static string Text(TraceCounterValue counter) => counter.Name switch
     {
         "cpu-usage" => $"CPU {counter.Value:0}%",

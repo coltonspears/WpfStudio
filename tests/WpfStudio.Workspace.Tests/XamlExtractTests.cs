@@ -49,7 +49,9 @@ public sealed class XamlExtractTests
             marked = marked.Remove(open, 1);
             int close = marked.IndexOf('»');
             marked = marked.Remove(close, 1);
-            selectionStart = open; selectionLength = close - open; caret = close;
+            selectionStart = open;
+            selectionLength = close - open;
+            caret = close;
         }
         else
         {

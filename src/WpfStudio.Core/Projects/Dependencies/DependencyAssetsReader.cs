@@ -23,7 +23,10 @@ public static class DependencyAssetsReader
             using var json = new DependencyJsonStream(stream, cancellationToken);
             return ReadDocument(json);
         }
-        catch (JsonException exception) { throw new InvalidDataException("The restore file is not valid JSON: " + exception.Message, exception); }
+        catch (JsonException exception)
+        {
+            throw new InvalidDataException("The restore file is not valid JSON: " + exception.Message, exception);
+        }
     }
 
     private sealed class TargetLibrary
@@ -58,7 +61,11 @@ public static class DependencyAssetsReader
                     json.Properties(key =>
                     {
                         // A runtime-specific graph repeats its framework's with the runtime's own files.
-                        if (key.Contains('/', StringComparison.Ordinal)) { json.Skip(); return; }
+                        if (key.Contains('/', StringComparison.Ordinal))
+                        {
+                            json.Skip();
+                            return;
+                        }
                         var list = new List<TargetLibrary>();
                         json.Properties(library => list.Add(ReadTargetLibrary(json, library)));
                         targets.Add((key, list));
@@ -101,17 +108,33 @@ public static class DependencyAssetsReader
         {
             switch (property)
             {
-                case "type": library.Type = json.String() ?? library.Type; break;
-                case "dependencies": library.Dependencies.AddRange(json.Names()); break;
-                case "compile": library.Compile.AddRange(json.Names().Where(IsAsset)); break;
-                case "runtime": library.Runtime |= json.Names().Any(IsAsset); break;
-                case "build" or "buildMultiTargeting": library.Build.AddRange(json.Names().Where(IsAsset)); break;
-                case "contentFiles": library.Content |= json.Names().Any(IsAsset); break;
-                case "native" or "runtimeTargets": library.Native |= json.Names().Any(IsAsset); break;
+                case "type":
+                    library.Type = json.String() ?? library.Type;
+                    break;
+                case "dependencies":
+                    library.Dependencies.AddRange(json.Names());
+                    break;
+                case "compile":
+                    library.Compile.AddRange(json.Names().Where(IsAsset));
+                    break;
+                case "runtime":
+                    library.Runtime |= json.Names().Any(IsAsset);
+                    break;
+                case "build" or "buildMultiTargeting":
+                    library.Build.AddRange(json.Names().Where(IsAsset));
+                    break;
+                case "contentFiles":
+                    library.Content |= json.Names().Any(IsAsset);
+                    break;
+                case "native" or "runtimeTargets":
+                    library.Native |= json.Names().Any(IsAsset);
+                    break;
                 case "frameworkReferences" or "frameworkAssemblies":
                     library.Framework |= json.TokenType == JsonTokenType.StartArray ? json.Strings().Count > 0 : json.Names().Count > 0;
                     break;
-                default: json.Skip(); break;
+                default:
+                    json.Skip();
+                    break;
             }
         });
         return library;
@@ -128,9 +151,15 @@ public static class DependencyAssetsReader
         {
             switch (property)
             {
-                case "type": type = json.String(); break;
-                case "path": path = json.String(); break;
-                case "msbuildProject": project = json.String(); break;
+                case "type":
+                    type = json.String();
+                    break;
+                case "path":
+                    path = json.String();
+                    break;
+                case "msbuildProject":
+                    project = json.String();
+                    break;
                 case "files":
                     // The longest part of the file: only whether any of it is an analyzer is kept.
                     json.Elements(() =>
@@ -140,7 +169,9 @@ public static class DependencyAssetsReader
                         else json.Skip();
                     });
                     break;
-                default: json.Skip(); break;
+                default:
+                    json.Skip();
+                    break;
             }
         });
         return new(type, project ?? path, analyzers);
@@ -153,8 +184,12 @@ public static class DependencyAssetsReader
         {
             switch (property)
             {
-                case "projectPath": path = json.String(); break;
-                case "projectName": name = json.String(); break;
+                case "projectPath":
+                    path = json.String();
+                    break;
+                case "projectName":
+                    name = json.String();
+                    break;
                 case "frameworks":
                     json.Properties(alias =>
                     {
@@ -166,10 +201,13 @@ public static class DependencyAssetsReader
                         });
                     });
                     break;
-                default: json.Skip(); break;
+                default:
+                    json.Skip();
+                    break;
             }
         });
-        projectPath = path; projectName = name;
+        projectPath = path;
+        projectName = name;
     }
 
     private static void ReadFrameworks(DependencyJsonStream json, Dictionary<string, AliasInfo> aliases)
@@ -181,7 +219,9 @@ public static class DependencyAssetsReader
             {
                 switch (entry)
                 {
-                    case "framework": aliases[alias] = info = info with { Framework = json.String() }; break;
+                    case "framework":
+                        aliases[alias] = info = info with { Framework = json.String() };
+                        break;
                     case "dependencies":
                         json.Properties(package =>
                         {
@@ -194,7 +234,9 @@ public static class DependencyAssetsReader
                             info.Implicit[package] = automatic;
                         });
                         break;
-                    default: json.Skip(); break;
+                    default:
+                        json.Skip();
+                        break;
                 }
             });
         });

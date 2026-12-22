@@ -39,18 +39,42 @@ public static class DebugVisualiserLiteral
             var c = text[index];
             switch (c)
             {
-                case '"': builder.Append("\\\""); break;
-                case '\\': builder.Append("\\\\"); break;
-                case '\0': builder.Append("\\0"); break;
-                case '\a': builder.Append("\\a"); break;
-                case '\b': builder.Append("\\b"); break;
-                case '\f': builder.Append("\\f"); break;
-                case '\n': builder.Append("\\n"); break;
-                case '\r': builder.Append("\\r"); break;
-                case '\t': builder.Append("\\t"); break;
-                case '\v': builder.Append("\\v"); break;
+                case '"':
+                    builder.Append("\\\"");
+                    break;
+                case '\\':
+                    builder.Append("\\\\");
+                    break;
+                case '\0':
+                    builder.Append("\\0");
+                    break;
+                case '\a':
+                    builder.Append("\\a");
+                    break;
+                case '\b':
+                    builder.Append("\\b");
+                    break;
+                case '\f':
+                    builder.Append("\\f");
+                    break;
+                case '\n':
+                    builder.Append("\\n");
+                    break;
+                case '\r':
+                    builder.Append("\\r");
+                    break;
+                case '\t':
+                    builder.Append("\\t");
+                    break;
+                case '\v':
+                    builder.Append("\\v");
+                    break;
                 default:
-                    if (char.IsHighSurrogate(c) && index + 1 < text.Length && char.IsLowSurrogate(text[index + 1])) { builder.Append(c).Append(text[index + 1]); index++; }
+                    if (char.IsHighSurrogate(c) && index + 1 < text.Length && char.IsLowSurrogate(text[index + 1]))
+                    {
+                        builder.Append(c).Append(text[index + 1]);
+                        index++;
+                    }
                     // Other control characters, lone surrogates and the line and paragraph separators would not survive a source file.
                     else if (char.IsControl(c) || char.IsSurrogate(c) || c is '\u2028' or '\u2029')
                         builder.Append("\\u").Append(((int)c).ToString("x4", CultureInfo.InvariantCulture));
@@ -69,28 +93,65 @@ public static class DebugVisualiserLiteral
         {
             var c = value[index];
             if (c == '"') return new(builder.ToString(), IsCutAfter(value, index + 1));
-            if (c != '\\' || index + 1 >= value.Length) { builder.Append(c); index++; continue; }
+            if (c != '\\' || index + 1 >= value.Length)
+            {
+                builder.Append(c);
+                index++;
+                continue;
+            }
             var escape = value[index + 1];
             index += 2;
             switch (escape)
             {
-                case '\'': builder.Append('\''); break;
-                case '"': builder.Append('"'); break;
-                case '\\': builder.Append('\\'); break;
-                case '0': builder.Append('\0'); break;
-                case 'a': builder.Append('\a'); break;
-                case 'b': builder.Append('\b'); break;
-                case 'e': builder.Append('\u001b'); break;
-                case 'f': builder.Append('\f'); break;
-                case 'n': builder.Append('\n'); break;
-                case 'r': builder.Append('\r'); break;
-                case 't': builder.Append('\t'); break;
-                case 'v': builder.Append('\v'); break;
-                case 'u': index = AppendHex(value, index, 4, 4, builder, escape); break;
-                case 'U': index = AppendHex(value, index, 8, 8, builder, escape); break;
-                case 'x': index = AppendHex(value, index, 1, 4, builder, escape); break;
+                case '\'':
+                    builder.Append('\'');
+                    break;
+                case '"':
+                    builder.Append('"');
+                    break;
+                case '\\':
+                    builder.Append('\\');
+                    break;
+                case '0':
+                    builder.Append('\0');
+                    break;
+                case 'a':
+                    builder.Append('\a');
+                    break;
+                case 'b':
+                    builder.Append('\b');
+                    break;
+                case 'e':
+                    builder.Append('\u001b');
+                    break;
+                case 'f':
+                    builder.Append('\f');
+                    break;
+                case 'n':
+                    builder.Append('\n');
+                    break;
+                case 'r':
+                    builder.Append('\r');
+                    break;
+                case 't':
+                    builder.Append('\t');
+                    break;
+                case 'v':
+                    builder.Append('\v');
+                    break;
+                case 'u':
+                    index = AppendHex(value, index, 4, 4, builder, escape);
+                    break;
+                case 'U':
+                    index = AppendHex(value, index, 8, 8, builder, escape);
+                    break;
+                case 'x':
+                    index = AppendHex(value, index, 1, 4, builder, escape);
+                    break;
                 // An escape C# does not have is shown as printed: the debugger meant something by it.
-                default: builder.Append('\\').Append(escape); break;
+                default:
+                    builder.Append('\\').Append(escape);
+                    break;
             }
         }
         // No closing quote: the debugger stopped printing part way. A trailing ellipsis is its marker, not the text's.
@@ -101,7 +162,11 @@ public static class DebugVisualiserLiteral
     {
         var length = 0;
         while (length < max && index + length < value.Length && Uri.IsHexDigit(value[index + length])) length++;
-        if (length < min) { builder.Append('\\').Append(escape); return index; }
+        if (length < min)
+        {
+            builder.Append('\\').Append(escape);
+            return index;
+        }
         var code = int.Parse(value.AsSpan(index, length), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
         if (code <= 0xFFFF) builder.Append((char)code);
         else if (code <= 0x10FFFF) builder.Append(char.ConvertFromUtf32(code));
@@ -118,10 +183,16 @@ public static class DebugVisualiserLiteral
             var c = value[index];
             if (c == '"')
             {
-                if (index + 1 < value.Length && value[index + 1] == '"') { builder.Append('"'); index += 2; continue; }
+                if (index + 1 < value.Length && value[index + 1] == '"')
+                {
+                    builder.Append('"');
+                    index += 2;
+                    continue;
+                }
                 return new(builder.ToString(), IsCutAfter(value, index + 1));
             }
-            builder.Append(c); index++;
+            builder.Append(c);
+            index++;
         }
         return new(TrimEllipsis(builder.ToString()), true);
     }

@@ -20,7 +20,9 @@ public sealed class GitParityTests
         repo.Commit();
         // Two hunks: line 3 modified, a line added after 15, line 18 removed.
         var lines = Lines(1, 20).Split('\n').ToList();
-        lines[2] = "three"; lines.Insert(15, "new after 15"); lines.RemoveAt(18);
+        lines[2] = "three";
+        lines.Insert(15, "new after 15");
+        lines.RemoveAt(18);
         repo.Write("f.txt", string.Join('\n', lines));
 
         var file = GitPatch.Parse(repo.Diff("f.txt", staged: false)).Single();
@@ -44,7 +46,8 @@ public sealed class GitParityTests
         repo.Write("f.txt", Lines(1, 30));
         repo.Commit();
         var lines = Lines(1, 30).Split('\n').ToList();
-        lines.Insert(2, "added early a"); lines.Insert(3, "added early b");
+        lines.Insert(2, "added early a");
+        lines.Insert(3, "added early b");
         lines[26] = "changed late";
         repo.Write("f.txt", string.Join('\n', lines));
         var file = GitPatch.Parse(repo.Diff("f.txt", staged: false)).Single();
@@ -171,7 +174,8 @@ public sealed class GitParityTests
         repo.Write("d.txt", Lines(1, 12));
         repo.Commit();
         var lines = Lines(1, 12).Split('\n').ToList();
-        lines[1] = "TWO"; lines[9] = "TEN";
+        lines[1] = "TWO";
+        lines[9] = "TEN";
         repo.Write("d.txt", string.Join('\n', lines));
         var file = GitPatch.Parse(repo.Diff("d.txt", staged: false)).Single();
         var ten = file.Changes.Where(line => line.Text is "10" or "TEN").ToList();
@@ -260,9 +264,11 @@ public sealed class GitParityTests
     public void StashListReadsMessagesBranchesAndFiles()
     {
         using var repo = Repo.Create();
-        repo.Write("a.txt", "a\n"); repo.Write("b.txt", "b\n");
+        repo.Write("a.txt", "a\n");
+        repo.Write("b.txt", "b\n");
         repo.Commit();
-        repo.Write("a.txt", "a2\n"); repo.Write("b.txt", "b2\n");
+        repo.Write("a.txt", "a2\n");
+        repo.Write("b.txt", "b2\n");
         repo.Run(GitWorkflow.StashPush("Half done login", includeUntracked: false, keepIndex: false));
         repo.Write("a.txt", "a3\n");
         repo.Run("stash", "push");
@@ -286,7 +292,8 @@ public sealed class GitParityTests
         using var repo = Repo.Create();
         repo.Write("a.txt", "a\n");
         repo.Commit();
-        repo.Write("a.txt", "staged\n"); repo.Run("add", "a.txt");
+        repo.Write("a.txt", "staged\n");
+        repo.Run("add", "a.txt");
         repo.Write("loose.txt", "loose\n");
         repo.Run(GitWorkflow.StashPush("both", includeUntracked: true, keepIndex: true));
         Assert.False(File.Exists(repo.Path("loose.txt")));
@@ -303,12 +310,14 @@ public sealed class GitParityTests
         origin.Commit();
         using var clone = Repo.Clone(origin);
         clone.Run("switch", "-c", "feature/x");
-        clone.Write("b.txt", "b\n"); clone.Commit("Second");
+        clone.Write("b.txt", "b\n");
+        clone.Commit("Second");
         clone.Run("branch", "--set-upstream-to=origin/main");
         clone.Run("tag", "v1");
         var refs = GitRefList.Parse(clone.Run("for-each-ref", GitRefList.Format, "refs/heads", "refs/remotes", "refs/tags"));
         var feature = refs.Single(r => r.Name == "feature/x");
-        Assert.True(feature.IsHead); Assert.True(feature.IsLocal);
+        Assert.True(feature.IsHead);
+        Assert.True(feature.IsLocal);
         Assert.Equal("origin/main", feature.Upstream);
         Assert.Equal("ahead 1", feature.Track);
         Assert.Equal("Second", feature.Subject);
@@ -336,11 +345,15 @@ public sealed class GitParityTests
         foreach (var name in new[] { "working.txt", "both.txt", "staged.txt", "deleted.txt", "renamed.txt" }) repo.Write(name, name + "\n");
         repo.Commit();
         repo.Write("working.txt", "changed\n");
-        repo.Write("both.txt", "staged\n"); repo.Run("add", "both.txt"); repo.Write("both.txt", "staged then working\n");
-        repo.Write("staged.txt", "staged\n"); repo.Run("add", "staged.txt");
+        repo.Write("both.txt", "staged\n");
+        repo.Run("add", "both.txt");
+        repo.Write("both.txt", "staged then working\n");
+        repo.Write("staged.txt", "staged\n");
+        repo.Run("add", "staged.txt");
         repo.Run("rm", "--quiet", "deleted.txt");
         repo.Run("mv", "renamed.txt", "moved name.txt");
-        repo.Write("added.txt", "added\n"); repo.Run("add", "added.txt");
+        repo.Write("added.txt", "added\n");
+        repo.Run("add", "added.txt");
         repo.Write("untracked.txt", "u\n");
         var changes = GitOutput.ParseStatus(repo.Run("status", "--porcelain=v1", "-z", "--untracked-files=all"));
         GitChange Change(string path) => changes.Single(change => change.Path == path);
@@ -368,7 +381,8 @@ public sealed class GitParityTests
     public void DiscardPlanInARepositoryWithoutCommitsOnlyUnstagesAndRecycles()
     {
         using var repo = Repo.Create();
-        repo.Write("first.txt", "1\n"); repo.Run("add", "first.txt");
+        repo.Write("first.txt", "1\n");
+        repo.Run("add", "first.txt");
         var plan = GitDiscardPlan.Create(GitOutput.ParseStatus(repo.Run("status", "--porcelain=v1", "-z")).Select(change => (change, true)), hasHead: false);
         Assert.Equal(["first.txt"], plan.RemoveFromIndex);
         Assert.Equal(["first.txt"], plan.Recycle);
@@ -391,11 +405,15 @@ public sealed class GitParityTests
     public void FixupFoldsStagedChangesIntoAnEarlierCommit()
     {
         using var repo = Repo.Create();
-        repo.Write("a.txt", "a\n"); repo.Commit("First");
-        repo.Write("b.txt", "b\n"); repo.Commit("Second");
-        repo.Write("c.txt", "c\n"); repo.Commit("Third");
+        repo.Write("a.txt", "a\n");
+        repo.Commit("First");
+        repo.Write("b.txt", "b\n");
+        repo.Commit("Second");
+        repo.Write("c.txt", "c\n");
+        repo.Commit("Third");
         var second = repo.Run("rev-parse", "HEAD~1").Trim();
-        repo.Write("b.txt", "b fixed\n"); repo.Run("add", "b.txt");
+        repo.Write("b.txt", "b fixed\n");
+        repo.Run("add", "b.txt");
         repo.Write("c.txt", "c unstaged\n");
         var (commit, rebase) = GitWorkflow.Fixup(second, isRoot: false);
         repo.Run(commit);
@@ -410,9 +428,12 @@ public sealed class GitParityTests
     public void ResetAndSearchArgumentsAreWhatGitExpects()
     {
         using var repo = Repo.Create();
-        repo.Write("a.txt", "alpha\n"); repo.Commit("Add alpha");
-        repo.Run("mv", "a.txt", "renamed.txt"); repo.Commit("Rename");
-        repo.Write("renamed.txt", "alpha\nbeta\n"); repo.Commit("Add beta");
+        repo.Write("a.txt", "alpha\n");
+        repo.Commit("Add alpha");
+        repo.Run("mv", "a.txt", "renamed.txt");
+        repo.Commit("Rename");
+        repo.Write("renamed.txt", "alpha\nbeta\n");
+        repo.Commit("Add beta");
         string Search(GitHistorySearchKind kind, string text) => repo.Run(["log", "--format=%s", .. GitWorkflow.HistorySearch(kind, text)]).Trim();
         Assert.Equal("Add beta\nRename\nAdd alpha", Search(GitHistorySearchKind.Path, "renamed.txt"));
         Assert.Equal("Add beta", Search(GitHistorySearchKind.Text, "beta"));
@@ -475,13 +496,20 @@ public sealed class GitParityTests
         public void Write(string name, string text) => File.WriteAllText(Path(name), text);
         public void WriteBytes(string name, byte[] bytes) => File.WriteAllBytes(Path(name), bytes);
         public string Read(string name) => File.ReadAllText(Path(name));
-        public void Commit(string message = "Commit") { Run("add", "--all"); Run("commit", "--quiet", "-m", message); }
+
+        public void Commit(string message = "Commit")
+        {
+            Run("add", "--all");
+            Run("commit", "--quiet", "-m", message);
+        }
+
         public string Diff(string path, bool staged) => Run(["diff", "--no-ext-diff", "--no-color", "--no-renames", .. staged ? new[] { "--cached" } : [], "--", path]);
         public string Show(string spec) => Run("show", spec);
         public byte[] ShowBytes(string spec) => Encoding.Latin1.GetBytes(Run("show", spec));
         public void Apply(string patch, params string[] options) => Run(["apply", "--whitespace=nowarn", .. options, "-"], patch);
         public bool TryRun(params string[] arguments) => Start(arguments, null, editor: false).ExitCode == 0;
         public string Run(params string[] arguments) => Run(arguments, null);
+
         public void RunWithEditor(string[] arguments)
         {
             var (code, output, error) = Start(arguments, null, editor: true);
@@ -505,7 +533,11 @@ public sealed class GitParityTests
             };
             // Stash uses pathspec magic of its own, which literal pathspecs break, as the Git pane knows.
             foreach (var argument in new[] { "-c", "core.quotepath=false" }.Concat(arguments[0] == "stash" ? [] : new[] { "--literal-pathspecs" }).Concat(arguments)) start.ArgumentList.Add(argument);
-            if (editor) { start.Environment["GIT_EDITOR"] = ":"; start.Environment["GIT_SEQUENCE_EDITOR"] = ":"; }
+            if (editor)
+            {
+                start.Environment["GIT_EDITOR"] = ":";
+                start.Environment["GIT_SEQUENCE_EDITOR"] = ":";
+            }
             using var process = Process.Start(start)!;
             var output = process.StandardOutput.ReadToEndAsync();
             var error = process.StandardError.ReadToEndAsync();

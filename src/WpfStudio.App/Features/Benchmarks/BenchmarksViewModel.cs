@@ -74,12 +74,19 @@ public sealed partial class BenchmarksViewModel : ObservableObject
         new("Medium", BenchmarkJob.Medium, "More iterations: steadier numbers, a minute or so per benchmark."),
         new("Default", BenchmarkJob.Default, "As many iterations as BenchmarkDotNet needs: the most precise, and minutes per benchmark."),
     ];
-    [ObservableProperty] public partial BenchmarkChoice<BenchmarkJob> SelectedJob { get; set; }
+
+    [ObservableProperty]
+    public partial BenchmarkChoice<BenchmarkJob> SelectedJob { get; set; }
+
     /// <summary>Measure allocations with --memory. A class with [MemoryDiagnoser] has them either way.</summary>
-    [ObservableProperty] public partial bool Memory { get; set; } = true;
+    [ObservableProperty]
+    public partial bool Memory { get; set; } = true;
 
     public IReadOnlyList<BenchmarkChoice<double>> Thresholds { get; } = [.. BenchmarkComparer.Thresholds.Select(value => new BenchmarkChoice<double>(BenchmarkFormat.Percent(value).TrimStart('+'), value))];
-    [ObservableProperty] public partial BenchmarkChoice<double> SelectedThreshold { get; set; }
+
+    [ObservableProperty]
+    public partial BenchmarkChoice<double> SelectedThreshold { get; set; }
+
     partial void OnSelectedThresholdChanged(BenchmarkChoice<double> value) => RefreshResults();
 
     public IReadOnlyList<BenchmarkChoice<BenchmarkCompareMode>> CompareModes { get; } =
@@ -87,21 +94,35 @@ public sealed partial class BenchmarksViewModel : ObservableObject
         new("Previous run", BenchmarkCompareMode.Previous, "The latest earlier run of the same project that measured these benchmarks"),
         new("Pinned baseline", BenchmarkCompareMode.Baseline, "The run you pinned for this project"),
     ];
-    [ObservableProperty] public partial BenchmarkChoice<BenchmarkCompareMode> SelectedCompare { get; set; }
+
+    [ObservableProperty]
+    public partial BenchmarkChoice<BenchmarkCompareMode> SelectedCompare { get; set; }
+
     partial void OnSelectedCompareChanged(BenchmarkChoice<BenchmarkCompareMode> value) => RefreshResults();
 
     // ------------------------------------------------------------------ The window
 
-    [ObservableProperty] public partial bool IsOpen { get; set; }
+    [ObservableProperty]
+    public partial bool IsOpen { get; set; }
+
     partial void OnIsOpenChanged(bool value) => _host.OverlayChanged(value);
 
-    [ObservableProperty] public partial string Status { get; set; } = "";
-    /// <summary>What went wrong: reading the benchmarks, the history, or saving an export.</summary>
-    [ObservableProperty] public partial string? Error { get; set; }
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(RefreshCommand)), NotifyPropertyChangedFor(nameof(EmptyText))] public partial bool IsLoading { get; set; }
+    [ObservableProperty]
+    public partial string Status { get; set; } = "";
 
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(RunNodeCommand), nameof(CancelCommand), nameof(RefreshCommand))]
+    /// <summary>What went wrong: reading the benchmarks, the history, or saving an export.</summary>
+    [ObservableProperty]
+    public partial string? Error { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RefreshCommand))]
+    [NotifyPropertyChangedFor(nameof(EmptyText))]
+    public partial bool IsLoading { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RunNodeCommand), nameof(CancelCommand), nameof(RefreshCommand))]
     public partial bool IsRunning { get; private set; }
+
     /// <summary>The id of the run going on; null when none is.</summary>
     public string? RunningId { get; private set; }
     public string? RunningProject { get; private set; }
@@ -121,6 +142,7 @@ public sealed partial class BenchmarksViewModel : ObservableObject
 
     [RelayCommand(CanExecute = nameof(CanRefresh))]
     private Task RefreshAsync() => LoadAsync();
+
     private bool CanRefresh() => !IsLoading;
 
     /// <summary>The open solution changed: what was read is of the old one.</summary>
@@ -143,7 +165,11 @@ public sealed partial class BenchmarksViewModel : ObservableObject
     private async Task LoadAsync()
     {
         Error = null;
-        if (_host.WorkspacePath is null) { NotifyTree(); return; }
+        if (_host.WorkspacePath is null)
+        {
+            NotifyTree();
+            return;
+        }
         IsLoading = true;
         try
         {
@@ -151,16 +177,26 @@ public sealed partial class BenchmarksViewModel : ObservableObject
             await EnsureHistoryAsync();
         }
         catch (OperationCanceledException) when (_host.Lifetime.IsCancellationRequested) { }
-        catch (Exception exception) when (exception is not OperationCanceledException) { Error = "The benchmarks could not be read: " + exception.Message; }
-        finally { IsLoading = false; }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            Error = "The benchmarks could not be read: " + exception.Message;
+        }
+        finally
+        {
+            IsLoading = false;
+        }
     }
 
     // ------------------------------------------------------------------ The tree
 
     public ObservableCollection<BenchmarkNode> Projects { get; } = [];
     public bool HasBenchmarks => Projects.Count > 0;
+
     /// <summary>Why the tree is empty or partial, as the language worker says it.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(EmptyText), nameof(CatalogNote))] public partial string? CatalogStatus { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EmptyText), nameof(CatalogNote))]
+    public partial string? CatalogStatus { get; set; }
+
     /// <summary>What the tree's place says while it has no project.</summary>
     public string? EmptyText => HasBenchmarks ? null
         : IsLoading ? "Finding the benchmarks…"
@@ -168,9 +204,12 @@ public sealed partial class BenchmarksViewModel : ObservableObject
         : _catalogFor is null ? CatalogStatus
         : (CatalogStatus ?? "No project of this solution references BenchmarkDotNet.")
           + " Add the BenchmarkDotNet package to a console project, mark public methods with [Benchmark], and pass Main's arguments on with BenchmarkSwitcher.FromAssembly(typeof(Program).Assembly).Run(args).";
+
     /// <summary>What the language worker says about a tree that has projects, such as a list cut short.</summary>
     public string? CatalogNote => HasBenchmarks ? CatalogStatus : null;
-    [ObservableProperty] public partial BenchmarkNode? SelectedNode { get; set; }
+
+    [ObservableProperty]
+    public partial BenchmarkNode? SelectedNode { get; set; }
 
     /// <summary>Reads the benchmarks from the language worker and shows them; the agents' tools read them through here too.</summary>
     public async Task<BenchmarkCatalog> CatalogAsync(CancellationToken cancellationToken)
@@ -287,6 +326,7 @@ public sealed partial class BenchmarksViewModel : ObservableObject
 
     [RelayCommand(CanExecute = nameof(CanRunNode))]
     private Task RunNodeAsync(BenchmarkNode? node) => node is { CanRun: true } ? RunAsync(node.ProjectPath, node.Filters) : Task.CompletedTask;
+
     private bool CanRunNode(BenchmarkNode? node) => !IsRunning && node is { CanRun: true };
 
     [RelayCommand(CanExecute = nameof(IsRunning))]
@@ -303,11 +343,22 @@ public sealed partial class BenchmarksViewModel : ObservableObject
     /// </summary>
     public async Task<bool> RunAtAsync(string path, int line)
     {
-        if (IsRunning) { _host.ReportStatus("Benchmarks are already running"); return false; }
+        if (IsRunning)
+        {
+            _host.ReportStatus("Benchmarks are already running");
+            return false;
+        }
         // Read every time: an edit since the last read can rename, add or move benchmarks, and the ranges read before would then run
         // the wrong benchmark or none. The language worker keeps each project's list until its source changes, so this is quick.
-        try { await CatalogAsync(_host.Lifetime); }
-        catch (Exception exception) when (exception is not OperationCanceledException) { _host.ReportStatus("The benchmarks could not be read: " + exception.Message); return false; }
+        try
+        {
+            await CatalogAsync(_host.Lifetime);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _host.ReportStatus("The benchmarks could not be read: " + exception.Message);
+            return false;
+        }
         if (BenchmarkCatalogQuery.At(_catalog, path, line) is not { } found)
         {
             _host.ReportStatus("The caret is in no benchmark: put it in a [Benchmark] method, or in its class to run them all");
@@ -332,8 +383,14 @@ public sealed partial class BenchmarksViewModel : ObservableObject
             return;
         Error = null;
         _host.ShowOutput();
-        try { await Start(projectPath, filters, SelectedJob.Value, Memory, null).Completion; }
-        catch (InvalidOperationException exception) { Error = exception.Message; }
+        try
+        {
+            await Start(projectPath, filters, SelectedJob.Value, Memory, null).Completion;
+        }
+        catch (InvalidOperationException exception)
+        {
+            Error = exception.Message;
+        }
     }
 
     /// <summary>
@@ -370,8 +427,14 @@ public sealed partial class BenchmarksViewModel : ObservableObject
             outcome = await _host.RunAsync(request, line, cancellationToken);
             record = outcome?.Run ?? Unrun("Nothing ran: another operation holds the workspace, or saving the documents was cancelled.");
         }
-        catch (OperationCanceledException) { record = Unrun("The run was cancelled.", cancelled: true); }
-        catch (Exception exception) { record = Unrun("The run could not start: " + exception.Message); }
+        catch (OperationCanceledException)
+        {
+            record = Unrun("The run was cancelled.", cancelled: true);
+        }
+        catch (Exception exception)
+        {
+            record = Unrun("The run could not start: " + exception.Message);
+        }
         finally
         {
             _stop?.Dispose();
@@ -386,7 +449,11 @@ public sealed partial class BenchmarksViewModel : ObservableObject
             try
             {
                 var runs = await _history.AddAsync(workspace, record, CancellationToken.None);
-                if (workspace == _host.WorkspacePath) { _runs = runs; _historyFor = workspace; }
+                if (workspace == _host.WorkspacePath)
+                {
+                    _runs = runs;
+                    _historyFor = workspace;
+                }
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
             {
@@ -413,9 +480,12 @@ public sealed partial class BenchmarksViewModel : ObservableObject
     // ------------------------------------------------------------------ History and results
 
     public ObservableCollection<BenchmarkRunChoice> Runs { get; } = [];
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(TogglePinCommand), nameof(CopyMarkdownCommand), nameof(ExportCsvCommand))]
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(TogglePinCommand), nameof(CopyMarkdownCommand), nameof(ExportCsvCommand))]
     [NotifyPropertyChangedFor(nameof(HasRun), nameof(PinText), nameof(RunNote))]
     public partial BenchmarkRunChoice? SelectedRun { get; set; }
+
     partial void OnSelectedRunChanged(BenchmarkRunChoice? value) => RefreshResults();
 
     public bool HasRun => SelectedRun is not null;
@@ -424,13 +494,21 @@ public sealed partial class BenchmarksViewModel : ObservableObject
     public string? RunNote => SelectedRun?.Run.Note;
 
     public ObservableCollection<BenchmarkResultLine> Results { get; } = [];
-    [ObservableProperty] public partial BenchmarkResultLine? SelectedResult { get; set; }
-    partial void OnSelectedResultChanged(BenchmarkResultLine? value) => RefreshChart();
-    /// <summary>What the comparison found, in a line.</summary>
-    [ObservableProperty] public partial string Comparison { get; set; } = "";
 
-    [ObservableProperty] public partial IReadOnlyList<BenchmarkChartPoint> ChartPoints { get; set; } = [];
-    [ObservableProperty] public partial string ChartTitle { get; set; } = "";
+    [ObservableProperty]
+    public partial BenchmarkResultLine? SelectedResult { get; set; }
+
+    partial void OnSelectedResultChanged(BenchmarkResultLine? value) => RefreshChart();
+
+    /// <summary>What the comparison found, in a line.</summary>
+    [ObservableProperty]
+    public partial string Comparison { get; set; } = "";
+
+    [ObservableProperty]
+    public partial IReadOnlyList<BenchmarkChartPoint> ChartPoints { get; set; } = [];
+
+    [ObservableProperty]
+    public partial string ChartTitle { get; set; } = "";
 
     /// <summary>The history of the open solution, read once.</summary>
     public async Task<IReadOnlyList<BenchmarkRunRecord>> EnsureHistoryAsync()
@@ -439,7 +517,10 @@ public sealed partial class BenchmarksViewModel : ObservableObject
         if (workspace is null) return [];
         if (_historyFor == workspace) return _runs;
         IReadOnlyList<BenchmarkRunRecord> runs;
-        try { runs = await _history.LoadAsync(workspace, _host.Lifetime); }
+        try
+        {
+            runs = await _history.LoadAsync(workspace, _host.Lifetime);
+        }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
         {
             Error = "The benchmark history could not be read: " + exception.Message;
@@ -466,7 +547,12 @@ public sealed partial class BenchmarksViewModel : ObservableObject
         var selected = SelectedResult?.Result;
         Results.Clear();
         _comparison = null;
-        if (SelectedRun?.Run is not { } run) { Comparison = ""; RefreshChart(); return; }
+        if (SelectedRun?.Run is not { } run)
+        {
+            Comparison = "";
+            RefreshChart();
+            return;
+        }
         var comparison = _comparison = BenchmarkComparer.Compare(run, _runs, SelectedCompare.Value, SelectedThreshold.Value);
         foreach (var result in run.Results) Results.Add(new BenchmarkResultLine(result, comparison.Of(result)));
         foreach (var removed in comparison.Changes.Where(change => change.Kind == BenchmarkChangeKind.Removed)) Results.Add(new BenchmarkResultLine(removed.Result, removed, measured: false));
@@ -481,7 +567,12 @@ public sealed partial class BenchmarksViewModel : ObservableObject
 
     private void RefreshChart()
     {
-        if (SelectedResult is not { Measured: true } line || SelectedRun?.Run is not { } run) { ChartPoints = []; ChartTitle = ""; return; }
+        if (SelectedResult is not { Measured: true } line || SelectedRun?.Run is not { } run)
+        {
+            ChartPoints = [];
+            ChartTitle = "";
+            return;
+        }
         var points = BenchmarkHistory.Of(_runs.Where(other => string.Equals(other.ProjectPath, run.ProjectPath, StringComparison.OrdinalIgnoreCase)), line.Result)
             .Where(pair => pair.Result.MeanNs is not null)
             .Select(pair => new BenchmarkChartPoint(pair.Result.MeanNs!.Value, pair.Result.ErrorNs ?? 0, pair.Run.StartedAt.ToLocalTime().ToString("MM-dd HH:mm", System.Globalization.CultureInfo.CurrentCulture),
@@ -495,7 +586,11 @@ public sealed partial class BenchmarksViewModel : ObservableObject
     private async Task OpenResultAsync(BenchmarkResultLine? line)
     {
         if (line is null || SelectedRun?.Run is not { } run) return;
-        if (BenchmarkCatalogQuery.Of(_catalog, run.ProjectPath, line.Result) is not { } found) { Status = $"{line.Method} is not among the benchmarks the source has now"; return; }
+        if (BenchmarkCatalogQuery.Of(_catalog, run.ProjectPath, line.Result) is not { } found)
+        {
+            Status = $"{line.Method} is not among the benchmarks the source has now";
+            return;
+        }
         IsOpen = false;
         await _host.OpenAsync(found.Method.Path, found.Method.Line, found.Method.Column);
     }

@@ -10,7 +10,13 @@ internal sealed class RoslynFixture : IDisposable
     private static readonly IReadOnlyList<MetadataReference> PlatformReferences = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
         .Split(Path.PathSeparator).Select(path => MetadataReference.CreateFromFile(path)).ToArray();
 
-    private RoslynFixture(AdhocWorkspace workspace, Document document, int position) { Workspace = workspace; Document = document; Position = position; }
+    private RoslynFixture(AdhocWorkspace workspace, Document document, int position)
+    {
+        Workspace = workspace;
+        Document = document;
+        Position = position;
+    }
+
     public AdhocWorkspace Workspace { get; }
     public Document Document { get; }
     public int Position { get; }
@@ -29,7 +35,11 @@ internal sealed class RoslynFixture : IDisposable
         {
             var source = sources[i];
             var marker = source.IndexOf("$$", StringComparison.Ordinal);
-            if (marker >= 0) { position = marker; source = source.Remove(marker, 2); }
+            if (marker >= 0)
+            {
+                position = marker;
+                source = source.Remove(marker, 2);
+            }
             var path = Path.Combine(Path.GetTempPath(), "WpfStudio.Fixture", $"Source{i}.cs");
             var info = DocumentInfo.Create(DocumentId.CreateNewId(project.Id), Path.GetFileName(path),
                 loader: TextLoader.From(TextAndVersion.Create(SourceText.From(source), VersionStamp.Create(), path)), filePath: path);

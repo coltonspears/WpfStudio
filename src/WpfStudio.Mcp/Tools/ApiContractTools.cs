@@ -68,6 +68,7 @@ public sealed class ApiContractToolProvider(IApiContractToolHost host, IStudioHo
     public string Id => "api-contract";
     public string Title => "API contract check";
     public string Summary => "Check the API client's saved requests against an OpenAPI description: undocumented statuses, content types, headers and bodies that do not fit the schema, and operations no request calls.";
+
     public string Instructions =>
         """
         api_contract_check holds a collection of the API client against an OpenAPI 3.0 or 3.1 description. Each saved request is matched to its documented operation by method and path; its latest response in the history (mode history, which sends nothing) or a response it gets now (mode send) is checked for a documented status, content type and required headers, and a JSON body that fits the schema. Findings give a JSON pointer, the rule, what was expected and what came; notCalled lists the documented operations no request calls. The description is the file the collection was imported from, or one under the solution folder; nothing is fetched from an address. Sending needs the Control level, and requests other than GET, HEAD and OPTIONS are sent only with includeUnsafe, which also needs Start programs.
@@ -123,6 +124,7 @@ internal sealed class ApiContractTools(IApiContractToolHost host, IStudioHost st
 {
     internal const string Description =
         "Checks a collection of the IDE's API client against an OpenAPI 3.0 or 3.1 description. Each saved request is matched to its documented operation; its response is checked for a documented status (or default), a content type the status documents, the headers marked required, and a JSON body that fits the schema. Returns each request's outcome with its findings (JSON pointer, rule, expected, actual, severity), the documented operations no request calls, and totals. Mode history (the default) reads each request's latest response in the API client's history and sends nothing. Secret variable values and other credentials never appear: they show as {{name}} or (redacted).";
+
     internal const string CollectionText = "The collection's id or name.";
     internal const string DescriptionText = "The OpenAPI description: a .json, .yaml or .yml file under the folder of the open solution, as a full path or relative to it, or the address or path the collection was imported from. Omit for the one it was imported from.";
     internal const string ModeText = "history reads the latest response of each request from the API client's history and sends nothing; send sends each request now, with the environment.";
@@ -160,7 +162,10 @@ internal sealed class ApiContractTools(IApiContractToolHost host, IStudioHost st
         {
             run = await ToolInput.WithProgressAsync(narration => host.CheckAsync(new(target.Id, path, send, includeUnsafe, named), narration, cancellationToken), progress, "API contract check", cancellationToken).ConfigureAwait(false);
         }
-        catch (InvalidOperationException exception) { throw new McpException(exception.Message); }
+        catch (InvalidOperationException exception)
+        {
+            throw new McpException(exception.Message);
+        }
 
         var listed = run.Requests.Where(request => !problemsOnly || request.Outcome != ApiContractToolOutcome.Passed).ToList();
         var rows = listed.Take(maxRequests).Select(request => Row(request, maxFindingsPerRequest)).ToList();

@@ -48,9 +48,15 @@ internal sealed class BenchmarkMcpHost(IUiDispatcher dispatcher, StudioMcpHost s
                 started = studio.AttachedShell is IBenchmarkAgentShell shell ? action(shell)
                     : Task.FromException<T>(new InvalidOperationException("WpfStudio is still starting. Try again in a moment."));
             }
-            catch (Exception exception) { started = Task.FromException<T>(exception); }
+            catch (Exception exception)
+            {
+                started = Task.FromException<T>(exception);
+            }
         }, cancellationToken).ConfigureAwait(false);
-        try { return await started!.ConfigureAwait(false); }
+        try
+        {
+            return await started!.ConfigureAwait(false);
+        }
         catch (Exception exception) when (exception is not (OperationCanceledException or InvalidOperationException))
         {
             throw new InvalidOperationException(exception.Message, exception);

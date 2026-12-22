@@ -74,14 +74,30 @@ internal sealed class GridEditorWriting
             Edits.Add(new(hunk, removedLength, string.Concat(added)));
             foreach (var line in removed) AddDiff(axis, false, line);
             foreach (var line in added) AddDiff(axis, true, line);
-            hunk = -1; removedLength = 0; removed.Clear(); added.Clear();
+            hunk = -1;
+            removedLength = 0;
+            removed.Clear();
+            added.Clear();
         }
         while (x < n || y < m)
         {
-            if (x < n && y < m && a[prefix + x] == b[prefix + y]) { Flush(); offset += a[prefix + x].Length; x++; y++; continue; }
+            if (x < n && y < m && a[prefix + x] == b[prefix + y])
+            {
+                Flush();
+                offset += a[prefix + x].Length;
+                x++;
+                y++;
+                continue;
+            }
             if (hunk < 0) hunk = offset;
             if (y < m && (x == n || common[x, y + 1] >= common[x + 1, y])) added.Add(b[prefix + y++]);
-            else { removed.Add(a[prefix + x]); removedLength += a[prefix + x].Length; offset += a[prefix + x].Length; x++; }
+            else
+            {
+                removed.Add(a[prefix + x]);
+                removedLength += a[prefix + x].Length;
+                offset += a[prefix + x].Length;
+                x++;
+            }
         }
         Flush();
     }
@@ -182,8 +198,12 @@ internal static class GridEditorDefinitionWriter
             var lines = change.Lines(axis);
             switch (grid.Definitions(axis).Form, forms[axis])
             {
-                case (GridEditorForm.Elements, _): RewriteHolder(writing, axis, lines); break;
-                case (GridEditorForm.Attribute, GridEditorForm.Attribute): RewriteAttribute(writing, axis, lines); break;
+                case (GridEditorForm.Elements, _):
+                    RewriteHolder(writing, axis, lines);
+                    break;
+                case (GridEditorForm.Attribute, GridEditorForm.Attribute):
+                    RewriteAttribute(writing, axis, lines);
+                    break;
                 case (GridEditorForm.Attribute, _):
                     var attribute = writing.Source.Axis(axis).Attribute!;
                     writing.Edits.Add(new(attribute.LeadingStart, attribute.End - attribute.LeadingStart, ""));
@@ -191,8 +211,12 @@ internal static class GridEditorDefinitionWriter
                     writing.Notes.Add($"{GridEditorReader.Plural(axis)} are now written as <{writing.Prefix}Grid.{GridEditorReader.PropertyName(axis)}>: the short form cannot hold a minimum, a maximum or a shared size group.");
                     created.Add(axis);
                     break;
-                case (GridEditorForm.None, GridEditorForm.Attribute): InsertAttribute(writing, axis, lines); break;
-                default: created.Add(axis); break;
+                case (GridEditorForm.None, GridEditorForm.Attribute):
+                    InsertAttribute(writing, axis, lines);
+                    break;
+                default:
+                    created.Add(axis);
+                    break;
             }
         }
         if (created.Count > 0) CreateHolders(writing, created, change);
@@ -245,9 +269,14 @@ internal static class GridEditorDefinitionWriter
         var best = -1;
         for (var i = 0; i < sequence.Length; i++)
         {
-            length[i] = 1; previous[i] = -1;
+            length[i] = 1;
+            previous[i] = -1;
             for (var j = 0; j < i; j++)
-                if (sequence[j] < sequence[i] && length[j] + 1 > length[i]) { length[i] = length[j] + 1; previous[i] = j; }
+                if (sequence[j] < sequence[i] && length[j] + 1 > length[i])
+                {
+                    length[i] = length[j] + 1;
+                    previous[i] = j;
+                }
             if (best < 0 || length[i] > length[best]) best = i;
         }
         var anchors = new HashSet<int>();
@@ -389,7 +418,11 @@ internal static class GridEditorDefinitionWriter
         foreach (var axis in created)
         {
             var neighbour = writing.Source.Axis(Other(axis)).Holder;
-            if (neighbour is null || created.Contains(Other(axis))) { atStart.Add(axis); continue; }
+            if (neighbour is null || created.Contains(Other(axis)))
+            {
+                atStart.Add(axis);
+                continue;
+            }
             if (axis == GridEditorAxis.Rows)
             {
                 if (GridEditorText.StartsLine(text, neighbour.Start))

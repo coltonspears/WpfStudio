@@ -26,8 +26,14 @@ public sealed partial class GitService
         var directory = Directory.Exists(workspacePath) ? workspacePath : System.IO.Path.GetDirectoryName(workspacePath);
         if (directory is null || !Directory.Exists(directory)) return new(null, null, "The workspace folder is no longer available.");
         GitResult discovery;
-        try { discovery = await RunAsync(directory, ["rev-parse", "--show-toplevel"], cancellationToken, allowFailure: true, readOnly: true); }
-        catch (Win32Exception) { return new(null, null, "Git was not found, so there is no change history to rank by. Install Git for Windows, then restart WpfStudio."); }
+        try
+        {
+            discovery = await RunAsync(directory, ["rev-parse", "--show-toplevel"], cancellationToken, allowFailure: true, readOnly: true);
+        }
+        catch (Win32Exception)
+        {
+            return new(null, null, "Git was not found, so there is no change history to rank by. Install Git for Windows, then restart WpfStudio.");
+        }
         if (discovery.ExitCode != 0)
         {
             if (discovery.Error.Contains("not a git repository", StringComparison.OrdinalIgnoreCase))
@@ -67,11 +73,20 @@ public sealed partial class GitService
         }
         catch
         {
-            try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
+            try
+            {
+                if (!process.HasExited) process.Kill(entireProcessTree: true);
+            }
             catch (Exception kill) when (kill is InvalidOperationException or Win32Exception) { /* Exited meanwhile. */ }
             await process.WaitForExitAsync(CancellationToken.None);
-            try { await errorTask.WaitAsync(TimeSpan.FromSeconds(2), CancellationToken.None); }
-            catch (TimeoutException) { errorTask.Forget(); }
+            try
+            {
+                await errorTask.WaitAsync(TimeSpan.FromSeconds(2), CancellationToken.None);
+            }
+            catch (TimeoutException)
+            {
+                errorTask.Forget();
+            }
             throw;
         }
     }

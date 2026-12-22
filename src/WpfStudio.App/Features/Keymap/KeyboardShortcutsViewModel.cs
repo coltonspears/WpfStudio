@@ -24,19 +24,35 @@ public sealed partial class KeymapRowViewModel(string id, string name, string ca
     public bool IsFixed { get; } = isFixed;
     public bool CanChange => !IsFixed;
 
-    [ObservableProperty] public partial IReadOnlyList<ShortcutChip> Shortcuts { get; set; } = [];
-    [ObservableProperty] public partial bool IsChanged { get; set; }
-    /// <summary>Other commands that answer to this row's shortcuts, named; empty when there are none.</summary>
-    [ObservableProperty] public partial string Conflict { get; set; } = "";
+    [ObservableProperty]
+    public partial IReadOnlyList<ShortcutChip> Shortcuts { get; set; } = [];
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsIdle))] public partial bool IsRecording { get; set; }
+    [ObservableProperty]
+    public partial bool IsChanged { get; set; }
+
+    /// <summary>Other commands that answer to this row's shortcuts, named; empty when there are none.</summary>
+    [ObservableProperty]
+    public partial string Conflict { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsIdle))]
+    public partial bool IsRecording { get; set; }
+
     public bool IsIdle => !IsRecording;
+
     /// <summary>What the recorder says: press keys, the first key of a chord waiting, or why a shortcut cannot be used.</summary>
-    [ObservableProperty] public partial string RecordingText { get; set; } = "";
+    [ObservableProperty]
+    public partial string RecordingText { get; set; } = "";
+
     /// <summary>A recorded shortcut that another command already has, or that would end one of this command's own, waiting for Reassign (or Replace) or Cancel.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasCandidate))] public partial Shortcut? Candidate { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasCandidate))]
+    public partial Shortcut? Candidate { get; set; }
+
     public bool HasCandidate => Candidate is not null;
-    [ObservableProperty] public partial string AcceptText { get; set; } = "Reassign";
+
+    [ObservableProperty]
+    public partial string AcceptText { get; set; } = "Reassign";
 
     public bool Matches(string filter) => filter.Length == 0 || Name.Contains(filter, StringComparison.CurrentCultureIgnoreCase)
         || Category.Contains(filter, StringComparison.CurrentCultureIgnoreCase) || Shortcuts.Any(chip => chip.Text.Contains(filter, StringComparison.OrdinalIgnoreCase));
@@ -73,12 +89,21 @@ public sealed partial class KeyboardShortcutsViewModel : ObservableObject
     /// <summary>How long the first key of a possible chord waits for a second before it is taken as a one-key shortcut.</summary>
     public TimeSpan RecordPause { get; set; } = TimeSpan.FromSeconds(1.2);
 
-    [ObservableProperty] public partial string Filter { get; set; } = "";
+    [ObservableProperty]
+    public partial string Filter { get; set; } = "";
+
     partial void OnFilterChanged(string value) => ApplyFilter();
-    [ObservableProperty] public partial IReadOnlyList<KeymapRowViewModel> Rows { get; private set; } = [];
-    [ObservableProperty] public partial bool HasChanges { get; private set; }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<KeymapRowViewModel> Rows { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial bool HasChanges { get; private set; }
+
     /// <summary>Why keymap.json could not be read, or the last save failed; empty when all is well.</summary>
-    [ObservableProperty] public partial string Problem { get; private set; } = "";
+    [ObservableProperty]
+    public partial string Problem { get; private set; } = "";
+
     public KeymapRowViewModel? Recording { get; private set; }
     public string FilePath => _keymap.FilePath;
 
@@ -133,7 +158,11 @@ public sealed partial class KeyboardShortcutsViewModel : ObservableObject
     private IEnumerable<ShortcutConflict> KeymapConflicts(string id, Shortcut shortcut) => _keymap.Map.ConflictsWith(id, shortcut);
     private IEnumerable<(string Name, string Category, Shortcut Shortcut)> FixedConflicts(Shortcut shortcut) => _editorKeys.Where(key => ShortcutMap.Collide(key.Shortcut, shortcut));
 
-    private static string Describe(string id) { var command = ShortcutCatalog.Describe(id); return $"{command.Name} ({command.Category})"; }
+    private static string Describe(string id)
+    {
+        var command = ShortcutCatalog.Describe(id);
+        return $"{command.Name} ({command.Category})";
+    }
 
     [RelayCommand]
     private void Record(KeymapRowViewModel? row)
@@ -166,10 +195,22 @@ public sealed partial class KeyboardShortcutsViewModel : ObservableObject
     public void RecordStroke(KeyStroke stroke, bool isRepeat = false)
     {
         if (Recording is not { } row || stroke.IsModifierKey || isRepeat) return;
-        if (stroke.Key == "Escape" && stroke.Modifiers == KeyModifiers.None) { CancelRecording(); return; }
+        if (stroke.Key == "Escape" && stroke.Modifiers == KeyModifiers.None)
+        {
+            CancelRecording();
+            return;
+        }
         if (row.HasCandidate) return;
-        if (_pendingFirst is { } first) { Propose(row, new Shortcut(first, stroke)); return; }
-        if (!stroke.HasCommandModifier) { Propose(row, new Shortcut(stroke)); return; }
+        if (_pendingFirst is { } first)
+        {
+            Propose(row, new Shortcut(first, stroke));
+            return;
+        }
+        if (!stroke.HasCommandModifier)
+        {
+            Propose(row, new Shortcut(stroke));
+            return;
+        }
         _pendingFirst = stroke;
         row.RecordingText = $"{stroke}, …  Press a second key for a two-key shortcut, or wait.";
         CommitAfterPauseAsync(++_recordVersion).Forget(ReportFault);
@@ -192,11 +233,24 @@ public sealed partial class KeyboardShortcutsViewModel : ObservableObject
     {
         _recordVersion++;
         _pendingFirst = null;
-        if (shortcut.Problem() is { } problem) { row.RecordingText = problem + " Try again, or press Esc."; return; }
-        if (_keymap.Map.Current(row.Id).Contains(shortcut)) { CancelRecording(); return; }
+        if (shortcut.Problem() is { } problem)
+        {
+            row.RecordingText = problem + " Try again, or press Esc.";
+            return;
+        }
+        if (_keymap.Map.Current(row.Id).Contains(shortcut))
+        {
+            CancelRecording();
+            return;
+        }
         var others = Conflicts(row.Id, shortcut).ToList();
         var own = OwnConflicts(row.Id, shortcut).ToList();
-        if (others.Count == 0 && own.Count == 0) { CancelRecording(); ChangeAsync(map => map.Add(row.Id, shortcut)).Forget(ReportFault); return; }
+        if (others.Count == 0 && own.Count == 0)
+        {
+            CancelRecording();
+            ChangeAsync(map => map.Add(row.Id, shortcut)).Forget(ReportFault);
+            return;
+        }
         row.Candidate = shortcut;
         bool takesFromCommands = KeymapConflicts(row.Id, shortcut).Any(conflict => conflict.CommandId != row.Id);
         row.AcceptText = takesFromCommands ? "Reassign" : own.Count > 0 ? "Replace" : "Use anyway";

@@ -67,7 +67,11 @@ public static class GridEditorReader
         error = null;
         if (!XamlPropertyGridReader.TryParse(text, out var document, out error)) return null;
         var grid = document!.Elements.FirstOrDefault(element => element.Start == start && IsGrid(element));
-        if (grid is null) { error = GoneMessage; return null; }
+        if (grid is null)
+        {
+            error = GoneMessage;
+            return null;
+        }
         return Read(text, document, grid, null);
     }
 
@@ -284,7 +288,11 @@ internal static class GridEditorText
         var i = start;
         while (i < end)
         {
-            if (text[i] is ' ' or '\t') { i++; continue; }
+            if (text[i] is ' ' or '\t')
+            {
+                i++;
+                continue;
+            }
             if (!text.AsSpan(i, end - i).StartsWith("<!--")) return false;
             var close = text.IndexOf("-->", i + 4, StringComparison.Ordinal);
             if (close < 0 || close + 3 > end) return false;

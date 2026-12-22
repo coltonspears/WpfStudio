@@ -26,8 +26,10 @@ internal sealed class BookmarkMargin(EditorSurface owner) : AbstractMargin
             using (var g = ribbon.Open())
             {
                 g.BeginFigure(new Point(3, y - 6), true, true);
-                g.LineTo(new Point(10, y - 6), true, false); g.LineTo(new Point(10, y + 6), true, false);
-                g.LineTo(new Point(6.5, y + 3), true, false); g.LineTo(new Point(3, y + 6), true, false);
+                g.LineTo(new Point(10, y - 6), true, false);
+                g.LineTo(new Point(10, y + 6), true, false);
+                g.LineTo(new Point(6.5, y + 3), true, false);
+                g.LineTo(new Point(3, y + 6), true, false);
             }
             ribbon.Freeze();
             context.DrawGeometry(brush, null, ribbon);
@@ -47,7 +49,11 @@ internal sealed class BookmarkMargin(EditorSurface owner) : AbstractMargin
     }
 
     /// <summary>The bookmarks changed: the strip may grow or shrink, and redraws.</summary>
-    public void Refresh() { InvalidateMeasure(); InvalidateVisual(); }
+    public void Refresh()
+    {
+        InvalidateMeasure();
+        InvalidateVisual();
+    }
 
     protected override void OnTextViewChanged(TextView? oldTextView, TextView? newTextView)
     {
@@ -55,5 +61,6 @@ internal sealed class BookmarkMargin(EditorSurface owner) : AbstractMargin
         base.OnTextViewChanged(oldTextView, newTextView);
         if (newTextView != null) newTextView.VisualLinesChanged += Redraw;
     }
+
     private void Redraw(object? sender, EventArgs e) => InvalidateVisual();
 }

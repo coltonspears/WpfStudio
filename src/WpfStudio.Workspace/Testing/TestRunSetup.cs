@@ -92,7 +92,11 @@ public static class TestRunSetupCommand
         int backslashes = 0;
         foreach (char c in argument)
         {
-            if (c == '\\') { backslashes++; continue; }
+            if (c == '\\')
+            {
+                backslashes++;
+                continue;
+            }
             // Backslashes before a quote are doubled, and the quote is escaped, as CommandLineToArgvW reads them.
             quoted.Append('\\', c == '"' ? backslashes * 2 + 1 : backslashes).Append(c);
             backslashes = 0;

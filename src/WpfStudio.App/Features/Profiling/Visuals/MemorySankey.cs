@@ -17,11 +17,36 @@ public sealed class MemorySankey : FrameworkElement
     public static readonly DependencyProperty SelectCommandProperty = DependencyProperty.Register(nameof(SelectCommand), typeof(ICommand), typeof(MemorySankey));
     public static readonly DependencyProperty OpenCommandProperty = DependencyProperty.Register(nameof(OpenCommand), typeof(ICommand), typeof(MemorySankey));
     public static readonly DependencyProperty EmptyTextProperty = DependencyProperty.Register(nameof(EmptyText), typeof(string), typeof(MemorySankey), new FrameworkPropertyMetadata("Select a type to see what keeps its instances alive.", FrameworkPropertyMetadataOptions.AffectsRender));
-    public MemoryRetentionFlow? Flow { get => (MemoryRetentionFlow?)GetValue(FlowProperty); set => SetValue(FlowProperty, value); }
-    public bool UseBytes { get => (bool)GetValue(UseBytesProperty); set => SetValue(UseBytesProperty, value); }
-    public ICommand? SelectCommand { get => (ICommand?)GetValue(SelectCommandProperty); set => SetValue(SelectCommandProperty, value); }
-    public ICommand? OpenCommand { get => (ICommand?)GetValue(OpenCommandProperty); set => SetValue(OpenCommandProperty, value); }
-    public string EmptyText { get => (string)GetValue(EmptyTextProperty); set => SetValue(EmptyTextProperty, value); }
+
+    public MemoryRetentionFlow? Flow
+    {
+        get => (MemoryRetentionFlow?)GetValue(FlowProperty);
+        set => SetValue(FlowProperty, value);
+    }
+
+    public bool UseBytes
+    {
+        get => (bool)GetValue(UseBytesProperty);
+        set => SetValue(UseBytesProperty, value);
+    }
+
+    public ICommand? SelectCommand
+    {
+        get => (ICommand?)GetValue(SelectCommandProperty);
+        set => SetValue(SelectCommandProperty, value);
+    }
+
+    public ICommand? OpenCommand
+    {
+        get => (ICommand?)GetValue(OpenCommandProperty);
+        set => SetValue(OpenCommandProperty, value);
+    }
+
+    public string EmptyText
+    {
+        get => (string)GetValue(EmptyTextProperty);
+        set => SetValue(EmptyTextProperty, value);
+    }
 
     private const double NodeWidth = 12, Padding = 14, LabelSpace = 168;
     private readonly Dictionary<int, Rect> _nodeRects = [];
@@ -37,16 +62,29 @@ public sealed class MemorySankey : FrameworkElement
         // Built once per layout, so hit testing on every mouse move does not rebuild every band.
         public Geometry Shape { get; } = BandGeometry(SourceY, TargetY, Thickness, X0, X1);
     }
+
     private Dictionary<int, MemoryFlowNode> _nodesById = [];
 
     public MemorySankey()
     {
-        Focusable = true; ClipToBounds = true;
+        Focusable = true;
+        ClipToBounds = true;
         ToolTipService.SetInitialShowDelay(this, 200);
         ToolTipService.SetBetweenShowDelay(this, 0);
     }
 
-    private void Invalidate() { _laidOutFor = default; _hoverNode = null; _hoverBand = null; _selectedNode = null; _litNodes = []; _litBands = []; InvalidateMeasure(); InvalidateVisual(); }
+    private void Invalidate()
+    {
+        _laidOutFor = default;
+        _hoverNode = null;
+        _hoverBand = null;
+        _selectedNode = null;
+        _litNodes = [];
+        _litBands = [];
+        InvalidateMeasure();
+        InvalidateVisual();
+    }
+
     private const double MinColumnGap = 175;
 
     /// <summary>Asks for enough width to keep columns readable; inside a horizontal ScrollViewer the flow scrolls instead
@@ -58,7 +96,12 @@ public sealed class MemorySankey : FrameworkElement
         return new(double.IsInfinity(availableSize.Width) ? wanted : Math.Min(wanted, availableSize.Width),
             double.IsInfinity(availableSize.Height) ? 260 : 0);
     }
-    protected override void OnRenderSizeChanged(SizeChangedInfo sizeInfo) { base.OnRenderSizeChanged(sizeInfo); _laidOutFor = default; }
+
+    protected override void OnRenderSizeChanged(SizeChangedInfo sizeInfo)
+    {
+        base.OnRenderSizeChanged(sizeInfo);
+        _laidOutFor = default;
+    }
 
     private double Value(MemoryFlowNode node) => UseBytes ? node.Bytes : node.Count;
     private double Value(MemoryFlowLink link) => UseBytes ? link.Bytes : link.Count;
@@ -67,7 +110,10 @@ public sealed class MemorySankey : FrameworkElement
     {
         var size = new Size(ActualWidth, ActualHeight);
         if (size == _laidOutFor) return;
-        _laidOutFor = size; _nodeRects.Clear(); _bands.Clear(); _nodesById = [];
+        _laidOutFor = size;
+        _nodeRects.Clear();
+        _bands.Clear();
+        _nodesById = [];
         if (Flow is not { Nodes.Count: > 0 } flow || size.Width < 120 || size.Height < 60) return;
         var maxLevel = flow.Nodes.Max(n => n.Level);
         // An instance held through several paths appears on each, so a node is as tall as its widest side.
@@ -75,10 +121,12 @@ public sealed class MemorySankey : FrameworkElement
             flow.Links.Where(l => l.ToId == n.Id).Sum(Value), flow.Links.Where(l => l.FromId == n.Id).Sum(Value))));
         double Size(MemoryFlowNode node) => sizes[node.Id];
         var columns = Enumerable.Range(0, maxLevel + 1).Select(level => flow.Nodes.Where(n => n.Level == level).ToList()).ToArray();
-        var left = 8d; var right = size.Width - LabelSpace;
+        var left = 8d;
+        var right = size.Width - LabelSpace;
         var span = Math.Max(1, right - left - NodeWidth);
         double X(int level) => maxLevel == 0 ? right - NodeWidth : left + span * (maxLevel - level) / maxLevel;
-        var top = 10d; var height = size.Height - 20;
+        var top = 10d;
+        var height = size.Height - 20;
         // One scale for every column so bands keep their width as they travel.
         var scale = double.MaxValue;
         foreach (var column in columns.Where(c => c.Count > 0))
@@ -98,7 +146,12 @@ public sealed class MemorySankey : FrameworkElement
             {
                 var used = column.Sum(n => Math.Max(2, Size(n) * scale)) + Padding * Math.Max(0, column.Count - 1);
                 var y = top + Math.Max(0, (height - used) / 2);
-                foreach (var node in column) { var h = Math.Max(2, Size(node) * scale); position[node.Id] = y + h / 2; y += h + Padding; }
+                foreach (var node in column)
+                {
+                    var h = Math.Max(2, Size(node) * scale);
+                    position[node.Id] = y + h / 2;
+                    y += h + Padding;
+                }
             }
         }
         Place();
@@ -126,19 +179,22 @@ public sealed class MemorySankey : FrameworkElement
                 _nodeRects[node.Id] = new Rect(X(node.Level), position[node.Id] - h / 2, NodeWidth, h);
             }
         // Bands leave each owner ordered by their target's position and arrive ordered by their source's position.
-        var outOffset = flow.Nodes.ToDictionary(n => n.Id, _ => 0d); var inOffset = flow.Nodes.ToDictionary(n => n.Id, _ => 0d);
+        var outOffset = flow.Nodes.ToDictionary(n => n.Id, _ => 0d);
+        var inOffset = flow.Nodes.ToDictionary(n => n.Id, _ => 0d);
         var ordered = flow.Links.Where(l => _nodeRects.ContainsKey(l.FromId) && _nodeRects.ContainsKey(l.ToId))
             .OrderBy(l => _nodeRects[l.ToId].Y).ThenBy(l => _nodeRects[l.FromId].Y).ToArray();
         var sourceY = new Dictionary<MemoryFlowLink, double>();
         foreach (var link in ordered)
         {
             var thickness = Math.Max(1, Value(link) * scale);
-            sourceY[link] = _nodeRects[link.FromId].Y + outOffset[link.FromId] + thickness / 2; outOffset[link.FromId] += thickness;
+            sourceY[link] = _nodeRects[link.FromId].Y + outOffset[link.FromId] + thickness / 2;
+            outOffset[link.FromId] += thickness;
         }
         foreach (var link in ordered.OrderBy(l => _nodeRects[l.FromId].Y).ThenBy(l => _nodeRects[l.ToId].Y))
         {
             var thickness = Math.Max(1, Value(link) * scale);
-            var targetY = _nodeRects[link.ToId].Y + inOffset[link.ToId] + thickness / 2; inOffset[link.ToId] += thickness;
+            var targetY = _nodeRects[link.ToId].Y + inOffset[link.ToId] + thickness / 2;
+            inOffset[link.ToId] += thickness;
             _bands.Add(new(link, sourceY[link], targetY, thickness, _nodeRects[link.FromId].Right, _nodeRects[link.ToId].Left));
         }
     }
@@ -203,7 +259,8 @@ public sealed class MemorySankey : FrameworkElement
             var y = Math.Max(rect.Y + rect.Height / 2 - blockHeight / 2, lastLabelBottom.GetValueOrDefault(node.Level, double.MinValue) + 2);
             if (y + blockHeight > ActualHeight) continue;
             var x = rect.Right + 6;
-            dc.DrawText(title, new Point(x, y)); dc.DrawText(metric, new Point(x, y + title.Height));
+            dc.DrawText(title, new Point(x, y));
+            dc.DrawText(metric, new Point(x, y + title.Height));
             lastLabelBottom[node.Level] = y + blockHeight;
         }
         if (IsKeyboardFocused) dc.DrawRectangle(null, ChartPalette.Pen(ChartPalette.WithAlpha(muted, 0.5), 1), new Rect(0.5, 0.5, ActualWidth - 1, ActualHeight - 1));
@@ -224,7 +281,8 @@ public sealed class MemorySankey : FrameworkElement
 
     private static Geometry BandGeometry(double sourceY, double targetY, double thickness, double x0, double x1)
     {
-        var half = thickness / 2; var mid = (x0 + x1) / 2;
+        var half = thickness / 2;
+        var mid = (x0 + x1) / 2;
         var geometry = new StreamGeometry();
         using (var context = geometry.Open())
         {
@@ -249,25 +307,40 @@ public sealed class MemorySankey : FrameworkElement
 
     private void Trace(int? node, Band? band)
     {
-        _litNodes = []; _litBands = [];
+        _litNodes = [];
+        _litBands = [];
         if (band is not null) _litBands.Add(band);
         foreach (var (origin, upstream) in Directions())
         {
             // Upstream toward the roots, downstream toward the target.
-            var pending = new Stack<int>(); pending.Push(origin); var visited = new HashSet<int>();
+            var pending = new Stack<int>();
+            pending.Push(origin);
+            var visited = new HashSet<int>();
             while (pending.TryPop(out var current))
             {
                 if (!visited.Add(current)) continue;
                 _litNodes.Add(current);
                 foreach (var b in _bands)
-                    if (upstream ? b.Link.ToId == current : b.Link.FromId == current) { _litBands.Add(b); pending.Push(upstream ? b.Link.FromId : b.Link.ToId); }
+                    if (upstream ? b.Link.ToId == current : b.Link.FromId == current)
+                    {
+                        _litBands.Add(b);
+                        pending.Push(upstream ? b.Link.FromId : b.Link.ToId);
+                    }
             }
         }
 
         IEnumerable<(int Origin, bool Upstream)> Directions()
         {
-            if (node is int id) { yield return (id, true); yield return (id, false); }
-            if (band is not null) { yield return (band.Link.FromId, true); yield return (band.Link.ToId, false); }
+            if (node is int id)
+            {
+                yield return (id, true);
+                yield return (id, false);
+            }
+            if (band is not null)
+            {
+                yield return (band.Link.FromId, true);
+                yield return (band.Link.ToId, false);
+            }
         }
     }
 
@@ -276,7 +349,8 @@ public sealed class MemorySankey : FrameworkElement
         base.OnMouseMove(e);
         var (node, band) = Hit(e.GetPosition(this));
         if (node == _hoverNode && band == _hoverBand) return;
-        _hoverNode = node; _hoverBand = band;
+        _hoverNode = node;
+        _hoverBand = band;
         Trace(node ?? _selectedNode, node is null ? band : null);
         if (node is int id && Flow?.Nodes.FirstOrDefault(n => n.Id == id) is { } hit)
             ToolTip = $"{hit.Label}\n{hit.Detail}\n{Metric(hit)}" + (hit.SampleObjectId is null ? "" : "\nClick to inspect the largest example" + (hit.TypeKey is not null && hit.Kind == "Owner" ? " · double-click to open this type" : ""));
@@ -289,22 +363,29 @@ public sealed class MemorySankey : FrameworkElement
 
     protected override void OnMouseLeave(MouseEventArgs e)
     {
-        base.OnMouseLeave(e); _hoverNode = null; _hoverBand = null;
-        Trace(_selectedNode, null); InvalidateVisual();
+        base.OnMouseLeave(e);
+        _hoverNode = null;
+        _hoverBand = null;
+        Trace(_selectedNode, null);
+        InvalidateVisual();
     }
 
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
     {
-        base.OnMouseLeftButtonDown(e); Focus();
+        base.OnMouseLeftButtonDown(e);
+        Focus();
         var (node, _) = Hit(e.GetPosition(this));
         if (node is not int id || Flow?.Nodes.FirstOrDefault(n => n.Id == id) is not { } hit) return;
-        _selectedNode = id; Trace(id, null);
+        _selectedNode = id;
+        Trace(id, null);
         var command = e.ClickCount >= 2 ? OpenCommand : SelectCommand;
         if (command?.CanExecute(hit) == true) command.Execute(hit);
-        e.Handled = true; InvalidateVisual();
+        e.Handled = true;
+        InvalidateVisual();
     }
 
     protected override AutomationPeer OnCreateAutomationPeer() => new SankeyPeer(this);
+
     private sealed class SankeyPeer(MemorySankey owner) : FrameworkElementAutomationPeer(owner)
     {
         protected override string GetClassNameCore() => nameof(MemorySankey);

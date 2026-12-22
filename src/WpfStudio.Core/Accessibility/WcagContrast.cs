@@ -47,14 +47,27 @@ public static class WcagContrast
         var hex = text.AsSpan(1);
         foreach (var c in hex) if (!char.IsAsciiHexDigit(c)) return false;
         static byte Pair(ReadOnlySpan<char> digits) => byte.Parse(digits, NumberStyles.HexNumber, CultureInfo.InvariantCulture);
-        static byte Single(char digit) { var v = byte.Parse(digit.ToString(), NumberStyles.HexNumber, CultureInfo.InvariantCulture); return (byte)(v * 17); }
+        static byte Single(char digit)
+        {
+            var v = byte.Parse(digit.ToString(), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
+            return (byte)(v * 17);
+        }
         switch (hex.Length)
         {
-            case 3: color = new(255, Single(hex[0]), Single(hex[1]), Single(hex[2])); return true;
-            case 4: color = new(Single(hex[0]), Single(hex[1]), Single(hex[2]), Single(hex[3])); return true;
-            case 6: color = new(255, Pair(hex[..2]), Pair(hex[2..4]), Pair(hex[4..6])); return true;
-            case 8: color = new(Pair(hex[..2]), Pair(hex[2..4]), Pair(hex[4..6]), Pair(hex[6..8])); return true;
-            default: return false;
+            case 3:
+                color = new(255, Single(hex[0]), Single(hex[1]), Single(hex[2]));
+                return true;
+            case 4:
+                color = new(Single(hex[0]), Single(hex[1]), Single(hex[2]), Single(hex[3]));
+                return true;
+            case 6:
+                color = new(255, Pair(hex[..2]), Pair(hex[2..4]), Pair(hex[4..6]));
+                return true;
+            case 8:
+                color = new(Pair(hex[..2]), Pair(hex[2..4]), Pair(hex[4..6]), Pair(hex[6..8]));
+                return true;
+            default:
+                return false;
         }
     }
 

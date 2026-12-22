@@ -84,27 +84,34 @@ public sealed partial class ObjectBrowserViewModel(IObjectBrowserHost host, ICli
 
     [ObservableProperty]
     public partial string ObjectShape { get; set; } = "";
+
     public string OwnSize => Details is { } d ? MemorySize.Format(d.Object.ShallowBytes) : "—";
     public string RetainedSize => Details is { } d ? MemorySize.Format(d.Object.RetainedBytes) : "—";
     public string ObjectTitle => Details is { } d ? MemoryLabels.ShortType(d.Object.Type) : "";
     public string ObjectNamespace => Details is { } d ? MemoryLabels.Namespace(d.Object.Type) + " · " + d.Object.Module : "";
+
     public string ObjectState => Details is { } d
         ? (d.Object.IsReachable ? "Rooted" : host.Summary?.IsComplete == true ? "No captured root" : "Reachability unknown") +
             (d.Object.IsPinned ? " · pinned" : "") + " · " + d.Object.Generation : "";
+
     public string ReachabilityBadge => Details is { } d ? d.Object.IsReachable ? "Alive" : host.Summary?.IsComplete == true ? "Collectible" : "Unknown" : "";
     public string ReachabilityTone => Details is { } d ? d.Object.IsReachable ? "Accent" : "Success" : "Neutral";
     public string GenerationBadge => Details is { } d ? MemorySize.GenerationShort(d.Object.Generation) : "";
     public bool IsPinnedObject => Details?.Object.IsPinned == true;
     public double RetainedShare => Details is { } d && host.Summary is { ManagedBytes: > 0 } s ? (double)d.Object.RetainedBytes / s.ManagedBytes : 0;
+
     public string RetainedShareText => Details is { } d && host.Summary is { ManagedBytes: > 0 }
         ? $"{RetainedShare.ToString(RetainedShare >= 0.001 ? "P1" : "P2", CultureInfo.CurrentCulture)} of the heap · keeps {d.Object.RetainedCount:N0} object{(d.Object.RetainedCount == 1 ? "" : "s")} alive" : "";
+
     public string ReferenceCoverage => Details is { } d ? $"{d.IncomingCount:N0} incoming · {d.OutgoingCount:N0} outgoing. Lists show up to 200 slots; root examples show up to 8 paths." : "";
+
     public string WhyAliveSummary => Details is not { } d ? "" : !d.Object.IsReachable
         ? (host.Summary?.IsComplete == true ? "Nothing roots this object. It is garbage that the next collection can free." : "No root path was captured; the capture is incomplete.")
         : RootPaths.Count == 0 ? "Rooted, but no example path was found within the traversal budget."
         : RootPaths.All(p => !p.IsLongLived) ? $"Only short-lived roots ({string.Join(", ", RootPaths.Select(p => p.KindText).Distinct())}) hold this object. It may be released soon."
         : $"Held by {string.Join(" and ", RootPaths.Where(p => p.IsLongLived).Select(p => (p.IsStatic ? "static " : "") + p.Title).Distinct().Take(3))}." +
           (RootPaths.Count(p => p.IsLongLived) > 1 ? " Every path must be broken before it can be collected." : " Break the chain at the field you don't expect to own it.");
+
     public string EstimateSize => ReleaseEstimate is { } e ? MemorySize.Format(e.ReclaimableBytes) : "—";
     public string EstimateHeading => ReleaseEstimate is { IsComplete: false } ? "Provisional eligible managed bytes" : "Eligible managed bytes";
     public string RetainedHeading => RetainedComposition is { } r ? $"{MemorySize.Format(r.Bytes)} in {r.Count:N0} object{(r.Count == 1 ? "" : "s")}" : "";
@@ -122,18 +129,28 @@ public sealed partial class ObjectBrowserViewModel(IObjectBrowserHost host, ICli
                 if (Trail[i].Id == value.Object.Id && Trail[i].Label != _labels[value.Object.Id]) Trail[i] = Trail[i] with { Label = _labels[value.Object.Id] };
         }
     }
+
     partial void OnReleaseEstimateChanged(MemoryReleaseEstimate? value)
     {
         var max = value is { Types.Count: > 0 } ? Math.Max(1, value.Types.Max(t => t.Bytes)) : 1;
         ReleasedTypes = value?.Types.Take(30).Select(t => new RetainedTypeRow(t, (double)t.Bytes / max)).ToArray() ?? [];
     }
+
     partial void OnRetainedCompositionChanged(MemoryRetainedComposition? value)
     {
         var max = value is { Types.Count: > 0 } ? Math.Max(1, value.Types.Max(t => t.Bytes)) : 1;
         RetainedTypes = value?.Types.Take(30).Select(t => new RetainedTypeRow(t, (double)t.Bytes / max)).ToArray() ?? [];
     }
-    partial void OnSelectedIncomingReferenceChanged(MemoryReferenceInfo? value) { if (value is not null) SelectedReference = value; }
-    partial void OnSelectedOutgoingReferenceChanged(MemoryReferenceInfo? value) { if (value is not null) SelectedReference = value; }
+
+    partial void OnSelectedIncomingReferenceChanged(MemoryReferenceInfo? value)
+    {
+        if (value is not null) SelectedReference = value;
+    }
+
+    partial void OnSelectedOutgoingReferenceChanged(MemoryReferenceInfo? value)
+    {
+        if (value is not null) SelectedReference = value;
+    }
 
     private bool CanEstimate() => host.CanUseCapture && Details is not null && !IsInspecting && !IsEstimating;
     private bool CanEstimateReference() => CanEstimate() && SelectedReference is { IsPermanent: false };
@@ -142,10 +159,16 @@ public sealed partial class ObjectBrowserViewModel(IObjectBrowserHost host, ICli
     internal Task InspectObjectAsync(int objectId, CancellationToken token) => NavigateAsync(objectId, Navigation.New, token);
 
     [RelayCommand]
-    private async Task BackAsync() { if (_back.Count > 0) await NavigateAsync(_back[^1], Navigation.Back, host.Lifetime); }
+    private async Task BackAsync()
+    {
+        if (_back.Count > 0) await NavigateAsync(_back[^1], Navigation.Back, host.Lifetime);
+    }
 
     [RelayCommand]
-    private async Task ForwardAsync() { if (_forward.Count > 0) await NavigateAsync(_forward[^1], Navigation.Forward, host.Lifetime); }
+    private async Task ForwardAsync()
+    {
+        if (_forward.Count > 0) await NavigateAsync(_forward[^1], Navigation.Forward, host.Lifetime);
+    }
 
     [RelayCommand]
     private Task NavigateTrailAsync(TrailItem? item) => item is null || item.IsCurrent ? Task.CompletedTask : NavigateAsync(item.Id, Navigation.New, host.Lifetime);
@@ -173,7 +196,10 @@ public sealed partial class ObjectBrowserViewModel(IObjectBrowserHost host, ICli
     }
 
     [RelayCommand]
-    private void SelectPathStep(PathStep? step) { if (step is not null && step.Reference.ToId == Details?.Object.Id) SelectedReference = step.Reference; }
+    private void SelectPathStep(PathStep? step)
+    {
+        if (step is not null && step.Reference.ToId == Details?.Object.Id) SelectedReference = step.Reference;
+    }
 
     private enum Navigation { New, Back, Forward, Replace }
 
@@ -188,13 +214,16 @@ public sealed partial class ObjectBrowserViewModel(IObjectBrowserHost host, ICli
         {
             switch (navigation)
             {
-                case Navigation.New: _back.Add(previous);
+                case Navigation.New:
+                    _back.Add(previous);
                 _forward.Clear();
                 break;
-                case Navigation.Back: _back.RemoveAt(_back.Count - 1);
+                case Navigation.Back:
+                    _back.RemoveAt(_back.Count - 1);
                 _forward.Add(previous);
                 break;
-                case Navigation.Forward: _forward.RemoveAt(_forward.Count - 1);
+                case Navigation.Forward:
+                    _forward.RemoveAt(_forward.Count - 1);
                 _back.Add(previous);
                 break;
             }
@@ -235,7 +264,10 @@ public sealed partial class ObjectBrowserViewModel(IObjectBrowserHost host, ICli
             await retained;
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) { if (!host.IsDisposed && revision == host.Revision && selection == _inspectionRevision) host.ReportStatus("Object inspection failed: " + ex.Message); }
+        catch (Exception ex)
+        {
+            if (!host.IsDisposed && revision == host.Revision && selection == _inspectionRevision) host.ReportStatus("Object inspection failed: " + ex.Message);
+        }
         finally
         {
             if (selection == _inspectionRevision)
@@ -248,6 +280,7 @@ public sealed partial class ObjectBrowserViewModel(IObjectBrowserHost host, ICli
             OnPropertyChanged(nameof(CanGoForward));
         }
     }
+
     private int? _pendingObject;
 
     private static async Task<Exception?> ApplyPartAsync<T>(Task<T> part, Func<bool> current, Action<T> apply)
@@ -258,8 +291,14 @@ public sealed partial class ObjectBrowserViewModel(IObjectBrowserHost host, ICli
             if (current()) apply(value);
             return null;
         }
-        catch (OperationCanceledException) { return null; }
-        catch (Exception ex) { return ex; }
+        catch (OperationCanceledException)
+        {
+            return null;
+        }
+        catch (Exception ex)
+        {
+            return ex;
+        }
     }
 
     private void UpdateTrail(int current)
@@ -284,6 +323,7 @@ public sealed partial class ObjectBrowserViewModel(IObjectBrowserHost host, ICli
         OnPropertyChanged(nameof(CanGoBack));
         OnPropertyChanged(nameof(CanGoForward));
     }
+
     private void ResetContent()
     {
         FieldNodes.Clear();
@@ -333,7 +373,10 @@ public sealed partial class ObjectBrowserViewModel(IObjectBrowserHost host, ICli
             node.ReplaceChildren(NodesFor(children, node.Depth + 1, node));
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) when (ex is not OutOfMemoryException) { if (selection == _inspectionRevision) host.ReportStatus("Could not load object members: " + ex.Message); }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            if (selection == _inspectionRevision) host.ReportStatus("Could not load object members: " + ex.Message);
+        }
     }
 
     [RelayCommand]
@@ -353,7 +396,10 @@ public sealed partial class ObjectBrowserViewModel(IObjectBrowserHost host, ICli
             foreach (var node in NodesFor(children, more.Depth, more.MoreParent)) target.Insert(index++, node);
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) when (ex is not OutOfMemoryException) { if (selection == _inspectionRevision) host.ReportStatus("Could not load more members: " + ex.Message); }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            if (selection == _inspectionRevision) host.ReportStatus("Could not load more members: " + ex.Message);
+        }
     }
 
     [RelayCommand(CanExecute = nameof(CanEstimate), IncludeCancelCommand = true)]
@@ -361,6 +407,7 @@ public sealed partial class ObjectBrowserViewModel(IObjectBrowserHost host, ICli
 
     [RelayCommand(CanExecute = nameof(CanEstimateReference), IncludeCancelCommand = true)]
     private Task EstimateReferenceAsync(CancellationToken token) => EstimateAsync(SelectedReference?.Id, token);
+
     private async Task EstimateAsync(int? referenceId, CancellationToken token)
     {
         if (host.Session is not { } session || Details is not { } detail) return;
@@ -379,20 +426,29 @@ public sealed partial class ObjectBrowserViewModel(IObjectBrowserHost host, ICli
             host.ReportStatus(estimate.SelectedObjectRemainsReachable ? "The object remains rooted. A surviving root path is shown in the estimate." : $"{estimate.ReclaimableObjects:N0} objects become eligible in the modeled graph.");
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) { if (!host.IsDisposed && revision == host.Revision && selection == _inspectionRevision) host.ReportStatus("Reference-removal estimate failed: " + ex.Message); }
-        finally { IsEstimating = false; }
+        catch (Exception ex)
+        {
+            if (!host.IsDisposed && revision == host.Revision && selection == _inspectionRevision) host.ReportStatus("Reference-removal estimate failed: " + ex.Message);
+        }
+        finally
+        {
+            IsEstimating = false;
+        }
     }
+
     private void ResetEstimate()
     {
         ReleaseEstimate = null;
         ReleasedObjects = [];
         ReleaseDescription = "Choose a reference slot, or estimate removing all owners of the selected object. This does not change the running app.";
     }
+
     internal void NotifyEstimates()
     {
         EstimateObjectCommand.NotifyCanExecuteChanged();
         EstimateReferenceCommand.NotifyCanExecuteChanged();
     }
+
     internal void CancelInspection()
     {
         _inspectionRevision++;

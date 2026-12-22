@@ -59,41 +59,64 @@ public sealed class SseParser(TimeProvider? time = null)
     }
 
     /// <summary>The stream ended: an event without its blank line is dropped, as the standard says.</summary>
-    public void Complete() { _line.Clear(); ResetEvent(); }
+    public void Complete()
+    {
+        _line.Clear();
+        ResetEvent();
+    }
 
     private SseEvent? EndLine()
     {
         var line = _line.ToString();
         _line.Clear();
         if (line.Length == 0) return Dispatch();
-        if (line[0] == ':') { Comments++; return null; }
+        if (line[0] == ':')
+        {
+            Comments++;
+            return null;
+        }
         var colon = line.IndexOf(':', StringComparison.Ordinal);
         var field = colon < 0 ? line : line[..colon];
         var value = colon < 0 ? "" : line[(colon + 1)..];
         if (value.StartsWith(' ')) value = value[1..];
         switch (field)
         {
-            case "event": _event = value; break;
+            case "event":
+                _event = value;
+                break;
             case "data":
                 if (_hasData) _data.Append('\n');
                 _data.Append(value);
                 _hasData = true;
                 break;
-            case "id" when !value.Contains('\0', StringComparison.Ordinal): LastEventId = value; break;
-            case "retry" when value.Length > 0 && value.All(char.IsAsciiDigit) && long.TryParse(value, out var milliseconds): Retry = TimeSpan.FromMilliseconds(milliseconds); break;
+            case "id" when !value.Contains('\0', StringComparison.Ordinal):
+                LastEventId = value;
+                break;
+            case "retry" when value.Length > 0 && value.All(char.IsAsciiDigit) && long.TryParse(value, out var milliseconds):
+                Retry = TimeSpan.FromMilliseconds(milliseconds);
+                break;
         }
         return null;
     }
 
     private SseEvent? Dispatch()
     {
-        if (!_hasData) { _event = ""; return null; }
+        if (!_hasData)
+        {
+            _event = "";
+            return null;
+        }
         var dispatched = new SseEvent(_event.Length == 0 ? "message" : _event, LastEventId, _data.ToString(), _time.GetLocalNow());
         ResetEvent();
         return dispatched;
     }
 
-    private void ResetEvent() { _data.Clear(); _hasData = false; _event = ""; }
+    private void ResetEvent()
+    {
+        _data.Clear();
+        _hasData = false;
+        _event = "";
+    }
 }
 
 /// <summary>Reads server-sent events from a response body as they arrive.</summary>

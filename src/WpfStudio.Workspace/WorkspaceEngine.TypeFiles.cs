@@ -16,9 +16,14 @@ public sealed partial class WorkspaceEngine
     {
         await EnsurePageProjectionAsync(cancellationToken).ConfigureAwait(false);
         Document document;
-        try { document = GetDocument(request.Path, request.Version); }
+        try
+        {
+            document = GetDocument(request.Path, request.Version);
+        }
         catch (Exception exception) when (exception is InvalidOperationException or FileNotFoundException)
-        { return new(request.Version, MoveProblem: exception.Message, RenameProblem: exception.Message); }
+        {
+            return new(request.Version, MoveProblem: exception.Message, RenameProblem: exception.Message);
+        }
         if (await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false) is not CompilationUnitSyntax root || document.FilePath is not { } path)
             return new(request.Version, MoveProblem: "Open a C# source file first.", RenameProblem: "Open a C# source file first.");
         var existing = ExistingTypeFileText(document.Project.Solution);
@@ -35,8 +40,14 @@ public sealed partial class WorkspaceEngine
         var document = GetDocument(request.Path, request.Version);
         var existing = ExistingTypeFileText(document.Project.Solution);
         TypeFileMovePlan plan;
-        try { plan = await TypeFileMover.PlanAsync(document, request.Position, existing, cancellationToken).ConfigureAwait(false); }
-        catch (InvalidOperationException refused) { return new(null, refused.Message); }
+        try
+        {
+            plan = await TypeFileMover.PlanAsync(document, request.Position, existing, cancellationToken).ConfigureAwait(false);
+        }
+        catch (InvalidOperationException refused)
+        {
+            return new(null, refused.Message);
+        }
         var oldName = Path.GetFileName(plan.OldPath);
         var newName = Path.GetFileName(plan.NewPath);
         if (plan.IsRename) return new(null, RenameFrom: plan.OldPath, RenameTo: plan.NewPath, Summary: $"Renamed {oldName} to {newName}: {plan.TypeName} was the only type in it");
@@ -95,8 +106,14 @@ public sealed partial class WorkspaceEngine
                 string? text = overlays.TryGetValue(file, out var open) ? open.Text : null;
                 if (text is null)
                 {
-                    try { text = new FileInfo(file).Length > TypeFileXamlCharacters ? null : await File.ReadAllTextAsync(file, cancellationToken).ConfigureAwait(false); }
-                    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { text = null; }
+                    try
+                    {
+                        text = new FileInfo(file).Length > TypeFileXamlCharacters ? null : await File.ReadAllTextAsync(file, cancellationToken).ConfigureAwait(false);
+                    }
+                    catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                    {
+                        text = null;
+                    }
                 }
                 if (text is null || (characters += text.Length) > TypeFileXamlCharacters * 4L) continue;
                 xaml.Add(new(file, text, open?.Version ?? 0, project.AssemblyName));
@@ -125,8 +142,14 @@ public sealed partial class WorkspaceEngine
         foreach (var id in solution.GetDocumentIdsWithFilePath(path))
             if (solution.GetDocument(id) is { } document && document.TryGetText(out var text)) return text.ToString();
         if (!File.Exists(path)) return null;
-        try { return new FileInfo(path).Length > 2_000_000 ? "(large)" : File.ReadAllText(path); }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return "(unreadable)"; }
+        try
+        {
+            return new FileInfo(path).Length > 2_000_000 ? "(large)" : File.ReadAllText(path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return "(unreadable)";
+        }
     };
 
     /// <summary>One edit replacing what differs between two texts: everything between their common start and their common end.</summary>

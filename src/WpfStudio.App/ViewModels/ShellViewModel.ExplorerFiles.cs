@@ -61,7 +61,12 @@ public sealed partial class ShellViewModel : ISolutionExplorerFileHost
         {
             if (!await PreviewAsync(title, changes, notes)) return;
             if (beforeApply is not null && !await beforeApply()) return;
-            if (!save) { await ApplyChangesAsync(changes); applied = true; return; }
+            if (!save)
+            {
+                await ApplyChangesAsync(changes);
+                applied = true;
+                return;
+            }
             // A project file is written at once and gets no tab of its own: the model reads it from disk.
             await _edits.ApplyAsync(changes, _lifetime.Token);
             var saved = new List<FileChange>();
@@ -138,8 +143,17 @@ public sealed partial class ShellViewModel : ISolutionExplorerFileHost
 
     private async Task<bool> RenameTypeCoreAsync(string path, string typeName, string newName)
     {
-        if (!_workspace.IsConnected) { AppendOutput("Rename: the language worker is not running, so the type keeps its name."); return false; }
-        if (XamlAnalysis.ProjectReloadRequired) { ScheduleProjectModelRefresh(); AppendOutput("Rename: the project model is being refreshed, so the type keeps its name. Rename it with F2 once that has finished."); return false; }
+        if (!_workspace.IsConnected)
+        {
+            AppendOutput("Rename: the language worker is not running, so the type keeps its name.");
+            return false;
+        }
+        if (XamlAnalysis.ProjectReloadRequired)
+        {
+            ScheduleProjectModelRefresh();
+            AppendOutput("Rename: the project model is being refreshed, so the type keeps its name. Rename it with F2 once that has finished.");
+            return false;
+        }
         await OpenDocumentAsync(path);
         if (Documents.FirstOrDefault(document => document.State.Path.Equals(path, StringComparison.OrdinalIgnoreCase)) is not { IsReadOnly: false } editor) return false;
         var offset = ItemNames.FindTypeDeclaration(editor.State.Content, typeName);
@@ -221,7 +235,11 @@ public sealed partial class ShellViewModel : ISolutionExplorerFileHost
 
     async Task<string> ISolutionExplorerFileHost.RunDotNetAsync(string title, IReadOnlyList<string> arguments, string workingDirectory, bool showOutput)
     {
-        if (showOutput) { AppendOutput($"> dotnet {string.Join(' ', arguments.Select(argument => argument.Contains(' ', StringComparison.Ordinal) ? $"\"{argument}\"" : argument))}"); ToolRequested?.Invoke(Workbenches.Output); }
+        if (showOutput)
+        {
+            AppendOutput($"> dotnet {string.Join(' ', arguments.Select(argument => argument.Contains(' ', StringComparison.Ordinal) ? $"\"{argument}\"" : argument))}");
+            ToolRequested?.Invoke(Workbenches.Output);
+        }
         var result = await new PackageProcessRunner().RunAsync(workingDirectory, arguments, showOutput ? new Progress<string>(AppendOutput) : null, _lifetime.Token);
         if (result.ExitCode != 0)
         {

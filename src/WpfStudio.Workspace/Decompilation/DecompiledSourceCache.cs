@@ -103,13 +103,19 @@ internal sealed class DecompiledSourceCache(string root)
             if (touch) Touch(path);
             return new(path, text, index);
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException) { return null; }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return null;
+        }
     }
 
     // File systems mounted without access times still take one set explicitly. Failing to only makes the file look older.
     private static void Touch(string path)
     {
-        try { File.SetLastAccessTimeUtc(path, DateTime.UtcNow); }
+        try
+        {
+            File.SetLastAccessTimeUtc(path, DateTime.UtcNow);
+        }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
     }
 
@@ -117,14 +123,21 @@ internal sealed class DecompiledSourceCache(string root)
     public void SetProject(DecompiledFile file, string? projectPath)
     {
         if (projectPath is null || string.Equals(file.Index.ProjectPath, projectPath, StringComparison.OrdinalIgnoreCase)) return;
-        try { WriteAtomically(Path.Combine(Path.GetDirectoryName(file.Path)!, IndexName), JsonSerializer.Serialize(file.Index with { ProjectPath = projectPath }, Json), readOnly: false); }
+        try
+        {
+            WriteAtomically(Path.Combine(Path.GetDirectoryName(file.Path)!, IndexName), JsonSerializer.Serialize(file.Index with { ProjectPath = projectPath }, Json), readOnly: false);
+        }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { } // The project is a hint; the file is still right.
     }
 
     /// <summary>The cached file, decompiling and writing it first when there is none. Cancelling leaves nothing half-written behind.</summary>
     public async Task<DecompiledFile> GetOrCreateAsync(DecompilationSource source, string? projectPath, IEnumerable<string> searchDirectories, CancellationToken cancellationToken)
     {
-        if (TryGet(source) is { } cached) { SetProject(cached, projectPath); return cached; }
+        if (TryGet(source) is { } cached)
+        {
+            SetProject(cached, projectPath);
+            return cached;
+        }
         var directories = searchDirectories.ToArray();
         var decompiled = await Task.Run(() => TypeDecompiler.Decompile(source, directories, cancellationToken), cancellationToken).ConfigureAwait(false);
         Interlocked.Increment(ref _decompilations);
@@ -170,7 +183,14 @@ internal sealed class DecompiledSourceCache(string root)
         }
         finally
         {
-            try { if (File.Exists(temporary)) { File.SetAttributes(temporary, FileAttributes.Normal); File.Delete(temporary); } }
+            try
+            {
+                if (File.Exists(temporary))
+                {
+                    File.SetAttributes(temporary, FileAttributes.Normal);
+                    File.Delete(temporary);
+                }
+            }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
         }
     }

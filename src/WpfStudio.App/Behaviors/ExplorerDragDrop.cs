@@ -22,10 +22,16 @@ public static class ExplorerDragDrop
     private static void DropCommandChanged(DependencyObject owner, DependencyPropertyChangedEventArgs args)
     {
         if (owner is not TreeView tree) return;
-        tree.PreviewMouseLeftButtonDown -= OnMouseDown; tree.PreviewMouseMove -= OnMouseMove; tree.DragOver -= OnDragOver; tree.Drop -= OnDrop;
+        tree.PreviewMouseLeftButtonDown -= OnMouseDown;
+        tree.PreviewMouseMove -= OnMouseMove;
+        tree.DragOver -= OnDragOver;
+        tree.Drop -= OnDrop;
         tree.AllowDrop = args.NewValue is not null;
         if (args.NewValue is null) return;
-        tree.PreviewMouseLeftButtonDown += OnMouseDown; tree.PreviewMouseMove += OnMouseMove; tree.DragOver += OnDragOver; tree.Drop += OnDrop;
+        tree.PreviewMouseLeftButtonDown += OnMouseDown;
+        tree.PreviewMouseMove += OnMouseMove;
+        tree.DragOver += OnDragOver;
+        tree.Drop += OnDrop;
     }
 
     private static void OnMouseDown(object sender, MouseButtonEventArgs args) =>

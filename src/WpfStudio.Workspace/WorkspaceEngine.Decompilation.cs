@@ -13,13 +13,11 @@ namespace WpfStudio.Workspace;
 /// </summary>
 public sealed partial class WorkspaceEngine
 {
-    private DecompiledSourceCache? _decompiledSources;
-
     /// <summary>Where decompiled files are kept; tests give their own folder.</summary>
     internal DecompiledSourceCache DecompiledSources
     {
-        get => LazyInitializer.EnsureInitialized(ref _decompiledSources, static () => new DecompiledSourceCache(DecompiledSourceCache.DefaultRoot));
-        set => _decompiledSources = value;
+        get => LazyInitializer.EnsureInitialized(ref field, static () => new DecompiledSourceCache(DecompiledSourceCache.DefaultRoot));
+        set => field = value;
     }
 
     public async Task<DecompiledSourceResult> GetDecompiledSourceAsync(DecompiledSourceRequest request, CancellationToken cancellationToken)
@@ -144,7 +142,11 @@ public sealed partial class WorkspaceEngine
         var builder = new System.Text.StringBuilder(typeName.Length);
         for (int i = 0; i < typeName.Length; i++)
         {
-            if (typeName[i] == '`') { while (i + 1 < typeName.Length && char.IsDigit(typeName[i + 1])) i++; continue; }
+            if (typeName[i] == '`')
+            {
+                while (i + 1 < typeName.Length && char.IsDigit(typeName[i + 1])) i++;
+                continue;
+            }
             builder.Append(typeName[i] == '+' ? '.' : typeName[i]);
         }
         return builder.ToString();

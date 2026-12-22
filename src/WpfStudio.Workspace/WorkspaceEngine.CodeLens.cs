@@ -67,13 +67,22 @@ public sealed partial class WorkspaceEngine
         foreach (var (symbol, _) in declarations.Take(CodeLensDeclarations))
         {
             if (IsCounted(symbol, counts, changedNames)) continue;
-            if (budget.IsCancellationRequested) { complete = false; countedAll = false; break; }
+            if (budget.IsCancellationRequested)
+            {
+                complete = false;
+                countedAll = false;
+                break;
+            }
             var key = CountKey(symbol);
             // Searching again with no more time than the last search ran out of ends the same way, a full budget of work later.
             // An implementation of IDisposable.Dispose is one: its references are every Dispose call in the solution.
             if (!SearchAgain(outOfBudget.TryGetValue(key, out var ran) ? ran : null, Related(symbol).Any(related => Touched(related, changedNames)),
                 CodeLensBudget - System.Diagnostics.Stopwatch.GetElapsedTime(budgetStarted)))
-            { complete = false; countedAll = false; break; }
+            {
+                complete = false;
+                countedAll = false;
+                break;
+            }
             long searchStarted = System.Diagnostics.Stopwatch.GetTimestamp();
             try
             {
@@ -95,7 +104,9 @@ public sealed partial class WorkspaceEngine
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {
                 exhausted[key] = System.Diagnostics.Stopwatch.GetElapsedTime(searchStarted);
-                complete = false; countedAll = false; break;
+                complete = false;
+                countedAll = false;
+                break;
             }
         }
         EnsureSymbolSnapshotCurrent(snapshot);
@@ -104,7 +115,11 @@ public sealed partial class WorkspaceEngine
         {
             if (_codeLensCounts.IsCurrent(path, known))
             {
-                foreach (var (key, count) in counts) { known.Counts[key] = count; known.OutOfBudget.Remove(key); }
+                foreach (var (key, count) in counts)
+                {
+                    known.Counts[key] = count;
+                    known.OutOfBudget.Remove(key);
+                }
                 foreach (var (key, ran) in exhausted) known.OutOfBudget[key] = ran;
                 // Names touched while this counted may have been missed, so they stay for next time. Cleared once they have been counted,
                 // even when the result is incomplete for another reason: kept, they would have every later pause count them again.

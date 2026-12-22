@@ -147,7 +147,11 @@ internal static class TypeDecompiler
             // The first name written directly inside a declaration is the name it declares; a field's or event's is in its variable.
             if (node is EntityDeclaration declaration)
             {
-                if (IdOf(declaration.GetSymbol()) is { } id && !Declarations.ContainsKey(id)) { Declarations[id] = start; return; }
+                if (IdOf(declaration.GetSymbol()) is { } id && !Declarations.ContainsKey(id))
+                {
+                    Declarations[id] = start;
+                    return;
+                }
             }
             else if (node is VariableInitializer { Parent: FieldDeclaration or EventDeclaration } variable && IdOf(variable.GetSymbol() ?? variable.Parent!.GetSymbol()) is { } id)
             {
@@ -174,8 +178,15 @@ internal static class TypeDecompiler
         private void Record(int start, int length, ISymbol? symbol)
         {
             if (Describe(symbol) is not { } used) return;
-            if (!_indexes.TryGetValue(used, out var index)) { index = Symbols.Count; Symbols.Add(used); _indexes[used] = index; }
-            References.Add(start); References.Add(length); References.Add(index);
+            if (!_indexes.TryGetValue(used, out var index))
+            {
+                index = Symbols.Count;
+                Symbols.Add(used);
+                _indexes[used] = index;
+            }
+            References.Add(start);
+            References.Add(length);
+            References.Add(index);
         }
 
         private static string? IdOf(ISymbol? symbol) => symbol switch

@@ -10,7 +10,12 @@ internal enum ApiContractSegmentKind { Literal, Mixed, Parameter }
 /// <summary>One segment of a path template: <c>pets</c>, <c>{petId}</c>, or a mix such as <c>{name}.json</c>.</summary>
 internal sealed class ApiContractSegment
 {
-    private ApiContractSegment(ApiContractSegmentKind kind, string text, Regex? pattern) { Kind = kind; Text = text; Pattern = pattern; }
+    private ApiContractSegment(ApiContractSegmentKind kind, string text, Regex? pattern)
+    {
+        Kind = kind;
+        Text = text;
+        Pattern = pattern;
+    }
 
     public ApiContractSegmentKind Kind { get; }
     public string Text { get; }
@@ -47,14 +52,26 @@ internal sealed class ApiContractSegment
 
     private bool Matches(string text)
     {
-        try { return Pattern!.IsMatch(text); }
-        catch (RegexMatchTimeoutException) { return false; }
+        try
+        {
+            return Pattern!.IsMatch(text);
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return false;
+        }
     }
 
     private static string Decode(string segment)
     {
-        try { return Uri.UnescapeDataString(segment); }
-        catch (UriFormatException) { return segment; }
+        try
+        {
+            return Uri.UnescapeDataString(segment);
+        }
+        catch (UriFormatException)
+        {
+            return segment;
+        }
     }
 }
 

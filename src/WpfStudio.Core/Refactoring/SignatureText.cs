@@ -84,7 +84,15 @@ public static class SignatureText
     private sealed class TypeReader(string text)
     {
         private int _at;
-        public bool AtEnd { get { Skip(); return _at == text.Length; } }
+
+        public bool AtEnd
+        {
+            get
+            {
+                Skip();
+                return _at == text.Length;
+            }
+        }
 
         public bool Type()
         {
@@ -124,14 +132,24 @@ public static class SignatureText
             var first = Identifier();
             if (first is null) return false;
             if (PredefinedTypes.Contains(first)) return true;
-            if (first == "global") { Skip(); if (!Take(':') || !Take(':')) return false; first = Identifier(); if (first is null) return false; }
+            if (first == "global")
+            {
+                Skip();
+                if (!Take(':') || !Take(':')) return false;
+                first = Identifier();
+                if (first is null) return false;
+            }
             if (Keywords.Contains(first)) return false;
             while (true)
             {
                 Skip();
                 if (Take('<'))
                 {
-                    do { if (!Type()) return false; Skip(); } while (Take(','));
+                    do
+                    {
+                        if (!Type()) return false;
+                        Skip();
+                    } while (Take(','));
                     if (!Take('>')) return false;
                     Skip();
                 }
@@ -146,13 +164,28 @@ public static class SignatureText
             Skip();
             var start = _at;
             if (_at < text.Length && text[_at] == '@') _at++;
-            if (_at >= text.Length || !(char.IsLetter(text[_at]) || text[_at] == '_')) { _at = start; return null; }
+            if (_at >= text.Length || !(char.IsLetter(text[_at]) || text[_at] == '_'))
+            {
+                _at = start;
+                return null;
+            }
             while (_at < text.Length && (char.IsLetterOrDigit(text[_at]) || text[_at] == '_')) _at++;
             return text[start.._at].TrimStart('@');
         }
 
-        private void Skip() { while (_at < text.Length && char.IsWhiteSpace(text[_at])) _at++; }
+        private void Skip()
+        {
+            while (_at < text.Length && char.IsWhiteSpace(text[_at])) _at++;
+        }
+
         private bool Peek(char c) => _at < text.Length && text[_at] == c;
-        private bool Take(char c) { Skip(); if (!Peek(c)) return false; _at++; return true; }
+
+        private bool Take(char c)
+        {
+            Skip();
+            if (!Peek(c)) return false;
+            _at++;
+            return true;
+        }
     }
 }

@@ -73,10 +73,23 @@ public static class RegexWorkbenchEvaluator
     /// <summary>The pattern's error, or null when the engine accepts it with these options.</summary>
     public static RegexWorkbenchError? Validate(string pattern, RegexOptions options)
     {
-        try { _ = new Regex(pattern, options); return null; }
-        catch (RegexParseException exception) { return new(exception.Message, exception.Offset); }
-        catch (ArgumentException exception) { return new(exception.Message); }
-        catch (NotSupportedException exception) { return new(exception.Message); }
+        try
+        {
+            _ = new Regex(pattern, options);
+            return null;
+        }
+        catch (RegexParseException exception)
+        {
+            return new(exception.Message, exception.Offset);
+        }
+        catch (ArgumentException exception)
+        {
+            return new(exception.Message);
+        }
+        catch (NotSupportedException exception)
+        {
+            return new(exception.Message);
+        }
     }
 
     public static Task<RegexWorkbenchEvaluation> EvaluateAsync(RegexWorkbenchRequest request, CancellationToken token) =>
@@ -86,10 +99,22 @@ public static class RegexWorkbenchEvaluator
     public static RegexWorkbenchEvaluation Evaluate(RegexWorkbenchRequest request, CancellationToken token)
     {
         Regex regex;
-        try { regex = new Regex(request.Pattern, request.Options, request.Timeout); }
-        catch (RegexParseException exception) { return RegexWorkbenchEvaluation.Invalid(new(exception.Message, exception.Offset)); }
-        catch (ArgumentException exception) { return RegexWorkbenchEvaluation.Invalid(new(exception.Message)); }
-        catch (NotSupportedException exception) { return RegexWorkbenchEvaluation.Invalid(new(exception.Message)); }
+        try
+        {
+            regex = new Regex(request.Pattern, request.Options, request.Timeout);
+        }
+        catch (RegexParseException exception)
+        {
+            return RegexWorkbenchEvaluation.Invalid(new(exception.Message, exception.Offset));
+        }
+        catch (ArgumentException exception)
+        {
+            return RegexWorkbenchEvaluation.Invalid(new(exception.Message));
+        }
+        catch (NotSupportedException exception)
+        {
+            return RegexWorkbenchEvaluation.Invalid(new(exception.Message));
+        }
         if (request.Sample.Length > MaxSampleLength)
             return RegexWorkbenchEvaluation.Refused($"The sample text is longer than 1 MB ({request.Sample.Length.ToString("N0", CultureInfo.InvariantCulture)} characters). Shorten it to test the pattern.");
 
@@ -103,11 +128,18 @@ public static class RegexWorkbenchEvaluator
             for (var match = regex.Match(request.Sample); match.Success; match = match.NextMatch())
             {
                 token.ThrowIfCancellationRequested();
-                if (matches.Count == MaxListedMatches) { more = true; break; }
+                if (matches.Count == MaxListedMatches)
+                {
+                    more = true;
+                    break;
+                }
                 matches.Add(Describe(match, matches.Count + 1, names, numbers));
             }
         }
-        catch (RegexMatchTimeoutException) { return TimedOut(request, matches, more, clock.Elapsed); }
+        catch (RegexMatchTimeoutException)
+        {
+            return TimedOut(request, matches, more, clock.Elapsed);
+        }
         var elapsed = clock.Elapsed;
 
         string? replaced = null;
@@ -125,8 +157,14 @@ public static class RegexWorkbenchEvaluator
             token.ThrowIfCancellationRequested();
             if (request.Split) pieces = regex.Split(request.Sample).Take(MaxSplitPieces + 1).ToArray();
         }
-        catch (RegexMatchTimeoutException) { return TimedOut(request, matches, more, elapsed); }
-        catch (ArgumentException exception) { return new(null, exception.Message, matches, more, elapsed, null, null, false); }
+        catch (RegexMatchTimeoutException)
+        {
+            return TimedOut(request, matches, more, elapsed);
+        }
+        catch (ArgumentException exception)
+        {
+            return new(null, exception.Message, matches, more, elapsed, null, null, false);
+        }
         return new(null, null, matches, more, elapsed, replaced, pieces, false);
     }
 
@@ -150,7 +188,10 @@ public static class RegexWorkbenchEvaluator
                 return text;
             });
         }
-        catch (ReplacementTooLongException) { return null; }
+        catch (ReplacementTooLongException)
+        {
+            return null;
+        }
     }
 
     private sealed class ReplacementTooLongException : Exception;

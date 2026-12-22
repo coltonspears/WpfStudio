@@ -18,11 +18,18 @@ public sealed partial class LayoutGestureController(ILayoutGestureHost host) : O
     private long _gestureEpoch;
     private bool _reviewPending;
 
-    [ObservableProperty] public partial bool IsEnabled { get; set; }
-    [ObservableProperty] public partial bool SnapToLayout { get; set; } = true;
+    [ObservableProperty]
+    public partial bool IsEnabled { get; set; }
+
+    [ObservableProperty]
+    public partial bool SnapToLayout { get; set; } = true;
+
     /// <summary>What the selected element's observation allows, once the designer has matched it to the current preview.</summary>
-    [ObservableProperty] public partial PreviewLayoutEditContext? Context { get; set; }
-    [ObservableProperty] public partial XamlLayoutGestureResult? Draft { get; set; }
+    [ObservableProperty]
+    public partial PreviewLayoutEditContext? Context { get; set; }
+
+    [ObservableProperty]
+    public partial XamlLayoutGestureResult? Draft { get; set; }
 
     public string Status => _reviewPending ? "Review the layout changes before applying."
         : Draft?.Error is { } error ? error
@@ -37,11 +44,13 @@ public sealed partial class LayoutGestureController(ILayoutGestureHost host) : O
         if (!value) CancelGesture();
         NotifyStatus();
     }
+
     partial void OnContextChanged(PreviewLayoutEditContext? value)
     {
         CancelGesture();
         NotifyStatus();
     }
+
     partial void OnDraftChanged(XamlLayoutGestureResult? value) => NotifyStatus();
     internal void NotifyStatus() => OnPropertyChanged(nameof(Status));
 
@@ -66,7 +75,11 @@ public sealed partial class LayoutGestureController(ILayoutGestureHost host) : O
     [RelayCommand]
     private async Task GestureAsync(PreviewLayoutGesture request)
     {
-        if (request.Phase == PreviewLayoutGesturePhase.Cancel) { CancelGesture(); return; }
+        if (request.Phase == PreviewLayoutGesturePhase.Cancel)
+        {
+            CancelGesture();
+            return;
+        }
         if (request.Phase == PreviewLayoutGesturePhase.Begin)
         {
             CancelGesture();
@@ -84,12 +97,20 @@ public sealed partial class LayoutGestureController(ILayoutGestureHost host) : O
         // Moves only redraw the draft, and come with every mouse event, so reading and hashing the scenario file
         // waits for the commit. Its watcher still invalidates the preview, and so the gesture, on an ordinary change.
         if (_gestureCurrent is not { } live || !live() || (request.Phase == PreviewLayoutGesturePhase.Commit && !host.IsScenarioConfigurationCurrent())
-            || _gestureContext is not { } captured || _gestureSource is not { } edited || request.Handle != _gestureHandle) { CancelGesture(); return; }
+            || _gestureContext is not { } captured || _gestureSource is not { } edited || request.Handle != _gestureHandle)
+            {
+                CancelGesture();
+                return;
+            }
         if (_reviewPending) return;
         Draft = XamlLayoutEditService.Calculate(captured,
             new(request.Handle, request.DeltaX, request.DeltaY, request.Zoom, request.BypassSnap || !SnapToLayout));
         if (request.Phase != PreviewLayoutGesturePhase.Commit || Draft is not { Success: true, Bounds: { } bounds } draft) return;
-        if (bounds == captured.Bounds) { CancelGesture(); return; }
+        if (bounds == captured.Bounds)
+        {
+            CancelGesture();
+            return;
+        }
         var validation = new PreviewLayoutValidationRequest(captured.Version, captured.NodeId, captured.Token!, Surface: captured.Surface, Values: draft.Values);
         bool StillCurrent() => live() && host.IsScenarioConfigurationCurrent();
         async Task<PreviewLayoutValidationResult> Validate(CancellationToken token)
@@ -105,11 +126,19 @@ public sealed partial class LayoutGestureController(ILayoutGestureHost host) : O
         try
         {
             var valid = await Validate(host.Lifetime);
-            if (!valid.Success) { host.ReportStatus(valid.Error ?? "Layout changed. Update the snapshot and try again."); return; }
+            if (!valid.Success)
+            {
+                host.ReportStatus(valid.Error ?? "Layout changed. Update the snapshot and try again.");
+                return;
+            }
             var proposal = XamlLayoutEditService.CreateEdit(new(edited.Document.Path, edited.Document.Content,
                 edited.Document.Version, edited.SourceVersion, edited.SourceHash, captured, bounds, request.Handle,
                 SourceAssembly: edited.SourceAssembly));
-            if (!proposal.Success) { host.ReportStatus(proposal.Error ?? proposal.Explanation); return; }
+            if (!proposal.Success)
+            {
+                host.ReportStatus(proposal.Error ?? proposal.Explanation);
+                return;
+            }
             if (!StillCurrent()) return;
             bool applied = await host.ReviewLayoutEditAsync(new(proposal, StillCurrent, Validate));
             if (edited.IsDocumentOpen())
@@ -117,7 +146,10 @@ public sealed partial class LayoutGestureController(ILayoutGestureHost host) : O
                     : "Layout edit cancelled.");
         }
         catch (OperationCanceledException) { }
-        catch (Exception exception) { if (!host.IsDisposed) host.ReportStatus(exception.Message); }
+        catch (Exception exception)
+        {
+            if (!host.IsDisposed) host.ReportStatus(exception.Message);
+        }
         finally
         {
             _reviewPending = false;

@@ -39,8 +39,10 @@ internal class Program
         await File.WriteAllTextAsync(Path.Combine(directory, "Fixture.csproj"), "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType><DebugType>portable</DebugType><Optimize>false</Optimize></PropertyGroup></Project>");
         using (var build = Process.Start(new ProcessStartInfo("dotnet", "build --nologo --verbosity quiet") { WorkingDirectory = directory, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true })!)
         {
-            var text = build.StandardOutput.ReadToEndAsync(); var error = build.StandardError.ReadToEndAsync();
-            await build.WaitForExitAsync(); Assert.True(build.ExitCode == 0, await text + await error);
+            var text = build.StandardOutput.ReadToEndAsync();
+            var error = build.StandardError.ReadToEndAsync();
+            await build.WaitForExitAsync();
+            Assert.True(build.ExitCode == 0, await text + await error);
         }
         var start = new ProcessStartInfo("dotnet") { WorkingDirectory = directory, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardInput = true, CreateNoWindow = true };
         start.ArgumentList.Add(Path.Combine(directory, "bin", "Debug", "net10.0", "Fixture.dll"));
@@ -50,10 +52,12 @@ internal class Program
         try
         {
             Assert.Equal("READY", await debuggee.StandardOutput.ReadLineAsync(timeout.Token));
-            var events = Channel.CreateUnbounded<DebugEvent>(); session.EventReceived += value => events.Writer.TryWrite(value);
+            var events = Channel.CreateUnbounded<DebugEvent>();
+            session.EventReceived += value => events.Writer.TryWrite(value);
             var breakpointLine = Array.FindIndex(source.Split('\n'), line => line.Contains("// BREAK")) + 1;
             await session.AttachAsync(debuggee.Id, [new SourceBreakpoint(sourcePath, breakpointLine)], breakOnThrown: true, timeout.Token);
-            await debuggee.StandardInput.WriteLineAsync(); await debuggee.StandardInput.FlushAsync(timeout.Token);
+            await debuggee.StandardInput.WriteLineAsync();
+            await debuggee.StandardInput.FlushAsync(timeout.Token);
             var breakpoint = await NextEventAsync(events.Reader, "stopped", timeout.Token);
             Assert.Equal("breakpoint", breakpoint.Body.GetProperty("reason").GetString());
             var threadId = breakpoint.Body.GetProperty("threadId").GetInt32();
@@ -66,10 +70,14 @@ internal class Program
             else if (stopMode == 1) await session.StopAsync(cancellationToken: timeout.Token);
             else await session.DisposeAsync();
             Assert.False(debuggee.HasExited);
-            await debuggee.StandardInput.WriteLineAsync(); await debuggee.StandardInput.FlushAsync(timeout.Token);
+            await debuggee.StandardInput.WriteLineAsync();
+            await debuggee.StandardInput.FlushAsync(timeout.Token);
             await debuggee.WaitForExitAsync(timeout.Token);
         }
-        finally { if (!debuggee.HasExited) debuggee.Kill(entireProcessTree: true); }
+        finally
+        {
+            if (!debuggee.HasExited) debuggee.Kill(entireProcessTree: true);
+        }
     }
 
     [Theory]
@@ -103,7 +111,8 @@ internal class Program
 }
 """);
         using var build = Process.Start(new ProcessStartInfo("dotnet", "build --nologo --verbosity quiet") { WorkingDirectory = directory, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true })!;
-        var buildOutput = build.StandardOutput.ReadToEndAsync(); var buildError = build.StandardError.ReadToEndAsync();
+        var buildOutput = build.StandardOutput.ReadToEndAsync();
+        var buildError = build.StandardError.ReadToEndAsync();
         await build.WaitForExitAsync();
         Assert.True(build.ExitCode == 0, await buildOutput + await buildError);
         var program = Path.Combine(directory, "bin", "Debug", framework, "Fixture.dll");
@@ -114,11 +123,19 @@ internal class Program
         // Running the fixture once first leaves the debugger, not a cold runtime, to decide this case.
         using (var first = Process.Start(new ProcessStartInfo("dotnet") { ArgumentList = { program }, WorkingDirectory = directory, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true })!)
         {
-            var firstOutput = first.StandardOutput.ReadToEndAsync(); var firstError = first.StandardError.ReadToEndAsync();
+            var firstOutput = first.StandardOutput.ReadToEndAsync();
+            var firstError = first.StandardError.ReadToEndAsync();
             // A limit against a fixture that never ends, not a measurement: a busy runner has needed more than a minute here.
             using var started = new CancellationTokenSource(TimeSpan.FromMinutes(3));
-            try { await first.WaitForExitAsync(started.Token); }
-            catch (OperationCanceledException) { first.Kill(entireProcessTree: true); throw; }
+            try
+            {
+                await first.WaitForExitAsync(started.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                first.Kill(entireProcessTree: true);
+                throw;
+            }
             Assert.True(first.ExitCode == 0, await firstOutput + await firstError);
         }
         await using var session = new DebugSession();

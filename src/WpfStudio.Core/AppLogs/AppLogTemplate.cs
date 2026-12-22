@@ -21,11 +21,29 @@ public static partial class AppLogTemplate
         for (int at = 0; at < template.Length; at++)
         {
             char c = template[at];
-            if (c == '{' && at + 1 < template.Length && template[at + 1] == '{') { text.Append('{'); at++; continue; }
-            if (c == '}' && at + 1 < template.Length && template[at + 1] == '}') { text.Append('}'); at++; continue; }
-            if (c != '{') { text.Append(c); continue; }
+            if (c == '{' && at + 1 < template.Length && template[at + 1] == '{')
+            {
+                text.Append('{');
+                at++;
+                continue;
+            }
+            if (c == '}' && at + 1 < template.Length && template[at + 1] == '}')
+            {
+                text.Append('}');
+                at++;
+                continue;
+            }
+            if (c != '{')
+            {
+                text.Append(c);
+                continue;
+            }
             int close = template.IndexOf('}', at + 1);
-            if (close < 0) { text.Append(template, at, template.Length - at); break; }
+            if (close < 0)
+            {
+                text.Append(template, at, template.Length - at);
+                break;
+            }
             var hole = template.AsSpan(at + 1, close - at - 1);
             if (!TryHole(hole, out string name, out int alignment, out string? format) || property(name) is not { } value)
             {
@@ -49,7 +67,11 @@ public static partial class AppLogTemplate
         for (int at = 0; at < template.Length; at++)
         {
             if (template[at] != '{') continue;
-            if (at + 1 < template.Length && template[at + 1] == '{') { at++; continue; }
+            if (at + 1 < template.Length && template[at + 1] == '{')
+            {
+                at++;
+                continue;
+            }
             int close = template.IndexOf('}', at + 1);
             if (close < 0) break;
             if (TryHole(template.AsSpan(at + 1, close - at - 1), out string name, out _, out _)) names.Add(name);
@@ -60,10 +82,16 @@ public static partial class AppLogTemplate
 
     private static bool TryHole(ReadOnlySpan<char> hole, out string name, out int alignment, out string? format)
     {
-        name = ""; alignment = 0; format = null;
+        name = "";
+        alignment = 0;
+        format = null;
         if (hole.Length > 0 && hole[0] is '@' or '$') hole = hole[1..];
         int colon = hole.IndexOf(':');
-        if (colon >= 0) { format = hole[(colon + 1)..].ToString(); hole = hole[..colon]; }
+        if (colon >= 0)
+        {
+            format = hole[(colon + 1)..].ToString();
+            hole = hole[..colon];
+        }
         int comma = hole.IndexOf(',');
         if (comma >= 0)
         {
@@ -85,21 +113,37 @@ public static partial class AppLogTemplate
                 if (format is "l" or "lj") return text;
                 if (format is not null && DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var time) && text.Length >= 10 && text[4] == '-')
                 {
-                    try { return time.ToString(format, CultureInfo.InvariantCulture); }
-                    catch (FormatException) { return text; }
+                    try
+                    {
+                        return time.ToString(format, CultureInfo.InvariantCulture);
+                    }
+                    catch (FormatException)
+                    {
+                        return text;
+                    }
                 }
                 return "\"" + text + "\"";
             case JsonValueKind.Number:
                 if (format is not null && value.TryGetDouble(out double number))
                 {
-                    try { return value.TryGetInt64(out long whole) ? whole.ToString(format, CultureInfo.InvariantCulture) : number.ToString(format, CultureInfo.InvariantCulture); }
-                    catch (FormatException) { return value.GetRawText(); }
+                    try
+                    {
+                        return value.TryGetInt64(out long whole) ? whole.ToString(format, CultureInfo.InvariantCulture) : number.ToString(format, CultureInfo.InvariantCulture);
+                    }
+                    catch (FormatException)
+                    {
+                        return value.GetRawText();
+                    }
                 }
                 return value.GetRawText();
-            case JsonValueKind.True: return "True";
-            case JsonValueKind.False: return "False";
-            case JsonValueKind.Null: return "null";
-            default: return value.GetRawText();
+            case JsonValueKind.True:
+                return "True";
+            case JsonValueKind.False:
+                return "False";
+            case JsonValueKind.Null:
+                return "null";
+            default:
+                return value.GetRawText();
         }
     }
 

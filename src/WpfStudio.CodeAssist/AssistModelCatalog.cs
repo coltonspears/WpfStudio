@@ -161,12 +161,21 @@ public sealed class AssistModelCatalog(string directory)
     {
         var models = new List<AssistModel>();
         var problems = new List<string>();
-        if (!Directory.Exists(directory)) { problems.Add($"No models were found in {directory}."); return (models, problems); }
+        if (!Directory.Exists(directory))
+        {
+            problems.Add($"No models were found in {directory}.");
+            return (models, problems);
+        }
         foreach (string manifestPath in Directory.EnumerateFiles(directory, "manifest.json", SearchOption.AllDirectories))
         {
-            try { models.Add(Read(manifestPath)); }
+            try
+            {
+                models.Add(Read(manifestPath));
+            }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
-            { problems.Add($"{Path.GetDirectoryName(manifestPath)}: {exception.Message}"); }
+            {
+                problems.Add($"{Path.GetDirectoryName(manifestPath)}: {exception.Message}");
+            }
         }
         return (models, problems);
     }

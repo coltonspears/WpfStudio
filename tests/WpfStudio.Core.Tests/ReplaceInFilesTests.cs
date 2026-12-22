@@ -11,7 +11,15 @@ public sealed class ReplaceInFilesTests : IDisposable
     private readonly string _root = Path.Combine(Path.GetTempPath(), "wpfstudio-replace-" + Guid.NewGuid().ToString("N"));
 
     public ReplaceInFilesTests() => Directory.CreateDirectory(_root);
-    public void Dispose() { try { Directory.Delete(_root, recursive: true); } catch (IOException) { } }
+
+    public void Dispose()
+    {
+        try
+        {
+            Directory.Delete(_root, recursive: true);
+        }
+        catch (IOException) { }
+    }
 
     private static FileReplacement? Replace(string text, string pattern, string replacement, bool useRegex = true, bool preserveCase = false, RegexOptions options = RegexOptions.None)
     {

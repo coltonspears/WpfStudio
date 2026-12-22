@@ -111,7 +111,10 @@ public sealed class SymbolDirectorySettingsTests
             await symbols.RefreshAsync();
             Assert.DoesNotContain(symbols.Directories, entry => entry.IsMissing);
         }
-        finally { Directory.Delete(root, true); }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 
     [Fact]
@@ -128,7 +131,10 @@ public sealed class SymbolDirectorySettingsTests
             restored.Load((await store.LoadAsync()).Symbols);
             Assert.Equal(new[] { Folder("Vendor"), Folder("Controls") }, restored.Paths);
         }
-        finally { Directory.Delete(directory, true); }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
     }
 
     [Fact]

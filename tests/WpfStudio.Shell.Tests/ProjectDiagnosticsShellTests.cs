@@ -115,8 +115,14 @@ public sealed class ProjectDiagnosticsShellTests
     private static string[] Ids(EditorViewModel editor)
     {
         // The worker's replies arrive on another thread here, because the test dispatcher runs work inline.
-        try { return editor.Diagnostics.Select(diagnostic => diagnostic.Id).ToArray(); }
-        catch (InvalidOperationException) { return []; }
+        try
+        {
+            return editor.Diagnostics.Select(diagnostic => diagnostic.Id).ToArray();
+        }
+        catch (InvalidOperationException)
+        {
+            return [];
+        }
     }
 
     private static async Task WaitForAsync(Func<bool> condition)

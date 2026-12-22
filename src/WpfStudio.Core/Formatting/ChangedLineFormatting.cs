@@ -31,7 +31,11 @@ public static class ChangedLineFormatting
             if (row.Kind is DiffRowKind.Added or DiffRowKind.Modified && row.NewLine is { } line)
             {
                 if (last == line - 1) last = line;
-                else { if (first is not null) runs.Add((first.Value, last!.Value)); first = last = line; }
+                else
+                {
+                    if (first is not null) runs.Add((first.Value, last!.Value));
+                    first = last = line;
+                }
             }
         }
         if (first is not null) runs.Add((first.Value, last!.Value));

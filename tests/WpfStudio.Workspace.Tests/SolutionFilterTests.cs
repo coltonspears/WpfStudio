@@ -12,7 +12,14 @@ public sealed class SolutionFilterTests : IDisposable
     private string Core => Path.Combine(_root, "src", "Core", "Core.csproj");
     private string Tools => Path.Combine(_root, "tools", "Tools.csproj");
 
-    public void Dispose() { try { Directory.Delete(_root, true); } catch (IOException) { } }
+    public void Dispose()
+    {
+        try
+        {
+            Directory.Delete(_root, true);
+        }
+        catch (IOException) { }
+    }
 
     private string Write(string relativePath, string text)
     {
@@ -280,7 +287,10 @@ public sealed class SolutionFilterTests : IDisposable
             Assert.Equal(solution, layout.SolutionPath);
             Assert.Equal([App, Tools], layout.Chosen);
         }
-        finally { ProjectDiscovery.DeleteTemporary(temporary); }
+        finally
+        {
+            ProjectDiscovery.DeleteTemporary(temporary);
+        }
         Assert.False(File.Exists(temporary));
         ProjectDiscovery.DeleteTemporary(temporary);
     }

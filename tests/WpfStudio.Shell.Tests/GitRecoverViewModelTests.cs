@@ -9,6 +9,7 @@ public sealed class GitRecoverViewModelTests
 {
     private const string One = "1111111111111111111111111111111111111111", Two = "2222222222222222222222222222222222222222",
         Three = "3333333333333333333333333333333333333333", Stash = "5555555555555555555555555555555555555555";
+
     private static readonly string Root = Path.Combine(Path.GetTempPath(), "WpfStudio-RecoverVm", "repo");
 
     private readonly FakeService _service = new();
@@ -310,35 +311,43 @@ public sealed class GitRecoverViewModelTests
         public readonly List<(string Name, string Commit)> Branches = [];
 
         public Task<GitRecoverRepository> FindRepositoryAsync(string? workspacePath, CancellationToken cancellationToken) => Task.FromResult(Repository);
+
         public Task<GitRecoverLog> LoadAsync(string root, string? branch, int limit, CancellationToken cancellationToken)
         {
             Loads.Add(branch);
             return Task.FromResult(Log with { Branch = branch });
         }
+
         public Task<IReadOnlyList<GitRecoverStash>> FindDroppedStashesAsync(string root, CancellationToken cancellationToken) => Task.FromResult(Stashes);
         public Task<string?> BranchNameProblemAsync(string root, string name, CancellationToken cancellationToken) => Task.FromResult<string?>(null);
+
         public Task<string> CreateBranchAsync(string root, string name, string commit, CancellationToken cancellationToken)
         {
             Branches.Add((name, commit));
             return Task.FromResult($"Created the branch {name}.");
         }
+
         public Task<string> CheckoutAsync(string root, string commit, CancellationToken cancellationToken) => Task.FromResult("Checked out.");
         public Task<GitRecoverResetImpact> GetResetImpactAsync(string root, string commit, bool hard, CancellationToken cancellationToken) => Task.FromResult(Impact);
+
         public Task<string> ResetAsync(string root, GitResetMode mode, string commit, string expectedHead, CancellationToken cancellationToken)
         {
             Resets.Add((mode, commit, expectedHead));
             return Task.FromResult($"trunk now points at {commit[..7]}.");
         }
+
         public Task<string> CherryPickAsync(string root, string commit, int parentCount, CancellationToken cancellationToken)
         {
             Picks.Add((commit, parentCount));
             return Task.FromResult(PickResult);
         }
+
         public Task<string> ApplyStashAsync(string root, string commit, CancellationToken cancellationToken)
         {
             Applied.Add(commit);
             return Task.FromResult("Applied.");
         }
+
         public Task<string> UndoAsync(string root, GitRecoverUndo undo, CancellationToken cancellationToken)
         {
             Undos.Add(undo);
@@ -363,31 +372,43 @@ public sealed class GitRecoverViewModelTests
         {
             if (Busy) return new(GitRecoverOutcomeKind.Busy, "");
             Actions.Add(label);
-            try { return new(GitRecoverOutcomeKind.Done, await action(cancellationToken)); }
-            catch (InvalidOperationException exception) { return new(GitRecoverOutcomeKind.Failed, exception.Message); }
+            try
+            {
+                return new(GitRecoverOutcomeKind.Done, await action(cancellationToken));
+            }
+            catch (InvalidOperationException exception)
+            {
+                return new(GitRecoverOutcomeKind.Failed, exception.Message);
+            }
         }
 
         public Task<bool> SaveOpenDocumentsAsync(CancellationToken cancellationToken) => Task.FromResult(true);
+
         public Task BeforeDiscardAsync(IReadOnlyList<string> fullPaths, CancellationToken cancellationToken)
         {
             Discarded.AddRange(fullPaths);
             return Task.CompletedTask;
         }
+
         public Task<bool> ConfirmAsync(string title, string message)
         {
             Confirms.Add((title, message));
             return Task.FromResult(!Answers.TryDequeue(out var answer) || answer);
         }
+
         public bool CopyText(string text)
         {
             Copied.Add(text);
             return true;
         }
+
         public Task<GitCommitDetails> LoadCommitAsync(string root, string id, CancellationToken cancellationToken) =>
             Task.FromResult(new GitCommitDetails(id, [], "Tester", "tester@example.invalid", "2026-01-01T00:00:00+00:00", "Tester", "2026-01-01T00:00:00+00:00", "Subject of " + id[..7],
                 [new GitCommitFile("a.txt", null, 'M', 1, 1)]));
+
         public Task<GitDiff> LoadCommitFileDiffAsync(string root, GitCommitDetails commit, GitCommitFile file, CancellationToken cancellationToken) =>
             Task.FromResult(new GitDiff(file.Path, Path.Combine(root, file.Path), "", "before " + commit.Id, "after " + commit.Id));
+
         public void ShowGitPane() => GitPaneShown++;
         public void OverlayChanged(bool open) => Overlay.Add(open);
     }

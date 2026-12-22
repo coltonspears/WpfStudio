@@ -31,7 +31,11 @@ public sealed partial class McpSettingsViewModel : ObservableObject, IDisposable
 
     public McpSettingsViewModel(McpServerController controller, IClipboardService clipboard, IUserDialogService dialogs, IDesktopService desktop, IUiDispatcher dispatcher)
     {
-        _controller = controller; _clipboard = clipboard; _dialogs = dialogs; _desktop = desktop; _dispatcher = dispatcher;
+        _controller = controller;
+        _clipboard = clipboard;
+        _dialogs = dialogs;
+        _desktop = desktop;
+        _dispatcher = dispatcher;
         controller.Changed += ControllerChanged;
         controller.Activity.Added += ActivityAdded;
         Refresh();
@@ -40,24 +44,59 @@ public sealed partial class McpSettingsViewModel : ObservableObject, IDisposable
     public IReadOnlyList<string> Clients { get; } = ["Claude Code (command)", "Claude Code (a project's .mcp.json)", "Cursor (.cursor/mcp.json)", "VS Code (.vscode/mcp.json)"];
     public ObservableCollection<McpActivityItem> Activity { get; } = [];
 
-    [ObservableProperty] public partial bool IsEnabled { get; set; }
-    [ObservableProperty] public partial int Port { get; set; } = StudioMcpOptions.DefaultPort;
-    [ObservableProperty] public partial bool AllowControl { get; set; } = true;
-    [ObservableProperty] public partial bool AllowBuild { get; set; }
-    [ObservableProperty] public partial bool AllowLaunch { get; set; }
-    [ObservableProperty] public partial bool AllowSaveDocuments { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(TokenText), nameof(RevealLabel), nameof(SetupPreview), nameof(SetupNote))] public partial bool ShowToken { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Setup), nameof(SetupPreview))] public partial int SelectedClient { get; set; }
-    [ObservableProperty] public partial bool IsRunning { get; set; }
-    [ObservableProperty] public partial string StatusText { get; set; } = "Off";
-    [ObservableProperty] public partial string StatusDetail { get; set; } = "";
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasError))] public partial string Error { get; set; } = "";
+    [ObservableProperty]
+    public partial bool IsEnabled { get; set; }
+
+    [ObservableProperty]
+    public partial int Port { get; set; } = StudioMcpOptions.DefaultPort;
+
+    [ObservableProperty]
+    public partial bool AllowControl { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool AllowBuild { get; set; }
+
+    [ObservableProperty]
+    public partial bool AllowLaunch { get; set; }
+
+    [ObservableProperty]
+    public partial bool AllowSaveDocuments { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TokenText), nameof(RevealLabel), nameof(SetupPreview), nameof(SetupNote))]
+    public partial bool ShowToken { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Setup), nameof(SetupPreview))]
+    public partial int SelectedClient { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsRunning { get; set; }
+
+    [ObservableProperty]
+    public partial string StatusText { get; set; } = "Off";
+
+    [ObservableProperty]
+    public partial string StatusDetail { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasError))]
+    public partial string Error { get; set; } = "";
+
     public bool HasError => Error.Length > 0;
-    [ObservableProperty] public partial string Notice { get; set; } = "";
-    [ObservableProperty] public partial string Endpoint { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string Notice { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string Endpoint { get; set; } = "";
+
     /// <summary>Made when the page first asks for it: listing a provider's tools builds each one, with the schema of its arguments.</summary>
     public IReadOnlyList<McpProviderItem> Providers => _providers ??= [.. _controller.Providers.Select(provider => ProviderItem(provider, _controller.Configuration))];
-    [ObservableProperty] public partial string Message { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string Message { get; set; } = "";
+
     public bool HasActivity => Activity.Count > 0;
     public string RevealLabel => ShowToken ? "Hide" : "Reveal";
     public string TokenText => ShowToken ? _controller.Token : new string('•', Math.Min(32, Math.Max(8, _controller.Token.Length)));
@@ -66,6 +105,7 @@ public sealed partial class McpSettingsViewModel : ObservableObject, IDisposable
     public string Setup => SetupFor(_controller.Token);
     /// <summary>The same text for the screen: the token is written out only while it is revealed, so a shared screen or a screenshot does not leak it.</summary>
     public string SetupPreview => ShowToken ? Setup : SetupFor(TokenText);
+
     /// <summary>Says which of the two the screen shows, so nobody selects the masked text and pastes dots into a client.</summary>
     public string SetupNote => ShowToken
         ? "Run the command, or add the entry to the client's configuration file, then restart the client. This text contains the token."
@@ -91,19 +131,47 @@ public sealed partial class McpSettingsViewModel : ObservableObject, IDisposable
         if (_loading || _disposed) return;
         ApplyAsync(change).Forget(ex => _dispatcher.Post(() => Message = ex.Message));
     }
+
     private async Task ApplyAsync(Func<McpConfiguration, McpConfiguration> change)
     {
         Message = "";
-        try { await _controller.ApplyAsync(change); }
-        catch (ArgumentException ex) { Message = ex.Message; }
+        try
+        {
+            await _controller.ApplyAsync(change);
+        }
+        catch (ArgumentException ex)
+        {
+            Message = ex.Message;
+        }
     }
 
-    [RelayCommand] private void ToggleToken() { ShowToken = !ShowToken; KeepToken(); }
-    [RelayCommand] private void CopyToken() { Copy(_controller.Token, "Token copied. Anyone who has it can use the tools while WpfStudio runs."); KeepToken(); }
-    [RelayCommand] private void CopySetup() { Copy(Setup, "Copied. It contains the token; paste it only into the client's own configuration."); KeepToken(); }
+    [RelayCommand]
+    private void ToggleToken()
+    {
+        ShowToken = !ShowToken;
+        KeepToken();
+    }
+
+    [RelayCommand]
+    private void CopyToken()
+    {
+        Copy(_controller.Token, "Token copied. Anyone who has it can use the tools while WpfStudio runs.");
+        KeepToken();
+    }
+
+    [RelayCommand]
+    private void CopySetup()
+    {
+        Copy(Setup, "Copied. It contains the token; paste it only into the client's own configuration.");
+        KeepToken();
+    }
+
     // A token that has left this page is one a client will be given, so it has to be the one the next start uses.
     private void KeepToken() => _controller.PersistTokenAsync().Forget(ex => _dispatcher.Post(() => Message = "The token could not be saved: " + ex.Message));
-    [RelayCommand] private void CopyEndpoint() => Copy(_controller.Endpoint.ToString(), "Address copied.");
+
+    [RelayCommand]
+    private void CopyEndpoint() => Copy(_controller.Endpoint.ToString(), "Address copied.");
+
     private void Copy(string text, string done) => Message = _clipboard.TrySetText(text) ? done : "Another application is using the clipboard. Try again.";
 
     [RelayCommand]
@@ -121,7 +189,12 @@ public sealed partial class McpSettingsViewModel : ObservableObject, IDisposable
         _desktop.Reveal(_controller.TraceDirectory);
     }
 
-    [RelayCommand] private void ClearActivity() { Activity.Clear(); OnPropertyChanged(nameof(HasActivity)); }
+    [RelayCommand]
+    private void ClearActivity()
+    {
+        Activity.Clear();
+        OnPropertyChanged(nameof(HasActivity));
+    }
 
     private void ControllerChanged() => _dispatcher.Post(Refresh);
 
@@ -144,18 +217,30 @@ public sealed partial class McpSettingsViewModel : ObservableObject, IDisposable
         try
         {
             var configuration = _controller.Configuration;
-            IsEnabled = configuration.Enabled; Port = configuration.Port; AllowControl = configuration.AllowControl; AllowBuild = configuration.AllowBuild; AllowLaunch = configuration.AllowLaunch; AllowSaveDocuments = configuration.AllowSaveDocuments;
+            IsEnabled = configuration.Enabled;
+            Port = configuration.Port;
+            AllowControl = configuration.AllowControl;
+            AllowBuild = configuration.AllowBuild;
+            AllowLaunch = configuration.AllowLaunch;
+            AllowSaveDocuments = configuration.AllowSaveDocuments;
         }
-        finally { _loading = false; }
+        finally
+        {
+            _loading = false;
+        }
         IsRunning = _controller.IsRunning;
         Endpoint = _controller.Endpoint.ToString();
         Error = _controller.Error ?? "";
         Notice = _controller.TokenWasReplaced ? "The saved token could not be unlocked by this Windows account, so a new one was made. Give it to each client." : "";
         StatusText = IsRunning ? "Running" : IsEnabled ? "Not running" : "Off";
         StatusDetail = IsRunning ? $"Listening on this computer only · {_controller.ToolNames.Count} tools" : IsEnabled ? "The server could not start." : "Nothing is listening. No agent can reach WpfStudio.";
-        _providers = null; OnPropertyChanged(nameof(Providers));
+        _providers = null;
+        OnPropertyChanged(nameof(Providers));
         if (Activity.Count == 0) foreach (var entry in _controller.Activity.Recent.Reverse().Take(ShownActivity)) Activity.Add(Item(entry));
-        OnPropertyChanged(nameof(HasActivity)); OnPropertyChanged(nameof(TokenText)); OnPropertyChanged(nameof(Setup)); OnPropertyChanged(nameof(SetupPreview));
+        OnPropertyChanged(nameof(HasActivity));
+        OnPropertyChanged(nameof(TokenText));
+        OnPropertyChanged(nameof(Setup));
+        OnPropertyChanged(nameof(SetupPreview));
     }
 
     private static McpProviderItem ProviderItem(IMcpToolProvider provider, McpConfiguration configuration)

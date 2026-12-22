@@ -23,7 +23,9 @@ public sealed partial class ShellViewModel : IRegexWorkbenchHost
         if (RegexWorkbench.IsOpen) Designer.IsOverlayOpen = true;
     }
 
-    [RelayCommand] private Task OpenRegexWorkbenchAsync() => GuardAsync(RegexWorkbench.OpenAsync);
+    [RelayCommand]
+    private Task OpenRegexWorkbenchAsync() => GuardAsync(RegexWorkbench.OpenAsync);
 
-    [RelayCommand] private Task OpenRegexAtCaretAsync() => GuardAsync(RegexWorkbench.OpenFromCaretAsync);
+    [RelayCommand]
+    private Task OpenRegexAtCaretAsync() => GuardAsync(RegexWorkbench.OpenFromCaretAsync);
 }

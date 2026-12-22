@@ -16,20 +16,29 @@ public sealed partial class TaskItemViewModel(StudioTask task) : ObservableObjec
 {
     private readonly HashSet<WorkspaceDiagnostic> _known = [];
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Label), nameof(Detail), nameof(GroupText), nameof(SourceText), nameof(ToolTip), nameof(CanEdit))]
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Label), nameof(Detail), nameof(GroupText), nameof(SourceText), nameof(ToolTip), nameof(CanEdit))]
     public partial StudioTask Definition { get; set; } = task;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsRunning), nameof(StateText))] public partial TaskRunState State { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(StateText))] public partial int? ExitCode { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsRunning), nameof(StateText))]
+    public partial TaskRunState State { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StateText))]
+    public partial int? ExitCode { get; set; }
 
     public string Label => Definition.Label;
     public bool IsRunning => State == TaskRunState.Running;
     public string GroupText => Definition.Group switch { TaskGroup.Build => Definition.IsDefault ? "build (default)" : "build", TaskGroup.Test => Definition.IsDefault ? "test (default)" : "test", _ => "" };
     public string SourceText => Definition.Source switch { TaskSource.Personal => "Personal", TaskSource.Shared => "Shared", _ => "VS Code" };
     public bool CanEdit => Definition.SourcePath.Length > 0;
+
     /// <summary>The task's own description, or else what it runs.</summary>
     public string Detail => Definition.Detail.Length > 0 ? Definition.Detail
         : Definition.HasCommand ? string.Join(' ', Definition.Args.Prepend(Definition.Command))
         : (Definition.DependsInSequence ? "Runs in order: " : "Runs together: ") + string.Join(", ", Definition.DependsOn);
+
     public string ToolTip => string.Join(Environment.NewLine, new[]
     {
         Definition.HasCommand ? (Definition.Kind == TaskKind.Process ? "Process: " : "Shell: ") + string.Join(' ', Definition.Args.Prepend(Definition.Command)) : "",
@@ -38,6 +47,7 @@ public sealed partial class TaskItemViewModel(StudioTask task) : ObservableObjec
         Definition.ProblemMatcher == TaskProblemMatcher.MSBuild ? "MSBuild errors and warnings go to Problems" : "",
         Definition.SourcePath.Length > 0 ? "Defined in " + Definition.SourcePath + (Definition.Line > 0 ? $" line {Definition.Line}" : "") : "",
     }.Concat(Definition.Notes).Where(line => line.Length > 0));
+
     public string StateText => State switch
     {
         TaskRunState.Running => "Running",
@@ -54,13 +64,19 @@ public sealed partial class TaskItemViewModel(StudioTask task) : ObservableObjec
     internal bool StopRequested { get; set; }
     /// <summary>Problems read from the latest run's output.</summary>
     internal List<WorkspaceDiagnostic> Diagnostics { get; } = [];
+
     internal bool AddDiagnostic(WorkspaceDiagnostic diagnostic)
     {
         if (Diagnostics.Count >= 2000 || !_known.Add(diagnostic)) return false;
         Diagnostics.Add(diagnostic);
         return true;
     }
-    internal void ClearDiagnostics() { Diagnostics.Clear(); _known.Clear(); }
+
+    internal void ClearDiagnostics()
+    {
+        Diagnostics.Clear();
+        _known.Clear();
+    }
 }
 
 /// <summary>One environment variable of the New task form.</summary>
@@ -68,45 +84,84 @@ public sealed partial class EnvironmentVariableRow : ObservableObject
 {
     public EnvironmentVariableRow() => ValueChoices = new(() => Value, value => Value = value);
 
-    [ObservableProperty] public partial string Name { get; set; } = "";
-    [ObservableProperty] public partial string Value { get; set; } = "";
+    [ObservableProperty]
+    public partial string Name { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string Value { get; set; } = "";
+
     /// <summary>The values a well-known variable takes (Development, Staging, Production; 0 and 1), which the value box offers; empty for any other name.</summary>
     public EditableChoices ValueChoices { get; }
     partial void OnNameChanged(string value) => ValueChoices.Replace(ChoiceInputEnvironment.ValuesFor(value));
     partial void OnValueChanged(string value) => ValueChoices.NotifyTextChanged();
+
     /// <summary>Asks the view to focus the name; the view clears it once done.</summary>
-    [ObservableProperty] public partial bool FocusName { get; set; }
+    [ObservableProperty]
+    public partial bool FocusName { get; set; }
 }
 
 /// <summary>The New task form: what it holds becomes a task in the shared or the personal tasks file.</summary>
 public sealed partial class TaskEditorViewModel : ObservableObject
 {
     public IReadOnlyList<TaskGroup> Groups { get; } = [TaskGroup.None, TaskGroup.Build, TaskGroup.Test];
-    [ObservableProperty] public partial bool IsOpen { get; set; }
-    [ObservableProperty] public partial string Label { get; set; } = "";
+
+    [ObservableProperty]
+    public partial bool IsOpen { get; set; }
+
+    [ObservableProperty]
+    public partial string Label { get; set; } = "";
+
     /// <summary>Starts the command directly instead of through PowerShell.</summary>
-    [ObservableProperty] public partial bool IsProcess { get; set; }
-    [ObservableProperty] public partial string Command { get; set; } = "";
-    [ObservableProperty] public partial string Arguments { get; set; } = "";
-    [ObservableProperty] public partial string WorkingDirectory { get; set; } = "";
+    [ObservableProperty]
+    public partial bool IsProcess { get; set; }
+
+    [ObservableProperty]
+    public partial string Command { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string Arguments { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string WorkingDirectory { get; set; } = "";
+
     /// <summary>
     /// What the working folder usually is: the folder variables, then each project's folder under <c>${workspaceFolder}</c>.
     /// Filled when the form opens and not while it is open, so a chosen item is never taken from under the dropdown; any other folder can be typed.
     /// </summary>
-    [ObservableProperty] public partial IReadOnlyList<string> WorkingDirectories { get; set; } = [];
+    [ObservableProperty]
+    public partial IReadOnlyList<string> WorkingDirectories { get; set; } = [];
+
     /// <summary>Common programs, then the commands this workspace's tasks run; filled when the form opens. Any command can be typed.</summary>
-    [ObservableProperty] public partial IReadOnlyList<string> Commands { get; set; } = [];
+    [ObservableProperty]
+    public partial IReadOnlyList<string> Commands { get; set; } = [];
+
     /// <summary>Well-known environment variable names, then the ones this workspace's tasks set; filled when the form opens.</summary>
-    [ObservableProperty] public partial IReadOnlyList<string> VariableNames { get; set; } = [];
+    [ObservableProperty]
+    public partial IReadOnlyList<string> VariableNames { get; set; } = [];
+
     /// <summary>Variables set for the task only, one row each.</summary>
     public ObservableCollection<EnvironmentVariableRow> EnvironmentVariables { get; } = [];
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasGroup))] public partial TaskGroup Group { get; set; }
-    [ObservableProperty] public partial bool IsDefault { get; set; }
-    [ObservableProperty] public partial bool MatchMSBuildProblems { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasGroup))]
+    public partial TaskGroup Group { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsDefault { get; set; }
+
+    [ObservableProperty]
+    public partial bool MatchMSBuildProblems { get; set; }
+
     /// <summary>Saves to the personal file instead of the repository's .wpfstudio/tasks.json.</summary>
-    [ObservableProperty] public partial bool SaveToPersonal { get; set; }
-    [ObservableProperty] public partial string Error { get; set; } = "";
-    [ObservableProperty] public partial string TestStatus { get; set; } = "";
+    [ObservableProperty]
+    public partial bool SaveToPersonal { get; set; }
+
+    [ObservableProperty]
+    public partial string Error { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string TestStatus { get; set; } = "";
+
     public bool HasGroup => Group != TaskGroup.None;
     internal TaskItemViewModel? TestRun { get; set; }
 
@@ -116,12 +171,27 @@ public sealed partial class TaskEditorViewModel : ObservableObject
         var row = new EnvironmentVariableRow { FocusName = true };
         EnvironmentVariables.Add(row);
     }
-    [RelayCommand] private void RemoveVariable(EnvironmentVariableRow? row) { if (row != null) EnvironmentVariables.Remove(row); }
+
+    [RelayCommand]
+    private void RemoveVariable(EnvironmentVariableRow? row)
+    {
+        if (row != null) EnvironmentVariables.Remove(row);
+    }
 
     public void Reset(bool personal)
     {
-        Label = ""; IsProcess = false; Command = ""; Arguments = ""; WorkingDirectory = ""; EnvironmentVariables.Clear();
-        Group = TaskGroup.None; IsDefault = false; MatchMSBuildProblems = false; SaveToPersonal = personal; Error = ""; TestStatus = "";
+        Label = "";
+        IsProcess = false;
+        Command = "";
+        Arguments = "";
+        WorkingDirectory = "";
+        EnvironmentVariables.Clear();
+        Group = TaskGroup.None;
+        IsDefault = false;
+        MatchMSBuildProblems = false;
+        SaveToPersonal = personal;
+        Error = "";
+        TestStatus = "";
     }
 
     /// <summary>The form as a task definition; throws <see cref="TaskConfigurationException"/> with what to fix.</summary>

@@ -20,11 +20,23 @@ public static class XamlStickyScopes
             int tag = text.IndexOf('<', index);
             if (tag < 0) break;
             var rest = text.AsSpan(tag);
-            if (rest.StartsWith("<!--")) { index = After(text, "-->", tag + 4); continue; }
-            if (rest.StartsWith("<![CDATA[")) { index = After(text, "]]>", tag + 9); continue; }
+            if (rest.StartsWith("<!--"))
+            {
+                index = After(text, "-->", tag + 4);
+                continue;
+            }
+            if (rest.StartsWith("<![CDATA["))
+            {
+                index = After(text, "]]>", tag + 9);
+                continue;
+            }
             index = tag + 1;
             if (index >= text.Length) break;
-            if (text[index] is '!' or '?') { index = After(text, ">", index + 1); continue; }
+            if (text[index] is '!' or '?')
+            {
+                index = After(text, ">", index + 1);
+                continue;
+            }
             if (text[index] == '/')
             {
                 int nameStart = ++index;
@@ -51,8 +63,17 @@ public static class XamlStickyScopes
             while (index < nextTag)
             {
                 char c = text[index];
-                if (c == '>') { index++; break; }
-                if (c == '/' && index + 1 < text.Length && text[index + 1] == '>') { index += 2; selfClosing = true; break; }
+                if (c == '>')
+                {
+                    index++;
+                    break;
+                }
+                if (c == '/' && index + 1 < text.Length && text[index + 1] == '>')
+                {
+                    index += 2;
+                    selfClosing = true;
+                    break;
+                }
                 if (c is '"' or '\'')
                 {
                     int close = text.IndexOf(c, index + 1, nextTag - index - 1);

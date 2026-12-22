@@ -19,14 +19,12 @@ public sealed record BuildBeforeRunChoice(BuildBeforeRun Value, string Label);
 /// </summary>
 public sealed partial class ShellViewModel
 {
-    private WorkspaceStateStore<string>? _projectChoices;
-    private ProjectLoadPickerViewModel? _projectPicker;
     private WorkspaceProject? _currentProject;
 
     /// <summary>The projects chosen to load for each workspace. An empty list leaves it to the workspace file: all of a solution, or what a filter lists.</summary>
-    private WorkspaceStateStore<string> ProjectChoices => _projectChoices ??= new("loaded-projects", _paths.DataDirectory);
+    private WorkspaceStateStore<string> ProjectChoices => field ??= new("loaded-projects", _paths.DataDirectory);
     /// <summary>The overlay that chooses which of the solution's projects load.</summary>
-    public ProjectLoadPickerViewModel ProjectPicker => _projectPicker ??= new(projects => GuardAsync(() => ApplyProjectChoiceAsync(projects)));
+    public ProjectLoadPickerViewModel ProjectPicker => field ??= new(projects => GuardAsync(() => ApplyProjectChoiceAsync(projects)));
     /// <summary>The projects the user chose to load from the open solution, or null when the workspace file decides. Loads, refreshes and a build of the solution use them.</summary>
     public IReadOnlyList<string>? ChosenProjects { get; private set; }
 
@@ -36,8 +34,11 @@ public sealed partial class ShellViewModel
         new(BuildBeforeRun.StartupProjectOnly, "Only the startup project"),
         new(BuildBeforeRun.Nothing, "Nothing (run the last build)")
     ];
+
     /// <summary>What Run without debugging and F5 build before starting the startup project.</summary>
-    [ObservableProperty] public partial BuildBeforeRun BuildBeforeRun { get; set; }
+    [ObservableProperty]
+    public partial BuildBeforeRun BuildBeforeRun { get; set; }
+
     partial void OnBuildBeforeRunChanged(BuildBeforeRun value) => ScheduleSettingsSave();
 
     private void InitializeProjectScope()
@@ -57,7 +58,8 @@ public sealed partial class ShellViewModel
                 RefreshCurrentProject();
                 break;
             case nameof(StartupProject):
-                RefreshCurrentProject(); BuildStartupProjectCommand.NotifyCanExecuteChanged();
+                RefreshCurrentProject();
+                BuildStartupProjectCommand.NotifyCanExecuteChanged();
                 break;
             case nameof(IsBusy):
                 NotifyProjectBuildCommands();
@@ -66,9 +68,13 @@ public sealed partial class ShellViewModel
                 if (Workspace is null) ChosenProjects = null;
                 Explorer.SolutionProjects = Workspace?.SolutionProjects ?? [];
                 Explorer.SolutionPath = Workspace?.SolutionPath;
-                OnPropertyChanged(nameof(IsPartiallyLoaded)); OnPropertyChanged(nameof(CanChooseProjects));
-                UnloadProjectCommand.NotifyCanExecuteChanged(); LoadProjectCommand.NotifyCanExecuteChanged(); LoadAllProjectsCommand.NotifyCanExecuteChanged();
-                ChooseProjectsToLoadCommand.NotifyCanExecuteChanged(); SaveSolutionFilterCommand.NotifyCanExecuteChanged();
+                OnPropertyChanged(nameof(IsPartiallyLoaded));
+                OnPropertyChanged(nameof(CanChooseProjects));
+                UnloadProjectCommand.NotifyCanExecuteChanged();
+                LoadProjectCommand.NotifyCanExecuteChanged();
+                LoadAllProjectsCommand.NotifyCanExecuteChanged();
+                ChooseProjectsToLoadCommand.NotifyCanExecuteChanged();
+                SaveSolutionFilterCommand.NotifyCanExecuteChanged();
                 break;
         }
     }
@@ -77,15 +83,22 @@ public sealed partial class ShellViewModel
     {
         if (e.PropertyName != nameof(SolutionExplorerViewModel.SelectedNode)) return;
         RefreshCurrentProject();
-        BuildProjectOnlyCommand.NotifyCanExecuteChanged(); RebuildProjectOnlyCommand.NotifyCanExecuteChanged(); CleanProjectOnlyCommand.NotifyCanExecuteChanged();
-        UnloadProjectCommand.NotifyCanExecuteChanged(); LoadProjectCommand.NotifyCanExecuteChanged();
+        BuildProjectOnlyCommand.NotifyCanExecuteChanged();
+        RebuildProjectOnlyCommand.NotifyCanExecuteChanged();
+        CleanProjectOnlyCommand.NotifyCanExecuteChanged();
+        UnloadProjectCommand.NotifyCanExecuteChanged();
+        LoadProjectCommand.NotifyCanExecuteChanged();
     }
 
     private void NotifyProjectBuildCommands()
     {
-        BuildCurrentProjectCommand.NotifyCanExecuteChanged(); RebuildCurrentProjectCommand.NotifyCanExecuteChanged(); CleanCurrentProjectCommand.NotifyCanExecuteChanged();
+        BuildCurrentProjectCommand.NotifyCanExecuteChanged();
+        RebuildCurrentProjectCommand.NotifyCanExecuteChanged();
+        CleanCurrentProjectCommand.NotifyCanExecuteChanged();
         BuildStartupProjectCommand.NotifyCanExecuteChanged();
-        BuildProjectOnlyCommand.NotifyCanExecuteChanged(); RebuildProjectOnlyCommand.NotifyCanExecuteChanged(); CleanProjectOnlyCommand.NotifyCanExecuteChanged();
+        BuildProjectOnlyCommand.NotifyCanExecuteChanged();
+        RebuildProjectOnlyCommand.NotifyCanExecuteChanged();
+        CleanProjectOnlyCommand.NotifyCanExecuteChanged();
     }
 
     // ------------------------------------------------------------------ The project you are working in
@@ -100,9 +113,11 @@ public sealed partial class ShellViewModel
     public string CleanCurrentProjectHeader => ProjectHeader("Clean");
     // An underscore in a menu header marks its access key; doubled it shows as itself.
     private string ProjectHeader(string verb) => _currentProject is { } project ? $"{verb} {project.Name.Replace("_", "__", StringComparison.Ordinal)}" : verb + " project";
+
     public string CurrentProjectToolTip => _currentProject is { } project
         ? $"{project.Name} and the projects it references. This is the project of the file you are editing, otherwise the one selected in Solution Explorer, otherwise the startup project."
         : "Open a file of a project, or select a project in Solution Explorer, to build just that project.";
+
     public string BuildStartupProjectToolTip => StartupProject is { } startup ? $"{startup.Name} and the projects it references" : "Choose a startup project first";
 
     private void RefreshCurrentProject()
@@ -113,23 +128,44 @@ public sealed partial class ShellViewModel
         OnPropertyChanged(nameof(BuildStartupProjectToolTip));
         if (ReferenceEquals(current, _currentProject)) return;
         _currentProject = current;
-        OnPropertyChanged(nameof(CurrentProject)); OnPropertyChanged(nameof(BuildCurrentProjectHeader)); OnPropertyChanged(nameof(RebuildCurrentProjectHeader));
-        OnPropertyChanged(nameof(CleanCurrentProjectHeader)); OnPropertyChanged(nameof(CurrentProjectToolTip));
-        BuildCurrentProjectCommand.NotifyCanExecuteChanged(); RebuildCurrentProjectCommand.NotifyCanExecuteChanged(); CleanCurrentProjectCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(CurrentProject));
+        OnPropertyChanged(nameof(BuildCurrentProjectHeader));
+        OnPropertyChanged(nameof(RebuildCurrentProjectHeader));
+        OnPropertyChanged(nameof(CleanCurrentProjectHeader));
+        OnPropertyChanged(nameof(CurrentProjectToolTip));
+        BuildCurrentProjectCommand.NotifyCanExecuteChanged();
+        RebuildCurrentProjectCommand.NotifyCanExecuteChanged();
+        CleanCurrentProjectCommand.NotifyCanExecuteChanged();
     }
 
     private bool CanBuildCurrentProject() => !IsBusy && _currentProject is not null;
-    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanBuildCurrentProject))] private Task BuildCurrentProjectAsync(CancellationToken cancel) => BuildProjectAsync(_currentProject, BuildOperation.Build, cancel);
-    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanBuildCurrentProject))] private Task RebuildCurrentProjectAsync(CancellationToken cancel) => BuildProjectAsync(_currentProject, BuildOperation.Rebuild, cancel);
-    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanBuildCurrentProject))] private Task CleanCurrentProjectAsync(CancellationToken cancel) => BuildProjectAsync(_currentProject, BuildOperation.Clean, cancel);
+
+    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanBuildCurrentProject))]
+    private Task BuildCurrentProjectAsync(CancellationToken cancel) => BuildProjectAsync(_currentProject, BuildOperation.Build, cancel);
+
+    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanBuildCurrentProject))]
+    private Task RebuildCurrentProjectAsync(CancellationToken cancel) => BuildProjectAsync(_currentProject, BuildOperation.Rebuild, cancel);
+
+    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanBuildCurrentProject))]
+    private Task CleanCurrentProjectAsync(CancellationToken cancel) => BuildProjectAsync(_currentProject, BuildOperation.Clean, cancel);
+
     private bool CanBuildStartupProject() => !IsBusy && StartupProject is not null;
-    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanBuildStartupProject))] private Task BuildStartupProjectAsync(CancellationToken cancel) => BuildProjectAsync(StartupProject, BuildOperation.Build, cancel);
+
+    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanBuildStartupProject))]
+    private Task BuildStartupProjectAsync(CancellationToken cancel) => BuildProjectAsync(StartupProject, BuildOperation.Build, cancel);
 
     // Project only, from Solution Explorer: the project without the projects it references, which are used as they were last built.
     private bool CanBuildSelectedProjectOnly() => !IsBusy && Explorer.SelectedNode is { IsLoadedProject: true };
-    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanBuildSelectedProjectOnly))] private Task BuildProjectOnlyAsync(CancellationToken cancel) => BuildSelectedProjectOnlyAsync(BuildOperation.Build, cancel);
-    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanBuildSelectedProjectOnly))] private Task RebuildProjectOnlyAsync(CancellationToken cancel) => BuildSelectedProjectOnlyAsync(BuildOperation.Rebuild, cancel);
-    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanBuildSelectedProjectOnly))] private Task CleanProjectOnlyAsync(CancellationToken cancel) => BuildSelectedProjectOnlyAsync(BuildOperation.Clean, cancel);
+
+    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanBuildSelectedProjectOnly))]
+    private Task BuildProjectOnlyAsync(CancellationToken cancel) => BuildSelectedProjectOnlyAsync(BuildOperation.Build, cancel);
+
+    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanBuildSelectedProjectOnly))]
+    private Task RebuildProjectOnlyAsync(CancellationToken cancel) => BuildSelectedProjectOnlyAsync(BuildOperation.Rebuild, cancel);
+
+    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanBuildSelectedProjectOnly))]
+    private Task CleanProjectOnlyAsync(CancellationToken cancel) => BuildSelectedProjectOnlyAsync(BuildOperation.Clean, cancel);
+
     private Task BuildSelectedProjectOnlyAsync(BuildOperation operation, CancellationToken cancel) =>
         Explorer.SelectedNode is { IsLoadedProject: true, ProjectPath: { } path } ? BuildAndLaunch.RunBuildAsync(operation, cancel, path, noDependencies: true) : Task.CompletedTask;
 
@@ -144,6 +180,7 @@ public sealed partial class ShellViewModel
     public bool CanChooseProjects => Workspace is { SolutionPath: not null, SolutionProjects.Count: > 0 };
 
     Task<IReadOnlyList<string>?> IWorkspaceLifecycleHost.ReadProjectChoiceAsync(string workspacePath) => ReadProjectChoiceAsync(workspacePath);
+
     /// <summary>Reads the projects chosen for a workspace before it loads; null when the workspace file decides.</summary>
     private async Task<IReadOnlyList<string>?> ReadProjectChoiceAsync(string workspacePath)
     {
@@ -158,7 +195,11 @@ public sealed partial class ShellViewModel
     private async Task ApplyProjectChoiceAsync(IReadOnlyList<string> projects)
     {
         if (Workspace is not { SolutionPath: not null, SolutionProjects: { } all } workspace) return;
-        if (projects.Count == 0) { Status = "Choose at least one project to load"; return; }
+        if (projects.Count == 0)
+        {
+            Status = "Choose at least one project to load";
+            return;
+        }
         var everything = !ProjectDiscovery.IsSolutionFilter(workspace.Path) && all.All(path => projects.Contains(path, StringComparer.OrdinalIgnoreCase));
         ChosenProjects = everything ? null : projects;
         await ProjectChoices.SaveAsync(workspace.Path, ChosenProjects ?? [], _lifetime.Token);
@@ -167,10 +208,15 @@ public sealed partial class ShellViewModel
     }
 
     private bool CanChooseProjectsToLoad() => CanChooseProjects;
+
     [RelayCommand(CanExecute = nameof(CanChooseProjectsToLoad))]
     private Task ChooseProjectsToLoadAsync() => GuardAsync(async () =>
     {
-        if (Workspace is not { SolutionPath: { } solution, SolutionProjects: { Count: > 0 } all } workspace) { Status = "Open a solution to choose which of its projects load"; return; }
+        if (Workspace is not { SolutionPath: { } solution, SolutionProjects: { Count: > 0 } all } workspace)
+        {
+            Status = "Open a solution to choose which of its projects load";
+            return;
+        }
         // Cheap XML reads of the project files, no MSBuild: enough to load what a chosen project needs with it.
         var references = await Task.Run(() => ProjectDiscovery.ReadProjectReferences(all, _lifetime.Token), _lifetime.Token);
         if (!ReferenceEquals(Workspace, workspace)) return;
@@ -179,6 +225,7 @@ public sealed partial class ShellViewModel
     });
 
     private bool CanUnloadProject() => CanChooseProjects && Explorer.SelectedNode is { IsLoadedProject: true };
+
     /// <summary>Unloads the selected project, unless a loaded project references it and so loads it anyway.</summary>
     [RelayCommand(CanExecute = nameof(CanUnloadProject))]
     private Task UnloadProjectAsync() => GuardAsync(async () =>
@@ -186,7 +233,11 @@ public sealed partial class ShellViewModel
         if (Explorer.SelectedNode is not { IsLoadedProject: true, ProjectPath: { } path } node || Workspace is not { } workspace) return;
         var loaded = LoadedProjects.InSolution(workspace);
         var rest = loaded.Where(project => !project.Equals(path, StringComparison.OrdinalIgnoreCase)).ToArray();
-        if (rest.Length == 0) { Status = $"{node.Name} is the only loaded project. Load another project before unloading it."; return; }
+        if (rest.Length == 0)
+        {
+            Status = $"{node.Name} is the only loaded project. Load another project before unloading it.";
+            return;
+        }
         var references = await Task.Run(() => ProjectDiscovery.ReadProjectReferences(rest, _lifetime.Token), _lifetime.Token);
         if (ProjectDiscovery.Dependents(path, rest, references) is { Count: > 0 } dependents)
         {
@@ -197,6 +248,7 @@ public sealed partial class ShellViewModel
     });
 
     private bool CanLoadProject() => CanChooseProjects && Explorer.SelectedNode is { IsUnloaded: true };
+
     [RelayCommand(CanExecute = nameof(CanLoadProject))]
     private Task LoadProjectAsync() => GuardAsync(async () =>
     {
@@ -205,8 +257,12 @@ public sealed partial class ShellViewModel
     });
 
     private bool CanLoadAllProjects() => IsPartiallyLoaded;
+
     [RelayCommand(CanExecute = nameof(CanLoadAllProjects))]
-    private Task LoadAllProjectsAsync() => GuardAsync(async () => { if (Workspace?.SolutionProjects is { Count: > 0 } all) await ApplyProjectChoiceAsync(all); });
+    private Task LoadAllProjectsAsync() => GuardAsync(async () =>
+    {
+        if (Workspace?.SolutionProjects is { Count: > 0 } all) await ApplyProjectChoiceAsync(all);
+    });
 
     // ------------------------------------------------------------------ Edits that projects not loaded could miss
 
@@ -240,6 +296,7 @@ public sealed partial class ShellViewModel
     }
 
     private bool CanSaveSolutionFilter() => CanChooseProjects;
+
     /// <summary>
     /// Writes the loaded projects as a Visual Studio solution filter (.slnf), to share or to open directly. Over a filter of the same
     /// solution it changes only the C# projects loaded or unloaded since, and keeps the rest of its list. The open filter is not the

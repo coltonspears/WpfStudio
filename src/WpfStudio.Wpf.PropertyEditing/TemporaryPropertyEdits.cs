@@ -55,7 +55,10 @@ public sealed class TemporaryPropertyEdits
                 return new(false, error, edit is not null);
             return property.IsValidValue(value) ? new(true, IsOverridden: edit is not null) : new(false, "The value is not valid for this property.", edit is not null);
         }
-        catch (Exception exception) { return new(false, exception.GetBaseException().Message, Find(target, property) is { } current && Owns(target, property, current)); }
+        catch (Exception exception)
+        {
+            return new(false, exception.GetBaseException().Message, Find(target, property) is { } current && Owns(target, property, current));
+        }
     }
 
     public PropertyEditResult Apply(DependencyObject target, DependencyProperty property, string? text, bool isNull = false)
@@ -70,8 +73,14 @@ public sealed class TemporaryPropertyEdits
         {
             // Capture before reserving capacity; reading an application-owned
             // deferred value can fail and must not leak a reserved slot.
-            try { edit = new(target.ReadLocalValue(property), BindingOperations.GetBindingBase(target, property)); }
-            catch (Exception exception) { return new(false, exception.GetBaseException().Message); }
+            try
+            {
+                edit = new(target.ReadLocalValue(property), BindingOperations.GetBindingBase(target, property));
+            }
+            catch (Exception exception)
+            {
+                return new(false, exception.GetBaseException().Message);
+            }
             if (!Reserve(bag.Index)) return new(false, $"The session limit of {_maximumOverrides} temporary properties has been reached. Reset an existing edit first.");
             bag.Properties.Add(property, edit);
         }
@@ -219,7 +228,11 @@ public sealed class TemporaryPropertyEdits
     private void Prune()
     {
         for (int i = _index.Count - 1; i >= 0; i--)
-            if (!_index[i].Target.TryGetTarget(out _)) { _count -= _index[i].Count; _index.RemoveAt(i); }
+            if (!_index[i].Target.TryGetTarget(out _))
+            {
+                _count -= _index[i].Count;
+                _index.RemoveAt(i);
+            }
     }
 
     private sealed class IndexEntry(WeakReference<DependencyObject> target)
@@ -227,11 +240,13 @@ public sealed class TemporaryPropertyEdits
         public WeakReference<DependencyObject> Target { get; } = target;
         public int Count;
     }
+
     private sealed class TargetEdits(IndexEntry index)
     {
         public IndexEntry Index { get; } = index;
         public Dictionary<DependencyProperty, OriginalValue> Properties { get; } = [];
     }
+
     private sealed class OriginalValue(object localValue, BindingBase? binding)
     {
         public object OriginalLocalValue { get; } = localValue;
@@ -239,6 +254,7 @@ public sealed class TemporaryPropertyEdits
         public Binding? Marker { get; set; }
         public bool SlotReleased { get; set; }
     }
+
     private sealed class ConstantValue(object? value)
     {
         public object? Value { get; } = value;

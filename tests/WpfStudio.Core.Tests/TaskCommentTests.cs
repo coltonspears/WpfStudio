@@ -51,7 +51,10 @@ public sealed class TaskCommentTests
             Assert.Equal(12, loaded[1].Line);
             Assert.Empty(await store.LoadAsync(@"C:\Work\Other.sln"));
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, true);
+        }
     }
 
     [Fact]
@@ -66,6 +69,9 @@ public sealed class TaskCommentTests
 
             Assert.Equal("Task 20", Assert.Single(await store.LoadAsync(@"C:\Work\Shop.sln")).Text);
         }
-        finally { if (Directory.Exists(root)) Directory.Delete(root, true); }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, true);
+        }
     }
 }

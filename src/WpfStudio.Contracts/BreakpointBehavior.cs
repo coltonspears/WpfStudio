@@ -14,7 +14,8 @@ public readonly record struct HitCondition(HitConditionKind Kind, int Count)
 
     public static bool TryParse(string? text, out HitCondition condition, out string? error)
     {
-        condition = Always; error = null;
+        condition = Always;
+        error = null;
         var value = (text ?? "").Replace(" ", "", StringComparison.Ordinal);
         if (value.Length == 0) return true;
         var (kind, digits) = value switch
@@ -75,12 +76,34 @@ public static class TracepointMessage
         for (var i = 0; i < message.Length; i++)
         {
             var c = message[i];
-            if (c == '{' && i + 1 < message.Length && message[i + 1] == '{') { literal.Append('{'); i++; continue; }
-            if (c == '}' && i + 1 < message.Length && message[i + 1] == '}') { literal.Append('}'); i++; continue; }
-            if (c != '{') { literal.Append(c); continue; }
+            if (c == '{' && i + 1 < message.Length && message[i + 1] == '{')
+            {
+                literal.Append('{');
+                i++;
+                continue;
+            }
+            if (c == '}' && i + 1 < message.Length && message[i + 1] == '}')
+            {
+                literal.Append('}');
+                i++;
+                continue;
+            }
+            if (c != '{')
+            {
+                literal.Append(c);
+                continue;
+            }
             var end = FindClose(message, i + 1);
-            if (end < 0) { literal.Append(message, i, message.Length - i); break; } // An unclosed hole stays literal.
-            if (literal.Length > 0) { segments.Add(new(false, literal.ToString())); literal.Clear(); }
+            if (end < 0)
+            {
+                literal.Append(message, i, message.Length - i);
+                break;
+            } // An unclosed hole stays literal.
+            if (literal.Length > 0)
+            {
+                segments.Add(new(false, literal.ToString()));
+                literal.Clear();
+            }
             var expression = message[(i + 1)..end].Trim();
             if (expression.Length > 0) segments.Add(new(true, expression));
             i = end;
@@ -107,9 +130,19 @@ public static class TracepointMessage
         var output = new StringBuilder();
         foreach (var segment in Parse(message))
         {
-            if (!segment.IsExpression) { output.Append(ReplaceKeywords(segment.Text, keywords)); continue; }
-            try { output.Append(await evaluate(segment.Text).ConfigureAwait(false)); }
-            catch (Exception exception) when (exception is not OperationCanceledException) { output.Append('<').Append(exception.Message).Append('>'); }
+            if (!segment.IsExpression)
+            {
+                output.Append(ReplaceKeywords(segment.Text, keywords));
+                continue;
+            }
+            try
+            {
+                output.Append(await evaluate(segment.Text).ConfigureAwait(false));
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                output.Append('<').Append(exception.Message).Append('>');
+            }
         }
         return output.ToString();
     }

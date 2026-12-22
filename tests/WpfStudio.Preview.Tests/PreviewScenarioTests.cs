@@ -13,6 +13,7 @@ public sealed class PreviewScenarioTests
     private const string Source = "<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' x:Name='Root' DataContext='Authored data'><TextBlock x:Name='ScenarioMessage' Text='{Binding Title}'/></Grid>";
     private static string AssemblyPath => Path.Combine(AppContext.BaseDirectory, "CompiledFixture", "WpfStudio.PreviewFixture.dll");
     private static PreviewFactory Factory(string method) => new(FactoryType, method);
+
     private static PreviewRequest Request(PreviewMode mode, string? view = null, string? data = null, string name = "Test scenario") =>
         new("C:/preview/Scenario.xaml", mode == PreviewMode.Compiled ? "<UnfinishedCurrentBuffer" : Source, 301, 400, 300,
             AssemblyPath, AppContext.BaseDirectory, mode, mode == PreviewMode.Compiled ? DependencyView : null,
@@ -41,7 +42,9 @@ public sealed class PreviewScenarioTests
         var root = Assert.Single(snapshot.Nodes, node => node.Name == "Root");
         var inspection = await client.InspectAsync(new(snapshot.Version, root.Id));
         var property = Assert.Single(inspection.Properties, property => property.Name == "DataContext");
-        Assert.Equal("Scenario", property.ValueSource); Assert.Null(property.BindingPath); Assert.Null(property.BindingStatus);
+        Assert.Equal("Scenario", property.ValueSource);
+        Assert.Null(property.BindingPath);
+        Assert.Null(property.BindingStatus);
         Assert.False(property.CanWriteSource);
         Assert.False((await client.ValidatePropertyAsync(new(snapshot.Version, root.Id, "DataContext", "Other"))).Success);
         Assert.Contains("Scenario", snapshot.Status);
@@ -52,7 +55,8 @@ public sealed class PreviewScenarioTests
     {
         await using var client = new PreviewClient(PreviewHostUnderTest.ExecutablePath);
         var withoutFactory = await client.RenderAsync(Request(PreviewMode.Compiled, data: "Empty"));
-        Assert.False(withoutFactory.Success); Assert.Contains("parameterless constructor", Errors(withoutFactory));
+        Assert.False(withoutFactory.Success);
+        Assert.Contains("parameterless constructor", Errors(withoutFactory));
         var snapshot = await client.RenderAsync(Request(PreviewMode.Compiled, "CreateView"));
         Assert.True(snapshot.Success, Errors(snapshot));
         Assert.Equal("Constructor dependency", await TextAsync(client, snapshot, "ScenarioMessage"));
@@ -79,7 +83,9 @@ public sealed class PreviewScenarioTests
         var root = Assert.Single(snapshot.Nodes, node => node.Name == "Root");
         var inspection = await client.InspectAsync(new(snapshot.Version, root.Id));
         var context = Assert.Single(inspection.Properties, property => property.Name == "DataContext");
-        Assert.Equal("(null)", context.Value); Assert.Equal("Scenario", context.ValueSource); Assert.Null(context.DataContextType);
+        Assert.Equal("(null)", context.Value);
+        Assert.Equal("Scenario", context.ValueSource);
+        Assert.Null(context.DataContextType);
         Assert.Equal("", await TextAsync(client, snapshot, "ScenarioMessage"));
     }
 
@@ -120,7 +126,8 @@ public sealed class PreviewScenarioTests
         Assert.True(reset.Success, reset.Error);
         Assert.Contains(reset.Inspection.Properties, property => property.Name == "Text" && property.Value == "Design title" && property.ValueSource == "Local (design baseline)");
         var runtime = await client.RenderAsync(request with { Version = 302, UseDesignTimeValues = false });
-        Assert.True(runtime.Success, Errors(runtime)); Assert.Equal("3 orders", await TextAsync(client, runtime, "ScenarioMessage"));
+        Assert.True(runtime.Success, Errors(runtime));
+        Assert.Equal("3 orders", await TextAsync(client, runtime, "ScenarioMessage"));
     }
 
     [Theory]
@@ -144,16 +151,20 @@ public sealed class PreviewScenarioTests
     {
         await using var client = new PreviewClient(PreviewHostUnderTest.ExecutablePath);
         var first = await client.RenderAsync(Request(PreviewMode.Source, data: "InvocationCounter"));
-        Assert.True(first.Success, Errors(first)); Assert.Equal("Invocation 1", await TextAsync(client, first, "ScenarioMessage"));
+        Assert.True(first.Success, Errors(first));
+        Assert.Equal("Invocation 1", await TextAsync(client, first, "ScenarioMessage"));
         using var firstProcess = Process.GetProcessById(client.ProcessId!.Value);
         var second = await client.RenderAsync(Request(PreviewMode.Source, data: "InvocationCounter") with { Version = 302 });
-        Assert.True(second.Success, Errors(second)); Assert.Equal("Invocation 1", await TextAsync(client, second, "ScenarioMessage"));
+        Assert.True(second.Success, Errors(second));
+        Assert.Equal("Invocation 1", await TextAsync(client, second, "ScenarioMessage"));
         Assert.NotEqual(firstProcess.Id, client.ProcessId);
         await firstProcess.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));
         using var secondProcess = Process.GetProcessById(client.ProcessId!.Value);
         var plain = await client.RenderAsync(Request(PreviewMode.Source) with { Scenario = null, Version = 303,
             Text = "<fixture:ScenarioCounterControl xmlns:fixture='clr-namespace:WpfStudio.PreviewFixture' Name='ScenarioMessage'/>" });
-        Assert.True(plain.Success, Errors(plain)); Assert.Null(plain.Scenario); Assert.Null(plain.Build);
+        Assert.True(plain.Success, Errors(plain));
+        Assert.Null(plain.Scenario);
+        Assert.Null(plain.Build);
         Assert.Equal("Invocation 1", await TextAsync(client, plain, "ScenarioMessage"));
         Assert.NotEqual(secondProcess.Id, client.ProcessId);
         await secondProcess.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));
@@ -175,7 +186,8 @@ public sealed class PreviewScenarioTests
     {
         await using var client = new PreviewClient(PreviewHostUnderTest.ExecutablePath);
         var result = await client.RenderAsync(Request(PreviewMode.Source, data: method));
-        Assert.False(result.Success); Assert.Contains(expected, Errors(result));
+        Assert.False(result.Success);
+        Assert.Contains(expected, Errors(result));
     }
 
     [Theory]
@@ -187,7 +199,8 @@ public sealed class PreviewScenarioTests
     {
         await using var client = new PreviewClient(PreviewHostUnderTest.ExecutablePath);
         var result = await client.RenderAsync(Request(PreviewMode.Compiled, view: method));
-        Assert.False(result.Success); Assert.Contains(expected, Errors(result));
+        Assert.False(result.Success);
+        Assert.Contains(expected, Errors(result));
     }
 
     [Fact]
@@ -195,16 +208,22 @@ public sealed class PreviewScenarioTests
     {
         await using var client = new PreviewClient(PreviewHostUnderTest.ExecutablePath);
         var invalid = await client.RenderAsync(Request(PreviewMode.Compiled, "ThrowView", "ParameterData"));
-        Assert.False(invalid.Success); Assert.Contains("parameterless", Errors(invalid)); Assert.DoesNotContain("must not run", Errors(invalid));
+        Assert.False(invalid.Success);
+        Assert.Contains("parameterless", Errors(invalid));
+        Assert.DoesNotContain("must not run", Errors(invalid));
         var instance = await client.RenderAsync(Request(PreviewMode.Source) with
         { Scenario = new("Instance", DataContextFactory: new("WpfStudio.PreviewFixture.InstanceScenarioFactories", "CreateData")) });
-        Assert.False(instance.Success); Assert.Contains("public static", Errors(instance));
+        Assert.False(instance.Success);
+        Assert.Contains("public static", Errors(instance));
         var sourceView = await client.RenderAsync(Request(PreviewMode.Source, view: "CreateView"));
-        Assert.False(sourceView.Success); Assert.Contains("requires Compiled", Errors(sourceView));
+        Assert.False(sourceView.Success);
+        Assert.Contains("requires Compiled", Errors(sourceView));
         var missingAssembly = await client.RenderAsync(Request(PreviewMode.Source, data: "Empty") with { AssemblyPath = null });
-        Assert.False(missingAssembly.Success); Assert.Contains("built project assembly", Errors(missingAssembly));
+        Assert.False(missingAssembly.Success);
+        Assert.Contains("built project assembly", Errors(missingAssembly));
         var oversized = await client.RenderAsync(Request(PreviewMode.Source, data: "Empty", name: new string('x', 129)));
-        Assert.False(oversized.Success); Assert.Contains("at most 128", Errors(oversized));
+        Assert.False(oversized.Success);
+        Assert.Contains("at most 128", Errors(oversized));
     }
 
     [Theory]
@@ -233,17 +252,28 @@ public sealed class PreviewScenarioTests
             }
             Assert.True(marker is not null && File.Exists(marker), "The factory must be entered before testing cancellation or timeout.");
             using var process = Process.GetProcessById(client.ProcessId!.Value);
-            if (cancel) { cancellation.Cancel(); await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending); }
+            if (cancel)
+            {
+                cancellation.Cancel();
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);
+            }
             else await Assert.ThrowsAsync<TimeoutException>(() => pending);
             await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));
-            Assert.False(otherProcess.HasExited); Assert.Null(client.ProcessId);
+            Assert.False(otherProcess.HasExited);
+            Assert.Null(client.ProcessId);
             var recovered = await client.RenderAsync(Request(PreviewMode.Source) with { Scenario = null, Version = 302 });
-            Assert.True(recovered.Success, Errors(recovered)); Assert.Null(recovered.Scenario);
+            Assert.True(recovered.Success, Errors(recovered));
+            Assert.Null(recovered.Scenario);
         }
-        finally { cancellation.Cancel(); if (marker is not null) File.Delete(marker); }
+        finally
+        {
+            cancellation.Cancel();
+            if (marker is not null) File.Delete(marker);
+        }
     }
 
     private static string Errors(PreviewSnapshot snapshot) => string.Join("\n", snapshot.Diagnostics.Select(diagnostic => diagnostic.Message));
+
     private static async Task<string> TextAsync(PreviewClient client, PreviewSnapshot snapshot, string name)
     {
         var node = Assert.Single(snapshot.Nodes, node => node.Name == name);

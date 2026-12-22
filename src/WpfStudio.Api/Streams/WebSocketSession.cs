@@ -24,8 +24,10 @@ public sealed class WebSocketSession : IAsyncDisposable
 {
     /// <summary>The largest message kept whole; a longer one is kept up to here and marked.</summary>
     public const int MaxMessageBytes = 4 * 1024 * 1024;
+
     private static readonly HashSet<string> HandshakeHeaders = new(StringComparer.OrdinalIgnoreCase)
     { "Host", "Connection", "Upgrade", "Sec-WebSocket-Key", "Sec-WebSocket-Version", "Sec-WebSocket-Extensions", "Sec-WebSocket-Protocol", "Content-Length", "Transfer-Encoding" };
+
     private readonly ClientWebSocket _socket;
     private readonly HttpMessageInvoker _invoker;
     private readonly Action<WebSocketMessage> _report;
@@ -36,7 +38,11 @@ public sealed class WebSocketSession : IAsyncDisposable
 
     private WebSocketSession(ClientWebSocket socket, HttpMessageInvoker invoker, Uri address, Action<WebSocketMessage> report, TimeProvider time)
     {
-        _socket = socket; _invoker = invoker; Address = address; _report = report; _time = time;
+        _socket = socket;
+        _invoker = invoker;
+        Address = address;
+        _report = report;
+        _time = time;
     }
 
     public Uri Address { get; }
@@ -102,13 +108,22 @@ public sealed class WebSocketSession : IAsyncDisposable
             socket.Options.KeepAliveInterval = TimeSpan.FromSeconds(30);
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             if (settings.TimeoutSeconds > 0) timeout.CancelAfter(TimeSpan.FromSeconds(settings.TimeoutSeconds));
-            try { await socket.ConnectAsync(target.Address, invoker, timeout.Token).ConfigureAwait(false); }
+            try
+            {
+                await socket.ConnectAsync(target.Address, invoker, timeout.Token).ConfigureAwait(false);
+            }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-            { throw new ApiRequestException($"The server did not accept the connection within {settings.TimeoutSeconds} seconds. Raise the timeout under Settings, or check the address and proxy ({proxy.Describe()})."); }
+            {
+                throw new ApiRequestException($"The server did not accept the connection within {settings.TimeoutSeconds} seconds. Raise the timeout under Settings, or check the address and proxy ({proxy.Describe()}).");
+            }
             catch (WebSocketException exception)
-            { throw new ApiRequestException($"Could not connect to {target.Address}: {exception.Message}{(exception.InnerException is { } inner ? " " + inner.Message : "")} ({proxy.Describe()})", exception); }
+            {
+                throw new ApiRequestException($"Could not connect to {target.Address}: {exception.Message}{(exception.InnerException is { } inner ? " " + inner.Message : "")} ({proxy.Describe()})", exception);
+            }
             catch (HttpRequestException exception)
-            { throw new ApiRequestException($"Could not connect to {target.Address}: {exception.Message} ({proxy.Describe()})", exception); }
+            {
+                throw new ApiRequestException($"Could not connect to {target.Address}: {exception.Message} ({proxy.Describe()})", exception);
+            }
         }
         catch
         {
@@ -130,10 +145,19 @@ public sealed class WebSocketSession : IAsyncDisposable
         try
         {
             if (_socket.State != WebSocketState.Open) throw new ApiRequestException("The connection is closed. Connect again to send.");
-            try { await _socket.SendAsync(bytes, WebSocketMessageType.Text, endOfMessage: true, linked.Token).ConfigureAwait(false); }
-            catch (WebSocketException exception) { throw new ApiRequestException("The message could not be sent: " + exception.Message, exception); }
+            try
+            {
+                await _socket.SendAsync(bytes, WebSocketMessageType.Text, endOfMessage: true, linked.Token).ConfigureAwait(false);
+            }
+            catch (WebSocketException exception)
+            {
+                throw new ApiRequestException("The message could not be sent: " + exception.Message, exception);
+            }
         }
-        finally { _sending.Release(); }
+        finally
+        {
+            _sending.Release();
+        }
         Report(WebSocketDirection.Sent, text, size: bytes.Length);
     }
 
@@ -201,7 +225,10 @@ public sealed class WebSocketSession : IAsyncDisposable
 
     private void Report(WebSocketDirection direction, string text, bool binary = false, long? size = null, bool truncated = false)
     {
-        try { _report(new WebSocketMessage(direction, text, binary, size ?? Encoding.UTF8.GetByteCount(text), _time.GetLocalNow(), truncated)); }
+        try
+        {
+            _report(new WebSocketMessage(direction, text, binary, size ?? Encoding.UTF8.GetByteCount(text), _time.GetLocalNow(), truncated));
+        }
         catch (Exception exception) when (exception is InvalidOperationException or ObjectDisposedException) { }
     }
 
@@ -210,7 +237,10 @@ public sealed class WebSocketSession : IAsyncDisposable
         if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
         await _lifetime.CancelAsync().ConfigureAwait(false);
         _socket.Abort();
-        try { await Completion.ConfigureAwait(false); }
+        try
+        {
+            await Completion.ConfigureAwait(false);
+        }
         catch (Exception exception) when (exception is WebSocketException or OperationCanceledException or ObjectDisposedException) { }
         _socket.Dispose();
         _invoker.Dispose();

@@ -15,6 +15,7 @@ public sealed class XamlNameProjectionShellTests
           <StackPanel><TextBox x:Name="Input"/><TextBlock Text="{Binding Text, ElementName=Input}"/></StackPanel>
         </Window>
         """;
+
     private const string Code = "using System.Windows; namespace ProjectionShell; public partial class View : Window { public View() { InitializeComponent(); } public string Read() => this.Input.Text; }";
     private const string Observer = "namespace ProjectionShell; public partial class View { public string Observe() => this.Input.Text; }";
     private static string Hash(string text) => DocumentStore.Hash(Encoding.UTF8.GetBytes(text));
@@ -137,6 +138,7 @@ public sealed class XamlNameProjectionShellTests
     }
 
     private static bool MissingField(WorkspaceDiagnostic diagnostic) => diagnostic.Id is "CS0103" or "CS1061";
+
     private static async Task<WorkspaceEditResult> RenameAsync(ShellTestContext test, EditorViewModel xaml, string project, string before, string after)
     {
         int position = xaml.State.Content.IndexOf("x:Name=\"" + before, StringComparison.Ordinal) + 8;
@@ -144,6 +146,7 @@ public sealed class XamlNameProjectionShellTests
         return await test.Workspace.RenameAsync(new(xaml.State.Path, position, xaml.State.Version, after, xaml.State.Content, project,
             test.Shell.Documents.Where(document => document.IsXaml).Select(document => new XamlDocumentOverlay(document.State.Path, document.State.Content, document.State.Version)).ToArray()));
     }
+
     private static async Task ApplyAsync(ShellTestContext test, EditorViewModel xaml, WorkspaceEditResult result)
     {
         test.Shell.ActiveDocument = xaml;
@@ -152,6 +155,7 @@ public sealed class XamlNameProjectionShellTests
         test.Shell.ChangeReview.AcceptCommand.Execute(null);
         await operation;
     }
+
     private static async Task FieldsAsync(EditorViewModel editor, string present, string absent)
     {
         int position = editor.State.Content.IndexOf("this.", StringComparison.Ordinal) + 5;
@@ -159,12 +163,14 @@ public sealed class XamlNameProjectionShellTests
         Assert.Contains(completion.Items, item => item.DisplayText == present);
         Assert.DoesNotContain(completion.Items, item => item.DisplayText == absent);
     }
+
     private static async Task ReadyAsync(ShellTestContext test, Task operation)
     {
         await UntilAsync(() => test.Shell.IsPreviewOpen || operation.IsCompleted);
         if (operation.IsCompleted) await operation;
         Assert.True(test.Shell.IsPreviewOpen, test.Shell.Status);
     }
+
     private static async Task UntilAsync(Func<bool> predicate)
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));

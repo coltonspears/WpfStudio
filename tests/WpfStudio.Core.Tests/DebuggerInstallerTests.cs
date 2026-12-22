@@ -23,6 +23,7 @@ public sealed class DebuggerInstallerTests
     private sealed class Server(byte[] archive, Action? license = null) : HttpMessageHandler
     {
         public List<string> Requests { get; } = [];
+
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Requests.Add(request.RequestUri!.ToString());
@@ -83,7 +84,11 @@ public sealed class DebuggerInstallerTests
     {
         var archive = Archive();
         using var cancellation = new CancellationTokenSource();
-        var installer = new DebuggerInstaller(new Server(archive, () => { cancellation.Cancel(); cancellation.Token.ThrowIfCancellationRequested(); }), Directory()) { ExpectedSha256 = Convert.ToHexString(SHA256.HashData(archive)) };
+        var installer = new DebuggerInstaller(new Server(archive, () =>
+        {
+            cancellation.Cancel();
+            cancellation.Token.ThrowIfCancellationRequested();
+        }), Directory()) { ExpectedSha256 = Convert.ToHexString(SHA256.HashData(archive)) };
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => installer.InstallAsync(cancellationToken: cancellation.Token));
         Assert.False(System.IO.Directory.Exists(installer.InstallDirectory));
     }

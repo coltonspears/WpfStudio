@@ -108,11 +108,19 @@ public static class ApiImporter
     {
         var copy = ApiJson.Clone(collection);
         foreach (var variable in copy.Variables.Where(variable => variable.Secret)) variable.Value = "";
-        Scrub(copy.Auth); ScrubProxy(copy.Proxy);
-        foreach (var (request, _) in copy.AllRequests()) { Scrub(request.Auth); ScrubProxy(request.Proxy); }
+        Scrub(copy.Auth);
+        ScrubProxy(copy.Proxy);
+        foreach (var (request, _) in copy.AllRequests())
+        {
+            Scrub(request.Auth);
+            ScrubProxy(request.Proxy);
+        }
         return copy;
 
-        static void ScrubProxy(ProxyOverride proxy) { if (!IsReference(proxy.Password)) proxy.Password = ""; }
+        static void ScrubProxy(ProxyOverride proxy)
+        {
+            if (!IsReference(proxy.Password)) proxy.Password = "";
+        }
     }
 
     /// <summary>Removes what a sign-in holds in clear: tokens, passwords, keys and client secrets typed in, and any OAuth 2.0 token obtained. References to variables stay.</summary>

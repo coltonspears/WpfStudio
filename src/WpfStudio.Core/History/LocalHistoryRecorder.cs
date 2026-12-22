@@ -35,7 +35,11 @@ public sealed class LocalHistoryRecorder : IAsyncDisposable
     public void Record(string path, string text, LocalHistoryReason reason, string? label = null, bool coalesce = false, Encoding? encoding = null)
     {
         if (Store.RelativePath(path) is not { } relative || LocalHistoryRules.IsExcluded(relative)) return;
-        Enqueue(async token => { await Store.AddAsync(path, text, reason, label, coalesce, token, encoding).ConfigureAwait(false); AfterWrite(); });
+        Enqueue(async token =>
+        {
+            await Store.AddAsync(path, text, reason, label, coalesce, token, encoding).ConfigureAwait(false);
+            AfterWrite();
+        });
     }
 
     /// <summary>Queues the file's text as it is on disk when the queue reaches it; nothing when it is missing or too large.</summary>
@@ -80,9 +84,19 @@ public sealed class LocalHistoryRecorder : IAsyncDisposable
         // A queue that has stopped never runs it.
         if (!Enqueue(async token =>
         {
-            try { token.ThrowIfCancellationRequested(); done.TrySetResult(await work(Store, token).ConfigureAwait(false)); }
-            catch (OperationCanceledException) { done.TrySetCanceled(token); }
-            catch (Exception ex) { done.TrySetException(ex); }
+            try
+            {
+                token.ThrowIfCancellationRequested();
+                done.TrySetResult(await work(Store, token).ConfigureAwait(false));
+            }
+            catch (OperationCanceledException)
+            {
+                done.TrySetCanceled(token);
+            }
+            catch (Exception ex)
+            {
+                done.TrySetException(ex);
+            }
         })) done.TrySetCanceled();
         return done.Task;
     }
@@ -97,7 +111,10 @@ public sealed class LocalHistoryRecorder : IAsyncDisposable
         if (_stopPruning.IsCancellationRequested) return;
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, _stopPruning.Token);
         // Given up between steps, a prune leaves texts behind for the next one, never a version without its text.
-        try { await Store.PruneAsync(linked.Token).ConfigureAwait(false); }
+        try
+        {
+            await Store.PruneAsync(linked.Token).ConfigureAwait(false);
+        }
         catch (OperationCanceledException) when (_stopPruning.IsCancellationRequested && !token.IsCancellationRequested) { }
     });
 
@@ -105,7 +122,11 @@ public sealed class LocalHistoryRecorder : IAsyncDisposable
     public Task FlushAsync()
     {
         var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        if (!_queue.Writer.TryWrite(_ => { done.TrySetResult(); return Task.CompletedTask; })) done.TrySetResult();
+        if (!_queue.Writer.TryWrite(_ =>
+        {
+            done.TrySetResult();
+            return Task.CompletedTask;
+        })) done.TrySetResult();
         return done.Task;
     }
 
@@ -123,13 +144,24 @@ public sealed class LocalHistoryRecorder : IAsyncDisposable
         {
             await foreach (var work in _queue.Reader.ReadAllAsync(token).ConfigureAwait(false))
             {
-                try { await work(token).ConfigureAwait(false); _failing = false; }
-                catch (OperationCanceledException) when (token.IsCancellationRequested) { break; }
+                try
+                {
+                    await work(token).ConfigureAwait(false);
+                    _failing = false;
+                }
+                catch (OperationCanceledException) when (token.IsCancellationRequested)
+                {
+                    break;
+                }
                 catch (Exception ex)
                 {
                     if (_failing) continue;
                     _failing = true;
-                    try { _reportFailure(ex); } catch (Exception) { /* Reporting must not end the queue. */ }
+                    try
+                    {
+                        _reportFailure(ex);
+                    }
+                    catch (Exception) { /* Reporting must not end the queue. */ }
                 }
             }
         }
@@ -138,7 +170,10 @@ public sealed class LocalHistoryRecorder : IAsyncDisposable
         // whoever waits on a flush or a queued operation hears back instead of waiting forever.
         while (_queue.Reader.TryRead(out var left))
         {
-            try { await left(token).ConfigureAwait(false); }
+            try
+            {
+                await left(token).ConfigureAwait(false);
+            }
             catch (Exception) { /* Cancelled on purpose; nothing is written. */ }
         }
     }
@@ -148,15 +183,25 @@ public sealed class LocalHistoryRecorder : IAsyncDisposable
     {
         _queue.Writer.TryComplete();
         await _stopPruning.CancelAsync().ConfigureAwait(false);
-        try { await _worker.WaitAsync(timeout).ConfigureAwait(false); }
-        catch (TimeoutException) { await _stop.CancelAsync().ConfigureAwait(false); }
+        try
+        {
+            await _worker.WaitAsync(timeout).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            await _stop.CancelAsync().ConfigureAwait(false);
+        }
     }
 
     public async ValueTask DisposeAsync()
     {
         await StopAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
         await _stop.CancelAsync().ConfigureAwait(false);
-        try { await _worker.ConfigureAwait(false); } catch (OperationCanceledException) { }
+        try
+        {
+            await _worker.ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) { }
         _stop.Dispose();
         _stopPruning.Dispose();
     }

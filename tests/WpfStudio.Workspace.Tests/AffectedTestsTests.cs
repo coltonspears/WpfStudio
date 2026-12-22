@@ -16,15 +16,19 @@ public sealed class AffectedTestsTests
             public sealed class FactAttribute : System.Attribute { }
         }
         """;
+
     private const string Money = "namespace Shop.Core;\npublic record Money(decimal Amount);\n";
+
     private const string Cart = """
         using Shop.Core;
         namespace Shop;
         public class Cart { public Money Total { get; } = new(0); public void Add(string item) { } public static string Describe() => ""; }
         public static class CartExtensions { public static string Fill(this string item) => item; }
         """;
+
     private const string Price = "namespace Shop;\npublic class Price { public decimal Value { get; set; } }\n";
     private const string Unused = "namespace Other;\npublic class Unused { }\n";
+
     private const string CartTests = """
         using Xunit;
         namespace Shop.Tests;
@@ -34,6 +38,7 @@ public sealed class AffectedTestsTests
             [Fact] public void Counts() { var total = 1 + 1; }
         }
         """;
+
     private const string PriceTests = """
         using Xunit;
         namespace Shop.Tests;
@@ -44,6 +49,7 @@ public sealed class AffectedTestsTests
             [Fact] public void Compares() { }
         }
         """;
+
     private const string HelperTests = """
         using Xunit;
         namespace Shop.Tests;
@@ -59,6 +65,7 @@ public sealed class AffectedTestsTests
             [Fact] public void Other() { }
         }
         """;
+
     private const string FillTests = """
         using Xunit;
         namespace Shop.Tests;
@@ -133,6 +140,7 @@ public sealed class AffectedTestsTests
 
         public async Task<AffectedTestsResult> AffectedAsync(int budget, params string[] changed) =>
             await AffectedTests.FindAsync(Solution, await TestsAsync(), changed, budget, CancellationToken.None);
+
         public Task<AffectedTestsResult> AffectedAsync(params string[] changed) => AffectedAsync(AffectedTestsRequest.DefaultBudget, changed);
 
         public void Dispose() => _workspace.Dispose();

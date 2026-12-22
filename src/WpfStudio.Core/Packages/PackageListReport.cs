@@ -66,7 +66,10 @@ public static partial class PackageListReader
             using var json = JsonDocument.Parse(standardOutput[start.Index..]);
             report = Parse(json.RootElement);
         }
-        catch (JsonException) { throw new PackageListException(Tail(standardOutput + standardError, "dotnet list package wrote a report that could not be read.")); }
+        catch (JsonException)
+        {
+            throw new PackageListException(Tail(standardOutput + standardError, "dotnet list package wrote a report that could not be read."));
+        }
         // A failed run can still list the projects it read; with none of them it has nothing but its problems to say.
         if (exitCode != 0 && report.Projects.All(project => project.Frameworks.Count == 0))
             throw new PackageListException(report.ProblemText is { Length: > 0 } problems ? problems : Tail(standardOutput + standardError, $"dotnet list package exited with code {exitCode}."));

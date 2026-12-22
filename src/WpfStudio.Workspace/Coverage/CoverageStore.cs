@@ -54,13 +54,19 @@ public sealed class CoverageStore(string dataDirectory)
             var result = CoverageMerger.Merge([read], new CoveragePathMapper(workspaceFiles), saved.Collector, saved.RanAt, path => stamps.GetValueOrDefault(path), cancellationToken);
             return (result, saved.Notes ?? []);
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException or XmlException) { return null; }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException or XmlException)
+        {
+            return null;
+        }
     }
 
     public void Delete(string workspacePath)
     {
         var folder = FolderFor(workspacePath);
-        try { if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true); }
+        try
+        {
+            if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+        }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { } // Read again next time, and replaced by the next run.
     }
 

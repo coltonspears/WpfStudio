@@ -22,10 +22,15 @@ public sealed class DesktopService : IDesktopService
     public void Reveal(string path)
     {
         var start = new ProcessStartInfo("explorer.exe") { UseShellExecute = true };
-        if (File.Exists(path)) { start.ArgumentList.Add("/select,"); start.ArgumentList.Add(path); }
+        if (File.Exists(path))
+        {
+            start.ArgumentList.Add("/select,");
+            start.ArgumentList.Add(path);
+        }
         else start.ArgumentList.Add(path);
         Process.Start(start);
     }
+
     public void OpenUrl(string url)
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("https" or "http")) throw new InvalidOperationException("Only web addresses can be opened.");
@@ -51,16 +56,31 @@ public sealed class ClipboardService : IClipboardService
 {
     /// <summary>For views, which XAML creates out of the container's reach. It holds no state; view models take <see cref="IClipboardService"/>.</summary>
     public static ClipboardService Shared { get; } = new();
+
     public bool TrySetText(string text)
     {
         // Another application can hold the clipboard open at any moment.
-        try { Clipboard.SetText(text); return true; }
-        catch (Exception ex) when (ex is System.Runtime.InteropServices.ExternalException or InvalidOperationException) { return false; }
+        try
+        {
+            Clipboard.SetText(text);
+            return true;
+        }
+        catch (Exception ex) when (ex is System.Runtime.InteropServices.ExternalException or InvalidOperationException)
+        {
+            return false;
+        }
     }
+
     public string? TryGetText()
     {
-        try { return Clipboard.ContainsText() ? Clipboard.GetText() : null; }
-        catch (Exception ex) when (ex is System.Runtime.InteropServices.ExternalException or InvalidOperationException) { return null; }
+        try
+        {
+            return Clipboard.ContainsText() ? Clipboard.GetText() : null;
+        }
+        catch (Exception ex) when (ex is System.Runtime.InteropServices.ExternalException or InvalidOperationException)
+        {
+            return null;
+        }
     }
 }
 
@@ -75,26 +95,37 @@ public sealed class DesktopDialogs(Func<Window?>? owner = null, IThemeService? t
     private readonly Func<Window?> _owner = owner ?? ShownMainWindow;
     // Before the window is shown, or after it closed, WPF rejects it as an owner.
     private static Window? ShownMainWindow() => Application.Current?.MainWindow is { } main && new WindowInteropHelper(main).Handle != 0 ? main : null;
+
     private MessageBoxResult Show(string message, string title, MessageBoxButton buttons, MessageBoxImage image) =>
         _owner() is { } window ? MessageBox.Show(window, message, title, buttons, image) : MessageBox.Show(message, title, buttons, image);
+
     public Task<string?> OpenFileAsync(string title, string filter, string? initialDirectory = null)
     {
         var dialog = new OpenFileDialog { Title = title, Filter = filter, InitialDirectory = initialDirectory ?? "", CheckFileExists = true };
         return Task.FromResult(dialog.ShowDialog(_owner()) == true ? dialog.FileName : null);
     }
+
     public Task<string?> SaveFileAsync(string title, string filter, string? suggestedFileName = null)
     {
         var dialog = new SaveFileDialog { Title = title, Filter = filter, FileName = suggestedFileName ?? "", OverwritePrompt = true };
         return Task.FromResult(dialog.ShowDialog(_owner()) == true ? dialog.FileName : null);
     }
+
     public Task<string?> OpenFolderAsync(string title, string? initialDirectory = null)
     {
         var dialog = new OpenFolderDialog { Title = title, InitialDirectory = initialDirectory ?? "" };
         return Task.FromResult(dialog.ShowDialog(_owner()) == true ? dialog.FolderName : null);
     }
+
     public Task<bool> ConfirmAsync(string title, string message) => Task.FromResult(Show(message, title, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes);
     public Task<SaveDecision> AskSaveAsync(string documentName) => Task.FromResult(Show($"Save changes to {documentName}?", "Unsaved changes", MessageBoxButton.YesNoCancel, MessageBoxImage.Question) switch { MessageBoxResult.Yes => SaveDecision.Save, MessageBoxResult.No => SaveDecision.Discard, _ => SaveDecision.Cancel });
-    public Task ShowErrorAsync(string title, string message) { Show(message, title, MessageBoxButton.OK, MessageBoxImage.Error); return Task.CompletedTask; }
+
+    public Task ShowErrorAsync(string title, string message)
+    {
+        Show(message, title, MessageBoxButton.OK, MessageBoxImage.Error);
+        return Task.CompletedTask;
+    }
+
     public Task<string?> PromptAsync(string title, string message, string defaultValue = "")
     {
         // This small presentation-only dialog lives behind the application dialog boundary.
@@ -102,14 +133,20 @@ public sealed class DesktopDialogs(Func<Window?>? owner = null, IThemeService? t
         var ok = new Button { Content = "Continue", IsDefault = true, MinWidth = 88, Style = Application.Current?.TryFindResource("AccentButton") as Style };
         var cancel = new Button { Content = "Cancel", IsCancel = true, MinWidth = 80, Margin = new Thickness(8, 0, 0, 0) };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
-        buttons.Children.Add(ok); buttons.Children.Add(cancel);
+        buttons.Children.Add(ok);
+        buttons.Children.Add(cancel);
         var stack = new StackPanel { Margin = new Thickness(24, 20, 24, 20) };
         stack.Children.Add(new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap, MaxWidth = 540 });
-        stack.Children.Add(input); stack.Children.Add(buttons);
+        stack.Children.Add(input);
+        stack.Children.Add(buttons);
         var window = new Window { Title = title, Content = stack, SizeToContent = SizeToContent.WidthAndHeight, ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterOwner, Owner = _owner(), Background = Application.Current?.TryFindResource("SurfaceBrush") as Brush ?? SystemColors.WindowBrush, Foreground = Application.Current?.TryFindResource("TextBrush") as Brush ?? SystemColors.WindowTextBrush };
         ok.Click += (_, _) => window.DialogResult = true;
         theme?.Track(window);
-        window.ContentRendered += (_, _) => { input.Focus(); input.SelectAll(); };
+        window.ContentRendered += (_, _) =>
+        {
+            input.Focus();
+            input.SelectAll();
+        };
         return Task.FromResult(window.ShowDialog() == true ? input.Text : null);
     }
 }

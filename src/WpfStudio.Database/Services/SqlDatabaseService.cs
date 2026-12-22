@@ -20,6 +20,7 @@ public sealed class SqlDatabaseService : IDatabaseService
         _logger = logger ?? NullLogger<SqlDatabaseService>.Instance;
         _time = time ?? TimeProvider.System;
     }
+
     public static string BuildConnectionString(ConnectionProfile profile, string? database = null)
     {
         if (string.IsNullOrWhiteSpace(profile.Server)) throw new ArgumentException("Enter a SQL Server name.");
@@ -175,7 +176,10 @@ public sealed class SqlDatabaseService : IDatabaseService
                 await using var command = new SqlCommand(batch.Text, connection) { CommandTimeout = 0 };
                 using var registration = cancellationToken.Register(() =>
                 {
-                    try { command.Cancel(); }
+                    try
+                    {
+                        command.Cancel();
+                    }
                     catch (Exception ex) when (ex is ObjectDisposedException or InvalidOperationException or SqlException) { }
                 });
                 await using var reader = await command.ExecuteReaderAsync(CommandBehavior.SequentialAccess, cancellationToken).ConfigureAwait(false);
@@ -276,7 +280,10 @@ public sealed class SqlDatabaseService : IDatabaseService
                 int count = await text.ReadBlockAsync(chars.AsMemory(0, maximumCharacters + 1), cancellationToken).ConfigureAwait(false);
                 return (new string(chars, 0, Math.Min(count, maximumCharacters)), count > maximumCharacters);
             }
-            finally { ArrayPool<char>.Shared.Return(chars); }
+            finally
+            {
+                ArrayPool<char>.Shared.Return(chars);
+            }
         }
         if (type is "binary" or "varbinary" or "image" or "timestamp")
         {
@@ -288,7 +295,10 @@ public sealed class SqlDatabaseService : IDatabaseService
                 int count = await stream.ReadAtLeastAsync(bytes.AsMemory(0, maximumBytes + 1), maximumBytes + 1, throwOnEndOfStream: false, cancellationToken).ConfigureAwait(false);
                 return ((maximumCharacters < 2 ? "" : "0x") + Convert.ToHexString(bytes.AsSpan(0, Math.Min(count, maximumBytes))), count > maximumBytes);
             }
-            finally { ArrayPool<byte>.Shared.Return(bytes); }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(bytes);
+            }
         }
         // Dates are written out in full and in sortable order. The general conversion gives "06/15/2024 13:45:30": month first, a
         // midnight time on every date, and no fractions of a second, so two values a millisecond apart look the same.
@@ -319,7 +329,14 @@ public sealed class SqlDatabaseService : IDatabaseService
         {
             using var process = Process.Start(start);
             if (process is null) return [];
-            using var kill = deadline.Token.Register(() => { try { if (!process.HasExited) process.Kill(true); } catch (InvalidOperationException) { } catch (System.ComponentModel.Win32Exception) { } });
+            using var kill = deadline.Token.Register(() =>
+            {
+                try
+                {
+                    if (!process.HasExited) process.Kill(true);
+                }
+                catch (InvalidOperationException) { } catch (System.ComponentModel.Win32Exception) { }
+            });
             var output = process.StandardOutput.ReadToEndAsync(deadline.Token);
             var error = process.StandardError.ReadToEndAsync(deadline.Token);
             await process.WaitForExitAsync(deadline.Token).ConfigureAwait(false);
@@ -327,9 +344,18 @@ public sealed class SqlDatabaseService : IDatabaseService
             await error.ConfigureAwait(false);
             return process.ExitCode == 0 ? WpfStudio.Core.Inputs.SqlServerChoices.ParseLocalDbInfo(text) : [];
         }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { return []; }
-        catch (System.ComponentModel.Win32Exception) { return []; }
-        catch (InvalidOperationException) { return []; }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return [];
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            return [];
+        }
+        catch (InvalidOperationException)
+        {
+            return [];
+        }
     }
 
     private string FindSqlLocalDb()

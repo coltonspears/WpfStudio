@@ -138,7 +138,10 @@ public sealed partial class DevOpsAccessViewModel(IDevOpsHost host) : Observable
                 DeleteSourceBranch = DeleteSourceBranch, CompleteWorkItems = CompleteWorkItems
             });
         }
-        catch (Exception ex) when (ex is not OperationCanceledException) { host.ReportError(ex); }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            host.ReportError(ex);
+        }
     }
 
     [RelayCommand]

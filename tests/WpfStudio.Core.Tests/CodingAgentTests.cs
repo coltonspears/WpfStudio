@@ -99,9 +99,16 @@ public sealed class CodingAgentTests
             await File.WriteAllTextAsync(Path.Combine(directory, AgentSettingsStore.FileName), "{ not json");
             Assert.Equal(("claude", true, 0), await Read());
 
-            async Task<(string, bool, int)> Read() { var settings = await store.LoadAsync(); return (settings.DefaultAgent, settings.ConnectToTools, settings.Agents.Count); }
+            async Task<(string, bool, int)> Read()
+            {
+                var settings = await store.LoadAsync();
+                return (settings.DefaultAgent, settings.ConnectToTools, settings.Agents.Count);
+            }
         }
-        finally { if (Directory.Exists(directory)) Directory.Delete(directory, true); }
+        finally
+        {
+            if (Directory.Exists(directory)) Directory.Delete(directory, true);
+        }
     }
 
     [Fact]
@@ -140,7 +147,10 @@ public sealed class CodingAgentTests
             Assert.Equal(Damaged, await File.ReadAllTextAsync(path + ".bak"));
             Assert.Equal("{ also damaged", await File.ReadAllTextAsync(Path.Combine(directory, "agents.json.2.bak")));
         }
-        finally { if (Directory.Exists(directory)) Directory.Delete(directory, true); }
+        finally
+        {
+            if (Directory.Exists(directory)) Directory.Delete(directory, true);
+        }
     }
 
     // ---- detection ----
@@ -512,6 +522,9 @@ public sealed class CodingAgentTests
             Assert.False(AgentSettingsStore.DeleteRetiredFiles(directory));
             Assert.False(AgentSettingsStore.DeleteRetiredFiles(Path.Combine(directory, "missing")));
         }
-        finally { Directory.Delete(directory, recursive: true); }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
     }
 }

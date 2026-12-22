@@ -21,14 +21,25 @@ internal static class PasteAsJsonClasses
     {
         if (json.Trim().Length == 0) return (null, [], "The clipboard holds no JSON. Copy a JSON sample, such as a response body, and try again.");
         JsonNode? sample;
-        try { sample = JsonNode.Parse(json, documentOptions: new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip }); }
-        catch (JsonException exception) { return (null, [], "The clipboard does not hold JSON: " + exception.Message); }
+        try
+        {
+            sample = JsonNode.Parse(json, documentOptions: new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
+        }
+        catch (JsonException exception)
+        {
+            return (null, [], "The clipboard does not hold JSON: " + exception.Message);
+        }
         if (sample is not (JsonObject or JsonArray)) return (null, [], NoObjects);
         var options = new CSharpGeneratorOptions { Namespace = "", Features = OutputFeatures.AttributesOnly, TopLevelName = RootName };
         GeneratedCode generated;
-        try { generated = CSharpCodeGenerator.Generate(JsonSampleInferrer.Infer([sample], options), options); }
+        try
+        {
+            generated = CSharpCodeGenerator.Generate(JsonSampleInferrer.Infer([sample], options), options);
+        }
         catch (Exception exception) when (exception is JsonException or FormatException or InvalidOperationException)
-        { return (null, [], "The JSON on the clipboard could not be read: " + exception.Message); }
+        {
+            return (null, [], "The JSON on the clipboard could not be read: " + exception.Message);
+        }
         var (code, usings) = PasteAsGeneratedCode.SplitHeader(generated.Preview);
         if (code.Length == 0 || generated.Warnings.Any(warning => warning.StartsWith("There are no objects", StringComparison.Ordinal)))
             return (null, [], NoObjects);

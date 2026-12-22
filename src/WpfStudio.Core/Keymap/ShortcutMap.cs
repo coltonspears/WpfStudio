@@ -20,7 +20,11 @@ public sealed class ShortcutMap
     {
         foreach (var (id, shortcuts) in defaults)
         {
-            if (_defaults.TryGetValue(id, out var existing)) { _defaults[id] = [.. existing.Concat(shortcuts).Distinct()]; continue; }
+            if (_defaults.TryGetValue(id, out var existing))
+            {
+                _defaults[id] = [.. existing.Concat(shortcuts).Distinct()];
+                continue;
+            }
             _order.Add(id);
             _defaults[id] = [.. shortcuts.Distinct()];
         }
@@ -51,7 +55,11 @@ public sealed class ShortcutMap
         else _overrides[id] = list;
     }
 
-    public void Add(string id, Shortcut shortcut) { if (!Current(id).Contains(shortcut)) Set(id, [.. Current(id), shortcut]); }
+    public void Add(string id, Shortcut shortcut)
+    {
+        if (!Current(id).Contains(shortcut)) Set(id, [.. Current(id), shortcut]);
+    }
+
     public void Remove(string id, Shortcut shortcut) => Set(id, Current(id).Where(item => item != shortcut));
     public void Reset(string id) => _overrides.Remove(id);
     public void ResetAll() => _overrides.Clear();

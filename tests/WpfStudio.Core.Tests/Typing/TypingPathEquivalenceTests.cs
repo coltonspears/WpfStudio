@@ -105,12 +105,15 @@ public sealed class TypingPathEquivalenceTests
         for (int round = 0; round < 200; round++)
         {
             var hints = Enumerable.Range(0, random.Next(0, 60)).Select(i => new InlayHint(random.Next(0, 400), "h" + i, i % 2 == 0 ? "Type" : "Parameter")).ToArray();
-            var original = new OriginalInlayHints(); original.Set(hints);
-            var points = new ShiftingPoints<InlayHint>(); points.Set(hints.Select(hint => (hint.Position, hint)));
+            var original = new OriginalInlayHints();
+            original.Set(hints);
+            var points = new ShiftingPoints<InlayHint>();
+            points.Set(hints.Select(hint => (hint.Position, hint)));
             for (int edit = 0; edit < 40; edit++)
             {
                 int offset = random.Next(0, 420), removed = random.Next(3) == 0 ? random.Next(1, 30) : 0, inserted = random.Next(3) == 0 ? 0 : random.Next(1, 20);
-                original.Shift(offset, removed, inserted); points.Shift(offset, removed, inserted);
+                original.Shift(offset, removed, inserted);
+                points.Shift(offset, removed, inserted);
                 Assert.Equal(original.Hints, Enumerable.Range(0, points.Count).Select(index => points[index].Value with { Position = points[index].Position }));
                 int probe = random.Next(0, 450);
                 Assert.Equal(original.Hints.Count(hint => hint.Position < probe), points.FirstAtOrAfter(probe));

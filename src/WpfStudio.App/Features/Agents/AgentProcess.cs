@@ -61,8 +61,14 @@ public static class AgentConnectionFile
     public static void DeleteLeftovers(string dataDirectory)
     {
         string[] names;
-        try { names = Directory.Exists(dataDirectory) ? [.. Directory.EnumerateFiles(dataDirectory, "agent-mcp*.json").Select(Path.GetFileName).OfType<string>()] : []; }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return; }
+        try
+        {
+            names = Directory.Exists(dataDirectory) ? [.. Directory.EnumerateFiles(dataDirectory, "agent-mcp*.json").Select(Path.GetFileName).OfType<string>()] : [];
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return;
+        }
         foreach (var name in AgentConnectionFileName.Leftovers(names, Environment.ProcessId, IsWpfStudio)) Delete(Path.Combine(dataDirectory, name));
     }
 
@@ -75,7 +81,10 @@ public static class AgentConnectionFile
             using var current = System.Diagnostics.Process.GetCurrentProcess();
             return !process.HasExited && string.Equals(process.ProcessName, current.ProcessName, StringComparison.OrdinalIgnoreCase);
         }
-        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception) { return false; }
+        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            return false;
+        }
     }
 
     public static Task WriteAsync(string path, Uri endpoint, string token, CancellationToken cancellationToken = default) =>
@@ -84,7 +93,10 @@ public static class AgentConnectionFile
     /// <summary>Deletes the file if it is there. A file that cannot be deleted now is deleted at the next start.</summary>
     public static void Delete(string path)
     {
-        try { if (File.Exists(path)) File.Delete(path); }
+        try
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
     }
 }

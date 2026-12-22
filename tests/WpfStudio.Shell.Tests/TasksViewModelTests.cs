@@ -265,7 +265,9 @@ public sealed class TasksViewModelTests
             dispatcher.BeginInvoke(async () =>
             {
                 var root = Path.Combine(Path.GetTempPath(), "WpfStudio-Tasks-" + Guid.NewGuid().ToString("N"));
-                Directory.CreateDirectory(Path.Combine(root, ".wpfstudio")); Directory.CreateDirectory(Path.Combine(root, ".vscode")); Directory.CreateDirectory(Path.Combine(root, "data"));
+                Directory.CreateDirectory(Path.Combine(root, ".wpfstudio"));
+                Directory.CreateDirectory(Path.Combine(root, ".vscode"));
+                Directory.CreateDirectory(Path.Combine(root, "data"));
                 var ui = new DispatcherPost(dispatcher);
                 var terminal = new TerminalViewModel(ui) { WorkingDirectory = root };
                 var host = new FakeTaskHost(root, terminal);
@@ -278,18 +280,26 @@ public sealed class TasksViewModelTests
                     await test(tasks, host, messenger);
                     result.TrySetResult();
                 }
-                catch (Exception exception) { result.TrySetException(exception); }
+                catch (Exception exception)
+                {
+                    result.TrySetException(exception);
+                }
                 finally
                 {
                     tasks.Dispose();
                     await terminal.DisposeAsync();
-                    try { Directory.Delete(root, true); } catch (IOException) { }
+                    try
+                    {
+                        Directory.Delete(root, true);
+                    }
+                    catch (IOException) { }
                     dispatcher.BeginInvokeShutdown(DispatcherPriority.Background);
                 }
             });
             Dispatcher.Run();
         }) { IsBackground = true, Name = "Tasks test" };
-        thread.SetApartmentState(ApartmentState.STA); thread.Start();
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
         return result.Task.WaitAsync(TimeSpan.FromSeconds(90));
     }
 
@@ -317,6 +327,7 @@ public sealed class TasksViewModelTests
         public IReadOnlyList<string> ProjectDirectories => [Path.Combine(Root, "src", "App")];
         public void ShowTerminal() => TerminalShown = true;
         public void TaskDiagnosticsChanged() => DiagnosticsChanges++;
+
         public async Task<bool> ReviewAndSaveAsync(string path, string before, string after, string title)
         {
             Reviewed.Add(path);
@@ -324,18 +335,37 @@ public sealed class TasksViewModelTests
             await File.WriteAllTextAsync(path, after);
             return true;
         }
+
         public Task OpenTasksFileAsync(string path, string template, int line) => Task.CompletedTask;
 
         public string? WorkspacePath => Path.Combine(Root, "App.sln");
         public IReadOnlyList<string> WorkspaceFiles => [];
         public IReadOnlyList<string> OpenDocumentPaths => [.. Buffers.Keys];
-        public event Action? DocumentsChanged { add { } remove { } }
+
+        public event Action? DocumentsChanged
+        {
+            add { }
+            remove { }
+        }
+
         public IReadOnlyDictionary<string, string> OpenDocumentTexts() => Buffers;
         public (string Path, int Line)? ActiveLocation => null;
         public string? SelectedExplorerFile => null;
         IUserDialogService App.Features.Workbench.IWorkbenchHost.Dialogs => Dialogs;
         public CancellationToken Lifetime => CancellationToken.None;
-        public async Task GuardAsync(Func<Task> action) { try { await action(); } catch (Exception ex) { Status = ex.Message; } }
+
+        public async Task GuardAsync(Func<Task> action)
+        {
+            try
+            {
+                await action();
+            }
+            catch (Exception ex)
+            {
+                Status = ex.Message;
+            }
+        }
+
         public void ReportStatus(string status) => Status = status;
         public Task NavigateAsync(string path, int line, int column) => Task.CompletedTask;
         public Task OpenDocumentAsync(string path) => Task.CompletedTask;

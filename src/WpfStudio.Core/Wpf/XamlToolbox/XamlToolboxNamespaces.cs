@@ -55,15 +55,31 @@ public static partial class XamlToolboxNamespaces
         int i = 0;
         while ((i = document.IndexOf('<', i)) >= 0)
         {
-            if (string.CompareOrdinal(document, i, "<!--", 0, 4) == 0) { var close = document.IndexOf("-->", i, StringComparison.Ordinal); if (close < 0) return null; i = close + 3; continue; }
-            if (i + 1 < document.Length && document[i + 1] is '?' or '!') { var close = document.IndexOf('>', i); if (close < 0) return null; i = close + 1; continue; }
+            if (string.CompareOrdinal(document, i, "<!--", 0, 4) == 0)
+            {
+                var close = document.IndexOf("-->", i, StringComparison.Ordinal);
+                if (close < 0) return null;
+                i = close + 3;
+                continue;
+            }
+            if (i + 1 < document.Length && document[i + 1] is '?' or '!')
+            {
+                var close = document.IndexOf('>', i);
+                if (close < 0) return null;
+                i = close + 1;
+                continue;
+            }
             int nameEnd = i + 1;
             while (nameEnd < document.Length && !char.IsWhiteSpace(document[nameEnd]) && document[nameEnd] is not ('>' or '/')) nameEnd++;
             char quote = '\0';
             for (int j = nameEnd; j < document.Length; j++)
             {
                 char c = document[j];
-                if (quote != '\0') { if (c == quote) quote = '\0'; continue; }
+                if (quote != '\0')
+                {
+                    if (c == quote) quote = '\0';
+                    continue;
+                }
                 if (c is '"' or '\'') quote = c;
                 else if (c == '>') return (i, nameEnd, j + 1);
                 else if (c == '<') return null;
@@ -75,6 +91,7 @@ public static partial class XamlToolboxNamespaces
 
     [GeneratedRegex(@"\bxmlns(?::(?<prefix>[A-Za-z_][\w.-]*))?\s*=\s*(?<q>[""'])(?<value>.*?)\k<q>", RegexOptions.Singleline)]
     private static partial Regex Declarations();
+
     [GeneratedRegex(@"\bx:Class\s*=\s*(?<q>[""'])(?<name>[^""']*)\k<q>")]
     private static partial Regex ClassAttribute();
 }

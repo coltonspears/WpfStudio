@@ -15,27 +15,33 @@ internal static class DiffPalette
 {
     public static Color Color(FrameworkElement owner, string key, Color fallback) => (owner.TryFindResource(key) as SolidColorBrush)?.Color ?? fallback;
     public static Brush Brush(FrameworkElement owner, string key, Brush fallback) => owner.TryFindResource(key) as Brush ?? fallback;
+
     public static Brush Tint(Color color, byte alpha)
     {
         var brush = new SolidColorBrush(System.Windows.Media.Color.FromArgb(alpha, color.R, color.G, color.B));
         brush.Freeze();
         return brush;
     }
+
     private static bool IsLight(FrameworkElement owner) => owner.TryFindResource(Palette.ResourceKey) is Palette { IsLight: true };
+
     public static (Brush Line, Brush Word, Color Solid) Removed(FrameworkElement owner)
     {
         var color = Color(owner, "DangerBrush", Colors.IndianRed);
         return IsLight(owner) ? (Tint(color, 36), Tint(color, 84), color) : (Tint(color, 30), Tint(color, 78), color);
     }
+
     public static (Brush Line, Brush Word, Color Solid) Added(FrameworkElement owner)
     {
         var color = Color(owner, "SuccessBrush", Colors.SeaGreen);
         return IsLight(owner) ? (Tint(color, 36), Tint(color, 84), color) : (Tint(color, 28), Tint(color, 74), color);
     }
+
     public static Brush Filler(FrameworkElement owner)
     {
         var color = Color(owner, "BorderBrush", Colors.Gray);
-        var pen = new Pen(new SolidColorBrush(color), 1); pen.Freeze();
+        var pen = new Pen(new SolidColorBrush(color), 1);
+        pen.Freeze();
         var drawing = new GeometryDrawing(null, pen, Geometry.Parse("M0,8 L8,0 M-2,2 L2,-2 M6,10 L10,6"));
         var brush = new DrawingBrush(drawing) { TileMode = TileMode.Tile, Viewport = new Rect(0, 0, 8, 8), ViewportUnits = BrushMappingMode.Absolute, Viewbox = new Rect(0, 0, 8, 8), ViewboxUnits = BrushMappingMode.Absolute };
         brush.Freeze();
@@ -92,7 +98,8 @@ internal sealed class DiffBackgroundRenderer(FrameworkElement owner, Func<IReadO
     private void DrawSeparator(DrawingContext drawing, Rect rect, DiffDisplayLine line)
     {
         drawing.DrawRectangle(DiffPalette.Brush(owner, "RaisedBrush", Brushes.DimGray), null, rect);
-        var border = new Pen(DiffPalette.Brush(owner, "BorderBrush", Brushes.Gray), 1); border.Freeze();
+        var border = new Pen(DiffPalette.Brush(owner, "BorderBrush", Brushes.Gray), 1);
+        border.Freeze();
         drawing.DrawLine(border, new Point(rect.Left, rect.Top + 0.5), new Point(rect.Right, rect.Top + 0.5));
         drawing.DrawLine(border, new Point(rect.Left, rect.Bottom - 0.5), new Point(rect.Right, rect.Bottom - 0.5));
         string label = $"⋯   {line.HiddenRows} unchanged line{(line.HiddenRows == 1 ? "" : "s")} · click to show";
@@ -116,6 +123,7 @@ internal sealed class DiffLineNumberMargin(FrameworkElement owner, Func<IReadOnl
     // drawn: each read made a typeface and asked for the display's scale, and the margin is drawn again on every scroll step.
     private Typeface? _typeface;
     private double _fontSize, _pixelsPerDip;
+
     private void ReadFont()
     {
         _typeface = new(owner.GetValue(TextElement.FontFamilyProperty) as FontFamily ?? new FontFamily("Consolas"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
@@ -129,26 +137,44 @@ internal sealed class DiffLineNumberMargin(FrameworkElement owner, Func<IReadOnl
         return new(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, _typeface!, _fontSize, brush, _pixelsPerDip);
     }
 
-    private double ColumnWidth { get { ReadFont(); return Text(new string('9', _digits), Brushes.Black).WidthIncludingTrailingWhitespace; } }
+    private double ColumnWidth
+    {
+        get
+        {
+            ReadFont();
+            return Text(new string('9', _digits), Brushes.Black).WidthIncludingTrailingWhitespace;
+        }
+    }
 
     protected override Size MeasureOverride(Size availableSize) =>
         new(Gap + ColumnWidth * (columns == DiffNumberColumns.Both ? 2 : 1) + (columns == DiffNumberColumns.Both ? Gap : 0) + MarkerWidth + 6, 0);
 
     protected override void OnTextViewChanged(TextView oldTextView, TextView newTextView)
     {
-        if (oldTextView is not null) { oldTextView.VisualLinesChanged -= Changed; oldTextView.ScrollOffsetChanged -= Changed; }
+        if (oldTextView is not null)
+        {
+            oldTextView.VisualLinesChanged -= Changed;
+            oldTextView.ScrollOffsetChanged -= Changed;
+        }
         base.OnTextViewChanged(oldTextView, newTextView);
-        if (newTextView is not null) { newTextView.VisualLinesChanged += Changed; newTextView.ScrollOffsetChanged += Changed; }
+        if (newTextView is not null)
+        {
+            newTextView.VisualLinesChanged += Changed;
+            newTextView.ScrollOffsetChanged += Changed;
+        }
         InvalidateVisual();
     }
+
     private void Changed(object? sender, EventArgs args) => InvalidateVisual();
+
     /// <summary>Call after the displayed lines change: the gutter width follows the largest line number.</summary>
     public void Refresh()
     {
         int max = 0;
         foreach (var line in lines()) max = Math.Max(max, Math.Max(line.OldLine ?? 0, line.NewLine ?? 0));
         _digits = Math.Max(3, max.ToString(CultureInfo.InvariantCulture).Length);
-        InvalidateMeasure(); InvalidateVisual();
+        InvalidateMeasure();
+        InvalidateVisual();
     }
 
     protected override void OnRender(DrawingContext drawing)
@@ -173,7 +199,11 @@ internal sealed class DiffLineNumberMargin(FrameworkElement owner, Func<IReadOnl
                 drawing.DrawRectangle(DiffPalette.Brush(owner, "RaisedBrush", Brushes.DimGray), null, rect);
                 continue;
             }
-            if (line.Kind == DiffLineKind.Filler) { drawing.DrawRectangle(filler ??= DiffPalette.Filler(owner), null, rect); continue; }
+            if (line.Kind == DiffLineKind.Filler)
+            {
+                drawing.DrawRectangle(filler ??= DiffPalette.Filler(owner), null, rect);
+                continue;
+            }
             if (line.Kind is DiffLineKind.Removed or DiffLineKind.Added)
                 drawing.DrawRectangle(line.Kind == DiffLineKind.Removed ? removed.Line : added.Line, null, rect);
             double x = Gap;
@@ -201,13 +231,19 @@ internal sealed class DiffLineNumberMargin(FrameworkElement owner, Func<IReadOnl
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
     {
         base.OnMouseLeftButtonDown(e);
-        if (LineAt(e.GetPosition(TextView).Y) is { Kind: DiffLineKind.Separator } separator) { SeparatorClicked?.Invoke(separator); e.Handled = true; }
+        if (LineAt(e.GetPosition(TextView).Y) is { Kind: DiffLineKind.Separator } separator)
+        {
+            SeparatorClicked?.Invoke(separator);
+            e.Handled = true;
+        }
     }
+
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
         Cursor = LineAt(e.GetPosition(TextView).Y) is { Kind: DiffLineKind.Separator } ? Cursors.Hand : null;
     }
+
     private DiffDisplayLine? LineAt(double y)
     {
         if (TextView is not { } view) return null;
@@ -226,21 +262,35 @@ internal sealed class DiffOverviewRuler : FrameworkElement
     private double _viewportStart, _viewportLength, _fill = 1;
     public event Action<double>? Navigate;
 
-    public DiffOverviewRuler() { Width = 12; ToolTip = "Changes in this file · click to jump"; Cursor = Cursors.Hand; }
+    public DiffOverviewRuler()
+    {
+        Width = 12;
+        ToolTip = "Changes in this file · click to jump";
+        Cursor = Cursors.Hand;
+    }
 
-    public void SetLines(IReadOnlyList<DiffMark> kinds) { _kinds = kinds; InvalidateVisual(); }
+    public void SetLines(IReadOnlyList<DiffMark> kinds)
+    {
+        _kinds = kinds;
+        InvalidateVisual();
+    }
+
     /// <param name="fill">Fraction of the ruler the document occupies; below 1 when the whole document fits in the view.</param>
     public void SetViewport(double start, double length, double fill = 1)
     {
         if (Math.Abs(start - _viewportStart) < 0.0005 && Math.Abs(length - _viewportLength) < 0.0005 && Math.Abs(fill - _fill) < 0.0005) return;
-        _viewportStart = start; _viewportLength = length; _fill = fill; InvalidateVisual();
+        _viewportStart = start;
+        _viewportLength = length;
+        _fill = fill;
+        InvalidateVisual();
     }
 
     protected override void OnRender(DrawingContext drawing)
     {
         var bounds = new Rect(RenderSize);
         drawing.DrawRectangle(DiffPalette.Brush(this, "EditorBrush", Brushes.Transparent), null, bounds);
-        var rule = new Pen(DiffPalette.Brush(this, "BorderBrush", Brushes.Gray), 1); rule.Freeze();
+        var rule = new Pen(DiffPalette.Brush(this, "BorderBrush", Brushes.Gray), 1);
+        rule.Freeze();
         drawing.DrawLine(rule, new Point(0.5, 0), new Point(0.5, bounds.Height));
         if (_kinds.Count == 0 || bounds.Height <= 0) return;
         if (_viewportLength is > 0 and < 1)
@@ -261,8 +311,28 @@ internal sealed class DiffOverviewRuler : FrameworkElement
         }
     }
 
-    protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e) { base.OnMouseLeftButtonDown(e); CaptureMouse(); Jump(e); e.Handled = true; }
-    protected override void OnMouseMove(MouseEventArgs e) { base.OnMouseMove(e); if (IsMouseCaptured) Jump(e); }
-    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e) { base.OnMouseLeftButtonUp(e); ReleaseMouseCapture(); }
-    private void Jump(MouseEventArgs e) { if (ActualHeight > 0) Navigate?.Invoke(Math.Clamp(e.GetPosition(this).Y / ActualHeight, 0, 1)); }
+    protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
+    {
+        base.OnMouseLeftButtonDown(e);
+        CaptureMouse();
+        Jump(e);
+        e.Handled = true;
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        base.OnMouseMove(e);
+        if (IsMouseCaptured) Jump(e);
+    }
+
+    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
+    {
+        base.OnMouseLeftButtonUp(e);
+        ReleaseMouseCapture();
+    }
+
+    private void Jump(MouseEventArgs e)
+    {
+        if (ActualHeight > 0) Navigate?.Invoke(Math.Clamp(e.GetPosition(this).Y / ActualHeight, 0, 1));
+    }
 }

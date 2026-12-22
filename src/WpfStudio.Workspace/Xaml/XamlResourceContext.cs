@@ -36,6 +36,7 @@ public sealed class XamlResourceContext
     public XamlResourceIndex Index { get; }
 
     private readonly Dictionary<string, XamlResourceDocument[]> _captured;
+
     internal XamlResourceDocument? Captured(XamlResourceDocument identity)
     {
         if (!_captured.TryGetValue(XamlResourceIndex.NormalizePhysicalPath(identity.Path), out var candidates)) return null;

@@ -19,15 +19,18 @@ public static class AppKeysBuiltIns
     private static readonly string[] Navigation = ["BrowseBack=Alt+Left;Backspace", "BrowseForward=Alt+Right;Shift+Backspace", "BrowseHome=Alt+Home;BrowserHome",
         "BrowseStop=Alt+Esc;BrowserStop", "Refresh=F5", "Favorites=Ctrl+I", "Search=F3", "IncreaseZoom", "DecreaseZoom", "Zoom", "NextPage", "PreviousPage",
         "FirstPage", "LastPage", "GoToPage", "NavigateJournal"];
+
     private static readonly string[] Application = ["Cut=Ctrl+X;Shift+Delete", "Copy=Ctrl+C;Ctrl+Insert", "Paste=Ctrl+V;Shift+Insert", "Undo=Ctrl+Z", "Redo=Ctrl+Y",
         "Delete=Del", "Find=Ctrl+F", "Replace=Ctrl+H", "Help=F1", "New=Ctrl+N", "Open=Ctrl+O", "Save=Ctrl+S", "SaveAs", "Close", "Print=Ctrl+P", "CancelPrint",
         "PrintPreview=Ctrl+F2", "Properties=F4", "ContextMenu=Shift+F10;Apps", "CorrectionList", "SelectAll=Ctrl+A", "Stop=Esc", "NotACommand"];
+
     private static readonly string[] Component = ["ScrollPageLeft", "ScrollPageRight", "ScrollPageUp=PageUp", "ScrollPageDown=PageDown", "ScrollByLine",
         "MoveLeft=Left", "MoveRight=Right", "MoveUp=Up", "MoveDown=Down", "ExtendSelectionUp=Shift+Up", "ExtendSelectionDown=Shift+Down",
         "ExtendSelectionLeft=Shift+Left", "ExtendSelectionRight=Shift+Right", "MoveToHome=Home", "MoveToEnd=End", "MoveToPageUp=PageUp",
         "MoveToPageDown=PageDown", "SelectToHome=Shift+Home", "SelectToEnd=Shift+End", "SelectToPageDown=Shift+PageDown", "SelectToPageUp=Shift+PageUp",
         "MoveFocusUp=Ctrl+Up", "MoveFocusDown=Ctrl+Down", "MoveFocusBack=Ctrl+Left", "MoveFocusForward=Ctrl+Right", "MoveFocusPageUp=Ctrl+PageUp",
         "MoveFocusPageDown=Ctrl+PageDown"];
+
     // EditingCommands carry no gestures; these are the ones the text editor binds for them inside a TextBox or RichTextBox.
     private static readonly string[] Editing = ["ToggleInsert=Insert", "Delete=Delete", "Backspace=Backspace;Shift+Backspace", "DeleteNextWord=Ctrl+Delete",
         "DeletePreviousWord=Ctrl+Backspace", "EnterParagraphBreak=Enter", "EnterLineBreak=Shift+Enter", "TabForward=Tab", "TabBackward=Shift+Tab",
@@ -42,6 +45,7 @@ public static class AppKeysBuiltIns
         "ApplyFontFamily", "ApplyForeground", "ApplyBackground", "AlignLeft=Ctrl+L", "AlignCenter=Ctrl+E", "AlignRight=Ctrl+R", "AlignJustify=Ctrl+J",
         "ToggleBullets=Ctrl+Shift+L", "ToggleNumbering=Ctrl+Shift+N", "IncreaseIndentation=Ctrl+T", "DecreaseIndentation=Ctrl+Shift+T",
         "CorrectSpellingError", "IgnoreSpellingError"];
+
     private static readonly string[] Media = ["Play", "Pause", "Stop", "Record", "NextTrack", "PreviousTrack", "FastForward", "Rewind", "ChannelUp", "ChannelDown",
         "TogglePlayPause", "IncreaseVolume", "DecreaseVolume", "MuteVolume", "IncreaseTreble", "DecreaseTreble", "IncreaseBass", "DecreaseBass", "BoostBass",
         "IncreaseMicrophoneVolume", "DecreaseMicrophoneVolume", "MuteMicrophoneVolume", "ToggleMicrophoneOnOff", "Select"];
@@ -112,14 +116,17 @@ public static class AppKeysBuiltIns
             "moves the caret"),
         ("Shift+Left;Shift+Right;Shift+Up;Shift+Down;Shift+Home;Shift+End;Shift+PageUp;Shift+PageDown;Ctrl+Shift+Left;Ctrl+Shift+Right;Ctrl+Shift+Up;Ctrl+Shift+Down;Ctrl+Shift+Home;Ctrl+Shift+End;Alt+Shift+PageUp;Alt+Shift+PageDown;Alt+Ctrl+Shift+PageUp;Alt+Ctrl+Shift+PageDown",
             "extends the selection"));
+
     private static readonly AppKeysHandledGesture[] RichTextBoxKeys = [.. TextBoxKeys, .. Handled(
         ("Enter;Shift+Enter", "breaks the line"), ("Ctrl+B", "makes text bold"), ("Ctrl+I", "makes text italic"), ("Ctrl+U", "underlines text"),
         ("Ctrl+Space", "resets the formatting"), ("Ctrl+OemPlus;Ctrl+Shift+OemPlus", "toggles subscript or superscript"),
         ("Ctrl+OemCloseBrackets;Ctrl+OemOpenBrackets", "changes the font size"), ("Ctrl+L;Ctrl+E;Ctrl+R;Ctrl+J", "aligns the paragraph"),
         ("Ctrl+1;Ctrl+2;Ctrl+5", "sets the line spacing"), ("Ctrl+T;Ctrl+Shift+T", "changes the indentation"),
         ("Ctrl+Shift+L;Ctrl+Shift+N;Ctrl+Shift+R", "changes the list"), ("Ctrl+Shift+C;Ctrl+Shift+V", "copies or pastes formatting"))];
+
     private static readonly AppKeysHandledGesture[] ListBoxKeys = [.. Handled(("Ctrl+A", "selects all items when several may be selected")),
         .. Navigation4("Up;Down;Left;Right;Home;End;PageUp;PageDown", "moves between items"), .. Navigation4("Space", "selects the item")];
+
     private static readonly AppKeysHandledGesture[] ComboBoxKeys = [.. Handled(("Up;Down;Alt+Up;Alt+Down", "changes the item or opens the list"),
         ("F4;Ctrl+F4;Shift+F4", "opens the list"), ("PageUp;PageDown", "moves between items"), ("Ctrl+Oem5", "clears the selection")),
         .. Navigation4("Home;End;Left;Right", "moves between items when it is not editable")];

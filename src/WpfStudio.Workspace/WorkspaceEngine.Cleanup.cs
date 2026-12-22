@@ -43,7 +43,11 @@ public sealed partial class WorkspaceEngine
                 if (IsGenerated(path) || !File.Exists(path) || await CSharpCodeCleanup.IsGeneratedAsync(document, cancellationToken).ConfigureAwait(false)) continue;
                 var before = await document.GetTextAsync(cancellationToken).ConfigureAwait(false);
                 var (cleaned, fileWarnings) = await CSharpCodeCleanup.ApplyAsync(document, request.Options, null, cancellationToken).ConfigureAwait(false);
-                if (fileWarnings.Count != 0) { skipped++; if (listed++ < 20) warnings.AddRange(fileWarnings.Select(warning => $"{Path.GetFileName(path)}: {warning}")); }
+                if (fileWarnings.Count != 0)
+                {
+                    skipped++;
+                    if (listed++ < 20) warnings.AddRange(fileWarnings.Select(warning => $"{Path.GetFileName(path)}: {warning}"));
+                }
                 var changes = await cleaned.GetTextChangesAsync(document, cancellationToken).ConfigureAwait(false);
                 if (!changes.Any()) continue;
                 documents.Add(new(path, versions.GetValueOrDefault(Path.GetFullPath(path)), changes.Select(ToEdit).ToArray(), TextHash(before.ToString())));

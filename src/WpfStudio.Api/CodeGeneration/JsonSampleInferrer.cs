@@ -137,7 +137,9 @@ public sealed partial class JsonSampleInferrer
         {
             switch (node)
             {
-                case null: Nulls++; break;
+                case null:
+                    Nulls++;
+                    break;
                 case JsonObject obj:
                     Object ??= new ObjectShape();
                     Object.Add(obj);
@@ -161,7 +163,10 @@ public sealed partial class JsonSampleInferrer
 
         public void Absorb(Shape other)
         {
-            Nulls += other.Nulls; Booleans += other.Booleans; Numbers += other.Numbers; AllIntegers &= other.AllIntegers;
+            Nulls += other.Nulls;
+            Booleans += other.Booleans;
+            Numbers += other.Numbers;
+            AllIntegers &= other.AllIntegers;
             if (other.Strings is not null) (Strings ??= new StringShape()).Absorb(other.Strings);
             if (other.Object is not null) (Object ??= new ObjectShape()).Absorb(other.Object);
             if (other.Items is not null) (Items ??= new Shape()).Absorb(other.Items);
@@ -182,7 +187,10 @@ public sealed partial class JsonSampleInferrer
         public void Add(string value)
         {
             Count++;
-            if (!Overflowed && !Distinct.Contains(value)) { if (Distinct.Count < MaxDistinct) Distinct.Add(value); else Overflowed = true; }
+            if (!Overflowed && !Distinct.Contains(value))
+            {
+                if (Distinct.Count < MaxDistinct) Distinct.Add(value); else Overflowed = true;
+            }
             AllDateTime &= DateTimePattern().IsMatch(value) && DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out _);
             AllDate &= DatePattern().IsMatch(value) && DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _);
             AllTime &= TimePattern().IsMatch(value) && TimeOnly.TryParse(value, CultureInfo.InvariantCulture, out _);
@@ -194,9 +202,17 @@ public sealed partial class JsonSampleInferrer
         public void Absorb(StringShape other)
         {
             Count += other.Count;
-            foreach (var value in other.Distinct) if (!Distinct.Contains(value)) { if (Distinct.Count < MaxDistinct) Distinct.Add(value); else Overflowed = true; }
+            foreach (var value in other.Distinct) if (!Distinct.Contains(value))
+            {
+                if (Distinct.Count < MaxDistinct) Distinct.Add(value); else Overflowed = true;
+            }
             Overflowed |= other.Overflowed;
-            AllDateTime &= other.AllDateTime; AllDate &= other.AllDate; AllTime &= other.AllTime; AllGuid &= other.AllGuid; AllInteger &= other.AllInteger; AllBoolean &= other.AllBoolean;
+            AllDateTime &= other.AllDateTime;
+            AllDate &= other.AllDate;
+            AllTime &= other.AllTime;
+            AllGuid &= other.AllGuid;
+            AllInteger &= other.AllInteger;
+            AllBoolean &= other.AllBoolean;
         }
     }
 
@@ -211,7 +227,11 @@ public sealed partial class JsonSampleInferrer
             Count++;
             foreach (var (name, value) in obj)
             {
-                if (!Properties.TryGetValue(name, out var property)) { Properties[name] = property = new PropertyShape(); Order.Add(name); }
+                if (!Properties.TryGetValue(name, out var property))
+                {
+                    Properties[name] = property = new PropertyShape();
+                    Order.Add(name);
+                }
                 property.Seen++;
                 property.Shape.Add(value);
             }
@@ -222,7 +242,11 @@ public sealed partial class JsonSampleInferrer
             Count += other.Count;
             foreach (var name in other.Order)
             {
-                if (!Properties.TryGetValue(name, out var property)) { Properties[name] = property = new PropertyShape(); Order.Add(name); }
+                if (!Properties.TryGetValue(name, out var property))
+                {
+                    Properties[name] = property = new PropertyShape();
+                    Order.Add(name);
+                }
                 property.Seen += other.Properties[name].Seen;
                 property.Shape.Absorb(other.Properties[name].Shape);
             }

@@ -32,22 +32,40 @@ public sealed partial class DebugVisualiserViewModel : ObservableObject, IDispos
 
     public DebugVisualiserViewModel(IDebugVisualiserHost host, IMessenger messenger)
     {
-        this.host = host; this.messenger = messenger;
+        this.host = host;
+        this.messenger = messenger;
         messenger.Register<DebugVisualiserViewModel, DebugVisualiserMessage>(this, static (visualiser, message) =>
             visualiser.OpenAsync(message.Value, message.Kind, message.Source).Forget(visualiser.ReportFault));
     }
 
-    [ObservableProperty] public partial bool IsOpen { get; private set; }
+    [ObservableProperty]
+    public partial bool IsOpen { get; private set; }
+
     partial void OnIsOpenChanged(bool value) => host.VisualiserOverlayChanged(value);
+
     /// <summary>The expression or member name of the value shown.</summary>
-    [ObservableProperty] public partial string Title { get; private set; } = "";
-    [ObservableProperty] public partial string TypeName { get; private set; } = "";
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsTextShown), nameof(IsTableShown), nameof(CanGoBack))] public partial DebugVisualiserTextViewModel? Text { get; private set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsTextShown), nameof(IsTableShown), nameof(CanGoBack))] public partial DebugVisualiserTableViewModel? Table { get; private set; }
+    [ObservableProperty]
+    public partial string Title { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string TypeName { get; private set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsTextShown), nameof(IsTableShown), nameof(CanGoBack))]
+    public partial DebugVisualiserTextViewModel? Text { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsTextShown), nameof(IsTableShown), nameof(CanGoBack))]
+    public partial DebugVisualiserTableViewModel? Table { get; private set; }
+
     /// <summary>Reading the full text or the first page; the body shows once it is in.</summary>
-    [ObservableProperty] public partial bool IsLoading { get; private set; }
+    [ObservableProperty]
+    public partial bool IsLoading { get; private set; }
+
     /// <summary>Why the value could not be shown; empty when it is.</summary>
-    [ObservableProperty] public partial string Error { get; private set; } = "";
+    [ObservableProperty]
+    public partial string Error { get; private set; } = "";
+
     public bool IsTextShown => Text is not null;
     public bool IsTableShown => Text is null && Table is not null;
     /// <summary>A cell's text is shown over its table.</summary>
@@ -62,8 +80,13 @@ public sealed partial class DebugVisualiserViewModel : ObservableObject, IDispos
         source.Expired += OnExpired;
         reading = new CancellationTokenSource();
         var cancellation = reading.Token;
-        Title = value.Name; TypeName = value.Type; Error = ""; Text = null; Table = null;
-        IsOpen = true; IsLoading = true;
+        Title = value.Name;
+        TypeName = value.Type;
+        Error = "";
+        Text = null;
+        Table = null;
+        IsOpen = true;
+        IsLoading = true;
         try
         {
             if (kind == DebugVisualiserKind.Text)
@@ -79,8 +102,14 @@ public sealed partial class DebugVisualiserViewModel : ObservableObject, IDispos
             }
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
-        catch (Exception ex) { if (!cancellation.IsCancellationRequested) Error = "The value could not be read: " + ex.Message; }
-        finally { if (!cancellation.IsCancellationRequested) IsLoading = false; }
+        catch (Exception ex)
+        {
+            if (!cancellation.IsCancellationRequested) Error = "The value could not be read: " + ex.Message;
+        }
+        finally
+        {
+            if (!cancellation.IsCancellationRequested) IsLoading = false;
+        }
     }
 
     /// <summary>Shows a string cell whole, over the table; Back returns to the table where it was.</summary>
@@ -94,16 +123,27 @@ public sealed partial class DebugVisualiserViewModel : ObservableObject, IDispos
             if (!current.IsCancellationRequested) Text = text;
         }
         catch (OperationCanceledException) when (current.IsCancellationRequested) { }
-        finally { if (!current.IsCancellationRequested) IsLoading = false; }
+        finally
+        {
+            if (!current.IsCancellationRequested) IsLoading = false;
+        }
     }
 
-    [RelayCommand] private void Back() { if (CanGoBack) Text = null; }
+    [RelayCommand]
+    private void Back()
+    {
+        if (CanGoBack) Text = null;
+    }
 
     /// <summary>Closes the overlay (Esc). Reading still under way is cancelled.</summary>
-    [RelayCommand] private void Close()
+    [RelayCommand]
+    private void Close()
     {
         Release();
-        Text = null; Table = null; Error = ""; IsLoading = false;
+        Text = null;
+        Table = null;
+        Error = "";
+        IsLoading = false;
         IsOpen = false;
     }
 
@@ -118,8 +158,14 @@ public sealed partial class DebugVisualiserViewModel : ObservableObject, IDispos
 
     private void Release()
     {
-        reading?.Cancel(); reading?.Dispose(); reading = null;
-        if (source is { } old) { old.Expired -= OnExpired; (old as IDisposable)?.Dispose(); }
+        reading?.Cancel();
+        reading?.Dispose();
+        reading = null;
+        if (source is { } old)
+        {
+            old.Expired -= OnExpired;
+            (old as IDisposable)?.Dispose();
+        }
         source = null;
     }
 

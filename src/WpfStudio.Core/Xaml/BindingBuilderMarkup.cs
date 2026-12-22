@@ -46,7 +46,11 @@ public sealed record BindingBuilderMarkup
         {
             string value = Logical(argument.Value);
             string? name = argument.Name ?? (seen.Contains("Path") ? null : "Path");
-            if (name is null || !seen.Add(name)) { others.Add(argument.Text); continue; }
+            if (name is null || !seen.Add(name))
+            {
+                others.Add(argument.Text);
+                continue;
+            }
             markup = name switch
             {
                 "Path" => markup with { Path = value },
@@ -69,7 +73,11 @@ public sealed record BindingBuilderMarkup
         }
         return markup with { Others = others };
 
-        static BindingBuilderMarkup Keep(BindingBuilderMarkup markup, string text, List<string> others) { others.Add(text); return markup; }
+        static BindingBuilderMarkup Keep(BindingBuilderMarkup markup, string text, List<string> others)
+        {
+            others.Add(text);
+            return markup;
+        }
     }
 
     /// <summary>
@@ -179,19 +187,27 @@ public sealed record BindingBuilderMarkup
         {
             char c = value[i];
             if (c is ',' or '=' or '\'' or '"' or '\\') return false;
-            if (c == '{') { if (i == 0) return false; depth++; }
+            if (c == '{')
+            {
+                if (i == 0) return false;
+                depth++;
+            }
             else if (c == '}' && --depth < 0) return false;
         }
         return depth == 0;
     }
 
     private static bool IsBindingName(string name) => IsPresentationName(name, "Binding");
+
     /// <summary>Whether <paramref name="name"/> is <paramref name="local"/>, bare or with one prefix (<c>p:Binding</c>).</summary>
     internal static bool IsPresentationName(string name, string local) =>
         name == local || name.Length > local.Length + 1 && name.EndsWith(local, StringComparison.Ordinal) && name.IndexOf(':') == name.Length - local.Length - 1;
+
     private static bool IsDefault(string? value, string defaultValue) => value is null || value.Length == 0 || value.Equals(defaultValue, StringComparison.OrdinalIgnoreCase);
+
     private static string Known(string value, IReadOnlyList<string> names, string defaultName) =>
         value.Equals(defaultName, StringComparison.OrdinalIgnoreCase) ? defaultName : names.FirstOrDefault(name => name.Equals(value, StringComparison.OrdinalIgnoreCase)) ?? value;
+
     private static string Boolean(string value) =>
         value.Equals("True", StringComparison.OrdinalIgnoreCase) ? "True" : value.Equals("False", StringComparison.OrdinalIgnoreCase) ? "False" : value;
 }
@@ -208,16 +224,24 @@ public sealed record BindingBuilderRelativeSource(BindingBuilderRelativeMode Mod
     public static BindingBuilderRelativeSource? Parse(string? value)
     {
         if (value is null || BindingBuilderExtension.Parse(value) is not { } extension || !BindingBuilderMarkup.IsPresentationName(extension.Name, "RelativeSource")) return null;
-        string? mode = null, type = null; int level = 1;
+        string? mode = null, type = null;
+        int level = 1;
         foreach (var argument in extension.Arguments)
         {
             var text = BindingBuilderMarkup.Logical(argument.Value);
             switch (argument.Name)
             {
-                case null or "Mode" when mode is null: mode = text; break;
-                case "AncestorType" when type is null: type = TypeName(text); if (type is null) return null; break;
-                case "AncestorLevel" when int.TryParse(text, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out level) && level >= 1: break;
-                default: return null;
+                case null or "Mode" when mode is null:
+                    mode = text;
+                    break;
+                case "AncestorType" when type is null:
+                    type = TypeName(text);
+                    if (type is null) return null;
+                    break;
+                case "AncestorLevel" when int.TryParse(text, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out level) && level >= 1:
+                    break;
+                default:
+                    return null;
             }
         }
         if (mode is null && type is not null || string.Equals(mode, "FindAncestor", StringComparison.OrdinalIgnoreCase))
@@ -287,7 +311,11 @@ internal sealed record BindingBuilderExtension(string Name, IReadOnlyList<Bindin
         {
             while (i < text.Length && char.IsWhiteSpace(text[i])) i++;
             if (i >= text.Length) return null;
-            if (text[i] == '}') { i++; return new(name, arguments); }
+            if (text[i] == '}')
+            {
+                i++;
+                return new(name, arguments);
+            }
             if (arguments.Count > 0)
             {
                 if (text[i] != ',') return null;
@@ -326,24 +354,44 @@ internal sealed record BindingBuilderExtension(string Name, IReadOnlyList<Bindin
         {
             for (i++; i < text.Length; i++)
             {
-                if (text[i] == '\\') { i++; continue; }
-                if (text[i] == first) { i++; return true; }
+                if (text[i] == '\\')
+                {
+                    i++;
+                    continue;
+                }
+                if (text[i] == first)
+                {
+                    i++;
+                    return true;
+                }
             }
             return false;
         }
         if (first == '{' && i + 1 < text.Length && text[i + 1] != '}')
         {
             int start = i;
-            if (Read(text, ref i) is null) { i = start; return false; }
+            if (Read(text, ref i) is null)
+            {
+                i = start;
+                return false;
+            }
             return true;
         }
         int depth = 0;
         for (; i < text.Length; i++)
         {
             char c = text[i];
-            if (c == '\\') { i++; continue; }
+            if (c == '\\')
+            {
+                i++;
+                continue;
+            }
             if (c == '{') depth++;
-            else if (c == '}') { if (depth == 0) return true; depth--; }
+            else if (c == '}')
+            {
+                if (depth == 0) return true;
+                depth--;
+            }
             else if (depth == 0 && c is ',' or '=') return true;
             else if (c is '\'' or '"') return false;
         }

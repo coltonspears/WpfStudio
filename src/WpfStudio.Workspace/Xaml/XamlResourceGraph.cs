@@ -94,7 +94,10 @@ internal sealed class XamlResourceGraph(Compilation compilation, XamlResourceCon
             }
             return XamlResourceLookup.Missing;
         }
-        finally { _queries.Remove((owner, key)); }
+        finally
+        {
+            _queries.Remove((owner, key));
+        }
     }
 
     private XamlResourceLookup SearchDictionary(Element container, string key, Element reference, int depth)
@@ -154,7 +157,10 @@ internal sealed class XamlResourceGraph(Compilation compilation, XamlResourceCon
                         return XamlResourceLookup.Unavailable("The external resource root is not a known ResourceDictionary.");
                     return SearchDictionary(loaded.Root, key, reference, depth + 1);
                 }
-                finally { _loading.Remove(resolved.Document); }
+                finally
+                {
+                    _loading.Remove(resolved.Document);
+                }
             }
             if (mergeProperties.Length == 1)
             {
@@ -174,7 +180,10 @@ internal sealed class XamlResourceGraph(Compilation compilation, XamlResourceCon
             }
             return XamlResourceLookup.Missing;
         }
-        finally { _dictionaryQueries.Remove((container, key)); }
+        finally
+        {
+            _dictionaryQueries.Remove((container, key));
+        }
     }
 
     /// <summary>What a dictionary declares directly, by key. Whether a key cannot be told without running the application, and whether
@@ -242,13 +251,20 @@ internal sealed class XamlResourceGraph(Compilation compilation, XamlResourceCon
             }
             return SearchBasedOn(baseStyle, key, reference, depth + 1);
         }
-        finally { _styles.Remove((style, key)); }
+        finally
+        {
+            _styles.Remove((style, key));
+        }
     }
 
     private (XamlResourceDocument? Document, string? Error) ResolveDocument(Element owner, string value)
     {
         if (context is null) return (null, "External resources require an evaluated project snapshot.");
-        if (!context.IsComplete) { CoverageLimited = true; return (null, context.Status ?? "The evaluated resource inventory is incomplete."); }
+        if (!context.IsComplete)
+        {
+            CoverageLimited = true;
+            return (null, context.Status ?? "The evaluated resource inventory is incomplete.");
+        }
         if (_schema.HasBaseOverride(owner)) return (null, "The resource URI base is overridden by xml:base.");
         var origin = Origin(owner);
         if (origin is null) return (null, "The declaring document has no unique evaluated resource URI.");
@@ -256,17 +272,28 @@ internal sealed class XamlResourceGraph(Compilation compilation, XamlResourceCon
         CoverageLimited |= resolved.CoverageLimited;
         return (resolved.Document, resolved.Status);
     }
+
     private (Element? Root, string? Error) Load(XamlResourceDocument document)
     {
         if (_loaded.TryGetValue(document, out var cached)) return cached;
-        if (!Spend() || _loaded.Count >= 512) { CoverageLimited = true; return (null, "The resource document budget was reached."); }
+        if (!Spend() || _loaded.Count >= 512)
+        {
+            CoverageLimited = true;
+            return (null, "The resource document budget was reached.");
+        }
         var captured = context?.Captured(document) ?? (context is null ? document : null);
         if (captured is null)
-        { CoverageLimited = true; return _loaded[document] = (null, "The evaluated resource identity was not captured within this operation's dependency budget."); }
+        {
+            CoverageLimited = true;
+            return _loaded[document] = (null, "The evaluated resource identity was not captured within this operation's dependency budget.");
+        }
         _usedDocuments.Add(captured);
         if (captured.Text is not { } text) return _loaded[document] = (null, captured.Status ?? "The resource document is unavailable.");
         if (text.Length > 1_000_000 || (long)_characters + text.Length > 8_000_000)
-        { CoverageLimited = true; return _loaded[document] = (null, "The resource text budget was reached."); }
+        {
+            CoverageLimited = true;
+            return _loaded[document] = (null, "The resource text budget was reached.");
+        }
         _characters += text.Length;
         try
         {
@@ -274,10 +301,17 @@ internal sealed class XamlResourceGraph(Compilation compilation, XamlResourceCon
             { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null, MaxCharactersInDocument = 1_000_000 });
             while (reader.Read())
             {
-                if (!Spend() || reader.Depth > 256) { CoverageLimited = true; return _loaded[document] = (null, "The resource syntax budget was reached."); }
+                if (!Spend() || reader.Depth > 256)
+                {
+                    CoverageLimited = true;
+                    return _loaded[document] = (null, "The resource syntax budget was reached.");
+                }
             }
         }
-        catch (XmlException) { return _loaded[document] = (null, "The resource document is not well formed."); }
+        catch (XmlException)
+        {
+            return _loaded[document] = (null, "The resource document is not well formed.");
+        }
         var elements = Read(text, token);
         var root = elements.FirstOrDefault();
         if (root is null) return _loaded[document] = (null, "The resource document has no root element.");
@@ -310,22 +344,43 @@ internal sealed class XamlResourceGraph(Compilation compilation, XamlResourceCon
         return false;
     }
 
-    private bool Spend() { token.ThrowIfCancellationRequested(); return ++_work <= MaximumWork; }
-    private XamlResourceLookup Limited() { CoverageLimited = true; return XamlResourceLookup.Unavailable("The resource lookup budget was reached."); }
+    private bool Spend()
+    {
+        token.ThrowIfCancellationRequested();
+        return ++_work <= MaximumWork;
+    }
+
+    private XamlResourceLookup Limited()
+    {
+        CoverageLimited = true;
+        return XamlResourceLookup.Unavailable("The resource lookup budget was reached.");
+    }
+
     private static bool HasBaseOverride(Element element) => element.Attributes.Any(attribute => attribute.Name == "xml:base");
+
     private bool IsMergeProperty(Element element)
         => _schema.IsMergeProperty(element, DeclaringAssembly(element), allowReduced: context is null);
+
     private bool PresentationElement(Element element, string name)
         => _schema.IsElement(element, name, DeclaringAssembly(element), allowReduced: context is null);
+
     private bool IsFrameworkType(INamedTypeSymbol? type, string metadataName)
         => _schema.IsFrameworkType(type, metadataName);
+
     private static string Short(string text) => text.Length <= 256 ? text : text[..256] + "…";
+
     private static Element? Root(Element element)
     {
-        for (int depth = 0; depth < 256; depth++) { if (element.Parent is null) return element; element = element.Parent; }
+        for (int depth = 0; depth < 256; depth++)
+        {
+            if (element.Parent is null) return element;
+            element = element.Parent;
+        }
         return null;
     }
+
     private static bool SameRoot(Element first, Element second) => Root(first) is { } root && ReferenceEquals(root, Root(second));
+
     internal static bool LiteralKey(string value, out string key)
     {
         key = value;
@@ -333,5 +388,6 @@ internal sealed class XamlResourceGraph(Compilation compilation, XamlResourceCon
         else if (key.StartsWith('{')) return false;
         return key.Length > 0 && key.Length <= 4096;
     }
+
     private static string Unquote(string value) => value.Length >= 2 && value[0] is '\'' or '"' && value[^1] == value[0] ? value[1..^1] : value;
 }

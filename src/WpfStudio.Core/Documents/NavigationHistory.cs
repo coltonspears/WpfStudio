@@ -52,7 +52,8 @@ public sealed class NavigationHistory(int capacity = 100)
     /// <summary>Drops locations in a file that no longer exists or was replaced by an unrelated workspace.</summary>
     public void Clear()
     {
-        _back.Clear(); _forward.Clear();
+        _back.Clear();
+        _forward.Clear();
         Changed?.Invoke();
     }
 

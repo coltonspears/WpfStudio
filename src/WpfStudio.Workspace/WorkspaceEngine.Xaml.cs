@@ -20,9 +20,14 @@ public sealed partial class WorkspaceEngine
         var compilation = await project.GetCompilationAsync(cancellationToken).ConfigureAwait(false);
         if (compilation is null) return new(request.Version, false, [], "The project's type information is unavailable.");
         ResourceSnapshot resources;
-        try { resources = await CaptureXamlResourcesAsync(project.Solution, [project.Id], request.XamlOverlays, cancellationToken,
-            request.Path, request.Text, request.Version).ConfigureAwait(false); }
-        catch (InvalidOperationException exception) { return new(request.Version, false, [], exception.Message); }
+        try {
+            resources = await CaptureXamlResourcesAsync(project.Solution, [project.Id], request.XamlOverlays, cancellationToken,
+            request.Path, request.Text, request.Version).ConfigureAwait(false);
+        }
+        catch (InvalidOperationException exception)
+        {
+            return new(request.Version, false, [], exception.Message);
+        }
         var context = resources.Context(project, request.Path);
         var events = _xamlEvents.AnalyzeDetailed(request.Path, request.Text, request.Version, compilation, token: cancellationToken);
         var names = _xamlNames.AnalyzeDetailed(request.Path, request.Text, request.Version, compilation, token: cancellationToken);
@@ -47,9 +52,14 @@ public sealed partial class WorkspaceEngine
         var compilation = await project.GetCompilationAsync(cancellationToken).ConfigureAwait(false);
         if (compilation is null) return new(false, null, "The project's type information is unavailable.");
         ResourceSnapshot resources;
-        try { resources = await CaptureXamlResourcesAsync(project.Solution, [project.Id], request.XamlOverlays, cancellationToken,
-            request.Path, request.Text, request.Version).ConfigureAwait(false); }
-        catch (InvalidOperationException exception) { return new(false, null, exception.Message); }
+        try {
+            resources = await CaptureXamlResourcesAsync(project.Solution, [project.Id], request.XamlOverlays, cancellationToken,
+            request.Path, request.Text, request.Version).ConfigureAwait(false);
+        }
+        catch (InvalidOperationException exception)
+        {
+            return new(false, null, exception.Message);
+        }
         var result = _xamlNames.Complete(request.Text, request.Position, request.Version, compilation, cancellationToken)
             ?? _xamlLanguage.Complete(request.Text, request.Position, request.Version, compilation, cancellationToken, resources.Context(project, request.Path))
             ?? _xamlEvents.Complete(request.Text, request.Position, request.Version, compilation, cancellationToken)
@@ -67,9 +77,14 @@ public sealed partial class WorkspaceEngine
         var (project, _) = GetXamlProject(request.Path, request.ProjectPath);
         if (project is null || await project.GetCompilationAsync(cancellationToken).ConfigureAwait(false) is not { } compilation) return [];
         ResourceSnapshot resources;
-        try { resources = await CaptureXamlResourcesAsync(project.Solution, [project.Id], request.XamlOverlays, cancellationToken,
-            request.Path, request.Text, request.Version).ConfigureAwait(false); }
-        catch (InvalidOperationException) { return []; }
+        try {
+            resources = await CaptureXamlResourcesAsync(project.Solution, [project.Id], request.XamlOverlays, cancellationToken,
+            request.Path, request.Text, request.Version).ConfigureAwait(false);
+        }
+        catch (InvalidOperationException)
+        {
+            return [];
+        }
         var nameLocations = _xamlNames.GetDefinition(request.Path, request.Text, request.Position, compilation, cancellationToken);
         var locations = nameLocations.Count > 0 ? nameLocations :
             _xamlLanguage.GetDefinition(request.Path, request.Text, request.Position, compilation, cancellationToken, resources.Context(project, request.Path))
@@ -93,9 +108,14 @@ public sealed partial class WorkspaceEngine
         var (project, _) = GetXamlProject(request.Path, request.ProjectPath);
         if (project is null || await project.GetCompilationAsync(cancellationToken).ConfigureAwait(false) is not { } compilation) return null;
         ResourceSnapshot resources;
-        try { resources = await CaptureXamlResourcesAsync(project.Solution, [project.Id], request.XamlOverlays, cancellationToken,
-            request.Path, request.Text, request.Version).ConfigureAwait(false); }
-        catch (InvalidOperationException) { return null; }
+        try {
+            resources = await CaptureXamlResourcesAsync(project.Solution, [project.Id], request.XamlOverlays, cancellationToken,
+            request.Path, request.Text, request.Version).ConfigureAwait(false);
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
         var hover = _xamlNames.GetHover(request.Path, request.Text, request.Position, compilation, cancellationToken)
             ?? _xamlLanguage.GetHover(request.Path, request.Text, request.Position, compilation, cancellationToken, resources.Context(project, request.Path))
             ?? _xamlEvents.GetHover(request.Path, request.Text, request.Position, compilation, cancellationToken)
@@ -110,9 +130,14 @@ public sealed partial class WorkspaceEngine
         var (project, _) = GetXamlProject(request.Path, request.ProjectPath);
         if (project is null || await project.GetCompilationAsync(cancellationToken).ConfigureAwait(false) is not { } compilation) return [];
         ResourceSnapshot resources;
-        try { resources = await CaptureXamlResourcesAsync(project.Solution, [project.Id], request.XamlOverlays, cancellationToken,
-            request.Path, request.Text, request.Version).ConfigureAwait(false); }
-        catch (InvalidOperationException) { return []; }
+        try {
+            resources = await CaptureXamlResourcesAsync(project.Solution, [project.Id], request.XamlOverlays, cancellationToken,
+            request.Path, request.Text, request.Version).ConfigureAwait(false);
+        }
+        catch (InvalidOperationException)
+        {
+            return [];
+        }
         // The semantic resolver attaches guards for dictionaries consulted by
         // this binding only; unrelated unavailable markup cannot disable a fix.
         var context = resources.Context(project, request.Path);

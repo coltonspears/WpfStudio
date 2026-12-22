@@ -23,8 +23,14 @@ public static class BindingBuilderFormats
         // WPF reads a format without a placeholder, such as N2, as {0:N2}.
         var effective = format.Contains('{') ? format : "{0:" + format + "}";
         var value = SampleValue(type, format);
-        try { return $"{string.Format(Culture, effective, value)}   ({Describe(value)}, en-US)"; }
-        catch (FormatException) { return "Not a format .NET can read. Put each placeholder in braces, such as {0:N2}, and write a literal brace as {{ or }}."; }
+        try
+        {
+            return $"{string.Format(Culture, effective, value)}   ({Describe(value)}, en-US)";
+        }
+        catch (FormatException)
+        {
+            return "Not a format .NET can read. Put each placeholder in braces, such as {0:N2}, and write a literal brace as {{ or }}.";
+        }
     }
 
     private static object SampleValue(string? type, string format)
@@ -34,18 +40,30 @@ public static class BindingBuilderFormats
         bool percent = specifier.StartsWith('P') || specifier.StartsWith('p');
         switch (type?.TrimEnd('?'))
         {
-            case "decimal" or "Decimal": return percent ? 0.256m : 1234.5m;
-            case "double" or "Double" or "float" or "Single": return percent ? 0.256 : 1234.5;
-            case "int" or "Int32" or "long" or "Int64" or "short" or "Int16" or "uint" or "ulong" or "ushort": return 1234;
-            case "byte" or "Byte" or "sbyte": return (byte)42;
-            case "DateTime": return SampleDate;
-            case "DateTimeOffset": return new DateTimeOffset(SampleDate, TimeSpan.FromHours(1));
-            case "DateOnly": return DateOnly.FromDateTime(SampleDate);
-            case "TimeOnly": return TimeOnly.FromDateTime(SampleDate);
-            case "TimeSpan": return new TimeSpan(1, 30, 0);
-            case "string" or "String": return "Text";
-            case "bool" or "Boolean": return true;
-            case "Guid": return new Guid("6f9619ff-8b86-d011-b42d-00c04fc964ff");
+            case "decimal" or "Decimal":
+                return percent ? 0.256m : 1234.5m;
+            case "double" or "Double" or "float" or "Single":
+                return percent ? 0.256 : 1234.5;
+            case "int" or "Int32" or "long" or "Int64" or "short" or "Int16" or "uint" or "ulong" or "ushort":
+                return 1234;
+            case "byte" or "Byte" or "sbyte":
+                return (byte)42;
+            case "DateTime":
+                return SampleDate;
+            case "DateTimeOffset":
+                return new DateTimeOffset(SampleDate, TimeSpan.FromHours(1));
+            case "DateOnly":
+                return DateOnly.FromDateTime(SampleDate);
+            case "TimeOnly":
+                return TimeOnly.FromDateTime(SampleDate);
+            case "TimeSpan":
+                return new TimeSpan(1, 30, 0);
+            case "string" or "String":
+                return "Text";
+            case "bool" or "Boolean":
+                return true;
+            case "Guid":
+                return new Guid("6f9619ff-8b86-d011-b42d-00c04fc964ff");
         }
         // Unknown type: a format that reads like a date gets a date, anything else a number.
         if (specifier is "d" or "D" or "f" or "F" or "g" or "G" or "M" or "m" or "t" or "T" or "y" or "Y" or "s" or "u" or "o" or "O"

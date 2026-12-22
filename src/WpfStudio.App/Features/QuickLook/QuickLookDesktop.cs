@@ -21,8 +21,15 @@ public sealed class QuickLookDesktop : IQuickLookDesktop
 
     public bool TrySetImage(BitmapSource image)
     {
-        try { Clipboard.SetImage(image); return true; }
-        catch (Exception ex) when (ex is System.Runtime.InteropServices.ExternalException or InvalidOperationException) { return false; }
+        try
+        {
+            Clipboard.SetImage(image);
+            return true;
+        }
+        catch (Exception ex) when (ex is System.Runtime.InteropServices.ExternalException or InvalidOperationException)
+        {
+            return false;
+        }
     }
 
     public void OpenWithDefaultApp(string path)

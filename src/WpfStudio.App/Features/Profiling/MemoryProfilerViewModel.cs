@@ -66,6 +66,7 @@ public sealed partial class MemoryProfilerViewModel(IMemoryProfiler profiler, IF
     [NotifyCanExecuteChangedFor(nameof(OpenDumpCommand))]
     [NotifyCanExecuteChangedFor(nameof(CaptureCommand))]
     public partial string? DacProblem { get; private set; }
+
     /// <summary>A warning for a file not named like a DAC; it does not stop a capture.</summary>
     public string? DacNote => DacProblem is null ? ChoiceInputRuntime.DacNameNote(DacPath) : null;
     private readonly ChoiceInputLatest _dacCheck = new();
@@ -131,6 +132,7 @@ public sealed partial class MemoryProfilerViewModel(IMemoryProfiler profiler, IF
     [NotifyCanExecuteChangedFor(nameof(OpenDumpCommand))]
     [NotifyCanExecuteChangedFor(nameof(CaptureCommand))]
     public partial bool IsLoadingFirstViews { get; set; }
+
     public bool IsIdle => !IsBusy;
     public bool IsBrowserVisible => ShowBrowser && !FocusGraph && HasCapture;
     public string GraphFocusLabel => FocusGraph ? "Show inspector" : "Focus graph";
@@ -145,20 +147,27 @@ public sealed partial class MemoryProfilerViewModel(IMemoryProfiler profiler, IF
     public bool HasBaseline => Baseline is not null;
     public string SourceDescription => Summary is { } s ? $"{s.Runtime} · {s.Architecture} · loaded {s.CapturedAt.LocalDateTime:t}" + (s.IsComplete ? "" : " · incomplete data") : "Managed memory investigations";
     public string SourceName => Summary is { } s ? (s.Source.Contains(Path.DirectorySeparatorChar) ? Path.GetFileName(s.Source) : s.Source) : "";
+
     public string CoverageDescription => Summary is { } s
         ? (s.IsComplete ? "Captured heap graph" : "Incomplete heap graph — sizes and estimates are provisional") +
             (s.CoverageNotes.Count > 0 ? Environment.NewLine + string.Join(Environment.NewLine, s.CoverageNotes) : "") : "";
+
     public bool IsIncomplete => Summary is { IsComplete: false };
     public string ManagedSize => Summary is { } s ? MemorySize.Format(s.ManagedBytes) : "—";
     public string ReachableSize => Summary is { } s ? MemorySize.Format(s.ReachableBytes) : "—";
     public string UnreachableSize => Summary is { } s ? MemorySize.Format(s.UnreachableBytes) : "—";
+
     public string BaselineDescription => BaselineSnapshot is { } b
         ? ReferenceEquals(b, CurrentSnapshot) ? $"Baseline {b.Title} (this snapshot)" : $"vs {b.Title}: {MemorySize.Signed((Summary?.ManagedBytes ?? 0) - b.Summary.ManagedBytes)}"
         : Baseline is null ? "No baseline" : $"Baseline {MemorySize.Format(Baseline.ManagedBytes)} · {Baseline.CapturedAt.LocalDateTime:t}";
 
     partial void OnSummaryChanged(HeapSummary? value) => RefreshOverview();
     partial void OnIsBusyChanged(bool value) => Browser.NotifyEstimates();
-    partial void OnFocusGraphChanged(bool value) { if (value) SelectedView = GraphView; }
+
+    partial void OnFocusGraphChanged(bool value)
+    {
+        if (value) SelectedView = GraphView;
+    }
 
     private bool CanLoad() => !_disposed && !IsBusy;
     private bool CanStartLoad() => CanLoad() && !IsLoadingFirstViews && DacProblem is null;
@@ -180,6 +189,7 @@ public sealed partial class MemoryProfilerViewModel(IMemoryProfiler profiler, IF
         return LoadAsync(new(ProcessId: process.Id, ProcessStartTimeUtcTicks: process.StartTimeUtcTicks,
             RuntimeIndex: RuntimeIndex, MaxObjects: ObjectBudget, MaxReferences: ReferenceBudget, DacPath: NullDac()), token);
     }
+
     private string? NullDac() => string.IsNullOrWhiteSpace(DacPath) ? null : DacPath.Trim();
     // Zero asks the worker for the whole heap.
     private int ObjectBudget => LimitAnalysis ? MaxObjects : 0;
@@ -219,7 +229,10 @@ public sealed partial class MemoryProfilerViewModel(IMemoryProfiler profiler, IF
                 ResetGroups();
                 Summary = _session.Summary;
             }
-            finally { _updating = false; }
+            finally
+            {
+                _updating = false;
+            }
             // The old capture's worker can take seconds to exit. The new snapshot is ready now, so it does not wait for that.
             if (old is not null) old.DisposeAsync().AsTask().Forget(ReportFault);
             RecordSnapshot(Summary!);
@@ -227,8 +240,14 @@ public sealed partial class MemoryProfilerViewModel(IMemoryProfiler profiler, IF
                 (Summary.Insights is { Count: > 0 } found ? $" {found.Count} finding{(found.Count == 1 ? "" : "s")} to review." : " Select a type or explore what retains the most memory.")
                 : "Analysis completed with incomplete heap coverage. Read the coverage notes before interpreting estimates.";
         }
-        catch (OperationCanceledException) { if (!_disposed) Status = "Memory capture cancelled. The previous capture remains available."; }
-        catch (Exception ex) { if (!_disposed) Status = "Memory capture failed: " + ex.Message; }
+        catch (OperationCanceledException)
+        {
+            if (!_disposed) Status = "Memory capture cancelled. The previous capture remains available.";
+        }
+        catch (Exception ex)
+        {
+            if (!_disposed) Status = "Memory capture failed: " + ex.Message;
+        }
         finally
         {
             if (pending is not null) await pending.DisposeAsync();
@@ -244,13 +263,22 @@ public sealed partial class MemoryProfilerViewModel(IMemoryProfiler profiler, IF
     {
         IsLoadingFirstViews = true;
         List<Task> background = [];
-        void Failed(Exception ex) { if (!_disposed) Status = "The capture is open, but its first views failed to load: " + ex.Message; }
+        void Failed(Exception ex)
+        {
+            if (!_disposed) Status = "The capture is open, but its first views failed to load: " + ex.Message;
+        }
         try
         {
             background.Add(Retention.LoadDominatorRootsAsync(token));
             _updating = true;
-            try { SelectedType = Types.FirstOrDefault(); }
-            finally { _updating = false; }
+            try
+            {
+                SelectedType = Types.FirstOrDefault();
+            }
+            finally
+            {
+                _updating = false;
+            }
             if (SelectedType is not null) background.Add(LoadFlowAsync(SelectedType.Key, token));
             if (IsGrouped) background.Add(LoadGroupsAsync(token));
             var shown = _objectsShown;
@@ -262,12 +290,24 @@ public sealed partial class MemoryProfilerViewModel(IMemoryProfiler profiler, IF
                 await Browser.OpenFirstAsync((owners.FirstOrDefault(o => !MemoryLabels.IsFrameworkModule(o.Module)) ?? owners[0]).Id, token);
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) { Failed(ex); }
+        catch (Exception ex)
+        {
+            Failed(ex);
+        }
         // Separate from the steps above: these keep running if one of those failed, and a fault here must still be observed.
-        try { await Task.WhenAll(background); }
+        try
+        {
+            await Task.WhenAll(background);
+        }
         catch (OperationCanceledException) { }
-        catch (Exception ex) { Failed(ex); }
-        finally { IsLoadingFirstViews = false; }
+        catch (Exception ex)
+        {
+            Failed(ex);
+        }
+        finally
+        {
+            IsLoadingFirstViews = false;
+        }
         if (token.IsCancellationRequested && !_disposed) Status = "The capture is open. Loading its first views was cancelled; choose a type or object to continue.";
     }
 
@@ -286,7 +326,10 @@ public sealed partial class MemoryProfilerViewModel(IMemoryProfiler profiler, IF
             Status = processes.Count == 0 ? "No accessible managed processes found. Start the application or open a full dump." : $"{processes.Count} accessible .NET process(es). Capturing briefly snapshots process memory without forcing a GC.";
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) { if (!_disposed) Status = "Process discovery failed: " + ex.Message; }
+        catch (Exception ex)
+        {
+            if (!_disposed) Status = "Process discovery failed: " + ex.Message;
+        }
     }
 
     [RelayCommand]
@@ -303,7 +346,10 @@ public sealed partial class MemoryProfilerViewModel(IMemoryProfiler profiler, IF
     }
 
     [RelayCommand]
-    private void ShowView(string? view) { if (int.TryParse(view, out var index)) SelectedView = Math.Clamp(index, 0, SnapshotsView); }
+    private void ShowView(string? view)
+    {
+        if (int.TryParse(view, out var index)) SelectedView = Math.Clamp(index, 0, SnapshotsView);
+    }
 
     [ObservableProperty]
     public partial string GoToText { get; set; } = "";
@@ -337,7 +383,10 @@ public sealed partial class MemoryProfilerViewModel(IMemoryProfiler profiler, IF
                 Status = $"Opened {MemoryLabels.ShortType(match.Type)} at {match.Address}.";
             }
             catch (OperationCanceledException) { }
-            catch (Exception ex) { if (revision == _revision) Status = "Search failed: " + ex.Message; }
+            catch (Exception ex)
+            {
+                if (revision == _revision) Status = "Search failed: " + ex.Message;
+            }
             return;
         }
         TypeFilter = text;
@@ -361,6 +410,7 @@ public sealed partial class MemoryProfilerViewModel(IMemoryProfiler profiler, IF
 
     [RelayCommand(CanExecute = nameof(CanClearBaseline))]
     private void ClearBaseline() => ApplyComparison(null, pinned: false);
+
     private void UpdateComparison()
     {
         ComparisonDescription = Baseline is null ? "Set a baseline, repeat a workload, then capture again to compare type growth."
@@ -395,7 +445,10 @@ public sealed partial class MemoryProfilerViewModel(IMemoryProfiler profiler, IF
             Status = "Memory investigation exported to " + path;
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) { Status = "Report export failed: " + ex.Message; }
+        catch (Exception ex)
+        {
+            Status = "Report export failed: " + ex.Message;
+        }
     }
 
     [RelayCommand(CanExecute = nameof(CanUseCapture))]
@@ -422,13 +475,19 @@ public sealed partial class MemoryProfilerViewModel(IMemoryProfiler profiler, IF
             Retention.Reset();
             ResetGroups();
         }
-        finally { _updating = false; }
+        finally
+        {
+            _updating = false;
+        }
         CurrentSnapshot = null;
         RefreshSnapshotCards();
         RefreshComparison();
         if (session is not null)
         {
-            try { await session.DisposeAsync(); }
+            try
+            {
+                await session.DisposeAsync();
+            }
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
                 Status = "Memory capture closed, but the profiling host did not shut down cleanly: " + ex.Message;
@@ -439,7 +498,10 @@ public sealed partial class MemoryProfilerViewModel(IMemoryProfiler profiler, IF
     }
 
     /// <summary>For a load nobody awaits. Only a scalar changes, so a fault may arrive on any thread.</summary>
-    private void ReportFault(Exception fault) { if (!_disposed) Status = fault.Message; }
+    private void ReportFault(Exception fault)
+    {
+        if (!_disposed) Status = fault.Message;
+    }
 
     private void CancelSelection()
     {
@@ -473,15 +535,18 @@ public sealed partial class MemoryProfilerViewModel(IMemoryProfiler profiler, IF
     void IMemorySessionHost.ShowObject(int objectId) => ShowObject(objectId);
     bool IObjectBrowserHost.CanUseCapture => CanUseCapture();
     string? IObjectBrowserHost.KnownTypeOf(int objectId) => Objects.FirstOrDefault(o => o.Id == objectId)?.Type ?? Graph?.Nodes.FirstOrDefault(n => n.Object.Id == objectId)?.Object.Type;
+
     void IObjectBrowserHost.ClearGraph()
     {
         CancelGraph();
         Graph = null;
     }
+
     void IObjectBrowserHost.ShowGraph(int objectId, MemoryGraph graph)
     {
         Graph = graph;
         _graphObject = objectId;
     }
+
     void IObjectBrowserHost.OpenType(string typeKey) => OpenType(typeKey);
 }

@@ -29,9 +29,15 @@ public sealed partial class XamlLanguageService
                     continue;
                 }
                 if (++paths > 4096)
-                { collector.Warn("The binding-path analysis budget was reached; coverage is incomplete.", coverageLimited: true); return collector.Result(); }
+                {
+                    collector.Warn("The binding-path analysis budget was reached; coverage is incomplete.", coverageLimited: true);
+                    return collector.Result();
+                }
                 if (!binding.Complete || !TrySegments(binding.Path, out var segments))
-                { collector.Warn("A binding path is incomplete or uses unsupported property-path syntax."); continue; }
+                {
+                    collector.Warn("A binding path is incomplete or uses unsupported property-path syntax.");
+                    continue;
+                }
                 if (binding.Extension?.Arguments.Any(argument => ContainsUnexaminedBinding(element, ParseExtension(argument.Value), 0, collector)) == true)
                     collector.Warn("A nested binding markup extension is not covered by symbol analysis.");
                 if (segments.Count == 0) continue;
@@ -40,10 +46,16 @@ public sealed partial class XamlLanguageService
                 {
                     token.ThrowIfCancellationRequested();
                     if (++walkedSegments > 32768)
-                    { collector.Warn("The total binding-segment analysis budget was reached; coverage is incomplete.", coverageLimited: true); return collector.Result(); }
+                    {
+                        collector.Warn("The total binding-segment analysis budget was reached; coverage is incomplete.", coverageLimited: true);
+                        return collector.Result();
+                    }
                     visited++;
                     if (step.Source.Element is { } sourceElement && XamlSchemaService.IgnoredElement(sourceElement))
-                    { collector.Warn("A binding source refers to ignored or design-only content and cannot establish a runtime member reference."); break; }
+                    {
+                        collector.Warn("A binding source refers to ignored or design-only content and cannot establish a runtime member reference.");
+                        break;
+                    }
                     if (step.Segment.Kind == SegmentKind.QualifiedProperty)
                         collector.Warn("Parenthesized and owner-qualified binding members are not included in property rename/reference coverage; dependency-property registration and accessor names are separate declarations.");
                     else if (step.Segment.Kind == SegmentKind.Property && step.Symbol is IPropertySymbol property)
@@ -68,7 +80,10 @@ public sealed partial class XamlLanguageService
     {
         if (extension is null) return false;
         if (depth >= 16)
-        { collector.Warn("Nested markup extensions exceeded the symbol-analysis depth budget.", coverageLimited: true); return true; }
+        {
+            collector.Warn("Nested markup extensions exceeded the symbol-analysis depth budget.", coverageLimited: true);
+            return true;
+        }
         if (IsExtension(owner, extension, Presentation, "Binding") || IsExtension(owner, extension, Presentation, "TemplateBinding")
             || IsExtension(owner, extension, Presentation, "MultiBinding") || IsExtension(owner, extension, Presentation, "PriorityBinding")) return true;
         return extension.Arguments.Any(argument => ContainsUnexaminedBinding(owner, ParseExtension(argument.Value), depth + 1, collector));

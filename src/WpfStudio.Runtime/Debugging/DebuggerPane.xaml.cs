@@ -34,10 +34,17 @@ public partial class DebuggerPane : UserControl
         if (e.PropertyName != nameof(DebuggerViewModel.FunctionNameSuggestions) || !FunctionNameBox.IsKeyboardFocusWithin) return;
         var found = _observed?.FunctionNameSuggestions.Count > 0;
         if (FunctionNameBox.IsDropDownOpen == found) return;
-        if (FunctionNameBox.Template?.FindName("PART_EditableTextBox", FunctionNameBox) is not TextBox box) { FunctionNameBox.IsDropDownOpen = found; return; }
+        if (FunctionNameBox.Template?.FindName("PART_EditableTextBox", FunctionNameBox) is not TextBox box)
+        {
+            FunctionNameBox.IsDropDownOpen = found;
+            return;
+        }
         var (start, length) = (box.SelectionStart, box.SelectionLength);
         FunctionNameBox.IsDropDownOpen = found;
-        void Restore() { if (box.IsKeyboardFocused && start + length <= box.Text.Length) box.Select(start, length); }
+        void Restore()
+        {
+            if (box.IsKeyboardFocused && start + length <= box.Text.Length) box.Select(start, length);
+        }
         Restore();
         _ = Dispatcher.BeginInvoke(DispatcherPriority.Input, Restore);
     }
@@ -46,7 +53,12 @@ public partial class DebuggerPane : UserControl
     private void FunctionNameKeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key != Key.Enter || DataContext is not DebuggerViewModel debugger) return;
-        if (FunctionNameBox.IsDropDownOpen) { FunctionNameBox.IsDropDownOpen = false; e.Handled = true; return; }
+        if (FunctionNameBox.IsDropDownOpen)
+        {
+            FunctionNameBox.IsDropDownOpen = false;
+            e.Handled = true;
+            return;
+        }
         debugger.AddFunctionBreakpointCommand.Execute(null);
         e.Handled = true;
     }
@@ -72,7 +84,11 @@ public partial class DebuggerPane : UserControl
     private void ValueEditorVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
         if (sender is not TextBox { IsVisible: true } box) return;
-        _ = box.Dispatcher.BeginInvoke(DispatcherPriority.Input, () => { box.Focus(); box.SelectAll(); });
+        _ = box.Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+        {
+            box.Focus();
+            box.SelectAll();
+        });
     }
 
     /// <summary>Clicking elsewhere cancels, as Escape does; an assignment already sent finishes first.</summary>

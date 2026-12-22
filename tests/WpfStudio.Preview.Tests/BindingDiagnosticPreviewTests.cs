@@ -137,22 +137,28 @@ public sealed class BindingDiagnosticPreviewTests
         Assert.Equal("Child", path.Segments[0].Name);
         Assert.Equal("Value", path.Segments[1].Name);
     }
+
     private static PreviewRequest Request(PreviewMode mode) => new("C:/project/BindingDiagnostics.xaml",
         "<c:BindingDiagnosticView xmlns:c='clr-namespace:WpfStudio.PreviewFixture'/>", 971, 500, 400,
         Path.Combine(AppContext.BaseDirectory, "CompiledFixture", "WpfStudio.PreviewFixture.dll"), AppContext.BaseDirectory,
         mode, "WpfStudio.PreviewFixture.BindingDiagnosticView", ApplicationResourcePath: null);
+
     private static PreviewNode Node(PreviewSnapshot snapshot, string name) => Assert.Single(snapshot.Nodes, node => node.Name == name);
+
     private static async Task<PreviewProperty> Property(PreviewClient client, PreviewSnapshot snapshot, string name, string property = "Text") =>
         Assert.Single((await client.InspectAsync(new(snapshot.Version, Node(snapshot, name).Id))).Properties, value => value.Name == property);
+
     private static async Task Command(PreviewClient client, PreviewSnapshot snapshot, string command)
     {
         var result = await client.SetPropertyAsync(new(snapshot.Version, Node(snapshot, "DiagnosticRoot").Id, "Command", command));
         Assert.True(result.Success, result.Error);
     }
+
     private static async Task<DiagnosticCounters> Counters(PreviewClient client, PreviewSnapshot snapshot, string phase)
     {
         await Command(client, snapshot, "state:" + phase);
         return JsonSerializer.Deserialize<DiagnosticCounters>((await Property(client, snapshot, "Counters")).EditableValue!)!;
     }
+
     private sealed record DiagnosticCounters(int Gets, int Conversions, int DescriptorNames, int DescriptorGets, int Writes, int ToStrings);
 }

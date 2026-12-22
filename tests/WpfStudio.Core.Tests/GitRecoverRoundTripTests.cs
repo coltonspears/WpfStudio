@@ -356,7 +356,12 @@ public sealed class GitRecoverRoundTripTests
 
     private sealed class Repo : IDisposable
     {
-        private Repo(string container, string root) { Container = container; Root = root; }
+        private Repo(string container, string root)
+        {
+            Container = container;
+            Root = root;
+        }
+
         public string Container { get; }
         public string Root { get; }
         public GitRecoverService Service { get; } = new(new Runner());
@@ -383,7 +388,13 @@ public sealed class GitRecoverRoundTripTests
 
         public void Write(string name, string text) => File.WriteAllText(Path.Combine(Root, name), text);
         public string Read(string name) => File.ReadAllText(Path.Combine(Root, name));
-        public void Commit(string message) { Run("add", "--all"); Run("commit", "--quiet", "-m", message); }
+
+        public void Commit(string message)
+        {
+            Run("add", "--all");
+            Run("commit", "--quiet", "-m", message);
+        }
+
         public string Head() => Run("rev-parse", "HEAD").Trim();
 
         public string Run(params string[] arguments)

@@ -20,10 +20,30 @@ public sealed partial class PreviewSurface
     public static readonly DependencyProperty LayoutDraftProperty = DependencyProperty.Register(nameof(LayoutDraft), typeof(XamlLayoutGestureResult), typeof(PreviewSurface), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
     public static readonly DependencyProperty LayoutGestureCommandProperty = DependencyProperty.Register(nameof(LayoutGestureCommand), typeof(ICommand), typeof(PreviewSurface), new PropertyMetadata(null, GestureContextChanged));
     public static readonly DependencyProperty IsLayoutEditingEnabledProperty = DependencyProperty.Register(nameof(IsLayoutEditingEnabled), typeof(bool), typeof(PreviewSurface), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsRender, GestureContextChanged));
-    public PreviewLayoutEditContext? LayoutEditing { get => (PreviewLayoutEditContext?)GetValue(LayoutEditingProperty); set => SetValue(LayoutEditingProperty, value); }
-    public XamlLayoutGestureResult? LayoutDraft { get => (XamlLayoutGestureResult?)GetValue(LayoutDraftProperty); set => SetValue(LayoutDraftProperty, value); }
-    public ICommand? LayoutGestureCommand { get => (ICommand?)GetValue(LayoutGestureCommandProperty); set => SetValue(LayoutGestureCommandProperty, value); }
-    public bool IsLayoutEditingEnabled { get => (bool)GetValue(IsLayoutEditingEnabledProperty); set => SetValue(IsLayoutEditingEnabledProperty, value); }
+
+    public PreviewLayoutEditContext? LayoutEditing
+    {
+        get => (PreviewLayoutEditContext?)GetValue(LayoutEditingProperty);
+        set => SetValue(LayoutEditingProperty, value);
+    }
+
+    public XamlLayoutGestureResult? LayoutDraft
+    {
+        get => (XamlLayoutGestureResult?)GetValue(LayoutDraftProperty);
+        set => SetValue(LayoutDraftProperty, value);
+    }
+
+    public ICommand? LayoutGestureCommand
+    {
+        get => (ICommand?)GetValue(LayoutGestureCommandProperty);
+        set => SetValue(LayoutGestureCommandProperty, value);
+    }
+
+    public bool IsLayoutEditingEnabled
+    {
+        get => (bool)GetValue(IsLayoutEditingEnabledProperty);
+        set => SetValue(IsLayoutEditingEnabledProperty, value);
+    }
 
     private const double HandleSize = 8;
     private ICommand? _gestureCommand;
@@ -36,17 +56,27 @@ public sealed partial class PreviewSurface
     {
         Focusable = true;
         Unloaded += (_, _) => CancelLayoutGesture();
-        IsVisibleChanged += (_, _) => { if (!IsVisible) CancelLayoutGesture(); };
-        IsEnabledChanged += (_, _) => { if (!IsEnabled) CancelLayoutGesture(); };
+        IsVisibleChanged += (_, _) =>
+        {
+            if (!IsVisible) CancelLayoutGesture();
+        };
+        IsEnabledChanged += (_, _) =>
+        {
+            if (!IsEnabled) CancelLayoutGesture();
+        };
     }
 
     private static void GestureContextChanged(DependencyObject owner, DependencyPropertyChangedEventArgs args) => ((PreviewSurface)owner).CancelLayoutGesture();
+
     private bool CanEditLayout => IsEnabled && IsLayoutEditingEnabled && _bitmap is not null && Selection is not null
         && LayoutEditing is { Available: true, Bounds: { } bounds } && FiniteBounds(bounds);
+
     private static bool FiniteBounds(PreviewBounds bounds) => bounds.Width >= 0 && bounds.Height >= 0
         && new[] { bounds.X, bounds.Y, bounds.Width, bounds.Height, bounds.X + bounds.Width, bounds.Y + bounds.Height }
             .All(value => double.IsFinite(value) && Math.Abs(value) <= 1_000_000);
+
     private Rect ScaledBounds(PreviewBounds bounds) => new(bounds.X * SafeScale, bounds.Y * SafeScale, bounds.Width * SafeScale, bounds.Height * SafeScale);
+
     private static Point HandlePoint(Rect rectangle, XamlLayoutHandle handle) => handle switch
     {
         XamlLayoutHandle.TopLeft => rectangle.TopLeft,
@@ -58,8 +88,10 @@ public sealed partial class PreviewSurface
         XamlLayoutHandle.BottomLeft => rectangle.BottomLeft,
         _ => new(rectangle.Left, rectangle.Y + rectangle.Height / 2)
     };
+
     private static Rect HandleRect(Point point, double padding = 0) => new(point.X - HandleSize / 2 - padding,
         point.Y - HandleSize / 2 - padding, HandleSize + padding * 2, HandleSize + padding * 2);
+
     private static readonly XamlLayoutHandle[] ResizeHandles = [XamlLayoutHandle.TopLeft, XamlLayoutHandle.TopRight,
         XamlLayoutHandle.BottomRight, XamlLayoutHandle.BottomLeft, XamlLayoutHandle.Top, XamlLayoutHandle.Right,
         XamlLayoutHandle.Bottom, XamlLayoutHandle.Left];
@@ -102,19 +134,37 @@ public sealed partial class PreviewSurface
         base.OnMouseLeftButtonDown(args);
         if (HandlePointerDown(args.GetPosition(this), Keyboard.Modifiers)) args.Handled = true;
     }
+
     protected override void OnMouseMove(MouseEventArgs args)
     {
         base.OnMouseMove(args);
         if (HandlePointerMove(args.GetPosition(this), Keyboard.Modifiers)) args.Handled = true;
     }
+
     protected override void OnMouseLeftButtonUp(MouseButtonEventArgs args)
     {
         base.OnMouseLeftButtonUp(args);
         if (HandlePointerUp(args.GetPosition(this), Keyboard.Modifiers)) args.Handled = true;
     }
-    protected override void OnLostMouseCapture(MouseEventArgs args) { base.OnLostMouseCapture(args); if (_pointerArmed) CancelLayoutGesture(); }
-    protected override void OnMouseLeave(MouseEventArgs args) { base.OnMouseLeave(args); SetHover(null); if (!_pointerArmed) Cursor = null; }
-    protected override void OnLostKeyboardFocus(KeyboardFocusChangedEventArgs args) { base.OnLostKeyboardFocus(args); CancelLayoutGesture(); }
+
+    protected override void OnLostMouseCapture(MouseEventArgs args)
+    {
+        base.OnLostMouseCapture(args);
+        if (_pointerArmed) CancelLayoutGesture();
+    }
+
+    protected override void OnMouseLeave(MouseEventArgs args)
+    {
+        base.OnMouseLeave(args);
+        SetHover(null);
+        if (!_pointerArmed) Cursor = null;
+    }
+
+    protected override void OnLostKeyboardFocus(KeyboardFocusChangedEventArgs args)
+    {
+        base.OnLostKeyboardFocus(args);
+        CancelLayoutGesture();
+    }
 
     // View-only input adapters are shared by routed input and STA regressions.
     // They never mutate source or runtime controls; the command owns validation.
@@ -125,7 +175,9 @@ public sealed partial class PreviewSurface
         CancelLayoutGesture();
         if (LayoutHandleAt(point) is { } handle && CanSend(LayoutGestureCommand, new(PreviewLayoutGesturePhase.Begin, handle, Zoom: SafeScale)))
         {
-            _gestureCommand = LayoutGestureCommand; _handle = handle; _pointerOrigin = point;
+            _gestureCommand = LayoutGestureCommand;
+            _handle = handle;
+            _pointerOrigin = point;
             _bypassSnap = modifiers.HasFlag(ModifierKeys.Alt);
             _pointerArmed = true;
             _exactPick = modifiers.HasFlag(ModifierKeys.Control);
@@ -154,8 +206,13 @@ public sealed partial class PreviewSurface
         var distance = point - _pointerOrigin;
         if (!_gestureStarted && Math.Abs(distance.X) < SystemParameters.MinimumHorizontalDragDistance
             && Math.Abs(distance.Y) < SystemParameters.MinimumVerticalDragDistance) return true;
-        if (!_gestureStarted && !BeginGesture()) { CancelLayoutGesture(); return true; }
-        _delta = distance / SafeScale; _bypassSnap = modifiers.HasFlag(ModifierKeys.Alt);
+        if (!_gestureStarted && !BeginGesture())
+        {
+            CancelLayoutGesture();
+            return true;
+        }
+        _delta = distance / SafeScale;
+        _bypassSnap = modifiers.HasFlag(ModifierKeys.Alt);
         if (!Send(PreviewLayoutGesturePhase.Update)) CancelLayoutGesture();
         return true;
     }
@@ -187,16 +244,31 @@ public sealed partial class PreviewSurface
     internal bool HandleLayoutKey(Key key, ModifierKeys modifiers)
     {
         if (!IsKeyboardFocused || !IsEnabled) return false;
-        if (key == Key.Escape && (_gestureStarted || _pointerArmed)) { CancelLayoutGesture(); return true; }
-        if (key == Key.Enter && _keyboardGesture) { FinishGesture(PreviewLayoutGesturePhase.Commit); return true; }
+        if (key == Key.Escape && (_gestureStarted || _pointerArmed))
+        {
+            CancelLayoutGesture();
+            return true;
+        }
+        if (key == Key.Enter && _keyboardGesture)
+        {
+            FinishGesture(PreviewLayoutGesturePhase.Commit);
+            return true;
+        }
         if (!CanEditLayout || _pointerArmed || key is not (Key.Left or Key.Right or Key.Up or Key.Down)
             || modifiers.HasFlag(ModifierKeys.Windows)) return false;
         var handle = modifiers.HasFlag(ModifierKeys.Control) ? XamlLayoutHandle.BottomRight : XamlLayoutHandle.Move;
         if (_keyboardGesture && _handle != handle) CancelLayoutGesture();
         if (!_gestureStarted)
         {
-            _gestureCommand = LayoutGestureCommand; _handle = handle; _keyboardGesture = true; _bypassSnap = true;
-            if (!BeginGesture()) { ClearGesture(); return false; }
+            _gestureCommand = LayoutGestureCommand;
+            _handle = handle;
+            _keyboardGesture = true;
+            _bypassSnap = true;
+            if (!BeginGesture())
+            {
+                ClearGesture();
+                return false;
+            }
         }
         double step = modifiers.HasFlag(ModifierKeys.Shift) ? 10 : 1;
         _delta += key switch { Key.Left => new Vector(-step, 0), Key.Right => new Vector(step, 0), Key.Up => new Vector(0, -step), _ => new Vector(0, step) };
@@ -209,39 +281,53 @@ public sealed partial class PreviewSurface
         SetHover(null);
         var request = new PreviewPoint(point.X / SafeScale, point.Y / SafeScale, exact);
         if (PickCommand?.CanExecute(request) != true) return false;
-        PickCommand.Execute(request); return true;
+        PickCommand.Execute(request);
+        return true;
     }
+
     private PreviewLayoutGesture Packet(PreviewLayoutGesturePhase phase) => new(phase, _handle, _delta.X, _delta.Y, _bypassSnap, SafeScale);
     private static bool CanSend(ICommand? command, PreviewLayoutGesture packet) => command?.CanExecute(packet) == true;
+
     private bool Send(PreviewLayoutGesturePhase phase)
     {
         var packet = Packet(phase);
         if (!CanSend(_gestureCommand, packet)) return false;
-        _gestureCommand!.Execute(packet); return true;
+        _gestureCommand!.Execute(packet);
+        return true;
     }
+
     private bool BeginGesture()
     {
         _gestureStarted = true;
         return Send(PreviewLayoutGesturePhase.Begin) && _gestureStarted;
     }
+
     private void FinishGesture(PreviewLayoutGesturePhase phase)
     {
-        var command = _gestureCommand; var packet = Packet(phase);
+        var command = _gestureCommand;
+        var packet = Packet(phase);
         ClearGesture();
         if (CanSend(command, packet)) command!.Execute(packet);
     }
+
     internal void CancelLayoutGesture()
     {
         if (_gestureStarted) FinishGesture(PreviewLayoutGesturePhase.Cancel);
         else ClearGesture();
     }
+
     private void ClearGesture()
     {
         _pointerArmed = _gestureStarted = _keyboardGesture = _exactPick = false;
-        _delta = default; _bypassSnap = false; _gestureCommand = null; Cursor = null;
+        _delta = default;
+        _bypassSnap = false;
+        _gestureCommand = null;
+        Cursor = null;
         if (IsMouseCaptured) ReleaseMouseCapture();
     }
+
     protected override AutomationPeer OnCreateAutomationPeer() => new PreviewSurfaceAutomationPeer(this);
+
     private sealed class PreviewSurfaceAutomationPeer(PreviewSurface owner) : FrameworkElementAutomationPeer(owner)
     {
         protected override string GetClassNameCore() => nameof(PreviewSurface);

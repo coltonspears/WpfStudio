@@ -14,9 +14,11 @@ internal sealed class SchemaTypeResolver
     private readonly ImmutableArray<IAssemblySymbol> _assemblies;
     private readonly ImmutableArray<Mapping> _mappings;
     private sealed record Mapping(string Uri, string Namespace, IAssemblySymbol Assembly);
+
     private sealed record Metadata(ImmutableArray<IAssemblySymbol> Assemblies, ImmutableArray<Mapping> Mappings,
         ImmutableDictionary<string, ImmutableArray<Mapping>> ByUri,
         ImmutableDictionary<string, ImmutableArray<IAssemblySymbol>> ByAssembly);
+
     // Compilation is immutable. A new unsaved/generated/reference snapshot is a new
     // key, and the ephemeron table does not retain otherwise unused compilations.
     // No request token, syntax element, result cache, or mutable lookup state is shared.
@@ -24,7 +26,8 @@ internal sealed class SchemaTypeResolver
 
     public SchemaTypeResolver(Compilation compilation, CancellationToken token = default)
     {
-        _compilation = compilation; _token = token;
+        _compilation = compilation;
+        _token = token;
         token.ThrowIfCancellationRequested();
         // Failed/canceled factories are not installed. Concurrent factories may run,
         // but only a completely built immutable value can become visible to callers.
@@ -61,7 +64,10 @@ internal sealed class SchemaTypeResolver
                 token.ThrowIfCancellationRequested();
                 if (attribute.AttributeClass?.ToDisplayString() == "System.Windows.Markup.XmlnsCompatibleWithAttribute"
                     && attribute.ConstructorArguments is [{ Value: string retired }, { Value: string current }])
-                { compatible.Add((retired, current)); continue; }
+                {
+                    compatible.Add((retired, current));
+                    continue;
+                }
                 if (attribute.AttributeClass?.ToDisplayString() != "System.Windows.Markup.XmlnsDefinitionAttribute"
                     || attribute.ConstructorArguments.Length < 2
                     || attribute.ConstructorArguments[0].Value is not string uri
@@ -125,7 +131,11 @@ internal sealed class SchemaTypeResolver
         }
         // A facade such as mscorlib on .NET declares the namespace but forwards its types, and a lookup by name does not follow forwarders:
         // without the second lookup, xmlns:sys="clr-namespace:System;assembly=mscorlib" finds no sys:String.
-        var candidates = Mappings(uri).Select(mapping => { var metadataName = Qualify(mapping.Namespace, name); return mapping.Assembly.GetTypeByMetadataName(metadataName) ?? mapping.Assembly.ResolveForwardedType(metadataName); })
+        var candidates = Mappings(uri).Select(mapping =>
+        {
+            var metadataName = Qualify(mapping.Namespace, name);
+            return mapping.Assembly.GetTypeByMetadataName(metadataName) ?? mapping.Assembly.ResolveForwardedType(metadataName);
+        })
             .OfType<INamedTypeSymbol>().Where(type => type.TypeKind != TypeKind.Error).Distinct<INamedTypeSymbol>(SymbolEqualityComparer.Default).Take(2).ToArray();
         return candidates.Length == 1 ? candidates[0] : null;
     }

@@ -152,7 +152,10 @@ public class BuildServiceTests
             File.WriteAllText(project, "<Project><Import Project=\"Twice.props\"/><Import Project=\"Twice.props\"/><PropertyGroup><AssemblyName>Warns</AssemblyName></PropertyGroup></Project>");
             Assert.Equal("Warns", (await ProjectDiscovery.EvaluateAsync(project, "Debug", null, default)).AssemblyName);
         }
-        finally { Directory.Delete(directory, true); }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
     }
 
     [Theory]
@@ -194,7 +197,10 @@ public class BuildServiceTests
             File.WriteAllText(msbuild, $"@echo {notice}\r\n@echo {{\"Properties\":{{\"AssemblyName\":\"Noted\"}},\"Items\":{{}}}}\r\n");
             Assert.Equal("Noted", (await ProjectDiscovery.EvaluateAsync(project, "Debug", null, default, null, msbuild)).AssemblyName);
         }
-        finally { Directory.Delete(directory, true); }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
     }
 
     [Fact]
@@ -211,7 +217,10 @@ public class BuildServiceTests
             var error = await Assert.ThrowsAsync<InvalidOperationException>(() => ProjectDiscovery.EvaluateAsync(project, "Debug", null, default, null, msbuild));
             Assert.Contains("did not return project evaluation data", error.Message);
         }
-        finally { Directory.Delete(directory, true); }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
     }
 
     [Fact]
@@ -224,7 +233,10 @@ public class BuildServiceTests
             Assert.Single(ProjectDiscovery.GetProjectPaths(path));
             Assert.EndsWith(Path.Combine("src", "App.csproj"), ProjectDiscovery.GetProjectPaths(path)[0]);
         }
-        finally { File.Delete(path); }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     [Fact]
@@ -236,6 +248,9 @@ public class BuildServiceTests
             File.WriteAllText(path, "Global\nGlobalSection(SolutionConfigurationPlatforms) = preSolution\n  Debug|Any CPU = Debug|Any CPU\n  Shipping|x64 = Shipping|x64\nEndGlobalSection\nEndGlobal");
             Assert.Equal(["Debug", "Shipping"], ProjectDiscovery.GetDeclaredConfigurations(path));
         }
-        finally { File.Delete(path); }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 }

@@ -43,19 +43,39 @@ public sealed class XamlBuildSourceLease : IDisposable
             foreach (var candidate in paths)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (++examined > 16_384) { Issue("The source input limit was reached; further files cannot be verified."); break; }
-                if (sources.Count >= MaximumFiles) { Issue("The limit of 1,024 leased XAML sources was reached."); break; }
+                if (++examined > 16_384)
+                {
+                    Issue("The source input limit was reached; further files cannot be verified.");
+                    break;
+                }
+                if (sources.Count >= MaximumFiles)
+                {
+                    Issue("The limit of 1,024 leased XAML sources was reached.");
+                    break;
+                }
                 FileStream? stream = null;
                 try
                 {
-                    if (!IsLocalAbsolutePath(candidate)) { Issue("A source path is not an absolute local drive path and cannot be leased."); continue; }
+                    if (!IsLocalAbsolutePath(candidate))
+                    {
+                        Issue("A source path is not an absolute local drive path and cannot be leased.");
+                        continue;
+                    }
                     string path = System.IO.Path.GetFullPath(candidate);
                     if (!seen.Add(path)) continue;
                     stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, buffer.Length,
                         FileOptions.Asynchronous | FileOptions.SequentialScan);
                     long length = stream.Length;
-                    if (length > MaximumFileBytes) { Issue($"Source exceeds the 8 MiB file limit: {Display(path)}"); continue; }
-                    if (length > MaximumTotalBytes - total) { Issue($"Source exceeds the remaining 64 MiB source budget: {Display(path)}"); continue; }
+                    if (length > MaximumFileBytes)
+                    {
+                        Issue($"Source exceeds the 8 MiB file limit: {Display(path)}");
+                        continue;
+                    }
+                    if (length > MaximumTotalBytes - total)
+                    {
+                        Issue($"Source exceeds the remaining 64 MiB source budget: {Display(path)}");
+                        continue;
+                    }
                     using var sha1 = IncrementalHash.CreateHash(HashAlgorithmName.SHA1);
                     using var sha256 = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
                     long readLength = 0;
@@ -79,7 +99,10 @@ public sealed class XamlBuildSourceLease : IDisposable
                 {
                     Issue($"Source could not be held stable for the build: {Display(candidate)} ({Display(exception.Message)})");
                 }
-                finally { stream?.Dispose(); }
+                finally
+                {
+                    stream?.Dispose();
+                }
             }
             cancellationToken.ThrowIfCancellationRequested();
             lease.Sources = sources.ToArray();
@@ -87,7 +110,11 @@ public sealed class XamlBuildSourceLease : IDisposable
             Active[lease] = 0;
             return lease;
         }
-        catch { lease.Dispose(); throw; }
+        catch
+        {
+            lease.Dispose();
+            throw;
+        }
 
         void Issue(string message)
         {
@@ -107,5 +134,6 @@ public sealed class XamlBuildSourceLease : IDisposable
     private static bool IsLocalAbsolutePath(string? path) => !string.IsNullOrWhiteSpace(path)
         && System.IO.Path.IsPathFullyQualified(path) && path.Length >= 3 && char.IsAsciiLetter(path[0])
         && path[1] == ':' && path[2] is '\\' or '/';
+
     private static string Display(string? value) => value is null ? "(missing path)" : value.Length <= 300 ? value : value[..300] + "…";
 }

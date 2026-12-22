@@ -20,7 +20,11 @@ internal static class PowerShellSnippet
         var entries = new List<(string Name, string Value)> { ("Uri", Quote(request.Address.AbsoluteUri)) };
         var method = KnownMethods.FirstOrDefault(known => known.Equals(request.Method, StringComparison.OrdinalIgnoreCase));
         if (method is not null) entries.Add(("Method", Quote(method)));
-        else { entries.Add(("CustomMethod", Quote(request.Method))); notes.Add("-CustomMethod needs PowerShell 7 or later."); }
+        else
+        {
+            entries.Add(("CustomMethod", Quote(request.Method)));
+            notes.Add("-CustomMethod needs PowerShell 7 or later.");
+        }
 
         // Windows PowerShell refuses Content-Type and User-Agent in -Headers: they have parameters of their own.
         var headers = RequestSnippets.Merged(request.AllHeaders(basicAsHeader: true, withContentType: false)
@@ -53,7 +57,11 @@ internal static class PowerShellSnippet
                 entries.Add(("InFile", Quote(request.FilePath)));
                 break;
         }
-        if (!request.VerifyCertificates) { entries.Add(("SkipCertificateCheck", "$true")); notes.Add("-SkipCertificateCheck needs PowerShell 7 or later. Use it only for a server you trust."); }
+        if (!request.VerifyCertificates)
+        {
+            entries.Add(("SkipCertificateCheck", "$true"));
+            notes.Add("-SkipCertificateCheck needs PowerShell 7 or later. Use it only for a server you trust.");
+        }
         if (!request.FollowRedirects) entries.Add(("MaximumRedirection", "0"));
         if (request.TimeoutSeconds is > 0 and not 100) entries.Add(("TimeoutSec", request.TimeoutSeconds.ToString(CultureInfo.InvariantCulture)));
 

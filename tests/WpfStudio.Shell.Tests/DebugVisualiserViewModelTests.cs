@@ -168,7 +168,10 @@ public sealed class DebugVisualiserViewModelTests
             Assert.Equal(new byte[] { 0xEF, 0xBB, 0xBF }, (await File.ReadAllBytesAsync(path))[..3]);
             Assert.StartsWith("Exported 3 rows to ", table.Notice);
         }
-        finally { File.Delete(path); }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     [Fact]
@@ -347,7 +350,12 @@ public sealed class DebugVisualiserViewModelTests
             return Evaluation is null ? throw new InvalidOperationException("Not evaluable.") : Task.FromResult(new DebugVisualiserValue(expression, Evaluation, "string", 0, expression));
         }
 
-        public void Expire(string reason) { IsCurrent = false; Expired?.Invoke(reason); }
+        public void Expire(string reason)
+        {
+            IsCurrent = false;
+            Expired?.Invoke(reason);
+        }
+
         public void Dispose() => Disposed = true;
     }
 }

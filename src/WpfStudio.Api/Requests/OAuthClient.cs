@@ -59,7 +59,10 @@ public static class OAuthClient
                 return true;
             }
             catch (ApiRequestException) when (settings.Grant != OAuthGrant.AuthorizationCode) { /* The refresh token ran out too: these grants can simply ask again. */ }
-            catch (ApiRequestException exception) { throw new ApiRequestException("The OAuth 2.0 token expired and could not be renewed: " + exception.Message + " Under Auth, choose Get new token.", exception); }
+            catch (ApiRequestException exception)
+            {
+                throw new ApiRequestException("The OAuth 2.0 token expired and could not be renewed: " + exception.Message + " Under Auth, choose Get new token.", exception);
+            }
         }
         if (settings.Grant == OAuthGrant.AuthorizationCode)
             throw new ApiRequestException(token is { AccessToken.Length: > 0 } ? "The OAuth 2.0 token has expired. Under Auth, choose Get new token to sign in again." : "This request signs in with OAuth 2.0 and has no token yet. Under Auth, choose Get new token.");
@@ -142,8 +145,14 @@ public static class OAuthClient
         // Everything above is already resolved; the collection is passed on for its proxy alone, so nothing is resolved twice.
         var proxyOnly = context.Collection is null ? null : new ApiCollection { Name = context.Collection.Name, Proxy = context.Collection.Proxy };
         ApiResponse response;
-        try { response = await sender.SendAsync(request, proxyOnly, null, cancellationToken).ConfigureAwait(false); }
-        catch (ApiRequestException exception) { throw new ApiRequestException("The token could not be requested: " + exception.Message, exception); }
+        try
+        {
+            response = await sender.SendAsync(request, proxyOnly, null, cancellationToken).ConfigureAwait(false);
+        }
+        catch (ApiRequestException exception)
+        {
+            throw new ApiRequestException("The token could not be requested: " + exception.Message, exception);
+        }
         return ReadToken(response, previous, time.GetUtcNow());
     }
 
@@ -209,7 +218,10 @@ public static class OAuthClient
         // The listener is already bound, so the browser cannot come back before something is there to hear it.
         using var abandon = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var waiting = listener.WaitAsync(state, timeout, abandon.Token);
-        try { openBrowser(address); }
+        try
+        {
+            openBrowser(address);
+        }
         catch (Exception exception) when (exception is InvalidOperationException or System.ComponentModel.Win32Exception or ArgumentException or IOException)
         {
             // Stops the wait at once rather than after the sign-in timeout.
@@ -226,7 +238,10 @@ public static class OAuthClient
 
     private static async Task ObserveAsync(Task task)
     {
-        try { await task.ConfigureAwait(false); }
+        try
+        {
+            await task.ConfigureAwait(false);
+        }
         catch (Exception exception) when (exception is ApiRequestException or OperationCanceledException or ObjectDisposedException) { }
     }
 
@@ -249,8 +264,14 @@ public static class OAuthClient
         }
         static string Decode(string text)
         {
-            try { return Uri.UnescapeDataString(text.Replace('+', ' ')); }
-            catch (UriFormatException) { return text; }
+            try
+            {
+                return Uri.UnescapeDataString(text.Replace('+', ' '));
+            }
+            catch (UriFormatException)
+            {
+                return text;
+            }
         }
     }
 }

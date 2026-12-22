@@ -33,8 +33,10 @@ public static class SnapshotPng
             if (type.SequenceEqual("IHDR"u8))
             {
                 if (length != 13) throw Invalid("The PNG header is damaged.");
-                width = BinaryPrimitives.ReadInt32BigEndian(data); height = BinaryPrimitives.ReadInt32BigEndian(data[4..]);
-                int depth = data[8]; colorType = data[9];
+                width = BinaryPrimitives.ReadInt32BigEndian(data);
+                height = BinaryPrimitives.ReadInt32BigEndian(data[4..]);
+                int depth = data[8];
+                colorType = data[9];
                 if (width <= 0 || height <= 0 || width > MaximumSide || height > MaximumSide) throw Invalid("The PNG picture's size is out of range.");
                 if (depth != 8 || colorType is not (0 or 2 or 3 or 4 or 6) || data[10] != 0 || data[11] != 0)
                     throw Invalid("This PNG format is not supported: snapshots are 8-bit pictures without interlacing.");
@@ -73,15 +75,43 @@ public static class SnapshotPng
             {
                 switch (colorType)
                 {
-                    case 0: { byte g = raw[source++]; pixels[target] = g; pixels[target + 1] = g; pixels[target + 2] = g; pixels[target + 3] = 255; break; }
-                    case 4: { byte g = raw[source++]; pixels[target] = g; pixels[target + 1] = g; pixels[target + 2] = g; pixels[target + 3] = raw[source++]; break; }
-                    case 2: pixels[target + 2] = raw[source++]; pixels[target + 1] = raw[source++]; pixels[target] = raw[source++]; pixels[target + 3] = 255; break;
-                    case 6: pixels[target + 2] = raw[source++]; pixels[target + 1] = raw[source++]; pixels[target] = raw[source++]; pixels[target + 3] = raw[source++]; break;
+                    case 0:
+                        {
+                            byte g = raw[source++];
+                            pixels[target] = g;
+                            pixels[target + 1] = g;
+                            pixels[target + 2] = g;
+                            pixels[target + 3] = 255;
+                            break;
+                        }
+                    case 4:
+                        {
+                            byte g = raw[source++];
+                            pixels[target] = g;
+                            pixels[target + 1] = g;
+                            pixels[target + 2] = g;
+                            pixels[target + 3] = raw[source++];
+                            break;
+                        }
+                    case 2:
+                        pixels[target + 2] = raw[source++];
+                        pixels[target + 1] = raw[source++];
+                        pixels[target] = raw[source++];
+                        pixels[target + 3] = 255;
+                        break;
+                    case 6:
+                        pixels[target + 2] = raw[source++];
+                        pixels[target + 1] = raw[source++];
+                        pixels[target] = raw[source++];
+                        pixels[target + 3] = raw[source++];
+                        break;
                     default:
                     {
                         int index = raw[source++];
                         if (index * 3 + 2 >= palette!.Length) throw Invalid("The PNG picture uses a colour its palette does not have.");
-                        pixels[target + 2] = palette[index * 3]; pixels[target + 1] = palette[index * 3 + 1]; pixels[target] = palette[index * 3 + 2];
+                        pixels[target + 2] = palette[index * 3];
+                        pixels[target + 1] = palette[index * 3 + 1];
+                        pixels[target] = palette[index * 3 + 2];
                         pixels[target + 3] = paletteAlpha is not null && index < paletteAlpha.Length ? paletteAlpha[index] : (byte)255;
                         break;
                     }
@@ -100,9 +130,14 @@ public static class SnapshotPng
             byte filter = raw[row];
             switch (filter)
             {
-                case 0: break;
-                case 1: for (int i = bytesPerPixel; i < rowBytes; i++) raw[data + i] += raw[data + i - bytesPerPixel]; break;
-                case 2: if (y > 0) for (int i = 0; i < rowBytes; i++) raw[data + i] += raw[previous + i]; break;
+                case 0:
+                    break;
+                case 1:
+                    for (int i = bytesPerPixel; i < rowBytes; i++) raw[data + i] += raw[data + i - bytesPerPixel];
+                    break;
+                case 2:
+                    if (y > 0) for (int i = 0; i < rowBytes; i++) raw[data + i] += raw[previous + i];
+                    break;
                 case 3:
                     for (int i = 0; i < rowBytes; i++)
                     {
@@ -118,7 +153,8 @@ public static class SnapshotPng
                         raw[data + i] += Paeth(left, up, upLeft);
                     }
                     break;
-                default: throw Invalid("The PNG picture's data is damaged.");
+                default:
+                    throw Invalid("The PNG picture's data is damaged.");
             }
         }
     }
@@ -142,7 +178,10 @@ public static class SnapshotPng
             int target = y * (rowBytes + 1) + 1, source = y * rowBytes;
             for (int x = 0; x < width; x++, source += 4, target += 4)
             {
-                raw[target] = pixels[source + 2]; raw[target + 1] = pixels[source + 1]; raw[target + 2] = pixels[source]; raw[target + 3] = pixels[source + 3];
+                raw[target] = pixels[source + 2];
+                raw[target + 1] = pixels[source + 1];
+                raw[target + 2] = pixels[source];
+                raw[target + 3] = pixels[source + 3];
             }
         }
         using var deflated = new MemoryStream();
@@ -153,7 +192,11 @@ public static class SnapshotPng
         Span<byte> header = stackalloc byte[13];
         BinaryPrimitives.WriteInt32BigEndian(header, width);
         BinaryPrimitives.WriteInt32BigEndian(header[4..], height);
-        header[8] = 8; header[9] = 6; header[10] = 0; header[11] = 0; header[12] = 0;
+        header[8] = 8;
+        header[9] = 6;
+        header[10] = 0;
+        header[11] = 0;
+        header[12] = 0;
         WriteChunk(output, "IHDR"u8, header);
         WriteChunk(output, "IDAT"u8, deflated.GetBuffer().AsSpan(0, (int)deflated.Length));
         WriteChunk(output, "IEND"u8, []);
@@ -177,6 +220,7 @@ public static class SnapshotPng
     private static class Crc32
     {
         private static readonly uint[] Table = Build();
+
         private static uint[] Build()
         {
             var table = new uint[256];
@@ -188,6 +232,7 @@ public static class SnapshotPng
             }
             return table;
         }
+
         public static uint Update(uint crc, ReadOnlySpan<byte> data)
         {
             foreach (byte value in data) crc = Table[(crc ^ value) & 0xFF] ^ (crc >> 8);

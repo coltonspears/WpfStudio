@@ -15,11 +15,10 @@ namespace WpfStudio.App.ViewModels;
 public sealed partial class ShellViewModel
 {
     private const string BodyRefactoringStale = "The document changed while the refactoring was computed. Request it again.";
-    private ChangeSignatureFormViewModel? _changeSignatureForm;
     private readonly System.Runtime.CompilerServices.ConditionalWeakTable<EditorViewModel, EditorViewModel> _bodyRefactoringEditors = new();
 
     /// <summary>The change signature overlay's form, made when it is first opened.</summary>
-    public ChangeSignatureFormViewModel ChangeSignatureForm => _changeSignatureForm ??= new(SubmitChangeSignatureAsync);
+    public ChangeSignatureFormViewModel ChangeSignatureForm => field ??= new(SubmitChangeSignatureAsync);
 
     [RelayCommand]
     private Task ChangeSignatureAsync() => GuardAsync(async () =>
@@ -31,12 +30,17 @@ public sealed partial class ShellViewModel
         }
         await editor.SyncAsync(_lifetime.Token);
         var state = editor.State;
-        var version = state.Version; var content = state.Content;
+        var version = state.Version;
+        var content = state.Content;
         const string progress = "Change signature…";
         Status = progress;
         var request = new ChangeSignatureRequest(state.Path, state.CaretOffset, version);
         var info = await _workspace.GetChangeSignatureAsync(request, _lifetime.Token);
-        if (!MemberSourceCurrent(editor, version, content)) { Status = BodyRefactoringStale; return; }
+        if (!MemberSourceCurrent(editor, version, content))
+        {
+            Status = BodyRefactoringStale;
+            return;
+        }
         ChangeSignatureForm.Open(editor, request, content, info);
         EndProgressStatus(progress);
     });
@@ -45,11 +49,26 @@ public sealed partial class ShellViewModel
     private async Task<string?> SubmitChangeSignatureAsync(ChangeSignatureFormViewModel form)
     {
         if (form is not { Editor: { } editor, Request: { } request }) return null;
-        if (!MemberSourceCurrent(editor, request.Version, form.Content)) { form.Close(); Status = BodyRefactoringStale; return null; }
+        if (!MemberSourceCurrent(editor, request.Version, form.Content))
+        {
+            form.Close();
+            Status = BodyRefactoringStale;
+            return null;
+        }
         WorkspaceEditResult result;
-        try { result = await _workspace.ChangeSignatureAsync(new(request.Path, request.Position, request.Version, form.Edits()), _lifetime.Token); }
-        catch (OperationCanceledException) { form.Close(); return null; }
-        catch (Exception ex) { return ex.Message; }
+        try
+        {
+            result = await _workspace.ChangeSignatureAsync(new(request.Path, request.Position, request.Version, form.Edits()), _lifetime.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            form.Close();
+            return null;
+        }
+        catch (Exception ex)
+        {
+            return ex.Message;
+        }
         form.Close();
         await GuardAsync(() => ReviewMemberEditAsync(editor, request.Version, form.Content, "Change signature", result));
         return null;
@@ -62,22 +81,40 @@ public sealed partial class ShellViewModel
     private Task BodyRefactoringAsync(string? kind) => kind == "ChangeSignature" ? ChangeSignatureCommand.ExecuteAsync(null) : GuardAsync(async () =>
     {
         if (kind is null) return;
-        if (ActiveDocument is not { IsReadOnly: false, IsCSharp: true } editor) { Status = "Open a C# file to use this refactoring"; return; }
+        if (ActiveDocument is not { IsReadOnly: false, IsCSharp: true } editor)
+        {
+            Status = "Open a C# file to use this refactoring";
+            return;
+        }
         await editor.SyncAsync(_lifetime.Token);
         var state = editor.State;
-        var version = state.Version; var content = state.Content;
+        var version = state.Version;
+        var content = state.Content;
         var title = BodyRefactoringTitle(kind);
         int start = state.CaretOffset, length = 0;
         string? name = null;
         if (kind == BodyRefactoringKinds.IntroduceParameter)
         {
-            start = editor.SelectionStart; length = editor.SelectionLength;
-            if (length == 0 || start < 0 || start + length > content.Length) { Status = "Select the expression that should become a parameter"; return; }
+            start = editor.SelectionStart;
+            length = editor.SelectionLength;
+            if (length == 0 || start < 0 || start + length > content.Length)
+            {
+                Status = "Select the expression that should become a parameter";
+                return;
+            }
             name = await _dialogs.PromptAsync(title, "Name of the new parameter:", SignatureText.SuggestName(content.Substring(start, length)));
             if (string.IsNullOrWhiteSpace(name)) return;
             name = name.Trim();
-            if (SignatureText.NameProblem(name) is { } problem) { Status = problem; return; }
-            if (!MemberSourceCurrent(editor, version, content)) { Status = BodyRefactoringStale; return; }
+            if (SignatureText.NameProblem(name) is { } problem)
+            {
+                Status = problem;
+                return;
+            }
+            if (!MemberSourceCurrent(editor, version, content))
+            {
+                Status = BodyRefactoringStale;
+                return;
+            }
         }
         var progress = title + "…";
         Status = progress;
@@ -107,7 +144,11 @@ public sealed partial class ShellViewModel
     private async Task ReviewMemberEditAsync(EditorViewModel editor, long version, string content, string title, WorkspaceEditResult result)
     {
         if (!MemberSourceCurrent(editor, version, content)) throw new InvalidOperationException(BodyRefactoringStale);
-        if (result.Documents.Count == 0) { Status = title + ": nothing to change" + SymbolWarnings(result.Warnings); return; }
+        if (result.Documents.Count == 0)
+        {
+            Status = title + ": nothing to change" + SymbolWarnings(result.Warnings);
+            return;
+        }
         if (await ConfirmUnloadedProjectsAsync(title, result) is not { } note) return;
         if (note.Length > 0) result = result with { Warnings = [note, .. result.Warnings] };
         VerifiedEditPipeline.RequireVerifiedTargets(result.Documents, title, "Request it again.");
@@ -122,9 +163,14 @@ public sealed partial class ShellViewModel
             bool Current() => MemberSourceCurrent(editor, version, content) && targets.All(unchanged => unchanged());
             switch (await _verifiedEdits.ReviewAsync(title, changes, string.Join(Environment.NewLine, result.Warnings), Current))
             {
-                case VerifiedEditReview.Unchanged: Status = title + ": nothing to change"; return;
-                case VerifiedEditReview.Declined: Status = title + ": cancelled"; return;
-                case VerifiedEditReview.StaleBeforeReview or VerifiedEditReview.StaleAfterReview: throw new InvalidOperationException(BodyRefactoringStale);
+                case VerifiedEditReview.Unchanged:
+                    Status = title + ": nothing to change";
+                    return;
+                case VerifiedEditReview.Declined:
+                    Status = title + ": cancelled";
+                    return;
+                case VerifiedEditReview.StaleBeforeReview or VerifiedEditReview.StaleAfterReview:
+                    throw new InvalidOperationException(BodyRefactoringStale);
             }
             await _verifiedEdits.ApplyAsync(changes, Current, _lifetime.Token);
             applied = true;
@@ -135,8 +181,14 @@ public sealed partial class ShellViewModel
         foreach (var change in changes.Where(change => change.Before != change.After && Path.GetExtension(change.Path).Equals(".cs", StringComparison.OrdinalIgnoreCase)))
         {
             if (Documents.FirstOrDefault(document => document.State.Path.Equals(change.Path, StringComparison.OrdinalIgnoreCase)) is not { } changed) continue;
-            try { await changed.SyncAsync(_lifetime.Token); }
-            catch (Exception exception) { AppendOutput(title + "; language-service refresh: " + exception.Message); }
+            try
+            {
+                await changed.SyncAsync(_lifetime.Token);
+            }
+            catch (Exception exception)
+            {
+                AppendOutput(title + "; language-service refresh: " + exception.Message);
+            }
         }
     }
 

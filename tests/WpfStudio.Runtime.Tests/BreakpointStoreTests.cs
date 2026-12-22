@@ -8,7 +8,11 @@ namespace WpfStudio.Runtime.Tests;
 public sealed class BreakpointStoreTests : IDisposable
 {
     private readonly string directory = Path.Combine(Path.GetTempPath(), "WpfStudio-BreakpointStore-" + Guid.NewGuid().ToString("N"));
-    public void Dispose() { if (Directory.Exists(directory)) Directory.Delete(directory, true); }
+
+    public void Dispose()
+    {
+        if (Directory.Exists(directory)) Directory.Delete(directory, true);
+    }
 
     [Fact]
     public async Task BreakpointsAndWatchesSurviveAReload()
@@ -132,19 +136,30 @@ public sealed class BreakpointStoreTests : IDisposable
                 {
                     var store = new BreakpointStore(directory);
                     await store.LoadAsync(@"C:\work\App");
-                    await Task.WhenAll(Enumerable.Range(1, 20).Select(line => { store.Toggle(@"C:\work\App\a.cs", line); return store.SaveAsync(); }));
+                    await Task.WhenAll(Enumerable.Range(1, 20).Select(line =>
+                    {
+                        store.Toggle(@"C:\work\App\a.cs", line);
+                        return store.SaveAsync();
+                    }));
                     var saved = new BreakpointStore(directory);
                     await saved.LoadAsync(@"C:\work\App");
                     Assert.Equal(20, saved.Breakpoints.Count);
                     Assert.Single(Directory.GetFiles(directory));
                     result.TrySetResult();
                 }
-                catch (Exception exception) { result.TrySetException(exception); }
-                finally { dispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
+                catch (Exception exception)
+                {
+                    result.TrySetException(exception);
+                }
+                finally
+                {
+                    dispatcher.BeginInvokeShutdown(DispatcherPriority.Background);
+                }
             });
             Dispatcher.Run();
         }) { IsBackground = true };
-        thread.SetApartmentState(ApartmentState.STA); thread.Start();
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
         return result.Task.WaitAsync(TimeSpan.FromSeconds(20));
     }
 

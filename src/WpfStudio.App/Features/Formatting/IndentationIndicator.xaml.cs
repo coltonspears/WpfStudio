@@ -59,7 +59,10 @@ public partial class IndentationIndicator : UserControl
             menu.Items.Add(open);
         }
         // Opened from the keyboard too, so the first choice takes focus.
-        menu.Opened += (_, _) => { if (menu.Items.OfType<MenuItem>().FirstOrDefault(item => item.IsEnabled) is { } first) first.Focus(); };
+        menu.Opened += (_, _) =>
+        {
+            if (menu.Items.OfType<MenuItem>().FirstOrDefault(item => item.IsEnabled) is { } first) first.Focus();
+        };
         menu.IsOpen = true;
     }
 }

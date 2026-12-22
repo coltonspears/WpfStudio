@@ -20,7 +20,11 @@ public sealed class QueryRecoveryTests
         model.Queries.SelectedDocument.SqlText = "SELECT 2; -- latest";
 
         IReadOnlyList<QueryRecoveryDocument> saved = [];
-        for (int i = 0; i < 60 && saved.Count == 0; i++) { await Task.Delay(50); saved = await test.Store.LoadAsync(); }
+        for (int i = 0; i < 60 && saved.Count == 0; i++)
+        {
+            await Task.Delay(50);
+            saved = await test.Store.LoadAsync();
+        }
         Assert.Equal("SELECT 2; -- latest", Assert.Single(saved).Text);
         string json = await File.ReadAllTextAsync(test.RecoveryPath);
         Assert.DoesNotContain("must-not-be-recovered", json);
@@ -145,25 +149,45 @@ public sealed class QueryRecoveryTests
         public string RecoveryPath => Path.Combine(Root, "recovery.json");
         public QueryRecoveryStore Store { get; }
         public NoDatabase Database { get; } = new();
-        public RecoveryTestContext() { Directory.CreateDirectory(Root); Store = new QueryRecoveryStore(RecoveryPath); }
+
+        public RecoveryTestContext()
+        {
+            Directory.CreateDirectory(Root);
+            Store = new QueryRecoveryStore(RecoveryPath);
+        }
+
         public DatabasePaneViewModel Create(RecoveryDialogs? dialogs = null)
         {
             dialogs ??= new RecoveryDialogs();
             var model = new DatabasePaneViewModel(Database, new ConnectionProfileStore(Path.Combine(Root, "profiles.json")), dialogs, dialogs, Store);
-            _models.Add(model); return model;
+            _models.Add(model);
+            return model;
         }
+
         public async ValueTask DisposeAsync()
         {
             foreach (var model in _models) await model.DisposeAsync();
             Directory.Delete(Root, true);
         }
     }
+
     private sealed class RecoveryDialogs : IFileDialogService, IUserDialogService
     {
-        public bool Recover; public int RecoveryQuestions;
+        public bool Recover;
+        public int RecoveryQuestions;
         public Queue<SaveDecision> Decisions { get; } = new();
         public Queue<string> SavePaths { get; } = new();
-        public Task<bool> ConfirmAsync(string title, string message) { if (title == "Recover SQL scripts") { RecoveryQuestions++; return Task.FromResult(Recover); } return Task.FromResult(false); }
+
+        public Task<bool> ConfirmAsync(string title, string message)
+        {
+            if (title == "Recover SQL scripts")
+            {
+                RecoveryQuestions++;
+                return Task.FromResult(Recover);
+            }
+            return Task.FromResult(false);
+        }
+
         public Task<SaveDecision> AskSaveAsync(string documentName) => Task.FromResult(Decisions.TryDequeue(out var decision) ? decision : SaveDecision.Cancel);
         public Task<string?> PromptAsync(string title, string message, string defaultValue = "") => Task.FromResult<string?>(null);
         public Task ShowErrorAsync(string title, string message) => Task.CompletedTask;
@@ -171,12 +195,25 @@ public sealed class QueryRecoveryTests
         public Task<string?> OpenFolderAsync(string title, string? initialDirectory = null) => Task.FromResult<string?>(null);
         public Task<string?> SaveFileAsync(string title, string filter, string? suggestedFileName = null) => Task.FromResult(SavePaths.TryDequeue(out var path) ? path : null);
     }
+
     private sealed class NoDatabase : IDatabaseService
     {
-        public int Executions; public int Connections;
-        public Task<IReadOnlyList<SchemaItem>> GetDatabasesAsync(ConnectionProfile profile, CancellationToken cancellationToken) { Connections++; return Task.FromResult<IReadOnlyList<SchemaItem>>([]); }
+        public int Executions;
+        public int Connections;
+
+        public Task<IReadOnlyList<SchemaItem>> GetDatabasesAsync(ConnectionProfile profile, CancellationToken cancellationToken)
+        {
+            Connections++;
+            return Task.FromResult<IReadOnlyList<SchemaItem>>([]);
+        }
+
         public Task<IReadOnlyList<SchemaItem>> GetChildrenAsync(ConnectionProfile profile, SchemaItem parent, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<SchemaItem>>([]);
         public Task<string> GetDefinitionAsync(ConnectionProfile profile, SchemaItem item, CancellationToken cancellationToken) => Task.FromResult("");
-        public Task<QueryExecutionResult> ExecuteAsync(ConnectionProfile profile, string sql, int startLine, CancellationToken cancellationToken) { Executions++; return Task.FromResult(new QueryExecutionResult([], [], TimeSpan.Zero)); }
+
+        public Task<QueryExecutionResult> ExecuteAsync(ConnectionProfile profile, string sql, int startLine, CancellationToken cancellationToken)
+        {
+            Executions++;
+            return Task.FromResult(new QueryExecutionResult([], [], TimeSpan.Zero));
+        }
     }
 }

@@ -36,34 +36,67 @@ public sealed class JsonPath
         path = null;
         error = "";
         var source = (text ?? "").Trim();
-        if (source.Length == 0) { error = "Enter a JSON path such as $.items[0].id."; return false; }
+        if (source.Length == 0)
+        {
+            error = "Enter a JSON path such as $.items[0].id.";
+            return false;
+        }
         var segments = new List<Segment>();
         var i = 0;
         if (source[0] == '$') i = 1;
         else if (source[0] is not ('.' or '['))
         {
             // "items[0].id" as people write it after a variable in a script: a name without the "$.".
-            if (!ReadName(source, ref i, out var first)) { error = Problem(source, i, "a property name was expected"); return false; }
+            if (!ReadName(source, ref i, out var first))
+            {
+                error = Problem(source, i, "a property name was expected");
+                return false;
+            }
             segments.Add(new Segment(SegmentKind.Property, first, 0));
         }
         while (i < source.Length)
         {
-            if (segments.Count >= MaxSegments) { error = $"The path has more than {MaxSegments} steps."; return false; }
+            if (segments.Count >= MaxSegments)
+            {
+                error = $"The path has more than {MaxSegments} steps.";
+                return false;
+            }
             if (source[i] == '.')
             {
                 var recursive = i + 1 < source.Length && source[i + 1] == '.';
                 i += recursive ? 2 : 1;
-                if (i >= source.Length) { error = Problem(source, i, "a property name was expected after the dot"); return false; }
-                if (source[i] == '*') { segments.Add(new Segment(recursive ? SegmentKind.RecursiveWildcard : SegmentKind.Wildcard, "", 0)); i++; continue; }
+                if (i >= source.Length)
+                {
+                    error = Problem(source, i, "a property name was expected after the dot");
+                    return false;
+                }
+                if (source[i] == '*')
+                {
+                    segments.Add(new Segment(recursive ? SegmentKind.RecursiveWildcard : SegmentKind.Wildcard, "", 0));
+                    i++;
+                    continue;
+                }
                 if (source[i] == '[')
                 {
-                    if (!recursive) { error = Problem(source, i, "a dot is not followed by a bracket; write items[0], not items.[0]"); return false; }
+                    if (!recursive)
+                    {
+                        error = Problem(source, i, "a dot is not followed by a bracket; write items[0], not items.[0]");
+                        return false;
+                    }
                     if (!ReadBracket(source, ref i, out var inner, out error)) return false;
-                    if (inner.Kind == SegmentKind.Index) { error = "After '..' only a name or * can follow."; return false; }
+                    if (inner.Kind == SegmentKind.Index)
+                    {
+                        error = "After '..' only a name or * can follow.";
+                        return false;
+                    }
                     segments.Add(inner with { Kind = inner.Kind == SegmentKind.Wildcard ? SegmentKind.RecursiveWildcard : SegmentKind.RecursiveProperty });
                     continue;
                 }
-                if (!ReadName(source, ref i, out var name)) { error = Problem(source, i, "a property name was expected"); return false; }
+                if (!ReadName(source, ref i, out var name))
+                {
+                    error = Problem(source, i, "a property name was expected");
+                    return false;
+                }
                 segments.Add(new Segment(recursive ? SegmentKind.RecursiveProperty : SegmentKind.Property, name, 0));
             }
             else if (source[i] == '[')
@@ -71,7 +104,11 @@ public sealed class JsonPath
                 if (!ReadBracket(source, ref i, out var segment, out error)) return false;
                 segments.Add(segment);
             }
-            else { error = Problem(source, i, "a dot or a bracket was expected"); return false; }
+            else
+            {
+                error = Problem(source, i, "a dot or a bracket was expected");
+                return false;
+            }
         }
         path = new JsonPath(segments, Spell(segments));
         return true;
@@ -94,14 +131,22 @@ public sealed class JsonPath
         error = "";
         var open = i++;
         while (i < source.Length && source[i] == ' ') i++;
-        if (i >= source.Length) { error = Problem(source, open, "the bracket is never closed"); return false; }
+        if (i >= source.Length)
+        {
+            error = Problem(source, open, "the bracket is never closed");
+            return false;
+        }
         if (source[i] is '\'' or '"')
         {
             var quote = source[i++];
             var name = new StringBuilder();
             while (true)
             {
-                if (i >= source.Length) { error = Problem(source, open, "the quoted name is never closed"); return false; }
+                if (i >= source.Length)
+                {
+                    error = Problem(source, open, "the quoted name is never closed");
+                    return false;
+                }
                 var c = source[i++];
                 if (c == quote) break;
                 if (c == '\\' && i < source.Length) c = source[i++];
@@ -109,7 +154,11 @@ public sealed class JsonPath
             }
             segment = new Segment(SegmentKind.Property, name.ToString(), 0);
         }
-        else if (source[i] == '*') { segment = new Segment(SegmentKind.Wildcard, "", 0); i++; }
+        else if (source[i] == '*')
+        {
+            segment = new Segment(SegmentKind.Wildcard, "", 0);
+            i++;
+        }
         else
         {
             var start = i;
@@ -124,7 +173,11 @@ public sealed class JsonPath
             segment = new Segment(SegmentKind.Index, "", index);
         }
         while (i < source.Length && source[i] == ' ') i++;
-        if (i >= source.Length || source[i] != ']') { error = Problem(source, open, "the bracket is never closed"); return false; }
+        if (i >= source.Length || source[i] != ']')
+        {
+            error = Problem(source, open, "the bracket is never closed");
+            return false;
+        }
         i++;
         return true;
     }
@@ -173,11 +226,19 @@ public sealed class JsonPath
     {
         if (element.ValueKind == JsonValueKind.Object)
         {
-            foreach (var property in element.EnumerateObject()) { if (into.Count >= MaxMatches) return; into.Add(property.Value); }
+            foreach (var property in element.EnumerateObject())
+            {
+                if (into.Count >= MaxMatches) return;
+                into.Add(property.Value);
+            }
         }
         else if (element.ValueKind == JsonValueKind.Array)
         {
-            foreach (var item in element.EnumerateArray()) { if (into.Count >= MaxMatches) return; into.Add(item); }
+            foreach (var item in element.EnumerateArray())
+            {
+                if (into.Count >= MaxMatches) return;
+                into.Add(item);
+            }
         }
     }
 

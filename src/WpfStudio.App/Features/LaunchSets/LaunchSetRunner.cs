@@ -42,7 +42,11 @@ internal sealed class LaunchSetRunner(IBuildAndLaunchHost host, WorkspaceLifecyc
         // Restart debugging stops the set and starts it again straight away: the stopped run lets go of the gate first.
         if (!_run.IsCompleted && _stop?.IsCancellationRequested == true) await _run;
         // A set is still running (F5 is free again once a debugged set has started): it stays the one Stop ends.
-        if (!_run.IsCompleted) { host.Status = "Wait for the current workspace operation to finish"; return; }
+        if (!_run.IsCompleted)
+        {
+            host.Status = "Wait for the current workspace operation to finish";
+            return;
+        }
         var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var run = host.GuardAsync(() => RunCoreAsync(set, debug, cancel, ready));
         _run = run;
@@ -55,7 +59,11 @@ internal sealed class LaunchSetRunner(IBuildAndLaunchHost host, WorkspaceLifecyc
         if (host.Workspace is not { } workspace) return;
         var runnable = host.Projects.Where(project => project.IsExecutable).ToArray();
         var items = LaunchSetRules.Resolve(set, Path.GetDirectoryName(Path.GetFullPath(workspace.Path))!, runnable.Select(project => project.ProjectPath));
-        if (LaunchSetRules.Validate(items) is [var problem, ..]) { host.Status = $"{set.Name} cannot start: {problem}"; return; }
+        if (LaunchSetRules.Validate(items) is [var problem, ..])
+        {
+            host.Status = $"{set.Name} cannot start: {problem}";
+            return;
+        }
         var (started, debugged) = LaunchSetRules.Plan(items, debug);
         WorkspaceProject ProjectOf(LaunchSetItem item) => runnable.First(project => Path.GetFullPath(project.ProjectPath).Equals(item.ProjectPath, StringComparison.OrdinalIgnoreCase));
         // A multi-target project with no framework in the set runs the framework the workspace evaluated it for.
@@ -67,12 +75,20 @@ internal sealed class LaunchSetRunner(IBuildAndLaunchHost host, WorkspaceLifecyc
                 host.Status = $"{debugged.Name} targets .NET Framework, which the bundled debugger cannot debug. Set it to Start without debugging in {set.Name}, or use Run without debugging (Ctrl+F5).";
                 return;
             }
-            if (host.Debugger.IsActive) { host.Status = "Stop the current debugger before starting another program."; return; }
+            if (host.Debugger.IsActive)
+            {
+                host.Status = "Stop the current debugger before starting another program.";
+                return;
+            }
             if (!await builds.EnsureDebuggerAsync()) return;
         }
         // The install prompt keeps the dispatcher running, so a build may have started behind it. Debugging keeps the command's
         // token only until everything has started (see RunAsync); the gate's own token, which Stop cancels, is there throughout.
-        if (lifecycle.TryEnter(debug ? CancellationToken.None : cancel) is not { } lease) { host.Status = "Wait for the current workspace operation to finish"; return; }
+        if (lifecycle.TryEnter(debug ? CancellationToken.None : cancel) is not { } lease)
+        {
+            host.Status = "Wait for the current workspace operation to finish";
+            return;
+        }
         var stop = CancellationTokenSource.CreateLinkedTokenSource(lease.Token);
         _stop = stop;
         var whileStarting = debug ? cancel.Register(stop.Cancel) : default;
@@ -94,7 +110,8 @@ internal sealed class LaunchSetRunner(IBuildAndLaunchHost host, WorkspaceLifecyc
         var running = new List<(LaunchSetItem Item, Task<BuildResult> Exit)>();
         try
         {
-            host.RequestTool(Workbenches.Output); host.Output = "";
+            host.RequestTool(Workbenches.Output);
+            host.Output = "";
             if (!await documents.SaveAllDocumentsAsync()) return;
             var configuration = host.Configuration;
             if (!await BuildAsync(workspace, started, configuration, stop.Token)) return;
@@ -119,7 +136,11 @@ internal sealed class LaunchSetRunner(IBuildAndLaunchHost host, WorkspaceLifecyc
             }
             whileStarting.Dispose();
             ready.TrySetResult();
-            if (debugging && !host.Debugger.IsActive) { debugging = false; debugEnded.TrySetResult(); }
+            if (debugging && !host.Debugger.IsActive)
+            {
+                debugging = false;
+                debugEnded.TrySetResult();
+            }
             if (running.Count > 0) host.Status = "Running " + LaunchSetRules.Join(Names(running, debugging ? debugged : null));
             else if (debugging) host.Status = $"Debugging {debugged!.Name}";
             else if (!stop.IsCancellationRequested) host.Status = $"No project of {set.Name} started; Output says why";
@@ -128,7 +149,11 @@ internal sealed class LaunchSetRunner(IBuildAndLaunchHost host, WorkspaceLifecyc
                 var exits = running.Select(entry => (Task)entry.Exit);
                 var done = await Task.WhenAny(debugging ? exits.Append(debugEnded.Task) : exits);
                 string ended;
-                if (done == debugEnded.Task) { debugging = false; ended = $"{debugged!.Name} is no longer being debugged"; }
+                if (done == debugEnded.Task)
+                {
+                    debugging = false;
+                    ended = $"{debugged!.Name} is no longer being debugged";
+                }
                 else
                 {
                     var finished = running.First(entry => entry.Exit == done);
@@ -177,8 +202,14 @@ internal sealed class LaunchSetRunner(IBuildAndLaunchHost host, WorkspaceLifecyc
             var result = await exit;
             return result.Cancelled ? "was stopped" : $"exited with code {result.ExitCode}";
         }
-        catch (OperationCanceledException) { return "was stopped"; }
-        catch (Exception exception) { return "could not start: " + exception.Message; }
+        catch (OperationCanceledException)
+        {
+            return "was stopped";
+        }
+        catch (Exception exception)
+        {
+            return "could not start: " + exception.Message;
+        }
     }
 
     /// <summary>Builds the projects that are about to start, once, by the Build before running setting. False when nothing should start.</summary>
@@ -199,7 +230,11 @@ internal sealed class LaunchSetRunner(IBuildAndLaunchHost host, WorkspaceLifecyc
         {
             var result = await plumbing().RunAsync(request with { Configuration = configuration }, progress, token);
             progress.Flush();
-            if (result.Cancelled) { host.Status = "Cancelled"; return false; }
+            if (result.Cancelled)
+            {
+                host.Status = "Cancelled";
+                return false;
+            }
             if (result.ExitCode == 0) continue;
             host.Status = request.NoDependencies && ProjectBuilds.FailedForUnbuiltReference(result)
                 ? $"Nothing was started: a project {Path.GetFileNameWithoutExtension(request.Path)} references has not been built yet. Build it once, or build references before running in Settings > Debugging."
@@ -220,7 +255,10 @@ internal sealed class LaunchSetRunner(IBuildAndLaunchHost host, WorkspaceLifecyc
             host.AppendOutput($"[{item.Name}] Started with the debugger; its output is in the Debugger pane.");
             return host.Debugger.IsActive;
         }
-        catch (OperationCanceledException) when (token.IsCancellationRequested) { return false; }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            return false;
+        }
         catch (FileNotFoundException exception) when (host.BuildBeforeRun == BuildBeforeRun.Nothing && exception.FileName is { Length: > 0 } program)
         {
             host.AppendOutput($"[{item.Name}] " + ProjectBuilds.NoBuildToRun(item.ProjectPath, configuration, program));
@@ -237,6 +275,10 @@ internal sealed class LaunchSetRunner(IBuildAndLaunchHost host, WorkspaceLifecyc
     private sealed class EntryProgress(string name, IProgress<BuildOutputEvent> output, TaskCompletionSource first) : IProgress<BuildOutputEvent>
     {
         // A program's own output is not build diagnostics, which the Error List shows for the build alone.
-        public void Report(BuildOutputEvent value) { output.Report(new BuildOutputEvent($"[{name}] {value.Text}", value.IsError)); first.TrySetResult(); }
+        public void Report(BuildOutputEvent value)
+        {
+            output.Report(new BuildOutputEvent($"[{name}] {value.Text}", value.IsError));
+            first.TrySetResult();
+        }
     }
 }

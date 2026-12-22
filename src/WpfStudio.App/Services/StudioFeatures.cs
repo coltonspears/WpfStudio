@@ -36,6 +36,7 @@ public interface IStudioToolsHost : IWorkspaceMutationHost, ICodingAgentHost
     void GitWorkspaceFilesChanged();
     /// <summary>Brings the DevOps workbench forward, loading the Git repository it follows if that has not happened yet.</summary>
     void ShowDevOps();
+
     /// <summary>Runs dotnet with these arguments in a new Terminal tab, where the user can answer it (a package source's sign-in).</summary>
     Task RunDotNetInTerminalAsync(string title, string workingDirectory, IReadOnlyList<string> arguments) =>
         throw new NotSupportedException("The terminal cannot run commands here. Run the command yourself.");
@@ -47,6 +48,7 @@ public sealed class StudioFeatures : IDisposable
     private readonly IMessenger _messenger;
     private IStudioToolsHost? _host;
     private bool _disposed;
+
     public StudioFeatures(INuGetPackageService packages, GitService git, CodingAgentsViewModel codingAgents, ApiClientViewModel apiClient, IUserDialogService dialogs, IDesktopService desktop, IMessenger messenger,
         IDevOpsCredentials devOpsCredentials, DevOpsProviderFactory devOpsProviders, IClipboardService clipboard)
     {
@@ -91,9 +93,16 @@ public sealed class StudioFeatures : IDisposable
             features.ApiClient.SetWorkspace(message.Workspace);
         });
     }
+
     private IStudioToolsHost Host => _host ?? throw new InvalidOperationException("The shell has not attached to the workspace tools yet.");
+
     /// <summary>Connects the tools to the shell that owns the documents and the project model; the shell calls this once.</summary>
-    public void Attach(IStudioToolsHost host) { _host = host; CodingAgents.Attach(host); }
+    public void Attach(IStudioToolsHost host)
+    {
+        _host = host;
+        CodingAgents.Attach(host);
+    }
+
     public PackagesViewModel Packages { get; }
     public GitViewModel Git { get; }
     /// <summary>Pull requests, work items and pipelines of the Git pane's repository on Azure DevOps or GitHub.</summary>
@@ -104,12 +113,15 @@ public sealed class StudioFeatures : IDisposable
     public CodingAgentsViewModel CodingAgents { get; }
     /// <summary>The API client and model generator. The container disposes it, saving its open tabs.</summary>
     public ApiClientViewModel ApiClient { get; }
+
     public void Dispose()
     {
         if (_disposed) return;
         _disposed = true;
         _messenger.UnregisterAll(this);
         _host = null;
-        DevOps.Dispose(); Packages.Dispose(); Git.Dispose();
+        DevOps.Dispose();
+        Packages.Dispose();
+        Git.Dispose();
     }
 }

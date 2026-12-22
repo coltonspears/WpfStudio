@@ -76,7 +76,11 @@ public static class LiveDataSnapshotWriter
             {
                 string memberPath = path.Length == 0 ? member.Name : path + "." + member.Name;
                 if (request.Excluded.Contains(memberPath) || member.Value.Kind == LiveDataKinds.Omitted) continue;
-                if (!IsName(member.Name)) { Note($"{simple}.{member.Name} was left out: its name cannot be written in XAML."); continue; }
+                if (!IsName(member.Name))
+                {
+                    Note($"{simple}.{member.Name} was left out: its name cannot be written in XAML.");
+                    continue;
+                }
                 switch (member.Value.Kind)
                 {
                     case LiveDataKinds.Null:
@@ -86,7 +90,10 @@ public static class LiveDataSnapshotWriter
                     case LiveDataKinds.Value when member.TextLosesType || member.DeclaredType is "System.Object" or "System.ValueType" or "System.Enum":
                         // The declared type would read the text back as a string, or not at all: the value names its own type.
                         if (ScalarItem(member.Value) is not { } typed)
-                        { Note($"{simple}.{member.Name} was left out: it is declared as {member.DeclaredType} and holds a {member.Value.Type}, which design data cannot name."); break; }
+                        {
+                            Note($"{simple}.{member.Name} was left out: it is declared as {member.DeclaredType} and holds a {member.Value.Type}, which design data cannot name.");
+                            break;
+                        }
                         RequireSetter(simple, member);
                         element.Add(new XElement(PropertyName(name, member.Name), typed));
                         break;
@@ -98,7 +105,10 @@ public static class LiveDataSnapshotWriter
                         break;
                     case LiveDataKinds.Object:
                         if (!CanName(member.Value.Type, member.Value.Assembly))
-                        { Note($"{simple}.{member.Name} was left out: {member.Value.Type} is a nested or generic type, which XAML cannot name."); break; }
+                        {
+                            Note($"{simple}.{member.Name} was left out: {member.Value.Type} is a nested or generic type, which XAML cannot name.");
+                            break;
+                        }
                         RequireSetter(simple, member);
                         element.Add(new XElement(PropertyName(name, member.Name), Object(member.Value, memberPath)));
                         break;
@@ -126,10 +136,18 @@ public static class LiveDataSnapshotWriter
                 var item = items[index];
                 switch (item.Kind)
                 {
-                    case LiveDataKinds.Null: element.Add(new XElement(_xaml + "Null")); break;
-                    case LiveDataKinds.Object when CanName(item.Type, item.Assembly): element.Add(Object(item, itemPath)); break;
-                    case LiveDataKinds.Value when ScalarItem(item) is { } scalar: element.Add(scalar); break;
-                    default: left++; break;
+                    case LiveDataKinds.Null:
+                        element.Add(new XElement(_xaml + "Null"));
+                        break;
+                    case LiveDataKinds.Object when CanName(item.Type, item.Assembly):
+                        element.Add(Object(item, itemPath));
+                        break;
+                    case LiveDataKinds.Value when ScalarItem(item) is { } scalar:
+                        element.Add(scalar);
+                        break;
+                    default:
+                        left++;
+                        break;
                 }
             }
             if (left > 0) Note($"{label}: {left} item(s) were left out (nested lists, items that could not be read, or values XAML cannot name).");
@@ -219,7 +237,14 @@ public static class LiveDataSnapshotWriter
     private static bool IsName(string name)
     {
         if (name.Length == 0) return false;
-        try { XmlConvert.VerifyNCName(name); return true; }
-        catch (XmlException) { return false; }
+        try
+        {
+            XmlConvert.VerifyNCName(name);
+            return true;
+        }
+        catch (XmlException)
+        {
+            return false;
+        }
     }
 }

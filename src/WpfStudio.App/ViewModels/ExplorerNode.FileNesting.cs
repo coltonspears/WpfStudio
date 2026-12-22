@@ -62,8 +62,16 @@ public sealed partial class ExplorerNode
     {
         foreach (var nested in file.Children)
         {
-            if (nested.Key == selected) { nested.IsSelected = true; return true; }
-            if (RevealNested(nested, selected)) { nested.IsExpanded = true; return true; }
+            if (nested.Key == selected)
+            {
+                nested.IsSelected = true;
+                return true;
+            }
+            if (RevealNested(nested, selected))
+            {
+                nested.IsExpanded = true;
+                return true;
+            }
         }
         return false;
     }

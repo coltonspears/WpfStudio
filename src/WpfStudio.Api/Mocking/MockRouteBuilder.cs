@@ -71,7 +71,11 @@ public static partial class MockRouteBuilder
         foreach (var (path, pathNode) in root.Object("paths") ?? [])
         {
             if (pathNode is not JsonObject pathItem) continue;
-            if (pathItem.Text("$ref") is not null) { warnings?.Add($"{path} refers to a path item in another file, which is not followed."); continue; }
+            if (pathItem.Text("$ref") is not null)
+            {
+                warnings?.Add($"{path} refers to a path item in another file, which is not followed.");
+                continue;
+            }
             foreach (var method in OperationMethods)
             {
                 if (pathItem.Object(method) is not { } operation) continue;

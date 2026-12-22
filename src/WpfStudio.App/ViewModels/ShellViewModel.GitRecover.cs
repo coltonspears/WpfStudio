@@ -33,7 +33,11 @@ public sealed partial class ShellViewModel : IGitRecoverHost
     [RelayCommand]
     private Task OpenGitRecoverAsync() => GuardAsync(async () =>
     {
-        if (Workspace is null) { Status = "Open a solution or project to recover lost work from its repository"; return; }
+        if (Workspace is null)
+        {
+            Status = "Open a solution or project to recover lost work from its repository";
+            return;
+        }
         await GitRecover.OpenAsync();
     });
 
@@ -80,8 +84,14 @@ public sealed partial class ShellViewModel : IGitRecoverHost
     Task<bool> IGitRecoverHost.ConfirmAsync(string title, string message) => _dialogs.ConfirmAsync(title, message);
     bool IGitRecoverHost.CopyText(string text) => _clipboard.TrySetText(text);
     Task<GitCommitDetails> IGitRecoverHost.LoadCommitAsync(string root, string id, CancellationToken cancellationToken) => Features.GitService.GetCommitDetailsAsync(root, id, cancellationToken);
+
     Task<GitDiff> IGitRecoverHost.LoadCommitFileDiffAsync(string root, GitCommitDetails commit, GitCommitFile file, CancellationToken cancellationToken) =>
         Features.GitService.GetCommitFileDiffAsync(root, commit, file, cancellationToken);
+
     void IGitRecoverHost.ShowGitPane() => ToolRequested?.Invoke(Workbenches.Git);
-    void IGitRecoverHost.OverlayChanged(bool open) { if (open) Designer.IsOverlayOpen = true; else UpdateDesignerOverlay(); }
+
+    void IGitRecoverHost.OverlayChanged(bool open)
+    {
+        if (open) Designer.IsOverlayOpen = true; else UpdateDesignerOverlay();
+    }
 }

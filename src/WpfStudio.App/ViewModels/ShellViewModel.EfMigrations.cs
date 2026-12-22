@@ -41,7 +41,11 @@ public sealed partial class ShellViewModel : IEfMigrationsHost
     [RelayCommand]
     private Task OpenEfMigrationsAsync() => GuardAsync(async () =>
     {
-        if (Workspace is null) { Status = "Open a solution to manage its EF Core migrations"; return; }
+        if (Workspace is null)
+        {
+            Status = "Open a solution to manage its EF Core migrations";
+            return;
+        }
         await EfMigrations.OpenAsync(ActiveDocumentProject());
     });
 
@@ -71,7 +75,11 @@ public sealed partial class ShellViewModel : IEfMigrationsHost
         if (command.Exclusive)
         {
             // dotnet ef builds the startup project: never at the same time as a build of the shell's own.
-            if (WorkspaceLifecycle.TryEnter(cancel) is not { } entered) { Status = "Wait for the current workspace operation to finish, then try again"; return null; }
+            if (WorkspaceLifecycle.TryEnter(cancel) is not { } entered)
+            {
+                Status = "Wait for the current workspace operation to finish, then try again";
+                return null;
+            }
             lease = entered;
         }
         try
@@ -81,8 +89,14 @@ public sealed partial class ShellViewModel : IEfMigrationsHost
             Status = command.Label + "…";
             using var progress = new BufferedBuildProgress(_dispatcher, batch => AppendOutput(string.Join(Environment.NewLine, batch.Select(line => EfMigrationsOutputSource + line.Text))));
             EfMigrationsRun run;
-            try { run = await EfMigrationsRunner.RunAsync(command, line => progress.Report(new BuildOutputEvent(line)), lease?.Token ?? cancel); }
-            finally { progress.Flush(); }
+            try
+            {
+                run = await EfMigrationsRunner.RunAsync(command, line => progress.Report(new BuildOutputEvent(line)), lease?.Token ?? cancel);
+            }
+            finally
+            {
+                progress.Flush();
+            }
             Status = run.Cancelled ? "Cancelled" : run.Succeeded ? command.Label + " finished" : command.Label + $" failed (exit {run.ExitCode})";
             return run;
         }
@@ -91,12 +105,19 @@ public sealed partial class ShellViewModel : IEfMigrationsHost
             Status = "Cancelled";
             return new EfMigrationsRun(-1, true, "");
         }
-        finally { if (lease is not null) WorkspaceLifecycle.EndOperation(lease); }
+        finally
+        {
+            if (lease is not null) WorkspaceLifecycle.EndOperation(lease);
+        }
     }
 
     Task<string?> IEfMigrationsHost.PickScriptPathAsync(string suggestedPath) => _files.SaveFileAsync("Save the SQL script", "SQL scripts (*.sql)|*.sql|All files (*.*)|*.*", suggestedPath);
     Task<bool> IEfMigrationsHost.ConfirmAsync(string title, string message) => _dialogs.ConfirmAsync(title, message);
     Task IEfMigrationsHost.OpenFileAsync(string path) => OpenDocumentAsync(path);
     void IEfMigrationsHost.ShowOutput() => ToolRequested?.Invoke(Workbenches.Output);
-    void IEfMigrationsHost.OverlayChanged(bool open) { if (open) Designer.IsOverlayOpen = true; else UpdateDesignerOverlay(); }
+
+    void IEfMigrationsHost.OverlayChanged(bool open)
+    {
+        if (open) Designer.IsOverlayOpen = true; else UpdateDesignerOverlay();
+    }
 }

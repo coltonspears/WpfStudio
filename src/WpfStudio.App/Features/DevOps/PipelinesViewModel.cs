@@ -38,6 +38,7 @@ public sealed partial class PipelinesViewModel(IDevOpsHost host) : ObservableObj
     [NotifyPropertyChangedFor(nameof(ShowsRuns))]
     [NotifyPropertyChangedFor(nameof(ShowsDefinitions))]
     [NotifyPropertyChangedFor(nameof(ShowsApprovals))]
+    [NotifyCanExecuteChangedFor(nameof(RunPipelineCommand))]
     public partial PipelineViewChoice? SelectedView { get; set; }
 
     /// <summary>When set, the run list holds this pipeline's runs.</summary>
@@ -45,6 +46,7 @@ public sealed partial class PipelinesViewModel(IDevOpsHost host) : ObservableObj
     [NotifyPropertyChangedFor(nameof(HasPipelineFilter))]
     [NotifyPropertyChangedFor(nameof(ShowsRuns))]
     [NotifyPropertyChangedFor(nameof(ShowsDefinitions))]
+    [NotifyCanExecuteChangedFor(nameof(RunPipelineCommand))]
     public partial DevOpsPipeline? PipelineFilter { get; private set; }
 
     [ObservableProperty]
@@ -52,6 +54,7 @@ public sealed partial class PipelinesViewModel(IDevOpsHost host) : ObservableObj
     public partial DevOpsRun? SelectedRun { get; set; }
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RunPipelineCommand))]
     public partial DevOpsPipeline? SelectedDefinition { get; set; }
 
     [ObservableProperty]
@@ -89,7 +92,6 @@ public sealed partial class PipelinesViewModel(IDevOpsHost host) : ObservableObj
 
     partial void OnSelectedViewChanged(PipelineViewChoice? value)
     {
-        RunPipelineCommand.NotifyCanExecuteChanged();
         if (_quiet) return;
         PipelineFilter = null;
         LoadList();
@@ -100,6 +102,7 @@ public sealed partial class PipelinesViewModel(IDevOpsHost host) : ObservableObj
         NotifyCommands();
         if (!_quiet) LoadRun();
     }
+
     partial void OnKeepTimestampsChanged(bool value) => Log = _rawLog.Length == 0 ? Log : Displayed(DevOpsText.FormatLog(_rawLog, value));
 
     /// <summary>The characters of a log the text view shows: its end, where a failure is, for a log too long to show whole.</summary>
@@ -113,6 +116,7 @@ public sealed partial class PipelinesViewModel(IDevOpsHost host) : ObservableObj
         var start = newline >= 0 ? newline + 1 : cutoff;
         return $"… the first {start:N0} characters are left out; open the run on the web for the whole log.\n" + log[start..];
     }
+
     internal void EnsureLoaded()
     {
         if (_loadedVersion == host.Version || host.Provider is not { } provider) return;
@@ -389,6 +393,7 @@ public sealed partial class PipelinesViewModel(IDevOpsHost host) : ObservableObj
     /// <summary>Asks the view to focus the branch box; the view clears it once done.</summary>
     [ObservableProperty]
     public partial bool FocusRunBranch { get; set; }
+
     public EditableChoices RunBranchChoices => field ??= new(() => RunBranch, value => RunBranch = value);
     /// <summary>Why the run cannot start on the typed branch (empty, or a name Git would refuse); Run waits for it.</summary>
     public string? RunBranchProblem => ChoiceInputDevOps.RunBranchProblem(RunBranch);
@@ -544,15 +549,18 @@ public sealed partial class PipelinesViewModel(IDevOpsHost host) : ObservableObj
             command.NotifyCanExecuteChanged();
     }
 
-    partial void OnSelectedDefinitionChanged(DevOpsPipeline? value) => RunPipelineCommand.NotifyCanExecuteChanged();
-    partial void OnPipelineFilterChanged(DevOpsPipeline? value) => RunPipelineCommand.NotifyCanExecuteChanged();
-
     private void Quietly(Action action)
     {
         var previous = _quiet;
         _quiet = true;
-        try { action(); }
-        finally { _quiet = previous; }
+        try
+        {
+            action();
+        }
+        finally
+        {
+            _quiet = previous;
+        }
     }
 
     public void Dispose()

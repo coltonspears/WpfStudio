@@ -83,7 +83,8 @@ internal static partial class XamlAccessibility
     /// <summary>The size and boldness the text is drawn at, as far as the markup writes them; 12 and normal otherwise.</summary>
     private static (double Size, bool Bold) Font(Element element)
     {
-        double? size = null; bool? bold = null;
+        double? size = null;
+        bool? bold = null;
         for (var current = element; current is not null && (size is null || bold is null); current = current.Parent)
         {
             if (current.LocalName.Contains('.')) continue;
@@ -114,7 +115,11 @@ internal static partial class XamlAccessibility
     {
         for (var current = element; current is not null; current = current.Parent)
         {
-            if (current.LocalName.Contains('.')) { if (current.LocalName.EndsWith(".Resources", StringComparison.Ordinal)) return null; continue; }
+            if (current.LocalName.Contains('.'))
+            {
+                if (current.LocalName.EndsWith(".Resources", StringComparison.Ordinal)) return null;
+                continue;
+            }
             if (TemplateKinds.Contains(current.LocalName) || current.LocalName is "Popup" or "ToolTip" or "ContextMenu") return null;
             if (Brush(document, current, "Background") is { } brush)
             {

@@ -21,9 +21,11 @@ public sealed class UiThreadMonitor : IDisposable
     private const int MaxDepth = 16;
     // Below a millisecond an operation is counted without being named: finding its name would cost more than it took.
     private static readonly TimeSpan Named = TimeSpan.FromMilliseconds(1);
+
     // WPF does not say what an operation runs. These two fields hold it; without them an operation is still timed, unnamed.
     private static readonly FieldInfo? CallbackField = typeof(DispatcherOperation).GetField("_method", BindingFlags.Instance | BindingFlags.NonPublic),
         ArgumentField = typeof(DispatcherOperation).GetField("_args", BindingFlags.Instance | BindingFlags.NonPublic);
+
     private readonly Dispatcher _dispatcher;
     private readonly PerfMonitor _perf;
     private readonly PerfCounter _shortOperations, _shortInput;
@@ -44,11 +46,17 @@ public sealed class UiThreadMonitor : IDisposable
     private object? _windowLongestSource;
     private GcSnapshot _windowCollector;
 
-    private struct Running { public DispatcherOperation? Operation; public long Started; public bool Pumped; }
+    private struct Running
+    {
+        public DispatcherOperation? Operation;
+        public long Started;
+        public bool Pumped;
+    }
 
     public UiThreadMonitor(Dispatcher dispatcher, PerfMonitor perf)
     {
-        _dispatcher = dispatcher; _perf = perf;
+        _dispatcher = dispatcher;
+        _perf = perf;
         _shortOperations = perf.Counter(PerfAreas.Ui, "operations under 1 ms");
         _shortInput = perf.Counter(PerfAreas.Input, "events under 1 ms");
         _probe = new(perf, PerfAreas.UiLatency, "UI thread", Post, Describe, NextWindow);
@@ -80,23 +88,50 @@ public sealed class UiThreadMonitor : IDisposable
     // the next, so the first one ends the watching instead: the application goes on unmeasured.
     private void OperationStarted(object? sender, DispatcherHookEventArgs e)
     {
-        try { Started(e.Operation); }
-        catch (Exception) { Stop(); }
+        try
+        {
+            Started(e.Operation);
+        }
+        catch (Exception)
+        {
+            Stop();
+        }
     }
+
     private void OperationCompleted(object? sender, DispatcherHookEventArgs e)
     {
-        try { Completed(e.Operation); }
-        catch (Exception) { Stop(); }
+        try
+        {
+            Completed(e.Operation);
+        }
+        catch (Exception)
+        {
+            Stop();
+        }
     }
+
     private void InputStarted(object sender, PreProcessInputEventArgs e)
     {
-        try { Started(e.StagingItem); }
-        catch (Exception) { Stop(); }
+        try
+        {
+            Started(e.StagingItem);
+        }
+        catch (Exception)
+        {
+            Stop();
+        }
     }
+
     private void InputFinished(object sender, ProcessInputEventArgs e)
     {
-        try { Finished(e.StagingItem); }
-        catch (Exception) { Stop(); }
+        try
+        {
+            Finished(e.StagingItem);
+        }
+        catch (Exception)
+        {
+            Stop();
+        }
     }
 
     private void Started(DispatcherOperation operation)
@@ -159,7 +194,11 @@ public sealed class UiThreadMonitor : IDisposable
     {
         _windowBusy += elapsed;
         _windowCount++;
-        if (elapsed > _windowLongest) { _windowLongest = elapsed; _windowLongestSource = source; }
+        if (elapsed > _windowLongest)
+        {
+            _windowLongest = elapsed;
+            _windowLongestSource = source;
+        }
     }
 
     private void NextWindow()
@@ -200,7 +239,10 @@ public sealed class UiThreadMonitor : IDisposable
             if (ArgumentField?.GetValue(operation) is Delegate { Target: { } state } && PerfNames.AsyncMethod(state.GetType()) is { } resumed) return resumed;
             return PerfNames.Of(callback);
         }
-        catch (Exception) { return "dispatcher operation"; }
+        catch (Exception)
+        {
+            return "dispatcher operation";
+        }
     }
 
     public void Dispose() => Stop();

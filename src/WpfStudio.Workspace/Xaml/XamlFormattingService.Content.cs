@@ -11,9 +11,11 @@ public sealed partial class XamlFormattingService
     // newline between adjacent Run/Span children can create a visible space even when
     // xml:space is default (InlineCollection is whitespace-significant).
     private static readonly Dictionary<string, string> StructuralTypes = KnownTypes();
+
     private static readonly HashSet<string> OfflinePropertyOwners = new(StructuralTypes.Keys.Concat([
         "TextBlock", "TextBox", "Run", "Span", "Bold", "Italic", "Underline", "Hyperlink", "Paragraph", "FlowDocument", "Section"
     ]), StringComparer.Ordinal);
+
     private static readonly HashSet<string> OfflineProperties = new([
         "Resources", "MergedDictionaries", "RowDefinitions", "ColumnDefinitions", "Children", "Setters", "Triggers",
         "EnterActions", "ExitActions", "Bindings", "Items", "VisualTree", "Content", "Child", "Template", "DataContext",
@@ -116,7 +118,9 @@ public sealed partial class XamlFormattingService
     {
         var result = new Dictionary<string, string>(StringComparer.Ordinal);
         void Add(string ns, string names)
-        { foreach (string name in names.Split(' ')) result[name] = ns + "." + name; }
+        {
+            foreach (string name in names.Split(' ')) result[name] = ns + "." + name;
+        }
         Add("System.Windows", "Window ResourceDictionary Style Setter Trigger MultiTrigger DataTrigger MultiDataTrigger EventTrigger Condition DataTemplate HierarchicalDataTemplate");
         Add("System.Windows.Controls", "Grid StackPanel Canvas WrapPanel DockPanel Border Viewbox ScrollViewer ContentControl ContentPresenter ItemsControl ItemsPresenter UserControl Button CheckBox RadioButton GroupBox Expander TabControl TabItem ListBox ListBoxItem ListView ListViewItem ComboBox ComboBoxItem Menu MenuItem ContextMenu TreeView TreeViewItem ToolBar StatusBar ToolTip ControlTemplate");
         Add("System.Windows.Controls.Primitives", "UniformGrid ToggleButton RepeatButton Popup StatusBarItem ToolBarPanel TabPanel BulletDecorator");

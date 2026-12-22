@@ -16,23 +16,33 @@ public sealed partial class ShellViewModel : IProjectDependenciesHost
     [RelayCommand]
     private void OpenProjectDependencies()
     {
-        if (Workspace is null) { Status = "Open a solution to see its project dependencies"; return; }
+        if (Workspace is null)
+        {
+            Status = "Open a solution to see its project dependencies";
+            return;
+        }
         ProjectDependencies.OpenCommand.Execute(null);
     }
 
     WorkspaceSnapshot? IProjectDependenciesHost.Workspace => Workspace;
     CancellationToken IProjectDependenciesHost.Lifetime => _lifetime.Token;
     void IProjectDependenciesHost.ShowStatus(string status) => Status = status;
+
     IReadOnlyList<XamlDocumentOverlay> IProjectDependenciesHost.OpenXamlOverlays() => [.. _store.Documents
         .Where(document => document.Path.EndsWith(".xaml", StringComparison.OrdinalIgnoreCase))
         .Select(document => new XamlDocumentOverlay(document.Path, document.Content, document.Version))];
+
     Task<ProjectDependencyUseResult> IProjectDependenciesHost.GetProjectDependencyUseAsync(ProjectDependencyUseRequest request, CancellationToken cancellationToken)
         => _workspace.GetProjectDependencyUseAsync(request with { Configuration = Configuration }, cancellationToken);
+
     Task<string> IProjectDependenciesHost.ReadProjectFileAsync(string projectPath) => ((ISolutionExplorerFileHost)this).ReadProjectFileAsync(projectPath);
+
     Task<bool> IProjectDependenciesHost.ReviewAndApplyAsync(string title, IReadOnlyList<FileChange> changes, string notes)
         => ((ISolutionExplorerFileHost)this).ReviewAndApplyAsync(title, changes, notes, save: true);
+
     Task IProjectDependenciesHost.RestoreProjectAsync(string projectPath)
         => ((ISolutionExplorerFileHost)this).RunDotNetAsync("Restore", ["restore", projectPath], Path.GetDirectoryName(projectPath) ?? Environment.CurrentDirectory);
+
     void IProjectDependenciesHost.ProjectFilesChanged(string status) => ((ISolutionExplorerFileHost)this).ProjectFilesChanged(status);
 
     void IProjectDependenciesHost.DependenciesOverlayChanged()

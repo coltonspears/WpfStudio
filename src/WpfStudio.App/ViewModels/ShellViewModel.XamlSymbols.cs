@@ -93,11 +93,21 @@ public sealed partial class ShellViewModel
         // A file read from disk while the search ran outdates it. That settles by itself, so look again rather than hand the retry to the user.
         for (int attempt = 0; attempt < 3 && result is null; attempt++)
         {
-            if (!ReferenceEquals(ActiveDocument, editor)) { EndProgressStatus("Finding references…"); return; }
+            if (!ReferenceEquals(ActiveDocument, editor))
+            {
+                EndProgressStatus("Finding references…");
+                return;
+            }
             string? incomplete;
-            try { incomplete = await SynchronizeSymbolBuffersAsync(editor, requireComplete: false); }
+            try
+            {
+                incomplete = await SynchronizeSymbolBuffersAsync(editor, requireComplete: false);
+            }
             // The project model was swapped, or a buffer changed, while the buffers were being synchronized.
-            catch (InvalidOperationException) when (attempt < 2 && ReferenceEquals(ActiveDocument, editor)) { continue; }
+            catch (InvalidOperationException) when (attempt < 2 && ReferenceEquals(ActiveDocument, editor))
+            {
+                continue;
+            }
             if (incomplete is not null && !notes.Contains(incomplete)) notes.Add(incomplete);
             var current = CaptureSymbolContext(editor);
             var state = editor.State;
@@ -106,9 +116,17 @@ public sealed partial class ShellViewModel
                 state.Content, editor.XamlProjectPath, SymbolXamlOverlays()), _lifetime.Token);
             if (current()) result = found;
         }
-        if (result is null) { Status = "The document or its types kept changing. Find references again."; return; }
+        if (result is null)
+        {
+            Status = "The document or its types kept changing. Find references again.";
+            return;
+        }
         if (notes.Count > 0) result = result with { Warnings = [.. notes, .. result.Warnings] };
-        if (editor.IsXaml && !result.SymbolFound) { FindResourceReferences(result.Warnings); return; }
+        if (editor.IsXaml && !result.SymbolFound)
+        {
+            FindResourceReferences(result.Warnings);
+            return;
+        }
         PublishSymbolReferences(result);
     }
 
@@ -177,13 +195,21 @@ public sealed partial class ShellViewModel
             var symbol = await _workspace.FindSymbolReferencesAsync(new(state.Path, state.CaretOffset, state.Version,
                 state.Content, editor.XamlProjectPath, overlays), _lifetime.Token);
             if (!current()) throw new InvalidOperationException("The document or its types changed. Request rename again.");
-            if (!symbol.SymbolFound) { await RenameResourceAtCaretAsync(symbol.Warnings); return; }
+            if (!symbol.SymbolFound)
+            {
+                await RenameResourceAtCaretAsync(symbol.Warnings);
+                return;
+            }
         }
         // The name starts as what it is now: a rename usually changes part of a name, not all of it.
         var currentName = IdentifierAt(state.Content, state.CaretOffset) ?? "";
         var name = await _dialogs.PromptAsync("Rename symbol", "New symbol name:", currentName);
         if (string.IsNullOrWhiteSpace(name)) return;
-        if (name == currentName) { Status = "The name is unchanged"; return; }
+        if (name == currentName)
+        {
+            Status = "The name is unchanged";
+            return;
+        }
         if (!current()) throw new InvalidOperationException("The document or its types changed. Request rename again.");
         var result = await _workspace.RenameAsync(new(state.Path, state.CaretOffset, state.Version, name,
             state.Content, editor.XamlProjectPath, overlays), _lifetime.Token);
@@ -237,9 +263,13 @@ public sealed partial class ShellViewModel
         }
         switch (await _verifiedEdits.ReviewAsync("Rename symbol", changes, string.Join(Environment.NewLine, result.Warnings), Current))
         {
-            case VerifiedEditReview.Unchanged: Status = "No symbol changes required" + SymbolWarnings(result.Warnings); return;
-            case VerifiedEditReview.Declined: return;
-            case VerifiedEditReview.StaleBeforeReview or VerifiedEditReview.StaleAfterReview: throw new InvalidOperationException("The rename context changed. Request rename again.");
+            case VerifiedEditReview.Unchanged:
+                Status = "No symbol changes required" + SymbolWarnings(result.Warnings);
+                return;
+            case VerifiedEditReview.Declined:
+                return;
+            case VerifiedEditReview.StaleBeforeReview or VerifiedEditReview.StaleAfterReview:
+                throw new InvalidOperationException("The rename context changed. Request rename again.");
         }
         await _verifiedEdits.ApplyAsync(changes, Current, _lifetime.Token);
         var actualChanges = changes.Where(change => change.Before != change.After).ToArray();
@@ -268,7 +298,10 @@ public sealed partial class ShellViewModel
         foreach (var changedEditor in Documents.Where(document => (document.IsCSharp || document.IsXaml) && actualChanges.Any(change =>
             change.Path.Equals(document.State.Path, StringComparison.OrdinalIgnoreCase))).ToArray())
         {
-            try { await changedEditor.SyncAsync(_lifetime.Token); }
+            try
+            {
+                await changedEditor.SyncAsync(_lifetime.Token);
+            }
             catch (Exception exception)
             {
                 Status = "Rename applied in editor buffers; language-service refresh is pending.";
@@ -284,7 +317,11 @@ public sealed partial class ShellViewModel
             await NavigateAsync(result.Path, result.Line, result.Column);
             return;
         }
-        if (!File.Exists(result.Path) && _store.Find(result.Path) is null) { Status = "That file no longer exists. Find references again."; return; }
+        if (!File.Exists(result.Path) && _store.Find(result.Path) is null)
+        {
+            Status = "That file no longer exists. Find references again.";
+            return;
+        }
         RecordNavigationOrigin();
         await OpenDocumentAsync(result.Path);
         if (ActiveDocument is not { } editor || !editor.State.Path.Equals(result.Path, StringComparison.OrdinalIgnoreCase)) return;
@@ -292,7 +329,11 @@ public sealed partial class ShellViewModel
         if (editor.IsXaml && result.ProjectPath is { } projectPath
             && editor.XamlProjects.Where(project => project.ProjectPath.Equals(projectPath, StringComparison.OrdinalIgnoreCase)).ToArray() is [var context])
             editor.XamlProject = context;
-        if (ProjectXamlAnalysisCoordinator.TextHash(editor.State.Content) == result.ExpectedTextHash) { editor.Navigate(result.Start); return; }
+        if (ProjectXamlAnalysisCoordinator.TextHash(editor.State.Content) == result.ExpectedTextHash)
+        {
+            editor.Navigate(result.Start);
+            return;
+        }
         // The text is not what was searched. Its line is the best guess left, and going there beats refusing to go anywhere.
         editor.Navigate(OffsetOf(editor.State.Content, result.Line, result.Column));
         Status = "This file changed since the search, so the reference may have moved. Find references again for exact positions.";
@@ -302,7 +343,12 @@ public sealed partial class ShellViewModel
     private static int OffsetOf(string text, int line, int column)
     {
         int offset = 0;
-        for (int i = 1; i < line; i++) { int next = text.IndexOf('\n', offset); if (next < 0) break; offset = next + 1; }
+        for (int i = 1; i < line; i++)
+        {
+            int next = text.IndexOf('\n', offset);
+            if (next < 0) break;
+            offset = next + 1;
+        }
         return Math.Min(text.Length, offset + Math.Max(0, column - 1));
     }
 }

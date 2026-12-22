@@ -94,7 +94,10 @@ public sealed class FrameworkPreviewTests
             Assert.True(snapshot.Success, string.Join(Environment.NewLine, snapshot.Diagnostics.Select(diagnostic => diagnostic.Message)));
             Assert.StartsWith("13.0.0.0", (await ReadProbeAsync(client, snapshot))["json"], StringComparison.Ordinal);
         }
-        finally { Directory.Delete(project, recursive: true); }
+        finally
+        {
+            Directory.Delete(project, recursive: true);
+        }
     }
 
     [Fact]
@@ -188,7 +191,10 @@ public sealed class FrameworkPreviewTests
             Assert.True((await client.RenderAsync(Source(assembly, version: 3))).Success);
             Assert.NotEqual(first, client.ProcessId);
         }
-        finally { Directory.Delete(project, recursive: true); }
+        finally
+        {
+            Directory.Delete(project, recursive: true);
+        }
     }
 
     [Fact]
@@ -280,7 +286,10 @@ public sealed class FrameworkPreviewTests
             await host.Process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(6));
             await Assert.ThrowsAnyAsync<Exception>(() => pending);
         }
-        finally { Directory.Delete(directory, recursive: true); }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
     }
 
     [Fact]
@@ -296,7 +305,10 @@ public sealed class FrameworkPreviewTests
             client.RequestTimeout = TimeSpan.FromMinutes(1);
             Assert.True((await client.RenderAsync(Source(Application, version: 2))).Success);
         }
-        finally { Directory.Delete(directory, recursive: true); }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
     }
 
     private static string HangingXaml(string marker) =>

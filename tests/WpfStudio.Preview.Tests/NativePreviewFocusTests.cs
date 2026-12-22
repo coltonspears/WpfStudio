@@ -137,8 +137,13 @@ public sealed class NativePreviewFocusSafetyTests(PreviewFixture fixture)
     private sealed class CountingFocusAnimation : DoubleAnimationBase
     {
         internal static int Evaluations;
+
         protected override double GetCurrentValueCore(double defaultOriginValue, double defaultDestinationValue, AnimationClock animationClock)
-        { Evaluations++; return defaultOriginValue; }
+        {
+            Evaluations++;
+            return defaultOriginValue;
+        }
+
         protected override Freezable CreateInstanceCore() => new CountingFocusAnimation();
     }
 }
@@ -149,8 +154,10 @@ public sealed class NativeFocusGeometryFixture : Canvas
     private readonly TextBox _input = new() { Name = "FarInput", Width = 120, Height = 32, Text = "Focusable" };
     private readonly TextBox _popupInput = new() { Width = 100, Height = 30, Text = "Popup", Opacity = 0 };
     private readonly Popup _popup;
+
     private static readonly DependencyPropertyKey ObservationKey = DependencyProperty.RegisterReadOnly(nameof(Observation), typeof(string),
         typeof(NativeFocusGeometryFixture), new PropertyMetadata(""));
+
     public static readonly DependencyProperty ObservationProperty = ObservationKey.DependencyProperty;
     public string Observation => (string)GetValue(ObservationProperty);
 
@@ -159,7 +166,8 @@ public sealed class NativeFocusGeometryFixture : Canvas
 
     public NativeFocusGeometryFixture()
     {
-        SetLeft(_input, 450); SetTop(_input, 350);
+        SetLeft(_input, 450);
+        SetTop(_input, 350);
         _input.RenderTransform = new RotateTransform(15);
         Children.Add(_input);
         _popup = new Popup { PlacementTarget = _input, Placement = PlacementMode.Absolute,
@@ -193,5 +201,6 @@ public sealed class NativeFocusGeometryFixture : Canvas
             ReferenceEquals(Keyboard.FocusedElement, focused), GetFocus().ToInt64(), expected)));
     }
 
-    [DllImport("user32")] private static extern nint GetFocus();
+    [DllImport("user32")]
+    private static extern nint GetFocus();
 }

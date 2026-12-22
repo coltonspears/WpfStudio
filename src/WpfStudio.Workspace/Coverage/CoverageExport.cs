@@ -96,7 +96,9 @@ public static class CoverageExport
     private static void Row(TextWriter writer, string kind, string name, CoverageCounts counts)
     {
         writer.Write(kind.Length == 0 ? "<tr>" : $"<tr class=\"{kind}\">");
-        writer.Write("<td>"); writer.Write(Encode(name)); writer.Write("</td>");
+        writer.Write("<td>");
+        writer.Write(Encode(name));
+        writer.Write("</td>");
         var width = Math.Round(counts.Percent, 1).ToString("0.#", CultureInfo.InvariantCulture);
         writer.Write($"<td><span class=\"bar\"><span style=\"width:{width}%\"></span></span></td>");
         writer.Write($"<td class=\"n\">{Encode(CoverageCounts.Format(counts.Percent))} ({counts.Covered:N0}/{counts.Coverable:N0})</td>");

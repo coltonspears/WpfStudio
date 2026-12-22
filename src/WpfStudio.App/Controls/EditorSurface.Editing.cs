@@ -30,8 +30,14 @@ public sealed partial class EditorSurface
         TextArea.PreviewMouseMove += (_, e) => UpdateFollowLink(e);
         TextArea.MouseLeave += (_, _) => ShowFollowLink(null);
         // Pressing Ctrl with the pointer already resting on a name underlines it without waiting for the pointer to move.
-        PreviewKeyDown += (_, e) => { if (e.Key is Key.LeftCtrl or Key.RightCtrl && !e.IsRepeat && TextArea.IsMouseOver && FollowsClicks) ShowFollowLink(NameAt(Mouse.GetPosition(this))); };
-        PreviewKeyUp += (_, e) => { if (e.Key is Key.LeftCtrl or Key.RightCtrl) ShowFollowLink(null); };
+        PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key is Key.LeftCtrl or Key.RightCtrl && !e.IsRepeat && TextArea.IsMouseOver && FollowsClicks) ShowFollowLink(NameAt(Mouse.GetPosition(this)));
+        };
+        PreviewKeyUp += (_, e) =>
+        {
+            if (e.Key is Key.LeftCtrl or Key.RightCtrl) ShowFollowLink(null);
+        };
         LostKeyboardFocus += (_, _) => ShowFollowLink(null);
     }
 
@@ -58,15 +64,31 @@ public sealed partial class EditorSurface
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
         switch (key, modifiers)
         {
-            case (Key.D, ModifierKeys.Control): DuplicateLines(); return true;
-            case (Key.K, ModifierKeys.Control | ModifierKeys.Shift): AvalonEditCommands.DeleteLine.Execute(null, TextArea); return true;
-            case (Key.Up, ModifierKeys.Alt): MoveLines(up: true); return true;
-            case (Key.Down, ModifierKeys.Alt): MoveLines(up: false); return true;
-            case (Key.OemQuestion or Key.Divide, ModifierKeys.Control): return ToggleComment();
-            case (Key.H, ModifierKeys.Control): ShowReplace(); return true;
-            case (Key.Enter, ModifierKeys.Control) when !_completion.IsWindowOpen: OpenLine(above: false); return true;
-            case (Key.Enter, ModifierKeys.Control | ModifierKeys.Shift) when !_completion.IsWindowOpen: OpenLine(above: true); return true;
-            default: return false;
+            case (Key.D, ModifierKeys.Control):
+                DuplicateLines();
+                return true;
+            case (Key.K, ModifierKeys.Control | ModifierKeys.Shift):
+                AvalonEditCommands.DeleteLine.Execute(null, TextArea);
+                return true;
+            case (Key.Up, ModifierKeys.Alt):
+                MoveLines(up: true);
+                return true;
+            case (Key.Down, ModifierKeys.Alt):
+                MoveLines(up: false);
+                return true;
+            case (Key.OemQuestion or Key.Divide, ModifierKeys.Control):
+                return ToggleComment();
+            case (Key.H, ModifierKeys.Control):
+                ShowReplace();
+                return true;
+            case (Key.Enter, ModifierKeys.Control) when !_completion.IsWindowOpen:
+                OpenLine(above: false);
+                return true;
+            case (Key.Enter, ModifierKeys.Control | ModifierKeys.Shift) when !_completion.IsWindowOpen:
+                OpenLine(above: true);
+                return true;
+            default:
+                return false;
         }
     }
 
@@ -147,7 +169,11 @@ public sealed partial class EditorSurface
     {
         if (IsReadOnly || ViewModel is not { } vm) return false;
         if (vm.FileType.Comment is not { } marker) return false;
-        if (marker == FileType.MarkupComment) { ToggleBlockComment(marker, "-->"); return true; }
+        if (marker == FileType.MarkupComment)
+        {
+            ToggleBlockComment(marker, "-->");
+            return true;
+        }
         var (first, last) = TouchedLines();
         var lines = new List<(DocumentLine Line, int Indent)>();
         for (var line = first; line is not null && line.LineNumber <= last.LineNumber; line = line.NextLine)
@@ -162,7 +188,11 @@ public sealed partial class EditorSurface
         using (Document.RunUpdate())
             foreach (var (line, indent) in lines.AsEnumerable().Reverse())
             {
-                if (!commented) { Document.Insert(line.Offset + column, marker + " "); continue; }
+                if (!commented)
+                {
+                    Document.Insert(line.Offset + column, marker + " ");
+                    continue;
+                }
                 int at = line.Offset + indent, length = marker.Length;
                 if (at + length < line.EndOffset && Document.GetCharAt(at + length) == ' ') length++;
                 Document.Remove(at, length);
@@ -263,7 +293,8 @@ public sealed partial class EditorSurface
         if (Keyboard.Modifiers != ModifierKeys.Control || e.ClickCount != 1 || !FollowsClicks || ViewModel is not { } vm
             || NameAt(e.GetPosition(this)) is null || GetPositionFromPoint(e.GetPosition(this)) is not { } position) return;
         e.Handled = true;
-        _completion.CancelPending(); _hover.Cancel();
+        _completion.CancelPending();
+        _hover.Cancel();
         ShowFollowLink(null);
         TextArea.ClearSelection();
         CaretOffset = Document.GetOffset(position.Location);

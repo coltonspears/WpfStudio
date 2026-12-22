@@ -66,7 +66,13 @@ internal sealed class ApiWsdlSchemas
     public static XName? Name(string? local, string ns)
     {
         if (string.IsNullOrWhiteSpace(local)) return null;
-        try { return XName.Get(local.Trim(), ns); }
-        catch (XmlException) { return null; }
+        try
+        {
+            return XName.Get(local.Trim(), ns);
+        }
+        catch (XmlException)
+        {
+            return null;
+        }
     }
 }

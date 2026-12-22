@@ -39,7 +39,11 @@ public sealed class WorkspaceHostStartupTests
         {
             host.Kill(entireProcessTree: true);
             await host.WaitForExitAsync();
-            try { Directory.Delete(directory, true); } catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
+            try
+            {
+                Directory.Delete(directory, true);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
         }
     }
 

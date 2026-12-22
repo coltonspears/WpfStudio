@@ -108,7 +108,10 @@ public sealed class PreviewEngine : IPreviewRpc, IDisposable
             cancellationToken.ThrowIfCancellationRequested();
             _scene.ScenarioActivation = PreviewScenarioActivation.Validate(request, assembly);
             var loaded = _loader.Load(request, assembly, _scene.ScenarioActivation, cancellationToken, _variant);
-            _scene.Root = loaded.Root; _scene.Document = loaded.Document; _build = loaded.Build; _status = loaded.Status;
+            _scene.Root = loaded.Root;
+            _scene.Document = loaded.Document;
+            _build = loaded.Build;
+            _status = loaded.Status;
             _variant?.ApplyToRoot(loaded.Root);
             if (request.SizeToRoot) _scene.ApplyRootSize();
             if (_scene.ScenarioActivation is { } activation)
@@ -174,7 +177,10 @@ public sealed class PreviewEngine : IPreviewRpc, IDisposable
                 error = _inspector.ApplyEdit(request);
                 await _scene.SettleLayoutAsync(_dispatcher);
             }
-            catch (Exception exception) { error = exception.GetBaseException().Message; }
+            catch (Exception exception)
+            {
+                error = exception.GetBaseException().Message;
+            }
             return new PreviewEditResult(error is null, Snapshot(), _inspector.Inspect(request.Version, request.NodeId), error);
         }, cancellationToken);
 
@@ -220,7 +226,10 @@ public sealed class PreviewEngine : IPreviewRpc, IDisposable
             ObjectDisposedException.ThrowIf(_scene.IsClosed, this);
             return await _dispatcher.InvokeAsync(action, DispatcherPriority.Normal, cancellationToken).Task.Unwrap().ConfigureAwait(false);
         }
-        finally { _requests.Release(); }
+        finally
+        {
+            _requests.Release();
+        }
     }
 
     private PreviewSnapshot Snapshot()

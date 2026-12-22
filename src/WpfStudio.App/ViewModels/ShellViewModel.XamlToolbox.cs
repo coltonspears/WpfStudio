@@ -38,6 +38,7 @@ public sealed partial class ShellViewModel : IXamlToolboxHost
     private Task InsertControlAsync() => XamlToolbox.OpenAsync();
 
     private IReadOnlyList<XamlToolboxScaffoldChoice>? _scaffoldChoices;
+
     /// <summary>
     /// The templates New WPF item lists, for the project it creates in: Behavior is unavailable, with the reason, when that
     /// project does not reference Microsoft.Xaml.Behaviors.Wpf. Read when the form is first built, and again each time it opens.
@@ -70,10 +71,16 @@ public sealed partial class ShellViewModel : IXamlToolboxHost
 
     EditorViewModel? IXamlToolboxHost.ActiveEditor => ActiveDocument;
     bool IXamlToolboxHost.ShowsDocument(EditorViewModel editor) => Documents.Contains(editor);
-    void IXamlToolboxHost.Activate(EditorViewModel editor) { if (!ReferenceEquals(ActiveDocument, editor)) ActiveDocument = editor; }
+
+    void IXamlToolboxHost.Activate(EditorViewModel editor)
+    {
+        if (!ReferenceEquals(ActiveDocument, editor)) ActiveDocument = editor;
+    }
+
     string IXamlToolboxHost.DataDirectory => _paths.DataDirectory;
     void IXamlToolboxHost.ShowStatus(string status) => Status = status;
     void IXamlToolboxHost.ReportFault(Exception fault) => ReportBackgroundFault(fault);
+
     void IXamlToolboxHost.OverlayChanged()
     {
         UpdateDesignerOverlay();

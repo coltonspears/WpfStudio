@@ -23,9 +23,22 @@ public static class StringLiteralLocator
         while (i < text.Length && i <= offset)
         {
             char c = text[i];
-            if (c == '/' && i + 1 < text.Length && text[i + 1] == '/') { i = SkipToLineEnd(text, i); continue; }
-            if (c == '/' && i + 1 < text.Length && text[i + 1] == '*') { int end = text.IndexOf("*/", i + 2, StringComparison.Ordinal); i = end < 0 ? text.Length : end + 2; continue; }
-            if (c == '\'') { i = SkipCharLiteral(text, i); continue; }
+            if (c == '/' && i + 1 < text.Length && text[i + 1] == '/')
+            {
+                i = SkipToLineEnd(text, i);
+                continue;
+            }
+            if (c == '/' && i + 1 < text.Length && text[i + 1] == '*')
+            {
+                int end = text.IndexOf("*/", i + 2, StringComparison.Ordinal);
+                i = end < 0 ? text.Length : end + 2;
+                continue;
+            }
+            if (c == '\'')
+            {
+                i = SkipCharLiteral(text, i);
+                continue;
+            }
             if (c is '"' or '@' or '$' && StringStart(text, i) is { } start)
             {
                 int end = SkipString(text, i, start);
@@ -38,7 +51,8 @@ public static class StringLiteralLocator
                     var value = start.Verbatim ? text.Substring(i + start.Length, end - i - start.Length - 1).Replace("\"\"", "\"") : Unescape(text, i + 1, end - 1);
                     return new(span, value, ResxEdits.InvalidCharacter(value));
                 }
-                i = end; continue;
+                i = end;
+                continue;
             }
             i++;
         }
@@ -49,15 +63,21 @@ public static class StringLiteralLocator
 
     private static Start? StringStart(string text, int i)
     {
-        int j = i, dollars = 0; bool at = false;
+        int j = i, dollars = 0;
+        bool at = false;
         while (j < text.Length && (text[j] == '$' || text[j] == '@') && j - i < 4)
         {
-            if (text[j] == '$') dollars++; else { if (at) return null; at = true; }
+            if (text[j] == '$') dollars++; else
+            {
+                if (at) return null;
+                at = true;
+            }
             j++;
         }
         if (j >= text.Length || text[j] != '"') return null;
         // A $ or @ that is part of an identifier (@class) or not followed by a quote is not a string start; checked above.
-        int quotes = 0; while (j + quotes < text.Length && text[j + quotes] == '"') quotes++;
+        int quotes = 0;
+        while (j + quotes < text.Length && text[j + quotes] == '"') quotes++;
         if (!at && quotes >= 3) return new(j - i + quotes, false, dollars > 0, true, dollars, quotes);
         return new(j - i + 1, at, dollars > 0, false, dollars, 1);
     }
@@ -71,7 +91,8 @@ public static class StringLiteralLocator
             var close = new string('"', start.Quotes);
             int end = text.IndexOf(close, j, StringComparison.Ordinal);
             if (end < 0) return text.Length;
-            end += start.Quotes; while (end < text.Length && text[end] == '"') end++;
+            end += start.Quotes;
+            while (end < text.Length && text[end] == '"') end++;
             return end;
         }
         while (j < text.Length)
@@ -79,18 +100,35 @@ public static class StringLiteralLocator
             char c = text[j];
             if (start.Verbatim)
             {
-                if (c == '"') { if (j + 1 < text.Length && text[j + 1] == '"') { j += 2; continue; } return j + 1; }
+                if (c == '"')
+                {
+                    if (j + 1 < text.Length && text[j + 1] == '"')
+                    {
+                        j += 2;
+                        continue;
+                    }
+                    return j + 1;
+                }
             }
             else
             {
-                if (c == '\\') { j += 2; continue; }
+                if (c == '\\')
+                {
+                    j += 2;
+                    continue;
+                }
                 if (c == '"') return j + 1;
                 if (c is '\n' or '\r') return j;
             }
             if (start.Interpolated && c == '{')
             {
-                if (j + 1 < text.Length && text[j + 1] == '{') { j += 2; continue; }
-                j = SkipHole(text, j + 1); continue;
+                if (j + 1 < text.Length && text[j + 1] == '{')
+                {
+                    j += 2;
+                    continue;
+                }
+                j = SkipHole(text, j + 1);
+                continue;
             }
             j++;
         }
@@ -105,22 +143,43 @@ public static class StringLiteralLocator
         {
             char c = text[j];
             if (c == '{') depth++;
-            else if (c == '}') { depth--; j++; continue; }
-            else if (c == '\'') { j = SkipCharLiteral(text, j); continue; }
-            else if (c is '"' or '@' or '$' && StringStart(text, j) is { } nested) { j = SkipString(text, j, nested); continue; }
+            else if (c == '}')
+            {
+                depth--;
+                j++;
+                continue;
+            }
+            else if (c == '\'')
+            {
+                j = SkipCharLiteral(text, j);
+                continue;
+            }
+            else if (c is '"' or '@' or '$' && StringStart(text, j) is { } nested)
+            {
+                j = SkipString(text, j, nested);
+                continue;
+            }
             j++;
         }
         return j;
     }
 
-    private static int SkipToLineEnd(string text, int i) { int end = text.IndexOf('\n', i); return end < 0 ? text.Length : end + 1; }
+    private static int SkipToLineEnd(string text, int i)
+    {
+        int end = text.IndexOf('\n', i);
+        return end < 0 ? text.Length : end + 1;
+    }
 
     private static int SkipCharLiteral(string text, int i)
     {
         int j = i + 1;
         while (j < text.Length && j < i + 12)
         {
-            if (text[j] == '\\') { j += 2; continue; }
+            if (text[j] == '\\')
+            {
+                j += 2;
+                continue;
+            }
             if (text[j] == '\'') return j + 1;
             if (text[j] is '\n' or '\r') return j;
             j++;
@@ -134,29 +193,63 @@ public static class StringLiteralLocator
         for (int i = start; i < end; i++)
         {
             char c = text[i];
-            if (c != '\\' || i + 1 >= end) { builder.Append(c); continue; }
+            if (c != '\\' || i + 1 >= end)
+            {
+                builder.Append(c);
+                continue;
+            }
             char e = text[++i];
             switch (e)
             {
-                case 'n': builder.Append('\n'); break;
-                case 'r': builder.Append('\r'); break;
-                case 't': builder.Append('\t'); break;
-                case '0': builder.Append('\0'); break;
-                case 'a': builder.Append('\a'); break;
-                case 'b': builder.Append('\b'); break;
-                case 'f': builder.Append('\f'); break;
-                case 'v': builder.Append('\v'); break;
-                case 'e': builder.Append('\u001b'); break;
+                case 'n':
+                    builder.Append('\n');
+                    break;
+                case 'r':
+                    builder.Append('\r');
+                    break;
+                case 't':
+                    builder.Append('\t');
+                    break;
+                case '0':
+                    builder.Append('\0');
+                    break;
+                case 'a':
+                    builder.Append('\a');
+                    break;
+                case 'b':
+                    builder.Append('\b');
+                    break;
+                case 'f':
+                    builder.Append('\f');
+                    break;
+                case 'v':
+                    builder.Append('\v');
+                    break;
+                case 'e':
+                    builder.Append('\u001b');
+                    break;
                 case 'u' when i + 4 < end && int.TryParse(text.AsSpan(i + 1, 4), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var u):
-                    builder.Append((char)u); i += 4; break;
+                    builder.Append((char)u);
+                    i += 4;
+                    break;
                 case 'U' when i + 8 < end && int.TryParse(text.AsSpan(i + 1, 8), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var big) && big <= 0x10FFFF:
-                    builder.Append(char.ConvertFromUtf32(big)); i += 8; break;
+                    builder.Append(char.ConvertFromUtf32(big));
+                    i += 8;
+                    break;
                 case 'x':
                     int digits = 0;
                     while (digits < 4 && i + 1 + digits < end && Uri.IsHexDigit(text[i + 1 + digits])) digits++;
-                    if (digits == 0) { builder.Append('x'); break; }
-                    builder.Append((char)int.Parse(text.AsSpan(i + 1, digits), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture)); i += digits; break;
-                default: builder.Append(e); break;
+                    if (digits == 0)
+                    {
+                        builder.Append('x');
+                        break;
+                    }
+                    builder.Append((char)int.Parse(text.AsSpan(i + 1, digits), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture));
+                    i += digits;
+                    break;
+                default:
+                    builder.Append(e);
+                    break;
             }
         }
         return builder.ToString();
@@ -174,7 +267,9 @@ public static class StringLiteralLocator
             char c = text[i];
             if (c == '&' && text.IndexOf(';', i, Math.Min(span.End - i, 12)) is var semi && semi > i && ResxFile.ResolveEntity(text.AsSpan(i + 1, semi - i - 1)) is { } resolved)
             {
-                builder.Append(resolved); i = semi; continue;
+                builder.Append(resolved);
+                i = semi;
+                continue;
             }
             if (c == '\r' && i + 1 < span.End && text[i + 1] == '\n') i++;
             builder.Append(c is '\t' or '\r' or '\n' ? ' ' : c);
@@ -193,9 +288,24 @@ public static class StringLiteralLocator
         {
             int lt = text.IndexOf('<', i);
             if (lt < 0 || lt > offset) return null;
-            if (string.CompareOrdinal(text, lt, "<!--", 0, 4) == 0) { int end = text.IndexOf("-->", lt + 4, StringComparison.Ordinal); i = end < 0 ? text.Length : end + 3; continue; }
-            if (string.CompareOrdinal(text, lt, "<![CDATA[", 0, 9) == 0) { int end = text.IndexOf("]]>", lt, StringComparison.Ordinal); i = end < 0 ? text.Length : end + 3; continue; }
-            if (lt + 1 < text.Length && text[lt + 1] is '?' or '!' or '/') { int end = text.IndexOf('>', lt); i = end < 0 ? text.Length : end + 1; continue; }
+            if (string.CompareOrdinal(text, lt, "<!--", 0, 4) == 0)
+            {
+                int end = text.IndexOf("-->", lt + 4, StringComparison.Ordinal);
+                i = end < 0 ? text.Length : end + 3;
+                continue;
+            }
+            if (string.CompareOrdinal(text, lt, "<![CDATA[", 0, 9) == 0)
+            {
+                int end = text.IndexOf("]]>", lt, StringComparison.Ordinal);
+                i = end < 0 ? text.Length : end + 3;
+                continue;
+            }
+            if (lt + 1 < text.Length && text[lt + 1] is '?' or '!' or '/')
+            {
+                int end = text.IndexOf('>', lt);
+                i = end < 0 ? text.Length : end + 1;
+                continue;
+            }
             int j = lt + 1;
             while (j < text.Length && !char.IsWhiteSpace(text[j]) && text[j] is not '>' and not '/') j++;
             while (j < text.Length)

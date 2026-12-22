@@ -35,6 +35,7 @@ public sealed partial class ProcessMemoryTimeline(IProcessMemorySampler sampler,
 
     [ObservableProperty]
     public partial bool MonitorMemory { get; set; } = true;
+
     /// <summary>Time between samples after the first. Tests that count the samples each start takes set it long.</summary>
     internal TimeSpan SampleInterval { get; set; } = TimeSpan.FromSeconds(1);
     public double WindowSeconds => Window switch { "1 min" => 60, "15 min" => 900, "1 hour" => 3600, _ => 300 };
@@ -45,7 +46,10 @@ public sealed partial class ProcessMemoryTimeline(IProcessMemorySampler sampler,
     partial void OnMonitorMemoryChanged(bool value) => UpdateMonitor();
 
     [RelayCommand]
-    private void SetWindow(string? window) { if (window is not null && Windows.Contains(window)) Window = window; }
+    private void SetWindow(string? window)
+    {
+        if (window is not null && Windows.Contains(window)) Window = window;
+    }
 
     /// <summary>Starts over for another process; its samples say nothing about this one.</summary>
     internal void Watch(ProfileProcess? process)
@@ -99,7 +103,10 @@ public sealed partial class ProcessMemoryTimeline(IProcessMemorySampler sampler,
             }
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) when (ex is not OutOfMemoryException) { if (!host.IsDisposed) LiveMemoryText = "Memory sampling stopped: " + ex.Message; }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            if (!host.IsDisposed) LiveMemoryText = "Memory sampling stopped: " + ex.Message;
+        }
         finally
         {
             // A loop that ended for any reason must not leave its source registered, or monitoring could never restart.

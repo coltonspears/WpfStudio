@@ -136,9 +136,24 @@ public static class TaskFileWriter
             var i = from;
             while (i < text.Length)
             {
-                if (char.IsWhiteSpace(text[i])) { i++; continue; }
-                if (i + 1 < text.Length && text[i] == '/' && text[i + 1] == '/') { i = text.IndexOf('\n', i); if (i < 0) return -1; continue; }
-                if (i + 1 < text.Length && text[i] == '/' && text[i + 1] == '*') { i = text.IndexOf("*/", i + 2, StringComparison.Ordinal); if (i < 0) return -1; i += 2; continue; }
+                if (char.IsWhiteSpace(text[i]))
+                {
+                    i++;
+                    continue;
+                }
+                if (i + 1 < text.Length && text[i] == '/' && text[i + 1] == '/')
+                {
+                    i = text.IndexOf('\n', i);
+                    if (i < 0) return -1;
+                    continue;
+                }
+                if (i + 1 < text.Length && text[i] == '/' && text[i + 1] == '*')
+                {
+                    i = text.IndexOf("*/", i + 2, StringComparison.Ordinal);
+                    if (i < 0) return -1;
+                    i += 2;
+                    continue;
+                }
                 return i;
             }
             return -1;
@@ -159,7 +174,11 @@ public static class TaskFileWriter
             if (text[i] != '"') return i + 1;
             for (var j = i + 1; j < text.Length; j++)
             {
-                if (text[j] == '\\') { j++; continue; }
+                if (text[j] == '\\')
+                {
+                    j++;
+                    continue;
+                }
                 if (text[j] == '"') return j + 1;
             }
             return text.Length;

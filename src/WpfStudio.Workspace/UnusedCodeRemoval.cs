@@ -73,7 +73,11 @@ internal static class UnusedCodeRemoval
         {
             var variables = ((BaseFieldDeclarationSyntax)field).Declaration.Variables;
             var text = await document.GetTextAsync(token).ConfigureAwait(false);
-            if (variables.All(removed.Contains)) { Add(removals, document, Whole(field, text), ""); continue; }
+            if (variables.All(removed.Contains))
+            {
+                Add(removals, document, Whole(field, text), "");
+                continue;
+            }
             // One declarator of several: the others are written back as they were, separated as C# separates them.
             var kept = variables.Where(variable => !removed.Contains(variable)).Select(variable => variable.ToString());
             Add(removals, document, TextSpan.FromBounds(variables.First().SpanStart, variables.Last().Span.End), string.Join(", ", kept));
@@ -135,7 +139,11 @@ internal static class UnusedCodeRemoval
         {
             var trivia = leading[i];
             if (trivia.IsKind(SyntaxKind.WhitespaceTrivia)) continue;
-            if (trivia.IsKind(SyntaxKind.SingleLineDocumentationCommentTrivia) || trivia.IsKind(SyntaxKind.MultiLineDocumentationCommentTrivia)) { start = trivia.FullSpan.Start; continue; }
+            if (trivia.IsKind(SyntaxKind.SingleLineDocumentationCommentTrivia) || trivia.IsKind(SyntaxKind.MultiLineDocumentationCommentTrivia))
+            {
+                start = trivia.FullSpan.Start;
+                continue;
+            }
             break;
         }
         return Lines(TextSpan.FromBounds(start, node.Span.End), text);
@@ -185,7 +193,11 @@ internal static class UnusedCodeRemoval
         foreach (var member in owner.Members)
         {
             if (removed.Contains(member)) continue;
-            if (model.GetDeclaredSymbol(member, token) is not IFieldSymbol { HasConstantValue: true, ConstantValue: { } constant }) { previous = null; continue; }
+            if (model.GetDeclaredSymbol(member, token) is not IFieldSymbol { HasConstantValue: true, ConstantValue: { } constant })
+            {
+                previous = null;
+                continue;
+            }
             decimal value = Convert.ToDecimal(constant, System.Globalization.CultureInfo.InvariantCulture);
             string literal = value.ToString(System.Globalization.CultureInfo.InvariantCulture);
             if (member.EqualsValue is { } equals)

@@ -82,7 +82,11 @@ internal sealed class UnusedCodeFixture
         foreach (var (owner, path, text) in _xaml)
         {
             var context = solution.Projects.Single(item => item.Name == owner);
-            if (text == Unreadable) { xaml.Add(new(context.Id, PathOf(owner, path), null, [])); continue; }
+            if (text == Unreadable)
+            {
+                xaml.Add(new(context.Id, PathOf(owner, path), null, []));
+                continue;
+            }
             var compilation = (await context.GetCompilationAsync(token))!;
             var bindings = new XamlLanguageService().GetSymbolOccurrences(text, compilation, token);
             var events = new XamlEventService().GetSymbolOccurrences(text, compilation, token);

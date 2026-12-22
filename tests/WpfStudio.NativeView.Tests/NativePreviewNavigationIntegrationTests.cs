@@ -44,7 +44,10 @@ public sealed partial class NativePreviewIntegrationTests
     {
         await using var fixture = await NavigationFixture.OpenAsync();
         string? unavailable = null;
-        fixture.Session.Changed += (_, args) => { if (!args.Available) Volatile.Write(ref unavailable, args.Status); };
+        fixture.Session.Changed += (_, args) =>
+        {
+            if (!args.Available) Volatile.Write(ref unavailable, args.Status);
+        };
         using var process = Process.GetProcessById(fixture.Session.NativeProcessId);
         var watch = Stopwatch.StartNew();
         Exception? failure = await Record.ExceptionAsync(() => fixture.CommandAsync("nested"));
@@ -78,7 +81,9 @@ public sealed partial class NativePreviewIntegrationTests
             var content = new DockPanel();
             DockPanel.SetDock(Before, Dock.Top);
             DockPanel.SetDock(After, Dock.Bottom);
-            content.Children.Add(Before); content.Children.Add(After); content.Children.Add(Pane);
+            content.Children.Add(Before);
+            content.Children.Add(After);
+            content.Children.Add(Pane);
             KeyboardNavigation.SetTabIndex(Before, 0);
             KeyboardNavigation.SetTabIndex(Pane, 1);
             KeyboardNavigation.SetTabIndex(After, 2);
@@ -102,18 +107,28 @@ public sealed partial class NativePreviewIntegrationTests
                     ApplicationResourcePath: null));
                 Assert.True(fixture._snapshot.Success, fixture._snapshot.Status);
                 fixture.Session = Assert.IsAssignableFrom<IPreviewInteractionSession>(fixture.Client.CreateInteractionSession(fixture._snapshot.Surface!));
-                fixture.Session.Changed += (_, args) => { if (!args.Available) Volatile.Write(ref fixture._stopped, args.Status); };
+                fixture.Session.Changed += (_, args) =>
+                {
+                    if (!args.Available) Volatile.Write(ref fixture._stopped, args.Status);
+                };
                 fixture.Pane.Session = fixture.Session;
                 fixture.Pane.IsActive = true;
                 await Until(fixture.Pane, () => fixture.Pane.IsAttached, () => fixture.Pane.Status);
                 return fixture;
             }
-            catch { await fixture.DisposeAsync(); throw; }
+            catch
+            {
+                await fixture.DisposeAsync();
+                throw;
+            }
         }
 
         public async Task<PreviewEditResult> CommandAsync(string command)
         {
-            try { return await Client.SetPropertyAsync(new(_snapshot.Version, _snapshot.Nodes[0].Id, "Tag", command)); }
+            try
+            {
+                return await Client.SetPropertyAsync(new(_snapshot.Version, _snapshot.Nodes[0].Id, "Tag", command));
+            }
             catch (Exception exception) when (exception is not OutOfMemoryException)
             {
                 // A lost connection alone does not say which check stopped the preview: wait briefly for the session's own
@@ -143,14 +158,25 @@ public sealed partial class NativePreviewIntegrationTests
             SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
             Dispatcher.CurrentDispatcher.BeginInvoke(async () =>
             {
-                try { await action(); completion.TrySetResult(); }
-                catch (Exception exception) { completion.TrySetException(exception); }
-                finally { Dispatcher.CurrentDispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
+                try
+                {
+                    await action();
+                    completion.TrySetResult();
+                }
+                catch (Exception exception)
+                {
+                    completion.TrySetException(exception);
+                }
+                finally
+                {
+                    Dispatcher.CurrentDispatcher.BeginInvokeShutdown(DispatcherPriority.Background);
+                }
             });
             Dispatcher.Run();
             if (previous != 0) SetThreadDpiAwarenessContext(previous);
         }) { IsBackground = true, Name = "Native preview navigation integration" };
-        thread.SetApartmentState(ApartmentState.STA); thread.Start();
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
         await completion.Task.WaitAsync(TimeSpan.FromSeconds(45));
     }
 }
@@ -160,8 +186,10 @@ public sealed class NativeViewNavigationFixture : Canvas
 {
     private readonly TextBox _input = new() { Width = 150, Height = 30 };
     private readonly TextBox _bottom = new() { Width = 70, Height = 30 };
+
     private static readonly DependencyPropertyKey ObservationKey = DependencyProperty.RegisterReadOnly(nameof(Observation), typeof(string),
         typeof(NativeViewNavigationFixture), new PropertyMetadata(""));
+
     public static readonly DependencyProperty ObservationProperty = ObservationKey.DependencyProperty;
     public string Observation => (string)GetValue(ObservationProperty);
 
@@ -170,13 +198,19 @@ public sealed class NativeViewNavigationFixture : Canvas
 
     public NativeViewNavigationFixture()
     {
-        SetLeft(_bottom, 810); SetTop(_bottom, 630);
-        Children.Add(_input); Children.Add(_bottom);
+        SetLeft(_bottom, 810);
+        SetTop(_bottom, 630);
+        Children.Add(_input);
+        Children.Add(_bottom);
     }
 
     private void Command(string? command)
     {
-        if (command == "bottom") { _bottom.Focus(); return; }
+        if (command == "bottom")
+        {
+            _bottom.Focus();
+            return;
+        }
         if (command is not ("next" or "previous" or "nested")) return;
         _input.Focus();
         if (command == "nested") _input.LostKeyboardFocus += (_, _) => System.Windows.Threading.Dispatcher.PushFrame(new DispatcherFrame());

@@ -23,13 +23,17 @@ internal sealed class ShellTestContext : IAsyncDisposable
     internal IServiceProvider Services => _services;
     internal FakeDesktop Desktop { get; } = new();
     internal FakeTheme Theme { get; } = new();
+
     public ShellTestContext(WpfStudio.Runtime.Design.IPreviewClient? previewClient = null, Action<IServiceCollection>? configure = null)
     {
         Directory.CreateDirectory(Root);
         var services = new ServiceCollection().AddWpfStudio(Dispatcher);
         services.Configure<StudioPaths>(paths => paths.DataDirectory = Path.Combine(Root, "state"));
-        services.AddSingleton<IFileDialogService>(Dialogs); services.AddSingleton<IUserDialogService>(Dialogs);
-        services.AddSingleton<IDesktopService>(Desktop); services.AddSingleton<IClipboardService>(Desktop); services.AddSingleton<IThemeService>(Theme);
+        services.AddSingleton<IFileDialogService>(Dialogs);
+        services.AddSingleton<IUserDialogService>(Dialogs);
+        services.AddSingleton<IDesktopService>(Desktop);
+        services.AddSingleton<IClipboardService>(Desktop);
+        services.AddSingleton<IThemeService>(Theme);
         // Every workspace load checks the machine's .NET; RuntimeCheckViewModelTests cover that, and here it would only add three dotnet processes per load.
         services.AddSingleton<WpfStudio.Workspace.Runtimes.IDotNetInventorySource>(new NothingInstalled());
         if (previewClient != null) services.AddSingleton(previewClient);
@@ -43,6 +47,7 @@ internal sealed class ShellTestContext : IAsyncDisposable
         Workspace = _services.GetRequiredService<WorkspaceClient>();
         Xaml = _services.GetRequiredService<XamlCompletionService>();
     }
+
     /// <summary>
     /// Runs a test on its own dispatcher thread with the app's dispatcher, so work posted from a file watcher or timer waits its turn there.
     /// <see cref="InlineDispatcher"/> runs that work on the posting thread instead, where it can rewrite a collection while the test reads it.
@@ -58,12 +63,22 @@ internal sealed class ShellTestContext : IAsyncDisposable
             {
                 try
                 {
-                    await using (var context = new ShellTestContext(configure: services => { services.AddSingleton<IUiDispatcher>(new UiDispatcher(dispatcher)); configure?.Invoke(services); }))
+                    await using (var context = new ShellTestContext(configure: services =>
+                    {
+                        services.AddSingleton<IUiDispatcher>(new UiDispatcher(dispatcher));
+                        configure?.Invoke(services);
+                    }))
                         await test(context);
                     completion.SetResult();
                 }
-                catch (Exception exception) { completion.SetException(exception); }
-                finally { dispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
+                catch (Exception exception)
+                {
+                    completion.SetException(exception);
+                }
+                finally
+                {
+                    dispatcher.BeginInvokeShutdown(DispatcherPriority.Background);
+                }
             });
             System.Windows.Threading.Dispatcher.Run();
         }) { IsBackground = true };
@@ -71,6 +86,7 @@ internal sealed class ShellTestContext : IAsyncDisposable
         thread.Start();
         return completion.Task.WaitAsync(TimeSpan.FromMinutes(2));
     }
+
     public async Task<string> CreateFileAsync(string name, string content)
     {
         string path = Path.Combine(Root, name);
@@ -78,12 +94,14 @@ internal sealed class ShellTestContext : IAsyncDisposable
         await File.WriteAllTextAsync(path, content);
         return path;
     }
+
     public async ValueTask DisposeAsync()
     {
         if (Shell.IsPreviewOpen) Shell.ChangeReview.CancelCommand.Execute(null);
         await _services.DisposeAsync();
         await DeleteRootAsync();
     }
+
     private async Task DeleteRootAsync()
     {
         string root = Path.GetFullPath(Root);
@@ -96,9 +114,15 @@ internal sealed class ShellTestContext : IAsyncDisposable
         // still fail cleanup after seven attempts (3.15 seconds of total delay).
         for (int attempt = 0; ; attempt++)
         {
-            try { Directory.Delete(root, recursive: true); return; }
+            try
+            {
+                Directory.Delete(root, recursive: true);
+                return;
+            }
             catch (IOException) when (attempt < 6)
-            { await Task.Delay(50 << attempt).ConfigureAwait(false); }
+            {
+                await Task.Delay(50 << attempt).ConfigureAwait(false);
+            }
         }
     }
 }
@@ -106,7 +130,13 @@ internal sealed class ShellTestContext : IAsyncDisposable
 internal sealed class InlineDispatcher : IUiDispatcher
 {
     public void Post(Action action) => action();
-    public Task InvokeAsync(Action action, CancellationToken cancellationToken = default) { cancellationToken.ThrowIfCancellationRequested(); action(); return Task.CompletedTask; }
+
+    public Task InvokeAsync(Action action, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        action();
+        return Task.CompletedTask;
+    }
 }
 
 /// <summary>A machine that reports nothing, which the runtime check reads as "cannot tell" and so lists nothing.</summary>
@@ -133,24 +163,35 @@ internal sealed class FakeDialogs : IFileDialogService, IUserDialogService
     public Func<string, Task>? WhileConfirming { get; set; }
     /// <summary>Every confirmation asked, as its title and message.</summary>
     public List<(string Title, string Message)> Confirmed { get; } = [];
+
     public async Task<bool> ConfirmAsync(string title, string message)
     {
         Confirmed.Add((title, message));
         if (WhileConfirming is { } work) await work(title);
         return Confirmations.TryDequeue(out bool answer) && answer;
     }
+
     /// <summary>Runs while the save question is open, as dispatcher work does behind a modal message box.</summary>
     public Func<Task>? WhileAsking { get; set; }
+
     public async Task<SaveDecision> AskSaveAsync(string documentName)
     {
         SaveQuestions.Add(documentName);
         if (WhileAsking is { } work) await work();
         return SaveDecisions.TryDequeue(out SaveDecision answer) ? answer : SaveDecision.Cancel;
     }
+
     public Task<string?> PromptAsync(string title, string message, string defaultValue = "") => Task.FromResult(Prompts.TryDequeue(out string? value) ? value : defaultValue);
-    public Task ShowErrorAsync(string title, string message) { Errors.Add(title + ": " + message); return Task.CompletedTask; }
+
+    public Task ShowErrorAsync(string title, string message)
+    {
+        Errors.Add(title + ": " + message);
+        return Task.CompletedTask;
+    }
+
     public Task<string?> OpenFileAsync(string title, string filter, string? initialDirectory = null) => Task.FromResult<string?>(null);
     public Task<string?> SaveFileAsync(string title, string filter, string? suggestedFileName = null) => Task.FromResult(SavePaths.TryDequeue(out string? path) ? path : null);
+
     public Task<string?> OpenFolderAsync(string title, string? initialDirectory = null)
     {
         FolderStarts.Add(initialDirectory);

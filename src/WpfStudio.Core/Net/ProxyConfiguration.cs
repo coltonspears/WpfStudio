@@ -17,14 +17,27 @@ public sealed record ProxyConfiguration(ProxyMode Mode, string Address = "", str
     {
         address = null;
         text = text?.Trim() ?? "";
-        if (text.Length == 0) { error = "Enter the proxy server's address, such as http://proxy.example.com:8080."; return false; }
+        if (text.Length == 0)
+        {
+            error = "Enter the proxy server's address, such as http://proxy.example.com:8080.";
+            return false;
+        }
         var candidate = text.Contains("://", StringComparison.Ordinal) ? text : "http://" + text;
         if (!Uri.TryCreate(candidate, UriKind.Absolute, out var parsed) || string.IsNullOrEmpty(parsed.Host))
-        { error = $"'{text}' is not a proxy address. Use host:port or http://host:port."; return false; }
+        {
+            error = $"'{text}' is not a proxy address. Use host:port or http://host:port.";
+            return false;
+        }
         if (parsed.Scheme is not ("http" or "https" or "socks4" or "socks4a" or "socks5"))
-        { error = $"A proxy address starts with http://, https:// or socks5://, not {parsed.Scheme}://."; return false; }
+        {
+            error = $"A proxy address starts with http://, https:// or socks5://, not {parsed.Scheme}://.";
+            return false;
+        }
         if (parsed.AbsolutePath != "/" || parsed.Query.Length > 0)
-        { error = "A proxy address is a server and port only, without a path or query."; return false; }
+        {
+            error = "A proxy address is a server and port only, without a path or query.";
+            return false;
+        }
         address = parsed;
         error = "";
         return true;

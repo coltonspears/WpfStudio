@@ -57,6 +57,7 @@ public sealed class TaskRunnerToolProvider(ITaskRunnerHost host) : IMcpToolProvi
     public string Id => "tasks";
     public string Title => "Tasks";
     public string Summary => "List the tasks of .vscode/tasks.json, .wpfstudio/tasks.json and the user's profile, run one in the IDE's terminal, read its output and stop it.";
+
     public string Instructions =>
         """
         tasks_list shows the tasks the IDE knows, with the state of each one's latest run. tasks_run runs one by its label in its own terminal tab, where the user sees it, and by default waits for it to end and returns its exit code, the end of its output and the compiler problems it printed. A background task (a watcher or a server) is done once it started; tasks_status reads its output later and tasks_cancel stops it.

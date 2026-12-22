@@ -28,6 +28,7 @@ public sealed partial class XamlLanguageService
                 source = step.Result;
             }
         }
+
         public BindingSourceInfo Follow(BindingSourceInfo source, IReadOnlyList<Segment> segments, Element syntaxOwner)
         {
             foreach (var segment in segments)
@@ -38,6 +39,7 @@ public sealed partial class XamlLanguageService
             }
             return source;
         }
+
         private BindingStep Step(BindingSourceInfo source, Segment segment, Element syntaxOwner, bool allowCurrency = true)
         {
             BindingStep Unknown(string reason) => new(segment, source, BindingSourceInfo.Unknown(reason));
@@ -82,6 +84,7 @@ public sealed partial class XamlLanguageService
             }
             return new(segment, source, new BindingSourceInfo(member.Type, null, source.Reason), member);
         }
+
         private static IEnumerable<INamedTypeSymbol> TypeHierarchy(INamedTypeSymbol type)
         {
             for (var current = type; current is not null; current = current.BaseType) yield return current;
@@ -141,6 +144,7 @@ public sealed partial class XamlLanguageService
             while (property.Parent is { } parent && !ReferenceEquals(parent, owner)) property = parent;
             return ReferenceEquals(property.Parent, owner) && property.LocalName.Contains('.') && property.LocalName.EndsWith("Binding", StringComparison.Ordinal);
         }
+
         private bool IsGridColumn(Element element)
         {
             if (!element.LocalName.EndsWith("Column", StringComparison.Ordinal)) return false;
@@ -148,6 +152,7 @@ public sealed partial class XamlLanguageService
                 or "DataGridHyperlinkColumn" or "DataGridTemplateColumn" && IsPresentationElement(element, element.LocalName)) return true;
             return ElementType(element) is { } type && TypeHierarchy(type).Any(t => t.ToDisplayString() is "System.Windows.Controls.DataGridColumn" or "System.Windows.Controls.GridViewColumn");
         }
+
         private BindingSourceInfo ColumnItemContext(Element column)
         {
             // DataGrid > DataGrid.Columns > column, and ListView > ListView.View > GridView > column.
@@ -156,14 +161,17 @@ public sealed partial class XamlLanguageService
             return grid?.Attribute("ItemsSource") is { } source ? ItemsSourceItem(source, "Column cell inferred from ItemsSource")
                 : BindingSourceInfo.Unknown("The column's row item type is not declared.");
         }
+
         private BindingSourceInfo ItemsSourceItem(XamlSyntax.Attribute source, string reason)
         {
             var binding = GetBinding(source);
             if (binding is null || !binding.Complete || ChangesContextValue(source) || !TrySegments(binding.Path, out var segments)) return BindingSourceInfo.Unknown("The item source needs runtime evaluation.");
             return new BindingSourceInfo(ItemType(Follow(BindingSource(source, binding), segments, source.Owner).Type), null, reason);
         }
+
         private static string? Option(XamlSyntax.Attribute attribute, BindingPath binding, string name) =>
             binding.Extension?.Argument(name)?.Value ?? (IsPresentationElement(attribute.Owner, "Binding") ? attribute.Owner.Attribute(name)?.Value.Text : null);
+
         private static bool HasOption(XamlSyntax.Attribute attribute, BindingPath binding, string name) => Option(attribute, binding, name) is not null
             || IsPresentationElement(attribute.Owner, "Binding") && attribute.Owner.Children.Any(c => c.LocalName == "Binding." + name);
 
@@ -194,6 +202,7 @@ public sealed partial class XamlLanguageService
             }
             return BindingSourceInfo.Unknown("This Binding.Source markup extension needs runtime evaluation.");
         }
+
         private BindingSourceInfo RelativeSource(Element syntaxOwner, Element owner, string value)
         {
             var extension = ParseExtension(value);
@@ -202,9 +211,11 @@ public sealed partial class XamlLanguageService
             return RelativeSourceCore(syntaxOwner, owner, extension.Argument("Mode")?.Value ?? extension.Positional?.Value,
                 extension.Argument("AncestorType")?.Value, extension.Argument("AncestorLevel")?.Value);
         }
+
         private BindingSourceInfo RelativeSourceObject(Element relative, Element owner) => IsPresentationElement(relative, "RelativeSource")
             ? RelativeSourceCore(relative, owner, relative.Attribute("Mode")?.Value.Text, relative.Attribute("AncestorType")?.Value.Text, relative.Attribute("AncestorLevel")?.Value.Text)
             : BindingSourceInfo.Unknown("The relative source object is not recognized.");
+
         private BindingSourceInfo RelativeSourceCore(Element syntaxOwner, Element owner, string? mode, string? ancestorName, string? levelText)
         {
             mode = mode?.Trim();
@@ -293,7 +304,8 @@ public sealed partial class XamlLanguageService
             var scope = owner;
             while (scope.Parent is not null && !IsNameScopeBoundary(scope)) scope = scope.Parent;
             var matches = new List<Element>();
-            var pending = new Stack<Element>(); pending.Push(scope);
+            var pending = new Stack<Element>();
+            pending.Push(scope);
             while (pending.TryPop(out var current))
             {
                 token.ThrowIfCancellationRequested();
@@ -304,8 +316,10 @@ public sealed partial class XamlLanguageService
             }
             return matches.SingleOrDefault();
         }
+
         private static bool IsTemplate(Element element) => IsPresentationElement(element, "DataTemplate") || IsPresentationElement(element, "ControlTemplate")
             || IsPresentationElement(element, "HierarchicalDataTemplate") || IsPresentationElement(element, "ItemsPanelTemplate");
+
         private static bool IsNameScopeBoundary(Element element) => IsTemplate(element) || IsPresentationElement(element, "Style")
             || element.Attributes.Any(a => a.Name.EndsWith("NameScope.NameScope", StringComparison.Ordinal))
             || element.Children.Any(c => c.LocalName == "NameScope.NameScope");
@@ -315,11 +329,17 @@ public sealed partial class XamlLanguageService
             var result = _resources.Lookup(owner, key);
             return result.Value is { } value ? ObjectSource(value, result.Reason) : BindingSourceInfo.Unknown(result.Reason);
         }
+
         private BindingSourceInfo ElementSource(Element element, string reason) => new(ElementType(element), element, reason);
+
         private BindingSourceInfo ObjectSource(Element element, string reason)
         {
             token.ThrowIfCancellationRequested();
-            if (_resourceValues.Count >= 64) { _resources.MarkCoverageLimited(); return BindingSourceInfo.Unknown("The resource alias depth budget was reached."); }
+            if (_resourceValues.Count >= 64)
+            {
+                _resources.MarkCoverageLimited();
+                return BindingSourceInfo.Unknown("The resource alias depth budget was reached.");
+            }
             if (!_resourceValues.Add(element)) return BindingSourceInfo.Unknown("Resource value aliases contain a cycle.");
             try
             {
@@ -333,10 +353,15 @@ public sealed partial class XamlLanguageService
                     return BindingSourceInfo.Unknown("The resource's runtime-provided value is not statically known.");
                 return new BindingSourceInfo(type, element, reason);
             }
-            finally { _resourceValues.Remove(element); }
+            finally
+            {
+                _resourceValues.Remove(element);
+            }
         }
+
         private INamedTypeSymbol? ElementType(Element element) => element.Attribute(Language, "Class") is { } @class
             ? _types.ResolveMetadataName(@class.Value.Text, _resources.DeclaringAssembly(element)) : ResolveType(element, element.Name);
+
         private INamedTypeSymbol? ResolveType(Element element, string name) => _types.Resolve(element, name, _resources.DeclaringAssembly(element));
         private INamedTypeSymbol? ResolveTypeValue(Element element, string value) => _types.ResolveTypeValue(element, value, _resources.DeclaringAssembly(element));
         private static string Unquote(string value) => value.Length >= 2 && value[0] is '\'' or '"' && value[^1] == value[0] ? value[1..^1] : value;
@@ -347,9 +372,16 @@ public sealed partial class XamlLanguageService
             if (element is null || depth > 256) return BindingSourceInfo.Unknown("No declared DataContext is available.");
             if (_contexts.TryGetValue(element, out var cached)) return cached;
             if (!_resolving.Add(element)) return BindingSourceInfo.Unknown("DataContext resolution contains a cycle.");
-            try { return _contexts[element] = DetermineContext(element, depth); }
-            finally { _resolving.Remove(element); }
+            try
+            {
+                return _contexts[element] = DetermineContext(element, depth);
+            }
+            finally
+            {
+                _resolving.Remove(element);
+            }
         }
+
         private BindingSourceInfo DetermineContext(Element element, int depth)
         {
             var design = element.Attribute(Design, "DataContext");
@@ -395,6 +427,7 @@ public sealed partial class XamlLanguageService
             if (StyleMaySetContext(element)) return BindingSourceInfo.Unknown("A style may replace the inherited DataContext.");
             return Context(element.Parent, depth + 1);
         }
+
         private static bool IsDesignDataContext(XamlSyntax.Attribute attribute) =>
             SplitName(attribute.Name) is (var prefix, "DataContext") && attribute.Owner.LookupNamespace(prefix) == Design;
 
@@ -413,6 +446,7 @@ public sealed partial class XamlLanguageService
             }
             return DesignInstanceContext(element, design.Value.Text);
         }
+
         private BindingSourceInfo StaticMemberContext(Element element, Extension extension)
         {
             var member = (extension.Argument("Member") ?? extension.Positional)?.Value.Trim();
@@ -426,6 +460,7 @@ public sealed partial class XamlLanguageService
                 ? BindingSourceInfo.Unknown("The x:Static member's type is not statically known.")
                 : new BindingSourceInfo(type, null, $"DataContext declared by x:Static {member}");
         }
+
         private BindingSourceInfo DesignInstanceContext(Element element, string value)
         {
             var extension = ParseExtension(value);
@@ -448,6 +483,7 @@ public sealed partial class XamlLanguageService
                 return BindingSourceInfo.Unknown("The declared DesignInstance list shape is unavailable.");
             return new BindingSourceInfo(listType.Construct(type), null, "DataContext declared by d:DesignInstance CreateList");
         }
+
         private BindingSourceInfo ContextBinding(XamlSyntax.Attribute context)
         {
             var binding = GetBinding(context);
@@ -455,6 +491,7 @@ public sealed partial class XamlLanguageService
             if (!binding.Complete || ChangesContextValue(context) || !TrySegments(binding.Path, out var segments)) return BindingSourceInfo.Unknown("The local DataContext value needs runtime evaluation.");
             return Follow(BindingSource(context, binding), segments, context.Owner);
         }
+
         private BindingSourceInfo TemplateItemContext(Element template)
         {
             var property = template.Parent;
@@ -471,6 +508,7 @@ public sealed partial class XamlLanguageService
             var value = Follow(BindingSource(source, binding), segments, source.Owner);
             return new BindingSourceInfo(sourceName == "ItemsSource" ? ItemType(value.Type) : value.Type, null, $"Inline template inferred from {sourceName}");
         }
+
         private static bool StyleMaySetContext(Element element)
         {
             static bool IsNull(Element owner, string value)
@@ -491,6 +529,7 @@ public sealed partial class XamlLanguageService
             }
             return false;
         }
+
         private static bool ChangesContextValue(XamlSyntax.Attribute attribute)
         {
             static bool Changes(string? name) => name is "Converter" or "StringFormat" or "FallbackValue" or "TargetNullValue";

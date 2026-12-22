@@ -77,7 +77,10 @@ public sealed partial class WorkspaceEngine
             var snapshot = await CaptureXamlResourcesAsync(project.Solution, [project.Id], document.XamlOverlays, token, document.Path, document.Text, document.Version).ConfigureAwait(false);
             resources = snapshot.Context(project, document.Path);
         }
-        catch (InvalidOperationException) { return new(bare with { Compilation = compilation }, project, compilation, null); }
+        catch (InvalidOperationException)
+        {
+            return new(bare with { Compilation = compilation }, project, compilation, null);
+        }
         return new(bare with { Files = ResourceFiles(resources, document, compilation, token), Compilation = compilation }, project, compilation, resources);
     }
 
@@ -124,7 +127,11 @@ public sealed partial class WorkspaceEngine
         var name = Path.GetFileNameWithoutExtension(request.Path);
         var stem = name;
         foreach (var suffix in new[] { "UserControl", "Window", "View", "Page", "Control", "Dialog" })
-            if (stem.EndsWith(suffix, StringComparison.Ordinal) && stem.Length > suffix.Length) { stem = stem[..^suffix.Length]; break; }
+            if (stem.EndsWith(suffix, StringComparison.Ordinal) && stem.Length > suffix.Length)
+            {
+                stem = stem[..^suffix.Length];
+                break;
+            }
         foreach (var candidate in new[] { name + "Model", name + "ViewModel", stem + "ViewModel" }.Distinct())
         {
             var types = compilation.GetSymbolsWithName(candidate, SymbolFilter.Type, token).OfType<INamedTypeSymbol>()

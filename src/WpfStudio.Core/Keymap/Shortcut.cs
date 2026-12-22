@@ -14,13 +14,25 @@ public sealed record Shortcut(KeyStroke First, KeyStroke? Second = null)
     public static Shortcut? Parse(string? text, out string error)
     {
         error = "";
-        if (string.IsNullOrWhiteSpace(text)) { error = "The shortcut is empty."; return null; }
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            error = "The shortcut is empty.";
+            return null;
+        }
         var strokes = Split(text.Trim());
-        if (strokes.Count > 2) { error = $"\"{text.Trim()}\" has more than two keys. A shortcut is one key or two."; return null; }
+        if (strokes.Count > 2)
+        {
+            error = $"\"{text.Trim()}\" has more than two keys. A shortcut is one key or two.";
+            return null;
+        }
         var parsed = new List<KeyStroke>(2);
         foreach (var part in strokes)
         {
-            if (!KeyStroke.TryParse(part, out var stroke)) { error = $"\"{part.Trim()}\" is not a key this can read."; return null; }
+            if (!KeyStroke.TryParse(part, out var stroke))
+            {
+                error = $"\"{part.Trim()}\" is not a key this can read.";
+                return null;
+            }
             parsed.Add(stroke);
         }
         return new Shortcut(parsed[0], parsed.Count > 1 ? parsed[1] : null);

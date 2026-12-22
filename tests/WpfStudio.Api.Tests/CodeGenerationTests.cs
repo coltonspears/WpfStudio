@@ -72,33 +72,92 @@ public sealed class CodeGenerationTests
         var options = new CSharpGeneratorOptions { Namespace = "Generated.Models", FileName = "PetModels.cs" };
         switch (name)
         {
-            case "newtonsoft": options.Framework = JsonFramework.NewtonsoftJson; break;
-            case "csharp6": options.Version = CSharpVersion.CSharp6; break;
-            case "csharp8": options.Version = CSharpVersion.CSharp8; break;
-            case "csharp10": options.Version = CSharpVersion.CSharp10; break;
-            case "records": options.UseRecords = true; break;
-            case "records-init-required": options.UseRecords = true; options.InitOnlyProperties = true; options.RequiredMembers = true; break;
-            case "dense": options.Density = PropertyDensity.Dense; break;
-            case "attributes-only": options.Features = OutputFeatures.AttributesOnly; break;
-            case "just-types": options.Features = OutputFeatures.JustTypes; break;
-            case "just-types-namespace": options.Features = OutputFeatures.JustTypesAndNamespace; break;
-            case "array": options.Arrays = ArrayStyle.Array; break;
-            case "readonly": options.Arrays = ArrayStyle.ReadOnlyList; break;
-            case "decimal": options.Numbers = NumberStyle.Decimal; break;
-            case "dynamic": options.Any = AnyStyle.Dynamic; break;
-            case "json-dom": options.Any = AnyStyle.JsonDom; break;
-            case "json-dom-newtonsoft": options.Any = AnyStyle.JsonDom; options.Framework = JsonFramework.NewtonsoftJson; break;
-            case "datetime": options.Dates = DateStyle.DateTime; break;
-            case "no-dateonly": options.UseDateOnlyTimeOnly = false; break;
-            case "keep-names": options.KeepPropertyNames = true; break;
-            case "virtual": options.VirtualProperties = true; break;
-            case "check-required": options.CheckRequired = true; break;
-            case "check-required-newtonsoft": options.CheckRequired = true; options.Framework = JsonFramework.NewtonsoftJson; break;
-            case "initialize-collections": options.InitializeCollections = true; break;
-            case "file-per-type": options.Layout = FileLayout.FilePerType; break;
-            case "no-enums": options.GenerateEnums = false; break;
-            case "no-docs": options.DocumentationComments = false; break;
-            case "newtonsoft-csharp6": options.Framework = JsonFramework.NewtonsoftJson; options.Version = CSharpVersion.CSharp6; break;
+            case "newtonsoft":
+                options.Framework = JsonFramework.NewtonsoftJson;
+                break;
+            case "csharp6":
+                options.Version = CSharpVersion.CSharp6;
+                break;
+            case "csharp8":
+                options.Version = CSharpVersion.CSharp8;
+                break;
+            case "csharp10":
+                options.Version = CSharpVersion.CSharp10;
+                break;
+            case "records":
+                options.UseRecords = true;
+                break;
+            case "records-init-required":
+                options.UseRecords = true;
+                options.InitOnlyProperties = true;
+                options.RequiredMembers = true;
+                break;
+            case "dense":
+                options.Density = PropertyDensity.Dense;
+                break;
+            case "attributes-only":
+                options.Features = OutputFeatures.AttributesOnly;
+                break;
+            case "just-types":
+                options.Features = OutputFeatures.JustTypes;
+                break;
+            case "just-types-namespace":
+                options.Features = OutputFeatures.JustTypesAndNamespace;
+                break;
+            case "array":
+                options.Arrays = ArrayStyle.Array;
+                break;
+            case "readonly":
+                options.Arrays = ArrayStyle.ReadOnlyList;
+                break;
+            case "decimal":
+                options.Numbers = NumberStyle.Decimal;
+                break;
+            case "dynamic":
+                options.Any = AnyStyle.Dynamic;
+                break;
+            case "json-dom":
+                options.Any = AnyStyle.JsonDom;
+                break;
+            case "json-dom-newtonsoft":
+                options.Any = AnyStyle.JsonDom;
+                options.Framework = JsonFramework.NewtonsoftJson;
+                break;
+            case "datetime":
+                options.Dates = DateStyle.DateTime;
+                break;
+            case "no-dateonly":
+                options.UseDateOnlyTimeOnly = false;
+                break;
+            case "keep-names":
+                options.KeepPropertyNames = true;
+                break;
+            case "virtual":
+                options.VirtualProperties = true;
+                break;
+            case "check-required":
+                options.CheckRequired = true;
+                break;
+            case "check-required-newtonsoft":
+                options.CheckRequired = true;
+                options.Framework = JsonFramework.NewtonsoftJson;
+                break;
+            case "initialize-collections":
+                options.InitializeCollections = true;
+                break;
+            case "file-per-type":
+                options.Layout = FileLayout.FilePerType;
+                break;
+            case "no-enums":
+                options.GenerateEnums = false;
+                break;
+            case "no-docs":
+                options.DocumentationComments = false;
+                break;
+            case "newtonsoft-csharp6":
+                options.Framework = JsonFramework.NewtonsoftJson;
+                options.Version = CSharpVersion.CSharp6;
+                break;
         }
         return options;
     }

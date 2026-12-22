@@ -204,7 +204,17 @@ public sealed class DevOpsCachingTests
     {
         private int _posts;
         public int PostCount => Volatile.Read(ref _posts);
-        public void Post(Action action) { Interlocked.Increment(ref _posts); action(); }
-        public Task InvokeAsync(Action action, CancellationToken cancellationToken = default) { Post(action); return Task.CompletedTask; }
+
+        public void Post(Action action)
+        {
+            Interlocked.Increment(ref _posts);
+            action();
+        }
+
+        public Task InvokeAsync(Action action, CancellationToken cancellationToken = default)
+        {
+            Post(action);
+            return Task.CompletedTask;
+        }
     }
 }

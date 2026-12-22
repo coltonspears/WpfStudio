@@ -45,7 +45,11 @@ public sealed class UserSecretsViewModelTests : IDisposable
     private async Task OpenAsync(string projectText, string? secrets = null, string? appSettings = null, UserSecretsStore? store = null)
     {
         File.WriteAllText(_projectPath, projectText);
-        if (secrets is not null) { Directory.CreateDirectory(Path.GetDirectoryName(SecretsPath)!); File.WriteAllText(SecretsPath, secrets); }
+        if (secrets is not null)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(SecretsPath)!);
+            File.WriteAllText(SecretsPath, secrets);
+        }
         if (appSettings is not null) File.WriteAllText(AppSettingsPath, appSettings);
         _secrets = new(_host, _clipboard, store ?? new UserSecretsStore(new UserSecretsLocation(_secretsRoot)));
         _secrets.PropertyChanged += RecordStatus;
@@ -114,7 +118,8 @@ public sealed class UserSecretsViewModelTests : IDisposable
         Assert.Equal(["Db:Password", "Smtp:Host"], _secrets.Rows.Select(row => row.Key));
         Assert.False(_secrets.HasChanges);
 
-        _secrets.NewKey = "Api:Key"; _secrets.NewValue = NewSecret;
+        _secrets.NewKey = "Api:Key";
+        _secrets.NewValue = NewSecret;
         _secrets.AddCommand.Execute(null);
         Row("Smtp:Host").Value = "smtp.example.com";
         _secrets.DeleteCommand.Execute(Row("Db:Password"));
@@ -144,7 +149,8 @@ public sealed class UserSecretsViewModelTests : IDisposable
         Assert.True(_secrets.ShowsTable);
         Assert.True(_secrets.IsEmpty);
 
-        _secrets.NewKey = " Jwt : Secret "; _secrets.NewValue = JwtSecret;
+        _secrets.NewKey = " Jwt : Secret ";
+        _secrets.NewValue = JwtSecret;
         _secrets.AddCommand.Execute(null);
         await _secrets.SaveCommand.ExecuteAsync(null);
 
@@ -156,7 +162,8 @@ public sealed class UserSecretsViewModelTests : IDisposable
     public async Task ValuesAreMaskedUntilShown()
     {
         await OpenAsync(ProjectWithId, "{ \"A\": \"1\", \"B\": \"2\" }");
-        var a = Row("A"); var b = Row("B");
+        var a = Row("A");
+        var b = Row("B");
         Assert.False(a.IsRevealed);
         Assert.False(b.IsRevealed);
 
@@ -190,7 +197,8 @@ public sealed class UserSecretsViewModelTests : IDisposable
     {
         await OpenAsync(ProjectWithId, "{ \"Smtp:Host\": \"mail\" }");
 
-        _secrets.NewKey = "Smtp"; _secrets.NewValue = NewSecret;
+        _secrets.NewKey = "Smtp";
+        _secrets.NewValue = NewSecret;
         _secrets.AddCommand.Execute(null);
 
         Assert.Contains("both a value and a section", _secrets.AddError);
@@ -239,7 +247,8 @@ public sealed class UserSecretsViewModelTests : IDisposable
     public async Task MovingWaitsForUnsavedTableChanges()
     {
         await OpenAsync(ProjectWithId, "{}", "{ \"Jwt\": { \"Secret\": \"" + JwtSecret + "\" } }");
-        _secrets.NewKey = "Other"; _secrets.NewValue = "1";
+        _secrets.NewKey = "Other";
+        _secrets.NewValue = "1";
         _secrets.AddCommand.Execute(null);
 
         await _secrets.MoveToSecretsCommand.ExecuteAsync(_secrets.Flagged[0]);
@@ -352,8 +361,12 @@ public sealed class UserSecretsViewModelTests : IDisposable
         await OpenAsync(ProjectWithId, "{ \"Db:Password\": \"" + DbPassword + "\" }", appSettings);
 
         // Every path that reports something: add, refuse, copy, delete, save, a conflict, a move, reload and a malformed file.
-        _secrets.NewKey = "Api:Key"; _secrets.NewValue = NewSecret; _secrets.AddCommand.Execute(null);
-        _secrets.NewKey = "Api:Key:Inner"; _secrets.NewValue = NewSecret; _secrets.AddCommand.Execute(null);
+        _secrets.NewKey = "Api:Key";
+        _secrets.NewValue = NewSecret;
+        _secrets.AddCommand.Execute(null);
+        _secrets.NewKey = "Api:Key:Inner";
+        _secrets.NewValue = NewSecret;
+        _secrets.AddCommand.Execute(null);
         _secrets.CopyValueCommand.Execute(Row("Db:Password"));
         _secrets.DeleteCommand.Execute(Row("Db:Password"));
         _secrets.UndoDeleteCommand.Execute(null);
@@ -390,6 +403,7 @@ public sealed class UserSecretsViewModelTests : IDisposable
     {
         public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource Gate { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
         public override async Task<UserSecretsSnapshot> WriteAsync(UserSecretsSnapshot basis, IReadOnlyList<UserSecretsPair> pairs, bool overwrite, CancellationToken cancellationToken)
         {
             Entered.TrySetResult();
@@ -424,7 +438,8 @@ public sealed class UserSecretsViewModelTests : IDisposable
         var a = Row("A");
         a.Value = "typed during the write";
         Assert.Equal("1", a.Value);
-        _secrets.NewKey = "Added"; _secrets.NewValue = "x";
+        _secrets.NewKey = "Added";
+        _secrets.NewValue = "x";
         _secrets.AddCommand.Execute(null);
         Assert.DoesNotContain(_secrets.Rows, row => row.Key == "Added");
         _secrets.DeleteCommand.Execute(Row("B"));
@@ -550,17 +565,30 @@ public sealed class UserSecretsViewModelTests : IDisposable
         /// <summary>When set, the review stays open until the test completes it.</summary>
         public TaskCompletionSource? ReviewGate { get; set; }
         public TaskCompletionSource ReviewOpened { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
         public async Task<bool> ReviewChangesAsync(string title, IReadOnlyList<FileChange> changes, string warnings)
         {
-            Reviewed.Add(changes); ReviewTitles.Add(title + " " + warnings);
+            Reviewed.Add(changes);
+            ReviewTitles.Add(title + " " + warnings);
             ReviewOpened.TrySetResult();
             if (ReviewGate is { } gate) await gate.Task;
             return Accept;
         }
-        public bool HasUnsavedEdits(string path) => Unsaved.Contains(path);
-        public Task FilesWrittenAsync(string? projectPath, IReadOnlyList<string> paths) { Written.Add((projectPath, paths)); return Task.CompletedTask; }
 
-        public event Action? DocumentsChanged { add { } remove { } }
+        public bool HasUnsavedEdits(string path) => Unsaved.Contains(path);
+
+        public Task FilesWrittenAsync(string? projectPath, IReadOnlyList<string> paths)
+        {
+            Written.Add((projectPath, paths));
+            return Task.CompletedTask;
+        }
+
+        public event Action? DocumentsChanged
+        {
+            add { }
+            remove { }
+        }
+
         public string? WorkspacePath => projects[0].ProjectPath;
         public IReadOnlyList<string> WorkspaceFiles => [];
         public IReadOnlyList<string> OpenDocumentPaths => [];
@@ -569,15 +597,29 @@ public sealed class UserSecretsViewModelTests : IDisposable
         public string? SelectedExplorerFile => null;
         public IUserDialogService Dialogs => FakeDialogs;
         public CancellationToken Lifetime => CancellationToken.None;
+
         /// <summary>As the shell does: a failure is reported, not thrown.</summary>
         public async Task GuardAsync(Func<Task> action)
         {
-            try { await action(); }
-            catch (Exception exception) when (exception is InvalidOperationException or IOException or UnauthorizedAccessException) { Errors.Add(exception.Message); }
+            try
+            {
+                await action();
+            }
+            catch (Exception exception) when (exception is InvalidOperationException or IOException or UnauthorizedAccessException)
+            {
+                Errors.Add(exception.Message);
+            }
         }
+
         public void ReportStatus(string status) => Statuses.Add(status);
         public Task NavigateAsync(string path, int line, int column) => Task.CompletedTask;
-        public Task OpenDocumentAsync(string path) { Opened.Add(path); return Task.CompletedTask; }
+
+        public Task OpenDocumentAsync(string path)
+        {
+            Opened.Add(path);
+            return Task.CompletedTask;
+        }
+
         public Task<bool> CloseDocumentAsync(string path) => Task.FromResult(true);
     }
 }

@@ -15,8 +15,10 @@ public sealed class BenchmarkToolsTests
     private static readonly BenchmarkClassEntry Sorting = new(Project, "Shop.Bench.SortingBenchmarks", "Shop.Bench.SortingBenchmarks", "/src/Shop.Bench/Sorting.cs", 6, 14, 6, 30,
         [new("ArraySort", "/src/Shop.Bench/Sorting.cs", 9, 17, 9, 9, IsBaseline: true), new("LinqOrder", "/src/Shop.Bench/Sorting.cs", 11, 16, 11, 11)],
         MemoryDiagnoser: true, Parameters: [new("Size", ["10", "1_000"]), new("Seed", [], "Seeds")], Categories: ["Sorting"]);
+
     private static readonly BenchmarkClassEntry Cache = new(Project, "Shop.Bench.Cache`1", "Shop.Bench.Cache<*>", "/src/Shop.Bench/Cache.cs", 3, 14, 3, 12,
         [new("Get", "/src/Shop.Bench/Cache.cs", 5, 17, 5, 5)]);
+
     private static readonly BenchmarkClassEntry Queries = new(OtherProject, "Data.Bench.Queries", "Data.Bench.Queries", "/src/Data.Bench/Queries.cs", 3, 14, 3, 12,
         [new("Select", "/src/Data.Bench/Queries.cs", 5, 17, 5, 5)]);
 

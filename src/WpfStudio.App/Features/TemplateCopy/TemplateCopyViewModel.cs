@@ -24,17 +24,34 @@ public sealed partial class TemplateCopyViewModel(Func<TemplateCopyViewModel, Ta
 
     public static IReadOnlyList<TemplateCopyTheme> Themes => TemplateCopyThemes.All;
 
-    [ObservableProperty] public partial bool IsOpen { get; private set; }
-    [ObservableProperty] public partial bool IsBusy { get; private set; }
-    [ObservableProperty] public partial string Title { get; private set; } = "";
+    [ObservableProperty]
+    public partial bool IsOpen { get; private set; }
+
+    [ObservableProperty]
+    public partial bool IsBusy { get; private set; }
+
+    [ObservableProperty]
+    public partial string Title { get; private set; } = "";
+
     /// <summary>Why the last attempt failed. The overlay stays open so the choice can be changed.</summary>
-    [ObservableProperty] public partial string Error { get; set; } = "";
-    [ObservableProperty] public partial TemplateCopyTheme Theme { get; set; } = TemplateCopyThemes.Default;
-    [ObservableProperty] public partial IReadOnlyList<TemplateCopyDestination> Destinations { get; private set; } = [];
-    [ObservableProperty] public partial TemplateCopyDestination? Destination { get; set; }
-    [ObservableProperty] public partial string Key { get; set; } = "";
+    [ObservableProperty]
+    public partial string Error { get; set; } = "";
+
+    [ObservableProperty]
+    public partial TemplateCopyTheme Theme { get; set; } = TemplateCopyThemes.Default;
+
+    [ObservableProperty]
+    public partial IReadOnlyList<TemplateCopyDestination> Destinations { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial TemplateCopyDestination? Destination { get; set; }
+
+    [ObservableProperty]
+    public partial string Key { get; set; } = "";
+
     /// <summary>For a style: no key, so it applies to every control of the type below its dictionary.</summary>
-    [ObservableProperty] public partial bool IsImplicit { get; set; }
+    [ObservableProperty]
+    public partial bool IsImplicit { get; set; }
 
     public TemplateCopyKind Kind { get; private set; }
     public EditorViewModel? Editor { get; private set; }
@@ -78,6 +95,7 @@ public sealed partial class TemplateCopyViewModel(Func<TemplateCopyViewModel, Ta
             return string.Join(Environment.NewLine, notes);
         }
     }
+
     public bool HasNotes => Notes.Length > 0;
 
     public bool CanApply => IsOpen && !IsBusy && KeyProblem is null;
@@ -87,7 +105,11 @@ public sealed partial class TemplateCopyViewModel(Func<TemplateCopyViewModel, Ta
     /// <summary>Shows the overlay for <paramref name="element"/> in <paramref name="source"/>, its key suggested for the first destination.</summary>
     public void Open(EditorViewModel? editor, TemplateCopyDocument source, TemplateCopyElement element, Type controlType, TemplateCopyKind kind, IReadOnlyList<TemplateCopyDestination> destinations)
     {
-        Editor = editor; Source = source; Element = element; ControlType = controlType; Kind = kind;
+        Editor = editor;
+        Source = source;
+        Element = element;
+        ControlType = controlType;
+        Kind = kind;
         Title = kind == TemplateCopyKind.Style ? $"Edit a copy of the {element.LocalName} style" : $"Edit a copy of the {element.LocalName} template";
         Error = "";
         IsImplicit = false;
@@ -110,15 +132,40 @@ public sealed partial class TemplateCopyViewModel(Func<TemplateCopyViewModel, Ta
         if (!CanApply) return;
         IsBusy = true;
         Error = "";
-        try { if (await submit(this) is { } error) Error = error; }
-        finally { IsBusy = false; }
+        try
+        {
+            if (await submit(this) is { } error) Error = error;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
     }
 
-    [RelayCommand] private void Cancel() { if (!IsBusy) IsOpen = false; }
+    [RelayCommand]
+    private void Cancel()
+    {
+        if (!IsBusy) IsOpen = false;
+    }
 
-    partial void OnKeyChanged(string value) { Error = ""; Refresh(); }
-    partial void OnIsImplicitChanged(bool value) { Error = ""; Refresh(); }
-    partial void OnThemeChanged(TemplateCopyTheme value) { Error = ""; Refresh(); }
+    partial void OnKeyChanged(string value)
+    {
+        Error = "";
+        Refresh();
+    }
+
+    partial void OnIsImplicitChanged(bool value)
+    {
+        Error = "";
+        Refresh();
+    }
+
+    partial void OnThemeChanged(TemplateCopyTheme value)
+    {
+        Error = "";
+        Refresh();
+    }
+
     partial void OnDestinationChanged(TemplateCopyDestination? value)
     {
         Error = "";
@@ -126,15 +173,23 @@ public sealed partial class TemplateCopyViewModel(Func<TemplateCopyViewModel, Ta
         if (Key == _suggested && Element is { } element) Key = _suggested = TemplateCopyKeys.Suggest(element.LocalName, Kind, value?.Keys ?? []);
         Refresh();
     }
+
     partial void OnIsBusyChanged(bool value) => Refresh();
     partial void OnIsOpenChanged(bool value) => Refresh();
 
     private void Refresh()
     {
-        OnPropertyChanged(nameof(IsStyle)); OnPropertyChanged(nameof(TypeName)); OnPropertyChanged(nameof(Subtitle));
-        OnPropertyChanged(nameof(CanBeImplicit)); OnPropertyChanged(nameof(UsesImplicit)); OnPropertyChanged(nameof(HasKey));
-        OnPropertyChanged(nameof(KeyProblem)); OnPropertyChanged(nameof(Notes)); OnPropertyChanged(nameof(HasNotes));
-        OnPropertyChanged(nameof(CanApply)); OnPropertyChanged(nameof(CanChoose));
+        OnPropertyChanged(nameof(IsStyle));
+        OnPropertyChanged(nameof(TypeName));
+        OnPropertyChanged(nameof(Subtitle));
+        OnPropertyChanged(nameof(CanBeImplicit));
+        OnPropertyChanged(nameof(UsesImplicit));
+        OnPropertyChanged(nameof(HasKey));
+        OnPropertyChanged(nameof(KeyProblem));
+        OnPropertyChanged(nameof(Notes));
+        OnPropertyChanged(nameof(HasNotes));
+        OnPropertyChanged(nameof(CanApply));
+        OnPropertyChanged(nameof(CanChoose));
         ApplyCommand.NotifyCanExecuteChanged();
     }
 }

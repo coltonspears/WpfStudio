@@ -19,6 +19,7 @@ public sealed partial class FunctionBreakpointViewModel : ObservableObject
 
     [ObservableProperty]
     public partial string Status { get; set; } = "Pending";
+
     public FunctionBreakpoint ToModel() => new(Name, Condition.Length == 0 ? null : Condition, Enabled);
 
     /// <summary>The adapter's answer to <c>setFunctionBreakpoints</c>.</summary>

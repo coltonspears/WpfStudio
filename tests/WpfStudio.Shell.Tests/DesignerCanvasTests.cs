@@ -212,7 +212,11 @@ public sealed partial class DesignerTests
     {
         var client = new FakePreview();
         var picks = new List<PreviewPickRequest>();
-        client.Pick = request => { picks.Add(request); return Task.FromResult(Inspection(request.Version)); };
+        client.Pick = request =>
+        {
+            picks.Add(request);
+            return Task.FromResult(Inspection(request.Version));
+        };
         await using var model = new DesignerViewModel(client, new InlineDispatcher());
         await model.OpenAsync(Document("view.xaml"));
         await model.PickElementCommand.ExecuteAsync(new PreviewPoint(4, 5));

@@ -18,7 +18,12 @@ public sealed class HeapExtras
     public long LargeFreeBytes { get; set; }
     public bool StringsTruncated { get; set; }
 
-    public sealed class DuplicateString { public int Count; public long Bytes; public int Sample; }
+    public sealed class DuplicateString
+    {
+        public int Count;
+        public long Bytes;
+        public int Sample;
+    }
 }
 
 /// <summary>Automatic leak, waste and runtime inspections. Each one describes evidence and next steps; none of them
@@ -60,7 +65,11 @@ public static class HeapInsights
             var steps = 0;
             while (parent >= 0 && parent != id && steps++ < dominators.Length)
             {
-                if (set.Contains(parent)) { dominatedByMember = true; break; }
+                if (set.Contains(parent))
+                {
+                    dominatedByMember = true;
+                    break;
+                }
                 parent = dominators[parent];
             }
             if (!dominatedByMember) total += analysis.RetainedBytes[id];
@@ -119,7 +128,11 @@ public static class HeapInsights
             var dominator = analysis.ImmediateDominators[id];
             if (dominator < 0) continue;
             var owner = graph.Types[graph.Objects[dominator].TypeId];
-            if (owner.IsDelegate) { found.Add(id); continue; }
+            if (owner.IsDelegate)
+            {
+                found.Add(id);
+                continue;
+            }
             // A multicast delegate keeps its targets through an object[] invocation list.
             if (objectArray[graph.Objects[dominator].TypeId] && analysis.ImmediateDominators[dominator] is var listOwner && listOwner >= 0 &&
                 graph.Types[graph.Objects[listOwner].TypeId].IsDelegate) found.Add(id);
@@ -248,7 +261,8 @@ public static class HeapInsights
 
     private static MemoryInsightItem Item(HeapGraph graph, HeapAnalysis analysis, int id)
     {
-        var obj = graph.Objects[id]; var type = graph.Types[obj.TypeId];
+        var obj = graph.Objects[id];
+        var type = graph.Types[obj.TypeId];
         return new(MemoryLabels.ShortType(type.Name), $"0x{obj.Address:X} · retains {MemorySizeText(analysis.RetainedBytes[id])}", 1,
             analysis.RetainedBytes[id], type.Key, id);
     }

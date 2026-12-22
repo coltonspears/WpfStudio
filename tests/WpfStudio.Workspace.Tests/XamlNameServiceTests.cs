@@ -337,7 +337,8 @@ public sealed partial class XamlNameServiceTests
         Assert.Equal("Warning", issue.Severity);
         AssertSpan(text, issue, "In&#112;tu");
         var action = Assert.Single(Service.GetCodeActions(PathName, text, position, Version, Fixture.Value));
-        Assert.Equal(PathName, action.Edit.Path); Assert.Equal(Version, action.Edit.Version);
+        Assert.Equal(PathName, action.Edit.Path);
+        Assert.Equal(Version, action.Edit.Version);
         Assert.Equal(Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text))), action.Edit.ExpectedTextHash);
         var edit = Assert.Single(action.Edit.Edits);
         Assert.Equal("In&#112;tu", Slice(text, edit.Start, edit.Length));
@@ -387,7 +388,8 @@ public sealed partial class XamlNameServiceTests
     public void CanceledRequestsNeverReturnPartialEditorData()
     {
         string text = Window("<TextBlock Text='{Binding ElementName=Missing}'/>");
-        using var cancellation = new CancellationTokenSource(); cancellation.Cancel();
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
         Assert.ThrowsAny<OperationCanceledException>(() => Service.Analyze(PathName, text, Version, Fixture.Value, cancellation.Token));
         Assert.ThrowsAny<OperationCanceledException>(() => Service.Complete(text, 0, Version, Fixture.Value, cancellation.Token));
         Assert.ThrowsAny<OperationCanceledException>(() => Service.GetDefinition(PathName, text, 0, Fixture.Value, cancellation.Token));
@@ -420,11 +422,14 @@ public sealed partial class XamlNameServiceTests
     private static string Window(string body) => $"<Window {Namespaces}>\n{body}\n</Window>";
     private static string Slice(string text, int start, int length) => text.Substring(start, length);
     private static IReadOnlyList<WorkspaceDiagnostic> Analyze(string text, Compilation? compilation = null) => Service.Analyze(PathName, text, Version, compilation ?? Fixture.Value);
+
     private static (string Text, int Position) Mark(string text)
     {
-        int position = text.IndexOf("$$", StringComparison.Ordinal); Assert.True(position >= 0);
+        int position = text.IndexOf("$$", StringComparison.Ordinal);
+        Assert.True(position >= 0);
         return (text.Remove(position, 2), position);
     }
+
     private static void AssertSpan(string text, WorkspaceDiagnostic issue, string expected)
     {
         Assert.Equal(expected, Slice(text, issue.Start, issue.Length));
@@ -432,8 +437,10 @@ public sealed partial class XamlNameServiceTests
         Assert.Equal(text.AsSpan(0, issue.Start).Count('\n') + 1, issue.Line);
         Assert.Equal(issue.Start - text.LastIndexOf('\n', issue.Start), issue.Column);
     }
+
     private static IEnumerable<MetadataReference> PlatformReferences() => ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
         .Split(Path.PathSeparator).Select(path => MetadataReference.CreateFromFile(path));
+
     private static CSharpCompilation CreateCompilation()
     {
         // Metadata-only fixture: these controls and application accessors are never executed.

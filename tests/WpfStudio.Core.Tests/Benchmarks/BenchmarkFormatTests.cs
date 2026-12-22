@@ -56,6 +56,9 @@ public sealed class BenchmarkFormatTests
             Assert.Equal("1.235 \u03BCs", BenchmarkFormat.Time(1234.6));
             Assert.Equal("1.17 KB", BenchmarkFormat.Size(1200));
         }
-        finally { System.Globalization.CultureInfo.CurrentCulture = culture; }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentCulture = culture;
+        }
     }
 }

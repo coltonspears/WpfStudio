@@ -61,7 +61,10 @@ internal sealed class PreviewVariantScope
             return CultureInfo.GetCultureInfo(trimmed, predefinedOnly: true);
 #endif
         }
-        catch (CultureNotFoundException) { throw new ArgumentException($"Windows does not know the culture '{name}'. Choose another culture."); }
+        catch (CultureNotFoundException)
+        {
+            throw new ArgumentException($"Windows does not know the culture '{name}'. Choose another culture.");
+        }
     }
 
     /// <summary>
@@ -73,7 +76,10 @@ internal sealed class PreviewVariantScope
         if (settings?.Culture is not { Length: > 0 } name || rootType is null
             || !typeof(FrameworkElement).IsAssignableFrom(rootType) && !typeof(FrameworkContentElement).IsAssignableFrom(rootType)
             || root.Attribute(XNamespace.Xml + "lang") is not null || root.Attribute("Language") is not null) return;
-        try { root.SetAttributeValue(XNamespace.Xml + "lang", CultureInfo.GetCultureInfo(name.Trim()).IetfLanguageTag); }
+        try
+        {
+            root.SetAttributeValue(XNamespace.Xml + "lang", CultureInfo.GetCultureInfo(name.Trim()).IetfLanguageTag);
+        }
         catch (CultureNotFoundException) { }
     }
 
@@ -92,7 +98,8 @@ internal sealed class PreviewVariantScope
         if (_settings.ThemeText is { } text) combined.MergedDictionaries.Add(LoadTheme(_settings.ThemePath, text, assembly));
         if (_settings.HighContrast) combined.MergedDictionaries.Add(HighContrastColours());
         application.Resources = combined;
-        _applicationResources = original; _combined = combined;
+        _applicationResources = original;
+        _combined = combined;
     }
 
     /// <summary>Puts the root's language and flow direction to the variant's, leaving any the view sets itself unless a direction was chosen outright.</summary>
@@ -102,8 +109,12 @@ internal sealed class PreviewVariantScope
             root.Language = XmlLanguage.GetLanguage(culture.IetfLanguageTag);
         switch (_settings.Flow)
         {
-            case PreviewVariantFlow.LeftToRight: root.FlowDirection = FlowDirection.LeftToRight; break;
-            case PreviewVariantFlow.RightToLeft: root.FlowDirection = FlowDirection.RightToLeft; break;
+            case PreviewVariantFlow.LeftToRight:
+                root.FlowDirection = FlowDirection.LeftToRight;
+                break;
+            case PreviewVariantFlow.RightToLeft:
+                root.FlowDirection = FlowDirection.RightToLeft;
+                break;
             default:
                 if (Culture is { } reading && root.ReadLocalValue(FrameworkElement.FlowDirectionProperty) == DependencyProperty.UnsetValue)
                     root.FlowDirection = reading.TextInfo.IsRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
@@ -124,8 +135,10 @@ internal sealed class PreviewVariantScope
     /// <summary>The application's own resources again, unless something else has replaced them since. Safe to call more than once.</summary>
     public void RestoreResources()
     {
-        var combined = _combined; var original = _applicationResources;
-        _combined = null; _applicationResources = null;
+        var combined = _combined;
+        var original = _applicationResources;
+        _combined = null;
+        _applicationResources = null;
         if (combined is null || original is null) return;
         // The original must leave the merged list before it can be the application's resources again.
         combined.MergedDictionaries.Clear();
@@ -158,7 +171,11 @@ internal sealed class PreviewVariantScope
                     && attribute.Name.LocalName is "Class" or "ClassModifier" or "Subclass" or "FieldModifier").ToArray())
                     attribute.Remove();
                 // An event setter needs the code-behind a loose dictionary does not have.
-                if (element.Name == Presentation + "EventSetter") { element.Remove(); continue; }
+                if (element.Name == Presentation + "EventSetter")
+                {
+                    element.Remove();
+                    continue;
+                }
                 if (element.Name.LocalName == "ResourceDictionary" && element.Attribute("Source") is { } source)
                 {
                     // As for the view: an assembly-qualified dictionary belongs to the pack scheme, not to a drive-rooted file path.

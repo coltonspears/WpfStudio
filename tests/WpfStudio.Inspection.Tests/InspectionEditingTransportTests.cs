@@ -172,7 +172,11 @@ public sealed class InspectionEditingTransportTests
             await session.WaitForConnectionAsync(token);
             return pipe;
         }
-        catch { pipe.Dispose(); throw; }
+        catch
+        {
+            pipe.Dispose();
+            throw;
+        }
     }
 
     private static async Task ProveNextRequestIsSnapshotAsync(InspectionSession session, NamedPipeClientStream pipe, CancellationToken token)

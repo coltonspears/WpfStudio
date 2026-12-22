@@ -10,7 +10,8 @@ public sealed partial class ShellViewModel : ISvgImportHost
 {
     public SvgImportViewModel SvgImport => field ??= new(this, _files, _clipboard, _dispatcher);
 
-    [RelayCommand] private void ImportSvg() => SvgImport.Open();
+    [RelayCommand]
+    private void ImportSvg() => SvgImport.Open();
 
     void ISvgImportHost.ShowStatus(string status) => Status = status;
 

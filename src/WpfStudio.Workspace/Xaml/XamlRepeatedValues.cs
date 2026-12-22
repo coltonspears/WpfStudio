@@ -34,7 +34,12 @@ internal sealed partial class XamlRepeatedValues
     /// <summary>Dictionaries that hold an implicit style, with the element names those styles are for.</summary>
     private readonly Dictionary<XamlCleanupDictionary, HashSet<string>> _implicitStyles = [];
 
-    private XamlRepeatedValues(XamlCleanupInput input, int minimum, CancellationToken token) { _input = input; _minimum = Math.Max(2, minimum); _token = token; }
+    private XamlRepeatedValues(XamlCleanupInput input, int minimum, CancellationToken token)
+    {
+        _input = input;
+        _minimum = Math.Max(2, minimum);
+        _token = token;
+    }
 
     /// <summary>One literal on one element, before grouping.</summary>
     private sealed record Found(XamlCleanupDocument Document, Element Element, XamlSyntax.Attribute Attribute, string Property, ValueType Type, string Kind, string Value);
@@ -77,6 +82,7 @@ internal sealed partial class XamlRepeatedValues
     // ------------------------------------------------------------------ Resources
 
     private static readonly Regex DynamicReference = DynamicPattern();
+
     [GeneratedRegex(@"\{\s*(?:[A-Za-z_][\w\-]*:)?DynamicResource\s+(?:ResourceKey\s*=\s*)?(?<key>[^,{}\s]+)")]
     private static partial Regex DynamicPattern();
 
@@ -234,7 +240,11 @@ internal sealed partial class XamlRepeatedValues
         var candidates = (_values.GetValueOrDefault((compared, value)) ?? []).Where(candidate => Compatible(kind, candidate.Type)).ToArray();
         // A value an existing resource holds is worth changing from its second place on; any other from the minimum.
         if (items.Count < (candidates.Length > 0 ? 2 : _minimum)) return null;
-        if (items.Count > MaximumOccurrences) { truncated = true; items = items.Take(MaximumOccurrences).ToList(); }
+        if (items.Count > MaximumOccurrences)
+        {
+            truncated = true;
+            items = items.Take(MaximumOccurrences).ToList();
+        }
         var occurrences = items.Select(item => Occurrence(item.Document, item.Attribute.ValueStart, item.Attribute.ValueEnd - item.Attribute.ValueStart, item.Property,
             item.Element.LocalName, item.Document.Text[item.Attribute.ValueStart..item.Attribute.ValueEnd])).ToArray();
 
@@ -413,7 +423,11 @@ internal sealed partial class XamlRepeatedValues
                     .Select(attribute => attribute.Name + "=" + document.Text[attribute.ValueStart..attribute.ValueEnd]).ToHashSet(StringComparer.Ordinal);
                 if (pairs.Count < MinimumSetters) continue;
                 var list = byType.TryGetValue(element.Name, out var known) ? known : byType[element.Name] = [];
-                if (list.Count >= MaximumElementsPerType) { truncated = true; continue; }
+                if (list.Count >= MaximumElementsPerType)
+                {
+                    truncated = true;
+                    continue;
+                }
                 list.Add(new(document, element, pairs, list.Count));
             }
         var results = new List<XamlRepeatedValueGroup>();

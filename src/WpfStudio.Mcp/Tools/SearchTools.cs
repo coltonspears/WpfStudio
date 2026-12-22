@@ -61,8 +61,14 @@ internal sealed class SearchTools(ISearchHost host)
         if (query.Length > 1000) throw new McpException("The query is too long; search for at most 1,000 characters.");
         if (regex)
         {
-            try { _ = new Regex(query, RegexOptions.None, TimeSpan.FromSeconds(1)); }
-            catch (ArgumentException ex) { throw new McpException($"'{query}' is not a valid .NET regular expression: {ex.Message}"); }
+            try
+            {
+                _ = new Regex(query, RegexOptions.None, TimeSpan.FromSeconds(1));
+            }
+            catch (ArgumentException ex)
+            {
+                throw new McpException($"'{query}' is not a valid .NET regular expression: {ex.Message}");
+            }
         }
         var found = await host.SearchAsync(new(query, regex, matchCase, wholeWord, Empty(include), Empty(exclude)), cancellationToken).ConfigureAwait(false);
         var (page, next) = ToolInput.Page(found.Lines, offset, limit, 500);

@@ -17,7 +17,10 @@ public sealed partial class UserTaskViewModel(string text, bool isDone, string? 
     public int Line { get; } = line;
     public bool HasLocation => Path != null;
     public string Location => Path == null ? "" : $"{System.IO.Path.GetFileName(Path)}:{Line}";
-    [ObservableProperty] public partial bool IsDone { get; set; } = isDone;
+
+    [ObservableProperty]
+    public partial bool IsDone { get; set; } = isDone;
+
     public UserTaskItem ToItem() => new(Text, IsDone, Path, Line);
 }
 
@@ -44,25 +47,47 @@ public sealed partial class TaskListViewModel : ObservableObject, IDisposable
     /// <summary>The comments matching <see cref="Filter"/>, high priority first.</summary>
     public ObservableCollection<TaskComment> Comments { get; } = [];
     public ObservableCollection<UserTaskViewModel> UserTasks { get; } = [];
-    [ObservableProperty] public partial TaskComment? SelectedComment { get; set; }
-    [ObservableProperty] public partial string Filter { get; set; } = "";
-    [ObservableProperty] public partial string NewTaskText { get; set; } = "";
-    [ObservableProperty] public partial string Status { get; set; } = NoWorkspaceStatus;
+
+    [ObservableProperty]
+    public partial TaskComment? SelectedComment { get; set; }
+
+    [ObservableProperty]
+    public partial string Filter { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string NewTaskText { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string Status { get; set; } = NoWorkspaceStatus;
+
     partial void OnFilterChanged(string value) => RefreshVisibleComments();
 
     /// <summary>Scans every source file in the workspace, reading open documents from their editor buffers.</summary>
-    [RelayCommand] private Task RefreshAsync() => _host.GuardAsync(async () =>
+    [RelayCommand]
+    private Task RefreshAsync() => _host.GuardAsync(async () =>
     {
         // Only a newer scan or the end of the session cancels one, and neither is worth reporting.
-        try { await ScanAsync(); } catch (OperationCanceledException) { }
+        try
+        {
+            await ScanAsync();
+        }
+        catch (OperationCanceledException) { }
     });
+
     private async Task ScanAsync()
     {
-        _scan?.Cancel(); _scan?.Dispose();
+        _scan?.Cancel();
+        _scan?.Dispose();
         var scan = _scan = CancellationTokenSource.CreateLinkedTokenSource(_host.Lifetime);
         // The next scan disposes the source while this one may still be reading files, so the worker keeps the token.
         var token = scan.Token;
-        if (_host.WorkspacePath is null) { _comments = []; RefreshVisibleComments(); Status = NoWorkspaceStatus; return; }
+        if (_host.WorkspacePath is null)
+        {
+            _comments = [];
+            RefreshVisibleComments();
+            Status = NoWorkspaceStatus;
+            return;
+        }
         Status = "Scanning for TODO comments…";
         var buffers = _host.OpenDocumentTexts();
         var files = _host.WorkspaceFiles.Where(TaskComments.Supports).ToArray();
@@ -108,8 +133,11 @@ public sealed partial class TaskListViewModel : ObservableObject, IDisposable
                 Comments.Add(comment);
     }
 
-    [RelayCommand] private Task NavigateCommentAsync(TaskComment? comment) => comment == null ? Task.CompletedTask : _host.GuardAsync(() => _host.NavigateAsync(comment.Path, comment.Line, comment.Column));
-    [RelayCommand] private Task NavigateUserTaskAsync(UserTaskViewModel? task) => task?.Path == null ? Task.CompletedTask : _host.GuardAsync(() => _host.NavigateAsync(task.Path, Math.Max(1, task.Line), 1));
+    [RelayCommand]
+    private Task NavigateCommentAsync(TaskComment? comment) => comment == null ? Task.CompletedTask : _host.GuardAsync(() => _host.NavigateAsync(comment.Path, comment.Line, comment.Column));
+
+    [RelayCommand]
+    private Task NavigateUserTaskAsync(UserTaskViewModel? task) => task?.Path == null ? Task.CompletedTask : _host.GuardAsync(() => _host.NavigateAsync(task.Path, Math.Max(1, task.Line), 1));
 
     // ------------------------------------------------------------------ The user's own tasks
 
@@ -121,29 +149,53 @@ public sealed partial class TaskListViewModel : ObservableObject, IDisposable
         if (_host.WorkspacePath is not { } workspace) return;
         foreach (var item in await _store.LoadAsync(workspace, _host.Lifetime)) AddUserTask(new(item.Text, item.IsDone, item.Path, item.Line));
     }
-    private void AddUserTask(UserTaskViewModel task) { task.PropertyChanged += UserTaskChanged; UserTasks.Add(task); }
-    private void UserTaskChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) { if (e.PropertyName == nameof(UserTaskViewModel.IsDone)) _ = _host.GuardAsync(SaveUserTasksAsync); }
+
+    private void AddUserTask(UserTaskViewModel task)
+    {
+        task.PropertyChanged += UserTaskChanged;
+        UserTasks.Add(task);
+    }
+
+    private void UserTaskChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(UserTaskViewModel.IsDone)) _ = _host.GuardAsync(SaveUserTasksAsync);
+    }
+
     private Task SaveUserTasksAsync() => _host.WorkspacePath is { } workspace ? _store.SaveAsync(workspace, UserTasks.Select(t => t.ToItem()), _host.Lifetime) : Task.CompletedTask;
 
     /// <summary>Adds the typed task; starting it with @ links it to the caret line of the active document.</summary>
-    [RelayCommand] private Task AddAsync() => _host.GuardAsync(async () =>
+    [RelayCommand]
+    private Task AddAsync() => _host.GuardAsync(async () =>
     {
         var text = NewTaskText.Trim();
         if (text.Length == 0) return;
-        if (_host.WorkspacePath is null) { _host.ReportStatus("Open a solution to keep a task list for it"); return; }
+        if (_host.WorkspacePath is null)
+        {
+            _host.ReportStatus("Open a solution to keep a task list for it");
+            return;
+        }
         var location = text.StartsWith('@') ? _host.ActiveLocation : null;
         AddUserTask(new(location is null ? text : text[1..].Trim(), false, location?.Path, location?.Line ?? 0));
         NewTaskText = "";
         await SaveUserTasksAsync();
     });
-    [RelayCommand] private Task RemoveAsync(UserTaskViewModel? task) => task == null ? Task.CompletedTask : _host.GuardAsync(async () =>
+
+    [RelayCommand]
+    private Task RemoveAsync(UserTaskViewModel? task) => task == null ? Task.CompletedTask : _host.GuardAsync(async () =>
     {
-        task.PropertyChanged -= UserTaskChanged; UserTasks.Remove(task);
+        task.PropertyChanged -= UserTaskChanged;
+        UserTasks.Remove(task);
         await SaveUserTasksAsync();
     });
-    [RelayCommand] private Task ClearCompletedAsync() => _host.GuardAsync(async () =>
+
+    [RelayCommand]
+    private Task ClearCompletedAsync() => _host.GuardAsync(async () =>
     {
-        foreach (var task in UserTasks.Where(t => t.IsDone).ToArray()) { task.PropertyChanged -= UserTaskChanged; UserTasks.Remove(task); }
+        foreach (var task in UserTasks.Where(t => t.IsDone).ToArray())
+        {
+            task.PropertyChanged -= UserTaskChanged;
+            UserTasks.Remove(task);
+        }
         await SaveUserTasksAsync();
     });
 
@@ -152,6 +204,8 @@ public sealed partial class TaskListViewModel : ObservableObject, IDisposable
         if (_disposed) return;
         _disposed = true;
         _messenger.UnregisterAll(this);
-        _scan?.Cancel(); _scan?.Dispose(); _scan = null;
+        _scan?.Cancel();
+        _scan?.Dispose();
+        _scan = null;
     }
 }

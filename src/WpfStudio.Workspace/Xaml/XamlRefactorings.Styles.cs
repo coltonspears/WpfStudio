@@ -28,6 +28,7 @@ internal static partial class XamlRefactorings
     {
         "Margin", "Width", "Height", "MinWidth", "MinHeight", "MaxWidth", "MaxHeight", "HorizontalAlignment", "VerticalAlignment"
     };
+
     /// <summary>What an element shows or does: its own data, rarely shared.</summary>
     private static readonly HashSet<string> ElementData = new(StringComparer.Ordinal)
     {
@@ -35,6 +36,7 @@ internal static partial class XamlRefactorings
         "SelectedIndex", "Source", "IsChecked", "Value", "TabIndex", "IsDefault", "IsCancel", "Tag", "DataContext", "DisplayMemberPath", "SelectedValuePath",
         "GroupName", "NavigateUri", "Password", "Uid"
     };
+
     /// <summary>Events by their usual names, for when the project's types are not known. An event is never a setter.</summary>
     private static bool LooksLikeEvent(string name) =>
         name.StartsWith("Preview", StringComparison.Ordinal) || name.EndsWith("Changed", StringComparison.Ordinal) || name.EndsWith("Click", StringComparison.Ordinal)

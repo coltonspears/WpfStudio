@@ -44,7 +44,11 @@ public sealed partial class WorkspaceEngine
         lock (_gate) versions = _documents.Versions();
         foreach (var change in changes)
         {
-            if (IsGenerated(change.Path)) { warnings.Add($"Skipped generated file {Path.GetFileName(change.Path)}."); continue; }
+            if (IsGenerated(change.Path))
+            {
+                warnings.Add($"Skipped generated file {Path.GetFileName(change.Path)}.");
+                continue;
+            }
             documents.Add(change.Before is null
                 ? new DocumentEdits(change.Path, 0, change.Changes.Select(ToEdit).ToArray(), null, Create: true)
                 : new DocumentEdits(change.Path, versions.GetValueOrDefault(Path.GetFullPath(change.Path)), change.Changes.Select(ToEdit).ToArray(), TextHash(change.Before.ToString())));

@@ -17,7 +17,10 @@ public sealed partial class DebugThreadsRow(DebugThreadsInfo info, string groupT
     public bool IsBlocked => Info.Hint.IsBlocked;
     public string TopFrame => Info.TopFrameText;
     public string GroupTitle { get; } = groupTitle;
-    [ObservableProperty] public partial bool IsCurrent { get; set; } = isCurrent;
+
+    [ObservableProperty]
+    public partial bool IsCurrent { get; set; } = isCurrent;
+
     /// <summary>The whole stack, top first, built when the row is first selected.</summary>
     public IReadOnlyList<DebugThreadsFrameRow> Frames => field ??= [.. Info.Thread.Frames.Select((frame, index) => new DebugThreadsFrameRow(Id, index, frame))];
 }

@@ -57,11 +57,17 @@ public sealed class ResponseHistoryStore
         catch (JsonException)
         {
             // Kept under another name rather than replaced by the next save, as the other API client files are.
-            try { File.Move(path, $"{path}.unreadable-{_time.GetLocalNow():yyyyMMdd-HHmmss}"); }
+            try
+            {
+                File.Move(path, $"{path}.unreadable-{_time.GetLocalNow():yyyyMMdd-HHmmss}");
+            }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
             return empty;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return empty; }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return empty;
+        }
     }
 
     /// <summary>Writes the history, or removes its file when it is empty, then keeps the folder within its bounds.</summary>
@@ -71,11 +77,18 @@ public sealed class ResponseHistoryStore
         try
         {
             var path = PathOf(file.RequestId);
-            if (file.Entries.Count == 0) { if (File.Exists(path)) File.Delete(path); return; }
+            if (file.Entries.Count == 0)
+            {
+                if (File.Exists(path)) File.Delete(path);
+                return;
+            }
             await AtomicFile.WriteAsync(path, JsonSerializer.SerializeToUtf8Bytes(file, ApiJson.Options), cancellationToken).ConfigureAwait(false);
             Prune(keep: path);
         }
-        finally { _writes.Release(); }
+        finally
+        {
+            _writes.Release();
+        }
     }
 
     /// <summary>Forgets a request's responses, examples included.</summary>
@@ -87,7 +100,10 @@ public sealed class ResponseHistoryStore
             var path = PathOf(requestId);
             if (File.Exists(path)) File.Delete(path);
         }
-        finally { _writes.Release(); }
+        finally
+        {
+            _writes.Release();
+        }
     }
 
     private void Prune(string keep)
@@ -101,7 +117,10 @@ public sealed class ResponseHistoryStore
             total += file.Length;
             count++;
             if (count <= MaxFiles && total <= MaxBytes || string.Equals(file.FullName, Path.GetFullPath(keep), StringComparison.OrdinalIgnoreCase)) continue;
-            try { file.Delete(); }
+            try
+            {
+                file.Delete();
+            }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
         }
     }

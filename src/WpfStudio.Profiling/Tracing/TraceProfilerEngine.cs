@@ -50,7 +50,10 @@ public sealed class TraceProfilerEngine : ITraceProfiler, IAsyncDisposable
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     if (process.Id == Environment.ProcessId || modern.Contains(process.Id) || !EtwTraceRecorder.IsFrameworkProcess(process)) continue;
-                    try { result.Add(new(process.Id, process.ProcessName, process.StartTime.ToUniversalTime().Ticks, process.WorkingSet64, hint)); }
+                    try
+                    {
+                        result.Add(new(process.Id, process.ProcessName, process.StartTime.ToUniversalTime().Ticks, process.WorkingSet64, hint));
+                    }
                     catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException) { }
                 }
         }
@@ -114,7 +117,10 @@ public sealed class TraceProfilerEngine : ITraceProfiler, IAsyncDisposable
         await recorder.DisposeAsync().ConfigureAwait(false);
         foreach (string file in recorder.Files)
         {
-            try { File.Delete(file); }
+            try
+            {
+                File.Delete(file);
+            }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         }
     }
@@ -201,8 +207,11 @@ public sealed class TraceProfilerEngine : ITraceProfiler, IAsyncDisposable
                 // A recording whose two parts could not be made one file keeps the runtime's part beside it.
                 if (windows && EtwTraceRecorder.RundownPath(model.Source) is var rundown && File.Exists(rundown)) File.Copy(rundown, EtwTraceRecorder.RundownPath(path), overwrite: true);
                 break;
-            case "speedscope": SpeedscopeExport.Write(model, path, cancellationToken); break;
-            default: throw new ArgumentException($"'{request.Format}' is not an export format. Use recording (a copy of the recorded file), nettrace, etl or speedscope.");
+            case "speedscope":
+                SpeedscopeExport.Write(model, path, cancellationToken);
+                break;
+            default:
+                throw new ArgumentException($"'{request.Format}' is not an export format. Use recording (a copy of the recorded file), nettrace, etl or speedscope.");
         }
         return path;
     }, cancellationToken);
@@ -217,7 +226,10 @@ public sealed class TraceProfilerEngine : ITraceProfiler, IAsyncDisposable
             _sessions.Clear();
             _order.Clear();
         }
-        finally { _gate.Release(); }
+        finally
+        {
+            _gate.Release();
+        }
         foreach (var recorder in _recordings.Values) await recorder.DisposeAsync().ConfigureAwait(false);
         _recordings.Clear();
     }
@@ -236,6 +248,9 @@ public sealed class TraceProfilerEngine : ITraceProfiler, IAsyncDisposable
             ObjectDisposedException.ThrowIf(_disposed, this);
             return await Task.Run(action, token).ConfigureAwait(false);
         }
-        finally { _gate.Release(); }
+        finally
+        {
+            _gate.Release();
+        }
     }
 }

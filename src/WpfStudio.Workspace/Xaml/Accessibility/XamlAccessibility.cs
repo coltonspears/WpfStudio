@@ -23,7 +23,10 @@ internal static partial class XamlAccessibility
             var document = new Document(elements, text, context);
             return Findings(document, token).Select(found => found.Finding).OrderBy(finding => finding.Start).ToArray();
         }
-        finally { Forget(); }
+        finally
+        {
+            Forget();
+        }
     }
 
     private static readonly (string Rule, Func<Document, IEnumerable<(Element, Finding)>> Inspect)[] Rules =
@@ -127,7 +130,8 @@ internal static partial class XamlAccessibility
         public readonly Dictionary<Element, bool> Covering = [];
     }
 
-    [ThreadStatic] private static List<Tree>? t_trees;
+    [ThreadStatic]
+    private static List<Tree>? t_trees;
 
     private static Tree TreeOf(Element element)
     {
@@ -399,8 +403,16 @@ internal static partial class XamlAccessibility
         for (int i = 0; i + 1 < value.Length; i++)
         {
             if (value[i] != '_') continue;
-            if (value[i + 1] == '_') { i++; continue; }
-            if (char.IsLetterOrDigit(value[i + 1])) { index = i; return char.ToUpperInvariant(value[i + 1]); }
+            if (value[i + 1] == '_')
+            {
+                i++;
+                continue;
+            }
+            if (char.IsLetterOrDigit(value[i + 1]))
+            {
+                index = i;
+                return char.ToUpperInvariant(value[i + 1]);
+            }
             break;
         }
         index = -1;
@@ -416,6 +428,7 @@ internal static partial class XamlAccessibility
     };
 
     internal static Finding At(string id, string message, Element element, string severity) => new(id, message, element.NameStart, element.NameLength, severity);
+
     internal static Finding At(string id, string message, XamlSyntax.Attribute attribute, string severity) =>
         new(id, message, attribute.NameStart, Math.Max(attribute.NameLength, attribute.ValueEnd + 1 - attribute.NameStart), severity);
 }

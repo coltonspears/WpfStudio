@@ -59,7 +59,11 @@ public static class DependencyNames
         foreach (var part in relative.Split('/', '\\'))
         {
             if (part.Length == 0 || part == ".") continue;
-            if (part == "..") { if (parts.Count > fixedParts) parts.RemoveAt(parts.Count - 1); continue; }
+            if (part == "..")
+            {
+                if (parts.Count > fixedParts) parts.RemoveAt(parts.Count - 1);
+                continue;
+            }
             parts.Add(part);
         }
         return string.Join(separator, parts);

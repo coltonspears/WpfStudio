@@ -33,16 +33,18 @@ internal sealed class BuildServicePublishRunner(BuildService build) : IPublishRu
 public sealed partial class ShellViewModel : IPublishHost
 {
     private PublishViewModel? _publish;
-    private WorkspaceStateStore<PublishHistoryRecord>? _publishHistory;
-    private IPublishRunner? _publishRunner;
 
     /// <summary>Created when the window first binds to it; it holds nothing until opened.</summary>
     public PublishViewModel Publish => _publish ??= CreatePublish();
 
     /// <summary>What runs a publish; a test replaces it before opening the dialog.</summary>
-    internal IPublishRunner PublishRunner { get => _publishRunner ??= new BuildServicePublishRunner(_build); set => _publishRunner = value; }
+    internal IPublishRunner PublishRunner
+    {
+        get => field ??= new BuildServicePublishRunner(_build);
+        set => field = value;
+    }
 
-    private WorkspaceStateStore<PublishHistoryRecord> PublishHistory => _publishHistory ??= new("publish-history", _paths.DataDirectory);
+    private WorkspaceStateStore<PublishHistoryRecord> PublishHistory => field ??= new("publish-history", _paths.DataDirectory);
 
     private PublishViewModel CreatePublish()
     {
@@ -68,12 +70,20 @@ public sealed partial class ShellViewModel : IPublishHost
         return publish;
     }
 
-    private void PublishHostChanged(object? sender, PropertyChangedEventArgs e) { if (e.PropertyName == nameof(IsBusy)) _publish?.HostBusyChanged(); }
+    private void PublishHostChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(IsBusy)) _publish?.HostBusyChanged();
+    }
 
     /// <summary>Publish the project of the active document, else the startup project.</summary>
-    [RelayCommand] private Task OpenPublishAsync() => GuardAsync(() => Workspace is null ? NoWorkspaceToPublish() : Publish.OpenAsync(ActiveDocumentProject() ?? StartupProject?.ProjectPath));
+    [RelayCommand]
+    private Task OpenPublishAsync() => GuardAsync(() => Workspace is null ? NoWorkspaceToPublish() : Publish.OpenAsync(ActiveDocumentProject() ?? StartupProject?.ProjectPath));
 
-    private Task NoWorkspaceToPublish() { Status = "Open a solution or project to publish it"; return Task.CompletedTask; }
+    private Task NoWorkspaceToPublish()
+    {
+        Status = "Open a solution or project to publish it";
+        return Task.CompletedTask;
+    }
 
     IReadOnlyList<WorkspaceProject> IPublishHost.WorkspaceProjects => [.. Projects];
     WorkspaceProject? IPublishHost.StartupProject => StartupProject;
@@ -95,19 +105,34 @@ public sealed partial class ShellViewModel : IPublishHost
 
     async Task<BuildResult?> IPublishHost.PublishAsync(PublishRunRequest request, CancellationToken cancel)
     {
-        if (Workspace is null) { Status = "Open a solution or project to publish it"; return null; }
-        if (WorkspaceLifecycle.TryEnter(cancel) is not { } lease) { Status = "Wait for the current workspace operation to finish, then publish"; return null; }
+        if (Workspace is null)
+        {
+            Status = "Open a solution or project to publish it";
+            return null;
+        }
+        if (WorkspaceLifecycle.TryEnter(cancel) is not { } lease)
+        {
+            Status = "Wait for the current workspace operation to finish, then publish";
+            return null;
+        }
         try
         {
             if (!await DocumentSessions.SaveAllDocumentsAsync()) return null;
             if (!await request.BeforeRunAsync(lease.Token)) return null;
-            ToolRequested?.Invoke(Workbenches.Output); Output = "";
+            ToolRequested?.Invoke(Workbenches.Output);
+            Output = "";
             AppendOutput(request.CommandLine);
             Status = request.Label + "…";
             using var progress = BuildAndLaunch.CreateBuildProgress();
             BuildResult result;
-            try { result = await PublishRunner.PublishAsync(request.ProjectPath, request.Arguments, progress, lease.Token); }
-            finally { progress.Flush(); }
+            try
+            {
+                result = await PublishRunner.PublishAsync(request.ProjectPath, request.Arguments, progress, lease.Token);
+            }
+            finally
+            {
+                progress.Flush();
+            }
             Status = result.Cancelled ? "Cancelled" : result.ExitCode == 0 ? request.Label + " succeeded" : request.Label + $" failed (exit {result.ExitCode})";
             return result;
         }
@@ -116,7 +141,10 @@ public sealed partial class ShellViewModel : IPublishHost
             Status = "Cancelled";
             return new BuildResult(-1, true, []);
         }
-        finally { WorkspaceLifecycle.EndOperation(lease); }
+        finally
+        {
+            WorkspaceLifecycle.EndOperation(lease);
+        }
     }
 
     async Task IPublishHost.ProfileWrittenAsync(string path)

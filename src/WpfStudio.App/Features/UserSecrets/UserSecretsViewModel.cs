@@ -20,7 +20,6 @@ public sealed partial class UserSecretsViewModel : ObservableObject
     private readonly IUserSecretsHost _host;
     private readonly IClipboardService _clipboard;
     private readonly Func<UserSecretsStore> _createStore;
-    private UserSecretsStore? _storeInstance;
     /// <summary>Every secret of the table in file order, new ones last; <see cref="Rows"/> shows them filtered and sorted.</summary>
     private readonly List<UserSecretsRowViewModel> _rows = [];
     /// <summary>Deleted secrets, most recent last, so Undo can bring them back until the overlay closes.</summary>
@@ -36,12 +35,14 @@ public sealed partial class UserSecretsViewModel : ObservableObject
     /// <param name="createStore">The store of secrets.json files, created when the overlay first reads one: finding the profile folder is not startup work.</param>
     public UserSecretsViewModel(IUserSecretsHost host, IClipboardService clipboard, Func<UserSecretsStore> createStore)
     {
-        _host = host; _clipboard = clipboard; _createStore = createStore;
+        _host = host;
+        _clipboard = clipboard;
+        _createStore = createStore;
     }
 
     public UserSecretsViewModel(IUserSecretsHost host, IClipboardService clipboard, UserSecretsStore store) : this(host, clipboard, () => store) { }
 
-    private UserSecretsStore Store => _storeInstance ??= _createStore();
+    private UserSecretsStore Store => field ??= _createStore();
 
     public ObservableCollection<WorkspaceProject> Projects { get; } = [];
     /// <summary>The secrets the filter lets through, sorted by key.</summary>
@@ -51,49 +52,112 @@ public sealed partial class UserSecretsViewModel : ObservableObject
     /// <summary>appsettings keys whose values look like secrets kept in the repository.</summary>
     public ObservableCollection<UserSecretsConfigRowViewModel> Flagged { get; } = [];
 
-    [ObservableProperty] public partial bool IsOpen { get; private set; }
-    [ObservableProperty] public partial WorkspaceProject? SelectedProject { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsLoaded), nameof(NeedsId), nameof(ShowsTable), nameof(IsMalformed))] public partial bool IsLoading { get; private set; }
+    [ObservableProperty]
+    public partial bool IsOpen { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Title))]
+    public partial WorkspaceProject? SelectedProject { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsLoaded), nameof(NeedsId), nameof(ShowsTable), nameof(IsMalformed))]
+    public partial bool IsLoading { get; private set; }
+
     /// <summary>Why the project could not be read.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsLoaded), nameof(NeedsId), nameof(ShowsTable), nameof(IsMalformed))] public partial string LoadError { get; private set; } = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsLoaded), nameof(NeedsId), nameof(ShowsTable), nameof(IsMalformed))]
+    public partial string LoadError { get; private set; } = "";
+
     /// <summary>The project's UserSecretsId; empty when it has none.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(NeedsId), nameof(ShowsTable), nameof(IsMalformed))] public partial string Id { get; private set; } = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(NeedsId), nameof(ShowsTable), nameof(IsMalformed))]
+    public partial string Id { get; private set; } = "";
+
     /// <summary>Where the id comes from, when that matters, or why it cannot name a folder.</summary>
-    [ObservableProperty] public partial string IdNote { get; private set; } = "";
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowsTable), nameof(IsMalformed))] public partial string IdProblem { get; private set; } = "";
-    [ObservableProperty] public partial string PackageNote { get; private set; } = "";
-    [ObservableProperty] public partial bool PackageMissing { get; private set; }
-    [ObservableProperty] public partial string SecretsPath { get; private set; } = "";
+    [ObservableProperty]
+    public partial string IdNote { get; private set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsTable), nameof(IsMalformed))]
+    public partial string IdProblem { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string PackageNote { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial bool PackageMissing { get; private set; }
+
+    [ObservableProperty]
+    public partial string SecretsPath { get; private set; } = "";
+
     /// <summary>Why secrets.json cannot be read as a table; the file is then never rewritten.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsMalformed), nameof(ShowsTable))] public partial string FileProblem { get; private set; } = "";
-    [ObservableProperty] public partial string FileNote { get; private set; } = "";
-    [ObservableProperty] public partial string ConfigurationNote { get; private set; } = "";
-    [ObservableProperty] public partial string Filter { get; set; } = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsMalformed), nameof(ShowsTable))]
+    public partial string FileProblem { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string FileNote { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string ConfigurationNote { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string Filter { get; set; } = "";
+
     partial void OnFilterChanged(string value) => ShowRows();
-    [ObservableProperty] public partial bool ShowAll { get; set; }
+
+    [ObservableProperty]
+    public partial bool ShowAll { get; set; }
+
     partial void OnShowAllChanged(bool value)
     {
         foreach (var row in _rows) row.ShowAll = value;
         foreach (var row in Overridden.Concat(Flagged)) row.ShowAll = value;
     }
-    [ObservableProperty] public partial string NewKey { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string NewKey { get; set; } = "";
+
     partial void OnNewKeyChanged(string value) => AddError = "";
-    [ObservableProperty] public partial string NewValue { get; set; } = "";
-    [ObservableProperty] public partial string AddError { get; private set; } = "";
-    [ObservableProperty] public partial IReadOnlyList<string> KeyChoices { get; private set; } = [];
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(SaveCommand))] public partial bool HasChanges { get; private set; }
+
+    [ObservableProperty]
+    public partial string NewValue { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string AddError { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial IReadOnlyList<string> KeyChoices { get; private set; } = [];
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
+    public partial bool HasChanges { get; private set; }
+
     /// <summary>
     /// A write is running (Save, Overwrite, Reload, Enable, Move, Open file): the table, its commands and the project list are
     /// locked until it finishes, so nothing typed meanwhile can be lost when the table is rebuilt from what was written.
     /// </summary>
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(SaveCommand), nameof(OverwriteCommand), nameof(AddCommand), nameof(DeleteCommand), nameof(UndoDeleteCommand),
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand), nameof(OverwriteCommand), nameof(AddCommand), nameof(DeleteCommand), nameof(UndoDeleteCommand),
         nameof(ReloadCommand), nameof(EnableCommand), nameof(OpenFileCommand), nameof(MoveToSecretsCommand), nameof(CloseOverlayCommand))]
     public partial bool IsBusy { get; private set; }
-    partial void OnIsBusyChanged(bool value) { foreach (var row in _rows) row.IsLocked = value; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(UndoDeleteLabel)), NotifyCanExecuteChangedFor(nameof(UndoDeleteCommand))] public partial int DeletedCount { get; private set; }
+
+    partial void OnIsBusyChanged(bool value)
+    {
+        foreach (var row in _rows) row.IsLocked = value;
+    }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(UndoDeleteLabel))]
+    [NotifyCanExecuteChangedFor(nameof(UndoDeleteCommand))]
+    public partial int DeletedCount { get; private set; }
+
     /// <summary>secrets.json changed on disk after it was read: Save waits for Reload or Overwrite.</summary>
-    [ObservableProperty] public partial bool ChangedOnDisk { get; private set; }
-    [ObservableProperty] public partial string Status { get; private set; } = "";
+    [ObservableProperty]
+    public partial bool ChangedOnDisk { get; private set; }
+
+    [ObservableProperty]
+    public partial string Status { get; private set; } = "";
 
     public bool IsLoaded => !IsLoading && LoadError.Length == 0 && SelectedProject is not null;
     public bool NeedsId => IsLoaded && Id.Length == 0;
@@ -110,20 +174,34 @@ public sealed partial class UserSecretsViewModel : ObservableObject
     public async Task OpenAsync(string? projectPath)
     {
         var projects = _host.WorkspaceProjects.Where(project => project.IsSdkStyle).ToList();
-        if (projects.Count == 0) { _host.ReportStatus(_host.WorkspaceProjects.Count == 0 ? "Open a solution or project first" : "User secrets need an SDK-style project; this workspace has none"); return; }
+        if (projects.Count == 0)
+        {
+            _host.ReportStatus(_host.WorkspaceProjects.Count == 0 ? "Open a solution or project first" : "User secrets need an SDK-style project; this workspace has none");
+            return;
+        }
         var target = projects.FirstOrDefault(project => projectPath != null && project.ProjectPath.Equals(projectPath, StringComparison.OrdinalIgnoreCase)) ?? projects[0];
-        if (IsBusy) { Status = "Wait for the current write to finish."; return; }
+        if (IsBusy)
+        {
+            Status = "Wait for the current write to finish.";
+            return;
+        }
         if (IsOpen && HasChanges && SelectedProject is { } shown && shown.ProjectPath != target.ProjectPath)
         {
             Status = $"Save or undo the changes to {shown.Name}'s secrets first, or choose {target.Name} in the project list.";
             return;
         }
         // Undo of a delete belongs to the project it was made in.
-        if (SelectedProject?.ProjectPath != target.ProjectPath) { _deleted.Clear(); DeletedCount = 0; }
+        if (SelectedProject?.ProjectPath != target.ProjectPath)
+        {
+            _deleted.Clear();
+            DeletedCount = 0;
+        }
         Projects.Clear();
         foreach (var project in projects) Projects.Add(project);
         IsOpen = true;
-        _switching = true; SelectedProject = Projects.First(project => project.ProjectPath == target.ProjectPath); _switching = false;
+        _switching = true;
+        SelectedProject = Projects.First(project => project.ProjectPath == target.ProjectPath);
+        _switching = false;
         if (!HasChanges) await LoadAsync();
     }
 
@@ -131,18 +209,23 @@ public sealed partial class UserSecretsViewModel : ObservableObject
     public void WorkspaceClosed()
     {
         _loadCancel?.Cancel();
-        IsOpen = false; Projects.Clear(); Clear();
-        _switching = true; SelectedProject = null; _switching = false;
+        IsOpen = false;
+        Projects.Clear();
+        Clear();
+        _switching = true;
+        SelectedProject = null;
+        _switching = false;
     }
 
     partial void OnSelectedProjectChanged(WorkspaceProject? oldValue, WorkspaceProject? newValue)
     {
-        OnPropertyChanged(nameof(Title));
         if (_switching || newValue is null) return;
         if (IsBusy)
         {
             // The list is disabled while a write runs; should a choice arrive anyway, the write's project stays shown.
-            _switching = true; SelectedProject = oldValue; _switching = false;
+            _switching = true;
+            SelectedProject = oldValue;
+            _switching = false;
             Status = "Wait for the current write to finish before choosing another project.";
             return;
         }
@@ -153,10 +236,13 @@ public sealed partial class UserSecretsViewModel : ObservableObject
     {
         if (HasChanges && previous is not null && !await _host.Dialogs.ConfirmAsync("Discard changes", $"Discard the changes to {previous.Name}'s user secrets?"))
         {
-            _switching = true; SelectedProject = previous; _switching = false;
+            _switching = true;
+            SelectedProject = previous;
+            _switching = false;
             return;
         }
-        _deleted.Clear(); DeletedCount = 0;
+        _deleted.Clear();
+        DeletedCount = 0;
         await LoadAsync();
     }
 
@@ -164,10 +250,32 @@ public sealed partial class UserSecretsViewModel : ObservableObject
     private void Clear()
     {
         _stateGeneration++;
-        _rows.Clear(); Rows.Clear(); Overridden.Clear(); Flagged.Clear(); _deleted.Clear(); DeletedCount = 0;
-        _snapshot = null; _configuration = UserSecretsConfiguration.Empty;
-        Id = ""; IdNote = ""; IdProblem = ""; PackageNote = ""; PackageMissing = false; SecretsPath = ""; FileProblem = ""; FileNote = ""; ConfigurationNote = "";
-        LoadError = ""; Filter = ""; ShowAll = false; NewKey = ""; NewValue = ""; AddError = ""; KeyChoices = []; ChangedOnDisk = false; HasChanges = false;
+        _rows.Clear();
+        Rows.Clear();
+        Overridden.Clear();
+        Flagged.Clear();
+        _deleted.Clear();
+        DeletedCount = 0;
+        _snapshot = null;
+        _configuration = UserSecretsConfiguration.Empty;
+        Id = "";
+        IdNote = "";
+        IdProblem = "";
+        PackageNote = "";
+        PackageMissing = false;
+        SecretsPath = "";
+        FileProblem = "";
+        FileNote = "";
+        ConfigurationNote = "";
+        LoadError = "";
+        Filter = "";
+        ShowAll = false;
+        NewKey = "";
+        NewValue = "";
+        AddError = "";
+        KeyChoices = [];
+        ChangedOnDisk = false;
+        HasChanges = false;
         NotifyTable();
     }
 
@@ -180,9 +288,11 @@ public sealed partial class UserSecretsViewModel : ObservableObject
         var deleted = _deleted.ToList();
         Clear();
         // Undo of a delete survives a reload, as a secret to add again.
-        _deleted.AddRange(deleted); DeletedCount = _deleted.Count;
+        _deleted.AddRange(deleted);
+        DeletedCount = _deleted.Count;
         if (SelectedProject is not { } project) return;
-        IsLoading = true; Status = "";
+        IsLoading = true;
+        Status = "";
         try
         {
             var path = project.ProjectPath;
@@ -207,7 +317,8 @@ public sealed partial class UserSecretsViewModel : ObservableObject
                 _ => "",
             };
             IdProblem = idProblem is null ? "" : idProblem + " Correct the UserSecretsId in the project file.";
-            PackageNote = info.PackageNote; PackageMissing = info.PackageUse == UserSecretsPackageUse.Missing;
+            PackageNote = info.PackageNote;
+            PackageMissing = info.PackageUse == UserSecretsPackageUse.Missing;
             _configuration = configuration;
             ConfigurationNote = string.Join(Environment.NewLine, configuration.Problems);
             if (snapshot is not null)
@@ -220,7 +331,10 @@ public sealed partial class UserSecretsViewModel : ObservableObject
                 foreach (var pair in snapshot.Content.Pairs) _rows.Add(NewRow(pair.Key, pair.Value, pair.Value));
             }
         }
-        catch (OperationCanceledException) { return; }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Xml.XmlException or InvalidOperationException)
         {
             if (generation != _loadGeneration) return;
@@ -230,7 +344,9 @@ public sealed partial class UserSecretsViewModel : ObservableObject
         {
             if (generation == _loadGeneration) IsLoading = false;
         }
-        Recount(); ShowRows(); ShowConfiguration();
+        Recount();
+        ShowRows();
+        ShowConfiguration();
     }
 
     private static async Task<string?> ReadAssetsAsync(string? path, CancellationToken cancellationToken)
@@ -243,7 +359,10 @@ public sealed partial class UserSecretsViewModel : ObservableObject
             if (!file.Exists || file.Length > 64 * 1024 * 1024) return null;
             return await File.ReadAllTextAsync(path, cancellationToken);
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return null; }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     private UserSecretsRowViewModel NewRow(string key, string value, string? original) => new(key, value, original, Recount) { ShowAll = ShowAll, IsLocked = IsBusy };
@@ -255,8 +374,14 @@ public sealed partial class UserSecretsViewModel : ObservableObject
     {
         if (IsBusy) return;
         IsBusy = true;
-        try { await operation(); }
-        finally { IsBusy = false; }
+        try
+        {
+            await operation();
+        }
+        finally
+        {
+            IsBusy = false;
+        }
     }
 
     private void Recount()
@@ -278,14 +403,19 @@ public sealed partial class UserSecretsViewModel : ObservableObject
 
     private void NotifyTable()
     {
-        OnPropertyChanged(nameof(IsEmpty)); OnPropertyChanged(nameof(EmptyText)); OnPropertyChanged(nameof(IsLoaded));
-        OnPropertyChanged(nameof(NeedsId)); OnPropertyChanged(nameof(ShowsTable)); OnPropertyChanged(nameof(IsMalformed));
+        OnPropertyChanged(nameof(IsEmpty));
+        OnPropertyChanged(nameof(EmptyText));
+        OnPropertyChanged(nameof(IsLoaded));
+        OnPropertyChanged(nameof(NeedsId));
+        OnPropertyChanged(nameof(ShowsTable));
+        OnPropertyChanged(nameof(IsMalformed));
     }
 
     /// <summary>The appsettings keys a secret overrides and the ones that look like secrets, and the keys offered when adding.</summary>
     private void ShowConfiguration()
     {
-        Overridden.Clear(); Flagged.Clear();
+        Overridden.Clear();
+        Flagged.Clear();
         var secrets = _rows.Select(row => row.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var key in _configuration.Keys)
         {
@@ -304,14 +434,22 @@ public sealed partial class UserSecretsViewModel : ObservableObject
     {
         if (!ShowsTable || IsBusy) return;
         var key = UserSecretsKeys.Normalize(NewKey);
-        if (UserSecretsKeys.Check(key, _rows.Select(row => row.Key)) is { } problem) { AddError = problem; return; }
+        if (UserSecretsKeys.Check(key, _rows.Select(row => row.Key)) is { } problem)
+        {
+            AddError = problem;
+            return;
+        }
         // The value was typed in plain sight, so the new row starts shown.
         var row = NewRow(key, NewValue, null);
         row.IsShown = true;
         _rows.Add(row);
-        NewKey = ""; NewValue = ""; AddError = "";
+        NewKey = "";
+        NewValue = "";
+        AddError = "";
         Status = $"Added {key}. Save to write it to secrets.json.";
-        Recount(); ShowRows(); ShowConfiguration();
+        Recount();
+        ShowRows();
+        ShowConfiguration();
     }
 
     [RelayCommand(CanExecute = nameof(IsIdle))]
@@ -322,7 +460,9 @@ public sealed partial class UserSecretsViewModel : ObservableObject
         _deleted.Add((row.Key, row.Value));
         DeletedCount = _deleted.Count;
         Status = $"Deleted {row.Key}. Undo brings it back until this window closes; Save removes it from secrets.json.";
-        Recount(); ShowRows(); ShowConfiguration();
+        Recount();
+        ShowRows();
+        ShowConfiguration();
     }
 
     private bool CanUndoDelete() => DeletedCount > 0 && !IsBusy;
@@ -332,13 +472,19 @@ public sealed partial class UserSecretsViewModel : ObservableObject
     {
         if (_deleted.Count == 0 || !ShowsTable || IsBusy) return;
         var (key, value) = _deleted[^1];
-        if (UserSecretsKeys.Check(key, _rows.Select(row => row.Key)) is { } problem) { Status = problem; return; }
+        if (UserSecretsKeys.Check(key, _rows.Select(row => row.Key)) is { } problem)
+        {
+            Status = problem;
+            return;
+        }
         _deleted.RemoveAt(_deleted.Count - 1);
         DeletedCount = _deleted.Count;
         var original = _snapshot?.Content.Pairs.LastOrDefault(pair => string.Equals(pair.Key, key, StringComparison.OrdinalIgnoreCase));
         _rows.Add(NewRow(original?.Key ?? key, value, original?.Value));
         Status = $"Brought back {key}.";
-        Recount(); ShowRows(); ShowConfiguration();
+        Recount();
+        ShowRows();
+        ShowConfiguration();
     }
 
     [RelayCommand]
@@ -370,7 +516,10 @@ public sealed partial class UserSecretsViewModel : ObservableObject
         var pairs = _rows.Select(row => new UserSecretsPair(row.Key, row.Value)).ToList();
         var state = _stateGeneration;
         UserSecretsSnapshot written;
-        try { written = await Store.WriteAsync(snapshot, pairs, overwrite, _host.Lifetime); }
+        try
+        {
+            written = await Store.WriteAsync(snapshot, pairs, overwrite, _host.Lifetime);
+        }
         catch (UserSecretsChangedOnDiskException exception)
         {
             if (state != _stateGeneration) return;
@@ -403,7 +552,9 @@ public sealed partial class UserSecretsViewModel : ObservableObject
         }
         // The file now exists in the flat form, so neither note applies any more.
         FileNote = "";
-        Recount(); ShowRows(); ShowConfiguration();
+        Recount();
+        ShowRows();
+        ShowConfiguration();
     }
 
     /// <summary>Reads everything again, dropping changes made here after asking.</summary>
@@ -433,7 +584,11 @@ public sealed partial class UserSecretsViewModel : ObservableObject
         RefuseUnsavedEdits(path);
         var notes = "The id names a folder in your profile that holds this project's secrets.json, outside the repository. "
             + (PackageMissing ? "The project does not reference Microsoft.Extensions.Configuration.UserSecrets yet; no package is added." : "No package is added.");
-        if (!await _host.ReviewChangesAsync($"Enable user secrets for {project.Name}", [new FileChange(path, text, after, "UserSecretsId")], notes)) { Status = "User secrets were not enabled."; return; }
+        if (!await _host.ReviewChangesAsync($"Enable user secrets for {project.Name}", [new FileChange(path, text, after, "UserSecretsId")], notes))
+        {
+            Status = "User secrets were not enabled.";
+            return;
+        }
         RefuseUnsavedEdits(path);
         var changes = new Dictionary<string, string?> { [UserSecretsProjectFile.PropertyName] = id };
         await VerifiedFileWriter.WriteAsync(path, text, after, written => ProjectPropertyDocument.Verify(text, written, changes), _host.Lifetime);
@@ -469,8 +624,14 @@ public sealed partial class UserSecretsViewModel : ObservableObject
     {
         if (item is null || _snapshot is not { IsMalformed: false } snapshot || SelectedProject is not { } project) return;
         var state = _stateGeneration;
-        if (HasChanges) { Status = "Save or undo the changes in the table first, then move the value."; return; }
-        var key = item.Key; var path = item.FilePath; var fileName = item.FileName;
+        if (HasChanges)
+        {
+            Status = "Save or undo the changes in the table first, then move the value.";
+            return;
+        }
+        var key = item.Key;
+        var path = item.FilePath;
+        var fileName = item.FileName;
         var (text, _, exists) = await VerifiedFileWriter.ReadAsync(path, _host.Lifetime);
         var parsed = exists ? UserSecretsJson.Parse(text, fileName) : null;
         // The value moved is the one in the file now, which the configuration system takes from the last declaration.
@@ -487,22 +648,34 @@ public sealed partial class UserSecretsViewModel : ObservableObject
         RefuseUnsavedEdits(path);
         var notes = $"The value is copied to this project's secrets.json, outside the repository, before {fileName} changes. "
             + $"If {fileName} was ever committed with the value, it is still in the Git history: change the secret where it was issued.";
-        if (!await _host.ReviewChangesAsync($"Move {key} to user secrets", [new FileChange(path, text, after, $"{key} emptied")], notes)) { Status = $"{key} was not moved."; return; }
+        if (!await _host.ReviewChangesAsync($"Move {key} to user secrets", [new FileChange(path, text, after, $"{key} emptied")], notes))
+        {
+            Status = $"{key} was not moved.";
+            return;
+        }
         RefuseUnsavedEdits(path);
 
         if (index >= 0) pairs[index] = new(pairs[index].Key, current.Value); else pairs.Add(new(key, current.Value));
         if (state != _stateGeneration) return;
         UserSecretsSnapshot secrets;
-        try { secrets = await Store.WriteAsync(snapshot, pairs, overwrite: false, _host.Lifetime); }
+        try
+        {
+            secrets = await Store.WriteAsync(snapshot, pairs, overwrite: false, _host.Lifetime);
+        }
         catch (UserSecretsChangedOnDiskException exception)
         {
             if (state != _stateGeneration) return;
-            ChangedOnDisk = true; Status = exception.Message + $" {key} was not moved."; return;
+            ChangedOnDisk = true;
+            Status = exception.Message + $" {key} was not moved.";
+            return;
         }
         // Closed meanwhile: the value is safe in secrets.json; the appsettings file is left as it was.
         if (state != _stateGeneration) return;
         _snapshot = secrets;
-        try { await VerifiedFileWriter.WriteAsync(path, text, after, written => UserSecretsAppSettings.VerifyEmptied(text, written, key, fileName), _host.Lifetime); }
+        try
+        {
+            await VerifiedFileWriter.WriteAsync(path, text, after, written => UserSecretsAppSettings.VerifyEmptied(text, written, key, fileName), _host.Lifetime);
+        }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException)
         {
             await _host.FilesWrittenAsync(null, [secrets.Path]);
@@ -525,13 +698,19 @@ public sealed partial class UserSecretsViewModel : ObservableObject
     public async Task<bool> CloseAsync()
     {
         // A write still running would show its result in a closed overlay; it finishes in a moment.
-        if (IsBusy) { Status = "Wait for the current write to finish."; return false; }
+        if (IsBusy)
+        {
+            Status = "Wait for the current write to finish.";
+            return false;
+        }
         if (HasChanges && !await _host.Dialogs.ConfirmAsync("Discard changes", "Close user secrets without saving the changes?")) return false;
         _loadCancel?.Cancel();
         IsOpen = false;
         Clear();
         Status = "";
-        _switching = true; SelectedProject = null; _switching = false;
+        _switching = true;
+        SelectedProject = null;
+        _switching = false;
         Projects.Clear();
         return true;
     }

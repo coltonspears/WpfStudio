@@ -30,12 +30,19 @@ public sealed partial class ShellSmokeTests
             Assert.StartsWith("READY", await fixture.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(20)));
 
             // Showing the workbench for the first time starts the worker and lists what can be recorded.
-            shell.ShowToolCommand.Execute("Performance"); await Idle();
+            shell.ShowToolCommand.Execute("Performance");
+            await Idle();
             var tab = manager.Layout.Descendents().OfType<LayoutDocument>().Single(d => d.ContentId == "Performance");
             var pane = Descendants<PerformanceProfilerPane>((System.Windows.DependencyObject)tab.Content).Single();
-            Assert.Same(model, pane.DataContext); Assert.Equal("Performance", shell.ActiveWorkbench);
+            Assert.Same(model, pane.DataContext);
+            Assert.Equal("Performance", shell.ActiveWorkbench);
             // The focused run gives the docked workbench a desktop-sized document area for review screenshots.
-            if (Environment.GetEnvironmentVariable("WPFSTUDIO_TEST_PERFORMANCE_ONLY") == "1") { window.Width = 1880; window.Height = 1120; await Idle(); }
+            if (Environment.GetEnvironmentVariable("WPFSTUDIO_TEST_PERFORMANCE_ONLY") == "1")
+            {
+                window.Width = 1880;
+                window.Height = 1120;
+                await Idle();
+            }
             Assert.True(pane.ActualHeight > 300);
             Assert.False(model.HasTrace);
             Screenshot(pane, Path.Combine(root, "artifacts/screenshots/performance-empty.png"));
@@ -50,7 +57,8 @@ public sealed partial class ShellSmokeTests
             await Until(() => recording.Elapsed != "0:00", "The recording reported its progress");
             Screenshot(pane, Path.Combine(root, "artifacts/screenshots/performance-recording.png"));
             await model.StopCommand.ExecuteAsync(recording);
-            Assert.True(model.HasTrace, model.Status); Assert.Empty(model.Recordings);
+            Assert.True(model.HasTrace, model.Status);
+            Assert.Empty(model.Recordings);
             // Recording neither pauses the process nor ends it.
             Assert.False(fixture.HasExited);
 
@@ -86,12 +94,19 @@ public sealed partial class ShellSmokeTests
             Screenshot(pane, Path.Combine(root, "artifacts/screenshots/performance-events.png"));
 
             await model.CloseTraceCommand.ExecuteAsync(null);
-            Assert.False(model.HasTrace); Assert.Empty(model.Traces);
+            Assert.False(model.HasTrace);
+            Assert.Empty(model.Traces);
             // Closing and reopening the docked workbench keeps its view and its view model.
-            tab.Close(); await Idle(); shell.ShowToolCommand.Execute("Performance"); await Idle();
+            tab.Close();
+            await Idle();
+            shell.ShowToolCommand.Execute("Performance");
+            await Idle();
             Assert.Same(pane, Descendants<PerformanceProfilerPane>((System.Windows.DependencyObject)manager.Layout.Descendents().OfType<LayoutDocument>().Single(d => d.ContentId == "Performance").Content).Single());
         }
-        finally { if (!fixture.HasExited) fixture.Kill(); }
+        finally
+        {
+            if (!fixture.HasExited) fixture.Kill();
+        }
 
         async Task Until(Func<bool> condition, string what)
         {
@@ -106,7 +121,8 @@ public sealed partial class ShellSmokeTests
 
         static async Task Command(Process process, string command)
         {
-            await process.StandardInput.WriteLineAsync(command); await process.StandardInput.FlushAsync();
+            await process.StandardInput.WriteLineAsync(command);
+            await process.StandardInput.FlushAsync();
             Assert.Equal("DONE", await process.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(30)));
         }
     }

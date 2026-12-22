@@ -44,10 +44,12 @@ internal sealed class BindingTraceBuffer : TraceListener
     public override bool IsThreadSafe => true;
     public override void Write(string? message) => Add(message);
     public override void WriteLine(string? message) => Add(message);
+
     public override void TraceEvent(TraceEventCache? eventCache, string source, TraceEventType eventType, int id, string? message)
     {
         if (KeepTrace(eventType, id)) Add(message);
     }
+
     public override void TraceEvent(TraceEventCache? eventCache, string source, TraceEventType eventType, int id, string? format, params object?[]? args)
     {
         if (!KeepTrace(eventType, id)) return;
@@ -60,7 +62,10 @@ internal sealed class BindingTraceBuffer : TraceListener
             if (args is { Length: > 0 }) message += " | " + string.Join(", ", args.Take(16).Select(DescribeArgument));
             Add(message);
         }
-        catch (Exception) { Add(format); }
+        catch (Exception)
+        {
+            Add(format);
+        }
     }
 
     private static bool KeepTrace(TraceEventType type, int id) =>

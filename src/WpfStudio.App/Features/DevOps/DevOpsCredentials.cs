@@ -71,7 +71,10 @@ public sealed class DevOpsCredentials(string directory, GitService git) : IDevOp
             return settings with { ProtectedTokens = new(settings.ProtectedTokens, StringComparer.OrdinalIgnoreCase) };
         }
         // A damaged file reads as empty, so signing in again replaces it instead of failing on it.
-        catch (JsonException) { return new(); }
+        catch (JsonException)
+        {
+            return new();
+        }
     }
 
     public async Task SaveSettingsAsync(Func<DevOpsSettings, DevOpsSettings> change, CancellationToken cancellationToken = default)
@@ -83,7 +86,10 @@ public sealed class DevOpsCredentials(string directory, GitService git) : IDevOp
             Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
             await AtomicFile.WriteAsync(_path, JsonSerializer.SerializeToUtf8Bytes(settings, Indented), cancellationToken);
         }
-        finally { _gate.Release(); }
+        finally
+        {
+            _gate.Release();
+        }
     }
 
     public async Task<DevOpsSignIn?> FindAsync(DevOpsTarget target, string repositoryRoot, CancellationToken cancellationToken = default)
@@ -130,8 +136,14 @@ public sealed class DevOpsCredentials(string directory, GitService git) : IDevOp
     private static string Protect(string value)
     {
         var bytes = Encoding.UTF8.GetBytes(value);
-        try { return Convert.ToBase64String(ProtectedData.Protect(bytes, Entropy, DataProtectionScope.CurrentUser)); }
-        finally { CryptographicOperations.ZeroMemory(bytes); }
+        try
+        {
+            return Convert.ToBase64String(ProtectedData.Protect(bytes, Entropy, DataProtectionScope.CurrentUser));
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(bytes);
+        }
     }
 
     /// <summary>The saved token, or null when this Windows account cannot decrypt it.</summary>
@@ -143,7 +155,13 @@ public sealed class DevOpsCredentials(string directory, GitService git) : IDevOp
             bytes = ProtectedData.Unprotect(Convert.FromBase64String(value), Entropy, DataProtectionScope.CurrentUser);
             return Encoding.UTF8.GetString(bytes);
         }
-        catch (Exception ex) when (ex is CryptographicException or FormatException) { return null; }
-        finally { if (bytes is not null) CryptographicOperations.ZeroMemory(bytes); }
+        catch (Exception ex) when (ex is CryptographicException or FormatException)
+        {
+            return null;
+        }
+        finally
+        {
+            if (bytes is not null) CryptographicOperations.ZeroMemory(bytes);
+        }
     }
 }

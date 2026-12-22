@@ -10,6 +10,7 @@ public enum LineCoverage { None, Covered, Partial, NotCovered }
 public readonly record struct CoverageLine(int Number, int Hits, int CoveredBranches = 0, int Branches = 0)
 {
     public LineCoverage State => Hits == 0 ? LineCoverage.NotCovered : CoveredBranches < Branches ? LineCoverage.Partial : LineCoverage.Covered;
+
     /// <summary>
     /// The same line from two reports, or from two parts of one: it ran as often as the most that saw it, and the branches of the report that
     /// knew of most of them count. Two test projects that each take one side of a condition cannot be told from one that takes the same side
@@ -27,6 +28,7 @@ public readonly record struct CoverageCounts(int Covered, int Coverable, int Cov
     public double Percent => Coverable == 0 ? 100 : 100.0 * Covered / Coverable;
     public double? BranchPercent => Branches == 0 ? null : 100.0 * CoveredBranches / Branches;
     public bool IsComplete => Covered == Coverable && CoveredBranches == Branches;
+
     public static CoverageCounts operator +(CoverageCounts a, CoverageCounts b) =>
         new(a.Covered + b.Covered, a.Coverable + b.Coverable, a.CoveredBranches + b.CoveredBranches, a.Branches + b.Branches);
 
@@ -37,7 +39,8 @@ public readonly record struct CoverageCounts(int Covered, int Coverable, int Cov
         {
             coverable++;
             if (line.Hits > 0) covered++;
-            coveredBranches += line.CoveredBranches; branches += line.Branches;
+            coveredBranches += line.CoveredBranches;
+            branches += line.Branches;
         }
         return new(covered, coverable, coveredBranches, branches);
     }
@@ -63,7 +66,10 @@ public sealed class FileCoverage
 
     public FileCoverage(string path, bool isLocal, IReadOnlyList<CoverageLine> lines, FileStamp? stamp)
     {
-        Path = path; IsLocal = isLocal; Lines = lines; Stamp = stamp;
+        Path = path;
+        IsLocal = isLocal;
+        Lines = lines;
+        Stamp = stamp;
         Counts = CoverageCounts.Of(lines);
         _byLine = new LineCoverage[lines.Count == 0 ? 1 : lines[^1].Number + 1];
         foreach (var line in lines) if (line.Number > 0) _byLine[line.Number] = line.State;
@@ -149,7 +155,10 @@ public sealed class CoverageResult
 {
     public CoverageResult(DateTimeOffset ranAt, string collector, IReadOnlyList<CoverageAssembly> assemblies, IReadOnlyList<FileCoverage> files)
     {
-        RanAt = ranAt; Collector = collector; Assemblies = assemblies; Files = files;
+        RanAt = ranAt;
+        Collector = collector;
+        Assemblies = assemblies;
+        Files = files;
         ByPath = files.ToDictionary(file => file.Path, StringComparer.OrdinalIgnoreCase);
         // A file built into two assemblies has its lines once here, and in each of them in the tree.
         Counts = files.Aggregate(default(CoverageCounts), (sum, file) => sum + file.Counts);
@@ -192,6 +201,7 @@ public sealed class CoverageResult
 public sealed record ChangedCoverage(int Covered, int Coverable, IReadOnlySet<string> FilesWithUncoveredChanges)
 {
     public static ChangedCoverage None { get; } = new(0, 0, new HashSet<string>());
+
     public string Describe() => Coverable == 0 ? "No code you changed since the last commit was measured"
         : $"Lines you changed since the last commit: {Covered:N0} of {Coverable:N0} covered ({CoverageCounts.Format(100.0 * Covered / Coverable)})";
 }

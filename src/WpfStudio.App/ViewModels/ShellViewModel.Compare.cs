@@ -42,8 +42,16 @@ public sealed partial class ShellViewModel : ICompareHost
     [RelayCommand]
     private Task CompareWithFileAsync() => GuardAsync(async () =>
     {
-        if (ActiveDocument?.State is not { } active) { await PickTwoFilesAndCompareAsync(); return; }
-        if (Documents.Any(document => document.State != active)) { Palette.OpenCommands("> " + ComparePalettePrefix); return; }
+        if (ActiveDocument?.State is not { } active)
+        {
+            await PickTwoFilesAndCompareAsync();
+            return;
+        }
+        if (Documents.Any(document => document.State != active))
+        {
+            Palette.OpenCommands("> " + ComparePalettePrefix);
+            return;
+        }
         await BrowseToCompareWithAsync(active);
     });
 
@@ -51,8 +59,16 @@ public sealed partial class ShellViewModel : ICompareHost
     [RelayCommand]
     private Task CompareWithClipboardAsync() => GuardAsync(async () =>
     {
-        if (ActiveDocument?.State is not { } active) { Status = "Open a file to compare it with the clipboard"; return; }
-        if (_clipboard.TryGetText() is not { } text) { Status = "The clipboard holds no text to compare. Copy some text and try again."; return; }
+        if (ActiveDocument?.State is not { } active)
+        {
+            Status = "Open a file to compare it with the clipboard";
+            return;
+        }
+        if (_clipboard.TryGetText() is not { } text)
+        {
+            Status = "The clipboard holds no text to compare. Copy some text and try again.";
+            return;
+        }
         await OpenComparisonAsync(CompareSide.Clipboard(text), CompareSide.Editor(active));
     });
 
@@ -66,7 +82,11 @@ public sealed partial class ShellViewModel : ICompareHost
     {
         var command = new AsyncRelayCommand(() => GuardAsync(async () =>
         {
-            if (ActiveDocument?.State is not { IsDirty: true } active) { Status = "The file has no unsaved changes to compare"; return; }
+            if (ActiveDocument?.State is not { IsDirty: true } active)
+            {
+                Status = "The file has no unsaved changes to compare";
+                return;
+            }
             await OpenComparisonAsync(CompareSide.SavedVersion(active.Path), CompareSide.Editor(active));
         }), () => ActiveDocument?.State.IsDirty == true);
         PropertyChanged += FollowActiveForCompare;
@@ -107,7 +127,10 @@ public sealed partial class ShellViewModel : ICompareHost
         if (await _files.OpenFileAsync("Choose the first file to compare", CompareFileFilter, start) is not { } first) return;
         if (await _files.OpenFileAsync("Choose the file to compare it with", CompareFileFilter, Path.GetDirectoryName(first)) is not { } second) return;
         if (string.Equals(Path.GetFullPath(first), Path.GetFullPath(second), StringComparison.OrdinalIgnoreCase))
-        { Status = "Choose two different files to compare"; return; }
+        {
+            Status = "Choose two different files to compare";
+            return;
+        }
         await OpenComparisonAsync(CompareSide.File(first), CompareSide.File(second));
     }
 
@@ -136,8 +159,15 @@ public sealed partial class ShellViewModel : ICompareHost
     {
         var session = new CompareSessionViewModel(this, _dispatcher, left, right);
         string? refusal;
-        try { refusal = await session.LoadAsync(); }
-        catch { session.Dispose(); throw; }
+        try
+        {
+            refusal = await session.LoadAsync();
+        }
+        catch
+        {
+            session.Dispose();
+            throw;
+        }
         if (refusal is not null)
         {
             var declined = session.Problem == CompareProblem.Large;

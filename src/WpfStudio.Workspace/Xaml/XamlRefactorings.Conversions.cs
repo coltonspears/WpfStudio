@@ -195,7 +195,11 @@ internal static partial class XamlRefactorings
         var separator = arguments.Count > 1 ? text[End(0)..NameStart(1)] : ", ";
         int from, to;
         if (arguments.Count == 0) from = to = text.IndexOf('{') + 1 + binding.Name.Length;
-        else { from = NameStart(0); to = End(arguments.Count - 1); }
+        else
+        {
+            from = NameStart(0);
+            to = End(arguments.Count - 1);
+        }
         // With no arguments left, the space after the extension's name goes too; with none before, one is needed.
         if (kept.Count == 0) while (from > 0 && char.IsWhiteSpace(text[from - 1])) from--;
         var written = string.Join(separator, kept);

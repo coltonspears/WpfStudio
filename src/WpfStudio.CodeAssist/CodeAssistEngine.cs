@@ -81,8 +81,14 @@ public sealed class CodeAssistEngine(AssistModelCatalog catalog, PerfMonitor? pe
         if (!RanksMembers || !IsMemberAccess(text, completions.Start)) return completions;
         var names = completions.Items.Where(IsMember).Select(MemberName).Distinct(StringComparer.Ordinal).ToList();
         if (names.Count < 2) return completions;
-        try { return Reorder(completions, await RankMembersAsync(text, completions.Start, names, token).WaitAsync(RankingBudget, token).ConfigureAwait(false)); }
-        catch (TimeoutException) { return completions; }
+        try
+        {
+            return Reorder(completions, await RankMembersAsync(text, completions.Start, names, token).WaitAsync(RankingBudget, token).ConfigureAwait(false));
+        }
+        catch (TimeoutException)
+        {
+            return completions;
+        }
     }
 
     /// <summary>The names ranked best first against the code before <paramref name="end"/>; empty while ranking is off or has failed. Only cancellation throws.</summary>
@@ -123,7 +129,10 @@ public sealed class CodeAssistEngine(AssistModelCatalog catalog, PerfMonitor? pe
                 if (Volatile.Read(ref _disposed) == 0) StatusChanged?.Invoke(this, EventArgs.Empty);
                 return null;
             }
-            finally { _perf.RecordSince(PerfAreas.Assist, operation, started); }
+            finally
+            {
+                _perf.RecordSince(PerfAreas.Assist, operation, started);
+            }
         }, token);
     }
 
@@ -201,7 +210,11 @@ public sealed class CodeAssistEngine(AssistModelCatalog catalog, PerfMonitor? pe
                 if (_runner is not { } runner) return null;
                 var result = run(runner);
                 // One bad input is not a broken model.
-                if (_state.Failure is not null) { _state = _state with { Failure = null }; changed = true; }
+                if (_state.Failure is not null)
+                {
+                    _state = _state with { Failure = null };
+                    changed = true;
+                }
                 return result;
             }
         }
@@ -230,15 +243,23 @@ public sealed class CodeAssistEngine(AssistModelCatalog catalog, PerfMonitor? pe
             Release();
             _state = new(model, false, null);
             // A model that cannot load is not retried on every keystroke; choosing another version or restarting tries again.
-            try { _runner = load(model); _state = new(model, true, null); }
-            catch (Exception exception) { _state = new(model, false, exception.Message); }
+            try
+            {
+                _runner = load(model);
+                _state = new(model, true, null);
+            }
+            catch (Exception exception)
+            {
+                _state = new(model, false, exception.Message);
+            }
             return true;
         }
 
         private bool Release()
         {
             if (_state.Model is null) return false;
-            _runner?.Dispose(); _runner = null;
+            _runner?.Dispose();
+            _runner = null;
             _state = new(null, false, null);
             return true;
         }

@@ -58,14 +58,17 @@ public static class CoverageMerger
             // Box<T> says more than Box<>, which says more than the Box of a lambda's class.
             else if (name.Name.Length > builder.Name.Length) builder.Name = name.Name;
             if (!builder.Parts.TryGetValue(path, out var part)) builder.Parts[path] = part = [];
-            Add(part, type.Lines); Add(file.Lines, type.Lines);
+            Add(part, type.Lines);
+            Add(file.Lines, type.Lines);
             foreach (var method in type.Methods)
             {
                 var (methodName, isGenerated) = CoverageNames.ParseMethod(method.Name, name.GeneratedFor);
                 var kind = !isGenerated ? MethodKind.Source : !method.Name.StartsWith('<') && name.GeneratedFor is { Length: > 0 } ? MethodKind.Body : MethodKind.Nested;
                 var key = (methodName, isGenerated ? CoverageNames.MadeClass(type.Name) + "::" + method.Name : method.Signature, path, kind);
                 if (!builder.Methods.TryGetValue(key, out var lines)) builder.Methods[key] = lines = [];
-                Add(lines, method.Lines); Add(part, method.Lines); Add(file.Lines, method.Lines);
+                Add(lines, method.Lines);
+                Add(part, method.Lines);
+                Add(file.Lines, method.Lines);
             }
         }
         stamp ??= ReadStamp;
@@ -87,7 +90,10 @@ public static class CoverageMerger
             if (!info.Exists) return null;
             return new(info.Length, info.LastWriteTimeUtc.Ticks, CoverageText.Hash(File.ReadAllText(path)));
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return null; }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     /// <summary>The type of that name with the most generic parameters the compiler-made class allows; the one without any when there is none.</summary>

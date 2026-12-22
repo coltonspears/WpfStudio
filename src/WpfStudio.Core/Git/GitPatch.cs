@@ -35,8 +35,10 @@ public sealed record PatchSelection(IReadOnlyDictionary<int, string?> OldLines, 
 {
     public static PatchSelection Of(IEnumerable<int> oldLines, IEnumerable<int> newLines) =>
         new(oldLines.Distinct().ToDictionary(line => line, _ => (string?)null), newLines.Distinct().ToDictionary(line => line, _ => (string?)null));
+
     public bool IsEmpty => OldLines.Count == 0 && NewLines.Count == 0;
     public int Count => OldLines.Count + NewLines.Count;
+
     public bool Contains(PatchLine line) => line.Kind switch
     {
         PatchLineKind.Removed => line.OldLine is { } old && OldLines.ContainsKey(old),
@@ -63,7 +65,11 @@ public static class GitPatch
         var index = 0;
         while (index < count)
         {
-            if (!lines[index].StartsWith("diff --git ", StringComparison.Ordinal)) { index++; continue; }
+            if (!lines[index].StartsWith("diff --git ", StringComparison.Ordinal))
+            {
+                index++;
+                continue;
+            }
             var header = new List<string> { lines[index++] };
             while (index < count && !lines[index].StartsWith("@@ ", StringComparison.Ordinal) && !lines[index].StartsWith("diff --git ", StringComparison.Ordinal))
                 header.Add(lines[index++]);
@@ -101,10 +107,21 @@ public static class GitPatch
             var text = line.Length == 0 ? "" : line[1..];
             switch (marker)
             {
-                case ' ': body.Add(new(PatchLineKind.Context, text, oldLine++, newLine++)); oldLeft--; newLeft--; break;
-                case '-': body.Add(new(PatchLineKind.Removed, text, oldLine++, null)); oldLeft--; break;
-                case '+': body.Add(new(PatchLineKind.Added, text, null, newLine++)); newLeft--; break;
-                default: throw new InvalidOperationException("Git returned a hunk line that could not be read.");
+                case ' ':
+                    body.Add(new(PatchLineKind.Context, text, oldLine++, newLine++));
+                    oldLeft--;
+                    newLeft--;
+                    break;
+                case '-':
+                    body.Add(new(PatchLineKind.Removed, text, oldLine++, null));
+                    oldLeft--;
+                    break;
+                case '+':
+                    body.Add(new(PatchLineKind.Added, text, null, newLine++));
+                    newLeft--;
+                    break;
+                default:
+                    throw new InvalidOperationException("Git returned a hunk line that could not be read.");
             }
             if (oldLeft < 0 || newLeft < 0) throw new InvalidOperationException("Git returned a hunk longer than its header says.");
         }
@@ -149,7 +166,8 @@ public static class GitPatch
     {
         var output = new StringBuilder();
         var delta = 0;
-        var keptOld = 0; var keptNew = 0;
+        var keptOld = 0;
+        var keptNew = 0;
         var hunks = new List<(int OldStart, int OldCount, int NewStart, int NewCount, string Section, List<(char Marker, string Text, bool NoNewline)> Lines)>();
         foreach (var hunk in file.Hunks)
         {
@@ -157,7 +175,12 @@ public static class GitPatch
             var changed = false;
             for (var index = 0; index < hunk.Lines.Count;)
             {
-                if (!hunk.Lines[index].IsChange) { lines.Add((' ', hunk.Lines[index].Text, hunk.Lines[index].NoNewline)); index++; continue; }
+                if (!hunk.Lines[index].IsChange)
+                {
+                    lines.Add((' ', hunk.Lines[index].Text, hunk.Lines[index].NoNewline));
+                    index++;
+                    continue;
+                }
                 var end = index;
                 while (end < hunk.Lines.Count && hunk.Lines[end].IsChange) end++;
                 changed |= EmitGroup(hunk.Lines.Skip(index).Take(end - index).ToList(), selection, reverse, lines);
@@ -180,7 +203,8 @@ public static class GitPatch
                 oldStart = oldCount > 0 ? firstNew - delta : firstNew - delta - 1;
             }
             delta += newCount - oldCount;
-            keptOld += oldCount; keptNew += newCount;
+            keptOld += oldCount;
+            keptNew += newCount;
             hunks.Add((oldStart, oldCount, newStart, newCount, hunk.Section, lines));
         }
         if (hunks.Count == 0) return null;
@@ -245,11 +269,19 @@ public static class GitPatch
                 {
                     // Not picked, so it stays. As the old side's last line without a break it cannot be followed by kept additions:
                     // it is removed and added back with a line break, the one change those additions require.
-                    if (line.NoNewline && following.Any(next => next.Kind == PatchLineKind.Added && selection.Contains(next))) { lines.Add(('-', line.Text, true)); lines.Add(('+', line.Text, false)); }
+                    if (line.NoNewline && following.Any(next => next.Kind == PatchLineKind.Added && selection.Contains(next)))
+                    {
+                        lines.Add(('-', line.Text, true));
+                        lines.Add(('+', line.Text, false));
+                    }
                     else lines.Add((' ', line.Text, line.NoNewline));
                 }
             }
-            else if (picked) { lines.Add(('+', line.Text, line.NoNewline)); changed = true; }
+            else if (picked)
+            {
+                lines.Add(('+', line.Text, line.NoNewline));
+                changed = true;
+            }
             else if (reverse) lines.Add((' ', line.Text, line.NoNewline));
         }
         return changed;
@@ -270,8 +302,14 @@ public static class GitPatch
         if (shown is null) return true;
         var bytes = Encoding.Latin1.GetBytes(patchText.TrimEnd('\r'));
         string decoded;
-        try { decoded = new UTF8Encoding(false, throwOnInvalidBytes: true).GetString(bytes); }
-        catch (DecoderFallbackException) { return true; }
+        try
+        {
+            decoded = new UTF8Encoding(false, throwOnInvalidBytes: true).GetString(bytes);
+        }
+        catch (DecoderFallbackException)
+        {
+            return true;
+        }
         return string.Equals(decoded.TrimStart('\uFEFF'), shown.TrimEnd('\r').TrimStart('\uFEFF'), StringComparison.Ordinal);
     }
 }

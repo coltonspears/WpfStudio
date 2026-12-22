@@ -51,9 +51,14 @@ public sealed class PerfLog : IDisposable
             if (Stopwatch.GetElapsedTime(_windowStarted, now) > Window)
             {
                 if (_dropped > 0) Append($"{Stamp(DateTimeOffset.Now)} … and {_dropped} more slow operations in those {Window.TotalSeconds:0} seconds{Environment.NewLine}");
-                _windowStarted = now; _written = _dropped = 0;
+                _windowStarted = now;
+                _written = _dropped = 0;
             }
-            if (_written >= LinesPerWindow) { _dropped++; return; }
+            if (_written >= LinesPerWindow)
+            {
+                _dropped++;
+                return;
+            }
             _written++;
             Append($"{Stamp(operation.Time)} {PerfReport.Line(operation)}{Environment.NewLine}");
             if (operation is { Area: PerfAreas.UiLatency, Milliseconds: >= NoticeFromMilliseconds } && (_noticed == 0 || Stopwatch.GetElapsedTime(_noticed, now) > NoticeEvery))
@@ -84,7 +89,10 @@ public sealed class PerfLog : IDisposable
 
     private void WriteBlock(string report)
     {
-        lock (_gate) { if (!_disposed) Append($"{Stamp(DateTimeOffset.Now)} report{Environment.NewLine}{report}"); }
+        lock (_gate)
+        {
+            if (!_disposed) Append($"{Stamp(DateTimeOffset.Now)} report{Environment.NewLine}{report}");
+        }
     }
 
     // Called with the gate held, so the header is first and lines keep their order.
@@ -103,7 +111,11 @@ public sealed class PerfLog : IDisposable
 
     public void Dispose()
     {
-        lock (_gate) { if (_disposed) return; _disposed = true; }
+        lock (_gate)
+        {
+            if (_disposed) return;
+            _disposed = true;
+        }
         _perf.Slow -= Write;
         _file.Dispose();
     }

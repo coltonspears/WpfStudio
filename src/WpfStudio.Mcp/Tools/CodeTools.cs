@@ -84,6 +84,7 @@ public sealed class CodeToolProvider(ICodeHost host, IStudioHost studio) : IMcpT
     public string Id => "code";
     public string Title => "Code analysis";
     public string Summary => "Ask the language service about C# code: outline, definition, references, implementations, symbol documentation, rename and format.";
+
     public string Instructions =>
         """
         The code_ tools answer from the compiler's model of the solution, so they are exact where a text search guesses: code_references finds every use of a symbol and nothing else, across C# and XAML.

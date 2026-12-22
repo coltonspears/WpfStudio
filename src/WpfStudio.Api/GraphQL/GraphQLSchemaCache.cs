@@ -10,7 +10,9 @@ namespace WpfStudio.Api.GraphQL;
 public sealed class GraphQLCachedSchema
 {
     /// <summary>Fields this build does not know, such as a newer build's, kept so that saving does not drop them.</summary>
-    [System.Text.Json.Serialization.JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; set; }
+    [System.Text.Json.Serialization.JsonExtensionData]
+    public Dictionary<string, JsonElement>? Extra { get; set; }
+
     public string Endpoint { get; set; } = "";
     public DateTimeOffset FetchedAt { get; set; }
     /// <summary>"introspection" when fetched from the server, otherwise the file it was loaded from.</summary>
@@ -47,6 +49,9 @@ public sealed class GraphQLSchemaCache(string directory)
             var cached = await JsonSerializer.DeserializeAsync<GraphQLCachedSchema>(stream, ApiJson.Options, cancellationToken).ConfigureAwait(false);
             return cached is not null && cached.Endpoint == endpoint && cached.Text.Length > 0 ? cached : null;
         }
-        catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException) { return null; }
+        catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 }

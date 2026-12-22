@@ -49,7 +49,10 @@ public sealed class AppLogToolsTests : IDisposable
 
     public void Dispose()
     {
-        try { Directory.Delete(_root, recursive: true); }
+        try
+        {
+            Directory.Delete(_root, recursive: true);
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
@@ -225,8 +228,15 @@ public sealed class AppLogToolsTests : IDisposable
     /// <summary>A file link, where this process may make one; Windows lets only an elevated process or Developer Mode do so.</summary>
     private static bool TryLinkFile(string link, string target)
     {
-        try { File.CreateSymbolicLink(link, target); return true; }
-        catch (Exception ex) when (OperatingSystem.IsWindows() && ex is IOException or UnauthorizedAccessException) { return false; }
+        try
+        {
+            File.CreateSymbolicLink(link, target);
+            return true;
+        }
+        catch (Exception ex) when (OperatingSystem.IsWindows() && ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     /// <summary>The IDE's side: the logs of the one project, Shop, found by the real search in the test's folder.</summary>

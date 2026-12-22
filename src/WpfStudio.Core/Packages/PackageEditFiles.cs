@@ -15,8 +15,14 @@ public static class PackageEditFiles
     /// <summary>A file's text, or null when it does not exist or cannot be read. For <see cref="PackageEditPlanner"/>; call it off the UI thread.</summary>
     public static string? ReadText(string path)
     {
-        try { return File.Exists(path) ? TextEncoding.Decode(File.ReadAllBytes(path)).Text : null; }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+        try
+        {
+            return File.Exists(path) ? TextEncoding.Decode(File.ReadAllBytes(path)).Text : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     /// <summary>
@@ -45,7 +51,10 @@ public static class PackageEditFiles
         foreach (var (file, encoding, created) in encodings)
         {
             // Once the first file is written the rest must follow, or the ones written are put back: never a half-updated solution.
-            try { await AtomicFile.WriteAsync(file.Path, TextEncoding.Encode(file.After, encoding).Bytes, CancellationToken.None).ConfigureAwait(false); }
+            try
+            {
+                await AtomicFile.WriteAsync(file.Path, TextEncoding.Encode(file.After, encoding).Bytes, CancellationToken.None).ConfigureAwait(false);
+            }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 var kept = await PutBackAsync(written).ConfigureAwait(false);
@@ -65,8 +74,14 @@ public static class PackageEditFiles
         var kept = new List<string>();
         foreach (var file in files)
         {
-            try { kept.AddRange(await UndoAsync([file]).ConfigureAwait(false)); }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { kept.Add(file.Path); }
+            try
+            {
+                kept.AddRange(await UndoAsync([file]).ConfigureAwait(false));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                kept.Add(file.Path);
+            }
         }
         return kept;
     }
@@ -77,9 +92,17 @@ public static class PackageEditFiles
         var kept = new List<string>();
         foreach (var file in files)
         {
-            if (!File.Exists(file.Path)) { kept.Add(file.Path); continue; }
+            if (!File.Exists(file.Path))
+            {
+                kept.Add(file.Path);
+                continue;
+            }
             var (text, encoding) = TextEncoding.Decode(await File.ReadAllBytesAsync(file.Path).ConfigureAwait(false));
-            if (text != file.After) { kept.Add(file.Path); continue; }
+            if (text != file.After)
+            {
+                kept.Add(file.Path);
+                continue;
+            }
             if (file.Created) File.Delete(file.Path);
             else await AtomicFile.WriteAsync(file.Path, TextEncoding.Encode(file.Before, encoding).Bytes).ConfigureAwait(false);
         }

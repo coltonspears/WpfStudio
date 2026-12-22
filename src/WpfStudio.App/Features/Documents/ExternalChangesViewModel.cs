@@ -27,7 +27,8 @@ public sealed partial class ExternalChangesViewModel : ObservableObject, IDispos
 
     public ExternalChangesViewModel(IExternalChangesHost host, DocumentStore store, IUiDispatcher dispatcher, OpenDocumentWatcherFactory watchDocuments)
     {
-        _host = host; _store = store;
+        _host = host;
+        _store = store;
         Changes.CollectionChanged += ChangesChanged;
         _report = fault => dispatcher.Post(() => _host.AppendOutput("Checking files changed outside WpfStudio: " + fault.Message));
         _watcher = watchDocuments(() => dispatcher.Post(() => CheckAsync().Forget(_report)));
@@ -42,16 +43,28 @@ public sealed partial class ExternalChangesViewModel : ObservableObject, IDispos
     }
 
     public ObservableCollection<ExternalChange> Changes { get; } = [];
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ToggleText))] public partial bool IsExpanded { get; set; } = true;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ToggleText))]
+    public partial bool IsExpanded { get; set; } = true;
+
     /// <summary>Files without unsaved edits follow the disk without asking; the banner then lists only conflicts.</summary>
-    [ObservableProperty] public partial bool AutoReloadUnchangedFiles { get; set; }
-    partial void OnAutoReloadUnchangedFilesChanged(bool value) { _host.SettingChanged(); if (value) CheckAsync().Forget(_report); }
+    [ObservableProperty]
+    public partial bool AutoReloadUnchangedFiles { get; set; }
+
+    partial void OnAutoReloadUnchangedFilesChanged(bool value)
+    {
+        _host.SettingChanged();
+        if (value) CheckAsync().Forget(_report);
+    }
 
     public bool HasChanges => Changes.Count > 0;
     public string ToggleText => IsExpanded ? "Hide details" : "Review";
+
     public string Title => Changes.Count == 1
         ? $"{Changes[0].Name} was changed outside WpfStudio"
         : $"{Changes.Count} open files were changed outside WpfStudio";
+
     public string Hint
     {
         get
@@ -68,14 +81,22 @@ public sealed partial class ExternalChangesViewModel : ObservableObject, IDispos
     private void ChangesChanged(object? sender, NotifyCollectionChangedEventArgs args)
     {
         if (args.NewItems is not null) foreach (ExternalChange change in args.NewItems) change.PropertyChanged += ChangeUpdated;
-        if (args.OldItems is not null) foreach (ExternalChange change in args.OldItems) { change.PropertyChanged -= ChangeUpdated; change.Detach(); }
+        if (args.OldItems is not null) foreach (ExternalChange change in args.OldItems)
+        {
+            change.PropertyChanged -= ChangeUpdated;
+            change.Detach();
+        }
         if (Changes.Count > 0 && args.Action == NotifyCollectionChangedAction.Add) IsExpanded = true;
         NotifyChanges();
     }
+
     private void ChangeUpdated(object? sender, System.ComponentModel.PropertyChangedEventArgs args) => NotifyChanges();
+
     private void NotifyChanges()
     {
-        OnPropertyChanged(nameof(HasChanges)); OnPropertyChanged(nameof(Title)); OnPropertyChanged(nameof(Hint));
+        OnPropertyChanged(nameof(HasChanges));
+        OnPropertyChanged(nameof(Title));
+        OnPropertyChanged(nameof(Hint));
     }
 
     /// <summary>Drops the pending review of a document, as after it was reloaded or saved by the user.</summary>
@@ -93,7 +114,12 @@ public sealed partial class ExternalChangesViewModel : ObservableObject, IDispos
     public Task CheckAsync(bool fromAppOperation = false)
     {
         // A check already running reads the files again before it finishes; callers wait for that pass.
-        if (_check is { IsCompleted: false } running) { _recheckFiles = true; _recheckFromApp |= fromAppOperation; return AfterAsync(running); }
+        if (_check is { IsCompleted: false } running)
+        {
+            _recheckFiles = true;
+            _recheckFromApp |= fromAppOperation;
+            return AfterAsync(running);
+        }
         return _check = CheckCoreAsync(fromAppOperation);
     }
 
@@ -104,6 +130,7 @@ public sealed partial class ExternalChangesViewModel : ObservableObject, IDispos
         await running;
         if (_recheckFiles && !_disposed) await CheckAsync(_recheckFromApp);
     }
+
     private async Task CheckCoreAsync(bool fromAppOperation)
     {
         var reloaded = new List<string>();
@@ -113,7 +140,8 @@ public sealed partial class ExternalChangesViewModel : ObservableObject, IDispos
             do
             {
                 fromAppOperation |= _recheckFromApp;
-                _recheckFiles = false; _recheckFromApp = false;
+                _recheckFiles = false;
+                _recheckFromApp = false;
                 foreach (var doc in _host.Documents.ToArray())
                 {
                     // Each file on its own: one that cannot be read, because another program holds it, must not leave the tabs after it unchecked.
@@ -124,7 +152,11 @@ public sealed partial class ExternalChangesViewModel : ObservableObject, IDispos
                         if (_disposed) return;
                         var pending = Changes.FirstOrDefault(change => ReferenceEquals(change.Document, doc));
                         // The disk is back to what the editor last loaded or saved: nothing is left to decide.
-                        if (disk?.Hash == doc.State.DiskHash) { if (pending is not null || doc.State.HasExternalChange) Forget(doc); continue; }
+                        if (disk?.Hash == doc.State.DiskHash)
+                        {
+                            if (pending is not null || doc.State.HasExternalChange) Forget(doc);
+                            continue;
+                        }
                         if (disk is { } same && same.Text == doc.State.Content)
                         {
                             // The disk now holds exactly the editor text, e.g. the same edit made elsewhere.
@@ -145,12 +177,18 @@ public sealed partial class ExternalChangesViewModel : ObservableObject, IDispos
                         doc.State.HasExternalChange = true;
                         await summarized;
                     }
-                    catch (Exception ex) when (ex is not OperationCanceledException) { _host.AppendOutput($"Checking files changed outside WpfStudio: {doc.State.Name}: {ex.Message}"); }
+                    catch (Exception ex) when (ex is not OperationCanceledException)
+                    {
+                        _host.AppendOutput($"Checking files changed outside WpfStudio: {doc.State.Name}: {ex.Message}");
+                    }
                 }
             } while (_recheckFiles && !_disposed);
         }
         catch (OperationCanceledException) { } // The shell is shutting down.
-        catch (Exception ex) { _host.AppendOutput("Checking files changed outside WpfStudio: " + ex.Message); }
+        catch (Exception ex)
+        {
+            _host.AppendOutput("Checking files changed outside WpfStudio: " + ex.Message);
+        }
         finally
         {
             if (reloaded.Count > 0)
@@ -162,17 +200,25 @@ public sealed partial class ExternalChangesViewModel : ObservableObject, IDispos
         }
     }
 
-    [RelayCommand] private Task LoadDiskVersionAsync(ExternalChange? change) => change is null ? Task.CompletedTask : _host.GuardAsync(() => LoadDiskVersionCoreAsync(change));
+    [RelayCommand]
+    private Task LoadDiskVersionAsync(ExternalChange? change) => change is null ? Task.CompletedTask : _host.GuardAsync(() => LoadDiskVersionCoreAsync(change));
+
     private async Task LoadDiskVersionCoreAsync(ExternalChange change)
     {
-        if (change.IsDeleted) { await _host.CloseDocumentAsync(change.Document, discardChanges: true); Forget(change.Document); return; }
+        if (change.IsDeleted)
+        {
+            await _host.CloseDocumentAsync(change.Document, discardChanges: true);
+            Forget(change.Document);
+            return;
+        }
         await _store.ReloadAsync(change.Document.State);
         Forget(change.Document);
         await _store.DeleteRecoveryAsync(change.Document.State.Path);
         _host.ReportStatus($"Loaded {change.Name} from disk");
     }
 
-    [RelayCommand] private void KeepEditorVersion(ExternalChange? change)
+    [RelayCommand]
+    private void KeepEditorVersion(ExternalChange? change)
     {
         if (change is null) return;
         change.Document.State.KeepEditorVersion(change.DiskText, change.DiskHash);
@@ -180,9 +226,20 @@ public sealed partial class ExternalChangesViewModel : ObservableObject, IDispos
         _host.ReportStatus(change.IsDeleted ? $"Kept {change.Name}; save it to create the file again" : $"Kept your version of {change.Name}; save it to replace the disk version");
     }
 
-    [RelayCommand] private Task LoadAllDiskVersionsAsync() => _host.GuardAsync(async () => { foreach (var change in Changes.ToArray()) await LoadDiskVersionCoreAsync(change); });
-    [RelayCommand] private void KeepAllEditorVersions() { foreach (var change in Changes.ToArray()) KeepEditorVersion(change); }
-    [RelayCommand] private void Toggle() => IsExpanded = !IsExpanded;
+    [RelayCommand]
+    private Task LoadAllDiskVersionsAsync() => _host.GuardAsync(async () =>
+    {
+        foreach (var change in Changes.ToArray()) await LoadDiskVersionCoreAsync(change);
+    });
+
+    [RelayCommand]
+    private void KeepAllEditorVersions()
+    {
+        foreach (var change in Changes.ToArray()) KeepEditorVersion(change);
+    }
+
+    [RelayCommand]
+    private void Toggle() => IsExpanded = !IsExpanded;
 
     public void Dispose()
     {
@@ -206,11 +263,13 @@ public sealed partial class ExternalChange : ObservableObject
     private readonly EditorViewModel _document;
     private string? _summarizedEditorText;
     private int _summaryVersion;
+
     public ExternalChange(EditorViewModel document)
     {
         _document = document;
         document.State.PropertyChanged += StateChanged;
     }
+
     public EditorViewModel Document => _document;
     public string Name => _document.State.Name;
     public string Path => _document.State.Path;
@@ -219,8 +278,14 @@ public sealed partial class ExternalChange : ObservableObject
     public bool IsDeleted => DiskHash is null;
     public bool HasUnsavedEdits => _document.State.IsDirty;
     public string EditorText => _document.State.Content;
-    [ObservableProperty] public partial string Summary { get; private set; } = "";
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(CompareBefore), nameof(CompareAfter))] public partial bool IsComparing { get; set; }
+
+    [ObservableProperty]
+    public partial string Summary { get; private set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CompareBefore), nameof(CompareAfter))]
+    public partial bool IsComparing { get; set; }
+
     public bool CanCompare => !IsDeleted;
     // The diff is computed only while it is shown; the editor text changes with every keystroke.
     public string? CompareBefore => IsComparing ? EditorText : null;
@@ -229,10 +294,13 @@ public sealed partial class ExternalChange : ObservableObject
     public string Situation => IsDeleted
         ? HasUnsavedEdits ? "Deleted on disk. You have unsaved edits in WpfStudio." : "Deleted on disk."
         : HasUnsavedEdits ? "Changed on disk, and you have unsaved edits in WpfStudio." : "Changed on disk. You have no unsaved edits to it.";
+
     public string LoadLabel => IsDeleted ? "Close tab" : "Load disk version";
+
     public string LoadConsequence => IsDeleted
         ? "Close tab: closes the editor" + (HasUnsavedEdits ? " and discards your unsaved edits." : ".")
         : "Load disk version: the editor shows the file as it is on disk now" + (HasUnsavedEdits ? "; your unsaved edits are discarded." : ".");
+
     public string KeepConsequence => IsDeleted
         ? "Keep my version: the tab stays open as unsaved (•). Saving creates the file again."
         : "Keep my version: the editor text stays as it is and the tab is marked unsaved (•). Saving replaces the disk version with yours.";
@@ -240,7 +308,8 @@ public sealed partial class ExternalChange : ObservableObject
     internal Task UpdateAsync(string? diskText, string? diskHash)
     {
         var unchanged = diskHash == DiskHash && EditorText == _summarizedEditorText;
-        DiskText = diskText; DiskHash = diskHash;
+        DiskText = diskText;
+        DiskHash = diskHash;
         if (IsDeleted) IsComparing = false;
         Refresh();
         // Every watcher tick lands here for every changed file, so an unchanged pair is not compared again.
@@ -251,7 +320,11 @@ public sealed partial class ExternalChange : ObservableObject
     {
         _summarizedEditorText = editorText;
         var version = ++_summaryVersion;
-        if (diskText is null) { Summary = "deleted"; return; }
+        if (diskText is null)
+        {
+            Summary = "deleted";
+            return;
+        }
         // A line diff of a large file takes long enough to be felt on the UI thread.
         var summary = await Task.Run(() => Summarize(editorText, diskText));
         if (version == _summaryVersion) Summary = summary;
@@ -273,10 +346,12 @@ public sealed partial class ExternalChange : ObservableObject
     {
         if (args.PropertyName is nameof(DocumentState.IsDirty) or nameof(DocumentState.Content)) Refresh();
     }
+
     private void Refresh()
     {
         foreach (var name in new[] { nameof(DiskText), nameof(IsDeleted), nameof(HasUnsavedEdits), nameof(EditorText), nameof(CompareBefore), nameof(CompareAfter), nameof(CanCompare), nameof(Situation), nameof(LoadLabel), nameof(LoadConsequence), nameof(KeepConsequence) })
             OnPropertyChanged(name);
     }
+
     internal void Detach() => _document.State.PropertyChanged -= StateChanged;
 }

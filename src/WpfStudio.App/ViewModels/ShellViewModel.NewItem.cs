@@ -7,6 +7,4 @@ public sealed partial class ShellViewModel
 {
     /// <summary>Why the typed name cannot name the item; null when it can.</summary>
     public string? ScaffoldNameProblem => ScaffoldingService.NameProblem(ScaffoldName);
-
-    partial void OnScaffoldNameChanged(string value) => OnPropertyChanged(nameof(ScaffoldNameProblem));
 }

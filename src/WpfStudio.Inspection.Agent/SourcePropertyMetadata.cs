@@ -20,9 +20,15 @@ internal static class SourcePropertyMetadata
         var cache = Cache.GetOrCreateValue(target);
         var result = cache.GetOrAdd(property, candidate =>
         {
-            try { var identity = ReadCore(target, candidate, out var reason); return new(identity, reason); }
+            try
+            {
+                var identity = ReadCore(target, candidate, out var reason);
+                return new(identity, reason);
+            }
             catch (Exception exception) when (exception is not OutOfMemoryException)
-            { return new(null, "The property's CLR/XAML metadata could not be safely resolved (" + RunningInspector.TypeName(exception.GetType()) + ")."); }
+            {
+                return new(null, "The property's CLR/XAML metadata could not be safely resolved (" + RunningInspector.TypeName(exception.GetType()) + ").");
+            }
         });
         error = result.Error;
         return result.Identity;
@@ -32,15 +38,27 @@ internal static class SourcePropertyMetadata
     {
         error = null;
         if (property.ReadOnly || !ScalarPropertyValues.Supports(property.PropertyType))
-        { error = "This dependency property does not expose a writable scalar source value."; return null; }
+        {
+            error = "This dependency property does not expose a writable scalar source value.";
+            return null;
+        }
         if (!SafeConverterAttributes(property.PropertyType.CustomAttributes)
             || Nullable.GetUnderlyingType(property.PropertyType) is { } underlying && !SafeConverterAttributes(underlying.CustomAttributes))
-        { error = "An application-defined type converter prevents safe scalar source validation."; return null; }
+        {
+            error = "An application-defined type converter prevents safe scalar source validation.";
+            return null;
+        }
         for (Type? current = target; current is not null; current = current.BaseType)
             if (!FrameworkType(current) && current.CustomAttributes.Any(attribute => attribute.AttributeType == typeof(TypeDescriptionProviderAttribute)))
-            { error = "Application type-description providers cannot be evaluated for source validation."; return null; }
+            {
+                error = "Application type-description providers cannot be evaluated for source validation.";
+                return null;
+            }
         if (!TryMember(target, property, out var owner, out bool attached))
-        { error = "A canonical writable CLR wrapper or attached accessor could not be verified for this exact dependency property."; return null; }
+        {
+            error = "A canonical writable CLR wrapper or attached accessor could not be verified for this exact dependency property.";
+            return null;
+        }
         var candidates = new List<InspectionSourcePropertyTarget>();
         int examined = 0;
         for (Type? current = target; current is not null && ++examined <= 64; current = current.BaseType)
@@ -52,15 +70,24 @@ internal static class SourcePropertyMetadata
         }
         if (candidates.Count == 0 || !TryTypeIdentity(target, out string targetType, out string targetAssembly, out Guid targetModule)
             || !TryTypeIdentity(owner, out string ownerType, out string ownerAssembly, out Guid ownerModule))
-        { error = "The writable property has no unambiguous public authored target type."; return null; }
+        {
+            error = "The writable property has no unambiguous public authored target type.";
+            return null;
+        }
         return new(property.Name, ownerType, ownerAssembly, attached, ContentProperty(target), targetType, targetAssembly,
             targetModule, ownerModule, candidates);
     }
 
     private static bool TryMember(Type target, DependencyProperty property, out Type owner, out bool attached)
     {
-        if (Wrapper(target, property) is { DeclaringType: { } declaring }) { owner = declaring; attached = false; return true; }
-        owner = property.OwnerType; attached = true;
+        if (Wrapper(target, property) is { DeclaringType: { } declaring })
+        {
+            owner = declaring;
+            attached = false;
+            return true;
+        }
+        owner = property.OwnerType;
+        attached = true;
         return PublicType(owner) && AttachedAccessor(owner, property, target);
     }
 
@@ -105,23 +132,34 @@ internal static class SourcePropertyMetadata
             if (code == 0x7e) // ldsfld
             {
                 if (readsField || index + 4 > bytes.Length) return false;
-                var resolved = method.Module.ResolveField(BitConverter.ToInt32(bytes, index)); index += 4;
+                var resolved = method.Module.ResolveField(BitConverter.ToInt32(bytes, index));
+                index += 4;
                 if (resolved is null || resolved.Module != field.Module || resolved.MetadataToken != field.MetadataToken) return false;
                 readsField = true;
             }
             else if (code is 0x28 or 0x6f) // call/callvirt
             {
                 if (callsValue || index + 4 > bytes.Length) return false;
-                var called = method.Module.ResolveMethod(BitConverter.ToInt32(bytes, index)); index += 4;
+                var called = method.Module.ResolveMethod(BitConverter.ToInt32(bytes, index));
+                index += 4;
                 if (called is null || called.DeclaringType != typeof(DependencyObject) || called.Name != operation) return false;
                 callsValue = true;
             }
             else if (code is 0x74 or 0x79 or 0x8c or 0xa5) // castclass/unbox/box/unbox.any
-            { if (index + 4 > bytes.Length) return false; index += 4; }
+            {
+                if (index + 4 > bytes.Length) return false;
+                index += 4;
+            }
             else if (code is 0x2b or 0x11 or 0x13) // br.s/ldloc.s/stloc.s
-            { if (index >= bytes.Length) return false; index++; }
+            {
+                if (index >= bytes.Length) return false;
+                index++;
+            }
             else if (code is 0x38) // br
-            { if (index + 4 > bytes.Length) return false; index += 4; }
+            {
+                if (index + 4 > bytes.Length) return false;
+                index += 4;
+            }
             else if (code is not (0x00 or 0x02 or 0x03 or 0x04 or 0x06 or 0x07 or 0x08 or 0x09 or 0x0a or 0x0b or 0x0c or 0x0d or 0x2a)) return false;
         }
         return readsField && callsValue;
@@ -143,10 +181,14 @@ internal static class SourcePropertyMetadata
 
     private static bool FrameworkType(Type type) => type.Assembly == typeof(FrameworkElement).Assembly
         || type.Assembly == typeof(DependencyObject).Assembly || type.Assembly == typeof(System.Windows.Media.Brush).Assembly;
+
     private static bool PublicType(Type type) => type.IsVisible && !type.ContainsGenericParameters && !type.IsGenericType;
+
     private static bool TryTypeIdentity(Type type, out string name, out string assembly, out Guid module)
     {
-        name = type.FullName ?? ""; assembly = type.Assembly.GetName().Name ?? ""; module = type.Module.ModuleVersionId;
+        name = type.FullName ?? "";
+        assembly = type.Assembly.GetName().Name ?? "";
+        module = type.Module.ModuleVersionId;
         return name.Length is > 0 and <= 1024 && assembly.Length is > 0 and <= 256 && module != Guid.Empty && !type.Assembly.IsDynamic;
     }
 

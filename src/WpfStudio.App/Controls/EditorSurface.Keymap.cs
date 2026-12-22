@@ -37,7 +37,11 @@ public sealed partial class EditorSurface
         using (Document.RunUpdate())
             foreach (var (line, indent) in lines.AsEnumerable().Reverse())
             {
-                if (comment) { Document.Insert(line.Offset + column, marker + " "); continue; }
+                if (comment)
+                {
+                    Document.Insert(line.Offset + column, marker + " ");
+                    continue;
+                }
                 int at = line.Offset + indent;
                 if (line.Length - indent < marker.Length || Document.GetText(at, marker.Length) != marker) continue;
                 int length = marker.Length;

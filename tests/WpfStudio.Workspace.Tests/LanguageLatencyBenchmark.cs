@@ -84,7 +84,8 @@ public sealed class LanguageLatencyBenchmark
         {
             var window = new OpenFile(client, Path.Combine(root, "src", "WpfStudio.App", "MainWindow.xaml"));
             var theme = new OpenFile(client, Path.Combine(root, "src", "WpfStudio.App", "Resources", "StudioTheme.xaml"));
-            await window.OpenAsync(); await theme.OpenAsync();
+            await window.OpenAsync();
+            await theme.OpenAsync();
             await bench.SettleAsync();
             await TypeXamlAsync(bench, window, "MainWindow.xaml binding path", "{Binding Documents}", "{Binding ".Length, "Documents", reps);
             await TypeXamlAsync(bench, window, "MainWindow.xaml resource key", "{StaticResource BooleanToVisibility}", "{StaticResource ".Length, "BooleanToVisibility", reps);
@@ -105,7 +106,11 @@ public sealed class LanguageLatencyBenchmark
         if (Runs("payload")) await LargePayloadAsync(bench, small, reps);
 
         await bench.WriteAsync(output);
-        try { Directory.Delete(cache, recursive: true); } catch (IOException) { }
+        try
+        {
+            Directory.Delete(cache, recursive: true);
+        }
+        catch (IOException) { }
     }
 
     private static async Task TypeCSharpAsync(Bench bench, OpenFile file, string label, string anchor, string text, int reps)
@@ -159,7 +164,12 @@ public sealed class LanguageLatencyBenchmark
     private static async Task PositionRequestsAsync(Bench bench, OpenFile file, int reps)
     {
         var text = file.Text;
-        int Find(string value, int offset = 0) { int at = text.IndexOf(value, StringComparison.Ordinal); Assert.True(at >= 0, value); return at + offset; }
+        int Find(string value, int offset = 0)
+        {
+            int at = text.IndexOf(value, StringComparison.Ordinal);
+            Assert.True(at >= 0, value);
+            return at + offset;
+        }
         int content = Find("State.Content", "State.".Length + 2);
         int analyze = Find("private Task StartAnalysisAsync", "private Task ".Length + 3);
         int dispose = Find("_disposed", 3);
@@ -203,7 +213,8 @@ public sealed class LanguageLatencyBenchmark
             {
                 var text = without.Insert(start, value[..length]);
                 // The XAML editor asks with the text itself; its buffer is synchronized after the pause.
-                file.Text = text; file.Version++;
+                file.Text = text;
+                file.Version++;
                 await bench.TimeAsync($"XAML completion ({label})", () => file.Client.GetXamlCompletionsAsync(new(file.Path, text, start + length, file.Version)),
                     result => string.Join(",", (result.Completion?.Items ?? []).Take(40).Select(item => item.DisplayText)), payload: true);
             }
@@ -250,7 +261,11 @@ public sealed class LanguageLatencyBenchmark
                 {
                     errors = await file.Client.GetProjectErrorsAsync();
                     if (errors.PendingProjects == 0 && clock.Elapsed > TimeSpan.FromSeconds(2)) break;
-                    if (clock.Elapsed > TimeSpan.FromMinutes(10)) { bench.Notes.Add("Project errors did not finish within ten minutes."); break; }
+                    if (clock.Elapsed > TimeSpan.FromMinutes(10))
+                    {
+                        bench.Notes.Add("Project errors did not finish within ten minutes.");
+                        break;
+                    }
                     await Task.Delay(100);
                 }
                 bench.Record("Errors in files that are not open, all dependents checked", clock.Elapsed.TotalMilliseconds, (bench.WorkerCpu() - cpu).TotalMilliseconds,
@@ -320,7 +335,8 @@ public sealed class LanguageLatencyBenchmark
 
         public async Task SetAsync(string text, Bench bench, string? kind)
         {
-            Text = text; Version++;
+            Text = text;
+            Version++;
             if (kind is null) await client.UpdateDocumentAsync(new(Path, Text, Version, Analyze: false));
             else await bench.TimeAsync(kind, () => client.UpdateDocumentAsync(new(Path, Text, Version, Analyze: false)), result => result.Accepted.ToString());
         }
@@ -334,7 +350,11 @@ public sealed class LanguageLatencyBenchmark
         public WorkspaceClient? Client { get; set; }
         public List<string> Notes { get; } = [];
 
-        public TimeSpan WorkerCpu() { Worker!.Refresh(); return Worker.TotalProcessorTime; }
+        public TimeSpan WorkerCpu()
+        {
+            Worker!.Refresh();
+            return Worker.TotalProcessorTime;
+        }
 
         public async Task<T> TimeAsync<T>(string kind, Func<Task<T>> call, Func<T, string> describe, bool payload = false)
         {
@@ -354,10 +374,13 @@ public sealed class LanguageLatencyBenchmark
         {
             if (!_series.TryGetValue(kind, out var series))
             {
-                _series[kind] = series = new(); _order.Add(kind);
+                _series[kind] = series = new();
+                _order.Add(kind);
                 if (Progress is not null) File.AppendAllText(Progress, $"{DateTime.Now:HH:mm:ss} {kind}: {milliseconds:0} ms\n");
             }
-            series.Milliseconds.Add(milliseconds); series.Cpu.Add(cpu); series.Last = result;
+            series.Milliseconds.Add(milliseconds);
+            series.Cpu.Add(cpu);
+            series.Last = result;
             if (bytes is { } size) series.Bytes = size;
         }
 
@@ -377,7 +400,10 @@ public sealed class LanguageLatencyBenchmark
             {
                 await Task.Delay(250);
                 var now = WorkerCpu();
-                if ((now - previous).TotalMilliseconds < 25) { if (++quiet >= 2) break; }
+                if ((now - previous).TotalMilliseconds < 25)
+                {
+                    if (++quiet >= 2) break;
+                }
                 else quiet = 0;
                 previous = now;
             }

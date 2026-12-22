@@ -45,38 +45,71 @@ public sealed class CodeMetricsViewModelTests
             new("2", "Shop.Tests", TestsProject, "net10.0", null, false, [new(@"C:\Shop\Shop.Tests\OrderTests.cs", "OrderTests.cs", "Compile")]),
             new("3", "Legacy", @"C:\Shop\Legacy\Legacy.vbproj", "net48", null, false, []),
         ], []);
+
         public string? ActiveCSharpFile { get; set; }
         public CancellationToken Lifetime => CancellationToken.None;
         public int Syncs;
-        public Task SyncEditorsAsync(CancellationToken token) { Syncs++; return Task.CompletedTask; }
+
+        public Task SyncEditorsAsync(CancellationToken token)
+        {
+            Syncs++;
+            return Task.CompletedTask;
+        }
+
         public List<CodeMetricsRequest> Requests = [];
         /// <summary>When set, the second project waits for it, as a slow worker would.</summary>
         public TaskCompletionSource<CodeMetricsResult>? Pending;
+
         public Task<CodeMetricsResult> GetCodeMetricsAsync(CodeMetricsRequest request, CancellationToken token)
         {
             Requests.Add(request);
             if (request.ProjectPath == TestsProject && Pending is { } pending) return pending.Task.WaitAsync(token);
             return Task.FromResult(request.ProjectPath == ShopProject ? ShopResult(request.Generation) : TestsResult(request.Generation));
         }
+
         public CodeMetricHistoryRead History = new(null, null, "This folder is not in a Git repository, so there is no change history to rank by.");
         public List<DateTimeOffset?> HistoryReads = [];
         /// <summary>When set, the next history read waits for it and, as a slow Git might, ignores being cancelled.</summary>
         public TaskCompletionSource<CodeMetricHistoryRead>? HeldHistory;
+
         public Task<CodeMetricHistoryRead> ReadChangeHistoryAsync(string workspacePath, DateTimeOffset? since, CancellationToken token)
         {
             HistoryReads.Add(since);
-            if (HeldHistory is { } held) { HeldHistory = null; return held.Task; }
+            if (HeldHistory is { } held)
+            {
+                HeldHistory = null;
+                return held.Task;
+            }
             return Task.FromResult(History);
         }
+
         public (string Path, int Line, int Column)? Navigated;
-        public Task NavigateAsync(string path, int line, int column) { Navigated = (path, line, column); return Task.CompletedTask; }
+
+        public Task NavigateAsync(string path, int line, int column)
+        {
+            Navigated = (path, line, column);
+            return Task.CompletedTask;
+        }
+
         public string? Copied;
-        public bool CopyText(string text) { Copied = text; return true; }
+
+        public bool CopyText(string text)
+        {
+            Copied = text;
+            return true;
+        }
+
         public Task<string?> PickCsvPathAsync(string suggestedFileName) => Task.FromResult<string?>(null);
         public CodeMetricThresholds? Saved;
         public int Saves;
         public Task<CodeMetricThresholds?> LoadThresholdsAsync(string workspacePath, CancellationToken token) => Task.FromResult(Saved);
-        public void SaveThresholds(string workspacePath, CodeMetricThresholds thresholds) { Saved = thresholds; Saves++; }
+
+        public void SaveThresholds(string workspacePath, CodeMetricThresholds thresholds)
+        {
+            Saved = thresholds;
+            Saves++;
+        }
+
         public string Status = "";
         public void ReportStatus(string status) => Status = status;
         public List<bool> Overlay = [];

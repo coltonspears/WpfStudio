@@ -245,19 +245,28 @@ public sealed class DocumentPreviewTests
             var panel = new SourcePreviewPanel { Children = { new Border(), new Border { Width = 5 }, new Border() } };
             Arrange();
             Assert.Equal([800, 0, 0], Widths());
-            panel.Mode = DocumentLayout.Split; Arrange();
+            panel.Mode = DocumentLayout.Split;
+            Arrange();
             Assert.Equal([397.5, 5, 397.5], Widths());
 
             // As dragging the splitter does.
             panel.ColumnDefinitions[0].Width = new(3, System.Windows.GridUnitType.Star);
-            panel.Mode = DocumentLayout.Preview; Arrange();
+            panel.Mode = DocumentLayout.Preview;
+            Arrange();
             Assert.Equal([0, 0, 800], Widths());
-            panel.Mode = DocumentLayout.Source; Arrange();
+            panel.Mode = DocumentLayout.Source;
+            Arrange();
             Assert.Equal([800, 0, 0], Widths());
-            panel.Mode = DocumentLayout.Split; Arrange();
+            panel.Mode = DocumentLayout.Split;
+            Arrange();
             Assert.Equal([596.25, 5, 198.75], Widths());
 
-            void Arrange() { panel.Measure(new(800, 100)); panel.Arrange(new(0, 0, 800, 100)); panel.UpdateLayout(); }
+            void Arrange()
+            {
+                panel.Measure(new(800, 100));
+                panel.Arrange(new(0, 0, 800, 100));
+                panel.UpdateLayout();
+            }
             double[] Widths() => [.. panel.ColumnDefinitions.Select(column => Math.Round(column.ActualWidth, 2))];
         });
     }
@@ -273,7 +282,18 @@ public sealed class DocumentPreviewTests
     private static Task RunStaAsync(Action test)
     {
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var thread = new Thread(() => { try { test(); completion.SetResult(); } catch (Exception exception) { completion.SetException(exception); } }) { IsBackground = true };
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                test();
+                completion.SetResult();
+            }
+            catch (Exception exception)
+            {
+                completion.SetException(exception);
+            }
+        }) { IsBackground = true };
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
         return completion.Task;
@@ -287,6 +307,7 @@ public sealed class DocumentPreviewTests
             State = new(Path.Combine(Path.GetTempPath(), name), text, Encoding.UTF8, "");
             Model = DocumentPreviewViewModel.For(State, Preferences, new InlineDispatcher(), Reports.Add)!;
         }
+
         public EditorPreferences Preferences { get; } = new(new FontCatalog());
         public List<string> Reports { get; } = [];
         public DocumentState State { get; }

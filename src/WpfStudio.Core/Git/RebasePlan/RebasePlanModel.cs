@@ -102,7 +102,11 @@ public static class RebasePlanRules
         List<RebasePlanStep> members = [];
         foreach (var step in steps.Where(step => step.IsKept))
         {
-            if (step.JoinsPrevious) { if (head is not null) members.Add(step); continue; }
+            if (step.JoinsPrevious)
+            {
+                if (head is not null) members.Add(step);
+                continue;
+            }
             if (head is not null) groups.Add(new(head, members));
             head = step;
             members = [];
@@ -154,7 +158,11 @@ public static class RebasePlanRules
     private static List<string> Problems(IReadOnlyList<RebasePlanStep> steps, RebasePlanContext context, int rewritten, int dropped)
     {
         var problems = new List<string>();
-        if (steps.Count == 0) { problems.Add("There are no commits to rebase from here. Choose another starting point."); return problems; }
+        if (steps.Count == 0)
+        {
+            problems.Add("There are no commits to rebase from here. Choose another starting point.");
+            return problems;
+        }
         if (steps.FirstOrDefault(step => step.Commit.IsMerge) is { } merge)
             problems.Add($"The range holds a merge commit ({merge.Commit.ShortId}). This form keeps history linear; rebase it from the command line with git rebase --rebase-merges.");
         if (!steps.Any(step => step.IsKept)) problems.Add("Every commit is dropped. Keep at least one commit.");
@@ -182,7 +190,11 @@ public static class RebasePlanRules
         foreach (var group in groups)
         {
             var message = group.NeedsNewMessage ? group.Message : null;
-            if (group.Members.Count == 0) { lines.Add(new(RebasePlanTodoVerb.Pick, group.Head.Commit, message)); continue; }
+            if (group.Members.Count == 0)
+            {
+                lines.Add(new(RebasePlanTodoVerb.Pick, group.Head.Commit, message));
+                continue;
+            }
             lines.Add(new(RebasePlanTodoVerb.Pick, group.Head.Commit));
             for (var index = 0; index < group.Members.Count; index++)
             {
@@ -225,12 +237,20 @@ public static class RebasePlanRules
         var lastAttached = new Dictionary<RebasePlanStep, RebasePlanStep>(ReferenceEqualityComparer.Instance);
         foreach (var step in steps)
         {
-            if (AutoSquashTarget(step.Commit.Subject) is not ({ } target, var action)) { result.Add(step); continue; }
+            if (AutoSquashTarget(step.Commit.Subject) is not ({ } target, var action))
+            {
+                result.Add(step);
+                continue;
+            }
             var candidates = result.Where(other => AutoSquashTarget(other.Commit.Subject) is null).ToList();
             var match = candidates.FirstOrDefault(other => other.Commit.Subject == target)
                 ?? (target.Length >= 4 && !target.Contains(' ', StringComparison.Ordinal) ? candidates.FirstOrDefault(other => other.Commit.Id.StartsWith(target, StringComparison.OrdinalIgnoreCase)) : null)
                 ?? candidates.FirstOrDefault(other => other.Commit.Subject.StartsWith(target, StringComparison.Ordinal));
-            if (match is null) { result.Add(step); continue; }
+            if (match is null)
+            {
+                result.Add(step);
+                continue;
+            }
             var after = lastAttached.TryGetValue(match, out var previous) ? previous : match;
             var moved = step with { Action = action };
             result.Insert(result.IndexOf(after) + 1, moved);
@@ -246,8 +266,16 @@ public static class RebasePlanRules
         var text = subject;
         while (true)
         {
-            if (text.StartsWith("fixup! ", StringComparison.Ordinal)) { action ??= RebasePlanAction.Fixup; text = text[7..]; }
-            else if (text.StartsWith("squash! ", StringComparison.Ordinal)) { action ??= RebasePlanAction.Squash; text = text[8..]; }
+            if (text.StartsWith("fixup! ", StringComparison.Ordinal))
+            {
+                action ??= RebasePlanAction.Fixup;
+                text = text[7..];
+            }
+            else if (text.StartsWith("squash! ", StringComparison.Ordinal))
+            {
+                action ??= RebasePlanAction.Squash;
+                text = text[8..];
+            }
             else break;
         }
         text = text.Trim();

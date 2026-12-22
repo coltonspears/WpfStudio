@@ -9,6 +9,7 @@ namespace WpfStudio.App.ViewModels;
 public sealed partial class ShellViewModel
 {
     private bool _navigatingBindingSource;
+
     private bool SelectVerifiedBindingSpan(EditorViewModel editor, WpfStudio.Contracts.SourceLocation target, Func<bool> isCurrent)
     {
         bool previous = _navigatingBindingSource;
@@ -20,8 +21,12 @@ public sealed partial class ShellViewModel
             editor.RestoreSelection(target.Start + target.Length, target.Start, target.Length);
             return true;
         }
-        finally { _navigatingBindingSource = previous; }
+        finally
+        {
+            _navigatingBindingSource = previous;
+        }
     }
+
     private async Task<string> NavigateInspectionBindingSourceAsync(InspectionBindingSourceNavigation request, CancellationToken token)
     {
         if (request.Declaration.Source is not { } hint) return request.Declaration.UnavailableReason ?? "WPF supplied no binding declaration source.";
@@ -44,7 +49,9 @@ public sealed partial class ShellViewModel
 
     internal async Task<string> NavigatePreviewBindingSourceAsync(PreviewBindingSourceNavigation request, CancellationToken token)
     {
-        var document = request.Document; var version = document.Version; var workspace = Workspace;
+        var document = request.Document;
+        var version = document.Version;
+        var workspace = Workspace;
         bool Current() => request.IsCurrent() && ReferenceEquals(workspace, Workspace) && ReferenceEquals(_store.Find(document.Path), document)
             && document.Version == version && string.Equals(document.Content, request.Text, StringComparison.Ordinal);
         if (!Current()) return "Preview binding source navigation cancelled because the source or preview changed.";

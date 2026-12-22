@@ -8,7 +8,8 @@ public sealed partial class HeapAnalysis
 {
     private (int[] Offsets, int[] Children) BuildDominatorTree(CancellationToken token)
     {
-        var count = _graph.Objects.Length; var root = count;
+        var count = _graph.Objects.Length;
+        var root = count;
         var offsets = new int[count + 2];
         for (var i = 0; i < count; i++)
             if (Reachable[i]) offsets[(ImmediateDominators[i] < 0 ? root : ImmediateDominators[i]) + 1]++;
@@ -33,10 +34,15 @@ public sealed partial class HeapAnalysis
     /// another instance of the same type is not counted twice.</summary>
     private long[] ComputeTypeRetained(CancellationToken token)
     {
-        var types = _graph.Types.Length; var count = _graph.Objects.Length;
-        var inside = new int[types]; var retained = new long[types];
-        var stack = new int[count + 1]; var position = new int[count + 1]; var top = 0;
-        stack[0] = count; position[0] = _dominatorOffsets[count];
+        var types = _graph.Types.Length;
+        var count = _graph.Objects.Length;
+        var inside = new int[types];
+        var retained = new long[types];
+        var stack = new int[count + 1];
+        var position = new int[count + 1];
+        var top = 0;
+        stack[0] = count;
+        position[0] = _dominatorOffsets[count];
         var steps = 0;
         while (top >= 0)
         {
@@ -47,7 +53,8 @@ public sealed partial class HeapAnalysis
                 var child = _dominatorChildren[position[top]++];
                 var type = _graph.Objects[child].TypeId;
                 if (inside[type]++ == 0) retained[type] += RetainedBytes[child];
-                stack[++top] = child; position[top] = _dominatorOffsets[child];
+                stack[++top] = child;
+                position[top] = _dominatorOffsets[child];
             }
             else
             {
@@ -83,7 +90,8 @@ public sealed partial class HeapAnalysis
         if (query.ParentId is int parentId) ValidateObject(parentId);
         var take = Math.Clamp(query.Take, 1, 500);
         var children = query.ParentId is null ? TopLevelDominated() : DominatedBy(query.ParentId.Value).ToArray();
-        long total = 0; foreach (var child in children) total += RetainedBytes[child];
+        long total = 0;
+        foreach (var child in children) total += RetainedBytes[child];
         IEnumerable<int> scoped = children;
         if (query.TypeKey is not null)
             scoped = TryGetTypeId(query.TypeKey, out var typeId) ? children.Where(c => _graph.Objects[c].TypeId == typeId) : [];
@@ -92,8 +100,14 @@ public sealed partial class HeapAnalysis
         {
             nodes = scoped.GroupBy(c => _graph.Objects[c].TypeId).Select(g =>
             {
-                var members = g.ToArray(); var type = _graph.Types[g.Key];
-                long retained = 0, shallow = 0; foreach (var m in members) { retained += RetainedBytes[m]; shallow += _graph.Objects[m].Size; }
+                var members = g.ToArray();
+                var type = _graph.Types[g.Key];
+                long retained = 0, shallow = 0;
+                foreach (var m in members)
+                {
+                    retained += RetainedBytes[m];
+                    shallow += _graph.Objects[m].Size;
+                }
                 if (members.Length == 1) return Single(members[0], query.ParentId);
                 var vias = members.Take(64).Select(m => Via(m, ParentFor(m, query.ParentId))).Distinct().Take(2).ToArray();
                 return new MemoryDominatorNode(type.Key, type.Name, members.Length, retained, shallow, members.Length, null, vias.Length == 1 ? vias[0] : "several owners");
@@ -107,12 +121,14 @@ public sealed partial class HeapAnalysis
             token.ThrowIfCancellationRequested();
             var listed = new MemoryDominatorNode[Math.Min(take, ids.Length)];
             for (var i = 0; i < listed.Length; i++) listed[i] = Single(ids[i], ParentFor(ids[i], query.ParentId));
-            long remaining = 0; for (var i = listed.Length; i < ids.Length; i++) remaining += RetainedBytes[ids[i]];
+            long remaining = 0;
+            for (var i = listed.Length; i < ids.Length; i++) remaining += RetainedBytes[ids[i]];
             return new(query.ParentId, query.TypeKey, ids.Length, query.ParentId is int owner ? RetainedBytes[owner] : total, listed,
                 ids.Length - listed.Length, remaining);
         }
         token.ThrowIfCancellationRequested();
-        var shown = nodes.Take(take).ToArray(); var rest = nodes.Skip(take).ToArray();
+        var shown = nodes.Take(take).ToArray();
+        var rest = nodes.Skip(take).ToArray();
         return new(query.ParentId, query.TypeKey, nodes.Count, query.ParentId is int p ? RetainedBytes[p] : total, shown,
             rest.Sum(n => n.Count), rest.Sum(n => n.RetainedBytes));
 
@@ -131,6 +147,7 @@ public sealed partial class HeapAnalysis
     // The analysis never changes, and every top-level dominator, group and retention request asks for this list. Callers only read it.
     private int[]? _topLevelDominated;
     private int[] TopLevelDominated() => _topLevelDominated ??= FindTopLevelDominated();
+
     private int[] FindTopLevelDominated()
     {
         var result = new List<int>();
@@ -167,12 +184,18 @@ public sealed partial class HeapAnalysis
     {
         ValidateObject(objectId);
         var byType = new Dictionary<int, (int Count, long Bytes)>();
-        var stack = new Stack<int>(); stack.Push(objectId);
-        var visited = 0; var truncated = false;
+        var stack = new Stack<int>();
+        stack.Push(objectId);
+        var visited = 0;
+        var truncated = false;
         while (stack.TryPop(out var node))
         {
             if ((++visited & 4095) == 0) token.ThrowIfCancellationRequested();
-            if (visited > 5_000_000) { truncated = true; break; }
+            if (visited > 5_000_000)
+            {
+                truncated = true;
+                break;
+            }
             var type = _graph.Objects[node].TypeId;
             byType.TryGetValue(type, out var sum);
             byType[type] = (sum.Count + 1, sum.Bytes + _graph.Objects[node].Size);
@@ -191,21 +214,27 @@ public sealed partial class HeapAnalysis
     {
         var maxDepth = Math.Clamp(request.MaxDepth, 1, 12);
         var perLevel = Math.Clamp(request.MaxNodesPerLevel, 2, 20);
-        int[] instances; string title, targetLabel, targetDetail; string? targetKey;
+        int[] instances;
+        string title, targetLabel, targetDetail;
+        string? targetKey;
         if (request.ObjectId is int objectId)
         {
             ValidateObject(objectId);
             instances = [objectId];
             var type = _graph.Types[_graph.Objects[objectId].TypeId];
             title = $"{MemoryLabels.ShortType(type.Name)} @ 0x{_graph.Objects[objectId].Address:X}";
-            targetLabel = MemoryLabels.ShortType(type.Name); targetDetail = type.Name; targetKey = type.Key;
+            targetLabel = MemoryLabels.ShortType(type.Name);
+            targetDetail = type.Name;
+            targetKey = type.Key;
         }
         else if (request.TypeKey is not null && TryGetTypeId(request.TypeKey, out var typeId))
         {
             instances = InstancesOf(typeId).ToArray();
             var type = _graph.Types[typeId];
             title = $"{instances.Length:N0} instances of {MemoryLabels.ShortType(type.Name)}";
-            targetLabel = MemoryLabels.ShortType(type.Name); targetDetail = type.Name; targetKey = type.Key;
+            targetLabel = MemoryLabels.ShortType(type.Name);
+            targetDetail = type.Name;
+            targetKey = type.Key;
         }
         else return new("No type selected", [], [], 0, 0, 0, false);
 
@@ -215,7 +244,8 @@ public sealed partial class HeapAnalysis
         var nodes = new Dictionary<string, FlowNodeBuilder>(StringComparer.Ordinal);
         var links = new Dictionary<(string From, string To), FlowLinkBuilder>();
         var target = Get("target", 0, targetLabel, targetDetail, "Target", targetKey);
-        var unrooted = 0; var multiPathBudget = 1_000;
+        var unrooted = 0;
+        var multiPathBudget = 1_000;
         var search = new PathSearch();
         foreach (var instance in sampled)
         {
@@ -249,13 +279,19 @@ public sealed partial class HeapAnalysis
             var keep = ordered.Where(Pinned).Concat(ordered.Where(n => !Pinned(n))).Take(perLevel - 1).ToHashSet();
             var fold = ordered.Where(n => !keep.Contains(n)).ToArray();
             var other = Get($"other|{level.Key}", level.Key, $"{fold.Length} other types", string.Join(", ", fold.Take(12).Select(n => n.Label)) + (fold.Length > 12 ? ", …" : ""), "Other", null);
-            foreach (var node in fold) { other.Merge(node); folded[node.Key] = other.Key; nodes.Remove(node.Key); }
+            foreach (var node in fold)
+            {
+                other.Merge(node);
+                folded[node.Key] = other.Key;
+                nodes.Remove(node.Key);
+            }
             truncated = true;
         }
         var merged = new Dictionary<(string From, string To), FlowLinkBuilder>();
         foreach (var link in links.Values)
         {
-            var from = folded.GetValueOrDefault(link.From, link.From); var to = folded.GetValueOrDefault(link.To, link.To);
+            var from = folded.GetValueOrDefault(link.From, link.From);
+            var to = folded.GetValueOrDefault(link.To, link.To);
             if (!merged.TryGetValue((from, to), out var into)) merged[(from, to)] = into = new(from, to);
             into.Merge(link);
         }
@@ -325,13 +361,15 @@ public sealed partial class HeapAnalysis
 
     private FlowPath ShortestPath(int instance, int[] parents)
     {
-        var edges = new List<int>(); var at = instance;
+        var edges = new List<int>();
+        var at = instance;
         while (edges.Count < 1024)
         {
             var reference = parents[at];
             if (reference < 0 || reference >= _graph.Edges.Length) return new(edges, reference);
             if (IsStaticEdge(_graph.Edges[reference])) return new(edges, reference);
-            edges.Add(reference); at = _graph.Edges[reference].From;
+            edges.Add(reference);
+            at = _graph.Edges[reference].From;
         }
         return new(edges, parents[at]);
     }
@@ -342,8 +380,11 @@ public sealed partial class HeapAnalysis
     {
         // The collections are reused across the instances of one request.
         var (via, queue, labels) = (search.Via, search.Queue, search.Labels);
-        via.Clear(); queue.Clear(); labels.Clear();
-        via[instance] = -1; queue.Enqueue(instance);
+        via.Clear();
+        queue.Clear();
+        labels.Clear();
+        via[instance] = -1;
+        queue.Enqueue(instance);
         var found = new List<(FlowPath Path, string Label, int Priority)>();
         while (queue.TryDequeue(out var node) && labels.Count < maxPaths * 2 && via.Count < 4_000)
         {
@@ -365,7 +406,8 @@ public sealed partial class HeapAnalysis
                     continue;
                 }
                 if (via.ContainsKey(edge.From)) continue;
-                via[edge.From] = edgeId; queue.Enqueue(edge.From);
+                via[edge.From] = edgeId;
+                queue.Enqueue(edge.From);
                 // Checked here too: one object shared by tens of thousands of referrers would add them all before the loop above looks again.
                 if (via.Count >= 4_000) break;
             }
@@ -400,41 +442,59 @@ public sealed partial class HeapAnalysis
     {
         private readonly Dictionary<int, long> _instances = [];
         private long _sampleBytes = -1;
-        public string Key => key; public int Level => level; public string Label => label; public string Detail => detail;
-        public string Kind => kind; public string? TypeKey => typeKey;
+        public string Key => key;
+        public int Level => level;
+        public string Label => label;
+        public string Detail => detail;
+        public string Kind => kind;
+        public string? TypeKey => typeKey;
         public int Count => _instances.Count;
         public long Bytes { get; private set; }
         public int? Sample { get; private set; }
+
         public void Add(int instance, long bytes, int sample)
         {
             if (_instances.TryAdd(instance, bytes)) Bytes += bytes;
-            if (bytes > _sampleBytes) { _sampleBytes = bytes; Sample = sample; }
+            if (bytes > _sampleBytes)
+            {
+                _sampleBytes = bytes;
+                Sample = sample;
+            }
         }
+
         public void Merge(FlowNodeBuilder other)
         {
             foreach (var (instance, bytes) in other._instances)
                 if (_instances.TryAdd(instance, bytes)) Bytes += bytes;
-            if (other._sampleBytes > _sampleBytes) { _sampleBytes = other._sampleBytes; Sample = other.Sample; }
+            if (other._sampleBytes > _sampleBytes)
+            {
+                _sampleBytes = other._sampleBytes;
+                Sample = other.Sample;
+            }
         }
     }
 
     private sealed class FlowLinkBuilder(string from, string to)
     {
         private readonly Dictionary<int, long> _instances = [];
-        public string From => from; public string To => to;
+        public string From => from;
+        public string To => to;
         public int Count => _instances.Count;
         public long Bytes { get; private set; }
         public Dictionary<string, int> Labels { get; } = new(StringComparer.Ordinal);
+
         public void Add(int instance, long bytes, string label)
         {
             if (_instances.TryAdd(instance, bytes)) Bytes += bytes;
             if (label.Length > 0) Labels[label] = Labels.GetValueOrDefault(label) + 1;
         }
+
         public void Merge(FlowLinkBuilder other)
         {
             foreach (var (instance, bytes) in other._instances) if (_instances.TryAdd(instance, bytes)) Bytes += bytes;
             foreach (var (name, uses) in other.Labels) Labels[name] = Labels.GetValueOrDefault(name) + uses;
         }
+
         public string LabelText => Labels.Count == 0 ? "" : string.Join(", ", Labels.OrderByDescending(l => l.Value).Take(2).Select(l => l.Key)) +
             (Labels.Count > 2 ? $" +{Labels.Count - 2}" : "");
     }

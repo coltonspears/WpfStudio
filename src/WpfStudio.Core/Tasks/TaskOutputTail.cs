@@ -22,7 +22,13 @@ public sealed class TaskOutputTail
     }
 
     /// <summary>Every line written so far, of which only the newest are kept.</summary>
-    public int Total { get { lock (_gate) return _total; } }
+    public int Total
+    {
+        get
+        {
+            lock (_gate) return _total;
+        }
+    }
 
     /// <summary>Reads more of the pseudoconsole's output, colours and cursor moves dropped. From one thread at a time.</summary>
     public void Write(ReadOnlySpan<byte> bytes)

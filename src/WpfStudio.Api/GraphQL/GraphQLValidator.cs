@@ -87,12 +87,18 @@ public static class GraphQLValidator
                 Directives(selection.Directives);
                 switch (selection)
                 {
-                    case GraphQLField field: Field(field, type, following); break;
+                    case GraphQLField field:
+                        Field(field, type, following);
+                        break;
                     case GraphQLFragmentSpread spread:
                         {
                             if (spread.Name.IsMissing) break;
                             var fragment = document.Fragment(spread.Name.Value);
-                            if (fragment is null) { Add($"There is no fragment named {spread.Name.Value} in this document.", spread.Name); break; }
+                            if (fragment is null)
+                            {
+                                Add($"There is no fragment named {spread.Name.Value} in this document.", spread.Name);
+                                break;
+                            }
                             if (schema is not null && type is not null && fragment.TypeCondition is { } condition && schema.Type(condition.Value) is { } conditionType && !Overlaps(type, conditionType))
                                 Add($"{spread.Name.Value} is on {condition.Value}, which a {type.Name} can never be.", spread.Name);
                             // Variables a fragment uses count as used by the operation that spreads it.
@@ -110,7 +116,11 @@ public static class GraphQLValidator
                             {
                                 inner = schema.Type(condition.Value);
                                 if (inner is null) Add($"There is no type named {condition.Value}.{Suggest(condition.Value, schema.TypeNames)}", condition);
-                                else if (!inner.IsComposite) { Add($"{condition.Value} is a {inner.KindLabel}, with no fields to select.", condition); inner = null; }
+                                else if (!inner.IsComposite)
+                                {
+                                    Add($"{condition.Value} is a {inner.KindLabel}, with no fields to select.", condition);
+                                    inner = null;
+                                }
                                 else if (type is not null && !Overlaps(type, inner)) Add($"A {type.Name} can never be a {condition.Value}.", condition);
                             }
                             if (inline.SelectionSet is { } inlineSet) SelectionSet(inlineSet, inner, following);
@@ -138,7 +148,9 @@ public static class GraphQLValidator
                         CollectVariables(field.Arguments, used);
                         if (field.SelectionSet is { } inner) CollectVariables(inner, used, following);
                         break;
-                    case GraphQLInlineFragment { SelectionSet: { } inlineSet }: CollectVariables(inlineSet, used, following); break;
+                    case GraphQLInlineFragment { SelectionSet: { } inlineSet }:
+                        CollectVariables(inlineSet, used, following);
+                        break;
                     case GraphQLFragmentSpread spread when document.Fragment(spread.Name.Value) is { SelectionSet: { } fragmentSet } && following.Add(spread.Name.Value):
                         CollectVariables(fragmentSet, used, following);
                         following.Remove(spread.Name.Value);
@@ -157,9 +169,15 @@ public static class GraphQLValidator
         {
             switch (value)
             {
-                case GraphQLVariableValue variable: used.Add(variable.Name.Value); break;
-                case GraphQLListValue list: foreach (var item in list.Items) CollectVariables(item, used); break;
-                case GraphQLObjectValue objectValue: foreach (var field in objectValue.Fields) CollectVariables(field.Value, used); break;
+                case GraphQLVariableValue variable:
+                    used.Add(variable.Name.Value);
+                    break;
+                case GraphQLListValue list:
+                    foreach (var item in list.Items) CollectVariables(item, used);
+                    break;
+                case GraphQLObjectValue objectValue:
+                    foreach (var field in objectValue.Fields) CollectVariables(field.Value, used);
+                    break;
             }
         }
 
@@ -228,7 +246,11 @@ public static class GraphQLValidator
                 // In a fragment the operation is not known, so its variables cannot be checked.
                 if (_operation is null) return;
                 var definition = _operation.Variable(variable.Name.Value);
-                if (definition is null) { Add($"${variable.Name.Value} is not defined: add it to the operation's variables, as (${variable.Name.Value}: Type).", variable); return; }
+                if (definition is null)
+                {
+                    Add($"${variable.Name.Value} is not defined: add it to the operation's variables, as (${variable.Name.Value}: Type).", variable);
+                    return;
+                }
                 if (expected is null || definition.Type is null || schema is null) return;
                 var actual = definition.Type.ToTypeRef();
                 if (!Allowed(actual, definition.DefaultValue is not null and not GraphQLScalarValue { Kind: GraphQLScalarKind.Null }, expected))
@@ -262,7 +284,11 @@ public static class GraphQLValidator
                     else Add($"{what} takes a {type.Name} value, such as {type.EnumValues.FirstOrDefault()?.Name ?? "ONE_OF_ITS_VALUES"}.", value);
                     break;
                 case GraphQLTypeKind.InputObject:
-                    if (value is not GraphQLObjectValue objectValue) { Add($"{what} takes a {type.Name} object, written {{ field: value }}.", value); break; }
+                    if (value is not GraphQLObjectValue objectValue)
+                    {
+                        Add($"{what} takes a {type.Name} object, written {{ field: value }}.", value);
+                        break;
+                    }
                     foreach (var field in objectValue.Fields)
                     {
                         if (field.Name.IsMissing) continue;
@@ -326,7 +352,11 @@ public static class GraphQLValidator
         {
             if (Math.Abs(candidate.Length - typed.Length) > limit) continue;
             var distance = Distance(typed, candidate);
-            if (distance < bestDistance) { best = candidate; bestDistance = distance; }
+            if (distance < bestDistance)
+            {
+                best = candidate;
+                bestDistance = distance;
+            }
         }
         if (best is not null && bestDistance <= limit) return $" Did you mean {best}?";
         best = candidates.FirstOrDefault(candidate => candidate.Equals(typed, StringComparison.OrdinalIgnoreCase));

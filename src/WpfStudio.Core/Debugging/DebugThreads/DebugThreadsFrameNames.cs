@@ -16,7 +16,11 @@ public static class DebugThreadsFrameNames
         if (IsPlaceholder(text)) return text;
         var paren = text.IndexOf('(', StringComparison.Ordinal);
         var bang = text.IndexOf('!', StringComparison.Ordinal);
-        if (bang >= 0 && (paren < 0 || bang < paren)) { text = text[(bang + 1)..]; paren = text.IndexOf('(', StringComparison.Ordinal); }
+        if (bang >= 0 && (paren < 0 || bang < paren))
+        {
+            text = text[(bang + 1)..];
+            paren = text.IndexOf('(', StringComparison.Ordinal);
+        }
         if (paren >= 0) text = text[..paren];
         var plain = new StringBuilder(text.Length);
         for (var index = 0; index < text.Length; index++)
@@ -78,7 +82,11 @@ public static class DebugThreadsFrameNames
         var (type, method) = Split(normalized);
         var segments = type.Length == 0 ? new List<string>() : [.. type.Split('.')];
         // Ns.OrdersViewModel.<LoadAsync>d__5.MoveNext is OrdersViewModel.LoadAsync.
-        if (segments.Count > 0 && CompilerName(segments[^1]) is { } stateMachine && segments[^1].Contains(">d__", StringComparison.Ordinal)) { method = stateMachine; segments.RemoveAt(segments.Count - 1); }
+        if (segments.Count > 0 && CompilerName(segments[^1]) is { } stateMachine && segments[^1].Contains(">d__", StringComparison.Ordinal))
+        {
+            method = stateMachine;
+            segments.RemoveAt(segments.Count - 1);
+        }
         // A lambda <Load>b__0_0 or local function <Load>g__Helper|0_0, in the type itself or in a <>c class of it.
         else if (CompilerName(method) is { } outer)
         {
@@ -156,7 +164,11 @@ internal sealed class DebugThreadsRuleIndex<T>
     {
         if (name.Type.Length > 0 && byType.TryGetValue(DebugThreadsFrameNames.LastSegment(name.Type), out var list))
             foreach (var (type, method, candidate) in list)
-                if (DebugThreadsFrameNames.Matches(name.Type, name.Method, type, method)) { value = candidate; return true; }
+                if (DebugThreadsFrameNames.Matches(name.Type, name.Method, type, method))
+                {
+                    value = candidate;
+                    return true;
+                }
         value = default!;
         return false;
     }

@@ -67,7 +67,11 @@ public sealed class XamlProjectAnalysisIntegrationTests
         var changed = await fixture.Client.AnalyzeXamlProjectAsync(new(3, [new(path, overlay, 7)]));
         AssertMissingMember(FileResult(changed, path, fixture.Projects[0]), overlay, "Title");
         Assert.Empty(FileResult(changed, path, fixture.Projects[1]).Diagnostics);
-        Assert.All(changed.Files, file => { Assert.Equal(7, file.Version); Assert.Equal(Hash(overlay), file.TextHash); });
+        Assert.All(changed.Files, file =>
+        {
+            Assert.Equal(7, file.Version);
+            Assert.Equal(Hash(overlay), file.TextHash);
+        });
         Assert.Equal(xaml, await File.ReadAllTextAsync(path));
     }
 
@@ -247,7 +251,14 @@ public sealed class XamlProjectAnalysisIntegrationTests
             Assert.False(refresh.Truncated);
             Assert.Equal(0, refresh.PendingFiles);
         }
-        finally { try { Directory.Delete(directory, true); } catch (IOException) { } catch (UnauthorizedAccessException) { } }
+        finally
+        {
+            try
+            {
+                Directory.Delete(directory, true);
+            }
+            catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
     }
 
     [Fact]
@@ -267,12 +278,22 @@ public sealed class XamlProjectAnalysisIntegrationTests
             await File.AppendAllTextAsync(Path.Combine(directory, "Type999.cs"), "// changed");
             int reports = 0;
             var both = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            client.SemanticStateChanged += (_, _) => { if (Interlocked.Increment(ref reports) == 2) both.TrySetResult(); };
+            client.SemanticStateChanged += (_, _) =>
+            {
+                if (Interlocked.Increment(ref reports) == 2) both.TrySetResult();
+            };
 
             await client.FindSymbolReferencesAsync(new(source, (await File.ReadAllTextAsync(source)).IndexOf("Type0", StringComparison.Ordinal), 0));
             await both.Task.WaitAsync(TimeSpan.FromSeconds(30));
         }
-        finally { try { Directory.Delete(directory, true); } catch (IOException) { } catch (UnauthorizedAccessException) { } }
+        finally
+        {
+            try
+            {
+                Directory.Delete(directory, true);
+            }
+            catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
     }
 
     [Fact]
@@ -437,6 +458,7 @@ public sealed class XamlProjectAnalysisIntegrationTests
 
     private static string Hash(string text) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
     private static string Model(string property) => $"namespace Fixture; public class ViewModel {{ public string {property} => \"value\"; }}";
+
     private static string View(params string[] bindings) =>
         "<View xmlns:vm='clr-namespace:Fixture' xmlns:d='http://schemas.microsoft.com/expression/blend/2008' d:DataContext='{d:DesignInstance vm:ViewModel}'>"
         + string.Concat(bindings.Select(binding => "<Label Text='{Binding " + binding + "}'/>")) + "</View>";
@@ -457,7 +479,13 @@ public sealed class XamlProjectAnalysisIntegrationTests
     private sealed class Fixture : IAsyncDisposable
     {
         private Fixture(string directory, string[] projects, string[] models, WorkspaceClient client)
-        { DirectoryPath = directory; Projects = projects; Models = models; Client = client; }
+        {
+            DirectoryPath = directory;
+            Projects = projects;
+            Models = models;
+            Client = client;
+        }
+
         private string DirectoryPath { get; }
         public string[] Projects { get; }
         public string[] Models { get; }
@@ -478,7 +506,8 @@ public sealed class XamlProjectAnalysisIntegrationTests
                 Directory.CreateDirectory(folder);
                 string project = Path.Combine(folder, name + ".csproj");
                 string model = Path.Combine(folder, "ViewModel.cs");
-                projects.Add(project); models.Add(model);
+                projects.Add(project);
+                models.Add(model);
                 await File.WriteAllTextAsync(project, "<Project Sdk='Microsoft.NET.Sdk'><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup><ItemGroup><None Include='../Views/*.xaml' Link='Views/%(Filename)%(Extension)' /></ItemGroup></Project>");
                 await File.WriteAllTextAsync(model, Model(name == "First" ? "Name" : "Title"));
                 if (additionalModel)
@@ -498,7 +527,11 @@ public sealed class XamlProjectAnalysisIntegrationTests
                 Assert.DoesNotContain(loaded.Issues, issue => issue.Severity == "Error");
                 return new(directory, projects.ToArray(), models.ToArray(), client);
             }
-            catch { await client.DisposeAsync(); throw; }
+            catch
+            {
+                await client.DisposeAsync();
+                throw;
+            }
         }
 
         public static async Task<Fixture> CreateReferencedAsync(string xaml)
@@ -526,7 +559,11 @@ public sealed class XamlProjectAnalysisIntegrationTests
                 Assert.Equal(2, loaded.Projects.Count);
                 return new(directory, [consumer, models], [model], client);
             }
-            catch { await client.DisposeAsync(); throw; }
+            catch
+            {
+                await client.DisposeAsync();
+                throw;
+            }
         }
 
         public ValueTask DisposeAsync() => Client.DisposeAsync();

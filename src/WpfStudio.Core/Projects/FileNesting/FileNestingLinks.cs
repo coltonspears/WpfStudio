@@ -46,7 +46,10 @@ public sealed class FileNestingLinks
             }
             return links;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return None; }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return None;
+        }
     }
 
     private const int CachedProjects = 256;
@@ -57,8 +60,14 @@ public sealed class FileNestingLinks
     {
         if (!projectText.Contains("DependentUpon", StringComparison.OrdinalIgnoreCase)) return None;
         XDocument document;
-        try { document = XDocument.Parse(projectText); }
-        catch (XmlException) { return None; }
+        try
+        {
+            document = XDocument.Parse(projectText);
+        }
+        catch (XmlException)
+        {
+            return None;
+        }
         var projectDirectory = Path.GetDirectoryName(Path.GetFullPath(projectPath))!;
         var byFolder = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
         foreach (var item in document.Descendants().Where(element => element.Parent?.Name.LocalName == "ItemGroup"))
@@ -85,7 +94,13 @@ public sealed class FileNestingLinks
     /// <summary>The full path a literal names from <paramref name="directory"/>; project files write backslashes, which mean the same on every system.</summary>
     private static string? Resolve(string value, string directory)
     {
-        try { return Path.GetFullPath(value.Replace('\\', Path.DirectorySeparatorChar).Replace('/', Path.DirectorySeparatorChar), directory); }
-        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException) { return null; }
+        try
+        {
+            return Path.GetFullPath(value.Replace('\\', Path.DirectorySeparatorChar).Replace('/', Path.DirectorySeparatorChar), directory);
+        }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return null;
+        }
     }
 }

@@ -106,6 +106,9 @@ public static class JsonTree
             var matches = parsed!.Select(document.RootElement);
             return matches.Count == 0 ? null : matches[0].ValueKind == JsonValueKind.String ? matches[0].GetString() : matches[0].GetRawText();
         }
-        catch (JsonException) { return null; }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 }

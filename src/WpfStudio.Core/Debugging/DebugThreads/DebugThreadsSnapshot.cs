@@ -55,6 +55,7 @@ public enum DebugThreadsActivity
 public sealed record DebugThreadsWaitHint(DebugThreadsActivity Activity, int FrameIndex = -1, int CallerIndex = -1)
 {
     public string Text => DebugThreadsRules.Describe(Activity);
+
     /// <summary>True for a thread that cannot go on until something else happens; an idle thread is not blocked.</summary>
     public bool IsBlocked => Activity is DebugThreadsActivity.WaitingForLock or DebugThreadsActivity.WaitingForTask or DebugThreadsActivity.WaitingForUiThread
         or DebugThreadsActivity.WaitingForSignal or DebugThreadsActivity.Sleeping or DebugThreadsActivity.WaitingForThread or DebugThreadsActivity.ReadingOrWriting;

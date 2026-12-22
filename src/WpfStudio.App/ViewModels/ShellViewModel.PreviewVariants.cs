@@ -20,8 +20,6 @@ namespace WpfStudio.App.ViewModels;
 /// </summary>
 public sealed partial class ShellViewModel : IPreviewVariantHost
 {
-    private WorkspaceStateStore<PreviewVariantChoices>? _previewVariantChoices;
-
     /// <summary>The preview variants overlay; null until it is first opened.</summary>
     public PreviewVariantsViewModel? PreviewVariants { get; private set; }
 
@@ -35,7 +33,11 @@ public sealed partial class ShellViewModel : IPreviewVariantHost
         if (PreviewVariants is null)
         {
             // Nothing is built for a request that cannot open.
-            if (((IPreviewVariantHost)this).ActiveView(out string? problem) is null) { Status = problem!; return Task.CompletedTask; }
+            if (((IPreviewVariantHost)this).ActiveView(out string? problem) is null)
+            {
+                Status = problem!;
+                return Task.CompletedTask;
+            }
             var variants = PreviewVariants = new(this, () => PreviewVariantClients());
             OnPropertyChanged(nameof(PreviewVariants));
             Messenger.Register<PreviewVariantsViewModel, WorkspaceChangedMessage>(variants, static (overlay, message) => overlay.WorkspaceChanged(message.Workspace?.Path));
@@ -101,5 +103,5 @@ public sealed partial class ShellViewModel : IPreviewVariantHost
     Task IPreviewVariantHost.SaveChoicesAsync(string workspacePath, PreviewVariantChoices choices, CancellationToken token) =>
         PreviewVariantChoiceStore.SaveAsync(workspacePath, [choices], token);
 
-    private WorkspaceStateStore<PreviewVariantChoices> PreviewVariantChoiceStore => _previewVariantChoices ??= new("preview-variants", _paths.DataDirectory);
+    private WorkspaceStateStore<PreviewVariantChoices> PreviewVariantChoiceStore => field ??= new("preview-variants", _paths.DataDirectory);
 }

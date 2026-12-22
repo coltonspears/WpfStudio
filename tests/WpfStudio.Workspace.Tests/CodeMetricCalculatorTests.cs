@@ -14,6 +14,7 @@ public sealed class CodeMetricCalculatorTests
 {
     private static readonly IReadOnlyList<MetadataReference> PlatformReferences = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
         .Split(Path.PathSeparator).Select(path => MetadataReference.CreateFromFile(path)).ToArray();
+
     private static readonly string Folder = Path.Combine(Path.GetTempPath(), "WpfStudio.CodeMetricFixture");
 
     [Theory]

@@ -53,6 +53,7 @@ public sealed class EditorToolProvider(IEditorHost host, IStudioHost studio) : I
     public string Id => "editor";
     public string Title => "Open documents";
     public string Summary => "See which files are open, where the caret and selection are, read a document with its unsaved edits, and save all.";
+
     public string Instructions =>
         """
         The user edits in the IDE while you edit files on disk. A document that editor_state lists as dirty holds text that is not on disk: read it with editor_read, not from the file, and do not overwrite that file while it is dirty, or the user is asked which version to keep. Saving is the user's: editor_save_all works only when they turned on 'Agents may save open documents' under Settings > Agents; otherwise ask them to save.

@@ -42,7 +42,9 @@ internal sealed partial class RunningInspector
             }).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
-        { return Unavailable("The data could not be captured: " + Limit(exception.GetBaseException().Message, 1500)); }
+        {
+            return Unavailable("The data could not be captured: " + Limit(exception.GetBaseException().Message, 1500));
+        }
     }
 
     /// <summary>

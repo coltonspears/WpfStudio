@@ -111,7 +111,10 @@ public sealed class XamlAccessibilitySettings
     private static string? KeepIfDamaged(string path)
     {
         if (!File.Exists(path)) return null;
-        try { if (TryParse(File.ReadAllText(path), out _, out _)) return null; }
+        try
+        {
+            if (TryParse(File.ReadAllText(path), out _, out _)) return null;
+        }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
         var directory = Path.GetDirectoryName(path) ?? "";
         var stem = Path.GetFileNameWithoutExtension(path);

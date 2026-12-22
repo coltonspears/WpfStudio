@@ -51,10 +51,19 @@ internal static class ApiDataRunCsv
         var started = false;
         foreach (var c in text)
         {
-            if (c == '"') { quoted = !quoted; started = true; continue; }
+            if (c == '"')
+            {
+                quoted = !quoted;
+                started = true;
+                continue;
+            }
             if (quoted) continue;
             // Blank lines before the header do not end it.
-            if (c is '\r' or '\n') { if (started) break; continue; }
+            if (c is '\r' or '\n')
+            {
+                if (started) break;
+                continue;
+            }
             if (c == ',') commas++;
             else if (c == ';') semicolons++;
             else if (c == '\t') tabs++;
@@ -83,7 +92,11 @@ internal static class ApiDataRunCsv
                     var (field, wasQuoted) = Field();
                     fields.Add(field);
                     quoted |= wasQuoted;
-                    if (_at < text.Length && text[_at] == separator) { _at++; continue; }
+                    if (_at < text.Length && text[_at] == separator)
+                    {
+                        _at++;
+                        continue;
+                    }
                     EndOfLine();
                     break;
                 }
@@ -111,7 +124,12 @@ internal static class ApiDataRunCsv
                 var c = text[_at];
                 if (c == '"')
                 {
-                    if (_at + 1 < text.Length && text[_at + 1] == '"') { value.Append('"'); _at += 2; continue; }
+                    if (_at + 1 < text.Length && text[_at + 1] == '"')
+                    {
+                        value.Append('"');
+                        _at += 2;
+                        continue;
+                    }
                     _at++;
                     break;
                 }

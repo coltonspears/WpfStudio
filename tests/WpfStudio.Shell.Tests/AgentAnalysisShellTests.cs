@@ -85,6 +85,7 @@ public sealed class AgentAffectedTestsShellTests
           </ItemGroup>
         </Project>
         """;
+
     private const string Tests = "using Xunit;\nnamespace Shop.Tests;\npublic class CartTests\n{\n    [Fact] public void Counts() { }\n}\n";
 
     [Fact]

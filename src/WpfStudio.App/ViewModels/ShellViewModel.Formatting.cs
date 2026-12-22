@@ -31,12 +31,24 @@ public sealed partial class ShellViewModel
     private async Task FormatActiveDocumentAsync()
     {
         if (ActiveDocument is not { } editor) return;
-        if (editor.IsReadOnly) { Status = "This document is read-only."; return; }
-        if (!editor.IsXaml && !editor.IsCSharp) { Status = "Format document is available for C# and XAML."; return; }
+        if (editor.IsReadOnly)
+        {
+            Status = "This document is read-only.";
+            return;
+        }
+        if (!editor.IsXaml && !editor.IsCSharp)
+        {
+            Status = "Format document is available for C# and XAML.";
+            return;
+        }
         EnsureCodeActionTargetEditable(editor.State.Path);
         if (editor.IsCSharp)
         {
-            if (!_workspace.IsConnected) { Status = "C# formatting is unavailable while the language worker is disconnected."; return; }
+            if (!_workspace.IsConnected)
+            {
+                Status = "C# formatting is unavailable while the language worker is disconnected.";
+                return;
+            }
             var current = CaptureFormattingContext(editor, usesSemanticContext: false);
             await editor.SyncAsync(_lifetime.Token);
             await _dispatcher.InvokeAsync(() => { }, _lifetime.Token);
@@ -51,8 +63,14 @@ public sealed partial class ShellViewModel
         string? fallbackReason = useProjectTypes ? null : "Project types are unavailable; conservative XAML formatting was used.";
         if (useProjectTypes)
         {
-            try { await SynchronizeSymbolBuffersAsync(editor); }
-            catch (OperationCanceledException) { throw; }
+            try
+            {
+                await SynchronizeSymbolBuffersAsync(editor);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
             catch (Exception exception)
             {
                 if (!inputsCurrent()) throw new InvalidOperationException("The document or formatting context changed. Request formatting again.");

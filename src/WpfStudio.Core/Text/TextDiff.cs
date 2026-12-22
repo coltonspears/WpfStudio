@@ -38,7 +38,9 @@ public sealed partial class TextDiff
     private TextDiff(DiffRow[] rows, int oldLineCount, int newLineCount, bool exact)
     {
         _rows = rows;
-        OldLineCount = oldLineCount; NewLineCount = newLineCount; IsExact = exact;
+        OldLineCount = oldLineCount;
+        NewLineCount = newLineCount;
+        IsExact = exact;
         var blocks = new List<int>();
         for (int i = 0; i < rows.Length; i++)
         {
@@ -67,7 +69,11 @@ public sealed partial class TextDiff
         var oldLines = SplitLines(before);
         var newLines = SplitLines(after);
         var ids = new Dictionary<string, int>(StringComparer.Ordinal);
-        int Id(string line) { if (!ids.TryGetValue(line, out var id)) ids[line] = id = ids.Count; return id; }
+        int Id(string line)
+        {
+            if (!ids.TryGetValue(line, out var id)) ids[line] = id = ids.Count;
+            return id;
+        }
         var a = oldLines.Select(Id).ToArray();
         var b = newLines.Select(Id).ToArray();
         var ops = Myers.Diff(a, b, maxEditDistance, out bool exact, cancellationToken);
@@ -88,7 +94,8 @@ public sealed partial class TextDiff
                 rows.Add(new(DiffRowKind.Removed, deleted[i] + 1, null, oldLines[deleted[i]], "", [], []));
             for (int i = paired; i < inserted.Count; i++)
                 rows.Add(new(DiffRowKind.Added, null, inserted[i] + 1, "", newLines[inserted[i]], [], []));
-            deleted.Clear(); inserted.Clear();
+            deleted.Clear();
+            inserted.Clear();
         }
         foreach (var op in ops)
         {
@@ -98,8 +105,12 @@ public sealed partial class TextDiff
                     Flush();
                     rows.Add(new(DiffRowKind.Unchanged, op.OldIndex + 1, op.NewIndex + 1, oldLines[op.OldIndex], newLines[op.NewIndex], [], []));
                     break;
-                case Myers.OpKind.Delete: deleted.Add(op.OldIndex); break;
-                default: inserted.Add(op.NewIndex); break;
+                case Myers.OpKind.Delete:
+                    deleted.Add(op.OldIndex);
+                    break;
+                default:
+                    inserted.Add(op.NewIndex);
+                    break;
             }
         }
         Flush();
@@ -136,7 +147,11 @@ public sealed partial class TextDiff
         while (start < text.Length)
         {
             int end = text.AsSpan(start).IndexOfAny('\r', '\n');
-            if (end < 0) { lines.Add(text[start..]); break; }
+            if (end < 0)
+            {
+                lines.Add(text[start..]);
+                break;
+            }
             end += start;
             lines.Add(text[start..end]);
             start = text[end] == '\r' && end + 1 < text.Length && text[end + 1] == '\n' ? end + 2 : end + 1;
@@ -152,7 +167,11 @@ public sealed partial class TextDiff
         var oldTokens = Tokens(oldText);
         var newTokens = Tokens(newText);
         var ids = new Dictionary<string, int>(StringComparer.Ordinal);
-        int Id(string token) { if (!ids.TryGetValue(token, out var id)) ids[token] = id = ids.Count; return id; }
+        int Id(string token)
+        {
+            if (!ids.TryGetValue(token, out var id)) ids[token] = id = ids.Count;
+            return id;
+        }
         var ops = Myers.Diff(oldTokens.Select(t => Id(t.Text)).ToArray(), newTokens.Select(t => Id(t.Text)).ToArray(), 400, out _);
         var oldSpans = new List<DiffSpan>();
         var newSpans = new List<DiffSpan>();
@@ -220,8 +239,16 @@ internal static class Myers
     {
         var result = new List<Op>();
         if (n == 0 && m == 0) return result;
-        if (n == 0) { for (int j = 0; j < m; j++) result.Add(new(OpKind.Insert, -1, offset + j)); return result; }
-        if (m == 0) { for (int i = 0; i < n; i++) result.Add(new(OpKind.Delete, offset + i, -1)); return result; }
+        if (n == 0)
+        {
+            for (int j = 0; j < m; j++) result.Add(new(OpKind.Insert, -1, offset + j));
+            return result;
+        }
+        if (m == 0)
+        {
+            for (int i = 0; i < n; i++) result.Add(new(OpKind.Delete, offset + i, -1));
+            return result;
+        }
         int max = n + m;
         int limit = Math.Min(max, Math.Max(1, maxEditDistance));
         var v = new int[2 * max + 3];
@@ -239,9 +266,17 @@ internal static class Myers
             {
                 int x = k == -d || (k != d && v[center + k - 1] < v[center + k + 1]) ? v[center + k + 1] : v[center + k - 1] + 1;
                 int y = x - k;
-                while (x < n && y < m && a[offset + x] == b[offset + y]) { x++; y++; }
+                while (x < n && y < m && a[offset + x] == b[offset + y])
+                {
+                    x++;
+                    y++;
+                }
                 v[center + k] = x;
-                if (x >= n && y >= m) { found = d; break; }
+                if (x >= n && y >= m)
+                {
+                    found = d;
+                    break;
+                }
             }
         }
         if (found < 0) return null;
@@ -254,13 +289,19 @@ internal static class Myers
             int prevK = k == -d || (k != d && At(k - 1) < At(k + 1)) ? k + 1 : k - 1;
             int prevX = d == 0 ? 0 : At(prevK);
             int prevY = prevX - prevK;
-            while (cx > prevX && cy > prevY) { cx--; cy--; result.Add(new(OpKind.Equal, offset + cx, offset + cy)); }
+            while (cx > prevX && cy > prevY)
+            {
+                cx--;
+                cy--;
+                result.Add(new(OpKind.Equal, offset + cx, offset + cy));
+            }
             if (d > 0)
             {
                 if (cx == prevX) result.Add(new(OpKind.Insert, -1, offset + prevY));
                 else result.Add(new(OpKind.Delete, offset + prevX, -1));
             }
-            cx = prevX; cy = prevY;
+            cx = prevX;
+            cy = prevY;
         }
         result.Reverse();
         return result;

@@ -58,9 +58,17 @@ public static class SelectionRanges
             if (open >= 0)
                 for (int i = open + 1; i < lineEnd; i++)
                 {
-                    if (text[i] == '\\') { i++; continue; }
+                    if (text[i] == '\\')
+                    {
+                        i++;
+                        continue;
+                    }
                     if (text[i] != '"') continue;
-                    if (i >= selection.End) { yield return new(open + 1, i - open - 1); yield return new(open, i + 1 - open); }
+                    if (i >= selection.End)
+                    {
+                        yield return new(open + 1, i - open - 1);
+                        yield return new(open, i + 1 - open);
+                    }
                     break;
                 }
         }

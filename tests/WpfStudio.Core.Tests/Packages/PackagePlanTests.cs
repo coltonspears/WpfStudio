@@ -7,7 +7,13 @@ public sealed class PackagePlanTests
     private readonly Dictionary<string, string> _files = new(StringComparer.OrdinalIgnoreCase);
     private readonly string _root = Path.Combine(Path.GetTempPath(), "package-plan");
     private string? Read(string path) => _files.GetValueOrDefault(Path.GetFullPath(path));
-    private string File(string relative, string text) { var path = Path.GetFullPath(Path.Combine(_root, relative)); _files[path] = text; return path; }
+
+    private string File(string relative, string text)
+    {
+        var path = Path.GetFullPath(Path.Combine(_root, relative));
+        _files[path] = text;
+        return path;
+    }
 
     // This file's line endings are CRLF in a Windows checkout. The fixture uses LF there too, as the expected text does.
     private static readonly string CentralProps = """
@@ -88,7 +94,12 @@ public sealed class PackagePlanTests
         var project = File("A/A.csproj", "<Project><ItemGroup><PackageReference Include=\"A\" Version=\"1.0.0\" /></ItemGroup></Project>");
         var reads = 0;
         // A change on disk after the first read must not become the Before of the edit, or the write would not notice it.
-        var plan = new PackageEditPlanner(path => { var text = Read(path); if (text is not null && path == project && reads++ > 0) return text + "<!-- changed -->"; return text; })
+        var plan = new PackageEditPlanner(path =>
+        {
+            var text = Read(path);
+            if (text is not null && path == project && reads++ > 0) return text + "<!-- changed -->";
+            return text;
+        })
             .SetVersions([new(project, "A", "2.0.0")]);
         var file = Assert.Single(plan.Files);
         Assert.Equal(_files[project], file.Before);
@@ -199,8 +210,10 @@ public sealed class PackageEditFileTests : IDisposable
     [Fact]
     public async Task AFileChangedSinceThePlanStopsTheWholeWrite()
     {
-        var first = Path.Combine(_root, "A.csproj"); var second = Path.Combine(_root, "B.csproj");
-        await File.WriteAllTextAsync(first, "<Project />"); await File.WriteAllTextAsync(second, "<Project />");
+        var first = Path.Combine(_root, "A.csproj");
+        var second = Path.Combine(_root, "B.csproj");
+        await File.WriteAllTextAsync(first, "<Project />");
+        await File.WriteAllTextAsync(second, "<Project />");
         var plan = new PackageEditPlan([new(first, "<Project />", "<Project></Project>", ""), new(second, "<Project/>", "<Project></Project>", "")], []);
         var error = await Assert.ThrowsAsync<IOException>(() => PackageEditFiles.WriteAsync(plan, default));
         Assert.Contains("B.csproj", error.Message);
@@ -226,8 +239,10 @@ public sealed class PackageEditFileTests : IDisposable
     [Fact]
     public async Task AReadOnlyFileStopsTheWholeWrite()
     {
-        var first = Path.Combine(_root, "A.csproj"); var second = Path.Combine(_root, "B.csproj");
-        await File.WriteAllTextAsync(first, "<Project />"); await File.WriteAllTextAsync(second, "<Project />");
+        var first = Path.Combine(_root, "A.csproj");
+        var second = Path.Combine(_root, "B.csproj");
+        await File.WriteAllTextAsync(first, "<Project />");
+        await File.WriteAllTextAsync(second, "<Project />");
         File.SetAttributes(second, FileAttributes.ReadOnly);
         try
         {
@@ -236,7 +251,10 @@ public sealed class PackageEditFileTests : IDisposable
             Assert.Contains("B.csproj is read-only", error.Message);
             Assert.Equal("<Project />", await File.ReadAllTextAsync(first));
         }
-        finally { File.SetAttributes(second, FileAttributes.Normal); }
+        finally
+        {
+            File.SetAttributes(second, FileAttributes.Normal);
+        }
     }
 
     [Fact]

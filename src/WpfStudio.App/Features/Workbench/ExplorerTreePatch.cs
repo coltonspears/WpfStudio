@@ -25,7 +25,8 @@ internal sealed class ExplorerTreePatch
     /// <param name="nesting">How the tree nests files now: a file added to it goes under the file it belongs to.</param>
     public ExplorerTreePatch(ObservableCollection<ExplorerNode> roots, Func<FileNestingMode>? nesting = null)
     {
-        _roots = roots; _nesting = nesting ?? (() => FileNestingMode.Off);
+        _roots = roots;
+        _nesting = nesting ?? (() => FileNestingMode.Off);
         _roots.CollectionChanged += OnRootsChanged;
     }
 
@@ -54,7 +55,11 @@ internal sealed class ExplorerTreePatch
     public bool Select(string path, string? projectPath)
     {
         foreach (var root in _roots)
-            if (Find(root, Path.GetFullPath(path), projectPath) is { } node) { node.IsSelected = true; return true; }
+            if (Find(root, Path.GetFullPath(path), projectPath) is { } node)
+            {
+                node.IsSelected = true;
+                return true;
+            }
         return false;
     }
 
@@ -66,7 +71,11 @@ internal sealed class ExplorerTreePatch
         if (node.Directory is { } directory && node.Kind != ExplorerNodeKind.Solution && !IsUnder(path, directory)) return null;
         if (!node.HasLoadedChildren) node.IsExpanded = true;
         foreach (var child in node.Children.ToArray())
-            if (Find(child, path, projectPath) is { } found) { node.IsExpanded = true; return found; }
+            if (Find(child, path, projectPath) is { } found)
+            {
+                node.IsExpanded = true;
+                return found;
+            }
         return null;
     }
 
@@ -131,7 +140,11 @@ internal sealed class ExplorerTreePatch
     {
         foreach (var nested in file.Children.ToArray())
         {
-            if (!IsRemoved(nested.Path)) { Prune(folder, nested); continue; }
+            if (!IsRemoved(nested.Path))
+            {
+                Prune(folder, nested);
+                continue;
+            }
             file.Children.Remove(nested);
             foreach (var orphan in Survivors(nested)) Insert(folder, orphan);
         }
@@ -145,7 +158,11 @@ internal sealed class ExplorerTreePatch
         {
             removed.Children.Remove(nested);
             if (IsRemoved(nested.Path)) survivors.AddRange(Survivors(nested));
-            else { survivors.Add(nested); PruneOwn(nested, survivors); }
+            else
+            {
+                survivors.Add(nested);
+                PruneOwn(nested, survivors);
+            }
         }
         return survivors;
     }
@@ -155,7 +172,11 @@ internal sealed class ExplorerTreePatch
     {
         foreach (var nested in file.Children.ToArray())
         {
-            if (!IsRemoved(nested.Path)) { PruneOwn(nested, survivors); continue; }
+            if (!IsRemoved(nested.Path))
+            {
+                PruneOwn(nested, survivors);
+                continue;
+            }
             file.Children.Remove(nested);
             survivors.AddRange(Survivors(nested));
         }
@@ -172,7 +193,8 @@ internal sealed class ExplorerTreePatch
     private void OnWaitingNodeChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName != nameof(ExplorerNode.IsExpanded) || sender is not ExplorerNode node || !node.HasLoadedChildren) return;
-        node.PropertyChanged -= OnWaitingNodeChanged; _waiting.Remove(node);
+        node.PropertyChanged -= OnWaitingNodeChanged;
+        _waiting.Remove(node);
         Patch(node);
     }
 
@@ -198,7 +220,11 @@ internal sealed class ExplorerTreePatch
         var index = 0;
         foreach (var child in parent.Children)
         {
-            if (child.Kind is ExplorerNodeKind.Dependencies) { index++; continue; }
+            if (child.Kind is ExplorerNodeKind.Dependencies)
+            {
+                index++;
+                continue;
+            }
             var before = node.IsFolder == child.IsFolder ? string.Compare(child.Name, node.Name, StringComparison.OrdinalIgnoreCase) < 0 : child.IsFolder;
             if (!before) break;
             index++;

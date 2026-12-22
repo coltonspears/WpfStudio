@@ -23,7 +23,9 @@ internal interface ILaunchSetPlumbing
 internal sealed class LaunchSetPlumbing(BuildService build, DebuggerViewModel debugger) : ILaunchSetPlumbing
 {
     public Task<BuildResult> RunAsync(BuildRequest request, IProgress<BuildOutputEvent> progress, CancellationToken cancellationToken) => build.RunAsync(request, progress, cancellationToken);
+
     public Task<ResolvedLaunch> ResolveLaunchAsync(string projectPath, string configuration, string? targetFramework, string? launchProfile, CancellationToken cancellationToken) =>
         build.ResolveLaunchAsync(projectPath, configuration, targetFramework, launchProfile, cancellationToken);
+
     public Task DebugAsync(DebugLaunchConfiguration configuration, CancellationToken cancellationToken) => debugger.LaunchAsync(configuration, cancellationToken);
 }

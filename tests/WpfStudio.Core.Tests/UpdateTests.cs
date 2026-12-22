@@ -64,7 +64,10 @@ public sealed class UpdateTests : IDisposable
     {
         // A service holds the update it downloaded until it is disposed.
         foreach (var service in _services) service.Dispose();
-        try { Directory.Delete(_root, recursive: true); }
+        try
+        {
+            Directory.Delete(_root, recursive: true);
+        }
         catch (IOException) { }
     }
 
@@ -76,6 +79,7 @@ public sealed class UpdateTests : IDisposable
         public Func<HttpResponseMessage>? Latest { get; set; }
         public Dictionary<string, byte[]> Files { get; } = new(StringComparer.Ordinal);
         public List<HttpRequestMessage> Requests { get; } = [];
+
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Requests.Add(request);
@@ -116,7 +120,11 @@ public sealed class UpdateTests : IDisposable
         using var memory = new MemoryStream();
         using (var zip = new ZipArchive(memory, ZipArchiveMode.Create, leaveOpen: true))
         {
-            void Add(string name, string text) { using var writer = new StreamWriter(zip.CreateEntry(name).Open()); writer.Write(text); }
+            void Add(string name, string text)
+            {
+                using var writer = new StreamWriter(zip.CreateEntry(name).Open());
+                writer.Write(text);
+            }
             if (executable) Add("WpfStudio/WpfStudio.exe", "exe " + version);
             Add("WpfStudio/WpfStudio.dll", "app " + version);
             Add("WpfStudio/WorkspaceHost/WpfStudio.WorkspaceHost.dll", "worker " + version);

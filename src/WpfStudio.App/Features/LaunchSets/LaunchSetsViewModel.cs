@@ -29,17 +29,35 @@ public sealed partial class LaunchSetsViewModel(LaunchSetStore store, Func<strin
     private CancellationTokenSource? _frameworks;
     private bool _showing;
 
-    [ObservableProperty] public partial bool IsOpen { get; private set; }
+    [ObservableProperty]
+    public partial bool IsOpen { get; private set; }
+
     public ObservableCollection<LaunchSetRowViewModel> Rows { get; } = [];
+
     /// <summary>The name the set is saved under. Left empty, it is named after the projects it starts.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ApplyLabel))] public partial string Name { get; set; } = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ApplyLabel))]
+    public partial string Name { get; set; } = "";
+
     public ObservableCollection<string> SavedSets { get; } = [];
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(DeleteCommand))] public partial string? SelectedSavedSet { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(DeleteCommand))]
+    public partial string? SelectedSavedSet { get; set; }
+
     /// <summary>Why the set cannot be used yet, one problem per line; empty when it can.</summary>
-    [ObservableProperty] public partial string Problem { get; private set; } = "";
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(ApplyCommand))] public partial bool CanApply { get; private set; }
+    [ObservableProperty]
+    public partial string Problem { get; private set; } = "";
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ApplyCommand))]
+    public partial bool CanApply { get; private set; }
+
     /// <summary>The name an unnamed set gets.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ApplyLabel))] public partial string SuggestedName { get; private set; } = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ApplyLabel))]
+    public partial string SuggestedName { get; private set; } = "";
+
     public string ApplyLabel => $"Use {(string.IsNullOrWhiteSpace(Name) ? SuggestedName : Name.Trim())}";
 
     /// <summary>The set Run and Debug start, or null for the single startup project.</summary>
@@ -104,10 +122,14 @@ public sealed partial class LaunchSetsViewModel(LaunchSetStore store, Func<strin
                 Rows.Add(row);
             }
             Name = set?.Name ?? "";
-            SavedSets.Clear(); foreach (var saved in _document.Sets) SavedSets.Add(saved.Name);
+            SavedSets.Clear();
+            foreach (var saved in _document.Sets) SavedSets.Add(saved.Name);
             SelectedSavedSet = set?.Name;
         }
-        finally { _showing = false; }
+        finally
+        {
+            _showing = false;
+        }
         Revalidate();
         FindFrameworksAsync(Rows.Where(row => !row.IsMissing).ToArray()).Forget();
     }
@@ -119,7 +141,10 @@ public sealed partial class LaunchSetsViewModel(LaunchSetStore store, Func<strin
         {
             return BuildService.ReadLaunchProfiles(projectPath).Where(profile => profile.CommandName is null or "Project" or "Executable").Select(profile => profile.Name).ToArray();
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException) { return []; }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return [];
+        }
     }
 
     private string RelativeFolder(string projectPath)
@@ -138,10 +163,19 @@ public sealed partial class LaunchSetsViewModel(LaunchSetStore store, Func<strin
             foreach (var row in rows)
             {
                 IReadOnlyList<string> frameworks;
-                try { frameworks = await frameworksOf(row.ProjectPath, cancel.Token); }
-                catch (OperationCanceledException) { return; }
+                try
+                {
+                    frameworks = await frameworksOf(row.ProjectPath, cancel.Token);
+                }
+                catch (OperationCanceledException)
+                {
+                    return;
+                }
                 // A project MSBuild cannot evaluate keeps its saved framework, or the one the workspace evaluated.
-                catch (Exception) { continue; }
+                catch (Exception)
+                {
+                    continue;
+                }
                 if (cancel.IsCancellationRequested) return;
                 row.SetFrameworks(frameworks);
             }
@@ -153,7 +187,10 @@ public sealed partial class LaunchSetsViewModel(LaunchSetStore store, Func<strin
         }
     }
 
-    private void RowChanged(object? sender, PropertyChangedEventArgs e) { if (e.PropertyName == nameof(LaunchSetRowViewModel.Action)) Revalidate(); }
+    private void RowChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(LaunchSetRowViewModel.Action)) Revalidate();
+    }
 
     private void Revalidate()
     {
@@ -171,8 +208,12 @@ public sealed partial class LaunchSetsViewModel(LaunchSetStore store, Func<strin
         ShowAsync(set).Forget();
     }
 
-    [RelayCommand] private void MoveUp(LaunchSetRowViewModel? row) => Move(row, -1);
-    [RelayCommand] private void MoveDown(LaunchSetRowViewModel? row) => Move(row, 1);
+    [RelayCommand]
+    private void MoveUp(LaunchSetRowViewModel? row) => Move(row, -1);
+
+    [RelayCommand]
+    private void MoveDown(LaunchSetRowViewModel? row) => Move(row, 1);
+
     private void Move(LaunchSetRowViewModel? row, int offset)
     {
         var index = row is null ? -1 : Rows.IndexOf(row);
@@ -181,7 +222,8 @@ public sealed partial class LaunchSetsViewModel(LaunchSetStore store, Func<strin
     }
 
     /// <summary>Takes a project that is gone out of the set for good.</summary>
-    [RelayCommand] private void Remove(LaunchSetRowViewModel? row)
+    [RelayCommand]
+    private void Remove(LaunchSetRowViewModel? row)
     {
         if (row is not { IsMissing: true }) return;
         row.PropertyChanged -= RowChanged;
@@ -189,11 +231,16 @@ public sealed partial class LaunchSetsViewModel(LaunchSetStore store, Func<strin
         Revalidate();
     }
 
-    [RelayCommand(CanExecute = nameof(CanApply))] private async Task ApplyAsync()
+    [RelayCommand(CanExecute = nameof(CanApply))]
+    private async Task ApplyAsync()
     {
         if (_workspacePath is not { } workspace) return;
         var items = Rows.Select(row => row.ToItem()).ToArray();
-        if (LaunchSetRules.Validate(items) is [var problem, ..]) { Problem = problem; return; }
+        if (LaunchSetRules.Validate(items) is [var problem, ..])
+        {
+            Problem = problem;
+            return;
+        }
         var set = LaunchSetRules.ToSet(string.IsNullOrWhiteSpace(Name) ? LaunchSetRules.SuggestName(items) : Name, items);
         var failure = await SaveAsync(workspace, _document.SaveAndChoose(set));
         Close();
@@ -203,7 +250,9 @@ public sealed partial class LaunchSetsViewModel(LaunchSetStore store, Func<strin
     }
 
     private bool CanDelete() => SelectedSavedSet is not null;
-    [RelayCommand(CanExecute = nameof(CanDelete))] private async Task DeleteAsync()
+
+    [RelayCommand(CanExecute = nameof(CanDelete))]
+    private async Task DeleteAsync()
     {
         if (_workspacePath is not { } workspace || SelectedSavedSet is not { } name) return;
         var failure = await SaveAsync(workspace, _document.Delete(name));
@@ -227,14 +276,19 @@ public sealed partial class LaunchSetsViewModel(LaunchSetStore store, Func<strin
         var chosen = Chosen;
         _document = document;
         if (!Equals(chosen, Chosen)) OnPropertyChanged(nameof(Chosen));
-        try { await store.SaveAsync(workspace, document); return null; }
+        try
+        {
+            await store.SaveAsync(workspace, document);
+            return null;
+        }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             return $"The launch sets could not be saved, so they last only until WpfStudio closes: {exception.Message}";
         }
     }
 
-    [RelayCommand] private void Cancel() => Close();
+    [RelayCommand]
+    private void Cancel() => Close();
 
     private void Close()
     {

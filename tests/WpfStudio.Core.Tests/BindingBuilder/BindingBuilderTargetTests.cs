@@ -7,6 +7,7 @@ public sealed class BindingBuilderTargetTests
 {
     private const string Ns = "xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\" "
         + "xmlns:d=\"http://schemas.microsoft.com/expression/blend/2008\" xmlns:local=\"clr-namespace:App\"";
+
     private static readonly string View =
         $"<Window {Ns} x:Name=\"Root\" d:DataContext=\"{{d:DesignInstance local:MainViewModel}}\">\n"
         + "  <Window.Resources>\n"

@@ -106,7 +106,12 @@ public static class BuildInsightWriter
     {
         var all = rows.ToList();
         text.AppendLine(title);
-        if (all.Count == 0) { text.AppendLine("(none)"); text.AppendLine(); return; }
+        if (all.Count == 0)
+        {
+            text.AppendLine("(none)");
+            text.AppendLine();
+            return;
+        }
         var widths = headings.Select((heading, column) => Math.Max(heading.Length, all.Max(row => row[column].Length))).ToArray();
         // The first column reads left to right; numbers line up on the right.
         string Line(string[] cells) => string.Join("  ", cells.Select((cell, column) => column == 0 ? cell.PadRight(widths[column]) : cell.PadLeft(widths[column]))).TrimEnd();

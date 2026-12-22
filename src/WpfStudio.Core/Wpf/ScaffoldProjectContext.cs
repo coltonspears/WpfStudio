@@ -27,11 +27,19 @@ public sealed record ScaffoldProjectContext(string RootNamespace, bool HasToolki
         try
         {
             using var process = Process.Start(start)!;
-            using var cancellation = deadline.Token.Register(() => { try { if (!process.HasExited) process.Kill(true); } catch (InvalidOperationException) { } catch (System.ComponentModel.Win32Exception) { } });
+            using var cancellation = deadline.Token.Register(() =>
+            {
+                try
+                {
+                    if (!process.HasExited) process.Kill(true);
+                }
+                catch (InvalidOperationException) { } catch (System.ComponentModel.Win32Exception) { }
+            });
             var output = process.StandardOutput.ReadToEndAsync(deadline.Token);
             var error = process.StandardError.ReadToEndAsync(deadline.Token);
             await process.WaitForExitAsync(deadline.Token).ConfigureAwait(false);
-            var text = await output.ConfigureAwait(false); await error.ConfigureAwait(false);
+            var text = await output.ConfigureAwait(false);
+            await error.ConfigureAwait(false);
             var begin = text.IndexOf('{');
             if (process.ExitCode != 0 || begin < 0) return null;
             using var json = JsonDocument.Parse(text[begin..]);
@@ -56,7 +64,13 @@ public sealed record ScaffoldProjectContext(string RootNamespace, bool HasToolki
                 TargetFramework = Property("TargetFramework") is { Length: > 0 } single ? single : Property("TargetFrameworks").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).FirstOrDefault() ?? ""
             };
         }
-        catch (OperationCanceledException) when (!token.IsCancellationRequested) { return null; } // Out of time: the same as an evaluation that failed.
-        catch (Exception exception) when (exception is not OperationCanceledException) { return null; }
+        catch (OperationCanceledException) when (!token.IsCancellationRequested)
+        {
+            return null;
+        } // Out of time: the same as an evaluation that failed.
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            return null;
+        }
     }
 }

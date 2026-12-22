@@ -71,10 +71,26 @@ public static class XamlBindingSourceLocator
         for (int i = nameEnd; i < value.Length; i++)
         {
             char character = value[i];
-            if (escaped) { escaped = false; continue; }
-            if (character == '\\') { escaped = true; continue; }
-            if (quote != '\0') { if (character == quote) quote = '\0'; continue; }
-            if (character is '\'' or '"') { quote = character; continue; }
+            if (escaped)
+            {
+                escaped = false;
+                continue;
+            }
+            if (character == '\\')
+            {
+                escaped = true;
+                continue;
+            }
+            if (quote != '\0')
+            {
+                if (character == quote) quote = '\0';
+                continue;
+            }
+            if (character is '\'' or '"')
+            {
+                quote = character;
+                continue;
+            }
             if (character == '{') depth++;
             else if (character == '}' && --depth == 0) return i == value.Length - 1;
         }

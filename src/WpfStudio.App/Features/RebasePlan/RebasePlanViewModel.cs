@@ -50,38 +50,78 @@ public sealed partial class RebasePlanViewModel(IRebasePlanRunner runner, IRebas
     /// <summary>The preview of the plan that is running, to report its counts when it finishes after a stop.</summary>
     private RebasePlanPreview? _running;
 
-    [ObservableProperty] public partial bool IsOpen { get; private set; }
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(StartCommand), nameof(ContinueCommand), nameof(SkipCommand), nameof(AbortCommand), nameof(UndoCommand), nameof(ResetPlanCommand), nameof(SquashAllFixupsCommand), nameof(MoveUpCommand), nameof(MoveDownCommand))]
+    [ObservableProperty]
+    public partial bool IsOpen { get; private set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(StartCommand), nameof(ContinueCommand), nameof(SkipCommand), nameof(AbortCommand), nameof(UndoCommand), nameof(ResetPlanCommand), nameof(SquashAllFixupsCommand), nameof(MoveUpCommand), nameof(MoveDownCommand))]
     public partial bool IsBusy { get; private set; }
-    [ObservableProperty] public partial string BusyText { get; private set; } = "";
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasError))] public partial string Error { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string BusyText { get; private set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasError))]
+    public partial string Error { get; private set; } = "";
+
     /// <summary>The outcome of the last run, undo or abort.</summary>
-    [ObservableProperty] public partial string Status { get; private set; } = "";
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Title), nameof(CanPlan))] public partial RebasePlanRepository? Repository { get; private set; }
+    [ObservableProperty]
+    public partial string Status { get; private set; } = "";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Title), nameof(CanPlan))]
+    public partial RebasePlanRepository? Repository { get; private set; }
 
     public ObservableCollection<RebasePlanOnto> OntoChoices { get; } = [];
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowsLastCount))] public partial RebasePlanOnto? Onto { get; set; }
-    [ObservableProperty] public partial IReadOnlyList<int> LastCountChoices { get; private set; } = [];
-    [ObservableProperty] public partial int LastCount { get; set; } = 5;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsLastCount))]
+    public partial RebasePlanOnto? Onto { get; set; }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<int> LastCountChoices { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial int LastCount { get; set; } = 5;
+
     public bool ShowsLastCount => Onto?.IsLastCommits == true;
 
     public ObservableCollection<RebasePlanRowViewModel> Rows { get; } = [];
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(MoveUpCommand), nameof(MoveDownCommand))] public partial RebasePlanRowViewModel? SelectedRow { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(MoveUpCommand), nameof(MoveDownCommand))]
+    public partial RebasePlanRowViewModel? SelectedRow { get; set; }
+
     public ObservableCollection<RebasePlanResultCommit> Result { get; } = [];
     public ObservableCollection<string> Warnings { get; } = [];
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(StartCommand))] public partial RebasePlanPreview? Preview { get; private set; }
-    [ObservableProperty] public partial string Summary { get; private set; } = "";
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(StartCommand))]
+    public partial RebasePlanPreview? Preview { get; private set; }
+
+    [ObservableProperty]
+    public partial string Summary { get; private set; } = "";
+
     /// <summary>Why Start is disabled, shown beside it.</summary>
-    [ObservableProperty] public partial string? Problem { get; private set; }
-    [ObservableProperty] public partial bool IsDirty { get; private set; }
+    [ObservableProperty]
+    public partial string? Problem { get; private set; }
+
+    [ObservableProperty]
+    public partial bool IsDirty { get; private set; }
+
     /// <summary>Stash my changes first and restore them after; on by default when the working tree has changes.</summary>
-    [ObservableProperty] public partial bool Autostash { get; set; }
+    [ObservableProperty]
+    public partial bool Autostash { get; set; }
 
     /// <summary>The rebase Git is waiting in; the form shows it instead of the plan.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsStopped), nameof(CanPlan), nameof(IsConflict)),
-     NotifyCanExecuteChangedFor(nameof(StartCommand), nameof(ContinueCommand), nameof(SkipCommand), nameof(AbortCommand), nameof(ResolveConflictsCommand))]
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsStopped), nameof(CanPlan), nameof(IsConflict))]
+    [NotifyCanExecuteChangedFor(nameof(StartCommand), nameof(ContinueCommand), nameof(SkipCommand), nameof(AbortCommand), nameof(ResolveConflictsCommand))]
     public partial RebasePlanStop? Stop { get; private set; }
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(UndoCommand))] public partial bool CanUndo { get; private set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(UndoCommand))]
+    public partial bool CanUndo { get; private set; }
 
     public bool HasError => Error.Length > 0;
     public bool IsStopped => Stop is not null;
@@ -90,9 +130,20 @@ public sealed partial class RebasePlanViewModel(IRebasePlanRunner runner, IRebas
     public bool CanPlan => Stop is null && Repository is { Branch: not null, HeadId: not null };
     public string Title => Repository?.Branch is { } branch ? $"Rebase {branch}" : "Rebase commits";
 
-    partial void OnOntoChanged(RebasePlanOnto? value) { if (!_quiet) LoadRange(); }
-    partial void OnLastCountChanged(int value) { if (!_quiet && Onto?.IsLastCommits == true) LoadRange(); }
-    partial void OnAutostashChanged(bool value) { if (!_quiet) Recompute(); }
+    partial void OnOntoChanged(RebasePlanOnto? value)
+    {
+        if (!_quiet) LoadRange();
+    }
+
+    partial void OnLastCountChanged(int value)
+    {
+        if (!_quiet && Onto?.IsLastCommits == true) LoadRange();
+    }
+
+    partial void OnAutostashChanged(bool value)
+    {
+        if (!_quiet) Recompute();
+    }
 
     /// <summary>Opens the form on the workspace's repository: the waiting rebase if there is one, else a new plan.</summary>
     public async Task OpenAsync()
@@ -112,7 +163,8 @@ public sealed partial class RebasePlanViewModel(IRebasePlanRunner runner, IRebas
     }
 
     /// <summary>Cancels the git command that is running. A rebase cut short is reported as it stands: untouched, or waiting.</summary>
-    [RelayCommand] private void Cancel() => _operation?.Cancel();
+    [RelayCommand]
+    private void Cancel() => _operation?.Cancel();
 
     private async Task ReloadAsync(bool keepStatus)
     {
@@ -124,9 +176,20 @@ public sealed partial class RebasePlanViewModel(IRebasePlanRunner runner, IRebas
             return;
         }
         RebasePlanRepository repository;
-        try { repository = await RunAsync("Reading the repository…", token => runner.ReadRepositoryAsync(path, token)); }
-        catch (Exception ex) when (IsGitFailure(ex)) { Clear(); Error = Explain(ex); return; }
-        catch (OperationCanceledException) { return; }
+        try
+        {
+            repository = await RunAsync("Reading the repository…", token => runner.ReadRepositoryAsync(path, token));
+        }
+        catch (Exception ex) when (IsGitFailure(ex))
+        {
+            Clear();
+            Error = Explain(ex);
+            return;
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
         if (_finishedBranch is not null && (repository.Branch != _finishedBranch || repository.BackupId is null)) _finishedBranch = null;
         CanUndo = _finishedBranch is not null && repository.InProgress is null;
         Repository = repository;
@@ -136,8 +199,18 @@ public sealed partial class RebasePlanViewModel(IRebasePlanRunner runner, IRebas
         Autostash = repository.IsDirty;
         _quiet = false;
         if (Stop is not null) return;
-        if (repository.Branch is null) { Clear(); Error = "HEAD is detached. Switch to a branch first, then plan its rebase."; return; }
-        if (repository.HeadId is null) { Clear(); Error = "The branch has no commits yet."; return; }
+        if (repository.Branch is null)
+        {
+            Clear();
+            Error = "HEAD is detached. Switch to a branch first, then plan its rebase.";
+            return;
+        }
+        if (repository.HeadId is null)
+        {
+            Clear();
+            Error = "The branch has no commits yet.";
+            return;
+        }
         var choices = repository.OntoChoices;
         _quiet = true;
         try
@@ -148,7 +221,10 @@ public sealed partial class RebasePlanViewModel(IRebasePlanRunner runner, IRebas
             LastCount = Math.Clamp(LastCount, 1, Math.Max(1, repository.CommitCount));
             Onto = choices.FirstOrDefault(choice => choice == Onto) ?? repository.DefaultOnto;
         }
-        finally { _quiet = false; }
+        finally
+        {
+            _quiet = false;
+        }
         await LoadRangeAsync();
     }
 
@@ -193,7 +269,11 @@ public sealed partial class RebasePlanViewModel(IRebasePlanRunner runner, IRebas
         }
         catch (OperationCanceledException)
         {
-            if (version == _loadVersion) { _loadingRange = false; Recompute(); }
+            if (version == _loadVersion)
+            {
+                _loadingRange = false;
+                Recompute();
+            }
             return;
         }
         catch (Exception ex) when (IsGitFailure(ex))
@@ -317,17 +397,29 @@ public sealed partial class RebasePlanViewModel(IRebasePlanRunner runner, IRebas
     private async Task StartAsync()
     {
         if (Repository is not { Branch: { } branch } repository || _range is not { } range || Preview is not { CanStart: true } preview) return;
-        if (host.RebaseBlockedReason is { } blocked) { Problem = blocked; return; }
+        if (host.RebaseBlockedReason is { } blocked)
+        {
+            Problem = blocked;
+            return;
+        }
         // The plan is taken as it is when Start is pressed; saving can wait on the user, and the form can change meanwhile.
         var request = new RebasePlanRequest(repository.Root, branch, range, Steps(), Autostash && IsDirty);
         var version = _loadVersion;
-        if (!await SaveAsync()) { Status = "Nothing was rebased: the open files were not saved."; return; }
+        if (!await SaveAsync())
+        {
+            Status = "Nothing was rebased: the open files were not saved.";
+            return;
+        }
         if (version != _loadVersion || !ReferenceEquals(range, _range) || !ReferenceEquals(repository, Repository))
         {
             Status = "Nothing was rebased: the starting point changed while the files were being saved. Check the plan and start again.";
             return;
         }
-        if (host.RebaseBlockedReason is { } nowBlocked) { Problem = nowBlocked; return; }
+        if (host.RebaseBlockedReason is { } nowBlocked)
+        {
+            Problem = nowBlocked;
+            return;
+        }
         _running = preview;
         await OperateAsync("Rebasing…", "Rebase", token => runner.StartAsync(request, token), branch);
     }
@@ -352,13 +444,27 @@ public sealed partial class RebasePlanViewModel(IRebasePlanRunner runner, IRebas
         string? failure = null;
         try
         {
-            await RunAsync("Aborting…", async token => { await runner.AbortAsync(repository.Root, token); return true; }, "Abort the rebase");
+            await RunAsync("Aborting…", async token =>
+            {
+                await runner.AbortAsync(repository.Root, token);
+                return true;
+            }, "Abort the rebase");
             _running = null;
             Report(branch is null ? "The rebase was aborted; the branch is back where it was." : $"The rebase was aborted; {branch} is back where it was.");
         }
-        catch (GitBusyException) { Error = GitBusyText; return; }
-        catch (Exception ex) when (IsGitFailure(ex)) { failure = Explain(ex); }
-        catch (OperationCanceledException) { failure = "Aborting was cancelled. The form shows where the rebase stands."; }
+        catch (GitBusyException)
+        {
+            Error = GitBusyText;
+            return;
+        }
+        catch (Exception ex) when (IsGitFailure(ex))
+        {
+            failure = Explain(ex);
+        }
+        catch (OperationCanceledException)
+        {
+            failure = "Aborting was cancelled. The form shows where the rebase stands.";
+        }
         host.RebasePlanChangedRepository();
         await ReloadAsync(keepStatus: true);
         if (failure is not null) Error = failure;
@@ -389,8 +495,15 @@ public sealed partial class RebasePlanViewModel(IRebasePlanRunner runner, IRebas
             CanUndo = false;
             Report($"The rebase was undone: {branch} is back at {(id.Length > 7 ? id[..7] : id)}.");
         }
-        catch (Exception ex) when (IsGitFailure(ex)) { Error = Explain(ex); return; }
-        catch (OperationCanceledException) { return; }
+        catch (Exception ex) when (IsGitFailure(ex))
+        {
+            Error = Explain(ex);
+            return;
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
         host.RebasePlanChangedRepository();
         await ReloadAsync(keepStatus: true);
     }
@@ -399,7 +512,10 @@ public sealed partial class RebasePlanViewModel(IRebasePlanRunner runner, IRebas
     {
         Error = "";
         RebasePlanRunResult result;
-        try { result = await RunAsync(busyText, operation, gitLabel); }
+        try
+        {
+            result = await RunAsync(busyText, operation, gitLabel);
+        }
         catch (GitBusyException)
         {
             // Nothing ran, so the plan on screen stays as the user left it: no reload. Beside Start when planning, else on top.
@@ -444,8 +560,15 @@ public sealed partial class RebasePlanViewModel(IRebasePlanRunner runner, IRebas
     /// <summary>Saves the open documents first, as every Git action that rewrites files does; a refusal (a build is running) is shown.</summary>
     private async Task<bool> SaveAsync()
     {
-        try { return await host.SaveBeforeRebaseAsync(); }
-        catch (InvalidOperationException ex) { Error = ex.Message; return false; }
+        try
+        {
+            return await host.SaveBeforeRebaseAsync();
+        }
+        catch (InvalidOperationException ex)
+        {
+            Error = ex.Message;
+            return false;
+        }
     }
 
     /// <summary>What Git or the file system can fail with; anything else is a bug and reaches the shell's fault report.</summary>

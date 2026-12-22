@@ -44,6 +44,9 @@ internal static class GeneratedPaths
             // A project that has not been restored yet, or that does not use restore.
             return Path.GetDirectoryName(directory) is { } parent && ProjectFiles.Any(pattern => Directory.EnumerateFiles(parent, pattern).Any());
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException) { return true; }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return true;
+        }
     }
 }

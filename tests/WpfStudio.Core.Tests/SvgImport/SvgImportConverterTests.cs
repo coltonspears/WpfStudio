@@ -514,7 +514,10 @@ public sealed class SvgImportConverterTests
             Assert.Contains("entity", result.Error, StringComparison.Ordinal);
             Assert.DoesNotContain("TOP-SECRET", result.Error + result.Xaml, StringComparison.Ordinal);
         }
-        finally { File.Delete(secret); }
+        finally
+        {
+            File.Delete(secret);
+        }
     }
 
     [Fact]

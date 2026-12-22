@@ -32,7 +32,10 @@ public sealed class PreviewVariantDiscoveryTests
             Assert.Equal(["de", "ja-JP"], PreviewVariantDiscovery.SatelliteCultures(output).Order(StringComparer.Ordinal));
             Assert.Empty(PreviewVariantDiscovery.SatelliteCultures(Path.Combine(output, "missing")));
         }
-        finally { Directory.Delete(output, true); }
+        finally
+        {
+            Directory.Delete(output, true);
+        }
     }
 
     [Theory]
@@ -95,7 +98,10 @@ public sealed class PreviewVariantDiscoveryTests
             Assert.Equal(["Colors.Light.xaml", "Themes/Dark.xaml", "Themes/Open.xaml"], scan.Themes.Select(theme => theme.RelativePath).Order(StringComparer.Ordinal));
             Assert.All(scan.Themes, theme => Assert.Equal(Path.GetFullPath(Path.Combine(project, theme.RelativePath)), theme.Path));
         }
-        finally { Directory.Delete(project, true); }
+        finally
+        {
+            Directory.Delete(project, true);
+        }
     }
 
     [Fact]
@@ -113,7 +119,10 @@ public sealed class PreviewVariantDiscoveryTests
             cancelled.Cancel();
             Assert.Throws<OperationCanceledException>(() => PreviewVariantDiscovery.Scan(project, null, null, cancelled.Token));
         }
-        finally { Directory.Delete(project, true); }
+        finally
+        {
+            Directory.Delete(project, true);
+        }
     }
 
     [Fact]

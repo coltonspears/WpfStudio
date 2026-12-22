@@ -194,8 +194,14 @@ public sealed class ApiLoadViewModelTests : IAsyncLifetime
             while (!_stop.IsCancellationRequested)
             {
                 TcpClient client;
-                try { client = await _listener.AcceptTcpClientAsync(_stop.Token); }
-                catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException or SocketException) { return; }
+                try
+                {
+                    client = await _listener.AcceptTcpClientAsync(_stop.Token);
+                }
+                catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException or SocketException)
+                {
+                    return;
+                }
                 using (client)
                 {
                     try
@@ -222,7 +228,10 @@ public sealed class ApiLoadViewModelTests : IAsyncLifetime
         {
             await _stop.CancelAsync();
             _listener.Stop();
-            try { await _loop; }
+            try
+            {
+                await _loop;
+            }
             catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException or SocketException or IOException) { }
             _stop.Dispose();
         }

@@ -25,16 +25,35 @@ internal sealed class GraphQLSdlReader
 
     private GraphQLToken Current => _tokens[_index];
     private bool AtEnd => Current.Kind == GraphQLTokenKind.End;
-    private GraphQLToken Advance() { var token = Current; if (!AtEnd) _index++; return token; }
-    private bool Accept(string punctuator) { if (!Current.Is(punctuator)) return false; Advance(); return true; }
+
+    private GraphQLToken Advance()
+    {
+        var token = Current;
+        if (!AtEnd) _index++;
+        return token;
+    }
+
+    private bool Accept(string punctuator)
+    {
+        if (!Current.Is(punctuator)) return false;
+        Advance();
+        return true;
+    }
 
     private GraphQLSchema ReadSchema()
     {
         while (!AtEnd)
         {
             var before = _index;
-            try { ReadDefinition(); }
-            catch (FormatException exception) { _problems.Add(exception.Message); SkipToNextDefinition(); }
+            try
+            {
+                ReadDefinition();
+            }
+            catch (FormatException exception)
+            {
+                _problems.Add(exception.Message);
+                SkipToNextDefinition();
+            }
             if (_index == before) Advance();
         }
         var types = _types.Values.Select(builder => builder.Build()).ToList();
@@ -51,7 +70,13 @@ internal sealed class GraphQLSdlReader
         while (!AtEnd)
         {
             if (Current.Is("{")) depth++;
-            else if (Current.Is("}")) { depth = Math.Max(0, depth - 1); Advance(); if (depth == 0) return; continue; }
+            else if (Current.Is("}"))
+            {
+                depth = Math.Max(0, depth - 1);
+                Advance();
+                if (depth == 0) return;
+                continue;
+            }
             else if (depth == 0 && Current.Kind == GraphQLTokenKind.Name && DefinitionKeywords.Contains(Current.Text)) return;
             Advance();
         }
@@ -67,7 +92,11 @@ internal sealed class GraphQLSdlReader
     {
         int line = 1, start = 0;
         for (int i = 0; i < Math.Min(offset, text.Length); i++)
-            if (text[i] == '\n') { line++; start = i + 1; }
+            if (text[i] == '\n')
+            {
+                line++;
+                start = i + 1;
+            }
         return (line, offset - start + 1);
     }
 
@@ -250,7 +279,11 @@ internal sealed class GraphQLSdlReader
         {
             Advance();
             var name = Name("a directive's name");
-            if (name == "deprecated") { deprecated = true; reason = "No longer supported"; }
+            if (name == "deprecated")
+            {
+                deprecated = true;
+                reason = "No longer supported";
+            }
             if (!Current.Is("(")) continue;
             Advance();
             while (!AtEnd && !Current.Is(")"))

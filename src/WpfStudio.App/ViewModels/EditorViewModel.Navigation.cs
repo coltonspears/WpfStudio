@@ -38,14 +38,33 @@ public sealed partial class EditorViewModel
     private static bool s_membersByName;
 
     public bool HasNavigationBar => IsCSharp || IsXaml;
-    [ObservableProperty] public partial IReadOnlyList<NavigationType> NavigationTypes { get; private set; } = [];
-    [ObservableProperty] public partial NavigationType? NavigationTypeAtCaret { get; private set; }
-    [ObservableProperty] public partial NavigationMember? NavigationMemberAtCaret { get; private set; }
-    [ObservableProperty] public partial XamlElementPath ElementPath { get; private set; } = XamlElementPath.Empty;
-    public bool MembersByName { get => s_membersByName; set { if (s_membersByName == value) return; s_membersByName = value; OnPropertyChanged(); } }
+
+    [ObservableProperty]
+    public partial IReadOnlyList<NavigationType> NavigationTypes { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial NavigationType? NavigationTypeAtCaret { get; private set; }
+
+    [ObservableProperty]
+    public partial NavigationMember? NavigationMemberAtCaret { get; private set; }
+
+    [ObservableProperty]
+    public partial XamlElementPath ElementPath { get; private set; } = XamlElementPath.Empty;
+
+    public bool MembersByName
+    {
+        get => s_membersByName;
+        set
+        {
+            if (s_membersByName == value) return;
+            s_membersByName = value;
+            OnPropertyChanged();
+        }
+    }
 
     /// <summary>Asks the bar to open the member list, or in XAML the list of the innermost element's children, with its filter focused.</summary>
     public event Action? MemberListRequested;
+
     /// <summary>False when no bar is shown to open it.</summary>
     public bool RequestMemberList()
     {
@@ -53,6 +72,7 @@ public sealed partial class EditorViewModel
         MemberListRequested.Invoke();
         return true;
     }
+
     /// <summary>A navigation bar entry was chosen that leads to a line of a file, this one or another; the shell goes there and remembers where the caret was.</summary>
     public event Action<string, int, int>? NavigationChosen;
 
@@ -91,25 +111,44 @@ public sealed partial class EditorViewModel
         long version = 0;
         int caret = 0;
         bool needOutline = false;
-        await _dispatcher.InvokeAsync(() => { text = State.Content; version = State.Version; caret = State.CaretOffset; needOutline = _outlineVersion != version; }, token);
+        await _dispatcher.InvokeAsync(() =>
+        {
+            text = State.Content;
+            version = State.Version;
+            caret = State.CaretOffset;
+            needOutline = _outlineVersion != version;
+        }, token);
         if (IsXaml)
         {
             XamlElementPath path;
             lock (_pathGate) path = (_pathTracker ??= new()).At(text, caret, token);
-            await _dispatcher.InvokeAsync(() => { if (!token.IsCancellationRequested && !_disposed) ElementPath = path; }, token);
+            await _dispatcher.InvokeAsync(() =>
+            {
+                if (!token.IsCancellationRequested && !_disposed) ElementPath = path;
+            }, token);
             return;
         }
         IReadOnlyList<OutlineEntry>? outline = null;
         if (needOutline)
         {
             if (!_workspace.IsConnected) return;
-            try { outline = await _workspace.GetOutlineAsync(new(State.Path, text), token); }
-            catch (Exception) when (!token.IsCancellationRequested) { return; } // The bar keeps what it showed; the next pause asks again.
+            try
+            {
+                outline = await _workspace.GetOutlineAsync(new(State.Path, text), token);
+            }
+            catch (Exception) when (!token.IsCancellationRequested)
+            {
+                return;
+            } // The bar keeps what it showed; the next pause asks again.
         }
         await _dispatcher.InvokeAsync(() =>
         {
             if (token.IsCancellationRequested || _disposed || version != State.Version) return;
-            if (outline is not null) { (_outline, _outlineVersion) = (outline, version); NavigationTypes = NavigationBar.Types(outline); }
+            if (outline is not null)
+            {
+                (_outline, _outlineVersion) = (outline, version);
+                NavigationTypes = NavigationBar.Types(outline);
+            }
             var type = NavigationBar.TypeAt(NavigationTypes, State.CaretOffset);
             NavigationTypeAtCaret = type;
             NavigationMemberAtCaret = NavigationBar.MemberAt(NavigationBar.Members(_outline, type), State.CaretOffset);
@@ -145,7 +184,10 @@ public sealed partial class EditorViewModel
                     member.Location.Line, member.Location.Column, member.Location.Path, member.Inherited ? "from " + member.Origin : "in " + member.Origin)).ToArray();
                 _elsewhere = (version, (type.Namespace, type.FullName), elsewhere);
             }
-            catch (Exception) when (!token.IsCancellationRequested) { return choices; } // This file's own members still help.
+            catch (Exception) when (!token.IsCancellationRequested)
+            {
+                return choices;
+            } // This file's own members still help.
         }
         if (elsewhere.Count == 0) return choices;
         choices.Add(NavigationChoice.Separator("Declared elsewhere"));
@@ -170,9 +212,15 @@ public sealed partial class EditorViewModel
     {
         switch (choice.Target)
         {
-            case NavigationType type: NavigationChosen?.Invoke(State.Path, type.Line, type.Column); break;
-            case NavigationMember member: NavigationChosen?.Invoke(member.Path ?? State.Path, member.Line, member.Column); break;
-            case XamlPathElement element: SelectElement(element); break;
+            case NavigationType type:
+                NavigationChosen?.Invoke(State.Path, type.Line, type.Column);
+                break;
+            case NavigationMember member:
+                NavigationChosen?.Invoke(member.Path ?? State.Path, member.Line, member.Column);
+                break;
+            case XamlPathElement element:
+                SelectElement(element);
+                break;
         }
     }
 
@@ -180,25 +228,42 @@ public sealed partial class EditorViewModel
     public void SelectElement(XamlPathElement element)
     {
         int start = Math.Clamp(element.Start, 0, State.Content.Length), end = Math.Clamp(element.StartTagEnd, start, State.Content.Length);
-        if (start >= State.Content.Length || State.Content[start] != '<') { Navigate(start); return; }
+        if (start >= State.Content.Length || State.Content[start] != '<')
+        {
+            Navigate(start);
+            return;
+        }
         RestoreSelection(start, start, end - start);
     }
 
     // ------------------------------------------------------------------ Peek definition
     /// <summary>The Peek Definition card open under the caret's line, or null. Editing the text under it closes it.</summary>
-    [ObservableProperty] public partial PeekViewModel? Peek { get; set; }
+    [ObservableProperty]
+    public partial PeekViewModel? Peek { get; set; }
+
     partial void OnPeekChanged(PeekViewModel? oldValue, PeekViewModel? newValue)
     {
-        if (oldValue is not null) { oldValue.Closed -= ClosePeek; State.ContentChanged -= ClosePeekForEdit; }
-        if (newValue is not null) { newValue.Closed += ClosePeek; State.ContentChanged += ClosePeekForEdit; }
+        if (oldValue is not null)
+        {
+            oldValue.Closed -= ClosePeek;
+            State.ContentChanged -= ClosePeekForEdit;
+        }
+        if (newValue is not null)
+        {
+            newValue.Closed += ClosePeek;
+            State.ContentChanged += ClosePeekForEdit;
+        }
     }
+
     private void ClosePeek() => Peek = null;
     // The card shows the text as it was; an edit under it would leave it pointing at the wrong line.
     private void ClosePeekForEdit(object? sender, EventArgs args) => Peek = null;
 
     // ------------------------------------------------------------------ Tab state
     /// <summary>A pinned tab sits before the others, shows a pin, and stays when tabs are closed in bulk.</summary>
-    [ObservableProperty] public partial bool IsPinned { get; set; }
+    [ObservableProperty]
+    public partial bool IsPinned { get; set; }
+
     /// <summary>How far the editor showing this document was last scrolled, as its view reports it; kept for "Reopen closed tab".</summary>
     public double ScrollOffset { get; set; }
     /// <summary>A scroll position for the next view that shows this document to restore, once; set when a closed tab is reopened.</summary>

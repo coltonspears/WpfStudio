@@ -45,7 +45,13 @@ public sealed partial class ProjectXamlAnalysisCoordinator : ObservableObject, I
     private bool _indexDiagnosticsInvalid;
     private sealed record DiagnosticOrigin(XamlFileAnalysisResult File, WorkspaceSnapshot Workspace, long SourceEpoch);
     private readonly ConditionalWeakTable<WorkspaceDiagnostic, DiagnosticOrigin> _diagnosticOrigins = new();
-    private sealed class DocumentFingerprint { public long Version; public string Hash = ""; }
+
+    private sealed class DocumentFingerprint
+    {
+        public long Version;
+        public string Hash = "";
+    }
+
     private readonly ConditionalWeakTable<DocumentState, DocumentFingerprint> _documentHashes = new();
     private int _synchronizing;
     private int _retries;
@@ -55,7 +61,13 @@ public sealed partial class ProjectXamlAnalysisCoordinator : ObservableObject, I
 
     public ProjectXamlAnalysisCoordinator(IProjectXamlAnalysisHost host, DocumentStore store, WorkspaceClient workspace, IUiDispatcher dispatcher, ILogger logger, CancellationToken lifetime, KnownSourceWatcherFactory watchSources)
     {
-        _host = host; _store = store; _workspace = workspace; _dispatcher = dispatcher; _logger = logger; _lifetime = lifetime; _watchSources = watchSources;
+        _host = host;
+        _store = store;
+        _workspace = workspace;
+        _dispatcher = dispatcher;
+        _logger = logger;
+        _lifetime = lifetime;
+        _watchSources = watchSources;
         _scheduler = new(async (generation, token) =>
         {
             Task work = Task.CompletedTask;
@@ -71,8 +83,11 @@ public sealed partial class ProjectXamlAnalysisCoordinator : ObservableObject, I
         _workspace.CSharpBodyChanged += WorkerCSharpBodyChanged;
     }
 
-    [ObservableProperty] public partial string Status { get; set; } = NoWorkspaceStatus;
-    [ObservableProperty] public partial bool IsRunning { get; set; }
+    [ObservableProperty]
+    public partial string Status { get; set; } = NoWorkspaceStatus;
+
+    [ObservableProperty]
+    public partial bool IsRunning { get; set; }
 
     /// <summary>Project files changed since the workspace was loaded; XAML contexts are stale until it is reloaded.</summary>
     public bool ProjectReloadRequired { get; private set; }
@@ -92,7 +107,8 @@ public sealed partial class ProjectXamlAnalysisCoordinator : ObservableObject, I
     {
         _scheduler.Invalidate();
         Interlocked.Increment(ref _indexRevision);
-        _sourceWatcher?.Dispose(); _sourceWatcher = null;
+        _sourceWatcher?.Dispose();
+        _sourceWatcher = null;
         if (!string.Equals(_diagnosticWorkspace?.Path, workspace?.Path, StringComparison.OrdinalIgnoreCase))
         {
             _host.ForgetIndexedState();
@@ -160,12 +176,18 @@ public sealed partial class ProjectXamlAnalysisCoordinator : ObservableObject, I
         }), contextFiles: ProjectContextFiles(workspace), failed: exception =>
         {
             _logger.LogError(exception, "Source change notification failed");
-            _dispatcher.Post(() => { if (!_disposed) _host.AppendOutput("Source watcher: " + exception.Message); });
+            _dispatcher.Post(() =>
+            {
+                if (!_disposed) _host.AppendOutput("Source watcher: " + exception.Message);
+            });
         });
     }
 
     // Read on the watcher's thread while the dispatcher may be adding to it.
-    private bool IsUnowned(string path) { lock (_unownedSources) return _unownedSources.Contains(path); }
+    private bool IsUnowned(string path)
+    {
+        lock (_unownedSources) return _unownedSources.Contains(path);
+    }
 
     /// <summary>
     /// Waits, for a bounded time, until the C# files a watcher reported have been read into the project's types. A symbol
@@ -237,13 +259,23 @@ public sealed partial class ProjectXamlAnalysisCoordinator : ObservableObject, I
         if (Volatile.Read(ref _synchronizing) != 0 || _disposed) return;
         _scheduler.Invalidate();
         Interlocked.Increment(ref _sourceEpoch);
-        _dispatcher.Post(() => { if (!_disposed) Request(); });
+        _dispatcher.Post(() =>
+        {
+            if (!_disposed) Request();
+        });
     }
 
     /// <summary>The WPF index was rebuilt from current file texts, so index diagnostics are trustworthy again.</summary>
-    public void MarkIndexRefreshed() { _invalidIndexPaths.Clear(); _indexTextHashes.Clear(); _indexDiagnosticsInvalid = false; }
+    public void MarkIndexRefreshed()
+    {
+        _invalidIndexPaths.Clear();
+        _indexTextHashes.Clear();
+        _indexDiagnosticsInvalid = false;
+    }
+
     /// <summary>The WPF index no longer describes this file, so its index diagnostics stop applying until the index is rebuilt.</summary>
     public void MarkIndexStale(string path) => _invalidIndexPaths.Add(path);
+
     /// <summary>Queues a scan after the debounce without discarding the current results first.</summary>
     public void Schedule()
     {
@@ -264,7 +296,10 @@ public sealed partial class ProjectXamlAnalysisCoordinator : ObservableObject, I
     public void RequestKeepingResults() => Request(discardResults: false);
 
     /// <summary>Looks for changes the watcher missed, as the periodic check does. When nothing changed, nothing is redone.</summary>
-    public void CheckDisk() { if (!_disposed && !IsRunning) _ = _scheduler.Schedule(); }
+    public void CheckDisk()
+    {
+        if (!_disposed && !IsRunning) _ = _scheduler.Schedule();
+    }
 
     private void Request(bool discardResults)
     {
@@ -331,7 +366,10 @@ public sealed partial class ProjectXamlAnalysisCoordinator : ObservableObject, I
                 disk = dirtyModels.Length == 0 ? await _workspace.RefreshAllDiskDocumentsAsync(token)
                     : await _workspace.RefreshDiskDocumentsAsync(new(dirtyModels), token);
             }
-            finally { Interlocked.Decrement(ref _synchronizing); }
+            finally
+            {
+                Interlocked.Decrement(ref _synchronizing);
+            }
             if (!Current()) return;
             if (!disk.Accepted)
             {
@@ -348,7 +386,11 @@ public sealed partial class ProjectXamlAnalysisCoordinator : ObservableObject, I
             // Once the sweep is complete, the worker's project/dependency gates
             // own unavailable models. One locked project must not block healthy
             // editors elsewhere in the workspace indefinitely.
-            if (ProjectTypesPending && disk.PendingFiles == 0) { ProjectTypesPending = false; _host.XamlContextsChanged(); }
+            if (ProjectTypesPending && disk.PendingFiles == 0)
+            {
+                ProjectTypesPending = false;
+                _host.XamlContextsChanged();
+            }
             // The periodic check only looks for what the watcher missed. If it found nothing, the results still stand.
             if (!_scanDue && !disk.Changed && disk.PendingFiles == 0) return;
             var overlays = documents.Where(document => document.State.Extension == ".xaml")
@@ -390,7 +432,11 @@ public sealed partial class ProjectXamlAnalysisCoordinator : ObservableObject, I
     private void Retry(string reason)
     {
         reason = reason.TrimEnd('.', '…', ' ');
-        if (++_retries <= 2) { Status = reason + "; refreshing…"; _ = _scheduler.Schedule(); }
+        if (++_retries <= 2)
+        {
+            Status = reason + "; refreshing…";
+            _ = _scheduler.Schedule();
+        }
         else Status = reason + ". Project XAML is checked again after the next change.";
     }
 
@@ -424,11 +470,15 @@ public sealed partial class ProjectXamlAnalysisCoordinator : ObservableObject, I
     }
 
     public static string TextHash(string text) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
+
     private string DocumentHash(DocumentState document)
     {
         var fingerprint = _documentHashes.GetValue(document, _ => new());
         if (fingerprint.Version != document.Version)
-        { fingerprint.Hash = TextHash(document.Content); fingerprint.Version = document.Version; }
+        {
+            fingerprint.Hash = TextHash(document.Content);
+            fingerprint.Version = document.Version;
+        }
         return fingerprint.Hash;
     }
 
@@ -466,7 +516,8 @@ public sealed partial class ProjectXamlAnalysisCoordinator : ObservableObject, I
         _disposed = true;
         _workspace.SemanticStateChanged -= WorkerSemanticStateChanged;
         _workspace.CSharpBodyChanged -= WorkerCSharpBodyChanged;
-        _sourceWatcher?.Dispose(); _scheduler.Dispose();
+        _sourceWatcher?.Dispose();
+        _scheduler.Dispose();
         foreach (var document in _trackedDocuments) document.ContentChanged -= TrackedDocumentChanged;
         _trackedDocuments.Clear();
     }

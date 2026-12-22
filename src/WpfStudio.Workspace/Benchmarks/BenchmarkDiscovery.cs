@@ -30,8 +30,14 @@ internal static class BenchmarkDiscovery
     /// <summary>The project file names the BenchmarkDotNet package, though its references may not have it yet (it was never restored).</summary>
     public static bool NamesBenchmarkDotNet(string projectPath)
     {
-        try { return File.Exists(projectPath) && BenchmarkProjectFile.ReferencesPackage(XDocument.Load(projectPath)); }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or XmlException) { return false; }
+        try
+        {
+            return File.Exists(projectPath) && BenchmarkProjectFile.ReferencesPackage(XDocument.Load(projectPath));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or XmlException)
+        {
+            return false;
+        }
     }
 
     /// <summary>The project's benchmark classes, the parts of a partial class put together, in the order of their files.</summary>

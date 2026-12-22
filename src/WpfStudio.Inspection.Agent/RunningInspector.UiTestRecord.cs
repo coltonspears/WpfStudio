@@ -76,8 +76,14 @@ internal sealed partial class RunningInspector
     {
         if (request.NodeId is not { Length: > 0 } id || !_entries.TryGetValue(id, out var entry) || !entry.Target.TryGetTarget(out var target))
             return new(false, "This element is not in the latest tree. Refresh the tree and pick it again.");
-        try { return await OnDispatcherAsync(target.Dispatcher, _ => DescribeUiTestElement(target)).ConfigureAwait(false); }
-        catch (Exception exception) { return new(false, Limit(exception.GetBaseException().Message, 500)); }
+        try
+        {
+            return await OnDispatcherAsync(target.Dispatcher, _ => DescribeUiTestElement(target)).ConfigureAwait(false);
+        }
+        catch (Exception exception)
+        {
+            return new(false, Limit(exception.GetBaseException().Message, 500));
+        }
     }
 
     private static UiTestRecordElementState DescribeUiTestElement(DependencyObject target)
@@ -139,8 +145,14 @@ internal sealed partial class RunningInspector
 
         private void Complete(DependencyObject field)
         {
-            try { Buffer.Complete(field, UiTestHooks.TextOf(field)); }
-            catch (Exception exception) { Buffer.Complete(field, null, "The text could not be read: " + Limit(exception.GetBaseException().Message, 200)); }
+            try
+            {
+                Buffer.Complete(field, UiTestHooks.TextOf(field));
+            }
+            catch (Exception exception)
+            {
+                Buffer.Complete(field, null, "The text could not be read: " + Limit(exception.GetBaseException().Message, 200));
+            }
         }
 
         private void Signal()
@@ -182,7 +194,11 @@ internal sealed partial class RunningInspector
         public void End()
         {
             UiTestHooks.Stop(this);
-            try { _stop.Cancel(); } catch (ObjectDisposedException) { }
+            try
+            {
+                _stop.Cancel();
+            }
+            catch (ObjectDisposedException) { }
         }
 
         /// <summary>
@@ -192,7 +208,11 @@ internal sealed partial class RunningInspector
         public async Task FinishAsync()
         {
             End();
-            try { await _pump.WaitAsync(TimeSpan.FromMilliseconds(500)).ConfigureAwait(false); } catch (Exception) { }
+            try
+            {
+                await _pump.WaitAsync(TimeSpan.FromMilliseconds(500)).ConfigureAwait(false);
+            }
+            catch (Exception) { }
             await Task.WhenAll(Buffer.EndAll().Select(ReadAsync)).ConfigureAwait(false);
         }
 
@@ -208,8 +228,14 @@ internal sealed partial class RunningInspector
                 string? text = await OnDispatcherAsync(target.Dispatcher, _ => UiTestHooks.TextOf(target)).WaitAsync(TimeSpan.FromMilliseconds(1500)).ConfigureAwait(false);
                 Buffer.Complete(field, text);
             }
-            catch (TimeoutException) { Buffer.Complete(field, null, "The application was busy, so the text could not be read when recording stopped."); }
-            catch (Exception exception) { Buffer.Complete(field, null, "The text could not be read: " + Limit(exception.GetBaseException().Message, 200)); }
+            catch (TimeoutException)
+            {
+                Buffer.Complete(field, null, "The application was busy, so the text could not be read when recording stopped.");
+            }
+            catch (Exception exception)
+            {
+                Buffer.Complete(field, null, "The text could not be read: " + Limit(exception.GetBaseException().Message, 200));
+            }
         }
     }
 

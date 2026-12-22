@@ -36,7 +36,10 @@ public sealed partial class ProjectPropertiesViewModel : ObservableObject
     public ProjectPropertiesViewModel(IProjectPropertiesHost host, IFileDialogService files, IClipboardService clipboard,
         Func<string, Task<(IReadOnlyList<string> Sdks, IReadOnlyList<string> Packs)>>? readInventory = null)
     {
-        _host = host; _files = files; _clipboard = clipboard; _readInventory = readInventory ?? ReadInventoryAsync;
+        _host = host;
+        _files = files;
+        _clipboard = clipboard;
+        _readInventory = readInventory ?? ReadInventoryAsync;
     }
 
     public static string DebugPage => ProjectPropertyCatalog.DebugPage;
@@ -46,22 +49,54 @@ public sealed partial class ProjectPropertiesViewModel : ObservableObject
     public ObservableCollection<LaunchProfileItem> Profiles { get; } = [];
     public IReadOnlyList<string> PublishConfigurations { get; } = ["Release", "Debug"];
 
-    [ObservableProperty] public partial bool IsOpen { get; private set; }
-    [ObservableProperty] public partial WorkspaceProject? SelectedProject { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsDebugPage), nameof(IsPublishPage), nameof(PageIntro), nameof(ShowsProperties), nameof(ShowsProfiles))] public partial string SelectedPage { get; set; } = ProjectPropertyCatalog.ApplicationPage;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsLoaded), nameof(ShowsProperties), nameof(ShowsProfiles))] public partial bool IsLoading { get; private set; }
+    [ObservableProperty]
+    public partial bool IsOpen { get; private set; }
+
+    [ObservableProperty]
+    public partial WorkspaceProject? SelectedProject { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsDebugPage), nameof(IsPublishPage), nameof(PageIntro), nameof(ShowsProperties), nameof(ShowsProfiles))]
+    public partial string SelectedPage { get; set; } = ProjectPropertyCatalog.ApplicationPage;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsLoaded), nameof(ShowsProperties), nameof(ShowsProfiles))]
+    public partial bool IsLoading { get; private set; }
+
     /// <summary>Why the project could not be shown, such as a project file that is not valid XML.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsLoaded), nameof(ShowsProperties), nameof(ShowsProfiles))] public partial string LoadError { get; private set; } = "";
-    [ObservableProperty] public partial string Status { get; private set; } = "";
-    [ObservableProperty] public partial string ProjectKind { get; private set; } = "";
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(ApplyCommand))] public partial bool HasChanges { get; private set; }
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(ApplyCommand))] public partial int ErrorCount { get; private set; }
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(DuplicateProfileCommand), nameof(DeleteProfileCommand), nameof(MakeDefaultProfileCommand))]
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsLoaded), nameof(ShowsProperties), nameof(ShowsProfiles))]
+    public partial string LoadError { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string Status { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string ProjectKind { get; private set; } = "";
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ApplyCommand))]
+    public partial bool HasChanges { get; private set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ApplyCommand))]
+    public partial int ErrorCount { get; private set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(DuplicateProfileCommand), nameof(DeleteProfileCommand), nameof(MakeDefaultProfileCommand))]
     public partial LaunchProfileItem? SelectedProfile { get; set; }
+
     /// <summary>Why launch profiles cannot be edited here: a legacy project, or a launchSettings.json that is not valid JSON.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(CanEditProfiles))] public partial string LaunchError { get; private set; } = "";
-    [ObservableProperty] public partial string LaunchFileNote { get; private set; } = "";
-    [ObservableProperty] public partial string PublishConfiguration { get; set; } = "Release";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanEditProfiles))]
+    public partial string LaunchError { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string LaunchFileNote { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string PublishConfiguration { get; set; } = "Release";
+
     partial void OnPublishConfigurationChanged(string value) => NotifyPublish();
 
     public bool IsLoaded => !IsLoading && LoadError.Length == 0 && _document != null;
@@ -90,7 +125,11 @@ public sealed partial class ProjectPropertiesViewModel : ObservableObject
     {
         Projects.Clear();
         foreach (var project in _host.WorkspaceProjects) Projects.Add(project);
-        if (Projects.Count == 0) { _host.ReportStatus("Open a solution or project first"); return; }
+        if (Projects.Count == 0)
+        {
+            _host.ReportStatus("Open a solution or project first");
+            return;
+        }
         var target = Projects.FirstOrDefault(project => projectPath != null && project.ProjectPath.Equals(projectPath, StringComparison.OrdinalIgnoreCase)) ?? Projects[0];
         // Asked again while open, for another project: the changes on screen are not dropped without a word.
         if (IsOpen && HasChanges && SelectedProject is { } shown && shown.ProjectPath != target.ProjectPath)
@@ -101,17 +140,28 @@ public sealed partial class ProjectPropertiesViewModel : ObservableObject
         IsOpen = true;
         if (ReferenceEquals(SelectedProject, target) || SelectedProject?.ProjectPath == target.ProjectPath)
         {
-            _revertingSelection = true; SelectedProject = target; _revertingSelection = false;
+            _revertingSelection = true;
+            SelectedProject = target;
+            _revertingSelection = false;
             if (!HasChanges) await LoadAsync();
         }
-        else { _revertingSelection = true; SelectedProject = target; _revertingSelection = false; await LoadAsync(); }
+        else
+        {
+            _revertingSelection = true;
+            SelectedProject = target;
+            _revertingSelection = false;
+            await LoadAsync();
+        }
     }
 
     /// <summary>Closes the overlay when the workspace it shows goes away.</summary>
     public void WorkspaceClosed()
     {
         _loadCancel?.Cancel();
-        IsOpen = false; Projects.Clear(); Clear(); _inventory = null;
+        IsOpen = false;
+        Projects.Clear();
+        Clear();
+        _inventory = null;
     }
 
     partial void OnSelectedProjectChanged(WorkspaceProject? oldValue, WorkspaceProject? newValue)
@@ -124,7 +174,9 @@ public sealed partial class ProjectPropertiesViewModel : ObservableObject
     {
         if (HasChanges && previous != null && !await _host.Dialogs.ConfirmAsync("Discard changes", $"Discard the changes to {previous.Name}'s properties?"))
         {
-            _revertingSelection = true; SelectedProject = previous; _revertingSelection = false;
+            _revertingSelection = true;
+            SelectedProject = previous;
+            _revertingSelection = false;
             return;
         }
         await LoadAsync();
@@ -135,11 +187,19 @@ public sealed partial class ProjectPropertiesViewModel : ObservableObject
     private void Clear()
     {
         foreach (var row in _rows) row.Changed -= RowChanged;
-        _rows.Clear(); PageRows.Clear();
+        _rows.Clear();
+        PageRows.Clear();
         foreach (var profile in Profiles) profile.Changed -= ProfileChanged;
-        Profiles.Clear(); SelectedProfile = null;
-        _document = null; _launch = null; _launchText = ""; _launchDirty = false;
-        LoadError = ""; LaunchError = ""; LaunchFileNote = ""; ProjectKind = "";
+        Profiles.Clear();
+        SelectedProfile = null;
+        _document = null;
+        _launch = null;
+        _launchText = "";
+        _launchDirty = false;
+        LoadError = "";
+        LaunchError = "";
+        LaunchFileNote = "";
+        ProjectKind = "";
         Recount();
     }
 
@@ -155,7 +215,8 @@ public sealed partial class ProjectPropertiesViewModel : ObservableObject
         var generation = ++_loadGeneration;
         Clear();
         if (SelectedProject is not { } project) return;
-        IsLoading = true; Status = "";
+        IsLoading = true;
+        Status = "";
         try
         {
             var path = project.ProjectPath;
@@ -172,7 +233,10 @@ public sealed partial class ProjectPropertiesViewModel : ObservableObject
             BuildRows(document);
             LoadProfiles(document.IsSdkStyle, launchText, launchExists);
         }
-        catch (OperationCanceledException) { return; }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Xml.XmlException or InvalidOperationException)
         {
             if (generation != _loadGeneration) return;
@@ -184,10 +248,14 @@ public sealed partial class ProjectPropertiesViewModel : ObservableObject
             if (generation == _loadGeneration)
             {
                 IsLoading = false;
-                OnPropertyChanged(nameof(IsLoaded)); OnPropertyChanged(nameof(ShowsProperties)); OnPropertyChanged(nameof(ShowsProfiles));
+                OnPropertyChanged(nameof(IsLoaded));
+                OnPropertyChanged(nameof(ShowsProperties));
+                OnPropertyChanged(nameof(ShowsProfiles));
             }
         }
-        ShowPage(); Recount(); NotifyPublish();
+        ShowPage();
+        Recount();
+        NotifyPublish();
         FillChoicesAsync(generation, cancel.Token).Forget(Report);
     }
 
@@ -236,7 +304,8 @@ public sealed partial class ProjectPropertiesViewModel : ObservableObject
         if (Row(ProjectPropertyCatalog.FrameworksRow) is { } frameworks)
         {
             var list = TargetFrameworkCatalog.SdkFrameworks(sdks, packs);
-            frameworks.SetSuggestions(list); frameworks.SetFrameworkOptions(list);
+            frameworks.SetSuggestions(list);
+            frameworks.SetFrameworkOptions(list);
         }
         Row("TargetFrameworkVersion")?.SetSuggestions(TargetFrameworkCatalog.LegacyFrameworkVersions(packs));
         Row("LangVersion")?.SetChoices(TargetFrameworkCatalog.LanguageVersions(sdks).Select(version => new PropertyChoice(version, version switch
@@ -244,8 +313,14 @@ public sealed partial class ProjectPropertiesViewModel : ObservableObject
             "latest" => "Latest released", "latestMajor" => "Latest major release", "preview" => "Preview (newest, may change)", _ => "C# " + version,
         })));
         IReadOnlyList<string> types;
-        try { types = await startup; }
-        catch (Exception exception) when (exception is InvalidOperationException or IOException or OperationCanceledException) { return; }
+        try
+        {
+            types = await startup;
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or IOException or OperationCanceledException)
+        {
+            return;
+        }
         if (generation == _loadGeneration) Row("StartupObject")?.SetSuggestions(types);
     }
 
@@ -256,8 +331,14 @@ public sealed partial class ProjectPropertiesViewModel : ObservableObject
         var referenceAssemblies = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Reference Assemblies", "Microsoft", "Framework", ".NETFramework");
         var packs = Task.Run(() => TargetFrameworkCatalog.FindFrameworkPacks(referenceAssemblies));
         IReadOnlyList<string> sdks;
-        try { sdks = (await RuntimeRequirements.ReadInventoryAsync(directory, CancellationToken.None)).Sdks; }
-        catch (Exception exception) when (exception is IOException or InvalidOperationException) { sdks = []; }
+        try
+        {
+            sdks = (await RuntimeRequirements.ReadInventoryAsync(directory, CancellationToken.None)).Sdks;
+        }
+        catch (Exception exception) when (exception is IOException or InvalidOperationException)
+        {
+            sdks = [];
+        }
         return (sdks, await packs);
     }
 
@@ -293,9 +374,17 @@ public sealed partial class ProjectPropertiesViewModel : ObservableObject
         }
     }
 
-    private void MarkDefault() { for (var i = 0; i < Profiles.Count; i++) Profiles[i].IsDefault = i == 0; }
+    private void MarkDefault()
+    {
+        for (var i = 0; i < Profiles.Count; i++) Profiles[i].IsDefault = i == 0;
+    }
 
-    private void ProfileChanged() { _launchDirty = true; ValidateProfiles(); Recount(); }
+    private void ProfileChanged()
+    {
+        _launchDirty = true;
+        ValidateProfiles();
+        Recount();
+    }
 
     private void ValidateProfiles()
     {
@@ -424,7 +513,8 @@ public sealed partial class ProjectPropertiesViewModel : ObservableObject
 
     private void NotifyPublish()
     {
-        OnPropertyChanged(nameof(PublishCommandLine)); OnPropertyChanged(nameof(PublishProblem));
+        OnPropertyChanged(nameof(PublishCommandLine));
+        OnPropertyChanged(nameof(PublishProblem));
         RunPublishCommand.NotifyCanExecuteChanged();
     }
 
@@ -457,9 +547,17 @@ public sealed partial class ProjectPropertiesViewModel : ObservableObject
     private Task ApplyAsync() => _host.GuardAsync(async () =>
     {
         if (_document is not { } document || SelectedProject is not { } project) return;
-        _applying = true; ApplyCommand.NotifyCanExecuteChanged();
-        try { await ApplyCoreAsync(document, project); }
-        finally { _applying = false; ApplyCommand.NotifyCanExecuteChanged(); }
+        _applying = true;
+        ApplyCommand.NotifyCanExecuteChanged();
+        try
+        {
+            await ApplyCoreAsync(document, project);
+        }
+        finally
+        {
+            _applying = false;
+            ApplyCommand.NotifyCanExecuteChanged();
+        }
     });
 
     private async Task ApplyCoreAsync(ProjectPropertyDocument document, WorkspaceProject project)
@@ -490,7 +588,11 @@ public sealed partial class ProjectPropertiesViewModel : ObservableObject
             if (launchAfter != _launchText) fileChanges.Add(new(LaunchSettingsPath, _launchText, launchAfter, "Launch profiles"));
             else launchAfter = null;
         }
-        if (fileChanges.Count == 0) { Status = "Nothing changes in the files: the values are what they already declare."; return; }
+        if (fileChanges.Count == 0)
+        {
+            Status = "Nothing changes in the files: the values are what they already declare.";
+            return;
+        }
         void RefuseUnsavedEdits()
         {
             foreach (var change in fileChanges)
@@ -498,7 +600,11 @@ public sealed partial class ProjectPropertiesViewModel : ObservableObject
         }
         RefuseUnsavedEdits();
         var warnings = string.Join(Environment.NewLine, Warnings(changes));
-        if (!await _host.ReviewProjectChangesAsync($"Apply {project.Name} properties", fileChanges, warnings)) { Status = "Not applied"; return; }
+        if (!await _host.ReviewProjectChangesAsync($"Apply {project.Name} properties", fileChanges, warnings))
+        {
+            Status = "Not applied";
+            return;
+        }
         // The file may have been edited in its tab while the review was open.
         RefuseUnsavedEdits();
 
@@ -512,7 +618,10 @@ public sealed partial class ProjectPropertiesViewModel : ObservableObject
             }
             if (launchAfter != null)
             {
-                try { await VerifiedFileWriter.WriteAsync(LaunchSettingsPath, _launchText, launchAfter, text => LaunchSettingsDocument.Verify(text, edits), _host.Lifetime); }
+                try
+                {
+                    await VerifiedFileWriter.WriteAsync(LaunchSettingsPath, _launchText, launchAfter, text => LaunchSettingsDocument.Verify(text, edits), _host.Lifetime);
+                }
                 catch (Exception exception) when (projectAfter != null && exception is not OperationCanceledException)
                 {
                     // Half an apply is not kept: the project file goes back as it was, so the page can keep everything typed and be applied again.
@@ -566,7 +675,9 @@ public sealed partial class ProjectPropertiesViewModel : ObservableObject
         _loadCancel?.Cancel();
         IsOpen = false;
         Clear();
-        _revertingSelection = true; SelectedProject = null; _revertingSelection = false;
+        _revertingSelection = true;
+        SelectedProject = null;
+        _revertingSelection = false;
         return true;
     }
 }

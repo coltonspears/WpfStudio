@@ -28,7 +28,10 @@ public sealed class WorkspaceBoundary
     public bool Contains(string path) => Problem(path) is null;
 
     /// <summary>Throws with the reason when <paramref name="path"/> may not be touched.</summary>
-    public void Require(string path) { if (Problem(path) is { } problem) throw new InvalidOperationException(problem); }
+    public void Require(string path)
+    {
+        if (Problem(path) is { } problem) throw new InvalidOperationException(problem);
+    }
 
     /// <summary>
     /// Why <paramref name="path"/> may not be touched, or null when it may: it must lie in a workspace folder, outside
@@ -37,8 +40,14 @@ public sealed class WorkspaceBoundary
     public string? Problem(string path)
     {
         string full;
-        try { full = Normalize(path); }
-        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException) { return "That is not a valid path."; }
+        try
+        {
+            full = Normalize(path);
+        }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return "That is not a valid path.";
+        }
         var name = Path.GetFileName(full);
         // The innermost folder that holds the path decides: a project inside the solution folder is judged from its own folder.
         if (_roots.FirstOrDefault(candidate => full.Equals(candidate, PathComparison) || full.StartsWith(candidate + Path.DirectorySeparatorChar, PathComparison)) is not { } root)
@@ -58,7 +67,13 @@ public sealed class WorkspaceBoundary
 
     private static FileAttributes? DiskAttributes(string path)
     {
-        try { return File.GetAttributes(path); }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { return null; }
+        try
+        {
+            return File.GetAttributes(path);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return null;
+        }
     }
 }

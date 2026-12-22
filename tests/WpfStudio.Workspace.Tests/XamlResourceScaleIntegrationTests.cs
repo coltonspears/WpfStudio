@@ -7,6 +7,7 @@ namespace WpfStudio.Workspace.Tests;
 public sealed class XamlResourceScaleIntegrationTests
 {
     private const string Model = "namespace Fixture; public class Customer { public string Name { get; set; } = \"\"; } public class Order { public string Title { get; set; } = \"\"; }";
+
     private const string Source = """
         <UserControl xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
           <UserControl.Resources><ResourceDictionary Source="ZZResources/Entry.xaml" /></UserControl.Resources>
@@ -147,8 +148,15 @@ public sealed class XamlResourceScaleIntegrationTests
         public string View => PathFor("Consumer.xaml");
         public string Data => PathFor("ZZResources/Data.xaml");
         public WorkspaceClient Client { get; }
-        private ScaleFixture(string directory, string? host) { Directory = directory; Client = new(host); }
+
+        private ScaleFixture(string directory, string? host)
+        {
+            Directory = directory;
+            Client = new(host);
+        }
+
         public string PathFor(string relative) => Path.Combine(Directory, relative.Replace('/', Path.DirectorySeparatorChar));
+
         public XamlCompletionRequest Request(string text, int position, IReadOnlyList<XamlDocumentOverlay>? overlays = null) =>
             new(View, text, position, 1, Project, overlays);
 
@@ -184,7 +192,11 @@ public sealed class XamlResourceScaleIntegrationTests
                 Assert.DoesNotContain(workspace.Issues, issue => issue.Severity == "Error");
                 return fixture;
             }
-            catch { await fixture.DisposeAsync(); throw; }
+            catch
+            {
+                await fixture.DisposeAsync();
+                throw;
+            }
         }
 
         public async ValueTask DisposeAsync()

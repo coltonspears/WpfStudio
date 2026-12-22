@@ -22,7 +22,10 @@ public sealed class FileNestingStore(string directory)
             var saved = JsonSerializer.Deserialize<Saved>(File.ReadAllText(_path), Options);
             return saved is not null && Enum.IsDefined(saved.Mode) ? saved.Mode : null;
         }
-        catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException) { return null; }
+        catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     public Task SaveAsync(FileNestingMode mode, CancellationToken cancellationToken = default) =>

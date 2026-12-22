@@ -120,7 +120,10 @@ public sealed class AccessibilityTests
             await new XamlAccessibilitySettings { Levels = { ["WSA010"] = AccessibilityLevel.Warning } }.SaveAsync(path);
             Assert.Equal(AccessibilityLevel.Warning, XamlAccessibilitySettings.Load(path).LevelOf("WSA010"));
         }
-        finally { if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true); }
+        finally
+        {
+            if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+        }
     }
 
     [Fact]
@@ -153,7 +156,10 @@ public sealed class AccessibilityTests
             XamlAccessibilitySettings.Load(Path.Combine(folder, "missing.json"), out problem);
             Assert.Null(problem);
         }
-        finally { if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true); }
+        finally
+        {
+            if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+        }
     }
 
     [Fact]

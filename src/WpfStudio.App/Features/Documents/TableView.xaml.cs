@@ -32,11 +32,15 @@ public partial class TableView : UserControl
         if (_preview is { } previous) previous.PropertyChanged -= PreviewChanged;
         _preview = preview;
         if (preview is not null) preview.PropertyChanged += PreviewChanged;
-        Cells.ItemsSource = null; Cells.Columns.Clear();
+        Cells.ItemsSource = null;
+        Cells.Columns.Clear();
         Update();
     }
 
-    private void PreviewChanged(object? sender, PropertyChangedEventArgs args) { if (args.PropertyName == nameof(DocumentPreviewViewModel.Table)) Update(); }
+    private void PreviewChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName == nameof(DocumentPreviewViewModel.Table)) Update();
+    }
 
     private void Update()
     {
@@ -56,7 +60,11 @@ public partial class TableView : UserControl
         }
         var offset = Scroller()?.VerticalOffset ?? 0;
         Cells.ItemsSource = table.Rows;
-        if (offset > 0) { Cells.UpdateLayout(); Scroller()?.ScrollToVerticalOffset(offset); }
+        if (offset > 0)
+        {
+            Cells.UpdateLayout();
+            Scroller()?.ScrollToVerticalOffset(offset);
+        }
 
         DataGridTextColumn Column(string name, string path, string style, double width) => new()
         {
@@ -70,6 +78,7 @@ public partial class TableView : UserControl
     }
 
     private ScrollViewer? Scroller() => Find(Cells);
+
     private static ScrollViewer? Find(DependencyObject parent)
     {
         for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
@@ -91,8 +100,10 @@ public partial class TableView : UserControl
     private sealed class OneLineConverter : IValueConverter
     {
         public static OneLineConverter Instance { get; } = new();
+
         public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
             value is string text && text.AsSpan().ContainsAny('\r', '\n') ? text.ReplaceLineEndings(" ⏎ ") : value;
+
         public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
     }
 }

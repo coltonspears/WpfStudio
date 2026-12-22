@@ -27,7 +27,10 @@ public sealed partial class EditorViewModel
     public bool BlameFailed => ShowInlineBlame && _blameFailed;
     public event Action? GitChanged;
     public event Action<BlameLine>? BlameCommitRequested;
-    [ObservableProperty] public partial bool ShowInlineBlame { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool ShowInlineBlame { get; set; } = true;
+
     partial void OnShowInlineBlameChanged(bool value)
     {
         BlameNeedChanged();
@@ -62,8 +65,12 @@ public sealed partial class EditorViewModel
         {
             // A newer refresh may already have succeeded; an older failure must not wipe its result.
             if (_disposed || revision != _gitBaseRevision) return;
-            _gitRead = true; _blameDue = _blameFailed = false;
-            GitBase = null; LineChanges = []; Blame = []; GitChanged?.Invoke();
+            _gitRead = true;
+            _blameDue = _blameFailed = false;
+            GitBase = null;
+            LineChanges = [];
+            Blame = [];
+            GitChanged?.Invoke();
         }
     }
 
@@ -117,14 +124,21 @@ public sealed partial class EditorViewModel
         _gitBlame.ScheduleBackgroundAsync(BlameVersion < 0 ? TimeSpan.Zero : TimeSpan.FromMilliseconds(1200), async token =>
         {
             IReadOnlyList<BlameLine>? blame = null;
-            try { blame = await git.BlameAsync(gitBase.Root, gitBase.RelativePath, text, token, State.Encoding); }
+            try
+            {
+                blame = await git.BlameAsync(gitBase.Root, gitBase.RelativePath, text, token, State.Encoding);
+            }
             catch (Exception) when (!token.IsCancellationRequested) { } // Optional: the rows keep the history they show.
             await _dispatcher.InvokeAsync(() =>
             {
                 if (token.IsCancellationRequested || _disposed || version != State.Version || !ReferenceEquals(gitBase, GitBase)) return;
                 _blameDue = false;
                 _blameFailed = blame is null;
-                if (blame is not null) { Blame = blame; BlameVersion = version; }
+                if (blame is not null)
+                {
+                    Blame = blame;
+                    BlameVersion = version;
+                }
                 GitChanged?.Invoke();
             }, token);
         }).Forget();

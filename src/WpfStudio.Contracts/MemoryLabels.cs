@@ -120,12 +120,17 @@ public static class MemoryLabels
 
     private static IEnumerable<string> SplitGenericArguments(string args)
     {
-        var depth = 0; var start = 0;
+        var depth = 0;
+        var start = 0;
         for (var i = 0; i < args.Length; i++)
         {
             if (args[i] == '<') depth++;
             else if (args[i] == '>') depth--;
-            else if (args[i] == ',' && depth == 0) { yield return args[start..i].Trim(); start = i + 1; }
+            else if (args[i] == ',' && depth == 0)
+            {
+                yield return args[start..i].Trim();
+                start = i + 1;
+            }
         }
         if (start < args.Length) yield return args[start..].Trim();
     }

@@ -22,6 +22,7 @@ public sealed class ApiDataRunColumnViewModel(string name, bool used, bool check
     public bool ChecksStatus { get; } = checksStatus;
     public bool IsSecret { get; } = ApiDataRunFile.LooksSecret(name);
     public string Usage => ChecksStatus ? "status check" : IsUsed ? "used" : "unused";
+
     public string ToolTip => (ChecksStatus ? "Each response's status is checked against this column, as an extra test."
             : IsUsed ? $"A request of this run uses {{{{{Name}}}}}." : $"No request of this run uses {{{{{Name}}}}}, so its values are not sent.")
         + (IsSecret ? " Its values are hidden here and in saved results, since the name looks secret." : "");
@@ -174,6 +175,7 @@ public sealed partial class ApiDataRunViewModel : ObservableObject
     /// <summary>A column's name looks secret, so its values are hidden until Show hidden values is chosen.</summary>
     public bool HasSecretColumns => DataFile?.Columns.Any(ApiDataRunFile.LooksSecret) == true;
     public string FailedRowsText => FailedRows.Count == 0 ? "No row failed in the last run with this file." : "Rows that failed last time: " + Numbers(FailedRows);
+
     public string PreviewNote => DataFile is null ? "" : (DataFile.Rows.Count > PreviewRows ? $"The first {PreviewRows} of {DataFile.Rows.Count:N0} rows." : "")
         + (DataFile.Columns.Count > PreviewColumns ? $" The first {PreviewColumns} of {DataFile.Columns.Count} columns." : "");
 

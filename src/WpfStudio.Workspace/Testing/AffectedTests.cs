@@ -41,9 +41,18 @@ internal static class AffectedTests
         foreach (var changed in changedPaths.Select(Full).Where(path => path.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (sources.TryGetValue(changed, out var documents)) { changedSources.AddRange(documents); changedFiles.Add(changed); continue; }
+            if (sources.TryGetValue(changed, out var documents))
+            {
+                changedSources.AddRange(documents);
+                changedFiles.Add(changed);
+                continue;
+            }
             var owners = others.TryGetValue(changed, out var listed) ? listed.ToArray() : Owners(projects, changed);
-            if (owners.Length == 0) { ignored.Add(changed); continue; }
+            if (owners.Length == 0)
+            {
+                ignored.Add(changed);
+                continue;
+            }
             changedProjects.UnionWith(owners);
             changedFiles.Add(changed);
         }
@@ -56,7 +65,11 @@ internal static class AffectedTests
             cancellationToken.ThrowIfCancellationRequested();
             var declared = await DeclaredTypesAsync(document, cancellationToken).ConfigureAwait(false);
             if (declared.Count == 0) changedProjects.Add(document.Project.FilePath!);
-            else { changedTypes.AddRange(declared); sourceProjects.Add(document.Project.Id); }
+            else
+            {
+                changedTypes.AddRange(declared);
+                sourceProjects.Add(document.Project.Id);
+            }
         }
 
         var graph = solution.GetProjectDependencyGraph();
@@ -110,7 +123,11 @@ internal static class AffectedTests
             foreach (var document in documents)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (++read > budget) { uses.IsIncomplete = true; return uses; }
+                if (++read > budget)
+                {
+                    uses.IsIncomplete = true;
+                    return uses;
+                }
                 if (await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false) is not { } root) continue;
                 SemanticModel? model = null;
                 foreach (var name in root.DescendantNodes().OfType<SimpleNameSyntax>())
@@ -129,7 +146,11 @@ internal static class AffectedTests
                     var target = symbol as INamedTypeSymbol ?? symbol?.ContainingType;
                     if (target is null || !Reaches(target, uses.Reached)) continue;
                     // Its uses are looked for from the next round on, wherever they are.
-                    if (aliasing is not null) { if (names.Add(aliasing)) more = true; continue; }
+                    if (aliasing is not null)
+                    {
+                        if (names.Add(aliasing)) more = true;
+                        continue;
+                    }
                     if (model.GetDeclaredSymbol(enclosing!, cancellationToken) is not INamedTypeSymbol user) continue;
                     var key = Key(user);
                     // A test whose own declaration uses it is affected alone; anything else of the type affects all of its tests.
@@ -137,7 +158,11 @@ internal static class AffectedTests
                     if (member is MethodDeclarationSyntax method && model.GetDeclaredSymbol(method, cancellationToken) is IMethodSymbol declared && TestMethods.IsTest(declared))
                         uses.Tests.Add(key + "|" + declared.Name);
                     else uses.Types.Add(key);
-                    if (uses.Reached.Add(key)) { AddNames(user, names); more = true; }
+                    if (uses.Reached.Add(key))
+                    {
+                        AddNames(user, names);
+                        more = true;
+                    }
                 }
             }
         }
@@ -201,10 +226,23 @@ internal static class AffectedTests
 
     private static string Full(string path)
     {
-        try { return Path.GetFullPath(path); }
-        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException) { return ""; }
+        try
+        {
+            return Path.GetFullPath(path);
+        }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return "";
+        }
     }
 
-    private static void Add<T>(Dictionary<string, List<T>> map, string key, T value) { if (map.TryGetValue(key, out var list)) list.Add(value); else map[key] = [value]; }
-    private static void Add(Dictionary<string, HashSet<string>> map, string key, string value) { if (map.TryGetValue(key, out var set)) set.Add(value); else map[key] = new(StringComparer.OrdinalIgnoreCase) { value }; }
+    private static void Add<T>(Dictionary<string, List<T>> map, string key, T value)
+    {
+        if (map.TryGetValue(key, out var list)) list.Add(value); else map[key] = [value];
+    }
+
+    private static void Add(Dictionary<string, HashSet<string>> map, string key, string value)
+    {
+        if (map.TryGetValue(key, out var set)) set.Add(value); else map[key] = new(StringComparer.OrdinalIgnoreCase) { value };
+    }
 }

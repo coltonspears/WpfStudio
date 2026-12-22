@@ -32,6 +32,7 @@ public sealed class TestTraitsTests
             public sealed class PriorityAttribute(int priority) : System.Attribute { }
         }
         """;
+
     private const string Tests = """
         namespace Shop
         {

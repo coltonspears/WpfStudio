@@ -10,7 +10,12 @@ public sealed record EditorConfigSection(EditorConfigGlob Glob, IReadOnlyList<Ke
 /// </summary>
 public sealed class EditorConfigFile
 {
-    private EditorConfigFile(string path, bool isRoot, IReadOnlyList<EditorConfigSection> sections) { Path = path; IsRoot = isRoot; Sections = sections; }
+    private EditorConfigFile(string path, bool isRoot, IReadOnlyList<EditorConfigSection> sections)
+    {
+        Path = path;
+        IsRoot = isRoot;
+        Sections = sections;
+    }
 
     public string Path { get; }
     /// <summary><c>root = true</c> in the preamble: files in folders above are not read.</summary>
@@ -23,7 +28,10 @@ public sealed class EditorConfigFile
         bool isRoot = false, inSection = false;
         EditorConfigGlob? glob = null;
         List<KeyValuePair<string, string>>? properties = null;
-        void Close() { if (glob is not null) sections.Add(new(glob, properties!)); }
+        void Close()
+        {
+            if (glob is not null) sections.Add(new(glob, properties!));
+        }
         foreach (var raw in text.Split('\n'))
         {
             var line = raw.Trim();
@@ -36,7 +44,12 @@ public sealed class EditorConfigFile
                 Close();
                 inSection = true;
                 var name = line[1..end];
-                if (name.Length > 4096) { glob = null; properties = null; continue; }
+                if (name.Length > 4096)
+                {
+                    glob = null;
+                    properties = null;
+                    continue;
+                }
                 glob = EditorConfigGlob.Parse(name, ignoreCase);
                 properties = [];
                 continue;

@@ -13,7 +13,9 @@ public sealed class SnapshotImage
         ArgumentNullException.ThrowIfNull(pixels);
         if ((long)width * height * 4 != pixels.LongLength)
             throw new ArgumentException($"A {width} × {height} picture needs {(long)width * height * 4} bytes of pixels, not {pixels.LongLength}.", nameof(pixels));
-        Width = width; Height = height; Pixels = pixels;
+        Width = width;
+        Height = height;
+        Pixels = pixels;
     }
 
     public int Width { get; }
@@ -26,7 +28,13 @@ public sealed class SnapshotImage
     public static SnapshotImage Filled(int width, int height, byte blue, byte green, byte red, byte alpha = 255)
     {
         var pixels = new byte[width * height * 4];
-        for (int i = 0; i < pixels.Length; i += 4) { pixels[i] = blue; pixels[i + 1] = green; pixels[i + 2] = red; pixels[i + 3] = alpha; }
+        for (int i = 0; i < pixels.Length; i += 4)
+        {
+            pixels[i] = blue;
+            pixels[i + 1] = green;
+            pixels[i + 2] = red;
+            pixels[i + 3] = alpha;
+        }
         return new(width, height, pixels);
     }
 }

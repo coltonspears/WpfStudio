@@ -37,11 +37,16 @@ public sealed class LiveSourceValidationTests
         Assert.NotEqual(Guid.Empty, valid.Property.TargetModuleVersionId);
         Assert.Equal(valid.Property.TargetModuleVersionId, valid.Property.OwnerModuleVersionId);
         var empty = await session.ValidateSourcePropertyAsync(request with { Value = "" }, timeout.Token);
-        Assert.True(empty.Success, empty.Error); Assert.Equal("", empty.Literal); Assert.False(empty.IsNull);
+        Assert.True(empty.Success, empty.Error);
+        Assert.Equal("", empty.Literal);
+        Assert.False(empty.IsNull);
         var nullValue = await session.ValidateSourcePropertyAsync(request with { Value = null, IsNull = true }, timeout.Token);
-        Assert.True(nullValue.Success, nullValue.Error); Assert.True(nullValue.IsNull); Assert.Null(nullValue.Literal);
+        Assert.True(nullValue.Success, nullValue.Error);
+        Assert.True(nullValue.IsNull);
+        Assert.Null(nullValue.Literal);
         var removed = await session.ValidateSourcePropertyAsync(request with { Remove = true }, timeout.Token);
-        Assert.True(removed.Success, removed.Error); Assert.Null(removed.Literal);
+        Assert.True(removed.Success, removed.Error);
+        Assert.Null(removed.Literal);
 
         var inherited = await InspectAsync(session, tree, "SourceInheritedProbe", timeout.Token);
         var inheritedResult = await session.ValidateSourcePropertyAsync(Request(inherited, Property(inherited, "SharedValue"), "Revised"), timeout.Token);
@@ -62,7 +67,9 @@ public sealed class LiveSourceValidationTests
         foreach (var pair in new[] { (Property: first, Value: "9", Owner: ".SourceA.SourceOptions"), (Property: second, Value: "Other", Owner: ".SourceB.SourceOptions") })
         {
             var result = await session.ValidateSourcePropertyAsync(Request(probe, pair.Property, pair.Value), timeout.Token);
-            Assert.True(result.Success, result.Error); Assert.True(result.Property!.IsAttached); Assert.EndsWith(pair.Owner, result.Property.OwnerType);
+            Assert.True(result.Success, result.Error);
+            Assert.True(result.Property!.IsAttached);
+            Assert.EndsWith(pair.Owner, result.Property.OwnerType);
         }
         var crossedToken = await session.ValidateSourcePropertyAsync(Request(probe, first, "9") with { SourceEditToken = second.SourceEditToken! }, timeout.Token);
         Assert.False(crossedToken.Success);
@@ -95,7 +102,8 @@ public sealed class LiveSourceValidationTests
 
         await app.SendAsync("source-validation-french", timeout.Token);
         var number = await session.ValidateSourcePropertyAsync(Request(probe, Property(probe, "Number"), "12.5"), timeout.Token);
-        Assert.True(number.Success, number.Error); Assert.Equal("12.5", number.Literal);
+        Assert.True(number.Success, number.Error);
+        Assert.Equal("12.5", number.Literal);
         var guarded = Request(probe, Property(probe, "Guarded"), "5");
         before = await StateAsync(app, timeout.Token);
         var checkedValue = await session.ValidateSourcePropertyAsync(guarded, timeout.Token);
@@ -163,18 +171,23 @@ public sealed class LiveSourceValidationTests
         Assert.NotNull(property.SourceEditToken);
         return new(element.Revision, element.NodeId, property.PropertyId!, property.SourceEditToken!, value);
     }
+
     private static InspectionProperty Property(InspectionElement element, string name, string? owner = null) =>
         Assert.Single(element.Properties, property => property.Name == name && (owner is null || property.OwnerType.EndsWith(owner, StringComparison.Ordinal)));
+
     private static async Task<InspectionElement> InspectAsync(InspectionSession session, InspectionTree tree, string name, CancellationToken token)
     {
         var node = Assert.Single(tree.Nodes, node => node.Name == name);
         var element = await session.InspectAsync(new(tree.Revision, node.Id), token);
-        Assert.True(element.Available, element.Status); return element;
+        Assert.True(element.Available, element.Status);
+        return element;
     }
+
     private static async Task<SourceState> StateAsync(FixtureApplication app, CancellationToken token)
     {
         await app.SendAsync("source-validation-state", token);
         return JsonSerializer.Deserialize<SourceState>(await File.ReadAllTextAsync(Path.Combine(app.DirectoryPath, "source-validation-state.json"), token))!;
     }
+
     private sealed record SourceState(string Value, int Guarded, int Gets, int Writes, int ValidationCalls, int ConverterCalls, int AttributeConstructions, int WrapperCalls);
 }

@@ -56,7 +56,10 @@ public static partial class InspectionSourceSymbols
                         return Documents(module, pe, metadata, symbols, "Matched portable symbols beside the loaded module.", token);
                     failure = "The adjacent portable PDB does not match the module's debug identity.";
                 }
-                catch (Exception exception) when (IsReadFailure(exception)) { failure = "The adjacent PDB is unavailable or is not a valid portable PDB."; }
+                catch (Exception exception) when (IsReadFailure(exception))
+                {
+                    failure = "The adjacent PDB is unavailable or is not a valid portable PDB.";
+                }
             }
 
             var embedded = entries.Where(entry => entry.Type == DebugDirectoryEntryType.EmbeddedPortablePdb).ToArray();
@@ -79,7 +82,10 @@ public static partial class InspectionSourceSymbols
                 ? "The module contains ambiguous symbol debug entries."
                 : "No matching portable or embedded PDB is available. Windows PDBs are not supported for XAML source verification."));
         }
-        catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (Exception exception) when (IsReadFailure(exception))
         {
             return Unavailable("Source symbols could not be verified: " + Limit(exception.Message, 350));
@@ -99,21 +105,38 @@ public static partial class InspectionSourceSymbols
         foreach (var handle in reader.Documents)
         {
             token.ThrowIfCancellationRequested();
-            if (++inspected > MaximumDocumentRows || documents.Count >= MaximumDocuments) { truncated = true; break; }
+            if (++inspected > MaximumDocumentRows || documents.Count >= MaximumDocuments)
+            {
+                truncated = true;
+                break;
+            }
             var document = reader.GetDocument(handle);
             var path = reader.GetString(document.Name);
             if (!path.EndsWith(".xaml", StringComparison.OrdinalIgnoreCase)) continue;
-            if (path.Length > 8192 || !IsLocalAbsolutePath(path)) { skipped++; continue; }
+            if (path.Length > 8192 || !IsLocalAbsolutePath(path))
+            {
+                skipped++;
+                continue;
+            }
             path = System.IO.Path.GetFullPath(path);
             var algorithm = reader.GetGuid(document.HashAlgorithm);
             var hash = reader.GetBlobReader(document.Hash);
             int expectedLength = algorithm == Sha256 ? 32 : algorithm == Sha1 ? 20 : 0;
-            if (expectedLength == 0 || hash.Length != expectedLength) { skipped++; continue; }
+            if (expectedLength == 0 || hash.Length != expectedLength)
+            {
+                skipped++;
+                continue;
+            }
             var candidate = new InspectionSourceDocument(path, algorithm, Convert.ToHexString(hash.ReadBytes(hash.Length)));
             if (ambiguous.Contains(path)) continue;
             if (seen.TryGetValue(path, out var existing))
             {
-                if (candidate != existing) { documents.Remove(existing); seen.Remove(path); ambiguous.Add(path); }
+                if (candidate != existing)
+                {
+                    documents.Remove(existing);
+                    seen.Remove(path);
+                    ambiguous.Add(path);
+                }
                 continue;
             }
             seen.Add(path, candidate);
@@ -171,7 +194,9 @@ public static partial class InspectionSourceSymbols
     private static bool IsLocalAbsolutePath(string? path) => !string.IsNullOrWhiteSpace(path)
         && System.IO.Path.IsPathFullyQualified(path) && path.Length >= 3 && char.IsAsciiLetter(path[0])
         && path[1] == ':' && path[2] is '\\' or '/';
+
     private static bool IsReadFailure(Exception exception) => exception is IOException or InvalidDataException
         or UnauthorizedAccessException or BadImageFormatException or ArgumentException or InvalidOperationException or NotSupportedException;
+
     private static string Limit(string text, int maximum) => text.Length <= maximum ? text : text[..maximum];
 }

@@ -130,7 +130,11 @@ public sealed partial class WorkspaceEngine
         var scan = new DependencyXamlScan();
         foreach (var file in files)
         {
-            if (open.TryGetValue(file, out var text)) { scan.Add(text); continue; }
+            if (open.TryGetValue(file, out var text))
+            {
+                scan.Add(text);
+                continue;
+            }
             var read = await ReadBoundedTextAsync(file, DependencyXamlCharacters, cancellationToken).ConfigureAwait(false);
             // A file deleted since the project was evaluated names nothing.
             if (read.State == "Missing") continue;

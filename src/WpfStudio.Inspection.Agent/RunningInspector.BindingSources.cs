@@ -10,10 +10,16 @@ internal sealed partial class RunningInspector
 {
     private readonly BindingSourceCatalog _bindingSources = new();
     private readonly ConditionalWeakTable<DependencyObject, BindingSourcePropertyBag> _bindingSourceProperties = new();
+
     private sealed record BindingSourceProperty(DependencyProperty Property, string Name, string OwnerType,
         string OwnerAssembly, WeakReference<BindingExpressionBase> Root, BindingSourcesSnapshot Sources);
+
     private sealed record BindingSourceObservation(long Revision, IReadOnlyDictionary<string, BindingSourceProperty> Properties);
-    private sealed class BindingSourcePropertyBag { public BindingSourceObservation? Observation; }
+
+    private sealed class BindingSourcePropertyBag
+    {
+        public BindingSourceObservation? Observation;
+    }
 
     private string BindingIdentity(BindingExpressionBase expression) =>
         _bindingIdentities.GetValue(expression, _ => new(Guid.NewGuid().ToString("N"))).Id;
@@ -61,6 +67,8 @@ internal sealed partial class RunningInspector
             }).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
-        { return Reject("Binding declaration validation could not complete (" + TypeName(exception.GetType()) + ")."); }
+        {
+            return Reject("Binding declaration validation could not complete (" + TypeName(exception.GetType()) + ").");
+        }
     }
 }

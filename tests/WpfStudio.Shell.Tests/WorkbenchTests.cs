@@ -140,7 +140,12 @@ public sealed class WorkbenchTests
     {
         await using var test = new ShellTestContext();
         var paths = new List<string>();
-        foreach (var name in new[] { "A.cs", "B.cs", "C.cs", "D.cs" }) { var path = await test.CreateFileAsync(name, "class X { }"); paths.Add(path); await test.Shell.OpenDocumentAsync(path); }
+        foreach (var name in new[] { "A.cs", "B.cs", "C.cs", "D.cs" })
+        {
+            var path = await test.CreateFileAsync(name, "class X { }");
+            paths.Add(path);
+            await test.Shell.OpenDocumentAsync(path);
+        }
 
         test.Shell.ActiveDocument = test.Shell.Documents[1];
         await test.Shell.CloseDocumentsToRightCommand.ExecuteAsync(null);

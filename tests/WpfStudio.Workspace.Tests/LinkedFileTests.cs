@@ -30,6 +30,9 @@ public sealed class LinkedFileTests
             Assert.True(update.Accepted);
             Assert.DoesNotContain(update.Diagnostics, diagnostic => diagnostic.Severity == "Error");
         }
-        finally { Directory.Delete(directory, true); }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
     }
 }

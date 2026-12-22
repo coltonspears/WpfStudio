@@ -117,8 +117,16 @@ public static class ScratchpadDirectives
         for (var index = 0; index < lines.Count; index++)
         {
             var line = Content(lines[index]).Trim();
-            if (index == 0 && lines[0].StartsWith("#!", StringComparison.Ordinal)) { header.Add(index); continue; }
-            if (line.Length == 0 || line.StartsWith("//", StringComparison.Ordinal) || line.StartsWith("#:", StringComparison.Ordinal)) { header.Add(index); continue; }
+            if (index == 0 && lines[0].StartsWith("#!", StringComparison.Ordinal))
+            {
+                header.Add(index);
+                continue;
+            }
+            if (line.Length == 0 || line.StartsWith("//", StringComparison.Ordinal) || line.StartsWith("#:", StringComparison.Ordinal))
+            {
+                header.Add(index);
+                continue;
+            }
             break;
         }
         return header;
@@ -140,13 +148,15 @@ public static class ScratchpadDirectives
                     var kind = keyword == "package" ? ScratchpadDirectiveKind.Package : ScratchpadDirectiveKind.Sdk;
                     return at < 0 ? new(kind, rest, "", index, line) : new(kind, rest[..at].Trim(), rest[(at + 1)..].Trim(), index, line);
                 }
-            case "project": return new(ScratchpadDirectiveKind.Project, rest, "", index, line);
+            case "project":
+                return new(ScratchpadDirectiveKind.Project, rest, "", index, line);
             case "property":
                 {
                     var equals = rest.IndexOf('=', StringComparison.Ordinal);
                     return equals < 0 ? new(ScratchpadDirectiveKind.Property, rest, "", index, line) : new(ScratchpadDirectiveKind.Property, rest[..equals].Trim(), rest[(equals + 1)..].Trim(), index, line);
                 }
-            default: return new(ScratchpadDirectiveKind.Other, keyword, rest, index, line);
+            default:
+                return new(ScratchpadDirectiveKind.Other, keyword, rest, index, line);
         }
     }
 

@@ -19,7 +19,11 @@ public sealed partial class GitDailyWorkTests
         var seen = new List<string>();
         using var model = new GitViewModel(f.Service, new NoDesktop(), _ => Task.FromResult(true))
         {
-            Dialogs = dialogs, RecycleBin = bin, BeforeDiscard = (paths, _) => { seen.AddRange(paths); return Task.CompletedTask; },
+            Dialogs = dialogs, RecycleBin = bin, BeforeDiscard = (paths, _) =>
+            {
+                seen.AddRange(paths);
+                return Task.CompletedTask;
+            },
         };
         await model.SetWorkspaceAsync(f.Root);
         Assert.Equal(2, model.Unstaged.Count);
@@ -478,12 +482,14 @@ public sealed partial class GitDailyWorkTests
         public Queue<bool> Confirmations { get; } = new();
         public List<string> Titles { get; } = [];
         public List<string> Messages { get; } = [];
+
         public Task<bool> ConfirmAsync(string title, string message)
         {
             Titles.Add(title);
             Messages.Add(message);
             return Task.FromResult(Confirmations.TryDequeue(out var answer) && answer);
         }
+
         public Task<SaveDecision> AskSaveAsync(string documentName) => Task.FromResult(SaveDecision.Cancel);
         public Task<string?> PromptAsync(string title, string message, string defaultValue = "") => Task.FromResult<string?>(null);
         public Task ShowErrorAsync(string title, string message) => Task.CompletedTask;
@@ -494,6 +500,7 @@ public sealed partial class GitDailyWorkTests
     {
         public List<string> Recycled { get; } = [];
         public string Name => "the test bin";
+
         public void Recycle(string path)
         {
             Directory.CreateDirectory(folder);

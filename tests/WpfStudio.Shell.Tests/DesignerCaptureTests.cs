@@ -78,7 +78,11 @@ public sealed partial class DesignerTests
         await update;
         Assert.Equal(refresh, model.IsCurrent);
         if (refresh) Assert.Equal("New render", Assert.Single(model.Tree).Node.Name);
-        else { Assert.Empty(model.Tree); Assert.Null(model.Image); }
+        else
+        {
+            Assert.Empty(model.Tree);
+            Assert.Null(model.Image);
+        }
         Assert.False(model.IsBusy);
     }
 

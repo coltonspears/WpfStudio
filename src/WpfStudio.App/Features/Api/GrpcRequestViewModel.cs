@@ -281,7 +281,10 @@ public sealed partial class GrpcRequestViewModel : ObservableObject
             if (!Services.Contains(_service)) _service = Services.FirstOrDefault() ?? "";
             SelectedService = _service.Length == 0 ? null : _service;
         }
-        finally { _refreshing = false; }
+        finally
+        {
+            _refreshing = false;
+        }
         FillMethods(_method, serviceChanged: _service != previous);
     }
 
@@ -302,7 +305,10 @@ public sealed partial class GrpcRequestViewModel : ObservableObject
             _method = chosen?.Name ?? "";
             SelectedMethod = chosen;
         }
-        finally { _refreshing = false; }
+        finally
+        {
+            _refreshing = false;
+        }
         _messenger.Send(new RequestGrpcCallabilityChangedMessage(this));
         if (_method != before || serviceChanged)
         {

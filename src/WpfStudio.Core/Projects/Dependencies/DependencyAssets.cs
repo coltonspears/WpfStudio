@@ -64,7 +64,9 @@ public sealed class DependencyTarget
 
     public DependencyTarget(string key, string framework, IEnumerable<DependencyLibrary> libraries, IReadOnlyList<DependencyDirectReference> direct)
     {
-        Key = key; Framework = framework; Direct = direct;
+        Key = key;
+        Framework = framework;
+        Direct = direct;
         _libraries = new(StringComparer.OrdinalIgnoreCase);
         foreach (var library in libraries) _libraries.TryAdd(library.Name, library);
     }
@@ -120,10 +122,18 @@ public sealed class DependencyTarget
         bool truncated = false;
         while (pending.TryDequeue(out var step, out _))
         {
-            if (++work > 100_000) { truncated = true; break; }
+            if (++work > 100_000)
+            {
+                truncated = true;
+                break;
+            }
             if (distance[step.Library.Name] == 0)
             {
-                if (paths.Count == limit) { truncated = true; break; }
+                if (paths.Count == limit)
+                {
+                    truncated = true;
+                    break;
+                }
                 var path = new List<DependencyLibrary>(step.Length);
                 for (var current = step; current is not null; current = current.Next) path.Add(current.Library);
                 paths.Add(path);

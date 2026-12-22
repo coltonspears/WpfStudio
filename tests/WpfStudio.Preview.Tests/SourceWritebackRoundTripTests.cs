@@ -249,6 +249,7 @@ public sealed class SourceWritebackRoundTripTests(PreviewFixture fixture)
     }
 
     private static string Diagnostics(PreviewSnapshot snapshot) => string.Join("\n", snapshot.Diagnostics.Select(item => item.Message));
+
     private sealed record RoundTrip(PreviewProperty Before, PreviewProperty After, string Text,
         XamlPropertyEditResult Proposal, PreviewSnapshot Snapshot, PreviewInspection Inspection,
         IReadOnlyList<PreviewInspection> BeforeInlines);

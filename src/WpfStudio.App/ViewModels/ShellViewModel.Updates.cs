@@ -38,7 +38,12 @@ public sealed partial class ShellViewModel : IUpdateHost
         if (Updates.State == UpdateState.NotChecked && Updates.CheckCommand.CanExecute(null)) Updates.CheckCommand.ExecuteAsync(null).Forget(ReportBackgroundFault);
     }
 
-    private void ShowUpdatesPage() { IsWhatsNewPage = false; IsUpdatesPage = true; IsAboutOpen = true; }
+    private void ShowUpdatesPage()
+    {
+        IsWhatsNewPage = false;
+        IsUpdatesPage = true;
+        IsAboutOpen = true;
+    }
 
     void IUpdateHost.OpenUrl(string url) => _desktop.OpenUrl(url);
 
@@ -69,7 +74,10 @@ public sealed partial class ShellViewModel : IUpdateHost
             return false;
         }
         // From here WpfStudio closes whatever happens: TryCloseAsync has ended the session.
-        try { _updateLauncher.Start(UpdateCommandLine.ApplyStart(staged, Updates.ApplicationDirectory, Environment.ProcessId, ProductVersion)); }
+        try
+        {
+            _updateLauncher.Start(UpdateCommandLine.ApplyStart(staged, Updates.ApplicationDirectory, Environment.ProcessId, ProductVersion));
+        }
         catch (Exception exception) when (exception is Win32Exception or InvalidOperationException or IOException)
         {
             _logger.LogError(exception, "The update could not start");

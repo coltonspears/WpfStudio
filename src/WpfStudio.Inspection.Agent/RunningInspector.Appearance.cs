@@ -12,7 +12,11 @@ internal sealed partial class RunningInspector
     private readonly ConditionalWeakTable<DependencyObject, AppearancePropertyBag> _appearanceProperties = new();
     private sealed record AppearanceProperty(DependencyProperty Property, string Name, string OwnerType, string OwnerAssembly);
     private sealed record AppearanceObservation(long Revision, IReadOnlyDictionary<string, AppearanceProperty> Properties);
-    private sealed class AppearancePropertyBag { public AppearanceObservation? Observation; }
+
+    private sealed class AppearancePropertyBag
+    {
+        public AppearanceObservation? Observation;
+    }
 
     public async Task<AppearanceResponse> GetAppearanceAsync(AppearanceRequest request)
     {
@@ -49,6 +53,8 @@ internal sealed partial class RunningInspector
             }).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
-        { return Unavailable("Appearance is unavailable: " + Limit(exception.GetBaseException().Message, 1500)); }
+        {
+            return Unavailable("Appearance is unavailable: " + Limit(exception.GetBaseException().Message, 1500));
+        }
     }
 }

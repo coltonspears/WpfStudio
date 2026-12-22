@@ -21,7 +21,11 @@ public sealed class SchemaTypeBuilder
     // What each class's schemas, and the parts of its allOf, list as required, wherever the property itself is declared.
     private readonly Dictionary<ClassModel, HashSet<string>> _required = [];
 
-    private SchemaTypeBuilder(JsonNode root, CSharpGeneratorOptions options) { _root = root; _options = options; }
+    private SchemaTypeBuilder(JsonNode root, CSharpGeneratorOptions options)
+    {
+        _root = root;
+        _options = options;
+    }
 
     /// <summary>The named schemas of an OpenAPI 3 or Swagger 2 document, or the definitions of a JSON Schema.</summary>
     public static IReadOnlyList<SchemaEntry> List(JsonNode document)
@@ -114,7 +118,11 @@ public sealed class SchemaTypeBuilder
         if (obj.Array("allOf") is { Count: > 0 } allOf)
         {
             // allOf: [ { $ref: X } ] with nothing else is X itself, nullable or not.
-            if (allOf.Count == 1 && !obj.ContainsKey("properties")) { var single = Convert(allOf[0], nameHint, depth + 1); return (single.Type, single.Nullable || ownNullable); }
+            if (allOf.Count == 1 && !obj.ContainsKey("properties"))
+            {
+                var single = Convert(allOf[0], nameHint, depth + 1);
+                return (single.Type, single.Nullable || ownNullable);
+            }
             var model = NewClass(nameHint, obj);
             FillClass(model, obj, depth);
             return (new NamedRef(model.Key), ownNullable);
@@ -141,12 +149,18 @@ public sealed class SchemaTypeBuilder
             case "array":
                 var (item, itemNullable) = Convert(obj["items"], CSharpNames.Singular(nameHint), depth + 1);
                 return (new ArrayRef(item, itemNullable), ownNullable);
-            case "string": return (new PrimitiveRef(StringKind(obj.Text("format"))), ownNullable);
-            case "integer": return (new PrimitiveRef(obj.Text("format") == "int32" ? PrimitiveKind.Integer : PrimitiveKind.Long), ownNullable);
-            case "number": return (new PrimitiveRef(PrimitiveKind.Number), ownNullable);
-            case "boolean": return (new PrimitiveRef(PrimitiveKind.Boolean), ownNullable);
-            case "null": return (AnyRef.Instance, true);
-            default: return (AnyRef.Instance, true);
+            case "string":
+                return (new PrimitiveRef(StringKind(obj.Text("format"))), ownNullable);
+            case "integer":
+                return (new PrimitiveRef(obj.Text("format") == "int32" ? PrimitiveKind.Integer : PrimitiveKind.Long), ownNullable);
+            case "number":
+                return (new PrimitiveRef(PrimitiveKind.Number), ownNullable);
+            case "boolean":
+                return (new PrimitiveRef(PrimitiveKind.Boolean), ownNullable);
+            case "null":
+                return (AnyRef.Instance, true);
+            default:
+                return (AnyRef.Instance, true);
         }
     }
 
@@ -155,7 +169,11 @@ public sealed class SchemaTypeBuilder
         var real = choices.Where(choice => SchemaExamples.TypeOf(Resolve(choice)) != "null").ToList();
         var nullable = ownNullable || real.Count < choices.Count;
         if (real.Count == 0) return (AnyRef.Instance, true);
-        if (real.Count == 1) { var only = Convert(real[0], nameHint, depth + 1); return (only.Type, only.Nullable || nullable); }
+        if (real.Count == 1)
+        {
+            var only = Convert(real[0], nameHint, depth + 1);
+            return (only.Type, only.Nullable || nullable);
+        }
         var resolved = real.Select(Resolve).ToList();
         // Several shapes of object (a discriminated union): one class holding every property, none of them required.
         if (resolved.All(IsClassLike))
@@ -199,7 +217,9 @@ public sealed class SchemaTypeBuilder
             if (model.Properties.FirstOrDefault(property => property.JsonName == name) is { } existing)
             {
                 // The same property from two parts of an allOf or two choices: the later definition wins.
-                existing.Type = type; existing.Nullable |= nullable; existing.Description ??= description;
+                existing.Type = type;
+                existing.Nullable |= nullable;
+                existing.Description ??= description;
                 continue;
             }
             model.Properties.Add(new PropertyModel { JsonName = name, Type = type, Nullable = nullable, Description = description });

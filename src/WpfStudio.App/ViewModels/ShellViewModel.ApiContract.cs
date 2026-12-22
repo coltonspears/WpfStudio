@@ -43,7 +43,10 @@ public sealed partial class ShellViewModel : IApiContractHost
     Task<string?> IApiContractHost.PickSavePathAsync(string title, string filter, string suggestedFileName) =>
         _files.SaveFileAsync(title, filter, suggestedFileName);
 
-    void IApiContractHost.OverlayChanged(bool open) { if (open) Designer.IsOverlayOpen = true; else UpdateDesignerOverlay(); }
+    void IApiContractHost.OverlayChanged(bool open)
+    {
+        if (open) Designer.IsOverlayOpen = true; else UpdateDesignerOverlay();
+    }
 
     void IApiContractHost.ReportStatus(string status) => Status = status;
 }

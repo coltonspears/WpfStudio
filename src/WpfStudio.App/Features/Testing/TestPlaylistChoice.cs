@@ -59,12 +59,14 @@ public sealed partial class TestPlaylistFormViewModel : ObservableObject
     public IReadOnlyList<string> Tests { get; }
     /// <summary>The solution's folder, where the file is saved.</summary>
     public string Folder { get; }
+
     public string Summary => Tests.Count switch
     {
         0 => "It starts empty. Add tests to it from the list's context menu.",
         1 => $"It starts with {Tests[0]}.",
         _ => $"It starts with the {Tests.Count:N0} tests you selected.",
     };
+
     public string Where => $"Saved as <name>.playlist in {Folder}, beside the solution, where Visual Studio's Test Explorer can open it too.";
 
     [ObservableProperty]
@@ -90,8 +92,14 @@ public sealed partial class TestPlaylistFormViewModel : ObservableObject
     private async Task CreateAsync()
     {
         IsSaving = true;
-        try { await _create(this); }
-        finally { IsSaving = false; }
+        try
+        {
+            await _create(this);
+        }
+        finally
+        {
+            IsSaving = false;
+        }
     }
 
     [RelayCommand]

@@ -72,8 +72,14 @@ public sealed class StudioMcpHost(IUiDispatcher dispatcher, IOptions<StudioPaths
         Task<T>? started = null;
         await dispatcher.InvokeAsync(() =>
         {
-            try { started = action(); }
-            catch (Exception ex) { started = Task.FromException<T>(ex); }
+            try
+            {
+                started = action();
+            }
+            catch (Exception ex)
+            {
+                started = Task.FromException<T>(ex);
+            }
         }, token).ConfigureAwait(false);
         return await started!.ConfigureAwait(false);
     }

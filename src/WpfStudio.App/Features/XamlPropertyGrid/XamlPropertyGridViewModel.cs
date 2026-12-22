@@ -38,35 +38,63 @@ public sealed partial class XamlPropertyGridViewModel(IXamlPropertyGridHost host
 
     public FontCatalog Fonts { get; } = fonts;
 
-    [ObservableProperty] public partial bool IsOpen { get; private set; }
+    [ObservableProperty]
+    public partial bool IsOpen { get; private set; }
+
     partial void OnIsOpenChanged(bool value) => host.XamlPropertyGridOverlayChanged();
 
     /// <summary>The element shown, as it was read from the document; every write checks the document still has it.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Title))]
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Title))]
     [NotifyCanExecuteChangedFor(nameof(GoToParentCommand), nameof(GoToPreviousCommand), nameof(GoToNextCommand))]
     public partial XamlPropertyGridElement? Element { get; private set; }
+
     public string Title => Element?.Title ?? "";
+
     /// <summary>Where the property list came from, or why it is short.</summary>
-    [ObservableProperty] public partial string Detail { get; private set; } = "";
+    [ObservableProperty]
+    public partial string Detail { get; private set; } = "";
+
     /// <summary>The last refusal or problem; empty when all is well.</summary>
-    [ObservableProperty] public partial string Message { get; private set; } = "";
-    [ObservableProperty] public partial bool IsLoading { get; private set; }
-    [ObservableProperty] public partial string Search { get; set; } = "";
+    [ObservableProperty]
+    public partial string Message { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial bool IsLoading { get; private set; }
+
+    [ObservableProperty]
+    public partial string Search { get; set; } = "";
+
     partial void OnSearchChanged(string value) => ApplySearch();
+
     /// <summary>Group headings and rows, in order, for one virtualised list.</summary>
-    [ObservableProperty] public partial IReadOnlyList<object> Items { get; private set; } = [];
+    [ObservableProperty]
+    public partial IReadOnlyList<object> Items { get; private set; } = [];
+
     public IReadOnlyList<XamlPropertyGridRowViewModel> Rows => _rows;
 
     /// <summary>Opens on the element at the caret of the current XAML editor; says in the status bar why when there is none.</summary>
     public async Task OpenAsync()
     {
         var editor = host.XamlPropertyGridEditor;
-        if (editor is null || !editor.IsXaml) { host.ShowStatus("Element properties: open a XAML file and put the caret in an element."); return; }
-        if (editor.IsReadOnly) { host.ShowStatus("Element properties: this file is read-only."); return; }
+        if (editor is null || !editor.IsXaml)
+        {
+            host.ShowStatus("Element properties: open a XAML file and put the caret in an element.");
+            return;
+        }
+        if (editor.IsReadOnly)
+        {
+            host.ShowStatus("Element properties: this file is read-only.");
+            return;
+        }
         var text = editor.State.Content;
         var caret = editor.State.CaretOffset;
         var read = await Task.Run(() => XamlPropertyGridReader.ReadAt(text, caret));
-        if (read.Element is null) { host.ShowStatus("Element properties: " + read.Error); return; }
+        if (read.Element is null)
+        {
+            host.ShowStatus("Element properties: " + read.Error);
+            return;
+        }
         _editor = editor;
         Search = "";
         IsOpen = true;
@@ -81,7 +109,10 @@ public sealed partial class XamlPropertyGridViewModel(IXamlPropertyGridHost host
     {
         if (_followingFonts) return;
         _followingFonts = true;
-        Fonts.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(FontCatalog.Families)) foreach (var row in _rows) row.FontsChanged(); };
+        Fonts.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(FontCatalog.Families)) foreach (var row in _rows) row.FontsChanged();
+        };
     }
 
     [RelayCommand]
@@ -91,28 +122,51 @@ public sealed partial class XamlPropertyGridViewModel(IXamlPropertyGridHost host
         _load?.Cancel();
         _generation++;
         IsOpen = false;
-        Items = []; _rows = []; Element = null; Message = "";
+        Items = [];
+        _rows = [];
+        Element = null;
+        Message = "";
         // Back to the editor, its caret on the element last shown.
         if (_editor is { } editor && host.IsOpenDocument(editor)) editor.Navigate(editor.State.CaretOffset);
         _editor = null;
     }
 
-    [RelayCommand(CanExecute = nameof(CanGoToParent))] private Task GoToParentAsync() => MoveAsync(Element?.Parent?.Start);
+    [RelayCommand(CanExecute = nameof(CanGoToParent))]
+    private Task GoToParentAsync() => MoveAsync(Element?.Parent?.Start);
+
     private bool CanGoToParent() => Element?.Parent is not null;
-    [RelayCommand(CanExecute = nameof(CanGoToPrevious))] private Task GoToPreviousAsync() => MoveAsync(Element?.PreviousStart);
+
+    [RelayCommand(CanExecute = nameof(CanGoToPrevious))]
+    private Task GoToPreviousAsync() => MoveAsync(Element?.PreviousStart);
+
     private bool CanGoToPrevious() => Element?.PreviousStart is not null;
-    [RelayCommand(CanExecute = nameof(CanGoToNext))] private Task GoToNextAsync() => MoveAsync(Element?.NextStart);
+
+    [RelayCommand(CanExecute = nameof(CanGoToNext))]
+    private Task GoToNextAsync() => MoveAsync(Element?.NextStart);
+
     private bool CanGoToNext() => Element?.NextStart is not null;
 
     /// <summary>Shows another element and puts the editor's caret on its name, without taking the focus from this overlay.</summary>
     private async Task MoveAsync(int? start)
     {
         if (start is not { } target || _editor is not { } editor || Element is not { } element) return;
-        if (!host.IsOpenDocument(editor)) { Message = "The file was closed."; return; }
+        if (!host.IsOpenDocument(editor))
+        {
+            Message = "The file was closed.";
+            return;
+        }
         var text = editor.State.Content;
-        if (!IsCurrent(text, element)) { await ReReadAsync(text, element); return; }
+        if (!IsCurrent(text, element))
+        {
+            await ReReadAsync(text, element);
+            return;
+        }
         var read = XamlPropertyGridReader.ReadElement(text, target);
-        if (read.Element is null) { Message = read.Error ?? XamlPropertyGridEdits.GoneMessage; return; }
+        if (read.Element is null)
+        {
+            Message = read.Error ?? XamlPropertyGridEdits.GoneMessage;
+            return;
+        }
         var caret = target + 1;
         editor.RestoreSelection(caret, caret, 0);
         await ShowAsync(read.Element, text, "");
@@ -133,7 +187,11 @@ public sealed partial class XamlPropertyGridViewModel(IXamlPropertyGridHost host
     internal bool Write(XamlPropertyGridRowViewModel row, string? value)
     {
         if (_editor is not { } editor || Element is not { } element) return false;
-        if (!host.IsOpenDocument(editor)) { Message = "The file was closed, so nothing was written."; return false; }
+        if (!host.IsOpenDocument(editor))
+        {
+            Message = "The file was closed, so nothing was written.";
+            return false;
+        }
         var text = editor.State.Content;
         var plan = XamlPropertyGridEdits.Plan(text, element, row.Name, value);
         if (plan.Error is { } error)
@@ -170,7 +228,11 @@ public sealed partial class XamlPropertyGridViewModel(IXamlPropertyGridHost host
     private Task ReReadAsync(string text, XamlPropertyGridElement element)
     {
         var again = XamlPropertyGridReader.Relocate(text, element);
-        if (again is null) { Message = XamlPropertyGridEdits.GoneMessage; return Task.CompletedTask; }
+        if (again is null)
+        {
+            Message = XamlPropertyGridEdits.GoneMessage;
+            return Task.CompletedTask;
+        }
         return ShowAsync(again, text, XamlPropertyGridEdits.StaleMessage);
     }
 
@@ -181,7 +243,9 @@ public sealed partial class XamlPropertyGridViewModel(IXamlPropertyGridHost host
         var load = _load = new CancellationTokenSource();
         var generation = ++_generation;
         var editor = _editor;
-        Element = element; Message = message; IsLoading = true;
+        Element = element;
+        Message = message;
+        IsLoading = true;
         try
         {
             var wpf = element.IsPresentation ? await Task.Run(() => schema.PropertiesOf(element.LocalName), load.Token) : null;
@@ -202,7 +266,10 @@ public sealed partial class XamlPropertyGridViewModel(IXamlPropertyGridHost host
             ApplySearch();
         }
         catch (OperationCanceledException) when (load.IsCancellationRequested) { }
-        finally { if (generation == _generation) IsLoading = false; }
+        finally
+        {
+            if (generation == _generation) IsLoading = false;
+        }
     }
 
     /// <summary>The properties XAML completion offers for a type of the project, with the types it describes them by.</summary>
@@ -210,9 +277,19 @@ public sealed partial class XamlPropertyGridViewModel(IXamlPropertyGridHost host
     {
         if (XamlPropertyGridReader.MemberQuery(text, element) is not { } query) return [];
         IReadOnlyList<CompletionEntry> entries;
-        try { entries = await editor.XamlPropertyGridMembersAsync(query.Text, query.Position, token); }
-        catch (OperationCanceledException) { throw; }
-        catch (Exception exception) { Message = "The language worker could not list the properties: " + exception.Message; return []; }
+        try
+        {
+            entries = await editor.XamlPropertyGridMembersAsync(query.Text, query.Position, token);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            Message = "The language worker could not list the properties: " + exception.Message;
+            return [];
+        }
         return await Task.Run(() => entries
             .Where(entry => entry.Tags.Contains("Property") && !entry.DisplayText.Contains(':') && !entry.DisplayText.Contains('.'))
             .Select(entry => entry.Description?.Split(' ', 2)[0] is { Length: > 0 } type ? schema.Resolve(entry.DisplayText, type) ?? new(entry.DisplayText, null) : new(entry.DisplayText, null))

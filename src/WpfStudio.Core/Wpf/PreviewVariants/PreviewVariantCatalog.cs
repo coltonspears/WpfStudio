@@ -40,7 +40,8 @@ public sealed class PreviewVariantCatalog
 
     private PreviewVariantCatalog(IReadOnlyList<PreviewVariantValue> cultures, IReadOnlyList<PreviewVariantValue> themes)
     {
-        Cultures = cultures; Themes = themes;
+        Cultures = cultures;
+        Themes = themes;
     }
 
     public IReadOnlyList<PreviewVariantValue> Sizes { get; } =
@@ -50,14 +51,18 @@ public sealed class PreviewVariantCatalog
             size == (420, 800) ? $"{size.Width} × {size.Height} (narrow)" : $"{size.Width} × {size.Height}", $"{size.Width}×{size.Height}")),
         new(PreviewVariantDimension.Size, CustomSize, "Custom", "Custom"),
     ];
+
     public IReadOnlyList<PreviewVariantValue> Cultures { get; }
+
     public IReadOnlyList<PreviewVariantValue> Flows { get; } =
     [
         new(PreviewVariantDimension.Flow, FlowFromCulture, "From culture", "Flow from culture"),
         new(PreviewVariantDimension.Flow, LeftToRight, "Left to right", "Left to right"),
         new(PreviewVariantDimension.Flow, RightToLeft, "Right to left", "Right to left"),
     ];
+
     public IReadOnlyList<PreviewVariantValue> Themes { get; }
+
     public IReadOnlyList<PreviewVariantValue> Scales { get; } =
         [.. ScaleSteps.Select(scale => new PreviewVariantValue(PreviewVariantDimension.Scale, scale.ToString(CultureInfo.InvariantCulture), Percent(scale), Percent(scale)))];
 
@@ -142,8 +147,14 @@ public sealed class PreviewVariantCatalog
 
     private static string EnglishName(string name)
     {
-        try { return CultureInfo.GetCultureInfo(name).EnglishName; }
-        catch (CultureNotFoundException) { return ""; }
+        try
+        {
+            return CultureInfo.GetCultureInfo(name).EnglishName;
+        }
+        catch (CultureNotFoundException)
+        {
+            return "";
+        }
     }
 
     /// <summary>Whether <paramref name="name"/> is a culture .NET knows by that name, as a .resx file name or a satellite folder would carry it.</summary>

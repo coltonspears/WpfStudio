@@ -28,8 +28,14 @@ public sealed partial class ShellViewModel
         if (source.Start < 0 || source.Start >= text.Length || source.Length <= 0) return;
         int end = StartTagEnd(text, source.Start, source.Length);
         _revealingDesignerSelection = true;
-        try { editor.RestoreSelection(source.Start, source.Start, end - source.Start); }
-        finally { _revealingDesignerSelection = false; }
+        try
+        {
+            editor.RestoreSelection(source.Start, source.Start, end - source.Start);
+        }
+        finally
+        {
+            _revealingDesignerSelection = false;
+        }
     }
 
     /// <summary>End offset (exclusive) of the start tag beginning at <paramref name="start"/>, ignoring '>' inside quotes.</summary>
@@ -40,7 +46,10 @@ public sealed partial class ShellViewModel
         for (int i = start; i < limit; i++)
         {
             char c = text[i];
-            if (quote != '\0') { if (c == quote) quote = '\0'; }
+            if (quote != '\0')
+            {
+                if (c == quote) quote = '\0';
+            }
             else if (c is '"' or '\'') quote = c;
             else if (c == '>') return i + 1;
         }
@@ -64,9 +73,12 @@ public sealed partial class ShellViewModel
         var changes = await _edits.PrepareAsync(new WorkspaceEditResult([proposal.Edit], []), _lifetime.Token);
         switch (await _verifiedEdits.ReviewAsync(title, changes, proposal.Explanation, CanApply))
         {
-            case VerifiedEditReview.Unchanged or VerifiedEditReview.Declined: return false;
-            case VerifiedEditReview.StaleBeforeReview: throw new InvalidOperationException("The source or preview changed while preparing the edit. Refresh and try again.");
-            case VerifiedEditReview.StaleAfterReview: throw new InvalidOperationException("The source document or preview changed while the edit was being reviewed. Refresh the preview and try again.");
+            case VerifiedEditReview.Unchanged or VerifiedEditReview.Declined:
+                return false;
+            case VerifiedEditReview.StaleBeforeReview:
+                throw new InvalidOperationException("The source or preview changed while preparing the edit. Refresh and try again.");
+            case VerifiedEditReview.StaleAfterReview:
+                throw new InvalidOperationException("The source document or preview changed while the edit was being reviewed. Refresh the preview and try again.");
         }
         if (validate is not null)
         {
@@ -77,7 +89,9 @@ public sealed partial class ShellViewModel
         await _verifiedEdits.ApplyAsync(changes, CanApply, _lifetime.Token);
         return true;
     }
-    [RelayCommand] private Task OpenDesignerAsync() => GuardAsync(async () =>
+
+    [RelayCommand]
+    private Task OpenDesignerAsync() => GuardAsync(async () =>
     {
         if (await OpenDesignerForAsync(null, showTool: true, () => true) is { } problem) Status = problem;
     });

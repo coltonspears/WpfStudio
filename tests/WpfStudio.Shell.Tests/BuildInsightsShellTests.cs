@@ -97,7 +97,8 @@ Time Elapsed 00:00:02.03
 
         public async Task<int> RunAsync(ProcessStartInfo start, Action<string, bool> line, CancellationToken cancellationToken)
         {
-            Arguments.Add([.. start.ArgumentList]); Environments.Add(new Dictionary<string, string?>(start.Environment));
+            Arguments.Add([.. start.ArgumentList]);
+            Environments.Add(new Dictionary<string, string?>(start.Environment));
             var logArgument = start.ArgumentList.FirstOrDefault(argument => argument.StartsWith("-flp9:", StringComparison.Ordinal));
             var log = logArgument?[(logArgument.IndexOf("LogFile=", StringComparison.Ordinal) + "LogFile=".Length)..];
             line("/home/dev/src/two/App/Program.cs(1,36): error CS1002: ; expected [/home/dev/src/two/App/App.csproj]", false);

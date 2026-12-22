@@ -50,8 +50,12 @@ internal sealed class LiveDataGraphWalker(LiveDataWalkerOptions options)
 
     public LiveDataValue Walk(object? root, CancellationToken token = default)
     {
-        _token = token; _watch = Stopwatch.StartNew(); _nodes = 0; Truncated = false;
-        _redacted.Clear(); _ancestors.Clear();
+        _token = token;
+        _watch = Stopwatch.StartNew();
+        _nodes = 0;
+        Truncated = false;
+        _redacted.Clear();
+        _ancestors.Clear();
         return Read(root, 0, "");
     }
 
@@ -96,10 +100,21 @@ internal sealed class LiveDataGraphWalker(LiveDataWalkerOptions options)
                         : LiveDataValue.Omitted("Left empty: the name looks like it holds a secret."), Redacted: true));
                     continue;
                 }
-                if (DeclaredSkipReason(property.PropertyType) is { } skipped) { members.Add(new(property.Name, declared, canWrite, LiveDataValue.Omitted(skipped))); continue; }
-                if (_watch.Elapsed > options.TimeBudget) { members.Add(new(property.Name, declared, canWrite, Limit("Not read: the capture ran out of time."))); continue; }
+                if (DeclaredSkipReason(property.PropertyType) is { } skipped)
+                {
+                    members.Add(new(property.Name, declared, canWrite, LiveDataValue.Omitted(skipped)));
+                    continue;
+                }
+                if (_watch.Elapsed > options.TimeBudget)
+                {
+                    members.Add(new(property.Name, declared, canWrite, Limit("Not read: the capture ran out of time.")));
+                    continue;
+                }
                 object? current;
-                try { current = property.GetValue(value); }
+                try
+                {
+                    current = property.GetValue(value);
+                }
                 // The getter is the application's code: whatever it throws stays a note on this one value.
                 catch (TargetInvocationException exception)
                 {
@@ -117,7 +132,10 @@ internal sealed class LiveDataGraphWalker(LiveDataWalkerOptions options)
                 && (type.IsValueType || type.GetConstructor(Type.EmptyTypes) is { IsPublic: true });
             return new(LiveDataKinds.Object, Name(type), type.Assembly.GetName().Name, Members: members, CanConstruct: constructible);
         }
-        finally { if (!type.IsValueType) _ancestors.Remove(value); }
+        finally
+        {
+            if (!type.IsValueType) _ancestors.Remove(value);
+        }
     }
 
     private LiveDataValue List(IEnumerable sequence, Type type, int depth, string path)
@@ -134,7 +152,11 @@ internal sealed class LiveDataGraphWalker(LiveDataWalkerOptions options)
             {
                 foreach (object? item in sequence)
                 {
-                    if (items.Count == options.MaximumItems) { Truncated = true; break; }
+                    if (items.Count == options.MaximumItems)
+                    {
+                        Truncated = true;
+                        break;
+                    }
                     items.Add(Read(item, depth + 1, path + "[" + items.Count.ToString(CultureInfo.InvariantCulture) + "]"));
                 }
             }
@@ -146,7 +168,10 @@ internal sealed class LiveDataGraphWalker(LiveDataWalkerOptions options)
             bool canAdd = sequence is IList { IsFixedSize: false, IsReadOnly: false };
             return new(LiveDataKinds.List, Name(type), type.Assembly.GetName().Name, Items: items, Count: count, CanAdd: canAdd);
         }
-        finally { _ancestors.Remove(sequence); }
+        finally
+        {
+            _ancestors.Remove(sequence);
+        }
     }
 
     /// <summary>The number of items a collection holds, or null for a sequence that has no count of its own.</summary>
@@ -156,8 +181,14 @@ internal sealed class LiveDataGraphWalker(LiveDataWalkerOptions options)
         var counted = type.GetInterfaces().Append(type).FirstOrDefault(candidate => candidate.IsGenericType
             && candidate.GetGenericTypeDefinition() is var definition && (definition == typeof(ICollection<>) || definition == typeof(IReadOnlyCollection<>)));
         if (counted is null) return null;
-        try { return counted.GetProperty("Count")?.GetValue(sequence) is int count ? count : null; }
-        catch (TargetInvocationException) { return null; }
+        try
+        {
+            return counted.GetProperty("Count")?.GetValue(sequence) is int count ? count : null;
+        }
+        catch (TargetInvocationException)
+        {
+            return null;
+        }
     }
 
     private LiveDataValue Limit(string note)

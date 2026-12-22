@@ -19,6 +19,7 @@ public sealed partial class InspectionViewModel : IBindingDeclarationOwner
             item => item.PropertyId == SelectedProperty?.PropertyId && item.Declaration.ParentExpressionId is null);
         if (!available) BindingDeclarations.ForgetRemoval();
     }
+
     private IEnumerable<BindingDeclarationItem> ObservedDeclarations()
     {
         foreach (var property in Bindings)
@@ -26,6 +27,7 @@ public sealed partial class InspectionViewModel : IBindingDeclarationOwner
                 foreach (var declaration in sources.Declarations)
                     yield return new(property.Name, property.OwnerType, property.OwnerAssembly, property.PropertyId, sources.BindingId, declaration);
     }
+
     private void RefreshBindingSourceState()
     {
         if (!IsConnected) BindingDeclarations.Status = "Connect to an application to navigate binding declarations.";
@@ -40,7 +42,9 @@ public sealed partial class InspectionViewModel : IBindingDeclarationOwner
         ShowBindingIssueSourceCommand.NotifyCanExecuteChanged();
         RefreshBindingExplanation();
     }
+
     void IBindingDeclarationOwner.BindingDeclarationsChanged() => RefreshBindingSourceState();
+
     public bool CanShowBindingSource(BindingDeclarationItem? item) => !BindingDeclarations.IsOpening && !_disposed && IsConnected && !IsPaused
         && !IsPropertyOperationRunning && !IsSourceEditRunning && _host is not null && SelectedNode is not null
         && _session?.Hello?.Capabilities.Contains("binding-source") == true && _session.Hello.Capabilities.Contains("modules")

@@ -23,6 +23,7 @@ public abstract partial class PackageVersionRow(string id, IEnumerable<string> k
 
     [ObservableProperty]
     public partial bool IsSelected { get; set; }
+
     /// <summary>Whether the dropdown offers a version the source lists; every version unless a row says otherwise.</summary>
     public virtual bool Offers(string version) => true;
 
@@ -77,12 +78,14 @@ public sealed partial class VulnerablePackageRow(VulnerablePackageSummary summar
     public string ProjectsText => string.Join(", ", Summary.Usages.Select(u => u.ProjectName));
     public bool IsTransitive => Summary.IsTransitiveOnly;
     public string FixLabel => IsTransitive ? "Add direct reference" : "Update";
+
     public string FixToolTip => IsTransitive
         ? "Reference this package directly at the chosen version, which overrides the vulnerable one (under central package management, a central version). Check the advisory for the first fixed version."
         : "Update the reference to the chosen version. Check the advisory for the first fixed version.";
 
     [ObservableProperty]
     public partial string BroughtInBy { get; set; } = "";
+
     /// <summary>Only versions newer than the vulnerable one.</summary>
     public override bool Offers(string version) => PackageVersions.Compare(version, Summary.Version) > 0;
 }

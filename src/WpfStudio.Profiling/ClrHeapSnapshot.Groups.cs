@@ -22,8 +22,14 @@ public sealed partial class ClrHeapSnapshot
             if ((i & 255) == 0) token.ThrowIfCancellationRequested();
             var id = sampled[i];
             string key, title;
-            try { (key, title) = ValueSignature(id, buffer); }
-            catch (Exception ex) when (ex is not OutOfMemoryException and not OperationCanceledException) { (key, title) = ("unreadable", "Unreadable in this capture"); }
+            try
+            {
+                (key, title) = ValueSignature(id, buffer);
+            }
+            catch (Exception ex) when (ex is not OutOfMemoryException and not OperationCanceledException)
+            {
+                (key, title) = ("unreadable", "Unreadable in this capture");
+            }
             if (!groups.TryGetValue(key, out var group)) groups[key] = group = new(key, title, "", "Value", []);
             Analysis.AddToGroup(group, id);
         }
@@ -33,7 +39,9 @@ public sealed partial class ClrHeapSnapshot
         {
             if (group.Members.Count == 1 && group.Key != "unreadable")
             {
-                unique.Members.Add(group.Members[0]); unique.Retained += group.Retained; unique.Shallow += group.Shallow;
+                unique.Members.Add(group.Members[0]);
+                unique.Retained += group.Retained;
+                unique.Shallow += group.Shallow;
                 continue;
             }
             // Every copy after the first is waste: one shared instance would do.
@@ -81,8 +89,17 @@ public sealed partial class ClrHeapSnapshot
             {
                 var value = field.ReadObject(address, false);
                 if (value.IsNull) part = readable = "null";
-                else if (value.Type?.IsString == true) { var text = value.AsString(256) ?? ""; part = "\"" + text; readable = Quote(text, 32); }
-                else { part = "@" + value.Address.ToString("X", CultureInfo.InvariantCulture); readable = "{" + MemoryLabels.ShortType(value.Type?.Name ?? "object") + "}"; }
+                else if (value.Type?.IsString == true)
+                {
+                    var text = value.AsString(256) ?? "";
+                    part = "\"" + text;
+                    readable = Quote(text, 32);
+                }
+                else
+                {
+                    part = "@" + value.Address.ToString("X", CultureInfo.InvariantCulture);
+                    readable = "{" + MemoryLabels.ShortType(value.Type?.Name ?? "object") + "}";
+                }
             }
             else
             {
@@ -107,8 +124,16 @@ public sealed partial class ClrHeapSnapshot
         {
             var chunk = (int)Math.Min(buffer.Length, length - offset);
             var read = _target.DataReader.Read(address + (ulong)offset, buffer.AsSpan(0, chunk));
-            if (read <= 0) { hash ^= (ulong)offset; break; }
-            for (var i = 0; i < read; i++) { hash ^= buffer[i]; hash *= 1099511628211UL; }
+            if (read <= 0)
+            {
+                hash ^= (ulong)offset;
+                break;
+            }
+            for (var i = 0; i < read; i++)
+            {
+                hash ^= buffer[i];
+                hash *= 1099511628211UL;
+            }
             offset += read;
         }
         return hash ^ (ulong)length;

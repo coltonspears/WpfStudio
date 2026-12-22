@@ -45,7 +45,11 @@ public sealed class DebugInlineShellTests
         var shell = test.Shell;
         var (document, path) = await OpenAsync(test, "Inline/Sample.cs", Sample);
         int reads = 0;
-        shell.DebugInlineReader = (_, _) => { reads++; return Task.FromResult<DebugInlineFrameValues?>(new(1, [Var("count", "3"), Var("total", "6")], [])); };
+        shell.DebugInlineReader = (_, _) =>
+        {
+            reads++;
+            return Task.FromResult<DebugInlineFrameValues?>(new(1, [Var("count", "3"), Var("total", "6")], []));
+        };
         await shell.InlineDebugValues.Loaded;
         Assert.True(shell.InlineDebugValues.ShowValues);
 
@@ -103,7 +107,11 @@ public sealed class DebugInlineShellTests
         await new DebugInlineSettings { ShowValues = false }.SaveAsync(settings);
         var (document, path) = await OpenAsync(test, "Inline/Sample.cs", Sample);
         int reads = 0;
-        shell.DebugInlineReader = (_, _) => { reads++; return Task.FromResult<DebugInlineFrameValues?>(new(1, [Var("total", "6")], [])); };
+        shell.DebugInlineReader = (_, _) =>
+        {
+            reads++;
+            return Task.FromResult<DebugInlineFrameValues?>(new(1, [Var("total", "6")], []));
+        };
         await shell.InlineDebugValues.Loaded;
         Assert.False(shell.InlineDebugValues.ShowValues);
 
@@ -153,7 +161,11 @@ public sealed class DebugInlineShellTests
         var (document, path) = await OpenAsync(test, "Inline/Sample.cs", Sample);
         string total = "6";
         int reads = 0;
-        shell.DebugInlineReader = (_, _) => { reads++; return Task.FromResult<DebugInlineFrameValues?>(new(1, [Var("count", "3"), Var("total", total)], [])); };
+        shell.DebugInlineReader = (_, _) =>
+        {
+            reads++;
+            return Task.FromResult<DebugInlineFrameValues?>(new(1, [Var("count", "3"), Var("total", total)], []));
+        };
         _ = shell.InlineDebugValues;
         shell.Debugger.IsStopped = true;
         shell.Debugger.SelectedFrame = new DebugFrame(1, "Sample.Run", path, 7);
@@ -179,7 +191,11 @@ public sealed class DebugInlineShellTests
         var shell = test.Shell;
         var (document, path) = await OpenAsync(test, "Inline/Sample.cs", Sample);
         int reads = 0;
-        shell.DebugInlineReader = (_, _) => { reads++; return Task.FromResult<DebugInlineFrameValues?>(new(1, [Var("count", "3"), Var("total", "6")], [Var("name", "\"a\"")])); };
+        shell.DebugInlineReader = (_, _) =>
+        {
+            reads++;
+            return Task.FromResult<DebugInlineFrameValues?>(new(1, [Var("count", "3"), Var("total", "6")], [Var("name", "\"a\"")]));
+        };
         _ = shell.InlineDebugValues;
         shell.Debugger.IsStopped = true;
         var frame = new DebugFrame(1, "Sample.Run", path, 6);
@@ -233,8 +249,14 @@ public sealed class DebugInlineShellTests
                     view.Bind(null);
                     completion.SetResult();
                 }
-                catch (Exception exception) { completion.SetException(exception); }
-                finally { dispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
+                catch (Exception exception)
+                {
+                    completion.SetException(exception);
+                }
+                finally
+                {
+                    dispatcher.BeginInvokeShutdown(DispatcherPriority.Background);
+                }
             });
             Dispatcher.Run();
         });

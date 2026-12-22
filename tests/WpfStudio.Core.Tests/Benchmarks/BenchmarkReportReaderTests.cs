@@ -174,7 +174,10 @@ public sealed class BenchmarkReportReaderTests
             Assert.Contains(BenchmarkReportReader.ReadFiles([.. files, broken]).Problems, problem => problem.StartsWith("Other-report-full.json could not be read", StringComparison.Ordinal));
             Assert.Empty(BenchmarkReportReader.Find(Path.Combine(folder, "missing")));
         }
-        finally { Directory.Delete(folder, recursive: true); }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
     }
 
     [Fact]

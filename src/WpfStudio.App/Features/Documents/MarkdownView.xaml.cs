@@ -43,9 +43,18 @@ public partial class MarkdownView : UserControl
         Viewer.AddHandler(ScrollViewer.ScrollChangedEvent, new ScrollChangedEventHandler(PageScrolled));
     }
 
-    public EditorSurface? Editor { get => (EditorSurface?)GetValue(EditorProperty); set => SetValue(EditorProperty, value); }
+    public EditorSurface? Editor
+    {
+        get => (EditorSurface?)GetValue(EditorProperty);
+        set => SetValue(EditorProperty, value);
+    }
+
     /// <summary>The width of the text on the page, which pictures are not to exceed.</summary>
-    public double PageWidth { get => (double)GetValue(PageWidthProperty); private set => SetValue(PageWidthPropertyKey, value); }
+    public double PageWidth
+    {
+        get => (double)GetValue(PageWidthProperty);
+        private set => SetValue(PageWidthPropertyKey, value);
+    }
 
     private ScrollViewer? Scroller => field ??= Viewer.Template?.FindName("PART_ContentHost", Viewer) as ScrollViewer;
 
@@ -57,17 +66,23 @@ public partial class MarkdownView : UserControl
         {
             if (_preview is { } previous)
             {
-                previous.PropertyChanged -= PreviewChanged; previous.AnchorRequested -= ShowAnchor;
+                previous.PropertyChanged -= PreviewChanged;
+                previous.AnchorRequested -= ShowAnchor;
                 previous.ScrollOffset = _isPlaced && double.IsFinite(_place) ? _place : Scroller?.VerticalOffset ?? 0;
             }
             _preview = preview;
-            Page.Blocks.Clear(); _blocks.Clear(); _shown = MarkdownDocument.Empty; _renderer = null;
-            _place = 0; _isPlaced = true;
+            Page.Blocks.Clear();
+            _blocks.Clear();
+            _shown = MarkdownDocument.Empty;
+            _renderer = null;
+            _place = 0;
+            _isPlaced = true;
             if (preview is not null)
             {
                 _renderer = new(preview, this);
                 FitPage();
-                preview.PropertyChanged += PreviewChanged; preview.AnchorRequested += ShowAnchor;
+                preview.PropertyChanged += PreviewChanged;
+                preview.AnchorRequested += ShowAnchor;
                 Update();
             }
         }
@@ -122,7 +137,8 @@ public partial class MarkdownView : UserControl
 
     private void Place(double offset)
     {
-        _place = Math.Max(0, offset); _isPlaced = true;
+        _place = Math.Max(0, offset);
+        _isPlaced = true;
         Scroller?.ScrollToVerticalOffset(_place);
     }
 
@@ -147,7 +163,11 @@ public partial class MarkdownView : UserControl
     {
         if (_isFollowing || _preview?.Mode != DocumentLayout.Split) return;
         _isFollowing = true;
-        _ = Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => { _isFollowing = false; FollowEditor(); });
+        _ = Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+        {
+            _isFollowing = false;
+            FollowEditor();
+        });
     }
 
     /// <summary>
@@ -161,7 +181,11 @@ public partial class MarkdownView : UserControl
         var view = editor.TextArea.TextView;
         var range = editor.ExtentHeight - editor.ViewportHeight;
         var progress = range > 0 ? Math.Clamp(editor.VerticalOffset / range, 0, 1) : 0;
-        if (progress is <= 0 or >= 1) { Place(progress <= 0 ? 0 : double.PositiveInfinity); return; }
+        if (progress is <= 0 or >= 1)
+        {
+            Place(progress <= 0 ? 0 : double.PositiveInfinity);
+            return;
+        }
         var at = editor.VerticalOffset + progress * editor.ViewportHeight;
         if (view.GetDocumentLineByVisualTop(at) is not { } beside) return;
         var line = beside.LineNumber + Math.Clamp((at - view.GetVisualTopByDocumentLine(beside.LineNumber)) / view.DefaultLineHeight, 0, 1);
@@ -177,7 +201,11 @@ public partial class MarkdownView : UserControl
     private int IndexOfLine(double line)
     {
         int low = 0, high = _shown.Blocks.Count - 1;
-        while (low <= high) { var middle = (low + high) / 2; if (_shown.Blocks[middle].Line <= line) low = middle + 1; else high = middle - 1; }
+        while (low <= high)
+        {
+            var middle = (low + high) / 2;
+            if (_shown.Blocks[middle].Line <= line) low = middle + 1; else high = middle - 1;
+        }
         return high;
     }
 
@@ -191,7 +219,11 @@ public partial class MarkdownView : UserControl
     private void ShowAnchor(string anchor)
     {
         if (Scroller is not { } scroller) return;
-        if (anchor is "" or "top") { Place(0); return; }
+        if (anchor is "" or "top")
+        {
+            Place(0);
+            return;
+        }
         for (var index = 0; index < _blocks.Count; index++)
             if (_shown.Blocks[index] is MarkdownHeading heading && heading.Anchor == anchor)
             {
@@ -212,7 +244,11 @@ public partial class MarkdownView : UserControl
         if (_preview is not { Mode: DocumentLayout.Split } preview || Scroller is not { } scroller) return;
         var at = y + scroller.VerticalOffset;
         int low = 0, high = _blocks.Count - 1;
-        while (low <= high) { var middle = (low + high) / 2; if (Top(middle, scroller) <= at) low = middle + 1; else high = middle - 1; }
+        while (low <= high)
+        {
+            var middle = (low + high) / 2;
+            if (Top(middle, scroller) <= at) low = middle + 1; else high = middle - 1;
+        }
         if (high >= 0) preview.ShowLine(_shown.Blocks[high].Line);
     }
 }

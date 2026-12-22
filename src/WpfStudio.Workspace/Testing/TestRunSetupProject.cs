@@ -53,7 +53,10 @@ public sealed record TestRunSetupProject(string Path, TestRunSetupRunner Runner,
                 && test.TryGetProperty("runner", out var runner) && runner.ValueKind == JsonValueKind.String
                 && string.Equals(runner.GetString(), "Microsoft.Testing.Platform", StringComparison.OrdinalIgnoreCase);
         }
-        catch (JsonException) { return false; }
+        catch (JsonException)
+        {
+            return false;
+        }
     }
 
     /// <summary>
@@ -119,7 +122,11 @@ public sealed record TestRunSetupProject(string Path, TestRunSetupRunner Runner,
             for (var directory = System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(projectPath)); !string.IsNullOrEmpty(directory); directory = System.IO.Path.GetDirectoryName(directory))
             {
                 var candidate = System.IO.Path.Combine(directory, name);
-                if (File.Exists(candidate)) { yield return candidate; break; }
+                if (File.Exists(candidate))
+                {
+                    yield return candidate;
+                    break;
+                }
             }
         }
     }

@@ -11,10 +11,13 @@ internal sealed class OriginalPositionXmlReader(XmlReader reader) : XmlReader, I
 {
     private IXmlLineInfo? Original => reader as IXmlLineInfo;
     public bool HasLineInfo() => true;
+
     public int LineNumber => Original is { } original && original.HasLineInfo() && original.LineNumber > 0
         ? original.LineNumber : int.MaxValue;
+
     public int LinePosition => Original is { } original && original.HasLineInfo() && original.LinePosition > 0
         ? original.LinePosition : 1;
+
     public override int AttributeCount => reader.AttributeCount;
     public override string BaseURI => reader.BaseURI;
     public override int Depth => reader.Depth;
@@ -48,5 +51,10 @@ internal sealed class OriginalPositionXmlReader(XmlReader reader) : XmlReader, I
     public override bool ReadAttributeValue() => reader.ReadAttributeValue();
     public override void ResolveEntity() => reader.ResolveEntity();
     public override void Close() => reader.Close();
-    protected override void Dispose(bool disposing) { if (disposing) reader.Dispose(); base.Dispose(disposing); }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) reader.Dispose();
+        base.Dispose(disposing);
+    }
 }

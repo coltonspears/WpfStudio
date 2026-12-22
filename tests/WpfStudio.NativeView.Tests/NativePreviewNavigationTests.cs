@@ -53,7 +53,8 @@ public sealed partial class NativePreviewPaneTests
         {
             session.ReleaseAttach();
             if (pendingUpdate is not null) response.TrySetResult(new(pendingUpdate, true));
-            window.Close(); await Idle();
+            window.Close();
+            await Idle();
         }
     });
 
@@ -83,7 +84,12 @@ public sealed partial class NativePreviewPaneTests
             Assert.All(session.Requests.SkipWhile(request => !ReferenceEquals(request, attaches[1])),
                 request => Assert.Equal(attaches[1].NavigationToken, request.NavigationToken));
         }
-        finally { session.ReleaseAttach(); window.Close(); await Idle(); }
+        finally
+        {
+            session.ReleaseAttach();
+            window.Close();
+            await Idle();
+        }
     });
 
     [Fact]
@@ -112,7 +118,11 @@ public sealed partial class NativePreviewPaneTests
             Assert.All(session.Requests, request => Assert.Equal(attach.NavigationToken, request.NavigationToken));
             Assert.True(session.IsAvailable);
         }
-        finally { window.Close(); await Idle(); }
+        finally
+        {
+            window.Close();
+            await Idle();
+        }
     });
 
     [Fact]
@@ -157,7 +167,12 @@ public sealed partial class NativePreviewPaneTests
             Assert.Equal(new[] { FocusNavigationDirection.Next, FocusNavigationDirection.Previous }, site.Directions);
             Assert.DoesNotContain(session.Requests, IsFocus);
         }
-        finally { sink.KeyboardInputSite = originalSite; window.Close(); await Idle(); }
+        finally
+        {
+            sink.KeyboardInputSite = originalSite;
+            window.Close();
+            await Idle();
+        }
     });
 
     [Fact]
@@ -182,7 +197,12 @@ public sealed partial class NativePreviewPaneTests
             Assert.Single(site.Directions);
             Assert.True(sink.HasFocusWithin());
         }
-        finally { sink.KeyboardInputSite = originalSite; window.Close(); await Idle(); }
+        finally
+        {
+            sink.KeyboardInputSite = originalSite;
+            window.Close();
+            await Idle();
+        }
     });
 
     [Fact]
@@ -215,7 +235,12 @@ public sealed partial class NativePreviewPaneTests
             Assert.Equal(0, SendBoundary(pane, firstChild, 5));
             Assert.Empty(site.Directions);
         }
-        finally { sink.KeyboardInputSite = originalSite; window.Close(); await Idle(); }
+        finally
+        {
+            sink.KeyboardInputSite = originalSite;
+            window.Close();
+            await Idle();
+        }
     });
 
     [Theory]
@@ -241,7 +266,12 @@ public sealed partial class NativePreviewPaneTests
             Assert.False(pane.IsAttached);
             Assert.Contains("native window", pane.Status);
         }
-        finally { window.Close(); if (orphan != 0) NavigationTestNative.DestroyWindow(orphan); await Idle(); }
+        finally
+        {
+            window.Close();
+            if (orphan != 0) NavigationTestNative.DestroyWindow(orphan);
+            await Idle();
+        }
     });
 
     [Fact]
@@ -267,11 +297,13 @@ public sealed partial class NativePreviewPaneTests
             Assert.Equal((int)Math.Round(horizontal.Value * scale), session.Requests.Last().OffsetX);
             Assert.Equal((int)Math.Round(vertical.Value * scale), session.Requests.Last().OffsetY);
 
-            horizontal.Value = 0; vertical.Value = 0;
+            horizontal.Value = 0;
+            vertical.Value = 0;
             session.RaiseFocus(observation); // Same geometry sequence cannot replay.
             session.RaiseFocus(observation with { Sequence = 2 }); // Same focused object cannot override manual scrolling.
             await Idle();
-            Assert.Equal(0, horizontal.Value); Assert.Equal(0, vertical.Value);
+            Assert.Equal(0, horizontal.Value);
+            Assert.Equal(0, vertical.Value);
             await Task.Delay(25);
             var next = Observation(pane, attach, child, 3, 2, new(840, 640, 40, 30));
             session.RaiseFocus(next);
@@ -281,13 +313,18 @@ public sealed partial class NativePreviewPaneTests
             session.RaiseFocus(next with { Sequence = 5, Dpi = next.Dpi + 1, Bounds = new(0, 0, 10, 10) });
             session.RaiseFocus(next with { Sequence = 6, AttachmentSequence = attach.Sequence + 999, Bounds = new(0, 0, 10, 10) });
             await Idle();
-            Assert.True(horizontal.Value > 0); Assert.True(vertical.Value > 0);
+            Assert.True(horizontal.Value > 0);
+            Assert.True(vertical.Value > 0);
             session.RaiseFocus(next with { Sequence = 7, Bounds = new(-50, -50, 2000, 2000) });
             await Idle(); // Oversized overlapping target retains the visible portion.
             Assert.Equal(880 - pane.Surface.ViewportWidth, horizontal.Value, 3);
             Assert.Equal(670 - pane.Surface.ViewportHeight, vertical.Value, 3);
         }
-        finally { window.Close(); await Idle(); }
+        finally
+        {
+            window.Close();
+            await Idle();
+        }
     });
 
     [Fact]
@@ -314,7 +351,11 @@ public sealed partial class NativePreviewPaneTests
             var horizontal = pane.Children.OfType<ScrollBar>().Single(bar => bar.Orientation == Orientation.Horizontal);
             await Until(pane, () => pane.IsAttached && horizontal.Value > 0);
         }
-        finally { window.Close(); await Idle(); }
+        finally
+        {
+            window.Close();
+            await Idle();
+        }
     });
 
     [Theory]
@@ -344,7 +385,11 @@ public sealed partial class NativePreviewPaneTests
             await Idle();
             Assert.Equal(expected, bar.Value, 3);
         }
-        finally { window.Close(); await Idle(); }
+        finally
+        {
+            window.Close();
+            await Idle();
+        }
     });
 
     [Fact]
@@ -366,7 +411,12 @@ public sealed partial class NativePreviewPaneTests
             NavigationTestNative.SetProp(child, PreviewNativeNavigation.PropertyPrefix + attach.NavigationToken, 5);
             Assert.Equal(PreviewNativeNavigation.Unknown, SendBoundary(pane, child, 5));
         }
-        finally { sink.KeyboardInputSite = originalSite; window.Close(); await Idle(); }
+        finally
+        {
+            sink.KeyboardInputSite = originalSite;
+            window.Close();
+            await Idle();
+        }
     });
 
     private static FakeSession NativeSession() => new()
@@ -392,14 +442,29 @@ public sealed partial class NativePreviewPaneTests
 
     private static class NavigationTestNative
     {
-        [DllImport("user32", CharSet = CharSet.Unicode)] public static extern uint RegisterWindowMessage(string name);
-        [DllImport("user32", CharSet = CharSet.Unicode)] public static extern nint SendMessage(nint hwnd, uint message, nint wParam, nint lParam);
-        [DllImport("user32")] public static extern nint SetFocus(nint hwnd);
-        [DllImport("user32")] public static extern nint GetFocus();
-        [DllImport("user32")] public static extern nint GetWindow(nint hwnd, uint command);
-        [DllImport("user32", CharSet = CharSet.Unicode)] public static extern bool SetProp(nint hwnd, string property, nint value);
-        [DllImport("user32")] public static extern bool DestroyWindow(nint hwnd);
-        [DllImport("user32", CharSet = CharSet.Unicode)] public static extern nint CreateWindowEx(int exStyle, string className, string name, int style,
+        [DllImport("user32", CharSet = CharSet.Unicode)]
+        public static extern uint RegisterWindowMessage(string name);
+
+        [DllImport("user32", CharSet = CharSet.Unicode)]
+        public static extern nint SendMessage(nint hwnd, uint message, nint wParam, nint lParam);
+
+        [DllImport("user32")]
+        public static extern nint SetFocus(nint hwnd);
+
+        [DllImport("user32")]
+        public static extern nint GetFocus();
+
+        [DllImport("user32")]
+        public static extern nint GetWindow(nint hwnd, uint command);
+
+        [DllImport("user32", CharSet = CharSet.Unicode)]
+        public static extern bool SetProp(nint hwnd, string property, nint value);
+
+        [DllImport("user32")]
+        public static extern bool DestroyWindow(nint hwnd);
+
+        [DllImport("user32", CharSet = CharSet.Unicode)]
+        public static extern nint CreateWindowEx(int exStyle, string className, string name, int style,
             int x, int y, int width, int height, nint parent, nint menu, nint instance, nint parameter);
     }
 }

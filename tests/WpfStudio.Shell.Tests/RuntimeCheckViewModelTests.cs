@@ -11,8 +11,10 @@ namespace WpfStudio.Shell.Tests;
 public sealed class RuntimeCheckViewModelTests
 {
     private const string Workspace = @"C:\repo\Shop.sln";
+
     private static readonly WorkspaceProject App = new("app", "Shop.App", @"C:\repo\Shop.App\Shop.App.csproj", "net8.0-windows", null, true, [],
         Dependencies: [new("Framework", "net8.0-windows"), new("Framework", "Microsoft.WindowsDesktop.App.WPF")]);
+
     private static readonly WorkspaceProject Legacy = new("old", "Old.Tool", @"C:\repo\Old\Old.Tool.csproj", "net472", null, true, [], IsSdkStyle: false, TargetFrameworkMoniker: ".NETFramework,Version=v4.7.2");
 
     private sealed class Machine : IDotNetInventorySource
@@ -27,6 +29,7 @@ public sealed class RuntimeCheckViewModelTests
     private sealed class Launcher(Machine machine) : IInstallerLauncher
     {
         public int Runs { get; private set; }
+
         public Task<int> RunAsync(string path, CancellationToken cancellationToken)
         {
             Runs++;
@@ -46,13 +49,31 @@ public sealed class RuntimeCheckViewModelTests
         public string? WorkspacePath => Workspace;
         public IReadOnlyList<string> WorkspaceFiles => [];
         public IReadOnlyList<string> OpenDocumentPaths => [];
-        public event Action? DocumentsChanged { add { } remove { } }
+
+        public event Action? DocumentsChanged
+        {
+            add { }
+            remove { }
+        }
+
         public IReadOnlyDictionary<string, string> OpenDocumentTexts() => new Dictionary<string, string>();
         public (string Path, int Line)? ActiveLocation => null;
         public string? SelectedExplorerFile => null;
         IUserDialogService App.Features.Workbench.IWorkbenchHost.Dialogs => Dialogs;
         public CancellationToken Lifetime => CancellationToken.None;
-        public async Task GuardAsync(Func<Task> action) { try { await action(); } catch (Exception ex) { Status = ex.Message; } }
+
+        public async Task GuardAsync(Func<Task> action)
+        {
+            try
+            {
+                await action();
+            }
+            catch (Exception ex)
+            {
+                Status = ex.Message;
+            }
+        }
+
         public void ReportStatus(string status) => Status = status;
         public Task NavigateAsync(string path, int line, int column) => Task.CompletedTask;
         public Task OpenDocumentAsync(string path) => Task.CompletedTask;
@@ -126,7 +147,11 @@ public sealed class RuntimeCheckViewModelTests
         await check.CheckAsync(Workspace, [App]);
         var item = Assert.Single(check.Missing);
         var asked = new List<string>();
-        host.Dialogs.WhileConfirming = title => { asked.Add(title); return Task.CompletedTask; };
+        host.Dialogs.WhileConfirming = title =>
+        {
+            asked.Add(title);
+            return Task.CompletedTask;
+        };
 
         host.Dialogs.Confirmations.Enqueue(false);
         await check.InstallCommand.ExecuteAsync(item);

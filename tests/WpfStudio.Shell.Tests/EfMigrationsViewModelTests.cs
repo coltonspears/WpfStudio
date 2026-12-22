@@ -294,7 +294,11 @@ public sealed class EfMigrationsViewModelTests : IDisposable
             var words = string.Join(" ", arguments.Take(3));
             if (words.StartsWith("ef --version", StringComparison.Ordinal))
                 return ToolInstalled ? Done(Version) : new(1, false, "Could not execute because the specified command or file was not found.\nPossible reasons for this include:\n  * You misspelled a built-in dotnet command.\n");
-            if (words == "tool install dotnet-ef") { ToolInstalled = true; return Done("Tool 'dotnet-ef' (version '9.0.1') was successfully installed."); }
+            if (words == "tool install dotnet-ef")
+            {
+                ToolInstalled = true;
+                return Done("Tool 'dotnet-ef' (version '9.0.1') was successfully installed.");
+            }
             if (BuildFails && !arguments.Contains("--no-build")) return new(1, false, "Build started...\nBuild failed. Use dotnet build to see the errors.\n");
             if (words == "ef dbcontext list") return Done(ContextsOutput);
             if (words == "ef migrations list" && ListFailsFor is { } failing && arguments.SkipWhile(word => word != "--context").Skip(1).FirstOrDefault() == failing)

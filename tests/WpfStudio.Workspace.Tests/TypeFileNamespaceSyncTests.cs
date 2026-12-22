@@ -479,7 +479,10 @@ public sealed class TypeFileNamespaceSyncTests
             File.WriteAllText(project, "<Project><broken");
             Assert.Empty(TypeFileNamespaceSync.NonProviderFolders(project));
         }
-        finally { Directory.Delete(folder, recursive: true); }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
     }
 
     [Fact]

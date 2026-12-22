@@ -15,6 +15,7 @@ public static class ApiEditor
 {
     public static readonly DependencyProperty TextProperty = DependencyProperty.RegisterAttached("Text", typeof(string), typeof(ApiEditor),
         new FrameworkPropertyMetadata("", FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, TextChanged));
+
     public static readonly DependencyProperty LanguageProperty = DependencyProperty.RegisterAttached("Language", typeof(string), typeof(ApiEditor), new PropertyMetadata("text", LanguageChanged));
     private static readonly DependencyProperty AttachedProperty = DependencyProperty.RegisterAttached("Attached", typeof(bool), typeof(ApiEditor));
     /// <summary>Gives the editor the find bar the code editors have: Ctrl+F, F3 and Shift+F3.</summary>
@@ -39,7 +40,10 @@ public static class ApiEditor
         if (!(bool)editor.GetValue(AttachedProperty))
         {
             editor.SetValue(AttachedProperty, true);
-            editor.TextChanged += (_, _) => { if (editor.Text != GetText(editor)) SetText(editor, editor.Text); };
+            editor.TextChanged += (_, _) =>
+            {
+                if (editor.Text != GetText(editor)) SetText(editor, editor.Text);
+            };
         }
         var text = args.NewValue as string ?? "";
         if (editor.Text != text)
@@ -61,6 +65,7 @@ public static class ApiPassword
 {
     public static readonly DependencyProperty ValueProperty = DependencyProperty.RegisterAttached("Value", typeof(string), typeof(ApiPassword),
         new FrameworkPropertyMetadata("", FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, ValueChanged));
+
     private static readonly DependencyProperty AttachedProperty = DependencyProperty.RegisterAttached("Attached", typeof(bool), typeof(ApiPassword));
     public static string GetValue(DependencyObject target) => (string)target.GetValue(ValueProperty);
     public static void SetValue(DependencyObject target, string value) => target.SetValue(ValueProperty, value);
@@ -71,7 +76,10 @@ public static class ApiPassword
         if (!(bool)box.GetValue(AttachedProperty))
         {
             box.SetValue(AttachedProperty, true);
-            box.PasswordChanged += (_, _) => { if (box.Password != GetValue(box)) SetValue(box, box.Password); };
+            box.PasswordChanged += (_, _) =>
+            {
+                if (box.Password != GetValue(box)) SetValue(box, box.Password);
+            };
         }
         var value = args.NewValue as string ?? "";
         if (box.Password != value) box.Password = value;
@@ -82,6 +90,7 @@ public static class ApiPassword
 public sealed class ChoiceConverter : IValueConverter
 {
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => string.Equals(value?.ToString(), parameter?.ToString(), StringComparison.OrdinalIgnoreCase);
+
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) =>
         value is true && parameter is string text ? targetType.IsEnum ? Enum.Parse(targetType, text) : text : Binding.DoNothing;
 }

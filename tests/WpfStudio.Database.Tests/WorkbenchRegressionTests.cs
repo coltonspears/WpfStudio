@@ -66,7 +66,10 @@ public sealed class WorkbenchRegressionTests
             await store.SaveAsync(loaded);
             Assert.Contains("\"EncryptedPassword\": \"AAAA\"", await File.ReadAllTextAsync(path));
         }
-        finally { File.Delete(path); }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     [Fact]
@@ -98,7 +101,10 @@ public sealed class WorkbenchRegressionTests
             Assert.Equal("first-secret", reloaded.UnlockPassword(profiles.Single(profile => profile.Name == "first")));
             Assert.Equal("changed", reloaded.UnlockPassword(profiles.Single(profile => profile.Name == "second")));
         }
-        finally { File.Delete(path); }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     private sealed class CountingStore(IConnectionProfileStore inner) : IConnectionProfileStore
@@ -106,23 +112,36 @@ public sealed class WorkbenchRegressionTests
         public List<string> Unlocked { get; } = [];
         public Task<IReadOnlyList<ConnectionProfile>> LoadAsync(CancellationToken cancellationToken = default) => inner.LoadAsync(cancellationToken);
         public Task SaveAsync(IReadOnlyList<ConnectionProfile> profiles, CancellationToken cancellationToken = default) => inner.SaveAsync(profiles, cancellationToken);
-        public string UnlockPassword(ConnectionProfile profile) { Unlocked.Add(profile.Name); return inner.UnlockPassword(profile); }
+
+        public string UnlockPassword(ConnectionProfile profile)
+        {
+            Unlocked.Add(profile.Name);
+            return inner.UnlockPassword(profile);
+        }
     }
 
     private sealed class OneDatabase : IDatabaseService
     {
         public Task<IReadOnlyList<SchemaItem>> GetDatabasesAsync(ConnectionProfile profile, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<SchemaItem>>([new SchemaItem("master", SchemaNodeKind.Database, "master")]);
+
         public Task<IReadOnlyList<SchemaItem>> GetChildrenAsync(ConnectionProfile profile, SchemaItem parent, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<SchemaItem>>([]);
         public Task<string> GetDefinitionAsync(ConnectionProfile profile, SchemaItem item, CancellationToken cancellationToken) => Task.FromResult("");
         public Task<QueryExecutionResult> ExecuteAsync(ConnectionProfile profile, string sql, int startLine, CancellationToken cancellationToken) => Task.FromResult(new QueryExecutionResult([], [], TimeSpan.Zero));
     }
+
     private sealed class MemoryStore : IConnectionProfileStore
     {
         private IReadOnlyList<ConnectionProfile> _profiles = [];
         public Task<IReadOnlyList<ConnectionProfile>> LoadAsync(CancellationToken cancellationToken = default) => Task.FromResult(_profiles);
-        public Task SaveAsync(IReadOnlyList<ConnectionProfile> profiles, CancellationToken cancellationToken = default) { _profiles = profiles; return Task.CompletedTask; }
+
+        public Task SaveAsync(IReadOnlyList<ConnectionProfile> profiles, CancellationToken cancellationToken = default)
+        {
+            _profiles = profiles;
+            return Task.CompletedTask;
+        }
     }
+
     private sealed class NoDialogs : IFileDialogService
     {
         public Task<string?> OpenFileAsync(string title, string filter, string? initialDirectory = null) => Task.FromResult<string?>(null);

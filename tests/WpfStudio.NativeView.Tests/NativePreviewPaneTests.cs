@@ -37,8 +37,10 @@ public sealed partial class NativePreviewPaneTests
 
             var horizontal = pane.Children.OfType<ScrollBar>().Single(bar => bar.Orientation == System.Windows.Controls.Orientation.Horizontal);
             var vertical = pane.Children.OfType<ScrollBar>().Single(bar => bar.Orientation == System.Windows.Controls.Orientation.Vertical);
-            Assert.True(horizontal.Maximum > 0); Assert.True(vertical.Maximum > 0);
-            horizontal.Value = horizontal.Maximum; vertical.Value = vertical.Maximum;
+            Assert.True(horizontal.Maximum > 0);
+            Assert.True(vertical.Maximum > 0);
+            horizontal.Value = horizontal.Maximum;
+            vertical.Value = vertical.Maximum;
             double scale = GetDpiForWindow(bridge) / 96d;
             await Until(pane, () => session.Requests.Last().OffsetX == (int)Math.Round(horizontal.Value * scale)
                 && session.Requests.Last().OffsetY == (int)Math.Round(vertical.Value * scale));
@@ -66,7 +68,11 @@ public sealed partial class NativePreviewPaneTests
             Assert.Equal(0, horizontal.Maximum);
             Assert.Equal(0, horizontal.Value);
         }
-        finally { window.Close(); await Idle(); }
+        finally
+        {
+            window.Close();
+            await Idle();
+        }
     });
 
     [Fact]
@@ -125,7 +131,11 @@ public sealed partial class NativePreviewPaneTests
             await Idle();
             Assert.Equal(1, exits);
         }
-        finally { window.Close(); await Idle(); }
+        finally
+        {
+            window.Close();
+            await Idle();
+        }
     });
 
     [Fact]
@@ -148,7 +158,12 @@ public sealed partial class NativePreviewPaneTests
             await Until(pane, () => pane.IsAttached && replacement.Requests.Count > 0);
             Assert.Equal(bridge, pane.Surface.BridgeHandle);
         }
-        finally { window.Closing -= cancel; window.Close(); await Idle(); }
+        finally
+        {
+            window.Closing -= cancel;
+            window.Close();
+            await Idle();
+        }
     });
 
     [Theory]
@@ -178,7 +193,12 @@ public sealed partial class NativePreviewPaneTests
             Assert.Equal(1, first.Aborts);
             Assert.Equal(0, replacement.Aborts);
         }
-        finally { window.Closing -= cancel; window.Close(); await Idle(); }
+        finally
+        {
+            window.Closing -= cancel;
+            window.Close();
+            await Idle();
+        }
     });
 
     [Fact]
@@ -194,7 +214,11 @@ public sealed partial class NativePreviewPaneTests
             Assert.False(pane.IsAttached);
             Assert.Contains("Per-Monitor V2", pane.Status);
         }
-        finally { window.Close(); await Idle(); }
+        finally
+        {
+            window.Close();
+            await Idle();
+        }
     }, new nint(-2));
 
     private static Window Open(NativePreviewPane pane)
@@ -218,7 +242,8 @@ public sealed partial class NativePreviewPaneTests
         while (!condition())
         {
             Assert.True(DateTime.UtcNow < deadline, "Native preview did not settle. " + NativePreviewTestState.Describe(pane));
-            await Task.Delay(10); await Idle();
+            await Task.Delay(10);
+            await Idle();
         }
     }
 
@@ -231,14 +256,25 @@ public sealed partial class NativePreviewPaneTests
             SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
             Dispatcher.CurrentDispatcher.BeginInvoke(async () =>
             {
-                try { await action(); completion.TrySetResult(); }
-                catch (Exception exception) { completion.TrySetException(exception); }
-                finally { Dispatcher.CurrentDispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
+                try
+                {
+                    await action();
+                    completion.TrySetResult();
+                }
+                catch (Exception exception)
+                {
+                    completion.TrySetException(exception);
+                }
+                finally
+                {
+                    Dispatcher.CurrentDispatcher.BeginInvokeShutdown(DispatcherPriority.Background);
+                }
             });
             Dispatcher.Run();
             if (previous != 0) SetThreadDpiAwarenessContext(previous);
         }) { IsBackground = true, Name = "Native preview view tests" };
-        thread.SetApartmentState(ApartmentState.STA); thread.Start();
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
         await completion.Task.WaitAsync(TimeSpan.FromSeconds(15));
     }
 
@@ -260,6 +296,7 @@ public sealed partial class NativePreviewPaneTests
         public Func<PreviewSurfaceRequest, Task<PreviewSurfaceResponse>>? OnAttach { get; set; }
         public Func<PreviewSurfaceRequest, Task<PreviewSurfaceResponse>>? OnUpdate { get; set; }
         public event EventHandler<PreviewInteractionEvent>? Changed;
+
         public async Task<PreviewSurfaceResponse> UpdateAsync(PreviewSurfaceRequest request, CancellationToken cancellationToken = default)
         {
             request = request with { Sequence = ++_sequence };
@@ -272,15 +309,23 @@ public sealed partial class NativePreviewPaneTests
                 return OnFocus is null ? new(request, IsAvailable, Focused: true) : await OnFocus(request);
             return new(request, IsAvailable);
         }
+
         public Task DeactivateAsync(CancellationToken cancellationToken = default)
         {
-            Deactivations++; IsAttached = false; return Task.CompletedTask;
+            Deactivations++;
+            IsAttached = false;
+            return Task.CompletedTask;
         }
+
         public void Abort(string reason)
         {
-            OnAbort?.Invoke(); Aborts++; IsAvailable = false; IsAttached = false;
+            OnAbort?.Invoke();
+            Aborts++;
+            IsAvailable = false;
+            IsAttached = false;
             if (ThrowWhenAborted) FailAttach(); else _attach.TrySetResult();
         }
+
         public void ReleaseAttach() => _attach.TrySetResult();
         public void FailAttach() => _attach.TrySetException(new OperationCanceledException("The earlier attach was aborted."));
         public void RaiseNavigation(PreviewSurfaceNavigation navigation, long sequence) => Changed?.Invoke(this, new(true, Navigation: navigation, NavigationSequence: sequence));
@@ -289,15 +334,31 @@ public sealed partial class NativePreviewPaneTests
 
     private sealed class ActionCommand(Action action) : ICommand
     {
-        public event EventHandler? CanExecuteChanged { add { } remove { } }
+        public event EventHandler? CanExecuteChanged
+        {
+            add { }
+            remove { }
+        }
+
         public bool CanExecute(object? parameter) => true;
         public void Execute(object? parameter) => action();
     }
 
-    [DllImport("user32")] private static extern nint SetThreadDpiAwarenessContext(nint context);
-    [DllImport("user32")] private static extern bool IsWindow(nint hwnd);
-    [DllImport("user32")] private static extern bool IsWindowVisible(nint hwnd);
-    [DllImport("user32")] private static extern uint GetDpiForWindow(nint hwnd);
-    [DllImport("user32")] private static extern uint GetWindowThreadProcessId(nint hwnd, out uint processId);
-    [DllImport("user32", CharSet = CharSet.Unicode)] private static extern nint GetProp(nint hwnd, string property);
+    [DllImport("user32")]
+    private static extern nint SetThreadDpiAwarenessContext(nint context);
+
+    [DllImport("user32")]
+    private static extern bool IsWindow(nint hwnd);
+
+    [DllImport("user32")]
+    private static extern bool IsWindowVisible(nint hwnd);
+
+    [DllImport("user32")]
+    private static extern uint GetDpiForWindow(nint hwnd);
+
+    [DllImport("user32")]
+    private static extern uint GetWindowThreadProcessId(nint hwnd, out uint processId);
+
+    [DllImport("user32", CharSet = CharSet.Unicode)]
+    private static extern nint GetProp(nint hwnd, string property);
 }

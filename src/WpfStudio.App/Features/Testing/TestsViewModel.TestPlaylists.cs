@@ -27,7 +27,6 @@ public interface ITestPlaylistHost
 public sealed partial class TestsViewModel
 {
     private const int MaximumNamesInNote = 10;
-    private TestPlaylistStore? _playlistStore;
     private CancellationTokenSource? _playlistSearch;
     // The workspace the list of playlists was last filled for.
     private string? _playlistsFoundFor;
@@ -101,10 +100,11 @@ public sealed partial class TestsViewModel
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsPlaylistPanelShown))]
     public partial TestPlaylistFormViewModel? PlaylistForm { get; private set; }
+
     /// <summary>Something of the playlists or the repeated runs is shown over the tests, so that its panel is there. The note waits while the run setup is open.</summary>
     public bool IsPlaylistPanelShown => HasPlaylistNote && !IsRunSetupOpen || PlaylistForm is not null || RepeatReport is not null;
 
-    private TestPlaylistStore PlaylistStore => _playlistStore ??= new(_host.DataDirectory);
+    private TestPlaylistStore PlaylistStore => field ??= new(_host.DataDirectory);
 
     // ------------------------------------------------------------------ Finding them
 
@@ -231,7 +231,10 @@ public sealed partial class TestsViewModel
         }
         if (!reread && _playlist is { } shown && SamePath(shown.Path, path)) return;
         TestPlaylist playlist;
-        try { playlist = await Task.Run(() => TestPlaylistFile.ReadAsync(path, _host.Lifetime), _host.Lifetime); }
+        try
+        {
+            playlist = await Task.Run(() => TestPlaylistFile.ReadAsync(path, _host.Lifetime), _host.Lifetime);
+        }
         catch (Exception exception) when (exception is InvalidDataException or IOException or UnauthorizedAccessException)
         {
             if (reading != _playlistReads) return;

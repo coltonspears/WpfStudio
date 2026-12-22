@@ -19,9 +19,15 @@ public sealed class PackageSettingsStore(string directory)
 
     public async Task<PackageSettings> LoadAsync(CancellationToken cancellationToken = default)
     {
-        try { return File.Exists(_path) ? JsonSerializer.Deserialize<PackageSettings>(await File.ReadAllTextAsync(_path, cancellationToken).ConfigureAwait(false)) ?? new() : new(); }
+        try
+        {
+            return File.Exists(_path) ? JsonSerializer.Deserialize<PackageSettings>(await File.ReadAllTextAsync(_path, cancellationToken).ConfigureAwait(false)) ?? new() : new();
+        }
         // A damaged or locked file reads as the defaults, which never contact anything on their own.
-        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException) { return new(); }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        {
+            return new();
+        }
     }
 
     public Task SaveAsync(PackageSettings settings, CancellationToken cancellationToken = default) =>

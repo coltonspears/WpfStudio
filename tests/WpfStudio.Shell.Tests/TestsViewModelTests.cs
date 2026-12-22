@@ -9,7 +9,10 @@ namespace WpfStudio.Shell.Tests;
 
 /// <summary>Runs after the other tests and not beside them: each of these builds and runs a project, and some of the others measure time.</summary>
 [CollectionDefinition(Name, DisableParallelization = true)]
-public sealed class TestRunCollection { public const string Name = "Test runs"; }
+public sealed class TestRunCollection
+{
+    public const string Name = "Test runs";
+}
 
 /// <summary>The Tests pane in the shell against a real xUnit project.</summary>
 [Collection(TestRunCollection.Name)]
@@ -25,6 +28,7 @@ public sealed class TestsViewModelTests
           </ItemGroup>
         </Project>
         """;
+
     private const string Cart = """
         using Xunit;
         namespace Shop;
@@ -39,12 +43,14 @@ public sealed class TestsViewModelTests
             [Theory, InlineData(1), InlineData(2)] public void Many(int n) => Assert.Equal(1, n);
         }
         """;
+
     private const string Other = "using Xunit;\nnamespace Shop;\npublic class OtherTests { [Fact(Skip = \"not now\")] public void Waits() { } }\n";
 
     [Fact]
     public Task AllTestsAreListedRunAndRunAgainUntilTheyPass() => ShellTestContext.OnUiThreadAsync(async test =>
     {
-        var shell = test.Shell; var tests = shell.Tests;
+        var shell = test.Shell;
+        var tests = shell.Tests;
         var (project, cart) = await OpenAsync(test);
 
         // Nothing is looked for before the pane is seen.
@@ -100,7 +106,8 @@ public sealed class TestsViewModelTests
     [Fact]
     public Task TheTestAroundTheCaretRunsAndItsLensSaysHowItWent() => ShellTestContext.OnUiThreadAsync(async test =>
     {
-        var shell = test.Shell; var tests = shell.Tests;
+        var shell = test.Shell;
+        var tests = shell.Tests;
         var (_, cart) = await OpenAsync(test);
         await shell.OpenDocumentAsync(cart);
         var editor = shell.ActiveDocument!;
@@ -108,7 +115,8 @@ public sealed class TestsViewModelTests
         await WaitForAsync(() => editor.CodeLenses.Any(entry => entry.Test is not null));
         var lens = editor.CodeLenses.Single(entry => entry.Name == "Fails");
         Assert.Equal(TestOutcome.NotRun, editor.TestOutcomes!(lens));
-        int told = 0; editor.CodeLensChanged += () => told++;
+        int told = 0;
+        editor.CodeLensChanged += () => told++;
 
         await shell.RunTestAtCaretCommand.ExecuteAsync(null);
         Assert.Equal("The test failed", shell.Status);
@@ -131,7 +139,8 @@ public sealed class TestsViewModelTests
 
         // A build that fails leaves the results as they were, and a test that is no longer there is not listed.
         editor.State.Content = Cart.Replace("Assert.Equal(1, 2)", "Assert.Wrong(1, 2)", StringComparison.Ordinal);
-        var requested = new List<string>(); shell.ToolRequested += requested.Add;
+        var requested = new List<string>();
+        shell.ToolRequested += requested.Add;
         await tests.RunAllCommand.ExecuteAsync(null);
         Assert.Equal("No test was run: the build failed", shell.Status);
         Assert.Equal("2 failed · 2 passed · 1 not run", tests.Status);
@@ -143,7 +152,8 @@ public sealed class TestsViewModelTests
     [Fact]
     public Task StoppingARunKeepsWhatTheTestsDidBefore() => ShellTestContext.OnUiThreadAsync(async test =>
     {
-        var shell = test.Shell; var tests = shell.Tests;
+        var shell = test.Shell;
+        var tests = shell.Tests;
         var started = Path.Combine(test.Root, "started");
         var (_, cart) = await OpenAsync(test);
         await shell.TestCommand.ExecuteAsync(null);
@@ -200,7 +210,10 @@ public sealed class TestsViewModelTests
                 var host = TestOutputLine.ParseWaitingHost(shell.Output.Split('\n').First(line => line.Contains("Process Id:", StringComparison.Ordinal)).TrimEnd());
                 Assert.Throws<ArgumentException>(() => System.Diagnostics.Process.GetProcessById(host!.ProcessId));
             }
-            finally { File.Delete(adapter); }
+            finally
+            {
+                File.Delete(adapter);
+            }
         }, services => services.AddSingleton<IDebugAdapterProvider>(new FixedAdapter(adapter)));
     }
 
@@ -214,13 +227,17 @@ public sealed class TestsViewModelTests
     /// <summary>The debugger is downloaded by tools/Get-Debugger.ps1 and copied next to the tests by the build.</summary>
     private sealed class DebuggerFactAttribute : FactAttribute
     {
-        public DebuggerFactAttribute() { if (!File.Exists(Path.Combine(AppContext.BaseDirectory, "debugger", "netcoredbg.exe"))) Skip = "netcoredbg is not installed."; }
+        public DebuggerFactAttribute()
+        {
+            if (!File.Exists(Path.Combine(AppContext.BaseDirectory, "debugger", "netcoredbg.exe"))) Skip = "netcoredbg is not installed.";
+        }
     }
 
     [DebuggerFact]
     public Task ABreakpointInATestIsHit() => ShellTestContext.OnUiThreadAsync(async test =>
     {
-        var shell = test.Shell; var tests = shell.Tests;
+        var shell = test.Shell;
+        var tests = shell.Tests;
         var (_, cart) = await OpenAsync(test);
         await shell.OpenDocumentAsync(cart);
         shell.ActiveDocument!.State.CaretLine = 9;
@@ -246,7 +263,8 @@ public sealed class TestsViewModelTests
     [Fact]
     public Task AnotherSolutionStartsWithItsOwnTests() => ShellTestContext.OnUiThreadAsync(async test =>
     {
-        var shell = test.Shell; var tests = shell.Tests;
+        var shell = test.Shell;
+        var tests = shell.Tests;
         await OpenAsync(test);
         tests.IsShown = true;
         await WaitForAsync(() => tests.Projects.Count > 0);

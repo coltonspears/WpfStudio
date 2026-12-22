@@ -91,7 +91,8 @@ public static class Program
         return new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 0, 0, security);
     }
 
-    [DllImport("kernel32.dll", SetLastError = true)] private static extern bool GetNamedPipeClientProcessId(SafePipeHandle pipe, out uint processId);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool GetNamedPipeClientProcessId(SafePipeHandle pipe, out uint processId);
 }
 
 /// <summary>Answers each preview RPC method by passing it to the engine in the project's domain.</summary>
@@ -128,7 +129,10 @@ internal sealed class EngineBridge(string? shadowDirectory, string? shadowToken,
             using (cancellationToken.Register(() =>
             {
                 // The engine disconnects the cancellation when its call ends, which can be just before this registration is removed.
-                try { cancellation.Cancel(); }
+                try
+                {
+                    cancellation.Cancel();
+                }
                 catch (System.Runtime.Remoting.RemotingException) { }
             }))
                 // Raw, because the engine has already produced exactly the text this call must answer with.
@@ -136,7 +140,10 @@ internal sealed class EngineBridge(string? shadowDirectory, string? shadowToken,
         }
         // The completion has no lease, so remoting keeps it, and with it the whole response text, until it is disconnected.
         // The engine has finished with it by now: the task above completes only through the engine's last call on it.
-        finally { System.Runtime.Remoting.RemotingServices.Disconnect(completion); }
+        finally
+        {
+            System.Runtime.Remoting.RemotingServices.Disconnect(completion);
+        }
     }
 
     private FrameworkEngineServer Server(string method, JToken? argument)

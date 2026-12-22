@@ -15,7 +15,12 @@ internal sealed partial class RunningInspector
     private static readonly TimeSpan BindingWork = TimeSpan.FromMilliseconds(120);
     private sealed record BindingScan(List<InspectionBindingObservation> Observations, List<string> ScannedNodes, bool Truncated);
     private sealed record PropertyCandidates(DependencyProperty[] Properties, bool Complete);
-    private sealed class ScanCursor { public int Offset; }
+
+    private sealed class ScanCursor
+    {
+        public int Offset;
+    }
+
     private readonly ConditionalWeakTable<BindingExpressionBase, Identity> _bindingIdentities = new();
     private readonly ConditionalWeakTable<DependencyObject, HashSet<DependencyProperty>> _knownBindingProperties = new();
     private readonly ConditionalWeakTable<Type, PropertyCandidates> _declaredProperties = new();
@@ -43,7 +48,11 @@ internal sealed partial class RunningInspector
                 break;
             }
             var pair = candidatesByNode[(start + visited) % candidatesByNode.Length];
-            if (!pair.Value.Target.TryGetTarget(out var target) || !target.CheckAccess()) { truncated = true; continue; }
+            if (!pair.Value.Target.TryGetTarget(out var target) || !target.CheckAccess())
+            {
+                truncated = true;
+                continue;
+            }
             bool complete = true;
             try
             {
@@ -56,7 +65,11 @@ internal sealed partial class RunningInspector
                 for (; checkedProperties < candidates.Properties.Length; checkedProperties++)
                 {
                     token.ThrowIfCancellationRequested();
-                    if (budget.IsSpent || observations.Count >= maximumBindings) { complete = false; break; }
+                    if (budget.IsSpent || observations.Count >= maximumBindings)
+                    {
+                        complete = false;
+                        break;
+                    }
                     var property = candidates.Properties[(propertyStart + checkedProperties) % candidates.Properties.Length];
                     try
                     {
@@ -71,14 +84,20 @@ internal sealed partial class RunningInspector
                         observations.Add(new(id, pair.Key, PropertyName(target, property), TypeName(property.OwnerType),
                             property.OwnerType.Assembly.GetName().Name ?? "", detailBudget.Take(BindingReader.Read(expression, traces.Evidence))));
                     }
-                    catch (Exception exception) when (exception is not OperationCanceledException) { complete = false; }
+                    catch (Exception exception) when (exception is not OperationCanceledException)
+                    {
+                        complete = false;
+                    }
                 }
                 // A large node does not monopolize the next poll, nor does its first
                 // property monopolize every future visit to that node.
                 propertyCursor.Offset = candidates.Properties.Length == 0 ? 0
                     : (propertyStart + checkedProperties) % candidates.Properties.Length;
             }
-            catch (Exception exception) when (exception is not OperationCanceledException) { complete = false; }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                complete = false;
+            }
             if (complete) scanned.Add(pair.Key);
             else truncated = true;
         }
@@ -97,7 +116,10 @@ internal sealed partial class RunningInspector
         {
             token.ThrowIfCancellationRequested();
             if (budget.IsSpent || properties.Count >= MaximumPropertiesPerNode && property is not null && !properties.Contains(property))
-            { complete = false; return false; }
+            {
+                complete = false;
+                return false;
+            }
             if (property is not null) properties.Add(property);
             return true;
         }
@@ -118,7 +140,11 @@ internal sealed partial class RunningInspector
             int count = 0;
             foreach (var setter in setters)
             {
-                if (++count > 2048 || budget.IsSpent) { complete = false; return false; }
+                if (++count > 2048 || budget.IsSpent)
+                {
+                    complete = false;
+                    return false;
+                }
                 if (setter is Setter propertySetter && !Add(propertySetter.Property)) return false;
             }
             return true;
@@ -128,7 +154,11 @@ internal sealed partial class RunningInspector
             int count = 0;
             foreach (var trigger in triggers)
             {
-                if (++count > 512 || budget.IsSpent) { complete = false; return false; }
+                if (++count > 512 || budget.IsSpent)
+                {
+                    complete = false;
+                    return false;
+                }
                 var setters = trigger switch
                 {
                     Trigger value => value.Setters,
@@ -145,7 +175,11 @@ internal sealed partial class RunningInspector
         {
             while (style is not null && styles.Add(style))
             {
-                if (styles.Count > 64 || !AddSetters(style.Setters) || !AddTriggers(style.Triggers)) { complete = false; return false; }
+                if (styles.Count > 64 || !AddSetters(style.Setters) || !AddTriggers(style.Triggers))
+                {
+                    complete = false;
+                    return false;
+                }
                 style = style.BasedOn;
             }
             return true;
@@ -185,7 +219,10 @@ internal sealed partial class RunningInspector
                 {
                     if (field.GetValue(null) is DependencyProperty property) properties.Add(property);
                 }
-                catch (Exception) { complete = false; }
+                catch (Exception)
+                {
+                    complete = false;
+                }
                 if (properties.Count >= MaximumPropertiesPerNode) return new(properties.ToArray(), false);
             }
         }

@@ -117,7 +117,11 @@ internal sealed class WpfRefactoringNotifyingProperty : CodeRefactoringProvider
         var members = new List<MemberDeclarationSyntax>();
         foreach (var member in type.Members)
         {
-            if (plan.Properties.FirstOrDefault(p => p.Syntax == member) is not { } target) { members.Add(member); continue; }
+            if (plan.Properties.FirstOrDefault(p => p.Syntax == member) is not { } target)
+            {
+                members.Add(member);
+                continue;
+            }
             var (property, name, field) = (target.Syntax, target.Symbol.Name, target.Field);
             var indent = WpfRefactoringLayout.Indentation(text, property.GetFirstToken().SpanStart);
             var typeText = property.Type.WithoutTrivia().ToString();

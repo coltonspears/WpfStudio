@@ -34,6 +34,7 @@ public sealed class GraphDisplayEdge
     public List<MemoryReferenceInfo> References { get; } = [];
     public bool IsRoot { get; init; }
     public List<Point> Route { get; } = [];
+
     public string Label => References.Count == 0 ? "" : References.Count == 1 ? References[0].Label
         : References.Select(r => r.Label).Distinct().Count() == 1 ? $"{References[0].Label} ×{References.Count}" : $"{References[0].Label} +{References.Count - 1}";
 }
@@ -72,7 +73,8 @@ public sealed class GraphLayout
                 Title = MemoryLabels.ShortType(node.Object.Type), Subtitle = MemoryLabels.Namespace(node.Object.Type),
                 Size = new(ObjectWidth, ObjectHeight)
             };
-            objects[node.Object.Id] = display; Nodes.Add(display);
+            objects[node.Object.Id] = display;
+            Nodes.Add(display);
             if (node.IsFocus) Focus = display;
         }
         var pills = new Dictionary<string, GraphDisplayNode>(StringComparer.Ordinal);
@@ -99,7 +101,8 @@ public sealed class GraphLayout
                         Key = key, Kind = isStatic ? GraphNodeKind.Static : GraphNodeKind.Root, Title = shortTitle, Subtitle = title,
                         Caption = caption, Size = new(Math.Clamp(Math.Max(measure(shortTitle, 11.5), measure(caption, 9.5)) + 36, 112, 260), PillHeight + 8)
                     };
-                    pills[key] = source; Nodes.Add(source);
+                    pills[key] = source;
+                    Nodes.Add(source);
                 }
             }
             else if (reference.FromId is int from && objects.TryGetValue(from, out var owner)) source = owner;
@@ -163,14 +166,19 @@ public sealed class GraphLayout
                     foreach (var old in Edges.Where(e => e.From == member || e.To == member)) edge.References.AddRange(old.References);
                     RemoveNode(member);
                 }
-                Nodes.Add(folded); Edges.Add(edge);
+                Nodes.Add(folded);
+                Edges.Add(edge);
             }
         }
     }
 
     private void Arrange()
     {
-        if (Nodes.Count == 0) { Extent = Rect.Empty; return; }
+        if (Nodes.Count == 0)
+        {
+            Extent = Rect.Empty;
+            return;
+        }
         var successors = Nodes.ToDictionary(n => n, _ => new List<GraphDisplayNode>());
         var predecessors = Nodes.ToDictionary(n => n, _ => new List<GraphDisplayNode>());
         // Break cycles with a DFS from the sources (roots first) and treat back edges as reversed for layering only.
@@ -180,7 +188,9 @@ public sealed class GraphLayout
         foreach (var start in Nodes.OrderBy(n => Edges.Any(e => e.To == n) ? 1 : 0).ThenBy(n => n.Kind == GraphNodeKind.Object ? 1 : 0))
         {
             if (state[start] != 0) continue;
-            var stack = new Stack<(GraphDisplayNode Node, int Next)>(); stack.Push((start, 0)); state[start] = 1;
+            var stack = new Stack<(GraphDisplayNode Node, int Next)>();
+            stack.Push((start, 0));
+            state[start] = 1;
             while (stack.Count > 0)
             {
                 var (node, next) = stack.Pop();
@@ -188,14 +198,24 @@ public sealed class GraphLayout
                 {
                     stack.Push((node, next + 1));
                     var to = adjacency[node][next];
-                    if (state[to] == 0) { forward.Add((node, to)); state[to] = 1; stack.Push((to, 0)); }
+                    if (state[to] == 0)
+                    {
+                        forward.Add((node, to));
+                        state[to] = 1;
+                        stack.Push((to, 0));
+                    }
                     else if (state[to] == 2) forward.Add((node, to));
                     else forward.Add((to, node)); // back edge: reverse
                 }
                 else state[node] = 2;
             }
         }
-        foreach (var (from, to) in forward.Distinct()) { if (from == to) continue; successors[from].Add(to); predecessors[to].Add(from); }
+        foreach (var (from, to) in forward.Distinct())
+        {
+            if (from == to) continue;
+            successors[from].Add(to);
+            predecessors[to].Add(from);
+        }
         // Longest-path layering, then pull every node down to just above its nearest successor so edges stay short.
         var order = TopologicalOrder(successors, predecessors);
         foreach (var node in order) node.Layer = predecessors[node].Count == 0 ? 0 : predecessors[node].Max(p => p.Layer) + 1;
@@ -212,7 +232,8 @@ public sealed class GraphLayout
             for (var layer = upper.Layer + 1; layer < lower.Layer; layer++)
             {
                 var dummy = new GraphDisplayNode { Key = $"v{allNodes.Count}", Kind = GraphNodeKind.Object, Title = "", IsVirtual = true, Layer = layer, Size = new(12, 12) };
-                allNodes.Add(dummy); chain.Add(dummy);
+                allNodes.Add(dummy);
+                chain.Add(dummy);
             }
             chain.Add(lower);
             if (upper.Layer == lower.Layer) chain.Clear();
@@ -222,15 +243,21 @@ public sealed class GraphLayout
         var layers = allNodes.GroupBy(n => n.Layer).OrderBy(g => g.Key).Select(g => g.ToList()).ToList();
         var up = allNodes.ToDictionary(n => n, _ => new List<GraphDisplayNode>());
         var down = allNodes.ToDictionary(n => n, _ => new List<GraphDisplayNode>());
-        foreach (var (upper, lower) in links) { down[upper].Add(lower); up[lower].Add(upper); }
+        foreach (var (upper, lower) in links)
+        {
+            down[upper].Add(lower);
+            up[lower].Add(upper);
+        }
         // Initial order: depth-first from the top so related nodes start together; roots by priority.
-        var seen = new HashSet<GraphDisplayNode>(); var counter = 0;
+        var seen = new HashSet<GraphDisplayNode>();
+        var counter = 0;
         foreach (var start in layers[0].OrderBy(n => n.Kind == GraphNodeKind.Static ? 0 : n.Kind == GraphNodeKind.Root ? 1 : 2))
             Visit(start);
         foreach (var node in allNodes) if (!seen.Contains(node)) Visit(node);
         void Visit(GraphDisplayNode start)
         {
-            var stack = new Stack<GraphDisplayNode>(); stack.Push(start);
+            var stack = new Stack<GraphDisplayNode>();
+            stack.Push(start);
             while (stack.TryPop(out var node))
             {
                 if (!seen.Add(node)) continue;
@@ -261,7 +288,11 @@ public sealed class GraphLayout
         {
             var height = layer.Max(n => n.Size.Height);
             var x = 0d;
-            foreach (var node in layer) { node.Position = new(x, y + (height - node.Size.Height) / 2); x += node.Size.Width + (node.IsVirtual ? 10 : NodeGap); }
+            foreach (var node in layer)
+            {
+                node.Position = new(x, y + (height - node.Size.Height) / 2);
+                x += node.Size.Width + (node.IsVirtual ? 10 : NodeGap);
+            }
             y += height + LayerGap;
         }
         for (var iteration = 0; iteration < 12; iteration++)
@@ -304,8 +335,11 @@ public sealed class GraphLayout
             if (chain.Count == 0)
             {
                 // Same layer (rare: a cycle inside one layer). Arc over the top.
-                var a = edge.From.Center; var b = edge.To.Center;
-                edge.Route.Add(new(a.X, edge.From.Position.Y)); edge.Route.Add(new((a.X + b.X) / 2, Math.Min(a.Y, b.Y) - LayerGap * 0.6)); edge.Route.Add(new(b.X, edge.To.Position.Y));
+                var a = edge.From.Center;
+                var b = edge.To.Center;
+                edge.Route.Add(new(a.X, edge.From.Position.Y));
+                edge.Route.Add(new((a.X + b.X) / 2, Math.Min(a.Y, b.Y) - LayerGap * 0.6));
+                edge.Route.Add(new(b.X, edge.To.Position.Y));
                 continue;
             }
             var reversed = chain[0] != edge.From;
@@ -320,7 +354,11 @@ public sealed class GraphLayout
     /// <summary>Measures the graph again, after the layout and after a node has been dragged: the minimap, Fit and the "all visible" test read it.</summary>
     internal void UpdateExtent()
     {
-        if (Nodes.Count == 0) { Extent = Rect.Empty; return; }
+        if (Nodes.Count == 0)
+        {
+            Extent = Rect.Empty;
+            return;
+        }
         var extent = Nodes[0].Bounds;
         foreach (var node in Nodes.Skip(1)) extent.Union(node.Bounds);
         foreach (var edge in Edges) foreach (var p in edge.Route) extent.Union(p);

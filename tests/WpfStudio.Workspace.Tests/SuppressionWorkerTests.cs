@@ -21,7 +21,15 @@ public sealed class SuppressionWorkerTests : IAsyncLifetime
         Assert.Equal(0, restore.ExitCode);
     }
 
-    public Task DisposeAsync() { try { Directory.Delete(_directory, true); } catch (IOException) { } return Task.CompletedTask; }
+    public Task DisposeAsync()
+    {
+        try
+        {
+            Directory.Delete(_directory, true);
+        }
+        catch (IOException) { }
+        return Task.CompletedTask;
+    }
 
     [Fact]
     public async Task AProblemIsSuppressedInSourceOrInTheSuppressionFile()

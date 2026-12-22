@@ -73,7 +73,10 @@ public sealed partial class ShellViewModel : IUiTestRecordHost, IUiTestRecordAge
             string? text = _store.Find(project.ProjectPath)?.Content;
             if (text is null)
             {
-                try { text = await File.ReadAllTextAsync(project.ProjectPath, token); }
+                try
+                {
+                    text = await File.ReadAllTextAsync(project.ProjectPath, token);
+                }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
             }
             if (UiTestRecordTestProjects.Describe(project, text) is { } test) found.Add(test);
@@ -127,8 +130,14 @@ public sealed partial class ShellViewModel : IUiTestRecordHost, IUiTestRecordAge
         {
             token.ThrowIfCancellationRequested();
             if (open.TryGetValue(path, out var text)) return text;
-            try { return File.ReadAllText(path); }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return ""; }
+            try
+            {
+                return File.ReadAllText(path);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                return "";
+            }
         }
     }
 

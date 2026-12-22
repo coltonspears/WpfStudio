@@ -38,40 +38,85 @@ public sealed partial class PreviewVariantsViewModel : ObservableObject
 
     public PreviewVariantsViewModel(IPreviewVariantHost host, Func<IPreviewClient> clients)
     {
-        _host = host; _clients = clients;
+        _host = host;
+        _clients = clients;
         // The preview process ends with the shell, whether or not the overlay was closed first.
         host.Lifetime.Register(StopClient);
     }
 
     public IReadOnlyList<PreviewVariantSide> Sides { get; } =
         [new(PreviewVariantDimension.Nothing, "Nothing"), .. PreviewVariantCatalog.Dimensions.Select(dimension => new PreviewVariantSide(dimension, NameOf(dimension)))];
+
     public ObservableCollection<PreviewVariantAxisViewModel> Axes { get; } = [];
     public ObservableCollection<PreviewVariantTileViewModel> Tiles { get; } = [];
 
-    [ObservableProperty] public partial bool IsOpen { get; set; }
-    [ObservableProperty] public partial string Title { get; set; } = "Preview variants";
-    [ObservableProperty] public partial string Subtitle { get; set; } = "";
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(RenderCommand))] public partial bool IsLoading { get; set; }
-    [ObservableProperty] public partial PreviewVariantDimension Across { get; set; } = PreviewVariantDimension.Culture;
-    [ObservableProperty] public partial PreviewVariantDimension Down { get; set; } = PreviewVariantDimension.Nothing;
-    [ObservableProperty] public partial double CustomWidth { get; set; } = 1024;
-    [ObservableProperty] public partial double CustomHeight { get; set; } = 768;
-    [ObservableProperty] public partial bool ShowsCustomSize { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(PlanText), nameof(HasProblem)), NotifyCanExecuteChangedFor(nameof(RenderCommand))]
+    [ObservableProperty]
+    public partial bool IsOpen { get; set; }
+
+    [ObservableProperty]
+    public partial string Title { get; set; } = "Preview variants";
+
+    [ObservableProperty]
+    public partial string Subtitle { get; set; } = "";
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RenderCommand))]
+    public partial bool IsLoading { get; set; }
+
+    [ObservableProperty]
+    public partial PreviewVariantDimension Across { get; set; } = PreviewVariantDimension.Culture;
+
+    [ObservableProperty]
+    public partial PreviewVariantDimension Down { get; set; } = PreviewVariantDimension.Nothing;
+
+    [ObservableProperty]
+    public partial double CustomWidth { get; set; } = 1024;
+
+    [ObservableProperty]
+    public partial double CustomHeight { get; set; } = 768;
+
+    [ObservableProperty]
+    public partial bool ShowsCustomSize { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PlanText), nameof(HasProblem))]
+    [NotifyCanExecuteChangedFor(nameof(RenderCommand))]
     public partial PreviewVariantPlan? Plan { get; set; }
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(RenderCommand), nameof(CancelCommand), nameof(SaveAllCommand))] public partial bool IsRunning { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(RenderLabel), nameof(IsRenderHighlighted))] public partial bool HasRendered { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RenderCommand), nameof(CancelCommand), nameof(SaveAllCommand))]
+    public partial bool IsRunning { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RenderLabel), nameof(IsRenderHighlighted))]
+    public partial bool HasRendered { get; set; }
+
     /// <summary>The tiles no longer show what the XAML or the form says: Render again lights up.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsRenderHighlighted))] public partial bool IsStale { get; set; }
-    [ObservableProperty] public partial string StaleText { get; set; } = "";
-    [ObservableProperty] public partial string ProgressText { get; set; } = "";
-    [ObservableProperty] public partial string Message { get; set; } = "";
-    [ObservableProperty] public partial int Columns { get; set; } = 1;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsRenderHighlighted))]
+    public partial bool IsStale { get; set; }
+
+    [ObservableProperty]
+    public partial string StaleText { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string ProgressText { get; set; } = "";
+
+    [ObservableProperty]
+    public partial string Message { get; set; } = "";
+
+    [ObservableProperty]
+    public partial int Columns { get; set; } = 1;
+
     /// <summary>The tile shown on its own, zoomable; null while the grid shows.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsZoomed), nameof(ZoomWidth), nameof(ZoomHeight), nameof(PositionText))]
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsZoomed), nameof(ZoomWidth), nameof(ZoomHeight), nameof(PositionText))]
     [NotifyCanExecuteChangedFor(nameof(PreviousCommand), nameof(NextCommand), nameof(CopyImageCommand))]
     public partial PreviewVariantTileViewModel? SelectedTile { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ZoomText), nameof(ZoomWidth), nameof(ZoomHeight))] public partial double Zoom { get; set; } = 1;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ZoomText), nameof(ZoomWidth), nameof(ZoomHeight))]
+    public partial double Zoom { get; set; } = 1;
 
     public string RenderLabel => HasRendered ? "Render again" : "Render";
     /// <summary>Render is the thing to do: nothing is rendered yet, or what is shown is out of date.</summary>
@@ -111,8 +156,15 @@ public sealed partial class PreviewVariantsViewModel : ObservableObject
         ChoicesChanged();
     }
 
-    partial void OnCustomWidthChanged(double value) { if (!_applying) ChoicesChanged(); }
-    partial void OnCustomHeightChanged(double value) { if (!_applying) ChoicesChanged(); }
+    partial void OnCustomWidthChanged(double value)
+    {
+        if (!_applying) ChoicesChanged();
+    }
+
+    partial void OnCustomHeightChanged(double value)
+    {
+        if (!_applying) ChoicesChanged();
+    }
 
     /// <summary>
     /// WPF › Preview variants…: opens the form for the active XAML view, with the cultures and themes found in its project and
@@ -121,12 +173,20 @@ public sealed partial class PreviewVariantsViewModel : ObservableObject
     public async Task OpenAsync()
     {
         if (IsOpen) return;
-        if (_host.ActiveView(out string? problem) is not { } view) { _host.ReportStatus(problem ?? "Open a XAML view to see its variants"); return; }
+        if (_host.ActiveView(out string? problem) is not { } view)
+        {
+            _host.ReportStatus(problem ?? "Open a XAML view to see its variants");
+            return;
+        }
         if (_view is null || !string.Equals(_view.Document.Path, view.Document.Path, StringComparison.OrdinalIgnoreCase)) ClearTiles();
         _view = view;
         Watch(view.Document);
         // Edits made while the overlay was closed count as well.
-        if (HasRendered && view.Document.Version != _renderedVersion) { _textChanged = true; UpdateStale(); }
+        if (HasRendered && view.Document.Version != _renderedVersion)
+        {
+            _textChanged = true;
+            UpdateStale();
+        }
         Message = "";
         Subtitle = Path.GetFileName(view.Document.Path) + " · finding the project's cultures and themes…";
         var session = _session = CancellationTokenSource.CreateLinkedTokenSource(_host.Lifetime);
@@ -162,7 +222,10 @@ public sealed partial class PreviewVariantsViewModel : ObservableObject
             Subtitle = Path.GetFileName(view.Document.Path) + " · " + found;
         }
         catch (OperationCanceledException) { }
-        finally { if (ReferenceEquals(_session, session)) IsLoading = false; }
+        finally
+        {
+            if (ReferenceEquals(_session, session)) IsLoading = false;
+        }
     }
 
     private static string Found(PreviewVariantScan scan)
@@ -178,13 +241,18 @@ public sealed partial class PreviewVariantsViewModel : ObservableObject
         _applying = true;
         try
         {
-            Across = choices.Across; Down = choices.Down;
-            CustomWidth = choices.CustomWidth; CustomHeight = choices.CustomHeight;
+            Across = choices.Across;
+            Down = choices.Down;
+            CustomWidth = choices.CustomWidth;
+            CustomHeight = choices.CustomHeight;
             Axes.Clear();
             foreach (var dimension in PreviewVariantCatalog.Dimensions)
                 Axes.Add(new(dimension, _catalog!, choices.AxisOf(dimension)!, choices.Varies(dimension), ChoicesChanged));
         }
-        finally { _applying = false; }
+        finally
+        {
+            _applying = false;
+        }
         UpdatePlan();
     }
 
@@ -193,14 +261,22 @@ public sealed partial class PreviewVariantsViewModel : ObservableObject
         if (_applying) return;
         foreach (var axis in Axes) axis.IsVarying = axis.Dimension == Across || axis.Dimension == Down;
         UpdatePlan();
-        if (HasRendered) { _choicesChanged = true; UpdateStale(); }
+        if (HasRendered)
+        {
+            _choicesChanged = true;
+            UpdateStale();
+        }
     }
 
     private PreviewVariantChoices CurrentChoices() => new(Across, Down, [.. Axes.Select(axis => axis.ToAxis())], CustomWidth, CustomHeight);
 
     private void UpdatePlan()
     {
-        if (_catalog is null || _view is null) { Plan = null; return; }
+        if (_catalog is null || _view is null)
+        {
+            Plan = null;
+            return;
+        }
         _choices = CurrentChoices();
         Plan = PreviewVariantPlan.Create(_catalog, _choices, Path.GetFileName(_view.Document.Path));
         ShowsCustomSize = Axes.FirstOrDefault(axis => axis.Dimension == PreviewVariantDimension.Size)?.Has(PreviewVariantCatalog.CustomSize) == true;
@@ -225,7 +301,9 @@ public sealed partial class PreviewVariantsViewModel : ObservableObject
         SaveChoices();
         string text = view.Document.Content;
         _renderedVersion = view.Document.Version;
-        _textChanged = false; _choicesChanged = false; _stopAfterTile = false;
+        _textChanged = false;
+        _choicesChanged = false;
+        _stopAfterTile = false;
         SelectedTile = null;
         Tiles.Clear();
         foreach (var tile in plan.Tiles) Tiles.Add(new(tile));
@@ -248,7 +326,11 @@ public sealed partial class PreviewVariantsViewModel : ObservableObject
             {
                 var tile = Tiles[index];
                 run.Token.ThrowIfCancellationRequested();
-                if (_stopAfterTile) { stopped = true; break; }
+                if (_stopAfterTile)
+                {
+                    stopped = true;
+                    break;
+                }
                 ProgressText = $"Rendering {index + 1} of {Tiles.Count}: {tile.Caption}";
                 tile.Start();
                 await RenderTileAsync(client, source, references, themes, tile, run.Token);
@@ -256,11 +338,18 @@ public sealed partial class PreviewVariantsViewModel : ObservableObject
                 SaveAllCommand.NotifyCanExecuteChanged();
             }
         }
-        catch (OperationCanceledException) { stopped = true; }
+        catch (OperationCanceledException)
+        {
+            stopped = true;
+        }
         catch (Exception exception)
         {
             // Outside any one tile, such as the preview process failing to start: every tile still waiting says so.
-            foreach (var tile in Tiles.Where(tile => tile.State is PreviewVariantTileState.Waiting or PreviewVariantTileState.Rendering)) { tile.Fail(exception.Message); failed++; }
+            foreach (var tile in Tiles.Where(tile => tile.State is PreviewVariantTileState.Waiting or PreviewVariantTileState.Rendering))
+            {
+                tile.Fail(exception.Message);
+                failed++;
+            }
         }
         finally
         {
@@ -286,7 +375,11 @@ public sealed partial class PreviewVariantsViewModel : ObservableObject
         string? themeText = null;
         if (tile.Tile.ThemePath is { } themePath)
         {
-            if (!themes.TryGetValue(themePath, out var theme) || theme.Text is null) { tile.Fail(theme?.Problem ?? Path.GetFileName(themePath) + " could not be read."); return; }
+            if (!themes.TryGetValue(themePath, out var theme) || theme.Text is null)
+            {
+                tile.Fail(theme?.Problem ?? Path.GetFileName(themePath) + " could not be read.");
+                return;
+            }
             themeText = theme.Text;
         }
         long version = Interlocked.Increment(ref _version);
@@ -301,10 +394,24 @@ public sealed partial class PreviewVariantsViewModel : ObservableObject
             Variant = tile.Tile.ToSettings(themeText),
         };
         PreviewSnapshot snapshot;
-        try { snapshot = await client.RenderAsync(request, token); }
-        catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
-        catch (Exception exception) { tile.Fail(exception.Message); return; }
-        if (snapshot.Version != version) { tile.Fail("The preview answered an earlier request. Render again."); return; }
+        try
+        {
+            snapshot = await client.RenderAsync(request, token);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            tile.Fail(exception.Message);
+            return;
+        }
+        if (snapshot.Version != version)
+        {
+            tile.Fail("The preview answered an earlier request. Render again.");
+            return;
+        }
         if (!snapshot.Success || snapshot.PngBytes is not { Length: > 0 } png)
         {
             tile.Fail(snapshot.Status ?? snapshot.Diagnostics.FirstOrDefault()?.Message ?? "The view could not be rendered.");
@@ -318,7 +425,10 @@ public sealed partial class PreviewVariantsViewModel : ObservableObject
     private static async Task<PreviewReferenceSet?> ResolveReferencesAsync(ViewSnapshotProject project, CancellationToken token)
     {
         if (project.ResolveReferences is not { } resolve) return null;
-        try { return await resolve(token); }
+        try
+        {
+            return await resolve(token);
+        }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             // The view still renders from the build output; a type it cannot find shows on its tile.
@@ -335,8 +445,15 @@ public sealed partial class PreviewVariantsViewModel : ObservableObject
         foreach (string path in plan.Tiles.Select(tile => tile.ThemePath).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase))
         {
             string full = Path.GetFullPath(path);
-            if (openTexts.TryGetValue(full, out string? open)) { texts[path] = new(open, null); continue; }
-            try { texts[path] = new(File.ReadAllText(full), null); }
+            if (openTexts.TryGetValue(full, out string? open))
+            {
+                texts[path] = new(open, null);
+                continue;
+            }
+            try
+            {
+                texts[path] = new(File.ReadAllText(full), null);
+            }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
                 texts[path] = new(null, $"{Path.GetFileName(path)} could not be read: {exception.Message}");
@@ -354,7 +471,10 @@ public sealed partial class PreviewVariantsViewModel : ObservableObject
             bitmap.Freeze();
             return (bitmap, image.Width, image.Height, null);
         }
-        catch (InvalidDataException exception) { return (null, 0, 0, "The picture could not be read: " + exception.Message); }
+        catch (InvalidDataException exception)
+        {
+            return (null, 0, 0, "The picture could not be read: " + exception.Message);
+        }
     }
 
     private static string Count(int count, string noun) => count == 1 ? $"1 {noun}" : $"{count} {noun}s";
@@ -366,6 +486,7 @@ public sealed partial class PreviewVariantsViewModel : ObservableObject
         ProgressText = "Stopping after this tile…";
         CancelCommand.NotifyCanExecuteChanged();
     }
+
     private bool CanCancel() => IsRunning && !_stopAfterTile;
 
     /// <summary>Shows a tile on its own at 100%, with Previous and Next.</summary>
@@ -381,15 +502,28 @@ public sealed partial class PreviewVariantsViewModel : ObservableObject
     private bool CanNext() => SelectedTile is { } tile && Tiles.IndexOf(tile) is int index && index >= 0 && index < Tiles.Count - 1;
 
     [RelayCommand(CanExecute = nameof(CanPrevious))]
-    private void Previous() { if (CanPrevious()) SelectedTile = Tiles[Tiles.IndexOf(SelectedTile!) - 1]; }
+    private void Previous()
+    {
+        if (CanPrevious()) SelectedTile = Tiles[Tiles.IndexOf(SelectedTile!) - 1];
+    }
 
     [RelayCommand(CanExecute = nameof(CanNext))]
-    private void Next() { if (CanNext()) SelectedTile = Tiles[Tiles.IndexOf(SelectedTile!) + 1]; }
+    private void Next()
+    {
+        if (CanNext()) SelectedTile = Tiles[Tiles.IndexOf(SelectedTile!) + 1];
+    }
 
-    [RelayCommand] private void BackToGrid() => SelectedTile = null;
-    [RelayCommand] private void ZoomIn() => Zoom = QuickLookZoom.In(Zoom);
-    [RelayCommand] private void ZoomOut() => Zoom = QuickLookZoom.Out(Zoom);
-    [RelayCommand] private void ActualSize() => Zoom = 1;
+    [RelayCommand]
+    private void BackToGrid() => SelectedTile = null;
+
+    [RelayCommand]
+    private void ZoomIn() => Zoom = QuickLookZoom.In(Zoom);
+
+    [RelayCommand]
+    private void ZoomOut() => Zoom = QuickLookZoom.Out(Zoom);
+
+    [RelayCommand]
+    private void ActualSize() => Zoom = 1;
 
     private bool CanCopyImage() => SelectedTile?.Image is not null;
 
@@ -410,8 +544,17 @@ public sealed partial class PreviewVariantsViewModel : ObservableObject
         if (files.Count == 0) return;
         if (await _host.PickFolderAsync("Save all tiles as PNG", _lastFolder) is not { } folder) return;
         _lastFolder = folder;
-        try { await Task.Run(() => { foreach (var (name, png) in files) File.WriteAllBytes(Path.Combine(folder, name), png); }, _host.Lifetime); }
-        catch (OperationCanceledException) { return; }
+        try
+        {
+            await Task.Run(() =>
+            {
+                foreach (var (name, png) in files) File.WriteAllBytes(Path.Combine(folder, name), png);
+            }, _host.Lifetime);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             Message = "The pictures could not be saved: " + exception.Message;
@@ -467,9 +610,15 @@ public sealed partial class PreviewVariantsViewModel : ObservableObject
 
     private void CancelSession()
     {
-        var session = _session; _session = null;
-        var run = _run; _run = null;
-        try { run?.Cancel(); session?.Cancel(); }
+        var session = _session;
+        _session = null;
+        var run = _run;
+        _run = null;
+        try
+        {
+            run?.Cancel();
+            session?.Cancel();
+        }
         catch (ObjectDisposedException) { /* The run ended meanwhile. */ }
         session?.Dispose();
     }
@@ -479,7 +628,8 @@ public sealed partial class PreviewVariantsViewModel : ObservableObject
         SelectedTile = null;
         Tiles.Clear();
         HasRendered = false;
-        _textChanged = false; _choicesChanged = false;
+        _textChanged = false;
+        _choicesChanged = false;
         UpdateStale();
         Message = "";
         SaveAllCommand.NotifyCanExecuteChanged();
@@ -503,7 +653,8 @@ public sealed partial class PreviewVariantsViewModel : ObservableObject
 
     private void StopClient()
     {
-        var client = _client; _client = null;
+        var client = _client;
+        _client = null;
         client?.DisposeAsync().AsTask().Forget();
     }
 }

@@ -31,11 +31,16 @@ public sealed partial class BenchmarkNode(BenchmarkNodeKind kind, string name, s
     public string? Path { get; init; }
     public int Line { get; init; }
     public int Column { get; init; }
-    [ObservableProperty] public partial bool IsExpanded { get; set; }
-    [ObservableProperty] public partial bool IsSelected { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsExpanded { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsSelected { get; set; }
 
     public bool CanRun => Filters.Count > 0;
     public string Glyph => Kind switch { BenchmarkNodeKind.Project => "Gauge", BenchmarkNodeKind.Class => "SymbolClass", _ => "SymbolMethod" };
+
     public string RunToolTip => Kind switch
     {
         BenchmarkNodeKind.Project => "Run every benchmark of " + Name,
@@ -81,12 +86,14 @@ public sealed class BenchmarkResultLine(BenchmarkResult result, BenchmarkChange?
     /// <summary>The change with its arrow: ▲ slower, ▼ faster.</summary>
     public string ChangeText => Measured ? BenchmarkExport.ChangeText(Change) : "not run";
     public double ChangeSort => Change?.MeanChange ?? double.MinValue;
+
     public string AllocationText => Change?.Allocation switch
     {
         BenchmarkAllocationChange.More => "\u25B2 " + BenchmarkFormat.SizeChange(Change.AllocatedChange),
         BenchmarkAllocationChange.Less => "\u25BC " + BenchmarkFormat.SizeChange(Change.AllocatedChange),
         _ => "",
     };
+
     public double AllocationSort => Change?.AllocatedChange ?? 0;
     public bool AllocatesMore => Change?.Allocation == BenchmarkAllocationChange.More;
     public bool IsRegression => Change?.IsRegression ?? false;

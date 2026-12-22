@@ -16,7 +16,11 @@ public partial class GridEditorTableView : UserControl
     /// <summary>Puts the keyboard on the selected line, scrolled into view.</summary>
     internal void FocusSelected()
     {
-        if (List.SelectedItem is not { } selected) { List.Focus(); return; }
+        if (List.SelectedItem is not { } selected)
+        {
+            List.Focus();
+            return;
+        }
         List.ScrollIntoView(selected);
         if (List.ItemContainerGenerator.ContainerFromItem(selected) is ListBoxItem container) container.Focus();
         else List.Focus();

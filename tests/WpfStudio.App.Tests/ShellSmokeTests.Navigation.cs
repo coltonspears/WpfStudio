@@ -24,7 +24,11 @@ public sealed partial class ShellSmokeTests
             // --- The selection grows along the syntax the worker reads, and back.
             editor.CaretOffset = original.IndexOf("cancellationToken);", StringComparison.Ordinal) + 3;
             var grown = new List<string>();
-            for (int i = 0; i < 5; i++) { await editor.ResizeSelectionAsync(extend: true); grown.Add(editor.SelectedText); }
+            for (int i = 0; i < 5; i++)
+            {
+                await editor.ResizeSelectionAsync(extend: true);
+                grown.Add(editor.SelectedText);
+            }
             Assert.Equal(["cancellationToken", "200, cancellationToken", "(200, cancellationToken)", "Task.Delay(200, cancellationToken)", "await Task.Delay(200, cancellationToken)"], grown);
             shell.ShrinkSelectionCommand.Execute(null);
             await Idle();

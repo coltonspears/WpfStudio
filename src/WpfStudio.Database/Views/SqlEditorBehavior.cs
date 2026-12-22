@@ -43,6 +43,7 @@ public static class SqlEditorBehavior
         string text = (string?)args.NewValue ?? "";
         if (editor.Text != text) editor.Text = text;
     }
+
     private sealed class PaletteHighlightingBrush(TextEditor editor, string name) : HighlightingBrush
     {
         public override Brush GetBrush(ITextRunConstructionContext context)
@@ -65,6 +66,7 @@ public static class SqlEditorBehavior
     {
         private readonly TextEditor _editor;
         private CompletionWindow? _completion;
+
         public EditorState(TextEditor editor)
         {
             _editor = editor;
@@ -77,6 +79,7 @@ public static class SqlEditorBehavior
             editor.PreviewKeyDown += KeyDown;
             editor.Unloaded += (_, _) => _completion?.Close();
         }
+
         private void KeyDown(object sender, KeyEventArgs args)
         {
             if (args.Key != Key.Space || Keyboard.Modifiers != ModifierKeys.Control) return;
@@ -93,6 +96,7 @@ public static class SqlEditorBehavior
             _completion.Show();
         }
     }
+
     private sealed class SqlCompletion(string text) : ICompletionData
     {
         public ImageSource? Image => null;
@@ -102,7 +106,9 @@ public static class SqlEditorBehavior
         public double Priority => 0;
         public void Complete(TextArea textArea, ISegment completionSegment, EventArgs insertionRequestEventArgs) => textArea.Document.Replace(completionSegment, text);
     }
+
     private static readonly string[] Keywords = ["SELECT", "FROM", "WHERE", "INNER JOIN", "LEFT JOIN", "ON", "ORDER BY", "GROUP BY", "HAVING", "INSERT INTO", "UPDATE", "DELETE FROM", "CREATE TABLE", "ALTER TABLE", "EXEC", "DECLARE", "BEGIN TRANSACTION", "COMMIT", "ROLLBACK", "GO", "TOP", "DISTINCT", "AS", "NULL", "IS NULL", "AND", "OR", "CASE", "WHEN", "THEN", "ELSE", "END", "COUNT", "SUM"];
+
     private const string HighlightingDefinition = """
         <SyntaxDefinition name="SQL" extensions=".sql" xmlns="http://icsharpcode.net/sharpdevelop/syntaxdefinition/2008">
           <Color name="Comment" foreground="#6A9955" />

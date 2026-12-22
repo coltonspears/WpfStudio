@@ -58,11 +58,26 @@ internal sealed class GitBlameLineView
         view.ScrollOffsetChanged += (_, _) => CloseCard();
         _popup.MouseLeave += (_, _) => _close.Start();
         owner.Loaded += (_, _) => AttachWindow();
-        owner.Unloaded += (_, _) => { DetachWindow(); CloseCard(); };
+        owner.Unloaded += (_, _) =>
+        {
+            DetachWindow();
+            CloseCard();
+        };
         owner.LostKeyboardFocus += FocusLeft;
         // Escape is only looked at while a card is open.
-        owner.PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape && _popup.Child is not null) CloseCard(); };
-        _popup.PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) { CloseCard(); _owner.Focus(); e.Handled = true; } };
+        owner.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Escape && _popup.Child is not null) CloseCard();
+        };
+        _popup.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Escape)
+            {
+                CloseCard();
+                _owner.Focus();
+                e.Handled = true;
+            }
+        };
     }
 
     private void AttachWindow()
@@ -138,10 +153,15 @@ internal sealed class GitBlameLineView
 
     private void ModelChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(EditorViewModel.ShowBlameForEveryLine)) { CloseCard(); _margin.Refresh(); }
+        if (e.PropertyName == nameof(EditorViewModel.ShowBlameForEveryLine))
+        {
+            CloseCard();
+            _margin.Refresh();
+        }
         else if (e.PropertyName == nameof(EditorViewModel.ShowCurrentLineBlame))
         {
-            CloseCard(); HideNote();
+            CloseCard();
+            HideNote();
             if (_model is { ShowCurrentLineBlame: true }) WaitOnLine(_owner.TextArea.Caret.Line);
         }
     }
@@ -172,7 +192,8 @@ internal sealed class GitBlameLineView
     private void WaitOnLine(int line)
     {
         _pendingLine = line;
-        _rest.Stop(); _rest.Start();
+        _rest.Stop();
+        _rest.Start();
     }
 
     private void ShowRestingNote()
@@ -252,7 +273,11 @@ internal sealed class GitBlameLineView
         if (line == _hoverLine) return;
         _hoverLine = line;
         _hover.Stop();
-        if (line < 1) { if (_popup.IsOpen) _close.Start(); return; }
+        if (line < 1)
+        {
+            if (_popup.IsOpen) _close.Start();
+            return;
+        }
         if (_popup.IsOpen && !_cardOnNote && line == _cardLine) return;
         _hover.Start();
     }
@@ -268,7 +293,11 @@ internal sealed class GitBlameLineView
     {
         _hover.Stop();
         if (BlameOf(line) is not { } blame || _model is not { } model) return;
-        if (blame.IsUncommitted) { OpenCard(line, onNote: false); return; }
+        if (blame.IsUncommitted)
+        {
+            OpenCard(line, onNote: false);
+            return;
+        }
         CloseCard();
         model.RequestBlameCommit(blame);
     }
@@ -283,7 +312,11 @@ internal sealed class GitBlameLineView
     {
         _close.Stop();
         if (_popup.IsOpen && _cardOnNote == onNote && _cardLine == line) return;
-        if (BlameOf(line) is null || _model is not { } model || CreateCard(model, line, DateTimeOffset.Now) is not { } card) { CloseCard(); return; }
+        if (BlameOf(line) is null || _model is not { } model || CreateCard(model, line, DateTimeOffset.Now) is not { } card)
+        {
+            CloseCard();
+            return;
+        }
         _popup.IsOpen = false;
         _popup.Child = new ContentPresenter { Content = card };
         if (onNote)
@@ -298,7 +331,8 @@ internal sealed class GitBlameLineView
             _popup.Placement = PlacementMode.Right;
             _popup.PlacementRectangle = _margin.LineBounds(line);
         }
-        _cardOnNote = onNote; _cardLine = line;
+        _cardOnNote = onNote;
+        _cardLine = line;
         _popup.IsOpen = true;
     }
 
@@ -307,8 +341,16 @@ internal sealed class GitBlameLineView
     {
         if (model.BlameVersion != model.State.Version || GitBlame.Summarize(model.Blame, line, line) is not { } history) return null;
         var card = BlameHistoryCard.Create($"Line {line}", line, line, history, now,
-            new RelayCommand<BlameLine>(commit => { CloseCard(); if (commit is not null) model.RequestBlameCommit(commit); }),
-            new RelayCommand(() => { CloseCard(); _owner.Focus(); }));
+            new RelayCommand<BlameLine>(commit =>
+            {
+                CloseCard();
+                if (commit is not null) model.RequestBlameCommit(commit);
+            }),
+            new RelayCommand(() =>
+            {
+                CloseCard();
+                _owner.Focus();
+            }));
         return card with { Scope = history.UncommittedLines > 0 ? "Changed since the last commit" : "Last changed in this commit" };
     }
 

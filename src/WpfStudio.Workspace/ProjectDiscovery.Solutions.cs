@@ -37,8 +37,14 @@ public static partial class ProjectDiscovery
     public static string SolutionOf(string workspacePath)
     {
         if (!IsSolutionFilter(workspacePath)) return workspacePath;
-        try { return ReadSolutionFilter(System.IO.Path.GetFullPath(workspacePath)).SolutionPath; }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException) { return workspacePath; }
+        try
+        {
+            return ReadSolutionFilter(System.IO.Path.GetFullPath(workspacePath)).SolutionPath;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            return workspacePath;
+        }
     }
 
     /// <summary>
@@ -125,13 +131,22 @@ public static partial class ProjectDiscovery
             return (solutionPath, projects.EnumerateArray().Where(project => project.ValueKind == JsonValueKind.String)
                 .Select(project => FullPath(project.GetString()!, directory) is { } full ? new SolutionProject(full, project.GetString()!) : null).OfType<SolutionProject>().ToArray());
         }
-        catch (JsonException exception) { throw new InvalidDataException($"{name} is not a solution filter that can be read: {exception.Message}", exception); }
+        catch (JsonException exception)
+        {
+            throw new InvalidDataException($"{name} is not a solution filter that can be read: {exception.Message}", exception);
+        }
     }
 
     private static string? FullPath(string text, string directory)
     {
-        try { return System.IO.Path.GetFullPath(text.Replace('\\', System.IO.Path.DirectorySeparatorChar), directory); }
-        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException) { return null; }
+        try
+        {
+            return System.IO.Path.GetFullPath(text.Replace('\\', System.IO.Path.DirectorySeparatorChar), directory);
+        }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return null;
+        }
     }
 
     /// <summary>
@@ -191,8 +206,14 @@ public static partial class ProjectDiscovery
     private static IReadOnlyList<SolutionProject>? FilterOfSolution(string path, string solution)
     {
         if (!IsSolutionFilter(path) || !File.Exists(path)) return null;
-        try { return ReadSolutionFilter(path) is var (pointsAt, projects) && string.Equals(pointsAt, solution, StringComparison.OrdinalIgnoreCase) ? projects : null; }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException) { return null; }
+        try
+        {
+            return ReadSolutionFilter(path) is var (pointsAt, projects) && string.Equals(pointsAt, solution, StringComparison.OrdinalIgnoreCase) ? projects : null;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            return null;
+        }
     }
 
     /// <summary>
@@ -210,7 +231,10 @@ public static partial class ProjectDiscovery
 
     internal static void DeleteTemporary(string path)
     {
-        try { File.Delete(path); }
+        try
+        {
+            File.Delete(path);
+        }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
     }
 

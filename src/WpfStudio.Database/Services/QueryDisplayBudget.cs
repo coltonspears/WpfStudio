@@ -11,18 +11,33 @@ public sealed class QueryDisplayBudget
     public long RetainedBytes { get; private set; }
     public long OmittedResults { get; private set; }
     public bool HasOmittedResults => OmittedResults != 0;
+
     public ResultSetBuffer? BeginResult(IEnumerable<string> columns)
     {
-        if (RetainedResults >= MaximumResultSets || RetainedBytes >= MaximumBytes) { OmittedResults++; return null; }
-        try { return new ResultSetBuffer(columns, Math.Min(ResultSetBuffer.MaximumBytes, MaximumBytes - RetainedBytes)); }
-        catch (ArgumentException) { OmittedResults++; return null; }
+        if (RetainedResults >= MaximumResultSets || RetainedBytes >= MaximumBytes)
+        {
+            OmittedResults++;
+            return null;
+        }
+        try
+        {
+            return new ResultSetBuffer(columns, Math.Min(ResultSetBuffer.MaximumBytes, MaximumBytes - RetainedBytes));
+        }
+        catch (ArgumentException)
+        {
+            OmittedResults++;
+            return null;
+        }
     }
+
     public void Retain(QueryResultSet result)
     {
         if (result.DisplayBytes > MaximumBytes - RetainedBytes || RetainedResults >= MaximumResultSets)
             throw new InvalidOperationException("The result exceeds the execution display budget.");
-        RetainedResults++; RetainedBytes += result.DisplayBytes;
+        RetainedResults++;
+        RetainedBytes += result.DisplayBytes;
     }
+
     public string? Warning => HasOmittedResults
         ? $"Display limit reached: {OmittedResults:N0} result set(s) omitted (maximum 32 result sets / 64 MiB estimated display memory). All SQL batches continued executing; only displayed data was limited."
         : null;
@@ -40,6 +55,7 @@ public sealed class QueryMessageBuffer
     private int _bytes;
     private bool _suppressedError;
     public bool IsTruncated { get; private set; }
+
     public void Add(QueryMessage message)
     {
         lock (_gate)
@@ -47,7 +63,9 @@ public sealed class QueryMessageBuffer
             int available = MaximumBytes - ReservedSummaryBytes - _bytes - EstimatedMessageOverhead;
             if (_messages.Count >= MaximumMessages - 2 || available < 0)
             {
-                IsTruncated = true; _suppressedError |= message.IsError; return;
+                IsTruncated = true;
+                _suppressedError |= message.IsError;
+                return;
             }
             if ((long)message.Text.Length * sizeof(char) > available)
             {
@@ -58,6 +76,7 @@ public sealed class QueryMessageBuffer
             _bytes += EstimatedMessageOverhead + message.Text.Length * sizeof(char);
         }
     }
+
     public IReadOnlyList<QueryMessage> Snapshot(string? displayWarning = null)
     {
         lock (_gate)

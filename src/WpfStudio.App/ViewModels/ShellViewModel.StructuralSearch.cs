@@ -12,12 +12,11 @@ namespace WpfStudio.App.ViewModels;
 /// </summary>
 public sealed partial class ShellViewModel : IStructuralSearchHost
 {
-    private WorkspaceStateStore<StructuralSearchSavedSearch>? _structuralSearches;
-
     /// <summary>Built when first opened; it keeps its pattern and results while the shell lives.</summary>
     public StructuralSearchViewModel StructuralSearch => field ??= new(this);
 
-    [RelayCommand] private Task OpenStructuralSearchAsync() => GuardAsync(() => StructuralSearch.OpenCommand.ExecuteAsync(null));
+    [RelayCommand]
+    private Task OpenStructuralSearchAsync() => GuardAsync(() => StructuralSearch.OpenCommand.ExecuteAsync(null));
 
     WorkspaceSnapshot? IStructuralSearchHost.Workspace => Workspace;
     CancellationToken IStructuralSearchHost.Lifetime => _lifetime.Token;
@@ -55,7 +54,11 @@ public sealed partial class ShellViewModel : IStructuralSearchHost
         return applied;
     }
 
-    Task IStructuralSearchHost.NavigateAsync(string path, int line, int column) { RecordNavigationOrigin(); return NavigateAsync(path, line, column); }
+    Task IStructuralSearchHost.NavigateAsync(string path, int line, int column)
+    {
+        RecordNavigationOrigin();
+        return NavigateAsync(path, line, column);
+    }
 
     Task<IReadOnlyList<StructuralSearchSavedSearch>> IStructuralSearchHost.LoadSearchesAsync(string workspacePath, CancellationToken token) =>
         StructuralSearches.LoadAsync(workspacePath, token);
@@ -72,5 +75,5 @@ public sealed partial class ShellViewModel : IStructuralSearchHost
     }
 
     /// <summary>The last search and the named ones, kept per workspace in the profile like search history, never in the repository.</summary>
-    private WorkspaceStateStore<StructuralSearchSavedSearch> StructuralSearches => _structuralSearches ??= new("structural-searches", _paths.DataDirectory);
+    private WorkspaceStateStore<StructuralSearchSavedSearch> StructuralSearches => field ??= new("structural-searches", _paths.DataDirectory);
 }

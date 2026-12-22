@@ -123,7 +123,10 @@ public static class QuickLookFileTypes
             };
             return new(name, assembly.Version.ToString(), framework, architecture);
         }
-        catch (Exception exception) when (exception is BadImageFormatException or InvalidOperationException or ArgumentException or IOException) { return null; }
+        catch (Exception exception) when (exception is BadImageFormatException or InvalidOperationException or ArgumentException or IOException)
+        {
+            return null;
+        }
     }
 
     /// <summary>".NETCoreApp,Version=v8.0" → "net8.0", ".NETFramework,Version=v4.8" → "net48"; anything else as it is.</summary>

@@ -150,7 +150,11 @@ public static class GridEditorPlanner
         var (index, span) = placement.Effective(count);
         int? first = null, last = null;
         for (var k = index; k < index + span; k++)
-            if (map[k] is { } at) { first = Math.Min(first ?? at, at); last = Math.Max(last ?? at, at); }
+            if (map[k] is { } at)
+            {
+                first = Math.Min(first ?? at, at);
+                last = Math.Max(last ?? at, at);
+            }
         if (first is { } start) return new(start, last!.Value - start + 1, false);
         var choice = own ?? (choices.TryGetValue(index, out var chosen) ? chosen : fallback);
         // Nearest kept row: above first, as the question offers, else below.
@@ -179,7 +183,11 @@ public static class GridEditorPlanner
             {
                 if (unchanged[axis]) continue;
                 var placement = child.Placement(axis);
-                if (!placement.IsKnown) { writing.Notes.Add($"{child.Label}: {placement.Problem}, so it was left where it is."); continue; }
+                if (!placement.IsKnown)
+                {
+                    writing.Notes.Add($"{child.Label}: {placement.Problem}, so it was left where it is.");
+                    continue;
+                }
                 var place = Place(placement, grid.Definitions(axis).Count, maps[axis], change.Choices(axis), OwnChoice(change, child), change.Orphans);
                 if (place is { Orphaned: true, Choice: GridEditorOrphans.Delete }) deletion ??= "is deleted with " + Rows(axis, placement.Effective(grid.Definitions(axis).Count));
                 placed[axis] = place;

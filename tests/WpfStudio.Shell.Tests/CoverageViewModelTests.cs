@@ -18,6 +18,7 @@ public sealed class CoverageViewModelTests
           </ItemGroup>
         </Project>
         """;
+
     // Line 7 takes one of its two branches, line 8 never runs.
     private const string Price = """
         using Xunit;
@@ -37,7 +38,8 @@ public sealed class CoverageViewModelTests
     [Fact]
     public Task ARunWithCoverageShowsWhichLinesRanInTheSummaryAndTheEditor() => ShellTestContext.OnUiThreadAsync(async test =>
     {
-        var shell = test.Shell; var coverage = shell.Coverage;
+        var shell = test.Shell;
+        var coverage = shell.Coverage;
         string project = await test.CreateFileAsync(@"Shop\Shop.Tests.csproj", Project);
         string price = await test.CreateFileAsync(@"Shop\PriceTests.cs", Price);
         Assert.Equal(0, (await new BuildService().RunAsync(new(project, BuildOperation.Restore))).ExitCode);

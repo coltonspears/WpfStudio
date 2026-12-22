@@ -60,14 +60,26 @@ public static partial class PackageReferenceText
         {
             if (item.IsUpdate)
             {
-                if (VersionValue(item) is not null) { found++; skipped.Add($"{item.Id} in {fileLabel} sets its version in an Update item; move it by hand."); }
+                if (VersionValue(item) is not null)
+                {
+                    found++;
+                    skipped.Add($"{item.Id} in {fileLabel} sets its version in an Update item; move it by hand.");
+                }
                 continue;
             }
             if (item.VersionElement is not null || item.VersionOverrideElement is not null || item.Attribute("VersionOverride") is not null)
-            { found++; skipped.Add($"{item.Id} in {fileLabel} sets its version in a child element or VersionOverride; move it by hand."); continue; }
+            {
+                found++;
+                skipped.Add($"{item.Id} in {fileLabel} sets its version in a child element or VersionOverride; move it by hand.");
+                continue;
+            }
             if (item.Attribute("Version") is not { } attribute) continue;
             found++;
-            if (Refusal(item, attribute.Value, fileLabel) is { } reason) { skipped.Add(reason); continue; }
+            if (Refusal(item, attribute.Value, fileLabel) is { } reason)
+            {
+                skipped.Add(reason);
+                continue;
+            }
             // The attribute and the white space before it, so `Include="A" Version="1" />` becomes `Include="A" />`.
             var start = attribute.Start;
             while (start > 0 && text[start - 1] is ' ' or '\t') start--;
@@ -88,7 +100,11 @@ public static partial class PackageReferenceText
         {
             if (VersionValue(item) is not { } value) continue;
             found++;
-            if (Refusal(item, value.Value, fileLabel) is { } reason) { skipped.Add(reason); continue; }
+            if (Refusal(item, value.Value, fileLabel) is { } reason)
+            {
+                skipped.Add(reason);
+                continue;
+            }
             if (value.Value == version) continue;
             replacements.Add((value.ValueStart, value.ValueLength));
         }
@@ -204,7 +220,11 @@ public static partial class PackageReferenceText
             var tagStart = i;
             var end = NameEnd(text, i + 1);
             var element = text[(i + 1)..end];
-            if (element.Length == 0) { i++; continue; }
+            if (element.Length == 0)
+            {
+                i++;
+                continue;
+            }
             // Metadata names are case-insensitive in MSBuild, so version="1.0" is a version too.
             var attributes = new Dictionary<string, ScannedValue>(StringComparer.OrdinalIgnoreCase);
             var p = end;
@@ -213,11 +233,24 @@ public static partial class PackageReferenceText
             {
                 while (p < text.Length && char.IsWhiteSpace(text[p])) p++;
                 if (p >= text.Length) break;
-                if (text[p] == '>') { p++; break; }
-                if (text[p] == '/' && p + 1 < text.Length && text[p + 1] == '>') { selfClosing = true; p += 2; break; }
+                if (text[p] == '>')
+                {
+                    p++;
+                    break;
+                }
+                if (text[p] == '/' && p + 1 < text.Length && text[p + 1] == '>')
+                {
+                    selfClosing = true;
+                    p += 2;
+                    break;
+                }
                 var attributeStart = p;
                 var attributeEnd = NameEnd(text, p);
-                if (attributeEnd == p) { p++; continue; }
+                if (attributeEnd == p)
+                {
+                    p++;
+                    continue;
+                }
                 var attributeName = text[p..attributeEnd];
                 p = attributeEnd;
                 while (p < text.Length && char.IsWhiteSpace(text[p])) p++;
@@ -227,7 +260,11 @@ public static partial class PackageReferenceText
                 if (p >= text.Length || text[p] is not ('"' or '\'')) continue;
                 var quote = text[p];
                 var valueEnd = text.IndexOf(quote, p + 1);
-                if (valueEnd < 0) { p = text.Length; break; }
+                if (valueEnd < 0)
+                {
+                    p = text.Length;
+                    break;
+                }
                 attributes.TryAdd(attributeName, new(text[(p + 1)..valueEnd], p + 1, valueEnd - p - 1, attributeStart, valueEnd + 1));
                 p = valueEnd + 1;
             }
@@ -236,8 +273,13 @@ public static partial class PackageReferenceText
             var ownCondition = attributes.GetValueOrDefault("Condition")?.Value;
             var inherited = stack.LastOrDefault(e => e.Condition is not null)?.Condition;
             var condition = ownCondition is not null ? $"Condition=\"{ownCondition}\"" : element == "Otherwise" ? "Otherwise" : null;
-            ScannedItem? item = null; ScannedGroup? group = null;
-            if (element == "ItemGroup") { group = new ScannedGroup(tagStart, condition ?? inherited); groups.Add(group); }
+            ScannedItem? item = null;
+            ScannedGroup? group = null;
+            if (element == "ItemGroup")
+            {
+                group = new ScannedGroup(tagStart, condition ?? inherited);
+                groups.Add(group);
+            }
             else if (parent?.Group is { } owner && (element == "PackageReference" || CentralItems.Contains(element)))
             {
                 item = new ScannedItem(element, tagStart) { End = i, Condition = condition ?? inherited };
@@ -245,7 +287,8 @@ public static partial class PackageReferenceText
                 var include = attributes.GetValueOrDefault("Include");
                 item.IsUpdate = include is null && attributes.ContainsKey("Update");
                 item.Id = (include ?? attributes.GetValueOrDefault("Update"))?.Value ?? "";
-                items.Add(item); owner.Items.Add(item);
+                items.Add(item);
+                owner.Items.Add(item);
             }
             else if (parent?.Item is { } owningItem && !selfClosing
                 && (element.Equals("Version", StringComparison.OrdinalIgnoreCase) || element.Equals("VersionOverride", StringComparison.OrdinalIgnoreCase)))

@@ -6,14 +6,18 @@ public sealed record GitChange(string Path, string? OriginalPath, char IndexStat
 {
     public bool IsStaged => IndexStatus is not (' ' or '?' or '!');
     public bool IsUnstaged => WorkTreeStatus is not (' ' or '!') || IndexStatus == '?';
+
     public bool IsConflict => IndexStatus == 'U' || WorkTreeStatus == 'U' ||
                               (IndexStatus == 'A' && WorkTreeStatus == 'A') ||
                               (IndexStatus == 'D' && WorkTreeStatus == 'D');
+
     public string DisplayPath => OriginalPath is null ? Path : $"{OriginalPath} → {Path}";
+
     public string Status => IsConflict ? "Conflict" : IndexStatus == '?' ? "New" :
         IndexStatus == 'R' || WorkTreeStatus == 'R' ? "Renamed" :
         IndexStatus == 'D' || WorkTreeStatus == 'D' ? "Deleted" :
         IndexStatus == 'A' ? "Added" : "Modified";
+
     public string Name => System.IO.Path.GetFileName(Path);
     public string Folder => GitText.Folder(Path) + (OriginalPath is null ? "" : $"  ← {OriginalPath}");
     /// <summary>One-letter status for the list badge: M, A, D, R, N (new, untracked) or ! (conflict).</summary>

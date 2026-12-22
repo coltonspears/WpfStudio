@@ -140,11 +140,13 @@ public sealed class PreviewLeaseTests
 #pragma warning restore CS0067
         public Task<PreviewSurfaceResponse> UpdateAsync(PreviewSurfaceRequest request, CancellationToken cancellationToken = default) => throw new NotSupportedException();
         public Task DeactivateAsync(CancellationToken cancellationToken = default) => _detach.Task;
+
         public void Abort(string reason)
         {
             if (AbortFailure is not null) throw AbortFailure;
             Aborts.Add(reason);
         }
+
         public void CompleteDetach() => _detach.SetResult();
         public void FailDetach() => _detach.SetException(new InvalidOperationException("detach failed"));
     }

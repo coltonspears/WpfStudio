@@ -28,10 +28,25 @@ internal sealed class PreviewDiagnosticLog : IDisposable
         _bindingTraceSource.Listeners.Add(_trace);
     }
 
-    public void Add(PreviewDiagnostic diagnostic) { lock (_diagnostics) _diagnostics.Add(diagnostic); }
-    public void AddRange(IEnumerable<PreviewDiagnostic> diagnostics) { lock (_diagnostics) _diagnostics.AddRange(diagnostics); }
-    public void Clear() { lock (_diagnostics) _diagnostics.Clear(); }
-    public void ClearTrace() { lock (_traceDiagnostics) _traceDiagnostics.Clear(); }
+    public void Add(PreviewDiagnostic diagnostic)
+    {
+        lock (_diagnostics) _diagnostics.Add(diagnostic);
+    }
+
+    public void AddRange(IEnumerable<PreviewDiagnostic> diagnostics)
+    {
+        lock (_diagnostics) _diagnostics.AddRange(diagnostics);
+    }
+
+    public void Clear()
+    {
+        lock (_diagnostics) _diagnostics.Clear();
+    }
+
+    public void ClearTrace()
+    {
+        lock (_traceDiagnostics) _traceDiagnostics.Clear();
+    }
 
     public IReadOnlyList<PreviewDiagnostic> Snapshot()
     {
@@ -69,11 +84,17 @@ internal sealed class PreviewDiagnosticLog : IDisposable
     private sealed class BindingTraceListener(Action<string> report) : TraceListener
     {
         public override void Write(string? message) { }
-        public override void WriteLine(string? message) { if (!string.IsNullOrWhiteSpace(message)) report(message!); }
+
+        public override void WriteLine(string? message)
+        {
+            if (!string.IsNullOrWhiteSpace(message)) report(message!);
+        }
+
         public override void TraceEvent(TraceEventCache? eventCache, string source, TraceEventType eventType, int id, string? message)
         {
             if (Keep(eventType, id) && !string.IsNullOrWhiteSpace(message)) report(Limit(message!, 4096));
         }
+
         public override void TraceEvent(TraceEventCache? eventCache, string source, TraceEventType eventType, int id, string? format, params object?[]? args)
         {
             if (!Keep(eventType, id) || string.IsNullOrWhiteSpace(format)) return;
@@ -86,7 +107,9 @@ internal sealed class PreviewDiagnosticLog : IDisposable
 
         private static bool Keep(TraceEventType type, int id) =>
             (type & (TraceEventType.Critical | TraceEventType.Error | TraceEventType.Warning)) != 0 || id is 40 or 41 or 42;
+
         private static string Limit(string value, int maximum) => value.Length <= maximum ? value : value[..maximum];
+
         private static string Describe(object? value) => value switch
         {
             null => "null",

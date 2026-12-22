@@ -57,6 +57,7 @@ public sealed partial class DesignerTests
             new("Tag", "System.Object", "Tag value", "Local", false, false, false, true,
                 OwnerType: "System.Windows.FrameworkElement", OwnerAssembly: "PresentationFramework", EditableValue: "Tag value")]
     };
+
     private static FakePreview AppearancePreview() => new()
     {
         Inspect = request => Task.FromResult(AppearanceInspection(request.Version)),
@@ -106,16 +107,27 @@ public sealed partial class DesignerTests
         await using var model = new DesignerViewModel(client, new InlineDispatcher()) { AutoRefresh = false };
         var document = Document("appearance-stale.xaml");
         await model.OpenAsync(document);
-        model.SelectedNode = model.Tree[0]; model.SelectedProperty = model.Properties[0];
+        model.SelectedNode = model.Tree[0];
+        model.SelectedProperty = model.Properties[0];
         var reading = model.RefreshAppearanceCommand.ExecuteAsync(null);
         Assert.True(model.AppearanceDetails.IsBusy);
         switch (change)
         {
-            case "property": model.SelectedProperty = model.Properties[1]; break;
-            case "node": model.SelectedNode = null; break;
-            case "source": document.Content = "<Button/>"; break;
-            case "scenario": model.UseDesignTimeValues = false; break;
-            case "disconnect": client.Exit("Host ended"); break;
+            case "property":
+                model.SelectedProperty = model.Properties[1];
+                break;
+            case "node":
+                model.SelectedNode = null;
+                break;
+            case "source":
+                document.Content = "<Button/>";
+                break;
+            case "scenario":
+                model.UseDesignTimeValues = false;
+                break;
+            case "disconnect":
+                client.Exit("Host ended");
+                break;
         }
         Assert.False(client.AppearanceTokens[0].IsCancellationRequested);
         pending.SetResult(AppearanceTestData.Response(client.AppearanceRequests[0], "Stale"));
@@ -132,7 +144,8 @@ public sealed partial class DesignerTests
         client.Appearance = request => Task.FromResult(AppearanceTestData.Response(request with { OwnerAssembly = "Other" }, "Wrong"));
         await using var model = new DesignerViewModel(client, new InlineDispatcher()) { AutoRefresh = false };
         await model.OpenAsync(Document("appearance-edit.xaml"));
-        model.SelectedNode = model.Tree[0]; model.SelectedProperty = model.Properties[0];
+        model.SelectedNode = model.Tree[0];
+        model.SelectedProperty = model.Properties[0];
         model.AppearanceTabIsActive = true;
         Assert.Null(model.AppearanceDetails.Snapshot);
         Assert.Contains("did not match", model.AppearanceDetails.Status);
@@ -159,6 +172,7 @@ public sealed partial class InspectionViewModelTests
             new("Tag", "System.Windows.FrameworkElement", "PresentationFramework", "System.Object", "Tag value",
                 "Local", false, false, false, PropertyId: "tag-id", EditToken: "tag-token", CanEdit: true, EditableValue: "Tag value")]
     };
+
     private static FakeSession AppearanceSession(bool supported = true)
     {
         var session = new FakeSession
@@ -176,7 +190,8 @@ public sealed partial class InspectionViewModelTests
         var session = AppearanceSession();
         await using var model = new InspectionViewModel(new InlineDispatcher()) { AutoRefresh = false };
         await model.AttachAsync(session);
-        model.SelectedNode = model.Tree[0]; model.SelectedProperty = model.Properties[0];
+        model.SelectedNode = model.Tree[0];
+        model.SelectedProperty = model.Properties[0];
         model.EditedValue = "Draft";
         Assert.Empty(session.AppearanceRequests);
         model.AppearanceTabIsActive = true;
@@ -207,20 +222,34 @@ public sealed partial class InspectionViewModelTests
     public async Task LiveAppearanceRejectsLateResultsAcrossSelectionAndSessionTransitions(string change)
     {
         var pending = new TaskCompletionSource<AppearanceResponse>();
-        var session = AppearanceSession(); session.Appearance = _ => pending.Task;
+        var session = AppearanceSession();
+        session.Appearance = _ => pending.Task;
         await using var model = new InspectionViewModel(new InlineDispatcher()) { AutoRefresh = false };
         await model.AttachAsync(session, debugging: true);
-        model.SelectedNode = model.Tree[0]; model.SelectedProperty = model.Properties[0];
+        model.SelectedNode = model.Tree[0];
+        model.SelectedProperty = model.Properties[0];
         var reading = model.RefreshAppearanceCommand.ExecuteAsync(null);
         Assert.True(model.AppearanceDetails.IsBusy);
         switch (change)
         {
-            case "property": model.SelectedProperty = model.Properties[1]; break;
-            case "node": model.SelectedNode = model.Tree[1]; break;
-            case "pause": model.SetDebuggerState(true); break;
-            case "disconnect": await model.DisconnectCommand.ExecuteAsync(null); break;
-            case "replacement": await model.AttachAsync(AppearanceSession()); break;
-            case "edit": model.IsPropertyOperationRunning = true; break;
+            case "property":
+                model.SelectedProperty = model.Properties[1];
+                break;
+            case "node":
+                model.SelectedNode = model.Tree[1];
+                break;
+            case "pause":
+                model.SetDebuggerState(true);
+                break;
+            case "disconnect":
+                await model.DisconnectCommand.ExecuteAsync(null);
+                break;
+            case "replacement":
+                await model.AttachAsync(AppearanceSession());
+                break;
+            case "edit":
+                model.IsPropertyOperationRunning = true;
+                break;
         }
         pending.SetResult(AppearanceTestData.Response(session.AppearanceRequests[0], "Stale"));
         await reading;
@@ -246,7 +275,8 @@ public sealed partial class InspectionViewModelTests
         session.Inspect = request => Task.FromResult(AppearanceElement(request, "Hello") with { Available = available });
         await using var model = new InspectionViewModel(new InlineDispatcher()) { AutoRefresh = false };
         await model.AttachAsync(session);
-        model.SelectedNode = model.Tree[0]; model.SelectedProperty = model.Properties[0];
+        model.SelectedNode = model.Tree[0];
+        model.SelectedProperty = model.Properties[0];
         model.AppearanceTabIsActive = true;
         await model.RefreshAppearanceCommand.ExecuteAsync(null);
         Assert.False(model.RefreshAppearanceCommand.CanExecute(null));
@@ -261,7 +291,8 @@ public sealed partial class InspectionViewModelTests
         session.Appearance = request => Task.FromResult(AppearanceTestData.Response(request with { PropertyId = "other-id" }, "Wrong"));
         await using var model = new InspectionViewModel(new InlineDispatcher()) { AutoRefresh = false };
         await model.AttachAsync(session);
-        model.SelectedNode = model.Tree[0]; model.SelectedProperty = model.Properties[0];
+        model.SelectedNode = model.Tree[0];
+        model.SelectedProperty = model.Properties[0];
         model.AppearanceTabIsActive = true;
         Assert.Null(model.AppearanceDetails.Snapshot);
         Assert.Contains("did not match", model.AppearanceDetails.Status);

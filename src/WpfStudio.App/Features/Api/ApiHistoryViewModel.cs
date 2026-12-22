@@ -19,6 +19,7 @@ public sealed partial class ApiHistoryEntryViewModel(ResponseRecord record) : Ob
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Label))]
     public partial bool IsExample { get; set; } = record.IsExample;
+
     public string StatusText => $"{Record.StatusCode} {Record.ReasonPhrase}".Trim();
     public string Tone => Record.StatusCode switch { >= 200 and < 300 => "Success", >= 300 and < 400 => "Redirect", >= 400 and < 500 => "ClientError", >= 500 => "ServerError", _ => "Error" };
     public string When => Record.ReceivedAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
@@ -92,18 +93,22 @@ public sealed partial class ApiHistoryViewModel : ObservableObject
     public bool IsDraft => _tab.SavedRequestId is null;
     /// <summary>"12" beside the History section.</summary>
     public string CountLabel => Entries.Count == 0 ? "" : Entries.Count.ToString(CultureInfo.CurrentCulture);
+
     public string Summary => Entries.Count == 0
         ? IsDraft ? "Responses to this request are listed here while its tab is open. Save it to a collection to keep them." : "Responses to this request are listed here, the last 20 and the ones saved as examples."
         : $"{Entries.Count} kept, {Entries.Count(entry => entry.IsExample)} saved as examples." + (IsDraft ? " Save the request to keep them after its tab closes." : "");
+
     public IReadOnlyList<ApiHistoryEntryViewModel> CompareChoices => Entries.Where(entry => !ReferenceEquals(entry, Selected)).ToList();
     /// <summary>The selected response as the comparison reads it: the body indented, then status and headers.</summary>
     public string ViewText => Selected is null ? "" : ResponseComparison.Text(Selected.Record);
+
     public string ViewLanguage => Selected?.Record.MediaType switch
     {
         { } type when type.Contains("json", StringComparison.OrdinalIgnoreCase) => "json",
         { } type when type.Contains("xml", StringComparison.OrdinalIgnoreCase) || type.Contains("html", StringComparison.OrdinalIgnoreCase) => "xml",
         _ => "text",
     };
+
     /// <summary>For the diff's highlighting.</summary>
     public string DiffFileName => ViewLanguage switch { "json" => "response.json", "xml" => "response.xml", _ => "response.txt" };
 
@@ -126,8 +131,14 @@ public sealed partial class ApiHistoryViewModel : ObservableObject
         if (key is null) file = previous.RequestId.Length == 0 ? previous : new ResponseHistoryFile();
         else
         {
-            try { file = await store.LoadAsync(key, _owner.Lifetime); }
-            catch (OperationCanceledException) { return; }
+            try
+            {
+                file = await store.LoadAsync(key, _owner.Lifetime);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
             // A request just saved for the first time takes the responses its tab received before.
             if (previous.RequestId.Length == 0 && previous.Entries.Count > 0 && file.Entries.Count == 0)
             {
@@ -172,8 +183,14 @@ public sealed partial class ApiHistoryViewModel : ObservableObject
     {
         if (_tab.SavedRequestId is not { } key) return;
         file.RequestId = key;
-        try { await store.SaveAsync(file, _owner.Lifetime); }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { _owner.Report("Response history could not be saved: " + exception.Message); }
+        try
+        {
+            await store.SaveAsync(file, _owner.Lifetime);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            _owner.Report("Response history could not be saved: " + exception.Message);
+        }
         catch (OperationCanceledException) { }
     }
 
@@ -284,8 +301,14 @@ public sealed partial class ApiHistoryViewModel : ObservableObject
         Rebuild();
         if (_tab.SavedRequestId is { } key)
         {
-            try { await _owner.ResponseHistory.DeleteAsync(key, _owner.Lifetime); }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { _owner.Report("Response history could not be cleared: " + exception.Message); }
+            try
+            {
+                await _owner.ResponseHistory.DeleteAsync(key, _owner.Lifetime);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                _owner.Report("Response history could not be cleared: " + exception.Message);
+            }
             catch (OperationCanceledException) { }
         }
     }

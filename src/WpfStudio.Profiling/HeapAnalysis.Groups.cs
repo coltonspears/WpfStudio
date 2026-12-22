@@ -20,7 +20,8 @@ public sealed partial class HeapAnalysis
         var sampled = instances[..Math.Min(instances.Length, Math.Clamp(request.MaxInstances, 1, 200_000))];
         var groups = new Dictionary<string, InstanceGroupBuilder>(StringComparer.Ordinal);
         var by = request.By is "Owner" or "Generation" ? request.By : "Retention";
-        bool[]? reachable = null; int[]? parents = null;
+        bool[]? reachable = null;
+        int[]? parents = null;
         if (by == "Retention")
         {
             var hidden = request.HiddenRootKinds is { Count: > 0 } h ? h.ToHashSet(StringComparer.Ordinal) : null;
@@ -107,11 +108,20 @@ public sealed partial class HeapAnalysis
         else if (path.Terminal >= 0)
         {
             var label = _graph.Label(_graph.Edges[path.Terminal].LabelId);
-            root = MemoryLabels.ShortStatic(label); kind = "Static"; detail = label;
+            root = MemoryLabels.ShortStatic(label);
+            kind = "Static";
+            detail = label;
         }
-        else { root = "Unknown root"; kind = "Root"; detail = "The root of this path was not captured."; }
+        else
+        {
+            root = "Unknown root";
+            kind = "Root";
+            detail = "The root of this path was not captured.";
+        }
 
-        var owners = new List<string>(); string? last = null; var repeated = false;
+        var owners = new List<string>();
+        string? last = null;
+        var repeated = false;
         for (var i = path.Edges.Count - 1; i >= 0; i--)
         {
             var edge = _graph.Edges[path.Edges[i]];
@@ -120,10 +130,16 @@ public sealed partial class HeapAnalysis
             var step = field.Length == 0 ? owner : owner + " · " + field;
             if (step == last)
             {
-                if (!repeated) { owners[^1] += Repeated; repeated = true; }
+                if (!repeated)
+                {
+                    owners[^1] += Repeated;
+                    repeated = true;
+                }
                 continue;
             }
-            owners.Add(step); last = step; repeated = false;
+            owners.Add(step);
+            last = step;
+            repeated = false;
         }
         if (owners.Count > MaxOwnerSteps) owners = [.. owners.Take(2), "…", .. owners.Skip(owners.Count - (MaxOwnerSteps - 3))];
         var steps = new List<string>(owners.Count + 1) { root };
@@ -171,9 +187,12 @@ public sealed partial class HeapAnalysis
     {
         var depth = Math.Clamp(request.Depth, 1, 6);
         var maxChildren = Math.Clamp(request.MaxChildren, 2, 64);
-        var budget = 3_000; var truncated = false; var others = 0;
+        var budget = 3_000;
+        var truncated = false;
+        var others = 0;
         if (request.ParentId is int parentId) ValidateObject(parentId);
-        MemorySunburstNode centre; long total;
+        MemorySunburstNode centre;
+        long total;
         if (request.TypeKey is not null)
         {
             var scope = request.ParentId is int p ? DominatedBy(p).ToArray() : TopLevelDominated();
@@ -204,12 +223,19 @@ public sealed partial class HeapAnalysis
 
         List<MemorySunburstNode> Grouped(int[] members, int level, int? parent, long threshold)
         {
-            var result = new List<MemorySunburstNode>(); long otherBytes = 0; var otherCount = 0;
+            var result = new List<MemorySunburstNode>();
+            long otherBytes = 0;
+            var otherCount = 0;
             foreach (var group in members.GroupBy(m => _graph.Objects[m].TypeId)
                 .Select(g => (TypeId: g.Key, Members: g.ToArray(), Bytes: g.Sum(m => RetainedBytes[m]))).OrderByDescending(g => g.Bytes))
             {
                 if (group.Bytes <= 0) continue;
-                if (group.Bytes < threshold || result.Count >= maxChildren || budget <= 0) { otherBytes += group.Bytes; otherCount += group.Members.Length; continue; }
+                if (group.Bytes < threshold || result.Count >= maxChildren || budget <= 0)
+                {
+                    otherBytes += group.Bytes;
+                    otherCount += group.Members.Length;
+                    continue;
+                }
                 budget--;
                 if (group.Members.Length == 1) result.Add(ObjectNode(group.Members[0], level, parent, threshold));
                 else
@@ -221,27 +247,43 @@ public sealed partial class HeapAnalysis
                         level < depth ? Instances(group.Members, level + 1, threshold) : []));
                 }
             }
-            if (otherBytes > 0) { truncated = true; result.Add(Other(otherCount, otherBytes, level, parent)); }
+            if (otherBytes > 0)
+            {
+                truncated = true;
+                result.Add(Other(otherCount, otherBytes, level, parent));
+            }
             return result;
         }
 
         List<MemorySunburstNode> Instances(int[] members, int level, long threshold)
         {
-            var result = new List<MemorySunburstNode>(); long otherBytes = 0; var otherCount = 0;
+            var result = new List<MemorySunburstNode>();
+            long otherBytes = 0;
+            var otherCount = 0;
             foreach (var id in members.OrderByDescending(m => RetainedBytes[m]))
             {
                 if (RetainedBytes[id] <= 0) continue;
-                if (RetainedBytes[id] < threshold || result.Count >= maxChildren || budget <= 0) { otherBytes += RetainedBytes[id]; otherCount++; continue; }
+                if (RetainedBytes[id] < threshold || result.Count >= maxChildren || budget <= 0)
+                {
+                    otherBytes += RetainedBytes[id];
+                    otherCount++;
+                    continue;
+                }
                 budget--;
                 result.Add(ObjectNode(id, level, ImmediateDominators[id] >= 0 ? ImmediateDominators[id] : null, threshold));
             }
-            if (otherBytes > 0) { truncated = true; result.Add(Other(otherCount, otherBytes, level, null)); }
+            if (otherBytes > 0)
+            {
+                truncated = true;
+                result.Add(Other(otherCount, otherBytes, level, null));
+            }
             return result;
         }
 
         MemorySunburstNode ObjectNode(int id, int level, int? parent, long threshold)
         {
-            var obj = _graph.Objects[id]; var type = _graph.Types[obj.TypeId];
+            var obj = _graph.Objects[id];
+            var type = _graph.Types[obj.TypeId];
             var via = Via(id, ParentFor(id, parent));
             return new("o" + id, type.Key, MemoryLabels.ShortType(type.Name), $"{type.Name}\n0x{obj.Address:X}" + (via is null ? "" : "\n" + ViaText(via)),
                 1, RetainedBytes[id], id, level < depth ? Grouped(DominatedBy(id).ToArray(), level + 1, id, threshold) : []);

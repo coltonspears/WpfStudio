@@ -74,7 +74,10 @@ public sealed class BenchmarkRunnerTests : IDisposable
     {
         var lines = new List<string>();
         var starter = new FakeStarter(process => process.Exit(0, Report, "// * Summary *", "| Method | Mean |"));
-        var outcome = await new BenchmarkRunner(starter).RunAsync(Request(baselines: ["Shop.Bench.SortingBenchmarks.ArraySort"]), line => { lock (lines) lines.Add(line); }, CancellationToken.None);
+        var outcome = await new BenchmarkRunner(starter).RunAsync(Request(baselines: ["Shop.Bench.SortingBenchmarks.ArraySort"]), line =>
+        {
+            lock (lines) lines.Add(line);
+        }, CancellationToken.None);
 
         Assert.True(outcome.Run.Completed);
         Assert.Null(outcome.Problem);

@@ -188,8 +188,16 @@ public sealed class InspectionTransportTests
     private static async Task<NamedPipeClientStream> ConnectAsync(InspectionSession session, CancellationToken token)
     {
         var pipe = new NamedPipeClientStream(".", session.PipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
-        try { await pipe.ConnectAsync(token); return pipe; }
-        catch { pipe.Dispose(); throw; }
+        try
+        {
+            await pipe.ConnectAsync(token);
+            return pipe;
+        }
+        catch
+        {
+            pipe.Dispose();
+            throw;
+        }
     }
 
     private static async Task AuthenticateAsync(InspectionSession session, NamedPipeClientStream pipe, CancellationToken token)

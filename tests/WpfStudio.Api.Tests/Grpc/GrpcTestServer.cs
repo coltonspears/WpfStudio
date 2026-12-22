@@ -21,7 +21,11 @@ internal sealed class GrpcTestServer : IAsyncDisposable
 {
     private readonly WebApplication _app;
 
-    private GrpcTestServer(WebApplication app, GrpcServerLog log) { _app = app; Log = log; }
+    private GrpcTestServer(WebApplication app, GrpcServerLog log)
+    {
+        _app = app;
+        Log = log;
+    }
 
     public GrpcServerLog Log { get; }
     public string Address { get; private set; } = "";
@@ -84,16 +88,28 @@ internal sealed class OrdersService(GrpcServerLog log) : Orders.OrdersBase
     {
         for (var i = 1; i <= request.Count; i++) await responseStream.WriteAsync(new Order { Id = i, CustomerName = "Order " + i });
         if (!request.Hold) return;
-        try { await Task.Delay(Timeout.Infinite, context.CancellationToken); }
-        catch (OperationCanceledException) { log.Cancelled.TrySetResult(); }
+        try
+        {
+            await Task.Delay(Timeout.Infinite, context.CancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            log.Cancelled.TrySetResult();
+        }
     }
 
     public override async Task<Order> Slow(GetOrderRequest request, GrpcCore.ServerCallContext context)
     {
         // The server reads grpc-timeout into the call's deadline.
         if (context.Deadline != DateTime.MaxValue) log.Deadline = context.Deadline;
-        try { await Task.Delay(Timeout.Infinite, context.CancellationToken); }
-        catch (OperationCanceledException) { log.Cancelled.TrySetResult(); }
+        try
+        {
+            await Task.Delay(Timeout.Infinite, context.CancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            log.Cancelled.TrySetResult();
+        }
         return new Order();
     }
 

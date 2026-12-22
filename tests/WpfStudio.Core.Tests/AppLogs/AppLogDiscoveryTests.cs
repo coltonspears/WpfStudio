@@ -10,7 +10,11 @@ public sealed class AppLogDiscoveryTests : IDisposable
 
     public void Dispose()
     {
-        try { Directory.Delete(_root, true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        try
+        {
+            Directory.Delete(_root, true);
+        }
+        catch (IOException) { } catch (UnauthorizedAccessException) { }
     }
 
     private string File(string relative, string text = "2024-05-01 12:00:00.000 +00:00 [INF] Hello\n2024-05-01 12:00:01.000 +00:00 [INF] Again\n", TimeSpan? age = null)

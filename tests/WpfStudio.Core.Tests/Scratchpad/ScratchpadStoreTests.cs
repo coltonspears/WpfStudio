@@ -8,7 +8,10 @@ public sealed class ScratchpadStoreTests : IDisposable
     private readonly string _root = Path.Combine(Path.GetTempPath(), "WpfStudio-ScratchpadStore-" + Guid.NewGuid().ToString("N"));
     private ScratchpadStore Store => ScratchpadStore.InDataDirectory(_root);
 
-    public void Dispose() { if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true); }
+    public void Dispose()
+    {
+        if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true);
+    }
 
     private string Write(string name, string text, DateTime? changed = null)
     {
@@ -29,7 +32,8 @@ public sealed class ScratchpadStoreTests : IDisposable
     [Fact]
     public void TheNextNameFillsTheLowestGap()
     {
-        Write("Scratch 1.cs", ""); Write("Scratch 3.cs", "");
+        Write("Scratch 1.cs", "");
+        Write("Scratch 3.cs", "");
         Assert.Equal("Scratch 2.cs", Store.NextName());
     }
 
@@ -84,7 +88,8 @@ public sealed class ScratchpadStoreTests : IDisposable
     public void FilesWithTheSameTimeAreListedByName()
     {
         var time = new DateTime(2026, 5, 5, 5, 5, 5, DateTimeKind.Local);
-        Write("b.cs", "", time); Write("A.cs", "", time);
+        Write("b.cs", "", time);
+        Write("A.cs", "", time);
         Assert.Equal(["A.cs", "b.cs"], Store.List().Select(file => file.Name));
     }
 

@@ -34,8 +34,14 @@ public static class XamlPropertyGridEdits
             return new(null, expected, $"{property} is set in an element. Change it there, or delete that element first.");
         if (value is not null)
         {
-            try { XmlConvert.VerifyXmlChars(value); }
-            catch (XmlException) { return new(null, expected, "The value has a character XAML cannot hold."); }
+            try
+            {
+                XmlConvert.VerifyXmlChars(value);
+            }
+            catch (XmlException)
+            {
+                return new(null, expected, "The value has a character XAML cannot hold.");
+            }
         }
 
         var attribute = source.Attributes.FirstOrDefault(candidate => !candidate.Xml.IsNamespaceDeclaration && candidate.Name == property);
@@ -53,8 +59,14 @@ public static class XamlPropertyGridEdits
         }
         else
         {
-            try { XmlConvert.VerifyName(property); }
-            catch (XmlException) { return new(null, expected, $"'{property}' cannot be written as an attribute name."); }
+            try
+            {
+                XmlConvert.VerifyName(property);
+            }
+            catch (XmlException)
+            {
+                return new(null, expected, $"'{property}' cannot be written as an attribute name.");
+            }
             var quote = PreferredQuote(source);
             var (start, separator) = Insertion(source, text);
             edit = new(start, 0, separator + property + "=" + quote + XamlPropertyGridValues.Escape(value, quote) + quote);

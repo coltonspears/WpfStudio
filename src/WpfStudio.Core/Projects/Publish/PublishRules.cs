@@ -106,8 +106,14 @@ public static class PublishRules
         if (string.IsNullOrWhiteSpace(folder)) return "Choose an output folder";
         if (folder.IndexOfAny(Path.GetInvalidPathChars()) >= 0 || folder.Contains('"', StringComparison.Ordinal)) return "The output folder holds characters a path cannot have";
         string full;
-        try { full = PublishPaths.Resolve(folder, projectDirectory, settings, profileDirectory); }
-        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException) { return "The output folder is not a valid path"; }
+        try
+        {
+            full = PublishPaths.Resolve(folder, projectDirectory, settings, profileDirectory);
+        }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return "The output folder is not a valid path";
+        }
         if (full.Contains("$(", StringComparison.Ordinal)) return "The output folder uses an MSBuild property this dialog cannot work out: write the folder in full";
         if (PublishPaths.Same(full, projectDirectory)) return "Publishing into the project folder would mix the output with your sources: choose a folder under it, such as bin\\publish";
         return null;

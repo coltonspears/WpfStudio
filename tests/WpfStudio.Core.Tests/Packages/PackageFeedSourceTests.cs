@@ -261,7 +261,10 @@ public sealed class PackageFeedSourceTests
             Assert.Equal(user, found[^1]);
             Assert.Equal(Path.Combine(root, "repo", "NuGet.Config"), PackageFeedConfig.Nearest(project, user));
         }
-        finally { Directory.Delete(root, true); }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 
     [Fact]
@@ -373,13 +376,18 @@ public sealed class PackageFeedSourceTests
             var versions = await RunDotnetAsync(root, PackageFeedSearch.VersionArguments("local", "WpfStudio.FeedTest", prerelease: false), timeout.Token);
             Assert.Equal(["1.1.0", "1.0.0"], PackageFeedSearch.Versions(PackageFeedSearch.Parse(versions.Output)!, "WpfStudio.FeedTest", false));
         }
-        finally { Directory.Delete(root, true); }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
     }
 
     private static async Task<(string Output, string Error)> RunDotnetAsync(string directory, IReadOnlyList<string> arguments, CancellationToken token)
     {
         var start = new ProcessStartInfo("dotnet") { WorkingDirectory = directory, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true };
-        start.Environment["DOTNET_NOLOGO"] = "1"; start.Environment["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1"; start.Environment["DOTNET_CLI_UI_LANGUAGE"] = "en";
+        start.Environment["DOTNET_NOLOGO"] = "1";
+        start.Environment["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1";
+        start.Environment["DOTNET_CLI_UI_LANGUAGE"] = "en";
         foreach (var argument in arguments) start.ArgumentList.Add(argument);
         using var process = Process.Start(start)!;
         var output = process.StandardOutput.ReadToEndAsync(token);

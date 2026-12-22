@@ -18,6 +18,7 @@ public sealed class ThreadTimeline : FrameworkElement
 {
     public static readonly DependencyProperty TimelineProperty = DependencyProperty.Register(nameof(Timeline), typeof(TraceTimeline), typeof(ThreadTimeline),
         new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsMeasure | FrameworkPropertyMetadataOptions.AffectsRender, (d, _) => ((ThreadTimeline)d).TimelineChanged()));
+
     public static readonly DependencyProperty RangeStartMsProperty = DependencyProperty.Register(nameof(RangeStartMs), typeof(double), typeof(ThreadTimeline), new FrameworkPropertyMetadata(0d, FrameworkPropertyMetadataOptions.AffectsRender | FrameworkPropertyMetadataOptions.BindsTwoWayByDefault));
     public static readonly DependencyProperty RangeEndMsProperty = DependencyProperty.Register(nameof(RangeEndMs), typeof(double), typeof(ThreadTimeline), new FrameworkPropertyMetadata(0d, FrameworkPropertyMetadataOptions.AffectsRender | FrameworkPropertyMetadataOptions.BindsTwoWayByDefault));
     public static readonly DependencyProperty ViewStartMsProperty = DependencyProperty.Register(nameof(ViewStartMs), typeof(double), typeof(ThreadTimeline), new FrameworkPropertyMetadata(0d, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault));
@@ -25,18 +26,58 @@ public sealed class ThreadTimeline : FrameworkElement
     public static readonly DependencyProperty DurationMsProperty = DependencyProperty.Register(nameof(DurationMs), typeof(double), typeof(ThreadTimeline), new FrameworkPropertyMetadata(0d));
     public static readonly DependencyProperty SelectedThreadIdProperty = DependencyProperty.Register(nameof(SelectedThreadId), typeof(int), typeof(ThreadTimeline), new FrameworkPropertyMetadata(-1, FrameworkPropertyMetadataOptions.AffectsRender | FrameworkPropertyMetadataOptions.BindsTwoWayByDefault));
     public static readonly DependencyProperty MarkerCommandProperty = DependencyProperty.Register(nameof(MarkerCommand), typeof(ICommand), typeof(ThreadTimeline));
-    public TraceTimeline? Timeline { get => (TraceTimeline?)GetValue(TimelineProperty); set => SetValue(TimelineProperty, value); }
+
+    public TraceTimeline? Timeline
+    {
+        get => (TraceTimeline?)GetValue(TimelineProperty);
+        set => SetValue(TimelineProperty, value);
+    }
+
     /// <summary>The selected range in ms from the start of the trace; both zero when nothing is selected.</summary>
-    public double RangeStartMs { get => (double)GetValue(RangeStartMsProperty); set => SetValue(RangeStartMsProperty, value); }
-    public double RangeEndMs { get => (double)GetValue(RangeEndMsProperty); set => SetValue(RangeEndMsProperty, value); }
+    public double RangeStartMs
+    {
+        get => (double)GetValue(RangeStartMsProperty);
+        set => SetValue(RangeStartMsProperty, value);
+    }
+
+    public double RangeEndMs
+    {
+        get => (double)GetValue(RangeEndMsProperty);
+        set => SetValue(RangeEndMsProperty, value);
+    }
+
     /// <summary>The part of the trace to draw, asked for by zooming; both zero is all of it.</summary>
-    public double ViewStartMs { get => (double)GetValue(ViewStartMsProperty); set => SetValue(ViewStartMsProperty, value); }
-    public double ViewEndMs { get => (double)GetValue(ViewEndMsProperty); set => SetValue(ViewEndMsProperty, value); }
+    public double ViewStartMs
+    {
+        get => (double)GetValue(ViewStartMsProperty);
+        set => SetValue(ViewStartMsProperty, value);
+    }
+
+    public double ViewEndMs
+    {
+        get => (double)GetValue(ViewEndMsProperty);
+        set => SetValue(ViewEndMsProperty, value);
+    }
+
     /// <summary>The length of the whole trace, which zooming out cannot exceed.</summary>
-    public double DurationMs { get => (double)GetValue(DurationMsProperty); set => SetValue(DurationMsProperty, value); }
-    public int SelectedThreadId { get => (int)GetValue(SelectedThreadIdProperty); set => SetValue(SelectedThreadIdProperty, value); }
+    public double DurationMs
+    {
+        get => (double)GetValue(DurationMsProperty);
+        set => SetValue(DurationMsProperty, value);
+    }
+
+    public int SelectedThreadId
+    {
+        get => (int)GetValue(SelectedThreadIdProperty);
+        set => SetValue(SelectedThreadIdProperty, value);
+    }
+
     /// <summary>Run with the <see cref="TraceMarker"/> that was clicked.</summary>
-    public ICommand? MarkerCommand { get => (ICommand?)GetValue(MarkerCommandProperty); set => SetValue(MarkerCommandProperty, value); }
+    public ICommand? MarkerCommand
+    {
+        get => (ICommand?)GetValue(MarkerCommandProperty);
+        set => SetValue(MarkerCommandProperty, value);
+    }
 
     private const double Gutter = 176, RightPad = 10, Ruler = 22, CpuHeight = 34, EventRow = 12, LaneHeight = 15, LaneGap = 3, Pad = 6;
     private static readonly TraceEventKind[] KindOrder = [TraceEventKind.UiFreeze, TraceEventKind.GarbageCollection, TraceEventKind.Exception, TraceEventKind.Contention, TraceEventKind.Span, TraceEventKind.ThreadPool, TraceEventKind.Custom];
@@ -49,7 +90,9 @@ public sealed class ThreadTimeline : FrameworkElement
 
     public ThreadTimeline()
     {
-        Focusable = true; ClipToBounds = true; SnapsToDevicePixels = true;
+        Focusable = true;
+        ClipToBounds = true;
+        SnapsToDevicePixels = true;
         ToolTipService.SetInitialShowDelay(this, 200);
         ToolTipService.SetBetweenShowDelay(this, 0);
     }
@@ -58,7 +101,8 @@ public sealed class ThreadTimeline : FrameworkElement
     {
         var present = Timeline?.Markers.Select(marker => marker.Kind).ToHashSet() ?? [];
         _kinds = [.. KindOrder.Where(present.Contains)];
-        _hoverMarker = null; _hoverLane = -1;
+        _hoverMarker = null;
+        _hoverLane = -1;
         ToolTip = null;
     }
 
@@ -282,7 +326,13 @@ public sealed class ThreadTimeline : FrameworkElement
         base.OnMouseMove(e);
         if (Timeline is not { } t) return;
         var point = e.GetPosition(this);
-        if (_dragging) { _dragTo = Ms(t, point.X); _hoverX = point.X; InvalidateVisual(); return; }
+        if (_dragging)
+        {
+            _dragTo = Ms(t, point.X);
+            _hoverX = point.X;
+            InvalidateVisual();
+            return;
+        }
         var marker = MarkerAt(point);
         if (!ReferenceEquals(marker, _hoverMarker))
         {
@@ -299,23 +349,32 @@ public sealed class ThreadTimeline : FrameworkElement
     {
         base.OnMouseLeave(e);
         if (_dragging) return;
-        _hoverX = double.NaN; _hoverLane = -1; _hoverMarker = null; InvalidateVisual();
+        _hoverX = double.NaN;
+        _hoverLane = -1;
+        _hoverMarker = null;
+        InvalidateVisual();
     }
 
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
     {
-        base.OnMouseLeftButtonDown(e); Focus();
+        base.OnMouseLeftButtonDown(e);
+        Focus();
         if (Timeline is not { } t) return;
         var point = e.GetPosition(this);
         e.Handled = true;
-        if (MarkerAt(point) is { } marker) { if (MarkerCommand?.CanExecute(marker) == true) MarkerCommand.Execute(marker); return; }
+        if (MarkerAt(point) is { } marker)
+        {
+            if (MarkerCommand?.CanExecute(marker) == true) MarkerCommand.Execute(marker);
+            return;
+        }
         if (point.X < Gutter)
         {
             // A lane's name limits the views to that thread; the same name again shows every thread.
             if (LaneAt(point) is >= 0 and var lane) SetCurrentValue(SelectedThreadIdProperty, t.Lanes[lane].ThreadId == SelectedThreadId ? -1 : t.Lanes[lane].ThreadId);
             return;
         }
-        _dragging = true; _dragFrom = _dragTo = Ms(t, point.X);
+        _dragging = true;
+        _dragFrom = _dragTo = Ms(t, point.X);
         CaptureMouse();
     }
 
@@ -323,7 +382,8 @@ public sealed class ThreadTimeline : FrameworkElement
     {
         base.OnMouseLeftButtonUp(e);
         if (!_dragging || Timeline is not { } t) return;
-        _dragging = false; ReleaseMouseCapture();
+        _dragging = false;
+        ReleaseMouseCapture();
         double from = Math.Min(_dragFrom, _dragTo), to = Math.Max(_dragFrom, _dragTo);
         // Less than three pixels is a click, which clears the selection.
         bool click = (to - from) / (t.EndMs - t.StartMs) * PlotWidth < 3;
@@ -331,13 +391,29 @@ public sealed class ThreadTimeline : FrameworkElement
         e.Handled = true;
     }
 
-    protected override void OnLostMouseCapture(MouseEventArgs e) { base.OnLostMouseCapture(e); if (_dragging) { _dragging = false; InvalidateVisual(); } }
+    protected override void OnLostMouseCapture(MouseEventArgs e)
+    {
+        base.OnLostMouseCapture(e);
+        if (_dragging)
+        {
+            _dragging = false;
+            InvalidateVisual();
+        }
+    }
 
     private void SetRange(double from, double to)
     {
         // The end first when the range moves right, so that the pair never passes through an empty or reversed range.
-        if (to >= RangeEndMs) { SetCurrentValue(RangeEndMsProperty, to); SetCurrentValue(RangeStartMsProperty, from); }
-        else { SetCurrentValue(RangeStartMsProperty, from); SetCurrentValue(RangeEndMsProperty, to); }
+        if (to >= RangeEndMs)
+        {
+            SetCurrentValue(RangeEndMsProperty, to);
+            SetCurrentValue(RangeStartMsProperty, from);
+        }
+        else
+        {
+            SetCurrentValue(RangeStartMsProperty, from);
+            SetCurrentValue(RangeEndMsProperty, to);
+        }
         InvalidateVisual();
     }
 
@@ -365,7 +441,9 @@ public sealed class ThreadTimeline : FrameworkElement
             double next = Math.Clamp(_scroll - Math.Sign(e.Delta) * (LaneHeight + LaneGap) * 3, 0, MaxScroll);
             // At either end the wheel goes on to whatever scrolls outside.
             if (next == _scroll) return;
-            _scroll = next; e.Handled = true; InvalidateVisual();
+            _scroll = next;
+            e.Handled = true;
+            InvalidateVisual();
         }
     }
 
@@ -380,12 +458,18 @@ public sealed class ThreadTimeline : FrameworkElement
     {
         base.OnKeyDown(e);
         if (e.Key != Key.Escape) return;
-        if (_dragging) { _dragging = false; ReleaseMouseCapture(); InvalidateVisual(); }
+        if (_dragging)
+        {
+            _dragging = false;
+            ReleaseMouseCapture();
+            InvalidateVisual();
+        }
         else SetRange(0, 0);
         e.Handled = true;
     }
 
     protected override AutomationPeer OnCreateAutomationPeer() => new TimelinePeer(this);
+
     private sealed class TimelinePeer(ThreadTimeline owner) : FrameworkElementAutomationPeer(owner)
     {
         protected override string GetClassNameCore() => nameof(ThreadTimeline);

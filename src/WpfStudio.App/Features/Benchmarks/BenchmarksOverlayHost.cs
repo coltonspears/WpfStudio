@@ -25,6 +25,7 @@ public static class BenchmarksOverlayHost
         public PropertyChangedEventHandler? Listener;
         public FrameworkElement? Overlay;
     }
+
     private static readonly ConditionalWeakTable<FrameworkElement, BenchmarksOverlayPlacement> Placements = [];
 
     private static void OnModelChanged(DependencyObject element, DependencyPropertyChangedEventArgs e)

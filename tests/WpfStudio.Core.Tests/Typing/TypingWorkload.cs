@@ -23,9 +23,17 @@ internal static class TypingWorkload
     {
         var text = new StringBuilder(lines * 40);
         int written = 0;
-        void Line(string line) { text.Append(line).Append("\r\n"); written++; }
-        Line("using System;"); Line("using System.Collections.Generic;"); Line("using System.Linq;"); Line("");
-        Line("namespace Sample.Generated;"); Line("");
+        void Line(string line)
+        {
+            text.Append(line).Append("\r\n");
+            written++;
+        }
+        Line("using System;");
+        Line("using System.Collections.Generic;");
+        Line("using System.Linq;");
+        Line("");
+        Line("namespace Sample.Generated;");
+        Line("");
         for (int type = 0; written < lines - 4; type++)
         {
             Line($"/// <summary>Type number {type}, written for the measurements.</summary>");
@@ -58,7 +66,11 @@ internal static class TypingWorkload
     {
         var text = new StringBuilder(lines * 50);
         int written = 0;
-        void Line(string line) { text.Append(line).Append("\r\n"); written++; }
+        void Line(string line)
+        {
+            text.Append(line).Append("\r\n");
+            written++;
+        }
         Line("<UserControl x:Class=\"Sample.Views.GeneratedView\"");
         Line("             xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\"");
         Line("             xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\">");
@@ -102,7 +114,8 @@ internal static class TypingWorkload
         {
             var after = text.Insert(caret, c.ToString());
             keystroke(text, after, caret, c);
-            text = after; caret++;
+            text = after;
+            caret++;
         }
         return text;
     }

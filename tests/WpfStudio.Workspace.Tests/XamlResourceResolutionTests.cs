@@ -20,11 +20,15 @@ public sealed class XamlResourceResolutionTests
     private static string Use(string path = "Nmae", string key = "Model") => $"<TextBlock Text=\"{{Binding Path={path}, Source={{StaticResource {key}}}}}\"/>";
     private static string View(string dictionary, string? body = null) => $"<Window {Ns} d:DataContext=\"{{d:DesignInstance vm:Customer}}\"><Window.Resources><ResourceDictionary>{dictionary}</ResourceDictionary></Window.Resources>{body ?? Use()}</Window>";
     private static string Merges(params string[] sources) => "<ResourceDictionary.MergedDictionaries>" + string.Concat(sources.Select(source => $"<ResourceDictionary Source=\"{source}\"/>")) + "</ResourceDictionary.MergedDictionaries>";
+
     private static XamlResourceDocument Doc(string logical, string? text, string? assembly = null, string kind = "Page", long? version = null) =>
         new("C:/Project/" + logical, text, assembly ?? Assembly, logical, kind, text is null ? "The dictionary is locked or missing." : null, version);
+
     private static XamlResourceContext Context(string text, params XamlResourceDocument[] documents) =>
         new(SourcePath, Assembly, new[] { new XamlResourceDocument(SourcePath, text, Assembly, "Views/View.xaml", "Page") }.Concat(documents).ToArray());
+
     private static IReadOnlyList<WorkspaceDiagnostic> Analyze(string text, XamlResourceContext? context = null) => Service.Analyze(SourcePath, text, 5, Fixture.Value, resources: context);
+
     private static void CustomerTypo(string text, XamlResourceContext? context = null)
     {
         var issue = Assert.Single(Analyze(text, context));

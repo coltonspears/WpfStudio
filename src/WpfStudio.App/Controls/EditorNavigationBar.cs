@@ -48,7 +48,9 @@ public sealed class EditorNavigationBar : Border
 
     public EditorNavigationBar()
     {
-        Height = 26; BorderThickness = new Thickness(0, 0, 0, 1); Padding = new Thickness(6, 0, 6, 0);
+        Height = 26;
+        BorderThickness = new Thickness(0, 0, 0, 1);
+        Padding = new Thickness(6, 0, 6, 0);
         SetResourceReference(BorderBrushProperty, "BorderBrush");
         AutomationProperties.SetName(this, "Navigation bar");
 
@@ -63,42 +65,90 @@ public sealed class EditorNavigationBar : Border
         _csharp.Children.Add(_memberButton);
 
         var host = new Grid();
-        host.Children.Add(_csharp); host.Children.Add(_path);
+        host.Children.Add(_csharp);
+        host.Children.Add(_path);
         Child = host;
 
         // The list: a filter over the entries, and for members a switch between position and name order.
         _byName.SetResourceReference(StyleProperty, "ToolbarToggle");
-        _byName.Click += (_, _) => { if (_model is { } model) { model.MembersByName = _byName.IsChecked == true; OpenMembersAsync().Forget(Report); } };
+        _byName.Click += (_, _) =>
+        {
+            if (_model is { } model)
+            {
+                model.MembersByName = _byName.IsChecked == true;
+                OpenMembersAsync().Forget(Report);
+            }
+        };
         Ui.SetPlaceholder(_filter, "Filter");
         _filter.SetResourceReference(Control.BackgroundProperty, "RaisedBrush");
         _filter.SetResourceReference(Control.ForegroundProperty, "TextBrush");
         _filter.TextChanged += (_, _) => Filter();
         _filter.PreviewKeyDown += FilterKeyDown;
         _choices.SetResourceReference(Control.ForegroundProperty, "TextBrush");
-        _choices.PreviewMouseLeftButtonUp += (_, args) => { if (ItemUnder(args.OriginalSource) is { } choice) Choose(choice); };
-        _choices.PreviewKeyDown += (_, args) => { if (args.Key == Key.Enter && _choices.SelectedItem is ListBoxItem { Tag: NavigationChoice choice }) { args.Handled = true; Choose(choice); } else if (args.Key == Key.Escape) { args.Handled = true; CloseList(); } };
+        _choices.PreviewMouseLeftButtonUp += (_, args) =>
+        {
+            if (ItemUnder(args.OriginalSource) is { } choice) Choose(choice);
+        };
+        _choices.PreviewKeyDown += (_, args) =>
+        {
+            if (args.Key == Key.Enter && _choices.SelectedItem is ListBoxItem { Tag: NavigationChoice choice })
+            {
+                args.Handled = true;
+                Choose(choice);
+            }
+            else if (args.Key == Key.Escape)
+            {
+                args.Handled = true;
+                CloseList();
+            }
+        };
         var top = new DockPanel { Margin = new Thickness(4) };
         DockPanel.SetDock(_byName, Dock.Right);
-        top.Children.Add(_byName); top.Children.Add(_filter);
+        top.Children.Add(_byName);
+        top.Children.Add(_filter);
         var rule = new Border { Height = 1 }.WithResource(BackgroundProperty, "BorderBrush");
         var layout = new DockPanel { Width = 380 };
-        DockPanel.SetDock(top, Dock.Top); DockPanel.SetDock(rule, Dock.Top);
-        layout.Children.Add(top); layout.Children.Add(rule); layout.Children.Add(_choices);
+        DockPanel.SetDock(top, Dock.Top);
+        DockPanel.SetDock(rule, Dock.Top);
+        layout.Children.Add(top);
+        layout.Children.Add(rule);
+        layout.Children.Add(_choices);
         var chrome = new Border
         {
             Child = layout, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6), Margin = new Thickness(0, 2, 8, 8),
             Effect = new DropShadowEffect { BlurRadius = 12, ShadowDepth = 3, Opacity = 0.28, Direction = 270 }
         }.WithResource(BackgroundProperty, "RaisedBrush").WithResource(BorderBrushProperty, "StrongBorderBrush");
         _list.Child = chrome;
-        _list.Closed += (_, _) => { _listing?.Cancel(); };
+        _list.Closed += (_, _) =>
+        {
+            _listing?.Cancel();
+        };
 
         DataContextChanged += (_, _) => Observe();
-        Loaded += (_, _) => { Observe(); ObserveEditor(Editor); ObserveWindow(Window.GetWindow(this)); };
-        Unloaded += (_, _) => { Release(); ObserveEditor(null); ObserveWindow(null); };
+        Loaded += (_, _) =>
+        {
+            Observe();
+            ObserveEditor(Editor);
+            ObserveWindow(Window.GetWindow(this));
+        };
+        Unloaded += (_, _) =>
+        {
+            Release();
+            ObserveEditor(null);
+            ObserveWindow(null);
+        };
     }
 
-    public EditorSurface? Editor { get => (EditorSurface?)GetValue(EditorProperty); set => SetValue(EditorProperty, value); }
-    private static void EditorChanged(DependencyObject owner, DependencyPropertyChangedEventArgs args) { if (owner is EditorNavigationBar { IsLoaded: true } bar) bar.ObserveEditor(bar.Editor); }
+    public EditorSurface? Editor
+    {
+        get => (EditorSurface?)GetValue(EditorProperty);
+        set => SetValue(EditorProperty, value);
+    }
+
+    private static void EditorChanged(DependencyObject owner, DependencyPropertyChangedEventArgs args)
+    {
+        if (owner is EditorNavigationBar { IsLoaded: true } bar) bar.ObserveEditor(bar.Editor);
+    }
 
     // ------------------------------------------------------------------ Model
     private void Observe()
@@ -116,7 +166,10 @@ public sealed class EditorNavigationBar : Border
         {
             // A reopened tab returns to where it was scrolled, once the editor has shown its caret.
             model.PendingScroll = null;
-            _ = Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => { if (ReferenceEquals(editor.ViewModel, model)) editor.ScrollToVerticalOffset(scroll); });
+            _ = Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+            {
+                if (ReferenceEquals(editor.ViewModel, model)) editor.ScrollToVerticalOffset(scroll);
+            });
         }
         Refresh();
         ShowPeek();
@@ -143,12 +196,18 @@ public sealed class EditorNavigationBar : Border
         switch (args.PropertyName)
         {
             case nameof(EditorViewModel.NavigationTypes) or nameof(EditorViewModel.NavigationTypeAtCaret) or nameof(EditorViewModel.NavigationMemberAtCaret) or nameof(EditorViewModel.ElementPath):
-                Refresh(); break;
-            case nameof(EditorViewModel.Peek): ShowPeek(); break;
+                Refresh();
+                break;
+            case nameof(EditorViewModel.Peek):
+                ShowPeek();
+                break;
         }
     }
 
-    private void PreferenceChanged(object? sender, PropertyChangedEventArgs args) { if (args.PropertyName == nameof(EditorPreferences.ShowNavigationBar)) Refresh(); }
+    private void PreferenceChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName == nameof(EditorPreferences.ShowNavigationBar)) Refresh();
+    }
 
     private bool IsShown => _model is { HasNavigationBar: true } && _preferences?.ShowNavigationBar != false;
 
@@ -197,10 +256,18 @@ public sealed class EditorNavigationBar : Border
             var segment = path.Segments[i];
             var element = BarButton("Select this element's start tag");
             SetContent(element, i == 0 ? "Markup" : null, segment.Element.Display, muted: false, chevron: false);
-            element.Click += (_, _) => { if (_model is { } model) { model.SelectElement(segment.Element); Editor?.Focus(); } };
+            element.Click += (_, _) =>
+            {
+                if (_model is { } model)
+                {
+                    model.SelectElement(segment.Element);
+                    Editor?.Focus();
+                }
+            };
             _path.Children.Add(element);
             var children = BarButton(segment.Children.Count == 0 ? "No elements inside" : "Elements inside");
-            children.Width = 18; children.Padding = new Thickness(0);
+            children.Width = 18;
+            children.Padding = new Thickness(0);
             children.Content = new Glyph { Kind = "ChevronRight", Width = 10, Height = 10 };
             children.IsEnabled = segment.Children.Count > 0;
             children.Click += (_, _) => OpenChildren(children, segment);
@@ -253,7 +320,10 @@ public sealed class EditorNavigationBar : Border
         Filter();
         _list.PlacementTarget = anchor;
         if (!_list.IsOpen) _list.IsOpen = true;
-        _ = Dispatcher.BeginInvoke(DispatcherPriority.Input, () => { if (_list.IsOpen) Keyboard.Focus(_filter); });
+        _ = Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+        {
+            if (_list.IsOpen) Keyboard.Focus(_filter);
+        });
     }
 
     private void Filter()
@@ -360,15 +430,26 @@ public sealed class EditorNavigationBar : Border
     // ------------------------------------------------------------------ Peek
     private void ShowPeek()
     {
-        if (_model?.Peek is not { } peek || Editor is not { } editor) { HidePeek(); return; }
-        if (_card is not null && ReferenceEquals(_card.Tag, peek)) { PlacePeek(); return; }
+        if (_model?.Peek is not { } peek || Editor is not { } editor)
+        {
+            HidePeek();
+            return;
+        }
+        if (_card is not null && ReferenceEquals(_card.Tag, peek))
+        {
+            PlacePeek();
+            return;
+        }
         HidePeek();
         _card = new PeekCard(editor, peek, editor.TextArea.TextView.ActualWidth - 16) { Tag = peek };
         _peek.Child = _card;
         _peek.PlacementTarget = editor.TextArea.TextView;
         MakeRoomForPeek(editor, peek);
         PlacePeek();
-        _ = Dispatcher.BeginInvoke(DispatcherPriority.Input, () => { if (ReferenceEquals(_card?.Tag, peek) && _peek.IsOpen) _card.FocusContent(); });
+        _ = Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+        {
+            if (ReferenceEquals(_card?.Tag, peek) && _peek.IsOpen) _card.FocusContent();
+        });
     }
 
     private void HidePeek()
@@ -400,7 +481,11 @@ public sealed class EditorNavigationBar : Border
         int offset = Math.Clamp(peek.AnchorOffset, 0, editor.Document.TextLength);
         var location = editor.Document.GetLocation(offset);
         double bottom = view.GetVisualPosition(new ICSharpCode.AvalonEdit.TextViewPosition(location), VisualYPosition.LineBottom).Y - view.VerticalOffset;
-        if (bottom < 0 || bottom > view.ActualHeight - view.DefaultLineHeight) { _peek.IsOpen = false; return; }
+        if (bottom < 0 || bottom > view.ActualHeight - view.DefaultLineHeight)
+        {
+            _peek.IsOpen = false;
+            return;
+        }
         _peek.HorizontalOffset = 8;
         // Nudging the offset makes the popup measure its place again, which it does not do when only the window moved.
         _peek.VerticalOffset = bottom + 0.01;
@@ -426,14 +511,30 @@ public sealed class EditorNavigationBar : Border
     private void ObserveWindow(Window? window)
     {
         if (ReferenceEquals(window, _window)) return;
-        if (_window is not null) { _window.LocationChanged -= WindowMoved; _window.SizeChanged -= WindowMoved; _window.Deactivated -= WindowDeactivated; _window.Activated -= WindowMoved; }
+        if (_window is not null)
+        {
+            _window.LocationChanged -= WindowMoved;
+            _window.SizeChanged -= WindowMoved;
+            _window.Deactivated -= WindowDeactivated;
+            _window.Activated -= WindowMoved;
+        }
         _window = window;
-        if (window is not null) { window.LocationChanged += WindowMoved; window.SizeChanged += WindowMoved; window.Deactivated += WindowDeactivated; window.Activated += WindowMoved; }
+        if (window is not null)
+        {
+            window.LocationChanged += WindowMoved;
+            window.SizeChanged += WindowMoved;
+            window.Deactivated += WindowDeactivated;
+            window.Activated += WindowMoved;
+        }
     }
 
     private void WindowMoved(object? sender, EventArgs args) => PlacePeek();
+
     // A popup would float over other applications; the card comes back when the window does, if it is still open.
-    private void WindowDeactivated(object? sender, EventArgs args) { if (_card is not null && !_card.IsKeyboardFocusWithin) _peek.IsOpen = false; }
+    private void WindowDeactivated(object? sender, EventArgs args)
+    {
+        if (_card is not null && !_card.IsKeyboardFocusWithin) _peek.IsOpen = false;
+    }
 
     // ------------------------------------------------------------------ Pieces
     private static Button BarButton(string tip)

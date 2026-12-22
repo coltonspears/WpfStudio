@@ -37,12 +37,15 @@ public sealed partial class UiTestRecordStepViewModel : ObservableObject
         Variable = step.Variable ?? "";
     }
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Description), nameof(LocatorText), nameof(IsWeak), nameof(IsStrong), nameof(StrengthText),
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Description), nameof(LocatorText), nameof(IsWeak), nameof(IsStrong), nameof(StrengthText),
         nameof(WeakNote), nameof(SourceText), nameof(CanAddAutomationId), nameof(ToolTip))]
     public partial UiTestRecordStep Step { get; private set; }
 
     /// <summary>Its place in the list, from 1.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ToolTip))] public partial int Number { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ToolTip))]
+    public partial int Number { get; set; }
 
     public string Kind => Step.Kind;
     public string Description => UiTestRecordDescriptions.Describe(Step);
@@ -76,7 +79,10 @@ public sealed partial class UiTestRecordStepViewModel : ObservableObject
     };
 
     /// <summary>A password step's environment variable, which the test reads the password from.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(VariableProblem))] public partial string Variable { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(VariableProblem))]
+    public partial string Variable { get; set; }
+
     partial void OnVariableChanged(string value)
     {
         if (!IsSecret || UiTestRecordNames.VariableProblem(value) is not null || value == Step.Variable) return;
@@ -126,8 +132,10 @@ public sealed partial class UiTestRecordCheckDraft : ObservableObject
     public bool IsWeak => State.Target?.Strength == UiTestRecordStrengths.Weak;
     public IReadOnlyList<UiTestRecordCheckChoice> Checks { get; }
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsText), nameof(IsCount), nameof(IsFlag), nameof(FlagChoices), nameof(Problem))]
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsText), nameof(IsCount), nameof(IsFlag), nameof(FlagChoices), nameof(Problem))]
     public partial UiTestRecordCheckChoice SelectedCheck { get; set; }
+
     partial void OnSelectedCheckChanged(UiTestRecordCheckChoice value)
     {
         bool now = value.Check switch
@@ -143,6 +151,7 @@ public sealed partial class UiTestRecordCheckDraft : ObservableObject
     public bool IsText => SelectedCheck.Check == UiTestRecordChecks.TextEquals;
     public bool IsCount => SelectedCheck.Check == UiTestRecordChecks.ItemCount;
     public bool IsFlag => !IsText && !IsCount;
+
     public IReadOnlyList<UiTestRecordFlagChoice> FlagChoices => SelectedCheck.Check switch
     {
         UiTestRecordChecks.IsEnabled => Enabled,
@@ -151,10 +160,17 @@ public sealed partial class UiTestRecordCheckDraft : ObservableObject
         _ => [],
     };
 
-    [ObservableProperty] public partial UiTestRecordFlagChoice? SelectedFlag { get; set; }
+    [ObservableProperty]
+    public partial UiTestRecordFlagChoice? SelectedFlag { get; set; }
+
     /// <summary>The text the test expects; any text, so it is typed.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Problem))] public partial string ExpectedText { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Problem))] public partial int ExpectedCount { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Problem))]
+    public partial string ExpectedText { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Problem))]
+    public partial int ExpectedCount { get; set; }
 
     public string? Problem =>
         IsText && ExpectedText.Length > UiTestRecordProtocol.MaximumTextLength ? $"The expected text can have at most {UiTestRecordProtocol.MaximumTextLength:N0} characters."

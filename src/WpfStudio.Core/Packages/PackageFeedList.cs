@@ -123,7 +123,8 @@ public static class PackageFeedCommand
     /// </summary>
     public static IReadOnlyList<string> Add(string name, string address, string? configFile, string? userName, string? password)
     {
-        Check(name); Check(address);
+        Check(name);
+        Check(address);
         List<string> args = ["nuget", "add", "source", address.Trim(), "--name", name.Trim()];
         if (!string.IsNullOrWhiteSpace(configFile)) args.AddRange(["--configfile", configFile]);
         if (!string.IsNullOrWhiteSpace(userName))

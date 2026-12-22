@@ -61,6 +61,7 @@ public sealed class CoverageToolProvider(ICoverageHost host, ITestsHost tests, I
     public string Id => "coverage";
     public string Title => "Code coverage";
     public string Summary => "Run tests with coverage and read which lines they reached: per project, per file, and the lines of a file no test ran.";
+
     public string Instructions =>
         """
         coverage_run runs tests with coverage as the IDE's "Run all tests with coverage" does; the user sees the result in the Tests pane and beside the code. coverage_summary reads the result the IDE holds, whoever ran it, by project and by file, least covered first; coverage_file gives the lines of one file that no test ran, as ranges, so you can read that code with editor_read and write the tests it lacks.
@@ -105,13 +106,21 @@ internal sealed class CoverageTools(ICoverageHost host, ITestsHost tests, IStudi
         var result = await RequireAsync(cancellationToken).ConfigureAwait(false);
         var local = result.Files.Where(f => f.IsLocal && f.Lines.Count > 0).ToArray();
         var projects = local.GroupBy(f => f.Assembly ?? "(unknown)", StringComparer.OrdinalIgnoreCase)
-            .Select(group => { var c = Counts(group.SelectMany(f => f.Lines)); return new CoverageProjectRow(group.Key, c.Covered, c.Coverable, c.Percent, group.Count()); })
+            .Select(group =>
+            {
+                var c = Counts(group.SelectMany(f => f.Lines));
+                return new CoverageProjectRow(group.Key, c.Covered, c.Coverable, c.Percent, group.Count());
+            })
             .OrderBy(p => p.Project, StringComparer.OrdinalIgnoreCase).ToArray();
         if (!string.IsNullOrWhiteSpace(project) && !projects.Any(p => p.Project.Equals(project.Trim(), StringComparison.OrdinalIgnoreCase)))
             throw new McpException($"The coverage result has no project named '{project.Trim()}'. Its projects are: {string.Join(", ", projects.Select(p => p.Project))}.");
         var files = local.Where(f => (string.IsNullOrWhiteSpace(project) || string.Equals(f.Assembly, project.Trim(), StringComparison.OrdinalIgnoreCase))
                 && (string.IsNullOrWhiteSpace(path) || f.Path.Contains(path.Trim(), StringComparison.OrdinalIgnoreCase)))
-            .Select(f => { var c = Counts(f.Lines); return new CoverageFileRow(f.Path, c.Covered, c.Coverable, c.Percent, f.Assembly); })
+            .Select(f =>
+            {
+                var c = Counts(f.Lines);
+                return new CoverageFileRow(f.Path, c.Covered, c.Coverable, c.Percent, f.Assembly);
+            })
             .OrderBy(f => f.Percent).ThenByDescending(f => f.Coverable - f.Covered).ThenBy(f => f.Path, StringComparer.OrdinalIgnoreCase).ToArray();
         var (page, next) = ToolInput.Page(files, offset, limit, 500);
         string? note = local.Length == 0 ? "The result measured no file on this machine."
@@ -159,9 +168,17 @@ internal sealed class CoverageTools(ICoverageHost host, ITestsHost tests, IStudi
         {
             var projects = catalog.Tests.Select(t => t.ProjectPath).Distinct(StringComparer.OrdinalIgnoreCase)
                 .Where(p => Path.GetFileNameWithoutExtension(p).Equals(name, StringComparison.OrdinalIgnoreCase) || Path.GetFileName(p).Equals(name, StringComparison.OrdinalIgnoreCase)).ToArray();
-            if (projects.Length > 0) { choices.AddRange(projects.Select(p => new StudioTestChoice(p))); continue; }
+            if (projects.Length > 0)
+            {
+                choices.AddRange(projects.Select(p => new StudioTestChoice(p)));
+                continue;
+            }
             var classes = catalog.Tests.Where(t => IsClass(t.ClassName, name)).Select(t => new StudioTestChoice(t.ProjectPath, t.ClassName)).Distinct().ToArray();
-            if (classes.Length > 0) { choices.AddRange(classes); continue; }
+            if (classes.Length > 0)
+            {
+                choices.AddRange(classes);
+                continue;
+            }
             string bare = name.Contains('(', StringComparison.Ordinal) ? name[..name.IndexOf('(', StringComparison.Ordinal)] : name;
             int dot = bare.LastIndexOf('.');
             string method = bare[(dot + 1)..];
@@ -187,7 +204,8 @@ internal sealed class CoverageTools(ICoverageHost host, ITestsHost tests, IStudi
         {
             coverable++;
             if (line.Hits > 0) covered++;
-            coveredBranches += Math.Min(line.CoveredBranches, line.Branches); branches += line.Branches;
+            coveredBranches += Math.Min(line.CoveredBranches, line.Branches);
+            branches += line.Branches;
         }
         double percent = coverable == 0 ? 100 : Math.Round(100.0 * covered / coverable, 1);
         return new(covered, coverable, percent, branches == 0 ? null : coveredBranches, branches == 0 ? null : branches);

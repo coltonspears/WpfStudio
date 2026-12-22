@@ -58,7 +58,8 @@ public sealed partial class ProjectFileEditor
     /// </summary>
     public FileChange? RenameItems(string oldPath, string newPath)
     {
-        oldPath = Path.GetFullPath(oldPath); newPath = Path.GetFullPath(newPath);
+        oldPath = Path.GetFullPath(oldPath);
+        newPath = Path.GetFullPath(newPath);
         var changed = false;
         foreach (var item in Items().ToArray())
         {
@@ -66,18 +67,29 @@ public sealed partial class ProjectFileEditor
             {
                 var parts = Parts(attribute.Value).ToArray();
                 var renamed = parts.Select(part => Moved(part, oldPath, newPath) ?? part).ToArray();
-                if (!parts.SequenceEqual(renamed)) { attribute.Value = string.Join(';', renamed); changed = true; }
+                if (!parts.SequenceEqual(renamed))
+                {
+                    attribute.Value = string.Join(';', renamed);
+                    changed = true;
+                }
                 else if (parts.Any(part => IsPattern(part) && part.Contains("$(", StringComparison.Ordinal) && part.Contains(Path.GetFileName(oldPath), StringComparison.OrdinalIgnoreCase)))
                     _notes.Add($"{item.Name.LocalName} {attribute.Name.LocalName}=\"{attribute.Value}\" in {Path.GetFileName(_projectPath)} may still name {Path.GetFileName(oldPath)}. Check it.");
             }
             // DependentUpon is a file name beside the item, so only a rename in place changes it.
-            var oldName = Path.GetFileName(oldPath); var newName = Path.GetFileName(newPath);
+            var oldName = Path.GetFileName(oldPath);
+            var newName = Path.GetFileName(newPath);
             if (oldName.Equals(newName, StringComparison.OrdinalIgnoreCase) || !SameDirectory(oldPath, newPath)) continue;
             bool BesideRenamed() => item.Attribute("Include") is { } include && Parts(include.Value).Select(Resolve).OfType<string>().Any(path => SameDirectory(path, newPath));
             if (item.Elements().FirstOrDefault(element => element.Name.LocalName == "DependentUpon") is { } dependent && dependent.Value.Trim().Equals(oldName, StringComparison.OrdinalIgnoreCase) && BesideRenamed())
-            { dependent.Value = newName; changed = true; }
+            {
+                dependent.Value = newName;
+                changed = true;
+            }
             if (item.Attribute("DependentUpon") is { } inline && inline.Value.Trim().Equals(oldName, StringComparison.OrdinalIgnoreCase) && BesideRenamed())
-            { inline.Value = newName; changed = true; }
+            {
+                inline.Value = newName;
+                changed = true;
+            }
         }
         return changed ? Change($"Rename {Path.GetFileName(oldPath)} to {Path.GetFileName(newPath)} in the project") : null;
     }
@@ -95,7 +107,11 @@ public sealed partial class ProjectFileEditor
                 var kept = parts.Where(part => !removed.Any(path => Names(part, path) || IsUnder(part, path))).ToArray();
                 if (kept.Length == parts.Length) continue;
                 changed = true;
-                if (kept.Length > 0) { attribute.Value = string.Join(';', kept); continue; }
+                if (kept.Length > 0)
+                {
+                    attribute.Value = string.Join(';', kept);
+                    continue;
+                }
                 var group = item.Parent!;
                 RemoveWithIndent(item);
                 if (!group.HasElements) RemoveWithIndent(group);
@@ -118,7 +134,8 @@ public sealed partial class ProjectFileEditor
         referencedProjectPath = Path.GetFullPath(referencedProjectPath);
         if (ProjectReferences().Contains(referencedProjectPath, StringComparer.OrdinalIgnoreCase)) return null;
         var group = Items().LastOrDefault(item => item.Name.LocalName == "ProjectReference" && item.Parent!.Attribute("Condition") is null)?.Parent ?? NewItemGroup();
-        var indent = ChildIndent(group); var inner = indent + Unit(group);
+        var indent = ChildIndent(group);
+        var inner = indent + Unit(group);
         var ns = Root.Name.Namespace;
         var reference = new XElement(ns + "ProjectReference", new XAttribute("Include", Relative(referencedProjectPath)));
         if (!string.IsNullOrWhiteSpace(referencedProjectGuid)) reference.Add(new XText(inner), new XElement(ns + "Project", referencedProjectGuid.Trim()));
@@ -144,8 +161,14 @@ public sealed partial class ProjectFileEditor
     private string? Resolve(string part)
     {
         if (IsPattern(part)) return null;
-        try { return Path.GetFullPath(part.Replace('\\', Path.DirectorySeparatorChar).Replace('/', Path.DirectorySeparatorChar), _rootDirectory); }
-        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException) { return null; }
+        try
+        {
+            return Path.GetFullPath(part.Replace('\\', Path.DirectorySeparatorChar).Replace('/', Path.DirectorySeparatorChar), _rootDirectory);
+        }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return null;
+        }
     }
 
     private bool Names(string part, string path) => Resolve(part) is { } full && full.Equals(path, StringComparison.OrdinalIgnoreCase);
@@ -199,7 +222,11 @@ public sealed partial class ProjectFileEditor
     /// <summary>Adds a child on a line of its own after the parent's last element, keeping the parent's closing tag on its line.</summary>
     private static void Append(XElement parent, XElement child, string indent)
     {
-        if (parent.Elements().LastOrDefault() is { } last) { last.AddAfterSelf(new XText(indent), child); return; }
+        if (parent.Elements().LastOrDefault() is { } last)
+        {
+            last.AddAfterSelf(new XText(indent), child);
+            return;
+        }
         var closing = parent.LastNode is XText text && string.IsNullOrWhiteSpace(text.Value) ? text : null;
         if (closing is not null) closing.AddBeforeSelf(new XText(indent), child);
         else parent.Add(new XText(indent), child, new XText(IndentOf(parent)));

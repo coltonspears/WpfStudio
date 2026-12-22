@@ -29,8 +29,14 @@ public static partial class CoverageCollectors
         if (!projectPath.EndsWith("proj", StringComparison.OrdinalIgnoreCase)) return new(CoverageCollector.Microsoft);
         var name = Path.GetFileNameWithoutExtension(projectPath);
         string text;
-        try { text = File.ReadAllText(projectPath); }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return new(CoverageCollector.Microsoft); }
+        try
+        {
+            text = File.ReadAllText(projectPath);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return new(CoverageCollector.Microsoft);
+        }
         if (!IsSdkStyle(text)) return new(null, $"{name} is an older, non-SDK-style project, so its tests ran without coverage. Coverage needs an SDK-style test project.");
         var packages = ReadAssets(Path.Combine(Path.GetDirectoryName(projectPath)!, "obj", "project.assets.json")) ?? ReadReferences(text);
         if (packages.ContainsKey("coverlet.collector")) return new(CoverageCollector.Coverlet);
@@ -63,7 +69,10 @@ public static partial class CoverageCollectors
             }
             return packages;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException) { return null; }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return null;
+        }
     }
 
     /// <summary>What the project file itself references; a version kept centrally is not known from it.</summary>

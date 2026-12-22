@@ -48,7 +48,8 @@ public sealed class McpServerControllerTests : IDisposable
     {
         await using var controller = Controller();
         await controller.InitializeAsync();
-        Assert.False(controller.IsRunning); Assert.Null(controller.Error);
+        Assert.False(controller.IsRunning);
+        Assert.Null(controller.Error);
         Assert.False(controller.Configuration.Enabled);
         Assert.True(controller.Token.Length >= 32);
         Assert.False(File.Exists(SettingsFile));
@@ -231,7 +232,11 @@ public sealed class McpServerControllerTests : IDisposable
     private static async Task WaitAsync(Func<bool> condition, Func<string> state)
     {
         var deadline = DateTime.UtcNow.AddSeconds(30);
-        while (!condition()) { if (DateTime.UtcNow >= deadline) Assert.Fail("The server did not reach the expected state in 30 s. " + state()); await Task.Delay(20); }
+        while (!condition())
+        {
+            if (DateTime.UtcNow >= deadline) Assert.Fail("The server did not reach the expected state in 30 s. " + state());
+            await Task.Delay(20);
+        }
     }
 
     private static string State(McpSettingsViewModel page, McpServerController controller) =>

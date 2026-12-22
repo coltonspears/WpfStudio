@@ -33,7 +33,11 @@ internal static partial class StructuralSearchRewriter
         int nested = 0, failed = 0, end = -1;
         foreach (var match in matches.OrderBy(match => match.Span.Start).ThenByDescending(match => match.Span.Length))
         {
-            if (match.Span.Start < end) { nested++; continue; }
+            if (match.Span.Start < end)
+            {
+                nested++;
+                continue;
+            }
             kept.Add(match);
             end = match.Span.End;
         }
@@ -215,32 +219,47 @@ internal static partial class StructuralSearchRewriter
         switch (parent)
         {
             // A conditional in an interpolation would read its colon as a format.
-            case InterpolationSyntax: return inner.IsKind(SyntaxKind.ConditionalExpression);
-            case ParenthesizedExpressionSyntax: return false;
-            case MemberAccessExpressionSyntax access when access.Expression == occupant: return precedence < Precedence.Primary;
-            case ConditionalAccessExpressionSyntax conditional when conditional.Expression == occupant: return precedence < Precedence.Primary;
-            case ElementAccessExpressionSyntax element when element.Expression == occupant: return precedence < Precedence.Primary;
-            case InvocationExpressionSyntax invocation when invocation.Expression == occupant: return precedence < Precedence.Primary;
-            case PostfixUnaryExpressionSyntax: return precedence < Precedence.Primary;
+            case InterpolationSyntax:
+                return inner.IsKind(SyntaxKind.ConditionalExpression);
+            case ParenthesizedExpressionSyntax:
+                return false;
+            case MemberAccessExpressionSyntax access when access.Expression == occupant:
+                return precedence < Precedence.Primary;
+            case ConditionalAccessExpressionSyntax conditional when conditional.Expression == occupant:
+                return precedence < Precedence.Primary;
+            case ElementAccessExpressionSyntax element when element.Expression == occupant:
+                return precedence < Precedence.Primary;
+            case InvocationExpressionSyntax invocation when invocation.Expression == occupant:
+                return precedence < Precedence.Primary;
+            case PostfixUnaryExpressionSyntax:
+                return precedence < Precedence.Primary;
             case CastExpressionSyntax cast when cast.Expression == occupant:
                 return precedence < Precedence.Unary || inner is PrefixUnaryExpressionSyntax && !inner.IsKind(SyntaxKind.LogicalNotExpression) && !inner.IsKind(SyntaxKind.BitwiseNotExpression);
-            case PrefixUnaryExpressionSyntax or AwaitExpressionSyntax: return precedence < Precedence.Unary;
-            case SwitchExpressionSyntax @switch when @switch.GoverningExpression == occupant: return precedence < Precedence.Unary;
-            case WithExpressionSyntax with when with.Expression == occupant: return precedence < Precedence.Switch;
-            case RangeExpressionSyntax: return precedence < Precedence.Unary;
-            case IsPatternExpressionSyntax pattern when pattern.Expression == occupant: return precedence < Precedence.Relational;
+            case PrefixUnaryExpressionSyntax or AwaitExpressionSyntax:
+                return precedence < Precedence.Unary;
+            case SwitchExpressionSyntax @switch when @switch.GoverningExpression == occupant:
+                return precedence < Precedence.Unary;
+            case WithExpressionSyntax with when with.Expression == occupant:
+                return precedence < Precedence.Switch;
+            case RangeExpressionSyntax:
+                return precedence < Precedence.Unary;
+            case IsPatternExpressionSyntax pattern when pattern.Expression == occupant:
+                return precedence < Precedence.Relational;
             case ConditionalExpressionSyntax conditional:
                 return conditional.Condition == occupant ? precedence <= Precedence.Conditional : precedence < Precedence.Conditional && !inner.IsKind(SyntaxKind.ThrowExpression)
                     && Of(inner) != Precedence.Assignment;
-            case AssignmentExpressionSyntax assignment: return assignment.Left == occupant && precedence < Precedence.Unary;
+            case AssignmentExpressionSyntax assignment:
+                return assignment.Left == occupant && precedence < Precedence.Unary;
             case BinaryExpressionSyntax binary:
                 var outer = Of(binary);
                 if (binary.Right == occupant && (binary.IsKind(SyntaxKind.IsExpression) || binary.IsKind(SyntaxKind.AsExpression))) return false;
                 if (precedence != outer) return precedence < outer;
                 // The same operator level groups from the left, except ?? which groups from the right.
                 return binary.IsKind(SyntaxKind.CoalesceExpression) ? binary.Left == occupant : binary.Right == occupant;
-            case ExpressionSyntax: return precedence < Precedence.Unary;
-            default: return false;
+            case ExpressionSyntax:
+                return precedence < Precedence.Unary;
+            default:
+                return false;
         }
     }
 }

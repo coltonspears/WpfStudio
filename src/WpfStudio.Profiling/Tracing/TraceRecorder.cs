@@ -79,7 +79,10 @@ internal sealed class TraceRecorder : ITraceRecording
             using var target = Process.GetProcessById(processId);
             name = target.ProcessName;
         }
-        catch (ArgumentException) { throw new InvalidOperationException($"Process {processId} is not running."); }
+        catch (ArgumentException)
+        {
+            throw new InvalidOperationException($"Process {processId} is not running.");
+        }
         if (!DiagnosticsClient.GetPublishedProcesses().Contains(processId))
             throw new InvalidOperationException($"{name} ({processId}) does not accept a diagnostics connection, and has no .NET Framework runtime in it either. Recording needs a .NET process of the same user: .NET 5 or later (DOTNET_EnableDiagnostics=0 turns its connection off), or .NET Framework 4 or later.");
         var client = new DiagnosticsClient(processId);
@@ -99,12 +102,24 @@ internal sealed class TraceRecorder : ITraceRecording
             // out the whole timeout for a reply that cannot come.
             if (!_copy.IsCompleted)
             {
-                try { await _session.StopAsync(timeout.Token).ConfigureAwait(false); }
+                try
+                {
+                    await _session.StopAsync(timeout.Token).ConfigureAwait(false);
+                }
                 catch (Exception ex) when (IsGone(ex)) { }
-                catch (OperationCanceledException) when (!token.IsCancellationRequested) { _error = "The runtime did not finish describing its methods in time; some frames may have no name."; }
+                catch (OperationCanceledException) when (!token.IsCancellationRequested)
+                {
+                    _error = "The runtime did not finish describing its methods in time; some frames may have no name.";
+                }
             }
-            try { await _copy.WaitAsync(timeout.Token).ConfigureAwait(false); }
-            catch (OperationCanceledException) when (!token.IsCancellationRequested) { _error ??= "The end of the recording did not arrive in time."; }
+            try
+            {
+                await _copy.WaitAsync(timeout.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (!token.IsCancellationRequested)
+            {
+                _error ??= "The end of the recording did not arrive in time.";
+            }
         }
         await ReleaseAsync().ConfigureAwait(false);
         return Path;
@@ -120,7 +135,10 @@ internal sealed class TraceRecorder : ITraceRecording
             if (!_copy.IsCompleted)
             {
                 using var timeout = new CancellationTokenSource(AbandonTimeout);
-                try { await _session.StopAsync(timeout.Token).ConfigureAwait(false); }
+                try
+                {
+                    await _session.StopAsync(timeout.Token).ConfigureAwait(false);
+                }
                 catch (Exception ex) when (IsGone(ex) || ex is OperationCanceledException) { }
             }
         }
@@ -132,7 +150,10 @@ internal sealed class TraceRecorder : ITraceRecording
     private async Task ReleaseAsync()
     {
         _session.Dispose();
-        try { await _copy.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false); }
+        try
+        {
+            await _copy.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
+        }
         catch (Exception ex) when (ex is TimeoutException or IOException or ObjectDisposedException) { }
         await _file.DisposeAsync().ConfigureAwait(false);
         if (_connector is not null) await _connector.DisposeAsync().ConfigureAwait(false);
@@ -141,13 +162,19 @@ internal sealed class TraceRecorder : ITraceRecording
 
     private async Task CopyAsync()
     {
-        try { await _session.EventStream.CopyToAsync(_file).ConfigureAwait(false); }
+        try
+        {
+            await _session.EventStream.CopyToAsync(_file).ConfigureAwait(false);
+        }
         catch (Exception ex) when (ex is IOException or ObjectDisposedException or EndOfStreamException or OperationCanceledException)
         {
             // The stream ends this way when the target is killed. What was written is still a trace.
             if (ex is IOException && Volatile.Read(ref _stopped) == 0) _error = "Recording ended: " + ex.Message;
         }
-        try { await _file.FlushAsync().ConfigureAwait(false); }
+        try
+        {
+            await _file.FlushAsync().ConfigureAwait(false);
+        }
         catch (Exception ex) when (ex is IOException or ObjectDisposedException) { }
     }
 
@@ -164,7 +191,10 @@ internal sealed class TraceRecorder : ITraceRecording
         foreach (var (key, value) in launch.Environment ?? new Dictionary<string, string>()) start.Environment[key] = value;
         start.Environment["DOTNET_DiagnosticPorts"] = port;
         Process process;
-        try { process = Process.Start(start) ?? throw new InvalidOperationException("The program did not start."); }
+        try
+        {
+            process = Process.Start(start) ?? throw new InvalidOperationException("The program did not start.");
+        }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or FileNotFoundException or DirectoryNotFoundException)
         {
             await connecting.CancelAsync().ConfigureAwait(false);
@@ -188,7 +218,11 @@ internal sealed class TraceRecorder : ITraceRecording
             Abandon(process);
             throw new InvalidOperationException($"{System.IO.Path.GetFileName(launch.FileName)} started, but no .NET runtime connected within {ConnectTimeout.TotalSeconds:N0} seconds. Startup recording needs a .NET 5 or later program, or the .exe of a .NET Framework one.");
         }
-        catch (Exception) { Abandon(process); throw; }
+        catch (Exception)
+        {
+            Abandon(process);
+            throw;
+        }
         try
         {
             // A managed .dll runs inside the dotnet host, whose name says nothing about which program this is.
@@ -211,20 +245,31 @@ internal sealed class TraceRecorder : ITraceRecording
 
     private static async Task<EventPipeSession> StartSessionAsync(DiagnosticsClient client, EventPipeSessionConfiguration configuration, string name, CancellationToken token)
     {
-        try { return await client.StartEventPipeSessionAsync(configuration, token).ConfigureAwait(false); }
+        try
+        {
+            return await client.StartEventPipeSessionAsync(configuration, token).ConfigureAwait(false);
+        }
         catch (Exception ex) when (ex is ServerNotAvailableException or ServerErrorException or UnsupportedCommandException or IOException or TimeoutException)
-        { throw new InvalidOperationException($"Could not start recording {name}: {ex.Message}", ex); }
+        {
+            throw new InvalidOperationException($"Could not start recording {name}: {ex.Message}", ex);
+        }
     }
 
     private static async Task Observe(Task task)
     {
-        try { await task.ConfigureAwait(false); }
+        try
+        {
+            await task.ConfigureAwait(false);
+        }
         catch (Exception ex) when (ex is OperationCanceledException or IOException or InvalidOperationException) { }
     }
 
     private static void Abandon(Process process)
     {
-        try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
+        try
+        {
+            if (!process.HasExited) process.Kill(entireProcessTree: true);
+        }
         catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException) { }
         process.Dispose();
     }
@@ -305,7 +350,10 @@ internal sealed class TraceRecorder : ITraceRecording
                 return new(await client.StartEventPipeSessionAsync(new EventPipeSessionConfiguration([provider], 16, requestRundown: false, requestStackwalk: false), token).ConfigureAwait(false));
             }
             // The recording is what matters; a target that refuses a second session just shows no live numbers.
-            catch (Exception ex) when (ex is ServerNotAvailableException or ServerErrorException or UnsupportedCommandException or IOException or TimeoutException) { return null; }
+            catch (Exception ex) when (ex is ServerNotAvailableException or ServerErrorException or UnsupportedCommandException or IOException or TimeoutException)
+            {
+                return null;
+            }
         }
 
         public IReadOnlyList<TraceCounterValue> Snapshot() => [.. _values.Values.OrderBy(v => v.Name, StringComparer.Ordinal)];
@@ -332,9 +380,15 @@ internal sealed class TraceRecorder : ITraceRecording
 
         public async ValueTask DisposeAsync()
         {
-            try { _session.Stop(); }
+            try
+            {
+                _session.Stop();
+            }
             catch (Exception ex) when (ex is ServerNotAvailableException or IOException or EndOfStreamException or ObjectDisposedException or InvalidOperationException or TimeoutException) { }
-            try { await _pump.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false); }
+            try
+            {
+                await _pump.WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
+            }
             catch (TimeoutException) { }
             _session.Dispose();
         }
@@ -348,20 +402,43 @@ internal sealed class TraceRecorder : ITraceRecording
         public override bool CanSeek => false;
         public override bool CanWrite => true;
         public override long Length => inner.Length;
-        public override long Position { get => inner.Position; set => throw new NotSupportedException(); }
+
+        public override long Position
+        {
+            get => inner.Position;
+            set => throw new NotSupportedException();
+        }
+
         public override void Flush() => inner.Flush();
         public override Task FlushAsync(CancellationToken cancellationToken) => inner.FlushAsync(cancellationToken);
         public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
         public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
         public override void SetLength(long value) => throw new NotSupportedException();
-        public override void Write(byte[] buffer, int offset, int count) { inner.Write(buffer, offset, count); Interlocked.Add(ref _written, count); }
+
+        public override void Write(byte[] buffer, int offset, int count)
+        {
+            inner.Write(buffer, offset, count);
+            Interlocked.Add(ref _written, count);
+        }
+
         public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
         {
             await inner.WriteAsync(buffer, cancellationToken).ConfigureAwait(false);
             Interlocked.Add(ref _written, buffer.Length);
         }
+
         public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) => WriteAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
-        protected override void Dispose(bool disposing) { if (disposing) inner.Dispose(); base.Dispose(disposing); }
-        public override async ValueTask DisposeAsync() { await inner.DisposeAsync().ConfigureAwait(false); await base.DisposeAsync().ConfigureAwait(false); }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) inner.Dispose();
+            base.Dispose(disposing);
+        }
+
+        public override async ValueTask DisposeAsync()
+        {
+            await inner.DisposeAsync().ConfigureAwait(false);
+            await base.DisposeAsync().ConfigureAwait(false);
+        }
     }
 }

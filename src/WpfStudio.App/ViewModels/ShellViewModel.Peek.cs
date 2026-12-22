@@ -14,12 +14,25 @@ public sealed partial class ShellViewModel
     /// the parts of a partial class or the implementations of an interface member, are listed beside the code. A name declared in an
     /// assembly shows its signature and documentation. Again on an open card closes it.
     /// </summary>
-    [RelayCommand] private Task PeekDefinitionAsync() => GuardAsync(async () =>
+    [RelayCommand]
+    private Task PeekDefinitionAsync() => GuardAsync(async () =>
     {
         if (ActiveDocument is not { } document) return;
-        if (document.Peek is not null) { document.Peek = null; return; }
-        if (!document.IsCSharp && !document.IsXaml) { Status = "Peek definition works in C# and XAML files"; return; }
-        if (!_workspace.IsConnected) { Status = "Peek definition needs the language worker. Open a solution or restart the language service."; return; }
+        if (document.Peek is not null)
+        {
+            document.Peek = null;
+            return;
+        }
+        if (!document.IsCSharp && !document.IsXaml)
+        {
+            Status = "Peek definition works in C# and XAML files";
+            return;
+        }
+        if (!_workspace.IsConnected)
+        {
+            Status = "Peek definition needs the language worker. Open a solution or restart the language service.";
+            return;
+        }
         var state = document.State;
         int caret = state.CaretOffset;
         long version = state.Version;
@@ -38,7 +51,11 @@ public sealed partial class ShellViewModel
             else if (definitions.Count == 0 && result.Resolved) (definitions, note, info) = await PeekDecompiledAsync(document, caret, note);
         }
         if (Moved()) return;
-        if (definitions.Count == 0 && info is null) { Status = note ?? "No definition found to peek at"; return; }
+        if (definitions.Count == 0 && info is null)
+        {
+            Status = note ?? "No definition found to peek at";
+            return;
+        }
         var targets = definitions.Select(location => Target(location, "Definition"))
             .Concat(implementations.Select(location => Target(location, "Implementation")))
             .DistinctBy(target => (target.Path.ToUpperInvariant(), target.Line)).ToArray();
@@ -57,7 +74,10 @@ public sealed partial class ShellViewModel
             var state = document.State;
             return await _workspace.FindImplementationsAsync(new(state.Path, state.CaretOffset, state.Version), _lifetime.Token);
         }
-        catch (Exception exception) when (exception is not OperationCanceledException) { return []; } // The definition alone still helps.
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            return [];
+        } // The definition alone still helps.
     }
 
     /// <summary>The text a peek shows: the open buffer, with its unsaved edits, or the file as saved when it is not too large.</summary>
@@ -80,7 +100,8 @@ public sealed partial class ShellViewModel
     /// Opens the navigation bar's member list with its filter focused, or in XAML the list of the caret's element's children. Without
     /// a bar, because it is turned off or the file is of another kind, the palette lists the file's structure instead.
     /// </summary>
-    [RelayCommand] private void OpenMemberList()
+    [RelayCommand]
+    private void OpenMemberList()
     {
         if (ActiveDocument?.RequestMemberList() != true) Palette.OpenOutline();
     }

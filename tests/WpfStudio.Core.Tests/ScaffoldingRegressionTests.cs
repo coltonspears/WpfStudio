@@ -18,6 +18,9 @@ public sealed class ScaffoldingRegressionTests
             var change = Assert.Single(changes);
             Assert.EndsWith("CustomerViewModel.cs", change.Path);
         }
-        finally { Directory.Delete(directory, true); }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
     }
 }

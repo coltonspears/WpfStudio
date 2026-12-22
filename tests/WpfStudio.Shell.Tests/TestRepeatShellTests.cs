@@ -16,7 +16,8 @@ public sealed class TestRepeatShellTests
     [Fact]
     public Task RunUntilFailureBuildsOnceStopsAtTheRunThatFailedAndKeepsItsResults() => ShellTestContext.OnUiThreadAsync(async test =>
     {
-        var shell = test.Shell; var tests = shell.Tests;
+        var shell = test.Shell;
+        var tests = shell.Tests;
         await OpenAsync(test);
         await RunAllOnceAsync(tests);
         var ships = Row(tests, "Ships").Result;
@@ -29,7 +30,10 @@ public sealed class TestRepeatShellTests
         Assert.Equal((0, 0), (idle.Builds, idle.Runs));
 
         var statuses = new List<string>();
-        shell.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(shell.Status)) statuses.Add(shell.Status); };
+        shell.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(shell.Status)) statuses.Add(shell.Status);
+        };
         tests.RepeatCount = 10;
         tests.SelectedRow = Class(tests, "CartTests");
         var runner = new TestRepeatFakeRunner(TestRepeatShell.Tests) { Outcome = (name, run) => name == "Shop.CartTests.Saves" && run == 3 ? TestOutcome.Failed : TestOutcome.Passed };
@@ -63,7 +67,8 @@ public sealed class TestRepeatShellTests
     [Fact]
     public Task WithAPlaylistShownItsTestsAreTheOnesRunAgainAndAgain() => ShellTestContext.OnUiThreadAsync(async test =>
     {
-        var shell = test.Shell; var tests = shell.Tests;
+        var shell = test.Shell;
+        var tests = shell.Tests;
         await OpenAsync(test);
         await test.CreateFileAsync("Smoke.playlist", TestPlaylistFile.Create(["Shop.CartTests.Adds", "Shop.OrderTests.Ships"]));
         await RunAllOnceAsync(tests);
@@ -95,7 +100,8 @@ public sealed class TestRepeatShellTests
     [Fact]
     public Task TheFlakyCheckListsEachTestThatDidNotPassEveryTimeWithHowOftenItPassed() => ShellTestContext.OnUiThreadAsync(async test =>
     {
-        var shell = test.Shell; var tests = shell.Tests;
+        var shell = test.Shell;
+        var tests = shell.Tests;
         await OpenAsync(test);
         await RunAllOnceAsync(tests);
         tests.RepeatCount = 10;
@@ -128,7 +134,8 @@ public sealed class TestRepeatShellTests
     [Fact]
     public Task StopEndsTheRunsAndKeepsWhatTheRunsBeforeFound() => ShellTestContext.OnUiThreadAsync(async test =>
     {
-        var shell = test.Shell; var tests = shell.Tests;
+        var shell = test.Shell;
+        var tests = shell.Tests;
         await OpenAsync(test);
         await RunAllOnceAsync(tests);
         tests.RepeatCount = 10;
@@ -167,7 +174,8 @@ public sealed class TestRepeatShellTests
     [Fact]
     public Task AnAgentRunsTestsAgainAndAgainAndIsToldHowOftenEachPassed() => ShellTestContext.OnUiThreadAsync(async test =>
     {
-        var shell = test.Shell; var tests = shell.Tests;
+        var shell = test.Shell;
+        var tests = shell.Tests;
         var project = await OpenAsync(test);
         await RunAllOnceAsync(tests);
         var runner = new TestRepeatFakeRunner(TestRepeatShell.Tests) { Outcome = (name, run) => name == "Shop.CartTests.Saves" && run == 2 ? TestOutcome.Failed : TestOutcome.Passed };

@@ -32,13 +32,19 @@ public sealed class HeapExplorationTests
     {
         var analysis = CacheAndEventFixture(out _);
         var flow = analysis.GetRetentionFlow(new(TypeKey: "app|App.Page"));
-        Assert.Equal(4, flow.Instances); Assert.Equal(1, flow.Unrooted);
+        Assert.Equal(4, flow.Instances);
+        Assert.Equal(1, flow.Unrooted);
         var target = Assert.Single(flow.Nodes, n => n.Kind == "Target");
-        Assert.Equal(4, target.Count); Assert.Equal(0, target.Level);
+        Assert.Equal(4, target.Count);
+        Assert.Equal(0, target.Level);
         var cache = Assert.Single(flow.Nodes, n => n.Kind == "Static");
-        Assert.Equal("Cache.Pages", cache.Label); Assert.Equal("Static App.Cache.Pages", cache.Detail); Assert.Equal(2, cache.Count); Assert.Equal(3, cache.Level);
+        Assert.Equal("Cache.Pages", cache.Label);
+        Assert.Equal("Static App.Cache.Pages", cache.Detail);
+        Assert.Equal(2, cache.Count);
+        Assert.Equal(3, cache.Level);
         var handle = Assert.Single(flow.Nodes, n => n.Kind == "Root");
-        Assert.Equal("Strong handle", handle.Label); Assert.Equal(1, handle.Count);
+        Assert.Equal("Strong handle", handle.Label);
+        Assert.Equal(1, handle.Count);
         Assert.Equal(1, Assert.Single(flow.Nodes, n => n.Kind == "Unrooted").Count);
         // The pinned statics holder array is folded into the static-field root and never shown as an owner.
         Assert.DoesNotContain(flow.Nodes, n => n.Label.Contains("Object[]"));
@@ -61,9 +67,19 @@ public sealed class HeapExplorationTests
 
         // Twelve instances each held by an owner of a different type fold into "other types" beyond the per-level limit.
         var types = Enumerable.Range(0, 13).Select(i => new HeapType($"t{i}", $"T{i}", "App.dll")).ToArray();
-        var objects = new List<HeapObject>(); var edges = new List<HeapEdge>(); var roots = new List<HeapRoot>();
-        for (var i = 0; i < 12; i++) { objects.Add(Obj((ulong)i + 1, i + 1, 10)); roots.Add(new(i, "h", "StrongHandle")); }
-        for (var i = 0; i < 12; i++) { objects.Add(Obj((ulong)i + 100, 0, 10)); edges.Add(new(i, 12 + i, 0)); }
+        var objects = new List<HeapObject>();
+        var edges = new List<HeapEdge>();
+        var roots = new List<HeapRoot>();
+        for (var i = 0; i < 12; i++)
+        {
+            objects.Add(Obj((ulong)i + 1, i + 1, 10));
+            roots.Add(new(i, "h", "StrongHandle"));
+        }
+        for (var i = 0; i < 12; i++)
+        {
+            objects.Add(Obj((ulong)i + 100, 0, 10));
+            edges.Add(new(i, 12 + i, 0));
+        }
         var wide = new HeapAnalysis(new HeapGraph(objects.ToArray(), types, edges.ToArray(), ["f"], roots.ToArray()));
         var flow = wide.GetRetentionFlow(new(TypeKey: "t0", MaxNodesPerLevel: 5));
         Assert.True(flow.IsTruncated);
@@ -123,20 +139,33 @@ public sealed class HeapExplorationTests
         var types = new[] { new HeapType("h", "Holder", "App.dll"), new HeapType("a", "App.A", "App.dll"), new HeapType("b", "App.B", "App.dll") };
         var objects = new List<HeapObject> { Obj(1, 0, 10) };
         var edges = new List<HeapEdge>();
-        for (var i = 1; i <= 10; i++) { objects.Add(Obj((ulong)i + 1, 1, 100)); edges.Add(new(0, i, 0)); }
-        objects.Add(Obj(20, 2, 5000)); edges.Add(new(0, 11, 1));
+        for (var i = 1; i <= 10; i++)
+        {
+            objects.Add(Obj((ulong)i + 1, 1, 100));
+            edges.Add(new(0, i, 0));
+        }
+        objects.Add(Obj(20, 2, 5000));
+        edges.Add(new(0, 11, 1));
         var analysis = new HeapAnalysis(new HeapGraph(objects.ToArray(), types, edges.ToArray(), ["_items", "_big"], [new(0, "h", "StrongHandle")]));
         var top = analysis.GetDominators(new());
         var holder = Assert.Single(top.Nodes);
-        Assert.Equal(0, holder.Object!.Id); Assert.Equal(11, holder.ChildCount); Assert.Equal("Strong handle", holder.Via);
+        Assert.Equal(0, holder.Object!.Id);
+        Assert.Equal(11, holder.ChildCount);
+        Assert.Equal("Strong handle", holder.Via);
         var children = analysis.GetDominators(new(ParentId: 0));
         Assert.Equal(2, children.TotalCount);
-        Assert.Equal("App.B", children.Nodes[0].Type); Assert.Equal("_big", children.Nodes[0].Via);
+        Assert.Equal("App.B", children.Nodes[0].Type);
+        Assert.Equal("_big", children.Nodes[0].Via);
         var group = children.Nodes[1];
-        Assert.Equal(10, group.Count); Assert.Null(group.Object); Assert.Equal(1000, group.RetainedBytes); Assert.Equal("_items", group.Via);
+        Assert.Equal(10, group.Count);
+        Assert.Null(group.Object);
+        Assert.Equal(1000, group.RetainedBytes);
+        Assert.Equal("_items", group.Via);
         var instances = analysis.GetDominators(new(ParentId: 0, TypeKey: "a", Take: 4));
-        Assert.Equal(10, instances.TotalCount); Assert.Equal(4, instances.Nodes.Count);
-        Assert.Equal(6, instances.OtherCount); Assert.Equal(600, instances.OtherBytes);
+        Assert.Equal(10, instances.TotalCount);
+        Assert.Equal(4, instances.Nodes.Count);
+        Assert.Equal(6, instances.OtherCount);
+        Assert.Equal(600, instances.OtherBytes);
         Assert.All(instances.Nodes, n => Assert.NotNull(n.Object));
     }
 
@@ -170,7 +199,8 @@ public sealed class HeapExplorationTests
         Assert.DoesNotContain(graph.References, r => r.Kind == "FinalizerQueue");
         Assert.Contains(graph.References, r => r.Label.StartsWith("Static ", StringComparison.Ordinal));
         var focus = Assert.Single(graph.Nodes, n => n.IsFocus);
-        Assert.Equal(2, focus.IncomingCount); Assert.Equal(0, focus.OutgoingCount);
+        Assert.Equal(2, focus.IncomingCount);
+        Assert.Equal(0, focus.OutgoingCount);
         var owners = analysis.GetNeighbors(new(2, Incoming: true));
         Assert.Contains(owners.Nodes, n => n.Object.Id == 1);
         Assert.All(owners.References, r => Assert.Equal(2, r.ToId));
@@ -185,15 +215,19 @@ public sealed class HeapExplorationTests
         var windowGraph = new HeapGraph(graph.Objects.Append(Obj(9, 5, 4000)).ToArray(), Types, graph.Edges.Append(new(1, 8, 1)).ToArray(),
             graph.Labels, graph.Roots);
         var windowAnalysis = new HeapAnalysis(windowGraph);
-        extras.ClosedWindows.Add(8); extras.Disposed.Add(8);
+        extras.ClosedWindows.Add(8);
+        extras.Disposed.Add(8);
         var insights = HeapInsights.Compute(windowGraph, windowAnalysis, extras);
         var windows = Assert.Single(insights, i => i.Id == "closed-windows");
-        Assert.Equal("High", windows.Severity); Assert.Equal(8, Assert.Single(windows.Items).ObjectId);
+        Assert.Equal("High", windows.Severity);
+        Assert.Equal(8, Assert.Single(windows.Items).ObjectId);
         Assert.Equal("closed-windows", insights[0].Id);
         var disposed = Assert.Single(insights, i => i.Id == "disposed-alive");
-        Assert.Equal(1, disposed.Count); Assert.Equal("app|App.Page", disposed.Items[0].TypeKey);
+        Assert.Equal(1, disposed.Count);
+        Assert.Equal("app|App.Page", disposed.Items[0].TypeKey);
         var events = Assert.Single(insights, i => i.Id == "event-handlers");
-        Assert.Equal(1, events.Count); Assert.Equal(5, events.Items[0].ObjectId);
+        Assert.Equal(1, events.Count);
+        Assert.Equal(5, events.Items[0].ObjectId);
         Assert.DoesNotContain(HeapInsights.Compute(graph, analysis, new HeapExtras()), i => i.Category == "Waste");
         _ = analysis;
     }
@@ -212,7 +246,8 @@ public sealed class HeapExplorationTests
         extras.ReferenceArrayLengths[0] = 8 * 1024;
         var insights = HeapInsights.Compute(graph, analysis, extras);
         var strings = Assert.Single(insights, i => i.Id == "duplicate-strings");
-        Assert.Equal(199 * 100, strings.Bytes); Assert.Equal("\"customer\"", Assert.Single(strings.Items).Label);
+        Assert.Equal(199 * 100, strings.Bytes);
+        Assert.Equal("\"customer\"", Assert.Single(strings.Items).Label);
         var sparse = Assert.Single(insights, i => i.Id == "sparse-arrays");
         Assert.Equal((8 * 1024 - 1) * 8L, sparse.Bytes);
     }
@@ -222,9 +257,14 @@ public sealed class HeapExplorationTests
     {
         var analysis = CacheAndEventFixture(out _);
         var byPath = analysis.GetInstanceGroups(new("app|App.Page"));
-        Assert.Equal(4, byPath.Instances); Assert.Equal(4, byPath.Grouped); Assert.False(byPath.IsTruncated);
+        Assert.Equal(4, byPath.Instances);
+        Assert.Equal(4, byPath.Grouped);
+        Assert.False(byPath.IsTruncated);
         var cache = byPath.Groups[0];
-        Assert.Equal("Static", cache.Kind); Assert.Equal("Cache.Pages", cache.Title); Assert.Equal(2, cache.Count); Assert.Equal(3000, cache.RetainedBytes);
+        Assert.Equal("Static", cache.Kind);
+        Assert.Equal("Cache.Pages", cache.Title);
+        Assert.Equal(2, cache.Count);
+        Assert.Equal(3000, cache.RetainedBytes);
         Assert.Equal(["Cache.Pages", "List<Page> · _items", "Page[] · Array/reference slot +0x10"], cache.Steps);
         Assert.Equal([4, 3], cache.Samples.Select(s => s.Id));
         var handler = Assert.Single(byPath.Groups, g => g.Kind == "Root");
@@ -240,7 +280,9 @@ public sealed class HeapExplorationTests
         Assert.Equal("Gen 2", Assert.Single(analysis.GetInstanceGroups(new("app|App.Page", "Generation")).Groups).Title);
 
         var capped = analysis.GetInstanceGroups(new("app|App.Page", MaxInstances: 2, MaxGroups: 1));
-        Assert.True(capped.IsTruncated); Assert.Equal(2, capped.Grouped); Assert.Single(capped.Groups);
+        Assert.True(capped.IsTruncated);
+        Assert.Equal(2, capped.Grouped);
+        Assert.Single(capped.Groups);
     }
 
     [Fact]
@@ -248,12 +290,19 @@ public sealed class HeapExplorationTests
     {
         // Two chains of different length (root -> node -> node -> ... -> item) group together.
         var types = new[] { new HeapType("n", "App.Node", "App.dll"), new HeapType("i", "App.Item", "App.dll") };
-        var objects = new List<HeapObject>(); var edges = new List<HeapEdge>(); var roots = new List<HeapRoot>();
+        var objects = new List<HeapObject>();
+        var edges = new List<HeapEdge>();
+        var roots = new List<HeapRoot>();
         foreach (var length in new[] { 2, 5 })
         {
             var first = objects.Count;
-            for (var i = 0; i < length; i++) { objects.Add(Obj((ulong)objects.Count + 1, 0, 10)); if (i > 0) edges.Add(new(objects.Count - 2, objects.Count - 1, 0)); }
-            objects.Add(Obj((ulong)objects.Count + 1, 1, 10)); edges.Add(new(objects.Count - 2, objects.Count - 1, 1));
+            for (var i = 0; i < length; i++)
+            {
+                objects.Add(Obj((ulong)objects.Count + 1, 0, 10));
+                if (i > 0) edges.Add(new(objects.Count - 2, objects.Count - 1, 0));
+            }
+            objects.Add(Obj((ulong)objects.Count + 1, 1, 10));
+            edges.Add(new(objects.Count - 2, objects.Count - 1, 1));
             roots.Add(new(first, "h", "StrongHandle"));
         }
         var analysis = new HeapAnalysis(new HeapGraph(objects.ToArray(), types, edges.ToArray(), ["Next", "Item"], roots.ToArray()));
@@ -273,13 +322,16 @@ public sealed class HeapExplorationTests
         var array = Assert.Single(list.Children);
         Assert.Equal("o2", array.Key);
         var pages = Assert.Single(array.Children);
-        Assert.Equal("g2|app|App.Page", pages.Key); Assert.Equal(2, pages.Count); Assert.Equal(3000, pages.RetainedBytes);
+        Assert.Equal("g2|app|App.Page", pages.Key);
+        Assert.Equal(2, pages.Count);
+        Assert.Equal(3000, pages.RetainedBytes);
         Assert.Equal(["o4", "o3"], pages.Children.Select(c => c.Key));
         Assert.Contains(sunburst.Root.Children, c => c.Key == "o6" && c.Children.Single().Key == "o5");
         Assert.Equal(sunburst.Root.Children.Sum(c => c.RetainedBytes), sunburst.TotalBytes);
 
         var group = analysis.GetDominatorTree(new(2, "app|App.Page"));
-        Assert.Equal("g2|app|App.Page", group.Root.Key); Assert.Equal(2, group.Root.Children.Count);
+        Assert.Equal("g2|app|App.Page", group.Root.Key);
+        Assert.Equal(2, group.Root.Children.Count);
         Assert.Single(analysis.GetDominatorTree(new(1, Depth: 1)).Root.Children);
 
         var folded = analysis.GetDominatorTree(new(MinShare: 0.2));

@@ -20,7 +20,10 @@ internal sealed class PreviewScenarioActivation
 
     private PreviewScenarioActivation(PreviewScenario configuration, Assembly assembly, MethodInfo? viewFactory, MethodInfo? dataFactory)
     {
-        _configuration = configuration; _assembly = assembly; _viewFactory = viewFactory; _dataFactory = dataFactory;
+        _configuration = configuration;
+        _assembly = assembly;
+        _viewFactory = viewFactory;
+        _dataFactory = dataFactory;
     }
 
     public bool HasViewFactory => _viewFactory is not null;
@@ -117,7 +120,10 @@ internal sealed class PreviewScenarioActivation
     private object? Invoke(MethodInfo method, string kind, bool allowNull)
     {
         object? value;
-        try { value = method.Invoke(null, null); }
+        try
+        {
+            value = method.Invoke(null, null);
+        }
         catch (Exception exception)
         {
             throw new InvalidOperationException($"Scenario '{_configuration.Name}' {kind} factory failed: {exception.GetBaseException().Message}");

@@ -9,5 +9,6 @@ public sealed class PropertyIsSetConverter : IValueConverter
 {
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
         value is PreviewProperty property && DesignerViewModel.IsSetHere(property);
+
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
 }

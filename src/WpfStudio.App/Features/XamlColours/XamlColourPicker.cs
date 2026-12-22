@@ -26,7 +26,10 @@ internal sealed class XamlColourPicker : Border
     {
         Model = model;
         DataContext = model;
-        Padding = new Thickness(10); BorderThickness = new Thickness(1); CornerRadius = new CornerRadius(6); Margin = new Thickness(0, 2, 8, 8);
+        Padding = new Thickness(10);
+        BorderThickness = new Thickness(1);
+        CornerRadius = new CornerRadius(6);
+        Margin = new Thickness(0, 2, 8, 8);
         Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 12, ShadowDepth = 3, Opacity = 0.28, Direction = 270 };
         SetResourceReference(BackgroundProperty, "RaisedBrush");
         SetResourceReference(BorderBrushProperty, "StrongBorderBrush");
@@ -38,16 +41,21 @@ internal sealed class XamlColourPicker : Border
         _hue = new XamlColourBar(model, isAlpha: false) { Width = 16, Height = 140, Margin = new Thickness(8, 0, 0, 0), ToolTip = "Hue" };
         _alpha = new XamlColourBar(model, isAlpha: true) { Width = 16, Height = 140, Margin = new Thickness(6, 0, 0, 0), ToolTip = "Opacity (alpha)" };
         var top = new StackPanel { Orientation = Orientation.Horizontal };
-        top.Children.Add(_plane); top.Children.Add(_hue); top.Children.Add(_alpha);
+        top.Children.Add(_plane);
+        top.Children.Add(_hue);
+        top.Children.Add(_alpha);
 
-        _before.Background = XamlColourBrushes.Checked(model.Original.Colour); _before.ToolTip = "Before: " + model.Original.Colour.Describe();
+        _before.Background = XamlColourBrushes.Checked(model.Original.Colour);
+        _before.ToolTip = "Before: " + model.Original.Colour.Describe();
         var preview = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        preview.Children.Add(_before); preview.Children.Add(_after);
+        preview.Children.Add(_before);
+        preview.Children.Add(_after);
         var hex = new TextBox { Width = 132, Margin = new Thickness(8, 0, 0, 0), VerticalContentAlignment = VerticalAlignment.Center, ToolTip = "#RGB, #ARGB, #RRGGBB, #AARRGGBB, sc# or a colour name" };
         Label(hex, "Hex colour");
         hex.SetBinding(TextBox.TextProperty, new Binding(nameof(XamlColourPickerModel.Hex)) { Mode = BindingMode.TwoWay, UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged });
         var hexRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
-        hexRow.Children.Add(preview); hexRow.Children.Add(hex);
+        hexRow.Children.Add(preview);
+        hexRow.Children.Add(hex);
         var invalid = new TextBlock { Text = "Not a colour; the colour is unchanged", Margin = new Thickness(0, 4, 0, 0), Visibility = Visibility.Collapsed };
         invalid.SetResourceReference(TextBlock.ForegroundProperty, "DangerBrush");
 
@@ -71,7 +79,8 @@ internal sealed class XamlColourPicker : Border
         keys.SetBinding(ItemsControl.ItemsSourceProperty, new Binding(nameof(XamlColourPickerModel.MatchingKeys)) { Mode = BindingMode.OneWay });
         keys.SetBinding(Selector.SelectedItemProperty, new Binding(nameof(XamlColourPickerModel.SelectedKey)) { Mode = BindingMode.TwoWay });
         var resourceRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0) };
-        resourceRow.Children.Add(useResource); resourceRow.Children.Add(keys);
+        resourceRow.Children.Add(useResource);
+        resourceRow.Children.Add(keys);
 
         var hint = new TextBlock { Text = "Enter or click away to apply · Esc to cancel", Margin = new Thickness(0, 10, 0, 0), FontSize = 11 };
         hint.SetResourceReference(TextBlock.ForegroundProperty, "SubtleBrush");
@@ -86,7 +95,9 @@ internal sealed class XamlColourPicker : Border
             _after.ToolTip = "After: " + model.Colour.Describe();
             invalid.Visibility = model.HexIsValid ? Visibility.Collapsed : Visibility.Visible;
             resourceRow.Visibility = model.CanUseResource ? Visibility.Visible : Visibility.Collapsed;
-            _plane.InvalidateVisual(); _hue.InvalidateVisual(); _alpha.InvalidateVisual();
+            _plane.InvalidateVisual();
+            _hue.InvalidateVisual();
+            _alpha.InvalidateVisual();
         }
         model.PropertyChanged += (_, e) =>
         {
@@ -95,10 +106,28 @@ internal sealed class XamlColourPicker : Border
         };
         Refresh();
         ShowProjectColours();
-        Loaded += (_, _) => { hex.Focus(); hex.SelectAll(); };
+        Loaded += (_, _) =>
+        {
+            hex.Focus();
+            hex.SelectAll();
+        };
         // After the number boxes and the hex box have taken what was typed, so Enter accepts what is shown.
-        AddHandler(KeyDownEvent, new KeyEventHandler((_, e) => { if (e.Key == Key.Enter) { e.Handled = true; Accepted?.Invoke(); } }), handledEventsToo: true);
-        PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) { e.Handled = true; Cancelled?.Invoke(); } };
+        AddHandler(KeyDownEvent, new KeyEventHandler((_, e) =>
+        {
+            if (e.Key == Key.Enter)
+            {
+                e.Handled = true;
+                Accepted?.Invoke();
+            }
+        }), handledEventsToo: true);
+        PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Escape)
+            {
+                e.Handled = true;
+                Cancelled?.Invoke();
+            }
+        };
     }
 
     public XamlColourPickerModel Model { get; }
@@ -120,7 +149,11 @@ internal sealed class XamlColourPicker : Border
                 + (use.Uses == 1 ? " · used once" : $" · used {use.Uses} times");
             var colour = use.Colour;
             chip.MouseLeftButtonDown += (_, e) => e.Handled = true;
-            chip.MouseLeftButtonUp += (_, e) => { e.Handled = true; Model.SetColour(colour); };
+            chip.MouseLeftButtonUp += (_, e) =>
+            {
+                e.Handled = true;
+                Model.SetColour(colour);
+            };
             _projectColours.Children.Add(chip);
         }
         _projectCaption.Visibility = _projectColours.Visibility = Model.ProjectColours.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -174,8 +207,17 @@ internal sealed class XamlColourPlane(XamlColourPickerModel model) : FrameworkEl
     private static readonly Brush Darken = Frozen(new LinearGradientBrush(Color.FromArgb(0, 0, 0, 0), Colors.Black, 90));
     private static readonly Pen Outer = (Pen)Frozen(new Pen(Brushes.Black, 2.5)), Inner = (Pen)Frozen(new Pen(Brushes.White, 1.5));
 
-    internal static Freezable Frozen(Freezable value) { value.Freeze(); return value; }
-    private static Brush Frozen(Brush brush) { brush.Freeze(); return brush; }
+    internal static Freezable Frozen(Freezable value)
+    {
+        value.Freeze();
+        return value;
+    }
+
+    private static Brush Frozen(Brush brush)
+    {
+        brush.Freeze();
+        return brush;
+    }
 
     protected override void OnRender(DrawingContext context)
     {
@@ -188,9 +230,24 @@ internal sealed class XamlColourPlane(XamlColourPickerModel model) : FrameworkEl
         context.DrawEllipse(null, Inner, point, 5, 5);
     }
 
-    protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e) { e.Handled = true; CaptureMouse(); Pick(e); }
-    protected override void OnMouseMove(MouseEventArgs e) { if (IsMouseCaptured) Pick(e); }
-    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e) { e.Handled = true; ReleaseMouseCapture(); }
+    protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        CaptureMouse();
+        Pick(e);
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        if (IsMouseCaptured) Pick(e);
+    }
+
+    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        ReleaseMouseCapture();
+    }
+
     private void Pick(MouseEventArgs e)
     {
         var point = e.GetPosition(this);
@@ -230,9 +287,24 @@ internal sealed class XamlColourBar(XamlColourPickerModel model, bool isAlpha) :
         return brush;
     }
 
-    protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e) { e.Handled = true; CaptureMouse(); Pick(e); }
-    protected override void OnMouseMove(MouseEventArgs e) { if (IsMouseCaptured) Pick(e); }
-    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e) { e.Handled = true; ReleaseMouseCapture(); }
+    protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        CaptureMouse();
+        Pick(e);
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        if (IsMouseCaptured) Pick(e);
+    }
+
+    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        ReleaseMouseCapture();
+    }
+
     private void Pick(MouseEventArgs e)
     {
         if (ActualHeight <= 0) return;

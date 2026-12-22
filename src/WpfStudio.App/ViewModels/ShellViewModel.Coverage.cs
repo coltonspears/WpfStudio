@@ -41,13 +41,20 @@ public sealed partial class ShellViewModel
         return Task.CompletedTask;
     }
 
-    [RelayCommand] private Task NextUncoveredAsync() => UncoveredAsync(forward: true);
-    [RelayCommand] private Task PreviousUncoveredAsync() => UncoveredAsync(forward: false);
+    [RelayCommand]
+    private Task NextUncoveredAsync() => UncoveredAsync(forward: true);
+
+    [RelayCommand]
+    private Task PreviousUncoveredAsync() => UncoveredAsync(forward: false);
 
     /// <summary>Moves the caret to the next stretch of code in this file that the last coverage run did not fully reach.</summary>
     private Task UncoveredAsync(bool forward)
     {
-        if (ActiveDocument is not { } document) { Status = "Open a file first"; return Task.CompletedTask; }
+        if (ActiveDocument is not { } document)
+        {
+            Status = "Open a file first";
+            return Task.CompletedTask;
+        }
         if (document.Coverage is null)
         {
             Status = !Coverage.HasResult ? "Run tests with coverage first" : !Coverage.ShowInEditor ? "Coverage is hidden in the editor. Show it to go through it." : "The last coverage run did not measure this file";

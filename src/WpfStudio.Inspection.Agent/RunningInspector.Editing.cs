@@ -25,8 +25,10 @@ internal sealed partial class RunningInspector
     {
         public Dictionary<string, ObservedProperty> Properties = new(StringComparer.Ordinal);
     }
+
     private sealed record ObservedProperty(DependencyProperty Property, string Token, long Revision, PropertyState State,
         bool CanApply, string? UnavailableReason);
+
     private sealed class EditOperation(string fingerprint, string id)
     {
         public string Fingerprint { get; } = fingerprint;
@@ -115,7 +117,10 @@ internal sealed partial class RunningInspector
                 return new(result.Success, result.Error);
             }, cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception exception) { return new(false, Limit(exception.GetBaseException().Message, 1500)); }
+        catch (Exception exception)
+        {
+            return new(false, Limit(exception.GetBaseException().Message, 1500));
+        }
     }
 
     public Task<InspectionPropertyEditResult> GetEditStatusAsync(InspectionEditStatusRequest request)
@@ -206,8 +211,14 @@ internal sealed partial class RunningInspector
                 return CompleteEdit(new(request.OperationId, result.Conflict ? "Conflict" : "Unknown", Error: result.Error));
             InspectionElement? element = null;
             string? refreshError = null;
-            try { element = ReadElement(new(request.Revision, request.NodeId), target, CancellationToken.None); }
-            catch (Exception exception) { refreshError = "The edit completed, but refreshing its properties failed: " + Limit(exception.GetBaseException().Message, 1000); }
+            try
+            {
+                element = ReadElement(new(request.Revision, request.NodeId), target, CancellationToken.None);
+            }
+            catch (Exception exception)
+            {
+                refreshError = "The edit completed, but refreshing its properties failed: " + Limit(exception.GetBaseException().Message, 1000);
+            }
             return CompleteEdit(new(request.OperationId, request.Reset ? "Reset" : "Applied", element, refreshError));
         }
         catch (Exception exception)
@@ -221,7 +232,11 @@ internal sealed partial class RunningInspector
             // Restore after they finish even if disposal's weak-index pass ran
             // before the shared engine registered this newly applied override.
             if (_editingDisposed && target is not null)
-                try { _propertyEdits.ResetAll(target); } catch (Exception) { }
+                try
+                {
+                    _propertyEdits.ResetAll(target);
+                }
+                catch (Exception) { }
         }
     }
 
@@ -281,9 +296,20 @@ internal sealed partial class RunningInspector
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(2));
-        var operation = dispatcher.InvokeAsync(() => { timeout.Token.ThrowIfCancellationRequested(); return action(); }, DispatcherPriority.Background, timeout.Token);
-        try { return await operation.Task.WaitAsync(timeout.Token).ConfigureAwait(false); }
-        catch { operation.Abort(); throw; }
+        var operation = dispatcher.InvokeAsync(() =>
+        {
+            timeout.Token.ThrowIfCancellationRequested();
+            return action();
+        }, DispatcherPriority.Background, timeout.Token);
+        try
+        {
+            return await operation.Task.WaitAsync(timeout.Token).ConfigureAwait(false);
+        }
+        catch
+        {
+            operation.Abort();
+            throw;
+        }
     }
 
     private async Task RestorePropertyEditsAsync()
@@ -301,7 +327,11 @@ internal sealed partial class RunningInspector
                 var operation = dispatcher.InvokeAsync(() =>
                 {
                     if (weak.TryGetTarget(out var alive))
-                        try { engine.ResetAll(alive); } catch (Exception) { }
+                        try
+                        {
+                            engine.ResetAll(alive);
+                        }
+                        catch (Exception) { }
                 }, DispatcherPriority.Send);
                 pending.Add(WaitForRestoreAsync(operation.Task));
             }
@@ -312,7 +342,10 @@ internal sealed partial class RunningInspector
 
     private static async Task WaitForRestoreAsync(Task operation)
     {
-        try { await operation.WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false); }
+        try
+        {
+            await operation.WaitAsync(TimeSpan.FromSeconds(2)).ConfigureAwait(false);
+        }
         catch (Exception) { } // Keep weak cleanup queued for a suspended dispatcher.
     }
 
@@ -353,6 +386,7 @@ internal sealed partial class RunningInspector
         bool Composite, BindingPathStateReader.CachedIdentity? PathIdentity)
     {
         public bool Observable => Composite || PathIdentity is not null;
+
         public bool SameAs(ExpressionState other) => Identity.SameAs(other.Identity) && Status == other.Status
             && Source.SameAs(other.Source) && ResolvedSource.SameAs(other.ResolvedSource) && Composite == other.Composite
             && (Composite || PathIdentity?.Matches(other.PathIdentity) == true);
@@ -362,6 +396,7 @@ internal sealed partial class RunningInspector
     {
         private object? _scalar;
         private WeakReference<object>? _reference;
+
         public static ValueStamp Create(object? value) => value switch
         {
             null => new(),
@@ -369,6 +404,7 @@ internal sealed partial class RunningInspector
                 or DateTime or DateTimeOffset or TimeSpan or Guid or Enum or Thickness or CornerRadius or GridLength or Point or Size or Rect or Color => new() { _scalar = value },
             _ => new() { _reference = new(value) }
         };
+
         public bool SameAs(ValueStamp other)
         {
             if (_reference is not null || other._reference is not null)

@@ -40,7 +40,10 @@ public sealed class AppLogsViewModelTests : IDisposable
     {
         // Ends each view model's reading before its files go.
         foreach (var host in _hosts) host.Stop();
-        try { Directory.Delete(_root, recursive: true); }
+        try
+        {
+            Directory.Delete(_root, recursive: true);
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
@@ -298,9 +301,19 @@ public sealed class AppLogsViewModelTests : IDisposable
             SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(dispatcher));
             dispatcher.BeginInvoke(async () =>
             {
-                try { await test(); completion.SetResult(); }
-                catch (Exception exception) { completion.SetException(exception); }
-                finally { dispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
+                try
+                {
+                    await test();
+                    completion.SetResult();
+                }
+                catch (Exception exception)
+                {
+                    completion.SetException(exception);
+                }
+                finally
+                {
+                    dispatcher.BeginInvokeShutdown(DispatcherPriority.Background);
+                }
             });
             Dispatcher.Run();
         }) { IsBackground = true };
@@ -329,8 +342,19 @@ public sealed class AppLogsViewModelTests : IDisposable
         public IEnumerable<string> SolutionFiles() => SolutionFileList;
         public CancellationToken Lifetime => _life.Token;
         public Task<string?> BrowseAppLogAsync(string? initialDirectory) => Task.FromResult(Browsed);
-        public Task ShowAppLogSourceAsync(string path, int line) { Shown.Add((path, line)); return Task.CompletedTask; }
-        public bool CopyAppLogText(string text) { Copied.Add(text); return true; }
+
+        public Task ShowAppLogSourceAsync(string path, int line)
+        {
+            Shown.Add((path, line));
+            return Task.CompletedTask;
+        }
+
+        public bool CopyAppLogText(string text)
+        {
+            Copied.Add(text);
+            return true;
+        }
+
         public void ShowStatus(string status) => Statuses.Add(status);
         public void AppLogsOpenChanged(bool isOpen) => OpenChanges.Add(isOpen);
         public void ReportFault(Exception fault) => Faults.Add(fault);

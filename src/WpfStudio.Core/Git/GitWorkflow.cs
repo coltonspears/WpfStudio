@@ -43,7 +43,11 @@ public static class GitWorkflow
         var arguments = new List<string> { "stash", "push" };
         if (includeUntracked) arguments.Add("--include-untracked");
         if (keepIndex) arguments.Add("--keep-index");
-        if (!string.IsNullOrWhiteSpace(message)) { arguments.Add("--message"); arguments.Add(message.Trim()); }
+        if (!string.IsNullOrWhiteSpace(message))
+        {
+            arguments.Add("--message");
+            arguments.Add(message.Trim());
+        }
         return [.. arguments];
     }
 
@@ -105,17 +109,29 @@ public sealed record GitDiscardPlan(IReadOnlyList<string> FromIndex, IReadOnlyLi
     /// <param name="hasHead">False in a repository without commits, where every staged file is new.</param>
     public static GitDiscardPlan Create(IEnumerable<(GitChange Change, bool IncludeStaged)> changes, bool hasHead)
     {
-        var fromIndex = new List<string>(); var fromHead = new List<string>(); var remove = new List<string>(); var recycle = new List<string>(); var refused = new List<string>();
+        var fromIndex = new List<string>();
+        var fromHead = new List<string>();
+        var remove = new List<string>();
+        var recycle = new List<string>();
+        var refused = new List<string>();
         foreach (var (change, staged) in changes)
         {
             var intentToAdd = change.IndexStatus == ' ' && change.WorkTreeStatus == 'A';
             if (change.IsConflict) refused.Add(change.Path);
             else if (change.IndexStatus == '?') recycle.Add(change.Path);
-            else if (intentToAdd) { recycle.Add(change.Path); remove.Add(change.Path); }
-            else if (!staged) { if (change.WorkTreeStatus != ' ') fromIndex.Add(change.Path); }
+            else if (intentToAdd)
+            {
+                recycle.Add(change.Path);
+                remove.Add(change.Path);
+            }
+            else if (!staged)
+            {
+                if (change.WorkTreeStatus != ' ') fromIndex.Add(change.Path);
+            }
             else if (!hasHead || change.IndexStatus is 'A' or 'C' or 'R')
             {
-                recycle.Add(change.Path); remove.Add(change.Path);
+                recycle.Add(change.Path);
+                remove.Add(change.Path);
                 if (change.IndexStatus == 'R' && change.OriginalPath is { } original && hasHead) fromHead.Add(original);
             }
             else fromHead.Add(change.Path);

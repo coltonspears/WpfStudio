@@ -20,44 +20,86 @@ public sealed partial class ImageDocumentViewModel(string path) : ObservableObje
     public string FilePath { get; } = Path.GetFullPath(path);
     public string ContentId => FilePath;
     public string Title => Path.GetFileName(FilePath);
-    [ObservableProperty] public partial bool IsPinned { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsPinned { get; set; }
+
     /// <summary>The folder relative to the workspace, as editors show it.</summary>
-    [ObservableProperty] public partial string Location { get; set; } = "";
+    [ObservableProperty]
+    public partial string Location { get; set; } = "";
 
     /// <summary>The picture on show: frozen, so any thread and any view may use it.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasImage))] public partial BitmapSource? Image { get; private set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasImage))]
+    public partial BitmapSource? Image { get; private set; }
+
     public bool HasImage => Image is not null;
+
     /// <summary>An icon's sizes or a scan's pages; a single picture leaves nothing to choose.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasFrames))] public partial IReadOnlyList<ImageFrame> Frames { get; private set; } = [];
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasFrames))]
+    public partial IReadOnlyList<ImageFrame> Frames { get; private set; } = [];
+
     public bool HasFrames => Frames.Count > 1;
-    [ObservableProperty] public partial ImageFrame? SelectedFrame { get; set; }
+
+    [ObservableProperty]
+    public partial ImageFrame? SelectedFrame { get; set; }
+
     /// <summary>Size, format and file length, for the bar above the picture.</summary>
-    [ObservableProperty] public partial string Details { get; private set; } = "Loading…";
+    [ObservableProperty]
+    public partial string Details { get; private set; } = "Loading…";
+
     /// <summary>Why there is no picture, or empty.</summary>
-    [ObservableProperty] public partial string Error { get; private set; } = "";
+    [ObservableProperty]
+    public partial string Error { get; private set; } = "";
+
     /// <summary>The file is gone; what is shown is the last that was read of it.</summary>
-    [ObservableProperty] public partial bool IsMissing { get; private set; }
+    [ObservableProperty]
+    public partial bool IsMissing { get; private set; }
 
     /// <summary>Screen pixels per picture pixel. While the picture is fitted, the view sets it to what fits.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ZoomLabel))] public partial double Zoom { get; private set; } = 1;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ZoomLabel))]
+    public partial double Zoom { get; private set; } = 1;
+
     /// <summary>The picture follows the size of its tab. A picture that fits already is shown in its own size, not enlarged.</summary>
-    [ObservableProperty] public partial bool IsFitted { get; set; } = true;
+    [ObservableProperty]
+    public partial bool IsFitted { get; set; } = true;
+
     public string ZoomLabel => Zoom.ToString("P0", System.Globalization.CultureInfo.CurrentCulture);
 
-    [RelayCommand] private void Fit() => IsFitted = true;
-    [RelayCommand] private void ShowActualSize() => ZoomTo(1);
-    [RelayCommand] private void ZoomIn() => ZoomTo(ZoomSteps.FirstOrDefault(step => step > Zoom * 1.001, MaximumZoom));
-    [RelayCommand] private void ZoomOut() => ZoomTo(ZoomSteps.LastOrDefault(step => step < Zoom / 1.001, MinimumZoom));
-    public void ZoomTo(double zoom) { IsFitted = false; Zoom = Math.Clamp(zoom, MinimumZoom, MaximumZoom); }
+    [RelayCommand]
+    private void Fit() => IsFitted = true;
+
+    [RelayCommand]
+    private void ShowActualSize() => ZoomTo(1);
+
+    [RelayCommand]
+    private void ZoomIn() => ZoomTo(ZoomSteps.FirstOrDefault(step => step > Zoom * 1.001, MaximumZoom));
+
+    [RelayCommand]
+    private void ZoomOut() => ZoomTo(ZoomSteps.LastOrDefault(step => step < Zoom / 1.001, MinimumZoom));
+
+    public void ZoomTo(double zoom)
+    {
+        IsFitted = false;
+        Zoom = Math.Clamp(zoom, MinimumZoom, MaximumZoom);
+    }
 
     /// <summary>
     /// Shows a file in quick look, which lies over the tab and has what a tab does not: the colour under the pointer, the
     /// picture's pack URI and XAML, and the other pictures of its folder. Given by whoever opens the tab.
     /// </summary>
     public Func<string, Task>? QuickLook { get; init; }
-    [RelayCommand] private Task ShowQuickLookAsync() => QuickLook?.Invoke(FilePath) ?? Task.CompletedTask;
+
+    [RelayCommand]
+    private Task ShowQuickLookAsync() => QuickLook?.Invoke(FilePath) ?? Task.CompletedTask;
+
     /// <summary>The view's answer to <see cref="IsFitted"/>: how large the picture can be in the room there is.</summary>
-    public void FitTo(double zoom) { if (IsFitted) Zoom = Math.Clamp(Math.Min(zoom, 1), MinimumZoom, MaximumZoom); }
+    public void FitTo(double zoom)
+    {
+        if (IsFitted) Zoom = Math.Clamp(Math.Min(zoom, 1), MinimumZoom, MaximumZoom);
+    }
 
     /// <summary>Reads the file, or reads it again. What is wrong with it is shown in its tab.</summary>
     public async Task LoadAsync(CancellationToken cancel)
@@ -78,17 +120,29 @@ public sealed partial class ImageDocumentViewModel(string path) : ObservableObje
             _loaded = stamp;
             _file = file.Frames.Count > 1 ? file : null;
             _settingFrames = true;
-            try { Frames = file.Frames; SelectedFrame = frame; }
-            finally { _settingFrames = false; }
-            Image = image; Error = ""; IsMissing = false;
+            try
+            {
+                Frames = file.Frames;
+                SelectedFrame = frame;
+            }
+            finally
+            {
+                _settingFrames = false;
+            }
+            Image = image;
+            Error = "";
+            IsMissing = false;
             Details = Describe(file, frame, image);
         }
         catch (Exception exception) when (exception is InvalidDataException or IOException or UnauthorizedAccessException)
         {
             if (load != _load) return;
             // Without a time to compare with, the next change or visit reads the file again.
-            _loaded = null; _file = null;
-            Image = null; Details = ""; Error = exception.Message;
+            _loaded = null;
+            _file = null;
+            Image = null;
+            Details = "";
+            Error = exception.Message;
         }
     }
 
@@ -96,13 +150,26 @@ public sealed partial class ImageDocumentViewModel(string path) : ObservableObje
     public async Task RefreshAsync(CancellationToken cancel)
     {
         var stamp = await Task.Run(Stamp, cancel);
-        if (stamp is null) { IsMissing = true; return; }
-        if (stamp == _loaded) { IsMissing = false; return; }
+        if (stamp is null)
+        {
+            IsMissing = true;
+            return;
+        }
+        if (stamp == _loaded)
+        {
+            IsMissing = false;
+            return;
+        }
         await LoadAsync(cancel);
     }
 
-    partial void OnSelectedFrameChanged(ImageFrame? value) { if (value is not null && !_settingFrames) ShowFrameCommand.Execute(value); }
-    [RelayCommand(AllowConcurrentExecutions = true)] private async Task ShowFrameAsync(ImageFrame frame)
+    partial void OnSelectedFrameChanged(ImageFrame? value)
+    {
+        if (value is not null && !_settingFrames) ShowFrameCommand.Execute(value);
+    }
+
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private async Task ShowFrameAsync(ImageFrame frame)
     {
         if (_file is not { } file) return;
         var load = ++_load;
@@ -110,9 +177,19 @@ public sealed partial class ImageDocumentViewModel(string path) : ObservableObje
         {
             var image = await Task.Run(() => file.Decode(frame));
             if (load != _load) return;
-            Image = image; Error = ""; Details = Describe(file, frame, image);
+            Image = image;
+            Error = "";
+            Details = Describe(file, frame, image);
         }
-        catch (InvalidDataException exception) { if (load == _load) { Image = null; Details = ""; Error = exception.Message; } }
+        catch (InvalidDataException exception)
+        {
+            if (load == _load)
+            {
+                Image = null;
+                Details = "";
+                Error = exception.Message;
+            }
+        }
     }
 
     /// <summary>The size is the shown picture's: a photograph taken with the camera on its side is stored lying down.</summary>

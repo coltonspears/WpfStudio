@@ -23,7 +23,15 @@ public sealed class CrossProjectNavigationTests : IAsyncLifetime
         return Task.CompletedTask;
     }
 
-    public Task DisposeAsync() { try { Directory.Delete(_root, true); } catch (IOException) { } return Task.CompletedTask; }
+    public Task DisposeAsync()
+    {
+        try
+        {
+            Directory.Delete(_root, true);
+        }
+        catch (IOException) { }
+        return Task.CompletedTask;
+    }
 
     private async Task<string> WriteAsync(string libraryFrameworks, bool listLibrary = true)
     {

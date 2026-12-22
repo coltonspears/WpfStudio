@@ -18,10 +18,16 @@ public sealed partial class DebuggerViewModel
     public partial string ImmediateInput { get; set; } = "";
 
     [RelayCommand]
-    private void ImmediatePrevious() { if (immediateHistory.Previous(ImmediateInput) is { } line) ImmediateInput = line; }
+    private void ImmediatePrevious()
+    {
+        if (immediateHistory.Previous(ImmediateInput) is { } line) ImmediateInput = line;
+    }
 
     [RelayCommand]
-    private void ImmediateNext() { if (immediateHistory.Next() is { } line) ImmediateInput = line; }
+    private void ImmediateNext()
+    {
+        if (immediateHistory.Next() is { } line) ImmediateInput = line;
+    }
 
     [RelayCommand]
     private void ClearImmediate() => ImmediateResults.Clear();
@@ -39,7 +45,11 @@ public sealed partial class DebuggerViewModel
         if (command is ImmediateCommand.Nothing) return;
         immediateHistory.Add(line);
         ImmediateInput = "";
-        if (!IsStopped || SelectedFrame is not { } frame) { PrintImmediate(new(line, "Pause the program to evaluate expressions.", null, 0) { IsError = true }); return; }
+        if (!IsStopped || SelectedFrame is not { } frame)
+        {
+            PrintImmediate(new(line, "Pause the program to evaluate expressions.", null, 0) { IsError = true });
+            return;
+        }
         var version = stopVersion;
         DebugVariableViewModel result;
         try
@@ -57,7 +67,10 @@ public sealed partial class DebuggerViewModel
                 result = Expression(expression, value.Value, value.Type.Length == 0 ? null : value.Type, value.VariablesReference, frame.Id);
             }
         }
-        catch (Exception ex) when (ex is not OperationCanceledException) { result = new(line, ex.Message, null, 0) { IsError = true }; }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            result = new(line, ex.Message, null, 0) { IsError = true };
+        }
         PrintImmediate(result);
         if (!result.IsError && ImmediateCommand.MayChangeState(line) && version == stopVersion && IsStopped && SelectedFrame?.Id == frame.Id) await RefreshValuesAsync(frame);
     });

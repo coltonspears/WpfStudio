@@ -115,18 +115,25 @@ public static partial class ProjectPropertyRules
 
     [GeneratedRegex(@"^\d+(\.\d+){1,3}(-[0-9A-Za-z][0-9A-Za-z.-]*)?(\+[0-9A-Za-z.-]+)?$")]
     private static partial Regex PackageVersionPattern();
+
     [GeneratedRegex(@"^\d+\.(\d+|\*)(\.(\d+|\*)){0,2}$")]
     private static partial Regex AssemblyVersionPattern();
+
     [GeneratedRegex(@"^\d+(\.\d+){0,3}$")]
     private static partial Regex FileVersionPattern();
+
     [GeneratedRegex(@"^@?[\p{L}_][\p{L}\p{Nd}_]*$")]
     private static partial Regex IdentifierPattern();
+
     [GeneratedRegex(@"^[A-Za-z0-9_][A-Za-z0-9_.-]*$")]
     private static partial Regex PackageIdPattern();
+
     [GeneratedRegex(@"^(net\d+\.\d+(-[a-z]+(\d+(\.\d+){0,3})?)?|net[1-4]\d{1,2}|netcoreapp\d\.\d|netstandard\d\.\d)$", RegexOptions.IgnoreCase)]
     private static partial Regex TargetFrameworkPattern();
+
     [GeneratedRegex(@"^v\d\.\d(\.\d)?$")]
     private static partial Regex FrameworkVersionPattern();
+
     [GeneratedRegex(@"^([A-Za-z]{1,8})?\d{1,6}$")]
     private static partial Regex WarningPattern();
 

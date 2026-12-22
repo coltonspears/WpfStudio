@@ -123,7 +123,11 @@ public sealed class WorkspaceOperationTests
         test.Shell.Workspace = new(Path.Combine(test.Root, "App.csproj"), "Test", [], []);
         var release = new TaskCompletionSource();
         var reached = new TaskCompletionSource();
-        test.Dialogs.WhileConfirming = _ => { reached.TrySetResult(); return release.Task; };
+        test.Dialogs.WhileConfirming = _ =>
+        {
+            reached.TrySetResult();
+            return release.Task;
+        };
         var build = test.Shell.BuildCommand.ExecuteAsync(null);
         await reached.Task.WaitAsync(Patience);
         return (build, release);
@@ -202,7 +206,10 @@ public sealed class WorkspaceOperationTests
             Assert.False(test.Shell.Debugger.IsActive);
             Assert.True(test.Shell.DebugCommand.ExecutionTask!.IsCompletedSuccessfully);
         }
-        finally { File.Delete(adapter); }
+        finally
+        {
+            File.Delete(adapter);
+        }
     }
 
     [Theory]
@@ -329,7 +336,10 @@ public sealed class WorkspaceOperationTests
         await using var test = new ShellTestContext(configure: services => services.AddSingleton(new WorkspaceClient(Path.Combine(Path.GetTempPath(), "no-such-host.dll"))));
         var (build, release) = await HoldTheGateAsync(test);
         var statuses = new List<string>();
-        test.Shell.PropertyChanged += (_, args) => { if (args.PropertyName == nameof(ShellViewModel.Status)) statuses.Add(test.Shell.Status); };
+        test.Shell.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(ShellViewModel.Status)) statuses.Add(test.Shell.Status);
+        };
 
         await test.Shell.ReloadWorkspaceCommand.ExecuteAsync(null);
         Assert.DoesNotContain("Updating project context…", statuses);
@@ -359,13 +369,21 @@ public sealed class WorkspaceOperationTests
             test.Shell.Workspace = new(startup.ProjectPath, "Test", [startup], []);
             test.Shell.StartupProject = startup;
             var statuses = new List<string>();
-            test.Shell.PropertyChanged += (_, args) => { if (args.PropertyName == nameof(ShellViewModel.Status)) statuses.Add(test.Shell.Status); };
+            test.Shell.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName == nameof(ShellViewModel.Status)) statuses.Add(test.Shell.Status);
+            };
 
             TaskCompletionSource installAnswered = new(), saveAnswered = new(), installAsked = new(), saveAsked = new();
             test.Dialogs.WhileConfirming = title =>
             {
-                if (title == "Install the debugger") { installAsked.TrySetResult(); return installAnswered.Task; }
-                saveAsked.TrySetResult(); return saveAnswered.Task;
+                if (title == "Install the debugger")
+                {
+                    installAsked.TrySetResult();
+                    return installAnswered.Task;
+                }
+                saveAsked.TrySetResult();
+                return saveAnswered.Task;
             };
             var debug = test.Shell.DebugCommand.ExecuteAsync(null);
             await installAsked.Task.WaitAsync(Patience);
@@ -388,7 +406,10 @@ public sealed class WorkspaceOperationTests
             await build.WaitAsync(Patience);
             Assert.False(test.Shell.IsBusy);
         }
-        finally { File.Delete(adapter); }
+        finally
+        {
+            File.Delete(adapter);
+        }
     }
 
     [Fact]
@@ -423,6 +444,7 @@ public sealed class WorkspaceOperationTests
     {
         public string Description => "the test adapter";
         public string? Locate() => path;
+
         public async Task<string> InstallAsync(IProgress<string>? progress = null, CancellationToken cancellationToken = default)
         {
             await File.WriteAllTextAsync(path, "", cancellationToken);

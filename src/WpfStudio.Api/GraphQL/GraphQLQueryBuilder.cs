@@ -225,6 +225,7 @@ public static class GraphQLQueryBuilder
         private readonly Dictionary<string, string> _existing = operation?.Variables.Where(variable => !variable.Name.IsMissing)
             .GroupBy(variable => variable.Name.Value).ToDictionary(group => group.Key, group => group.First().Type?.ToTypeRef().ToString() ?? "", StringComparer.Ordinal)
             ?? new Dictionary<string, string>(StringComparer.Ordinal);
+
         public List<GraphQLAddedVariable> Added { get; } = [];
 
         public string Allocate(string name, GraphQLTypeRef type)
@@ -233,8 +234,16 @@ public static class GraphQLQueryBuilder
             for (int n = 1; ; n++)
             {
                 var candidate = n == 1 ? name : name + n;
-                if (_existing.TryGetValue(candidate, out var existingType)) { if (existingType == wanted) return candidate; continue; }
-                if (Added.FirstOrDefault(added => added.Name == candidate) is { } already) { if (already.Type.ToString() == wanted) return candidate; continue; }
+                if (_existing.TryGetValue(candidate, out var existingType))
+                {
+                    if (existingType == wanted) return candidate;
+                    continue;
+                }
+                if (Added.FirstOrDefault(added => added.Name == candidate) is { } already)
+                {
+                    if (already.Type.ToString() == wanted) return candidate;
+                    continue;
+                }
                 Added.Add(new GraphQLAddedVariable(candidate, type));
                 return candidate;
             }
@@ -274,9 +283,15 @@ public static class GraphQLQueryBuilder
     {
         switch (value)
         {
-            case GraphQLVariableValue variable: names.Add(variable.Name.Value); break;
-            case GraphQLListValue list: foreach (var item in list.Items) Collect(item, names); break;
-            case GraphQLObjectValue objectValue: foreach (var field in objectValue.Fields) Collect(field.Value, names); break;
+            case GraphQLVariableValue variable:
+                names.Add(variable.Name.Value);
+                break;
+            case GraphQLListValue list:
+                foreach (var item in list.Items) Collect(item, names);
+                break;
+            case GraphQLObjectValue objectValue:
+                foreach (var field in objectValue.Fields) Collect(field.Value, names);
+                break;
         }
     }
 
@@ -332,7 +347,10 @@ public static class GraphQLQueryBuilder
                 if (JsonNode.Parse(json, documentOptions: new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip }) is not JsonObject parsed) return json;
                 values = parsed;
             }
-            catch (JsonException) { return json; }
+            catch (JsonException)
+            {
+                return json;
+            }
         }
         var changed = false;
         foreach (var variable in variables)

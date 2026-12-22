@@ -31,8 +31,16 @@ public sealed class ShellRecycleBin : IRecycleBin
             Flags = NativeMethods.FofAllowUndo | NativeMethods.FofNoConfirmation | NativeMethods.FofWantNukeWarning
         };
         var result = NativeMethods.SHFileOperation(ref operation);
-        if (operation.AnyOperationsAborted) { error = "The delete was cancelled. Nothing more was deleted."; return false; }
-        if (result != 0) { error = $"Windows could not move the items to the Recycle Bin (error 0x{result:X}). Close programs that use them and try again."; return false; }
+        if (operation.AnyOperationsAborted)
+        {
+            error = "The delete was cancelled. Nothing more was deleted.";
+            return false;
+        }
+        if (result != 0)
+        {
+            error = $"Windows could not move the items to the Recycle Bin (error 0x{result:X}). Close programs that use them and try again.";
+            return false;
+        }
         return true;
     }
 
@@ -46,12 +54,22 @@ public sealed class ShellRecycleBin : IRecycleBin
         {
             public nint Window;
             public uint Function;
-            [MarshalAs(UnmanagedType.LPWStr)] public string From;
-            [MarshalAs(UnmanagedType.LPWStr)] public string? To;
+
+            [MarshalAs(UnmanagedType.LPWStr)]
+            public string From;
+
+            [MarshalAs(UnmanagedType.LPWStr)]
+            public string? To;
+
             public ushort Flags;
-            [MarshalAs(UnmanagedType.Bool)] public bool AnyOperationsAborted;
+
+            [MarshalAs(UnmanagedType.Bool)]
+            public bool AnyOperationsAborted;
+
             public nint NameMappings;
-            [MarshalAs(UnmanagedType.LPWStr)] public string? ProgressTitle;
+
+            [MarshalAs(UnmanagedType.LPWStr)]
+            public string? ProgressTitle;
         }
 
         [DllImport("shell32.dll", CharSet = CharSet.Unicode, EntryPoint = "SHFileOperationW")]

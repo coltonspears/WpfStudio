@@ -31,6 +31,7 @@ public sealed record BlameChange(BlameLine Commit, int Lines);
 public sealed record BlameHistory(IReadOnlyList<BlameChange> Changes, int UncommittedLines)
 {
     public BlameLine? Latest => Changes.FirstOrDefault()?.Commit;
+
     public int Authors => Changes.Select(change => change.Commit.AuthorEmail.Length > 0 ? change.Commit.AuthorEmail : change.Commit.Author)
         .Distinct(StringComparer.OrdinalIgnoreCase).Count();
 
@@ -58,7 +59,11 @@ public static class GitBlame
         for (var line = first; line <= last; line++)
         {
             var entry = blame[line - 1];
-            if (entry.IsUncommitted) { uncommitted++; continue; }
+            if (entry.IsUncommitted)
+            {
+                uncommitted++;
+                continue;
+            }
             counts[entry.Commit] = counts.TryGetValue(entry.Commit, out var known) ? (known.Line, known.Count + 1) : (entry, 1);
         }
         return new(counts.Values.OrderByDescending(item => item.Line.Time).Select(item => new BlameChange(item.Line, item.Count)).ToArray(), uncommitted);

@@ -11,6 +11,7 @@ internal sealed class EditorHover
 {
     private readonly EditorSurface _owner;
     private CancellationTokenSource? _request;
+
     // Hover information is a popup the editor owns, below the pointer. A tooltip at the pointer covered the
     // text, ended the hover and reopened on the next one, so it flashed; ToolTipService could also close it.
     private readonly Popup _popup = new()
@@ -18,6 +19,7 @@ internal sealed class EditorHover
         Placement = PlacementMode.Mouse, StaysOpen = true, AllowsTransparency = true,
         PopupAnimation = PopupAnimation.None
     };
+
     private readonly Border _content = new();
 
     public EditorHover(EditorSurface owner)
@@ -31,7 +33,10 @@ internal sealed class EditorHover
         chrome.SetResourceReference(Border.BackgroundProperty, "RaisedBrush");
         chrome.SetResourceReference(Border.BorderBrushProperty, "StrongBorderBrush");
         _popup.Child = chrome;
-        _popup.MouseLeave += (_, _) => { if (!owner.IsMouseOver) Cancel(); };
+        _popup.MouseLeave += (_, _) =>
+        {
+            if (!owner.IsMouseOver) Cancel();
+        };
     }
 
 #pragma warning disable VSTHRD100 // A WPF event handler; the awaits below are guarded.
@@ -82,8 +87,12 @@ internal sealed class EditorHover
             }
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) { if (!token.IsCancellationRequested && vm == _owner.ViewModel) vm.LanguageStatus = ex.Message; }
+        catch (Exception ex)
+        {
+            if (!token.IsCancellationRequested && vm == _owner.ViewModel) vm.LanguageStatus = ex.Message;
+        }
     }
+
     public void OnMouseHoverStopped(object? sender, MouseEventArgs e)
     {
         // Moving onto the popup (to read or select from it) keeps it open.
@@ -92,7 +101,9 @@ internal sealed class EditorHover
 
     public void Cancel()
     {
-        _request?.Cancel(); _request?.Dispose(); _request = null;
+        _request?.Cancel();
+        _request?.Dispose();
+        _request = null;
         _popup.IsOpen = false;
     }
 
@@ -101,6 +112,10 @@ internal sealed class EditorHover
         if (parts.IsEmpty) return;
         // Updating an open popup in place avoids moving it when slower information arrives.
         _content.Child = new HoverCard(_owner).Build(parts);
-        if (!_popup.IsOpen) { _popup.PlacementTarget = _owner; _popup.IsOpen = true; }
+        if (!_popup.IsOpen)
+        {
+            _popup.PlacementTarget = _owner;
+            _popup.IsOpen = true;
+        }
     }
 }

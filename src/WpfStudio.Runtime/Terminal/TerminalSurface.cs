@@ -21,6 +21,7 @@ public sealed partial class TerminalSurface : ContentControl
     // One renderer per session across every surface that shows it. A session can end on any thread, and each surface belongs to the dispatcher that created it.
     private static readonly Lock RenderersGate = new();
     private static readonly Dictionary<ConPtySession, Renderer> Renderers = [];
+
     private static Renderer RendererFor(ConPtySession session, System.Windows.Threading.Dispatcher dispatcher, string profile)
     {
         lock (RenderersGate)
@@ -29,6 +30,7 @@ public sealed partial class TerminalSurface : ContentControl
             return renderer;
         }
     }
+
     /// <summary>Forgets the session's renderer, or only <paramref name="expected"/> when given, and returns it for disposal.</summary>
     private static Renderer? ForgetRenderer(ConPtySession session, Renderer? expected = null)
     {
@@ -39,6 +41,7 @@ public sealed partial class TerminalSurface : ContentControl
             return current;
         }
     }
+
     /// <summary>
     /// The folder renderers take their browser from; null, as WpfStudio leaves it, takes the installed WebView2 Runtime. Tests set it
     /// to start a renderer that cannot start. It goes to CreateAsync itself because the WEBVIEW2_BROWSER_EXECUTABLE_FOLDER variable is
@@ -56,11 +59,28 @@ public sealed partial class TerminalSurface : ContentControl
     public static void SetDataFolder(DependencyObject element, string? value) => element.SetValue(DataFolderProperty, value);
     internal string ProfileFolder => Path.Combine(GetDataFolder(this) is { Length: > 0 } folder ? folder : AppPaths.DataDirectory, "WebView2");
     public static readonly DependencyProperty SessionProperty = DependencyProperty.Register(nameof(Session), typeof(ConPtySession), typeof(TerminalSurface), new PropertyMetadata(null, Changed));
-    public ConPtySession? Session { get => (ConPtySession?)GetValue(SessionProperty); set => SetValue(SessionProperty, value); }
-    public TerminalSurface() { Loaded += (_, _) => Attach(); Unloaded += (_, _) => Content = null; }
-    private static void Changed(DependencyObject value, DependencyPropertyChangedEventArgs args) { var surface = (TerminalSurface)value; if (surface.IsLoaded) surface.Attach(); }
+
+    public ConPtySession? Session
+    {
+        get => (ConPtySession?)GetValue(SessionProperty);
+        set => SetValue(SessionProperty, value);
+    }
+
+    public TerminalSurface()
+    {
+        Loaded += (_, _) => Attach();
+        Unloaded += (_, _) => Content = null;
+    }
+
+    private static void Changed(DependencyObject value, DependencyPropertyChangedEventArgs args)
+    {
+        var surface = (TerminalSurface)value;
+        if (surface.IsLoaded) surface.Attach();
+    }
+
     // AttachAsync reports a renderer that cannot start; this covers it failing while it does.
     private void Attach() => AttachAsync().Forget(fault => _ = Dispatcher.BeginInvoke(() => Content = new TextBlock { Text = "Terminal renderer stopped: " + fault.Message, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(16) }));
+
     private async Task AttachAsync()
     {
         if (Session is not { } session || session.IsClosed) return;
@@ -90,7 +110,10 @@ public sealed partial class TerminalSurface : ContentControl
             if (ReferenceEquals(Session, session)) Content = RendererFailure(ex.Message);
         }
     }
-    [RelayCommand] private Task RetryRendererAsync() => AttachAsync();
+
+    [RelayCommand]
+    private Task RetryRendererAsync() => AttachAsync();
+
     private StackPanel RendererFailure(string reason) => new()
     {
         Margin = new Thickness(16),
@@ -114,6 +137,7 @@ public sealed partial class TerminalSurface : ContentControl
         private int disposed;
         public TerminalSurface? Owner { get; set; }
         public WebView2 Browser { get; } = new();
+
         public Renderer(ConPtySession session, System.Windows.Threading.Dispatcher dispatcher, string profile)
         {
             this.session = session;
@@ -122,21 +146,30 @@ public sealed partial class TerminalSurface : ContentControl
             session.Closed += OnSessionClosed;
             if (session.IsClosed) OnSessionClosed();
         }
+
         private void OnSessionClosed() => _ = dispatcher.BeginInvoke(() =>
         {
             ForgetRenderer(session, this);
             Dispose();
         });
+
         public Task InitializeAsync() => initialization ??= InitializeCoreAsync();
+
         private async Task InitializeCoreAsync()
         {
             var environment = await CoreWebView2Environment.CreateAsync(browserExecutableFolder: BrowserExecutableFolder, userDataFolder: profile);
             await Browser.EnsureCoreWebView2Async(environment);
             var core = Browser.CoreWebView2;
-            core.Settings.AreDevToolsEnabled = false; core.Settings.AreDefaultContextMenusEnabled = false; core.Settings.IsStatusBarEnabled = false;
-            core.Settings.AreHostObjectsAllowed = false; core.Settings.IsPasswordAutosaveEnabled = false;
+            core.Settings.AreDevToolsEnabled = false;
+            core.Settings.AreDefaultContextMenusEnabled = false;
+            core.Settings.IsStatusBarEnabled = false;
+            core.Settings.AreHostObjectsAllowed = false;
+            core.Settings.IsPasswordAutosaveEnabled = false;
             core.SetVirtualHostNameToFolderMapping("terminal.wpfstudio.local", Path.Combine(AppContext.BaseDirectory, "Assets", "Terminal"), CoreWebView2HostResourceAccessKind.DenyCors);
-            core.NavigationStarting += (_, e) => { if (!e.Uri.StartsWith("https://terminal.wpfstudio.local/", StringComparison.Ordinal)) e.Cancel = true; };
+            core.NavigationStarting += (_, e) =>
+            {
+                if (!e.Uri.StartsWith("https://terminal.wpfstudio.local/", StringComparison.Ordinal)) e.Cancel = true;
+            };
             core.NewWindowRequested += (_, e) => e.Handled = true;
             core.PermissionRequested += (_, e) => e.State = CoreWebView2PermissionState.Deny;
             core.WebMessageReceived += OnMessage;
@@ -145,6 +178,7 @@ public sealed partial class TerminalSurface : ContentControl
             await ready.Task.WaitAsync(TimeSpan.FromSeconds(20), lifetime.Token);
             PumpAsync().Forget();
         }
+
         private void OnMessage(object? sender, CoreWebView2WebMessageReceivedEventArgs args)
         {
             if (!args.Source.StartsWith("https://terminal.wpfstudio.local/", StringComparison.Ordinal)) return;
@@ -154,15 +188,32 @@ public sealed partial class TerminalSurface : ContentControl
                 var root = document.RootElement;
                 switch (root.GetProperty("type").GetString())
                 {
-                    case "ready": ready.TrySetResult(); break;
-                    case "ack": acknowledgement?.TrySetResult(); break;
-                    case "input": SendInputAsync(root.GetProperty("data").GetString() ?? "").Forget(); break;
-                    case "resize": session.Resize(root.GetProperty("cols").GetInt32(), root.GetProperty("rows").GetInt32()); break;
+                    case "ready":
+                        ready.TrySetResult();
+                        break;
+                    case "ack":
+                        acknowledgement?.TrySetResult();
+                        break;
+                    case "input":
+                        SendInputAsync(root.GetProperty("data").GetString() ?? "").Forget();
+                        break;
+                    case "resize":
+                        session.Resize(root.GetProperty("cols").GetInt32(), root.GetProperty("rows").GetInt32());
+                        break;
                 }
             }
             catch (Exception ex) when (ex is JsonException or InvalidOperationException or KeyNotFoundException or System.Runtime.InteropServices.COMException) { }
         }
-        private async Task SendInputAsync(string value) { try { await session.WriteAsync(value, lifetime.Token); } catch (Exception ex) when (ex is OperationCanceledException or System.Threading.Channels.ChannelClosedException) { } }
+
+        private async Task SendInputAsync(string value)
+        {
+            try
+            {
+                await session.WriteAsync(value, lifetime.Token);
+            }
+            catch (Exception ex) when (ex is OperationCanceledException or System.Threading.Channels.ChannelClosedException) { }
+        }
+
         private async Task PumpAsync()
         {
             var completedNormally = false;
@@ -180,7 +231,9 @@ public sealed partial class TerminalSurface : ContentControl
             }
             catch (Exception) when (lifetime.IsCancellationRequested) { }
             catch (Exception ex) when (ex is ObjectDisposedException or InvalidOperationException or TimeoutException or System.Runtime.InteropServices.COMException)
-            { await FailAsync("Terminal renderer stopped responding. " + ex.Message); }
+            {
+                await FailAsync("Terminal renderer stopped responding. " + ex.Message);
+            }
             finally
             {
                 if (!completedNormally || session.IsClosed || Volatile.Read(ref disposed) != 0)
@@ -191,6 +244,7 @@ public sealed partial class TerminalSurface : ContentControl
                 }
             }
         }
+
         private void ProcessFailed(object? sender, CoreWebView2ProcessFailedEventArgs args)
         {
             if (args.ProcessFailedKind is not (CoreWebView2ProcessFailedKind.BrowserProcessExited or CoreWebView2ProcessFailedKind.RenderProcessExited or CoreWebView2ProcessFailedKind.FrameRenderProcessExited or CoreWebView2ProcessFailedKind.RenderProcessUnresponsive)) return;
@@ -198,12 +252,18 @@ public sealed partial class TerminalSurface : ContentControl
             // Before the page reports ready this is an initialisation failure, which the attaching surface recovers from.
             if (!ready.TrySetException(new InvalidOperationException(message))) FailAsync(message).Forget();
         }
+
         private async Task FailAsync(string message)
         {
             if (Interlocked.Exchange(ref failed, 1) != 0 || Volatile.Read(ref disposed) != 0) return;
             var owner = Owner;
-            lifetime.Cancel(); acknowledgement?.TrySetCanceled(); ready.TrySetCanceled();
-            try { await session.DisposeAsync(); }
+            lifetime.Cancel();
+            acknowledgement?.TrySetCanceled();
+            ready.TrySetCanceled();
+            try
+            {
+                await session.DisposeAsync();
+            }
             finally
             {
                 await dispatcher.InvokeAsync(() =>
@@ -215,15 +275,22 @@ public sealed partial class TerminalSurface : ContentControl
                 });
             }
         }
+
         public void Dispose()
         {
             if (Interlocked.Exchange(ref disposed, 1) != 0) return;
             session.Closed -= OnSessionClosed;
-            lifetime.Cancel(); acknowledgement?.TrySetCanceled();
+            lifetime.Cancel();
+            acknowledgement?.TrySetCanceled();
             ready.TrySetCanceled();
             if (Owner is not null) Owner.Content = null;
-            if (Browser.CoreWebView2 is { } core) { core.WebMessageReceived -= OnMessage; core.ProcessFailed -= ProcessFailed; }
-            Browser.Dispose(); lifetime.Dispose();
+            if (Browser.CoreWebView2 is { } core)
+            {
+                core.WebMessageReceived -= OnMessage;
+                core.ProcessFailed -= ProcessFailed;
+            }
+            Browser.Dispose();
+            lifetime.Dispose();
         }
     }
 }

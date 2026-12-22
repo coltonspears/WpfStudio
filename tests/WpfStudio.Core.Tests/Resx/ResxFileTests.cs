@@ -284,8 +284,10 @@ public sealed class ResxFileTests
         var edited = ResxEdits.SetValue(ResxFile.Parse(text), "Greeting", "Grüß Gott");
         var (bytes, _) = TextEncoding.Encode(edited, detected);
         Assert.Equal(bom, bytes.AsSpan().StartsWith(Encoding.UTF8.GetPreamble()));
-        int prefix = 0; while (original[prefix] == bytes[prefix]) prefix++;
-        int suffix = 0; while (original[^(suffix + 1)] == bytes[^(suffix + 1)]) suffix++;
+        int prefix = 0;
+        while (original[prefix] == bytes[prefix]) prefix++;
+        int suffix = 0;
+        while (original[^(suffix + 1)] == bytes[^(suffix + 1)]) suffix++;
         var changedOriginal = Encoding.UTF8.GetString(original, prefix, original.Length - prefix - suffix);
         var changedNew = Encoding.UTF8.GetString(bytes, prefix, bytes.Length - prefix - suffix);
         Assert.Equal("Hello &amp; &lt;welcome&gt;", changedOriginal);

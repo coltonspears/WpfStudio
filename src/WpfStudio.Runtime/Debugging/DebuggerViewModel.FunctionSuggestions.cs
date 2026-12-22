@@ -51,6 +51,9 @@ public sealed partial class DebuggerViewModel
         }
         catch (OperationCanceledException) { }
         // Suggestions are a convenience: a search that fails (no workspace loaded, the language service restarting) shows none.
-        catch (Exception) when (!token.IsCancellationRequested) { FunctionNameSuggestions = []; }
+        catch (Exception) when (!token.IsCancellationRequested)
+        {
+            FunctionNameSuggestions = [];
+        }
     }
 }

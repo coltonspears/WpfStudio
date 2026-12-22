@@ -229,8 +229,10 @@ public sealed class XamlFormattingServiceTests
         foreach (var edit in result.Edits.Reverse()) after = after.Remove(edit.Start, edit.Length).Insert(edit.Start, edit.NewText);
         return (after, result);
     }
+
     private static string[] ElementsAndAttributes(string text) => XDocument.Parse(text, LoadOptions.PreserveWhitespace).Descendants()
         .Select(element => element.Name + "|" + string.Join("|", element.Attributes().Select(attribute => attribute.Name + "=" + attribute.Value))).ToArray();
+
     private static string[] TextNodes(XElement element) => element.DescendantNodes().OfType<XText>().Select(text => text.Value).ToArray();
 
     private static CSharpCompilation CreateCompilation()

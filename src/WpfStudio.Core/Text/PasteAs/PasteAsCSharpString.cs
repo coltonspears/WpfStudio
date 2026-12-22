@@ -18,18 +18,42 @@ public static class PasteAsCSharpString
             var c = text[i];
             switch (c)
             {
-                case '\\': builder.Append(@"\\"); break;
-                case '"': builder.Append("\\\""); break;
-                case '\0': builder.Append(@"\0"); break;
-                case '\a': builder.Append(@"\a"); break;
-                case '\b': builder.Append(@"\b"); break;
-                case '\f': builder.Append(@"\f"); break;
-                case '\n': builder.Append(@"\n"); break;
-                case '\r': builder.Append(@"\r"); break;
-                case '\t': builder.Append(@"\t"); break;
-                case '\v': builder.Append(@"\v"); break;
+                case '\\':
+                    builder.Append(@"\\");
+                    break;
+                case '"':
+                    builder.Append("\\\"");
+                    break;
+                case '\0':
+                    builder.Append(@"\0");
+                    break;
+                case '\a':
+                    builder.Append(@"\a");
+                    break;
+                case '\b':
+                    builder.Append(@"\b");
+                    break;
+                case '\f':
+                    builder.Append(@"\f");
+                    break;
+                case '\n':
+                    builder.Append(@"\n");
+                    break;
+                case '\r':
+                    builder.Append(@"\r");
+                    break;
+                case '\t':
+                    builder.Append(@"\t");
+                    break;
+                case '\v':
+                    builder.Append(@"\v");
+                    break;
                 default:
-                    if (char.IsHighSurrogate(c) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1])) { builder.Append(c).Append(text[++i]); break; }
+                    if (char.IsHighSurrogate(c) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
+                    {
+                        builder.Append(c).Append(text[++i]);
+                        break;
+                    }
                     // Other control characters, the line separators C# treats as line breaks, and halves of a broken surrogate
                     // pair cannot stand in a literal as they are.
                     if (char.IsControl(c) || char.IsSurrogate(c) || c is '\u0085' or '\u2028' or '\u2029')

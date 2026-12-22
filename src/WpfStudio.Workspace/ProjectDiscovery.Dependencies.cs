@@ -17,8 +17,14 @@ public static partial class ProjectDiscovery
     /// </summary>
     public static bool IsSdkStyle(string projectPath)
     {
-        try { return IsSdkStyle(XDocument.Load(projectPath)); }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or XmlException) { return true; }
+        try
+        {
+            return IsSdkStyle(XDocument.Load(projectPath));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or XmlException)
+        {
+            return true;
+        }
     }
 
     private static bool IsSdkStyle(XDocument project) => project.Root is not { } root || root.Attribute("Sdk") is not null
@@ -40,8 +46,14 @@ public static partial class ProjectDiscovery
             {
                 if (!visited.Add(projectPath) || !File.Exists(projectPath)) continue;
                 XDocument project;
-                try { project = XDocument.Load(projectPath); }
-                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or XmlException) { continue; }
+                try
+                {
+                    project = XDocument.Load(projectPath);
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or XmlException)
+                {
+                    continue;
+                }
                 if (!IsSdkStyle(project)) return true;
                 var directory = Path.GetDirectoryName(projectPath)!;
                 foreach (var reference in project.Descendants().Where(element => element.Name.LocalName == "ProjectReference"))
@@ -49,7 +61,10 @@ public static partial class ProjectDiscovery
             }
             return false;
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or XmlException or ArgumentException or InvalidDataException) { return false; }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or XmlException or ArgumentException or InvalidDataException)
+        {
+            return false;
+        }
     }
 
     /// <summary>
@@ -101,7 +116,10 @@ public static partial class ProjectDiscovery
                 .Where(package => !string.IsNullOrWhiteSpace(package.Id))
                 .Select(package => new ProjectDependency("Package", package.Id!, package.Version)).ToArray();
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or XmlException) { return []; }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or XmlException)
+        {
+            return [];
+        }
     }
 
     /// <summary>References declared in the project file itself, for a project MSBuild could not evaluate. Imports and conditions are not applied.</summary>
@@ -125,7 +143,10 @@ public static partial class ProjectDiscovery
             dependencies.AddRange(Items("Reference").Select(item => AssemblyDependency(item.Include, Metadata(item.Item, "HintPath"), directory)));
             return Distinct(dependencies);
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or XmlException) { return []; }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or XmlException)
+        {
+            return [];
+        }
     }
 
     private static IReadOnlyList<ProjectDependency> ReadEvaluatedDependencies(string projectPath, JsonElement items, string targetFramework, string targetFrameworks, string targetFrameworkMoniker)
@@ -188,7 +209,10 @@ public static partial class ProjectDiscovery
             var path = Path.GetFullPath(include.Replace('\\', Path.DirectorySeparatorChar), directory);
             return new("Project", Path.GetFileNameWithoutExtension(path), Path: path);
         }
-        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException) { return null; }
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return null;
+        }
     }
 
     /// <summary>A Reference is either an assembly name ("Newtonsoft.Json, Version=13.0.0.0, …") or a path to the assembly.</summary>
@@ -196,8 +220,14 @@ public static partial class ProjectDiscovery
     {
         string? FullPath(string path)
         {
-            try { return Path.GetFullPath(path.Replace('\\', Path.DirectorySeparatorChar), directory); }
-            catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException) { return null; }
+            try
+            {
+                return Path.GetFullPath(path.Replace('\\', Path.DirectorySeparatorChar), directory);
+            }
+            catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
+            {
+                return null;
+            }
         }
         if (include.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) || include.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
             return new("Assembly", Path.GetFileNameWithoutExtension(include.Replace('\\', Path.DirectorySeparatorChar)), Path: FullPath(include));

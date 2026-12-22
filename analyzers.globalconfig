@@ -5,8 +5,9 @@
 #
 # TreatWarningsAsErrors turns every "warning" here into a build failure. A rule stays on only if it finds real defects
 # or prevents a mistake this code has actually made, at a false-positive rate people will tolerate. Hit counts below are
-# unique sites measured before the cleanup, as src + tests. Style and naming rules are off on purpose: the dense house
-# style is not up for debate here. For a legitimate exception use the narrowest suppression, with a reason.
+# unique sites measured before the cleanup, as src + tests. Style and naming rules are off on purpose; the layout is
+# vertical (each attribute, statement and accessor body on lines of its own) by convention, not by analyzer. For a
+# legitimate exception use the narrowest suppression, with a reason.
 #
 # Measured and not adopted as packages:
 #   IDisposableAnalyzers (358 hits, 14 rules): ownership transfer, shared CancellationTokenSource and SemaphoreSlim fields,

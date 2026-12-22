@@ -18,7 +18,10 @@ public sealed partial class ShellViewModel : IScratchpadHost
     {
         var scratchpad = new ScratchpadViewModel(this);
         // Run, Reference the current project and Add package follow the active tab.
-        PropertyChanged += (_, e) => { if (e.PropertyName == nameof(ActiveDocument)) scratchpad.ActiveDocumentChanged(); };
+        PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ActiveDocument)) scratchpad.ActiveDocumentChanged();
+        };
         // The designer's native preview would cover the overlay; while it is open the flag is held whatever the others decide.
         Designer.PropertyChanged += (_, e) =>
         {
@@ -33,7 +36,13 @@ public sealed partial class ShellViewModel : IScratchpadHost
     IUiDispatcher IScratchpadHost.Dispatcher => _dispatcher;
     EditorViewModel? IScratchpadHost.CurrentEditor => CurrentEditor;
     WorkspaceProject? IScratchpadHost.CurrentProject => CurrentProject;
-    Task IScratchpadHost.OpenDocumentAsync(string path) { RecordNavigationOrigin(); return OpenDocumentAsync(path); }
+
+    Task IScratchpadHost.OpenDocumentAsync(string path)
+    {
+        RecordNavigationOrigin();
+        return OpenDocumentAsync(path);
+    }
+
     Task<bool> IScratchpadHost.SaveDocumentAsync(EditorViewModel editor) => SaveDocumentAsync(editor);
     Task IScratchpadHost.NavigateAsync(string path, int line, int column) => NavigateAsync(path, line, column);
     Task<bool> IScratchpadHost.ConfirmAsync(string title, string message) => _dialogs.ConfirmAsync(title, message);

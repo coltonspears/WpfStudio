@@ -40,8 +40,16 @@ public sealed partial class WorkspaceEngine
             {
                 // One entry per file: a new text or new resources replace what the file had.
                 if (cache.Files.Remove(path, out var replaced)) cache.Characters -= replaced.Text.Length;
-                if (cache.Characters + text.Length > CachedBindingOccurrenceCharacters) { cache.Files.Clear(); cache.Characters = 0; }
-                if (text.Length <= CachedBindingOccurrenceCharacters) { cache.Files[path] = (text, stamp, bindings); cache.Characters += text.Length; }
+                if (cache.Characters + text.Length > CachedBindingOccurrenceCharacters)
+                {
+                    cache.Files.Clear();
+                    cache.Characters = 0;
+                }
+                if (text.Length <= CachedBindingOccurrenceCharacters)
+                {
+                    cache.Files[path] = (text, stamp, bindings);
+                    cache.Characters += text.Length;
+                }
             }
         }
         return CombineOccurrences(bindings, _xamlEvents.GetSymbolOccurrences(text, compilation, token));

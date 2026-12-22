@@ -131,8 +131,17 @@ public sealed class XamlBindingSourceLocatorTests
         int line = 1, column = 1;
         for (int i = 0; i < offset; i++)
         {
-            if (source[i] == '\r') { if (i + 1 < offset && source[i + 1] == '\n') i++; line++; column = 1; }
-            else if (source[i] == '\n') { line++; column = 1; }
+            if (source[i] == '\r')
+            {
+                if (i + 1 < offset && source[i + 1] == '\n') i++;
+                line++;
+                column = 1;
+            }
+            else if (source[i] == '\n')
+            {
+                line++;
+                column = 1;
+            }
             else column++;
         }
         return XamlBindingSourceLocator.Locate(File, source, line, column, kind);

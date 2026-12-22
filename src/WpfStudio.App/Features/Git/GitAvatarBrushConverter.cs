@@ -20,5 +20,6 @@ public sealed class GitAvatarBrushConverter : IValueConverter
 
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
         value is int index && index >= 0 && index < Avatars.Length ? Avatars[index] : Brushes.Gray;
+
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
 }

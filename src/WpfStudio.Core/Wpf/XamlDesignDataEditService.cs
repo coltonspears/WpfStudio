@@ -79,7 +79,10 @@ public static partial class XamlDesignDataEditService
             return new XamlPropertyEditResult(new DocumentEdits(request.Path, request.Version, [.. edits.OrderBy(edit => edit.Start)],
                 DocumentStore.Hash(Encoding.UTF8.GetBytes(request.Text))), explanation);
         }
-        catch (XmlException exception) { return Fail("The view's XAML could not be read: " + exception.Message); }
+        catch (XmlException exception)
+        {
+            return Fail("The view's XAML could not be read: " + exception.Message);
+        }
     }
 
     private static XamlPropertyEditResult Fail(string message) => new(null, message, message);

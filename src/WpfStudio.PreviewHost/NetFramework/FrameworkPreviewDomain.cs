@@ -15,6 +15,7 @@ public static class FrameworkPreviewDomain
     internal const string StagedOutputKey = "WpfStudio.Preview.StagedOutput";
     /// <summary>Under the application base, the only place the runtime probes, and out of the output's root listing.</summary>
     private const string HostFolder = ".wpfstudio-preview";
+
     private static readonly string[] HostFiles = ["WpfStudio.PreviewHost.dll", "WpfStudio.Contracts.dll", "WpfStudio.Inspection.Protocol.dll",
         "WpfStudio.Wpf.PropertyEditing.dll", "WpfStudio.Wpf.Diagnostics.dll", "Newtonsoft.Json.dll"];
 
@@ -48,9 +49,15 @@ public static class FrameworkPreviewDomain
     private static (string ApplicationBase, string? Staged, string? Assembly) Stage(PreviewRequest? request, string? shadowDirectory, string? shadowToken)
     {
         string applicationBase;
-        try { applicationBase = Path.Combine(PreviewOutputStage.ValidateShadowDirectory(shadowDirectory, shadowToken), "output"); }
+        try
+        {
+            applicationBase = Path.Combine(PreviewOutputStage.ValidateShadowDirectory(shadowDirectory, shadowToken), "output");
+        }
         // Without its own temporary directory this host loads no project code, so its own folder is safe to run from.
-        catch (Exception exception) when (exception is InvalidOperationException or IOException or UnauthorizedAccessException) { return (AppDomain.CurrentDomain.BaseDirectory, null, null); }
+        catch (Exception exception) when (exception is InvalidOperationException or IOException or UnauthorizedAccessException)
+        {
+            return (AppDomain.CurrentDomain.BaseDirectory, null, null);
+        }
         string? staged = null, assembly = null;
         Directory.CreateDirectory(applicationBase);
         if (!string.IsNullOrWhiteSpace(request?.AssemblyPath))
@@ -83,6 +90,9 @@ public static class FrameworkPreviewDomain
             var definition = AssemblyName.GetAssemblyName(candidate);
             return AssemblyName.ReferenceMatchesDefinition(name, definition) && name.Version == definition.Version ? candidate : null;
         }
-        catch (Exception exception) when (exception is IOException or BadImageFormatException) { return null; }
+        catch (Exception exception) when (exception is IOException or BadImageFormatException)
+        {
+            return null;
+        }
     }
 }

@@ -25,7 +25,10 @@ public partial class DebugVisualiserOverlay : UserControl
         if (IsVisible)
         {
             returnFocus = Keyboard.FocusedElement is DependencyObject focused && IsAncestorOf(focused) ? null : Keyboard.FocusedElement;
-            _ = Dispatcher.BeginInvoke(DispatcherPriority.Input, () => { if (IsVisible) CloseButton.Focus(); });
+            _ = Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+            {
+                if (IsVisible) CloseButton.Focus();
+            });
         }
         else
         {

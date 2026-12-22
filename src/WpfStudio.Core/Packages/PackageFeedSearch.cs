@@ -118,7 +118,10 @@ public static partial class PackageFeedSearch
                 }
             return new(sources, Problems(root));
         }
-        catch (JsonException) { return null; }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     /// <summary>The versions an exact-match search found, newest first.</summary>

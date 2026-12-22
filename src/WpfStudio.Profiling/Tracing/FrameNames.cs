@@ -54,7 +54,9 @@ internal static class FrameNames
         ("System.UInt32", "uint"), ("System.UInt64", "ulong"), ("System.Int16", "short"), ("System.UInt16", "ushort"), ("System.Decimal", "decimal"),
         ("System.__Canon", "T"),
     ];
+
     private static readonly string[] Sleeps = ["System.Threading.Thread.Sleep", "System.Threading.Thread.UninterruptibleSleep", "System.Threading.Thread.SpinWait", "System.Threading.SpinWait.SpinOnce"];
+
     private static readonly string[] Locks =
     [
         "System.Threading.Monitor.Enter", "System.Threading.Monitor.TryEnter", "System.Threading.Monitor.ReliableEnter", "System.Threading.Lock.Enter",
@@ -62,6 +64,7 @@ internal static class FrameNames
         "System.Threading.ReaderWriterLockSlim.WaitOnEvent", "System.Threading.SpinLock.", "System.Threading.ReaderWriterLock.Acquire",
         "System.Threading.ReaderWriterLock.UpgradeToWriterLock",
     ];
+
     private static readonly string[] Waits =
     [
         "System.Threading.Monitor.Wait", "System.Threading.Monitor.ObjWait", "System.Threading.WaitHandle.", "System.Threading.ManualResetEventSlim.Wait",
@@ -69,6 +72,7 @@ internal static class FrameNames
         "System.Threading.CountdownEvent.Wait", "System.Threading.Barrier.SignalAndWait", "System.Threading.WaitSubsystem", "System.Threading.Thread.Join",
         "System.Threading.Condition.Wait", "Interop+Kernel32.WaitForSingleObject", "Interop+Kernel32.WaitForMultipleObjects", "Interop+Kernel32.SleepEx",
     ];
+
     private static readonly string[] TaskWaits =
     [
         "System.Threading.Tasks.Task.SpinThenBlockingWait", "System.Threading.Tasks.Task.InternalWait", "System.Threading.Tasks.Task.Wait",
@@ -76,6 +80,7 @@ internal static class FrameNames
         "System.Runtime.CompilerServices.TaskAwaiter.HandleNonSuccessAndDebuggerNotification", "System.Runtime.CompilerServices.TaskAwaiter.GetResult",
         "System.Runtime.CompilerServices.TaskAwaiter`1.GetResult", "System.Runtime.CompilerServices.ConfiguredTaskAwaitable",
     ];
+
     private static readonly string[] IdleOwners =
     [
         "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart", "System.Threading.PortableThreadPool+GateThread.GateThreadStart",
@@ -83,6 +88,7 @@ internal static class FrameNames
         "System.Threading.TimerQueue.TimerThread", "System.Diagnostics.Tracing.CounterGroup.PollForValues", "System.Net.Sockets.SocketAsyncEngine.EventLoop",
         "System.Diagnostics.Tracing.EventPipeEventDispatcher.DispatchEventsToEventListeners",
     ];
+
     private static readonly string[] Ios =
     [
         "Interop+Sys.Read", "Interop+Sys.Write", "Interop+Sys.PRead", "Interop+Sys.PWrite", "Interop+Sys.Poll", "Interop+Sys.Select", "Interop+Sys.Receive",
@@ -97,12 +103,15 @@ internal static class FrameNames
         "System.Net.Sockets.Socket.Receive", "System.Net.Sockets.Socket.Send", "System.Net.Sockets.Socket.Accept", "System.Net.Sockets.Socket.Connect",
         "System.Net.Sockets.Socket.Poll", "System.Net.Sockets.Socket.Select", "System.Net.Sockets.Socket.DoConnect",
     ];
+
     private static readonly string[] PumpMethods = ["GetMessageW", "GetMessage", "MsgWaitForMultipleObjectsEx", "MsgWaitForMultipleObjects", "WaitMessage"];
+
     private static readonly string[] UiLoops =
     [
         "System.Windows.Threading.Dispatcher.PushFrameImpl", "System.Windows.Forms.Application+ThreadContext.RunMessageLoop",
         "System.Windows.Forms.Application+ComponentManager.", "Avalonia.Threading.Dispatcher.MainLoop", "Avalonia.Threading.Dispatcher.PushFrame",
     ];
+
     private static readonly string[] PoolWorkers =
     [
         "System.Threading.PortableThreadPool+WorkerThread.WorkerThreadStart", "System.Threading.ThreadPoolWorkQueue.Dispatch",
@@ -110,20 +119,24 @@ internal static class FrameNames
         // The desktop runtime fires timers on a pool thread, which has no other managed frame under them.
         "System.Threading.TimerQueue.AppDomainTimerCallback", "System.Threading.TimerQueue.FireNextTimers",
     ];
+
     private static readonly string[] RuntimeHelpers =
     [
         "System.Threading.PortableThreadPool+GateThread.", "System.Threading.PortableThreadPool+WaitThread.", "System.Diagnostics.Tracing.CounterGroup.",
         "System.Diagnostics.Tracing.EventPipeEventProvider.Callback", "System.Diagnostics.Tracing.EventPipeEventDispatcher.",
         "System.Net.Sockets.SocketAsyncEngine.EventLoop",
     ];
+
     private static readonly string[] ThreadStartModules =
     [
         "ntdll", "kernel32", "kernelbase", "wow64", "wow64cpu", "wow64win", "mscoree", "mscoreei",
         // The kernel, where every waiting thread's stack ends.
         "ntoskrnl", "ntkrnlmp", "hal", "win32k", "win32kbase", "win32kfull", "win32u",
     ];
+
     /// <summary>What the desktop runtime waits through besides the modules above: itself, and on a thread with a message queue the calls that keep the queue served.</summary>
     private static readonly string[] RuntimeWaitModules = ["clr", "user32", "combase", "ole32"];
+
     /// <summary>
     /// Framework types whose methods are the runtime's own services under a managed name. When one of them blocks
     /// inside the runtime it is doing what it was asked (starting a thread, loading an assembly, collecting), not
@@ -134,6 +147,7 @@ internal static class FrameNames
         "System.Threading.Thread.", "System.GC.", "System.AppDomain.", "System.Environment.", "System.Reflection.", "System.RuntimeType", "System.Activator.",
         "System.Runtime.InteropServices.", "System.Runtime.CompilerServices.RuntimeHelpers.", "System.Runtime.Remoting.",
     ];
+
     private static readonly string[] FrameworkModules =
     [
         "System", "Microsoft", "mscorlib", "netstandard", "WindowsBase", "PresentationCore", "PresentationFramework", "PresentationUI", "ReachFramework",
@@ -251,7 +265,12 @@ internal static class FrameNames
         {
             string generated = method[(end + 1)..];
             string owner = method[1..end];
-            if (generated.StartsWith("b__", StringComparison.Ordinal)) { method = owner; suffix = " [lambda]"; parameters = "()"; }
+            if (generated.StartsWith("b__", StringComparison.Ordinal))
+            {
+                method = owner;
+                suffix = " [lambda]";
+                parameters = "()";
+            }
             else if (generated.StartsWith("g__", StringComparison.Ordinal))
             {
                 int bar = generated.IndexOf('|');
@@ -272,7 +291,11 @@ internal static class FrameNames
         if (dot < 0) return false;
         var method = key.AsSpan(dot + 1);
         bool pump = false;
-        foreach (string name in PumpMethods) if (method.SequenceEqual(name)) { pump = true; break; }
+        foreach (string name in PumpMethods) if (method.SequenceEqual(name))
+        {
+            pump = true;
+            break;
+        }
         if (!pump) return false;
         var type = key.AsSpan(0, dot);
         return type.Contains("NativeMethods", StringComparison.Ordinal) || type.Contains("PInvoke", StringComparison.Ordinal) || type.Contains("User32", StringComparison.Ordinal)
@@ -333,10 +356,22 @@ internal static class FrameNames
         for (int i = 0; i < type.Length; i++)
         {
             char c = type[i];
-            if (c == '`') { while (i + 1 < type.Length && char.IsDigit(type[i + 1])) i++; continue; }
-            if (c != '[') { builder.Append(c); continue; }
+            if (c == '`')
+            {
+                while (i + 1 < type.Length && char.IsDigit(type[i + 1])) i++;
+                continue;
+            }
+            if (c != '[')
+            {
+                builder.Append(c);
+                continue;
+            }
             int close = MatchingBracket(type, i);
-            if (close < 0) { builder.Append(c); continue; }
+            if (close < 0)
+            {
+                builder.Append(c);
+                continue;
+            }
             string arguments = type[(i + 1)..close];
             foreach (var (il, csharp) in Primitives) arguments = ReplaceWord(arguments, il, csharp);
             builder.Append('<').Append(ShortenNamespaces(SimplifyTypeName(arguments)).Replace(",", ", ")).Append('>');

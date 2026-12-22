@@ -23,8 +23,14 @@ public sealed class FormatOnSaveShellTests
         var waited = System.Diagnostics.Stopwatch.StartNew();
         while (true)
         {
-            try { return new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None); }
-            catch (IOException) when (waited.Elapsed < TimeSpan.FromMinutes(1)) { await Task.Delay(50); }
+            try
+            {
+                return new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+            }
+            catch (IOException) when (waited.Elapsed < TimeSpan.FromMinutes(1))
+            {
+                await Task.Delay(50);
+            }
         }
     }
 

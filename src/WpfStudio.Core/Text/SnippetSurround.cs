@@ -128,8 +128,17 @@ public static class SnippetSurround
         var spaces = 0;
         foreach (var c in whitespace)
         {
-            if (c == '\t') { result.Append(indentUnit); spaces = 0; continue; }
-            if (++spaces == 4) { result.Append(indentUnit); spaces = 0; }
+            if (c == '\t')
+            {
+                result.Append(indentUnit);
+                spaces = 0;
+                continue;
+            }
+            if (++spaces == 4)
+            {
+                result.Append(indentUnit);
+                spaces = 0;
+            }
         }
         return result.Append(' ', spaces).ToString();
     }

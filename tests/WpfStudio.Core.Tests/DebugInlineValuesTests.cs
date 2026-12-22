@@ -459,6 +459,9 @@ public sealed class DebugInlineValuesTests
             await File.WriteAllTextAsync(path, "{ not json");
             Assert.True((await DebugInlineSettings.LoadAsync(path)).ShowValues);
         }
-        finally { directory.Delete(true); }
+        finally
+        {
+            directory.Delete(true);
+        }
     }
 }

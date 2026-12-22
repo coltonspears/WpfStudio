@@ -97,13 +97,29 @@ public sealed class XamlEventCodeActionTests
         var action = Action(editor, code, codeVersion: target.State.Version);
         switch (change)
         {
-            case "source-version": editor.State.Content += " "; editor.State.Content = Markup; break;
-            case "source-hash": action = action with { Edit = action.Edit with { ExpectedTextHash = Hash("different source") } }; break;
-            case "target-version": target.State.Content += " "; target.State.Content = Code; break;
-            case "target-hash": action = action with { AdditionalEdits = [action.AdditionalEdits![0] with { ExpectedTextHash = Hash("different target") }] }; break;
-            case "source-disk": await File.WriteAllTextAsync(view, Markup + "<!-- external -->"); break;
-            case "target-disk": await File.WriteAllTextAsync(code, Code + "// external"); break;
-            case "active-editor": test.Shell.ActiveDocument = target; break;
+            case "source-version":
+                editor.State.Content += " ";
+                editor.State.Content = Markup;
+                break;
+            case "source-hash":
+                action = action with { Edit = action.Edit with { ExpectedTextHash = Hash("different source") } };
+                break;
+            case "target-version":
+                target.State.Content += " ";
+                target.State.Content = Code;
+                break;
+            case "target-hash":
+                action = action with { AdditionalEdits = [action.AdditionalEdits![0] with { ExpectedTextHash = Hash("different target") }] };
+                break;
+            case "source-disk":
+                await File.WriteAllTextAsync(view, Markup + "<!-- external -->");
+                break;
+            case "target-disk":
+                await File.WriteAllTextAsync(code, Code + "// external");
+                break;
+            case "active-editor":
+                test.Shell.ActiveDocument = target;
+                break;
         }
         string sourceBefore = editor.State.Content, targetBefore = target.State.Content;
 
@@ -138,7 +154,10 @@ public sealed class XamlEventCodeActionTests
             Assert.Equal(Markup, editor.State.Content);
             Assert.Equal(Code, test.Store.Find(code)?.Content ?? await File.ReadAllTextAsync(code));
         }
-        finally { File.SetAttributes(code, File.GetAttributes(code) & ~FileAttributes.ReadOnly); }
+        finally
+        {
+            File.SetAttributes(code, File.GetAttributes(code) & ~FileAttributes.ReadOnly);
+        }
     }
 
     [Fact]

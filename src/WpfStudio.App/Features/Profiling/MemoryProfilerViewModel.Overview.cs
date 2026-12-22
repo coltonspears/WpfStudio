@@ -44,6 +44,7 @@ public sealed partial class MemoryProfilerViewModel
 
     [ObservableProperty]
     public partial MemoryTypeRow? CompositionSelectedType { get; set; }
+
     public bool HasFindings => Findings.Count > 0;
     public bool HasGrowth => GrowthRows.Count > 0;
     public string FindingsHeading => Findings.Count == 0 ? "No findings" : Findings.Count == 1 ? "1 finding" : $"{Findings.Count} findings";
@@ -186,7 +187,10 @@ public sealed partial class MemoryProfilerViewModel
     }
 
     [RelayCommand]
-    private void OpenComposition(TreemapItem? item) { if (item?.Tag is string key) OpenType(key); }
+    private void OpenComposition(TreemapItem? item)
+    {
+        if (item?.Tag is string key) OpenType(key);
+    }
 
     [RelayCommand]
     private void OpenFindingItem(FindingItemRow? row)
@@ -201,14 +205,21 @@ public sealed partial class MemoryProfilerViewModel
     }
 
     [RelayCommand]
-    private void OpenRetainer(RetainerRow? row) { if (row is not null) ShowObject(row.Object.Id); }
+    private void OpenRetainer(RetainerRow? row)
+    {
+        if (row is not null) ShowObject(row.Object.Id);
+    }
 
     [RelayCommand]
-    private void OpenGrowth(GrowthRow? row) { if (row is not null) OpenType(row.Type.Key); }
+    private void OpenGrowth(GrowthRow? row)
+    {
+        if (row is not null) OpenType(row.Type.Key);
+    }
 
     /// <summary>Opens an object in the browser without leaving the current view.</summary>
     // How many objects have been opened on request. A list that loads meanwhile must not put its first row over one of them.
     private int _objectsShown;
+
     private void ShowObject(int id)
     {
         _objectsShown++;

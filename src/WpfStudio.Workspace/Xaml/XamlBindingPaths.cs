@@ -5,12 +5,15 @@ namespace WpfStudio.Workspace.Xaml;
 public sealed partial class XamlLanguageService
 {
     private enum SegmentKind { Property, QualifiedProperty, Indexer, CurrentItem }
+
     private readonly record struct Segment(string Name, int Start, int Length, SegmentKind Kind = SegmentKind.Property,
         string? Owner = null, int OwnerStart = 0, int OwnerLength = 0);
+
     private sealed record BindingSourceInfo(ITypeSymbol? Type, XamlSyntax.Element? Element, string Reason)
     {
         public static BindingSourceInfo Unknown(string reason) => new(null, null, reason);
     }
+
     private sealed record BindingStep(Segment Segment, BindingSourceInfo Source, BindingSourceInfo Result, ISymbol? Symbol = null,
         bool IsMissing = false, string? Suggestion = null, INamedTypeSymbol? OwnerSymbol = null);
 
@@ -23,7 +26,11 @@ public sealed partial class XamlLanguageService
         var hasValue = false;
         while (i < path.Length)
         {
-            if (char.IsWhiteSpace(path[i])) { i++; continue; }
+            if (char.IsWhiteSpace(path[i]))
+            {
+                i++;
+                continue;
+            }
             if (path[i] == '/')
             {
                 found.Add(new Segment("/", i++, 1, SegmentKind.CurrentItem));
@@ -70,9 +77,21 @@ public sealed partial class XamlLanguageService
                 for (; i < path.Length; i++)
                 {
                     var c = path[i];
-                    if (c == '^' && i + 1 < path.Length) { i++; continue; }
-                    if (quote != '\0') { if (c == quote) quote = '\0'; continue; }
-                    if (c is '\'' or '"') { quote = c; continue; }
+                    if (c == '^' && i + 1 < path.Length)
+                    {
+                        i++;
+                        continue;
+                    }
+                    if (quote != '\0')
+                    {
+                        if (c == quote) quote = '\0';
+                        continue;
+                    }
+                    if (c is '\'' or '"')
+                    {
+                        quote = c;
+                        continue;
+                    }
                     if (c == ']') break;
                     if (c is '[' or '(' or ')') return false;
                 }
@@ -99,20 +118,42 @@ public sealed partial class XamlLanguageService
 
     private static bool CompletionMember(string path, int caret, out int start, out int end, out QualifiedCompletion? qualified)
     {
-        start = 0; end = path.Length; qualified = null;
+        start = 0;
+        end = path.Length;
+        qualified = null;
         var brackets = 0;
         var quote = '\0';
         int parenthesis = -1;
         for (var i = 0; i < caret; i++)
         {
             var c = path[i];
-            if (c == '^' && brackets > 0 && i + 1 < caret) { i++; continue; }
-            if (quote != '\0') { if (c == quote) quote = '\0'; continue; }
-            if (brackets > 0 && c is '\'' or '"') { quote = c; continue; }
+            if (c == '^' && brackets > 0 && i + 1 < caret)
+            {
+                i++;
+                continue;
+            }
+            if (quote != '\0')
+            {
+                if (c == quote) quote = '\0';
+                continue;
+            }
+            if (brackets > 0 && c is '\'' or '"')
+            {
+                quote = c;
+                continue;
+            }
             if (c == '[') brackets++;
             else if (c == ']') brackets--;
-            else if (brackets == 0 && c == '(') { if (parenthesis >= 0) return false; parenthesis = i; }
-            else if (brackets == 0 && c == ')') { if (parenthesis < 0) return false; parenthesis = -1; }
+            else if (brackets == 0 && c == '(')
+            {
+                if (parenthesis >= 0) return false;
+                parenthesis = i;
+            }
+            else if (brackets == 0 && c == ')')
+            {
+                if (parenthesis < 0) return false;
+                parenthesis = -1;
+            }
             else if (brackets == 0 && parenthesis < 0 && c is '.' or '/') start = i + 1;
         }
         if (brackets != 0 || quote != '\0') return false;
@@ -132,7 +173,11 @@ public sealed partial class XamlLanguageService
             return caret >= start && caret <= end;
         }
         for (var i = caret; i < path.Length; i++)
-            if (path[i] is '.' or '/' or '[') { end = i; break; }
+            if (path[i] is '.' or '/' or '[')
+            {
+                end = i;
+                break;
+            }
         TrimRange(path, ref start, ref end);
         return caret >= start && caret <= end;
     }
@@ -158,12 +203,14 @@ public sealed partial class XamlLanguageService
             .Select(i => i.TypeArguments[0]).Distinct<ITypeSymbol>(SymbolEqualityComparer.Default).Take(2).ToArray();
         return candidates.Length == 1 ? candidates[0] : null;
     }
+
     private static IEnumerable<IPropertySymbol> CompletionProperties(ITypeSymbol? source)
     {
         if (source is null) return [];
         return Properties(source).Concat(ItemType(source) is { } item ? Properties(item) : [])
             .DistinctBy(p => p.Name, StringComparer.Ordinal);
     }
+
     private static string MissingMessage(BindingStep step)
     {
         var message = $"Property '{step.Segment.Name}' was not found as a public readable instance property on the declared binding source '{step.Source.Type!.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat)}'.";

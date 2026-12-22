@@ -18,6 +18,7 @@ internal sealed class SemanticColorizer : DocumentColorizingTransformer
     public void Set(IReadOnlyList<SemanticSpan> spans) => _spans.Set(spans.Where(span => IsColoured(span.Kind)).Select(span => (span.Start, span.Length, span.Kind)));
     public void Clear() => _spans.Clear();
     public void Shift(int offset, int removed, int inserted) => _spans.Shift(offset, removed, inserted);
+
     protected override void ColorizeLine(DocumentLine line)
     {
         if (_spans.Count == 0) return;
@@ -31,8 +32,10 @@ internal sealed class SemanticColorizer : DocumentColorizingTransformer
             ChangeLinePart(start, end, element => element.TextRunProperties.SetForegroundBrush(brush));
         }
     }
+
     private static bool IsColoured(string kind) => kind is "Type" or "Interface" or "Enum" or "TypeParameter" or "Method"
         or "Property" or "Field" or "Event" or "Constant" or "EnumMember" or "Parameter";
+
     private static Brush? BrushFor(string kind) => kind switch
     {
         "Type" => Resource("SyntaxType"), "Interface" => Resource("SyntaxInterface"), "Enum" => Resource("SyntaxEnum"),
@@ -41,6 +44,7 @@ internal sealed class SemanticColorizer : DocumentColorizingTransformer
         "Parameter" => Resource("SyntaxParameter"),
         _ => null // Locals and namespaces keep the text colour.
     };
+
     private static Brush? Resource(string key) => Application.Current?.TryFindResource(key) as Brush;
 }
 /// <summary>
@@ -57,7 +61,13 @@ internal sealed class InlayHintGenerator(EditorSurface owner) : VisualLineElemen
     public void Set(IReadOnlyList<InlayHint> hints) => _hints.Set(hints.Select(hint => (hint.Position, hint)));
     public void Clear() => _hints.Clear();
     public void Shift(int offset, int removed, int inserted) => _hints.Shift(offset, removed, inserted);
-    public override void StartGeneration(ITextRunConstructionContext context) { base.StartGeneration(context); _emittedAt = -1; }
+
+    public override void StartGeneration(ITextRunConstructionContext context)
+    {
+        base.StartGeneration(context);
+        _emittedAt = -1;
+    }
+
     public override int GetFirstInterestedOffset(int startOffset)
     {
         if (!Enabled || _hints.Count == 0) return -1;
@@ -67,6 +77,7 @@ internal sealed class InlayHintGenerator(EditorSurface owner) : VisualLineElemen
         var position = _hints[index].Position;
         return position <= CurrentContext.VisualLine.LastDocumentLine.EndOffset ? position : -1;
     }
+
     public override VisualLineElement? ConstructElement(int offset)
     {
         var index = _hints.FirstAtOrAfter(offset);
@@ -97,6 +108,7 @@ internal sealed class DiagnosticRenderer(EditorSurface owner) : IBackgroundRende
     private static readonly Brush ExecutionLine = (Brush)new SolidColorBrush(Color.FromArgb(46, 227, 180, 88)).GetAsFrozen();
     private Pen? _errorPen, _warningPen, _infoPen;
     public KnownLayer Layer => KnownLayer.Selection;
+
     public void Draw(TextView textView, DrawingContext context)
     {
         if (!textView.VisualLinesValid || owner.ViewModel == null) return;

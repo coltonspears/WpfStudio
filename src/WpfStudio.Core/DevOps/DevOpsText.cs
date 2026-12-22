@@ -147,32 +147,46 @@ public static partial class DevOpsText
 
     [GeneratedRegex(@"<(script|style)\b[^>]*>.*?</\1\s*>", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
     private static partial Regex Unsafe();
+
     [GeneratedRegex(@"<br\s*/?>", RegexOptions.IgnoreCase)]
     private static partial Regex Breaks();
+
     [GeneratedRegex(@"<li\b[^>]*>", RegexOptions.IgnoreCase)]
     private static partial Regex ListItem();
+
     [GeneratedRegex(@"</(p|div|ul|ol|h[1-6]|tr|table|blockquote|pre)\s*>|<(p|div|h[1-6]|tr|blockquote|pre)\b[^>]*>", RegexOptions.IgnoreCase)]
     private static partial Regex BlockEnd();
+
     [GeneratedRegex(@"<[^>]+>")]
     private static partial Regex Tags();
+
     [GeneratedRegex(@"[ \t]+\n")]
     private static partial Regex SpacesBeforeBreak();
+
     [GeneratedRegex(@"\n{3,}")]
     private static partial Regex ManyBreaks();
+
     [GeneratedRegex(@"[^A-Za-z0-9/_.\-]")]
     private static partial Regex BranchUnsafe();
+
     [GeneratedRegex("-{2,}")]
     private static partial Regex RepeatedDash();
+
     [GeneratedRegex("/{2,}")]
     private static partial Regex RepeatedSlash();
+
     [GeneratedRegex(@"(?<![\w&])(?:AB)?#(?<id>\d{1,9})\b", RegexOptions.IgnoreCase)]
     private static partial Regex HashReference();
+
     [GeneratedRegex(@"(?:^|/)(?<id>\d{1,9})(?=[-_]|$)")]
     private static partial Regex BranchReference();
+
     [GeneratedRegex(@"^\d+[-_ ]*")]
     private static partial Regex LeadingNumber();
+
     [GeneratedRegex(@"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z ?")]
     private static partial Regex LogTimestamp();
+
     [GeneratedRegex(@"\x1B\[[0-9;]*[A-Za-z]")]
     private static partial Regex AnsiEscape();
 }

@@ -100,15 +100,29 @@ public sealed partial class PullRequestsViewModel(IDevOpsHost host) : Observable
     public bool IsAuthor => Current?.Author.IsSame(host.User) == true;
     public ReviewVote MyVote => Current?.Reviewers.FirstOrDefault(reviewer => reviewer.Identity.IsSame(host.User))?.Vote ?? ReviewVote.None;
     public string MyVoteText => MyVote == ReviewVote.None ? "" : "Your vote: " + DevOpsText.VoteLabel(MyVote);
+
     public string ChecksSummary => Details is not { Checks.Count: > 0 } details ? "No checks"
         : $"{details.Checks.Count(check => check.State == CheckState.Succeeded)} of {details.Checks.Count} checks passed"
           + (details.Checks.Any(check => check.State == CheckState.Failed) ? $" · {details.Checks.Count(check => check.State == CheckState.Failed)} failed" : "");
+
     public string EmptyText => IsLoading ? "Loading pull requests…" : SelectedList is null ? "" : $"No pull requests in “{SelectedList.Label}”.";
     public string AutoCompleteText => Current?.AutoComplete == true ? "Cancel auto-complete" : "Set auto-complete";
 
-    partial void OnSelectedListChanged(PullRequestListChoice? value) { if (!_quiet) LoadList(); }
-    partial void OnSelectedChanged(DevOpsPullRequest? value) { if (!_quiet) LoadDetails(); }
-    partial void OnSelectedFileChanged(DevOpsPullRequestFile? value) { if (!_quiet) LoadFile(); }
+    partial void OnSelectedListChanged(PullRequestListChoice? value)
+    {
+        if (!_quiet) LoadList();
+    }
+
+    partial void OnSelectedChanged(DevOpsPullRequest? value)
+    {
+        if (!_quiet) LoadDetails();
+    }
+
+    partial void OnSelectedFileChanged(DevOpsPullRequestFile? value)
+    {
+        if (!_quiet) LoadFile();
+    }
+
     partial void OnDetailsChanged(DevOpsPullRequestDetails? value)
     {
         NotifyCommands();
@@ -168,7 +182,11 @@ public sealed partial class PullRequestsViewModel(IDevOpsHost host) : Observable
     internal void Show(int number)
     {
         if (_loadedVersion != host.Version) EnsureLoaded();
-        if (Items.FirstOrDefault(item => item.Number == number) is { } listed) { Selected = listed; return; }
+        if (Items.FirstOrDefault(item => item.Number == number) is { } listed)
+        {
+            Selected = listed;
+            return;
+        }
         if (host.Provider is not { } provider) return;
         _pendingNumber = number;
         _shownNumber = number;
@@ -531,8 +549,14 @@ public sealed partial class PullRequestsViewModel(IDevOpsHost host) : Observable
     {
         var previous = _quiet;
         _quiet = true;
-        try { action(); }
-        finally { _quiet = previous; }
+        try
+        {
+            action();
+        }
+        finally
+        {
+            _quiet = previous;
+        }
     }
 
     public void Dispose()

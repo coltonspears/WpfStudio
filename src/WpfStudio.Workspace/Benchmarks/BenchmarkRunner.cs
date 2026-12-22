@@ -80,8 +80,14 @@ public sealed partial class BenchmarkRunner(IBenchmarkProcessStarter? starter = 
         ArgumentNullException.ThrowIfNull(request);
         if (request.Filters.Count == 0) throw new ArgumentException("Say which benchmarks to run.", nameof(request));
         if (Interlocked.Exchange(ref _running, 1) != 0) throw new InvalidOperationException("Benchmarks are already running. Wait for them to finish, or cancel them.");
-        try { return await RunOnceAsync(request, line, cancellationToken).ConfigureAwait(false); }
-        finally { Volatile.Write(ref _running, 0); }
+        try
+        {
+            return await RunOnceAsync(request, line, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            Volatile.Write(ref _running, 0);
+        }
     }
 
     private async Task<BenchmarkRunOutcome> RunOnceAsync(BenchmarkRunRequest request, Action<string>? line, CancellationToken cancellationToken)
@@ -104,7 +110,10 @@ public sealed partial class BenchmarkRunner(IBenchmarkProcessStarter? starter = 
             }
             line?.Invoke(value);
         }
-        string[] Tail() { lock (tail) return [.. tail]; }
+        string[] Tail()
+        {
+            lock (tail) return [.. tail];
+        }
         BenchmarkRunOutcome Outcome(bool cancelled, int? exitCode, IReadOnlyList<BenchmarkResult> results, string? note, IReadOnlyList<string> files, bool debugger, string? runtime = null, string? version = null) =>
             new(new BenchmarkRunRecord(id, startedAt, request.ProjectPath, request.Filters, request.Job, request.Memory, _time.GetLocalNow() - startedAt, cancelled, exitCode, results,
                 Note: note, Runtime: runtime, BenchmarkDotNetVersion: version), artifacts, commandLine, files, debugger, Tail());
@@ -127,7 +136,10 @@ public sealed partial class BenchmarkRunner(IBenchmarkProcessStarter? starter = 
         start.Environment["MSBUILDTERMINALLOGGER"] = "off";
         Report("> " + commandLine);
         IBenchmarkProcess process;
-        try { process = _starter.Start(start, Report); }
+        try
+        {
+            process = _starter.Start(start, Report);
+        }
         catch (Exception exception) when (exception is Win32Exception or InvalidOperationException or IOException)
         {
             return Outcome(false, null, [], "dotnet could not be started: " + exception.Message, [], false);
@@ -176,7 +188,10 @@ public sealed partial class BenchmarkRunner(IBenchmarkProcessStarter? starter = 
                 .OrderByDescending(path => Path.GetFileName(path), StringComparer.Ordinal).ToArray();
             foreach (var old in folders.Skip(keep).Where(path => !string.Equals(Path.GetFileName(path), current, StringComparison.Ordinal)))
             {
-                try { Directory.Delete(old, recursive: true); }
+                try
+                {
+                    Directory.Delete(old, recursive: true);
+                }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { /* A file still open is left for the next run. */ }
             }
         }

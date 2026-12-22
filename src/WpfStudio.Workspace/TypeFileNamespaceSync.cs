@@ -42,7 +42,11 @@ public static class TypeFileNamespaceSync
         for (var attempt = 0; attempt < MaximumRounds; attempt++)
         {
             var moving = candidates.Where(file => !excluded.ContainsKey(file.Path)).ToArray();
-            if (moving.Length == 0) { round = null; break; }
+            if (moving.Length == 0)
+            {
+                round = null;
+                break;
+            }
             round = await Round.ComputeAsync(solution, moving, xaml, request.UpdateXaml, cancellationToken).ConfigureAwait(false);
             if (round.Problems.Count == 0) break;
             foreach (var (path, reason) in round.Problems) excluded.TryAdd(path, reason);
@@ -92,26 +96,52 @@ public static class TypeFileNamespaceSync
             // Build output under obj (assembly info, global usings) is no file of the user's, so it is passed over without a note;
             // a generated file kept with the sources is counted, since the user may wonder why it did not move.
             if (GeneratedPaths.IsIntermediate(path)) continue;
-            if (IsGenerated(path)) { skip("that are generated"); continue; }
+            if (IsGenerated(path))
+            {
+                skip("that are generated");
+                continue;
+            }
             var documents = group.ToArray();
             if (documents.Any(document => document.Project.FilePath is not { } project || !IsUnder(path, Path.GetDirectoryName(project)!)))
-            { skip("outside their project's folder (linked files)"); continue; }
+            {
+                skip("outside their project's folder (linked files)");
+                continue;
+            }
             var project = documents[0].Project;
             var projectDirectory = Path.GetDirectoryName(project.FilePath!)!;
             if (!nonProviders.TryGetValue(project.FilePath!, out var excludedFolders)) nonProviders[project.FilePath!] = excludedFolders = NonProviderFolders(project.FilePath!);
-            if (excludedFolders.Any(excludedFolder => IsUnder(path, excludedFolder))) { skip("in folders that do not provide a namespace"); continue; }
+            if (excludedFolders.Any(excludedFolder => IsUnder(path, excludedFolder)))
+            {
+                skip("in folders that do not provide a namespace");
+                continue;
+            }
             var root = await documents[0].GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
             if (root is null) continue;
             var declarations = root.DescendantNodes(node => node is CompilationUnitSyntax or BaseNamespaceDeclarationSyntax).OfType<BaseNamespaceDeclarationSyntax>().ToArray();
-            if (declarations.Length == 0) { if (TypeFileSyntax.TopLevelTypes(root).Count > 0) skip("that declare no namespace"); continue; }
-            if (declarations.Length > 1) { skip("that declare more than one namespace"); continue; }
+            if (declarations.Length == 0)
+            {
+                if (TypeFileSyntax.TopLevelTypes(root).Count > 0) skip("that declare no namespace");
+                continue;
+            }
+            if (declarations.Length > 1)
+            {
+                skip("that declare more than one namespace");
+                continue;
+            }
             var expected = ItemNames.NamespaceForFolder(RootNamespace(project), projectDirectory, Path.GetDirectoryName(path)!);
-            if (expected.Length == 0) { skip("that would need the global namespace"); continue; }
+            if (expected.Length == 0)
+            {
+                skip("that would need the global namespace");
+                continue;
+            }
             var declared = NameText(declarations[0].Name);
             if (declared == expected) continue;
             // A code-behind follows its XAML's x:Class, so it moves only when that XAML is there to change with it.
             if (path.EndsWith(".xaml.cs", StringComparison.OrdinalIgnoreCase) && (!request.UpdateXaml || !xamlPaths.Contains(path[..^3])))
-            { skip(request.UpdateXaml ? "whose XAML could not be read (code-behind)" : "that are code-behind, because XAML is not being updated"); continue; }
+            {
+                skip(request.UpdateXaml ? "whose XAML could not be read (code-behind)" : "that are code-behind, because XAML is not being updated");
+                continue;
+            }
             result.Add(new(path, documents[0], declared, expected));
         }
         return result;
@@ -138,7 +168,10 @@ public static class TypeFileNamespaceSync
                 .Select(element => (string?)element.Attribute("Include") ?? (string?)element.Attribute("Update"))
                 .OfType<string>().Select(include => Path.GetFullPath(Path.Combine(directory, include.Replace('\\', Path.DirectorySeparatorChar).TrimEnd(Path.DirectorySeparatorChar)))).ToArray();
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Xml.XmlException) { return []; }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Xml.XmlException)
+        {
+            return [];
+        }
     }
 
     internal static bool IsUnder(string path, string folder)
@@ -209,7 +242,11 @@ public static class TypeFileNamespaceSync
                     if (model.GetDeclaredSymbol(declaration, cancellationToken) is not INamedTypeSymbol symbol) continue;
                     var stays = symbol.DeclaringSyntaxReferences.Select(reference => reference.SyntaxTree).Where(tree => solution.GetDocument(tree) is not null && !IsGenerated(tree.FilePath))
                         .Select(tree => Path.GetFullPath(tree.FilePath)).FirstOrDefault(part => !movingPaths.TryGetValue(part, out var other) || other.New != file.New);
-                    if (stays is not null) { round.Problems.Add((file.Path, $"{symbol.Name} is partial and its part in {Path.GetFileName(stays)} does not move with it")); continue; }
+                    if (stays is not null)
+                    {
+                        round.Problems.Add((file.Path, $"{symbol.Name} is partial and its part in {Path.GetFileName(stays)} does not move with it"));
+                        continue;
+                    }
                     types[(symbol.ContainingAssembly.Name, file.Old, symbol.Name, symbol.Arity)] = new(symbol.ContainingAssembly.Name, file.Old, symbol.Name, symbol.Arity, file.New, file.Path);
                 }
             }
@@ -234,12 +271,20 @@ public static class TypeFileNamespaceSync
             foreach (var file in xaml)
             {
                 var (edits, problems) = TypeFileXamlSync.Rewrite(file.Text, file.Assembly, (assembly, space, name) => context.NewNamespace(assembly, space, name));
-                if (!updateXaml) { if (edits.Count > 0 || problems.Count > 0) round.XamlUses++; continue; }
+                if (!updateXaml)
+                {
+                    if (edits.Count > 0 || problems.Count > 0) round.XamlUses++;
+                    continue;
+                }
                 foreach (var problem in problems)
                     foreach (var type in problem.Types)
                         if (context.FileOf(problem.Assembly, problem.Namespace, type) is { } declaring)
                             round.Problems.Add((declaring, $"{Path.GetFileName(file.Path)} {problem.Reason}"));
-                if (problems.Count == 0 && edits.Count > 0) { round.Files.Add(new(file.Path, file.Text, edits)); round.XamlUses++; }
+                if (problems.Count == 0 && edits.Count > 0)
+                {
+                    round.Files.Add(new(file.Path, file.Text, edits));
+                    round.XamlUses++;
+                }
             }
             if (round.Problems.Count > 0) return round;
             round.Files.InsertRange(0, context.Files);
@@ -279,7 +324,11 @@ public static class TypeFileNamespaceSync
                     foreach (var document in project.Documents)
                     {
                         if (document.FilePath is not { } path || IsGenerated(path) || !seen.Add(Path.GetFullPath(path))) continue;
-                        if (moving.ContainsKey(Path.GetFullPath(path))) { documents.Add(document); continue; }
+                        if (moving.ContainsKey(Path.GetFullPath(path)))
+                        {
+                            documents.Add(document);
+                            continue;
+                        }
                         var text = (await document.GetTextAsync(cancellationToken).ConfigureAwait(false)).ToString();
                         if (names.Any(name => text.Contains(name, StringComparison.Ordinal))) documents.Add(document);
                     }
@@ -317,7 +366,10 @@ public static class TypeFileNamespaceSync
             private static IReadOnlyList<TextEdit> Merge(IReadOnlyList<TextEdit> first, IReadOnlyList<TextEdit> second) =>
                 first.Concat(second).OrderBy(edit => edit.Start).ThenByDescending(edit => edit.Length).ToArray();
 
-            public void Problem(string path, string reason) { if (!Problems.Any(problem => string.Equals(problem.Path, path, StringComparison.OrdinalIgnoreCase))) Problems.Add((path, reason)); }
+            public void Problem(string path, string reason)
+            {
+                if (!Problems.Any(problem => string.Equals(problem.Path, path, StringComparison.OrdinalIgnoreCase))) Problems.Add((path, reason));
+            }
 
             public bool IsMoving(string path, out Candidate candidate) => moving.TryGetValue(Path.GetFullPath(path), out candidate!);
 
@@ -367,7 +419,6 @@ public static class TypeFileNamespaceSync
         {
             private readonly Dictionary<string, INamespaceSymbol?> _namespaces = new(StringComparer.Ordinal);
             private readonly Dictionary<string, bool> _existsAfter = new(StringComparer.Ordinal);
-            private List<MovedType>? _visible;
 
             public INamespaceSymbol? FindNamespace(string name)
             {
@@ -380,7 +431,7 @@ public static class TypeFileNamespaceSync
             }
 
             /// <summary>The moving types this compilation can see.</summary>
-            private List<MovedType> Visible => _visible ??= types.Values.Where(type => Types(type.Old, type.Name, type.Arity, after: false).Any(found => found.Assembly == type.Assembly)).ToList();
+            private List<MovedType> Visible => field ??= types.Values.Where(type => Types(type.Old, type.Name, type.Arity, after: false).Any(found => found.Assembly == type.Assembly)).ToList();
 
             /// <summary>The accessible types of a name in a namespace, as (assembly, namespace) pairs.</summary>
             public IReadOnlyList<(string Assembly, string Namespace)> Types(string space, string name, int arity, bool after)
@@ -446,7 +497,13 @@ public static class TypeFileNamespaceSync
             private DocumentPlan(Context context, Document document, SemanticModel model, CompilationUnitSyntax root, World world, string text,
                 IReadOnlyList<(DocumentId, UsingDirectiveSyntax)> globals)
             {
-                _context = context; _document = document; _model = model; _root = root; _world = world; Text = text; _globals = globals;
+                _context = context;
+                _document = document;
+                _model = model;
+                _root = root;
+                _world = world;
+                Text = text;
+                _globals = globals;
                 Path = System.IO.Path.GetFullPath(document.FilePath!);
                 _move = context.IsMoving(Path, out var candidate) ? candidate : null;
             }
@@ -480,7 +537,10 @@ public static class TypeFileNamespaceSync
                     var info = _model.GetSymbolInfo(name, cancellationToken);
                     var symbol = info.Symbol ?? (info.CandidateSymbols.Length == 1 ? info.CandidateSymbols[0] : null);
                     if (symbol is IMethodSymbol { MethodKind: MethodKind.ReducedExtension } extension && extension.ReducedFrom?.ContainingType is { } holder)
-                    { _uses.Add((name, holder, true)); continue; }
+                    {
+                        _uses.Add((name, holder, true));
+                        continue;
+                    }
                     if (symbol is IMethodSymbol { MethodKind: MethodKind.Constructor } constructor) symbol = constructor.ContainingType;
                     if (symbol is INamedTypeSymbol named) symbol = named.OriginalDefinition;
                     var left = Left(name);
@@ -518,7 +578,8 @@ public static class TypeFileNamespaceSync
             /// <summary>Checks every name after the change; adds the usings the first pass finds missing, and reports problems on the second.</summary>
             public void Resolve(bool firstPass)
             {
-                _usedBefore.Clear(); _usedAfter.Clear();
+                _usedBefore.Clear();
+                _usedAfter.Clear();
                 foreach (var (name, symbol, extension) in _uses)
                 {
                     var levels = Levels(name, after: false);
@@ -571,7 +632,11 @@ public static class TypeFileNamespaceSync
                 foreach (var level in levels)
                 {
                     if (level.Namespace == space) return;
-                    if (level.Imports.Contains(space)) { used.Add(space); return; }
+                    if (level.Imports.Contains(space))
+                    {
+                        used.Add(space);
+                        return;
+                    }
                 }
             }
 
@@ -744,6 +809,7 @@ public static class TypeFileNamespaceSync
     private sealed class UsingOrder : IComparer<string>
     {
         public static readonly UsingOrder Instance = new();
+
         public int Compare(string? x, string? y)
         {
             static bool IsSystem(string? name) => name is "System" || name?.StartsWith("System.", StringComparison.Ordinal) == true;

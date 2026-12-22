@@ -29,7 +29,22 @@ public sealed class DebugSession : IAsyncDisposable
     public string AdapterPath { get; set; } = Path.Combine(AppContext.BaseDirectory, "debugger", "netcoredbg.exe");
     public bool IsActive => transport is not null;
     public bool CanDetach => IsActive && !ownsDebuggee;
-    public int? AdapterProcessId { get { try { return process is { HasExited: false } adapter ? adapter.Id : null; } catch (InvalidOperationException) { return null; } } }
+
+    public int? AdapterProcessId
+    {
+        get
+        {
+            try
+            {
+                return process is { HasExited: false } adapter ? adapter.Id : null;
+            }
+            catch (InvalidOperationException)
+            {
+                return null;
+            }
+        }
+    }
+
     public JsonElement Capabilities { get; private set; }
     public event Action<DebugEvent>? EventReceived;
     public event Action<string>? Output;
@@ -61,7 +76,10 @@ public sealed class DebugSession : IAsyncDisposable
         }
         process.Start();
         var currentProcess = process;
-        stderr = Task.Run(async () => { while (await currentProcess.StandardError.ReadLineAsync() is { } line) Output?.Invoke(line + "\n"); });
+        stderr = Task.Run(async () =>
+        {
+            while (await currentProcess.StandardError.ReadLineAsync() is { } line) Output?.Invoke(line + "\n");
+        });
         transport = new DapTransport(process.StandardOutput.BaseStream, process.StandardInput.BaseStream);
         transport.EventReceived += OnEvent;
         transport.ConnectionClosed += OnConnectionClosed;
@@ -87,7 +105,11 @@ public sealed class DebugSession : IAsyncDisposable
             var launch = RequestAsync("launch", new { program = Path.GetFullPath(configuration.Program), cwd = configuration.WorkingDirectory, args = configuration.Arguments ?? [], env = environment, stopAtEntry = options.StopAtEntry, justMyCode = options.JustMyCode, enableStepFiltering = options.StepFiltering }, cancellationToken);
             await ConfigureWhileStartingAsync(launch, breakpoints, breakOnThrown, cancellationToken).ConfigureAwait(false);
         }
-        catch { await TearDownAsync(killProcessTree: true).ConfigureAwait(false); throw; }
+        catch
+        {
+            await TearDownAsync(killProcessTree: true).ConfigureAwait(false);
+            throw;
+        }
     }
 
     public async Task AttachAsync(int processId, IEnumerable<SourceBreakpoint> breakpoints, bool breakOnThrown = false, CancellationToken cancellationToken = default)
@@ -101,7 +123,11 @@ public sealed class DebugSession : IAsyncDisposable
             var attach = RequestAsync("attach", new { processId }, cancellationToken);
             await ConfigureWhileStartingAsync(attach, breakpoints, breakOnThrown, cancellationToken).ConfigureAwait(false);
         }
-        catch { await TearDownAsync(); throw; }
+        catch
+        {
+            await TearDownAsync();
+            throw;
+        }
     }
 
     /// <summary>The adapter answers launch and attach only after configuration, so both run at once and neither may be abandoned.</summary>
@@ -111,10 +137,21 @@ public sealed class DebugSession : IAsyncDisposable
         using var configuring = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var configuration = ConfigureAsync(breakpoints, thrown, configuring.Token);
         if (await Task.WhenAny(configuration, start).ConfigureAwait(false) == start && start.IsFaulted) await configuring.CancelAsync().ConfigureAwait(false);
-        try { await configuration.ConfigureAwait(false); }
+        try
+        {
+            await configuration.ConfigureAwait(false);
+        }
         // A rejected start is why configuration never finished, and the reason worth showing.
-        catch (Exception) when (start.IsFaulted) { await start.ConfigureAwait(false); throw; }
-        catch (Exception) { start.Forget(); throw; } // Teardown ends the request, and nothing else would observe that.
+        catch (Exception) when (start.IsFaulted)
+        {
+            await start.ConfigureAwait(false);
+            throw;
+        }
+        catch (Exception)
+        {
+            start.Forget();
+            throw;
+        } // Teardown ends the request, and nothing else would observe that.
         await start.ConfigureAwait(false);
     }
 
@@ -129,16 +166,21 @@ public sealed class DebugSession : IAsyncDisposable
 
     public Task<JsonElement> SetBreakpointsAsync(string path, IEnumerable<SourceBreakpoint> breakpoints, CancellationToken cancellationToken = default) =>
         RequestAsync("setBreakpoints", new { source = new { path = Path.GetFullPath(path) }, breakpoints = breakpoints.Where(x => x.Enabled).Select(x => new { line = x.Line, condition = x.Condition ?? "" }).ToArray(), sourceModified = false }, cancellationToken);
+
     public Task<JsonElement> SetExceptionsAsync(bool thrown, CancellationToken cancellationToken = default) => RequestAsync("setExceptionBreakpoints", new { filters = thrown ? new[] { "all", "user-unhandled" } : ["user-unhandled"] }, cancellationToken);
+
     public Task<JsonElement> RequestAsync(string command, object? arguments = null, CancellationToken cancellationToken = default) =>
         (transport ?? throw new InvalidOperationException("No active debugger session.")).RequestAsync(command, arguments, cancellationToken);
+
     public Task<JsonElement> ContinueAsync(int threadId, CancellationToken cancellationToken = default) => RequestAsync("continue", new { threadId }, cancellationToken);
     public Task<JsonElement> PauseAsync(int threadId, CancellationToken cancellationToken = default) => RequestAsync("pause", new { threadId }, cancellationToken);
+
     public Task<JsonElement> StepAsync(string command, int threadId, CancellationToken cancellationToken = default)
     {
         if (command is not ("next" or "stepIn" or "stepOut")) throw new ArgumentException("Unknown step command.", nameof(command));
         return RequestAsync(command, new { threadId }, cancellationToken);
     }
+
     private static readonly TimeSpan TeardownWait = TimeSpan.FromSeconds(3);
 
     public async Task StopAsync(bool? terminate = null, CancellationToken cancellationToken = default)
@@ -157,7 +199,10 @@ public sealed class DebugSession : IAsyncDisposable
                 disconnectSucceeded = true;
             }
         }
-        finally { await TearDownAsync(killProcessTree: ownsDebuggee && !disconnectSucceeded).ConfigureAwait(false); }
+        finally
+        {
+            await TearDownAsync(killProcessTree: ownsDebuggee && !disconnectSucceeded).ConfigureAwait(false);
+        }
     }
 
     private void OnEvent(string name, JsonElement body)
@@ -188,7 +233,10 @@ public sealed class DebugSession : IAsyncDisposable
             }
         }
         catch (Exception ex) when (ex is not OutOfMemoryException) { } // The adapter is ended below whatever its last request did.
-        finally { await TearDownAsync(killProcessTree: ownsDebuggee && !disconnectSucceeded).ConfigureAwait(false); }
+        finally
+        {
+            await TearDownAsync(killProcessTree: ownsDebuggee && !disconnectSucceeded).ConfigureAwait(false);
+        }
     }
 
     private async ValueTask TearDownAsync(bool killProcessTree = false)
@@ -222,8 +270,14 @@ public sealed class DebugSession : IAsyncDisposable
         stderr = null;
         if (stderrTask is not null)
         {
-            try { await stderrTask.WaitAsync(TeardownWait).ConfigureAwait(false); }
-            catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidOperationException or TimeoutException) { stderrTask.Forget(); }
+            try
+            {
+                await stderrTask.WaitAsync(TeardownWait).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidOperationException or TimeoutException)
+            {
+                stderrTask.Forget();
+            }
         }
     }
 }

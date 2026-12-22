@@ -18,7 +18,10 @@ public sealed partial class XamlStyleSetterRow(XamlStyleSetterChoice choice, Act
     public string? Reason => choice.Reason;
     /// <summary>The attribute as the sibling lists write it, to count the siblings the style would also fit.</summary>
     public string Pair => Property + "=" + Value;
-    [ObservableProperty] public partial bool IsSelected { get; set; } = choice.Selected;
+
+    [ObservableProperty]
+    public partial bool IsSelected { get; set; } = choice.Selected;
+
     partial void OnIsSelectedChanged(bool value) => changed();
 }
 
@@ -33,14 +36,25 @@ public sealed partial class XamlRefactoringFormViewModel(Func<XamlRefactoringFor
     public static IReadOnlyList<string> Modes { get; } = ["Default", "OneWay", "TwoWay", "OneTime", "OneWayToSource"];
     public static IReadOnlyList<string> UpdateSourceTriggers { get; } = ["Default", "PropertyChanged", "LostFocus", "Explicit"];
 
-    [ObservableProperty] public partial bool IsOpen { get; private set; }
-    [ObservableProperty] public partial bool IsBusy { get; private set; }
-    [ObservableProperty] public partial string Title { get; private set; } = "";
-    [ObservableProperty] public partial string Kind { get; private set; } = "";
+    [ObservableProperty]
+    public partial bool IsOpen { get; private set; }
+
+    [ObservableProperty]
+    public partial bool IsBusy { get; private set; }
+
+    [ObservableProperty]
+    public partial string Title { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial string Kind { get; private set; } = "";
+
     /// <summary>Asks the view to focus the first box; the view clears it once done.</summary>
-    [ObservableProperty] public partial bool FocusFirst { get; set; }
+    [ObservableProperty]
+    public partial bool FocusFirst { get; set; }
+
     /// <summary>Why the worker refused the last attempt. The form stays open so the choice can be changed.</summary>
-    [ObservableProperty] public partial string Error { get; set; } = "";
+    [ObservableProperty]
+    public partial string Error { get; set; } = "";
 
     public EditorViewModel? Editor { get; private set; }
     public XamlRefactoringRequest? Request { get; private set; }
@@ -54,11 +68,20 @@ public sealed partial class XamlRefactoringFormViewModel(Func<XamlRefactoringFor
 
     // ------------------------------------------------------------------ Key and dictionary
 
-    [ObservableProperty] public partial string Key { get; set; } = "";
-    [ObservableProperty] public partial IReadOnlyList<XamlResourceTarget> Targets { get; private set; } = [];
-    [ObservableProperty] public partial XamlResourceTarget? Target { get; set; }
-    [ObservableProperty] public partial bool IsDynamic { get; set; }
-    [ObservableProperty] public partial bool ReplaceAll { get; set; }
+    [ObservableProperty]
+    public partial string Key { get; set; } = "";
+
+    [ObservableProperty]
+    public partial IReadOnlyList<XamlResourceTarget> Targets { get; private set; } = [];
+
+    [ObservableProperty]
+    public partial XamlResourceTarget? Target { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsDynamic { get; set; }
+
+    [ObservableProperty]
+    public partial bool ReplaceAll { get; set; }
 
     /// <summary>Why a StaticResource cannot reach the chosen dictionary from here, which leaves DynamicResource as the only choice.</summary>
     public string? DynamicOnlyReason => Target?.DynamicOnlyReason;
@@ -75,32 +98,47 @@ public sealed partial class XamlRefactoringFormViewModel(Func<XamlRefactoringFor
     // ------------------------------------------------------------------ Style
 
     public ObservableCollection<XamlStyleSetterRow> Setters { get; } = [];
+
     /// <summary>An implicit style has no key and applies to every element of its type below the dictionary.</summary>
-    [ObservableProperty] public partial bool IsImplicit { get; set; }
-    [ObservableProperty] public partial bool ApplyToSiblings { get; set; }
+    [ObservableProperty]
+    public partial bool IsImplicit { get; set; }
+
+    [ObservableProperty]
+    public partial bool ApplyToSiblings { get; set; }
+
     public string TargetType => Offer?.Form?.TargetType ?? "";
     public string? BasedOn => Offer?.Form?.BasedOn;
     public string BasedOnNote => BasedOn is { } style ? "The element's own Style becomes the new style's BasedOn: " + style : "";
     public int MatchingSiblings => IsStyle ? XamlStyleSiblings.Count(Offer?.Form?.Siblings, [.. Setters.Where(setter => setter.IsSelected).Select(setter => setter.Pair)], BasedOn) : 0;
     public bool HasMatchingSiblings => MatchingSiblings > 0;
+
     public string SiblingsLabel => MatchingSiblings == 1
         ? "Also use it on 1 sibling with the same values"
         : $"Also use it on {MatchingSiblings} siblings with the same values";
 
     // ------------------------------------------------------------------ Wrap
 
-    [ObservableProperty] public partial IReadOnlyList<string> Containers { get; private set; } = [];
+    [ObservableProperty]
+    public partial IReadOnlyList<string> Containers { get; private set; } = [];
+
     /// <summary>The container element. The list holds the usual ones; any other element, with its prefix, can be typed.</summary>
-    [ObservableProperty] public partial string Container { get; set; } = "";
+    [ObservableProperty]
+    public partial string Container { get; set; } = "";
+
     /// <summary>Why the typed container is not an element name (a space, angle brackets, a property such as Grid.Row); said while it is typed.</summary>
     public string? ContainerProblem => IsWrap ? ChoiceInputXaml.ContainerProblem(Container) : null;
 
     // ------------------------------------------------------------------ Binding
 
-    [ObservableProperty] public partial string Mode { get; set; } = "Default";
-    [ObservableProperty] public partial string UpdateSourceTrigger { get; set; } = "Default";
+    [ObservableProperty]
+    public partial string Mode { get; set; } = "Default";
+
+    [ObservableProperty]
+    public partial string UpdateSourceTrigger { get; set; } = "Default";
+
     /// <summary>Empty leaves FallbackValue out.</summary>
-    [ObservableProperty] public partial string FallbackValue { get; set; } = "";
+    [ObservableProperty]
+    public partial string FallbackValue { get; set; } = "";
 
     /// <summary>Whether <paramref name="offer"/> asks for choices first; the others are computed and reviewed at once.</summary>
     public static bool NeedsForm(XamlRefactoringOffer offer) =>
@@ -114,7 +152,9 @@ public sealed partial class XamlRefactoringFormViewModel(Func<XamlRefactoringFor
     public void Open(EditorViewModel editor, XamlRefactoringRequest request, XamlRefactoringOffer offer)
     {
         var form = offer.Form ?? new XamlRefactoringForm();
-        Editor = editor; Request = request; Offer = offer;
+        Editor = editor;
+        Request = request;
+        Offer = offer;
         Kind = offer.Kind;
         Title = offer.Title.TrimEnd('…');
         Error = "";
@@ -158,33 +198,63 @@ public sealed partial class XamlRefactoringFormViewModel(Func<XamlRefactoringFor
         if (!CanApply) return;
         IsBusy = true;
         Error = "";
-        try { if (await submit(this) is { } error) Error = error; }
-        finally { IsBusy = false; }
+        try
+        {
+            if (await submit(this) is { } error) Error = error;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
     }
 
-    [RelayCommand] private void Cancel() => IsOpen = false;
+    [RelayCommand]
+    private void Cancel() => IsOpen = false;
 
-    partial void OnKeyChanged(string value) { Error = ""; Refresh(); }
+    partial void OnKeyChanged(string value)
+    {
+        Error = "";
+        Refresh();
+    }
+
     partial void OnTargetChanged(XamlResourceTarget? value)
     {
         Error = "";
         if (value?.DynamicOnlyReason is not null) IsDynamic = true;
         Refresh();
     }
+
     partial void OnIsImplicitChanged(bool value) => Refresh();
-    partial void OnContainerChanged(string value) { Error = ""; Refresh(); }
+
+    partial void OnContainerChanged(string value)
+    {
+        Error = "";
+        Refresh();
+    }
+
     partial void OnIsBusyChanged(bool value) => Refresh();
     partial void OnIsOpenChanged(bool value) => Refresh();
 
     private void Refresh()
     {
-        OnPropertyChanged(nameof(IsResource)); OnPropertyChanged(nameof(IsStyle)); OnPropertyChanged(nameof(IsWrap));
-        OnPropertyChanged(nameof(IsBinding)); OnPropertyChanged(nameof(HasKey));
-        OnPropertyChanged(nameof(DynamicOnlyReason)); OnPropertyChanged(nameof(CanChooseStatic));
-        OnPropertyChanged(nameof(OtherUses)); OnPropertyChanged(nameof(HasOtherUses)); OnPropertyChanged(nameof(ReplaceAllLabel));
-        OnPropertyChanged(nameof(KeyProblem)); OnPropertyChanged(nameof(ContainerProblem));
-        OnPropertyChanged(nameof(TargetType)); OnPropertyChanged(nameof(BasedOn)); OnPropertyChanged(nameof(BasedOnNote));
-        OnPropertyChanged(nameof(MatchingSiblings)); OnPropertyChanged(nameof(HasMatchingSiblings)); OnPropertyChanged(nameof(SiblingsLabel));
+        OnPropertyChanged(nameof(IsResource));
+        OnPropertyChanged(nameof(IsStyle));
+        OnPropertyChanged(nameof(IsWrap));
+        OnPropertyChanged(nameof(IsBinding));
+        OnPropertyChanged(nameof(HasKey));
+        OnPropertyChanged(nameof(DynamicOnlyReason));
+        OnPropertyChanged(nameof(CanChooseStatic));
+        OnPropertyChanged(nameof(OtherUses));
+        OnPropertyChanged(nameof(HasOtherUses));
+        OnPropertyChanged(nameof(ReplaceAllLabel));
+        OnPropertyChanged(nameof(KeyProblem));
+        OnPropertyChanged(nameof(ContainerProblem));
+        OnPropertyChanged(nameof(TargetType));
+        OnPropertyChanged(nameof(BasedOn));
+        OnPropertyChanged(nameof(BasedOnNote));
+        OnPropertyChanged(nameof(MatchingSiblings));
+        OnPropertyChanged(nameof(HasMatchingSiblings));
+        OnPropertyChanged(nameof(SiblingsLabel));
         if (!HasMatchingSiblings && ApplyToSiblings) ApplyToSiblings = false;
         OnPropertyChanged(nameof(CanApply));
         ApplyCommand.NotifyCanExecuteChanged();

@@ -18,27 +18,49 @@ public sealed partial class ShellViewModel
     private const string TemplateCopyStale = "The XAML document changed. Put the caret on the control and try again.";
     /// <summary>At most this many project files are read to list the dictionaries a copy can go to.</summary>
     private const int TemplateCopyFileLimit = 200;
-    private TemplateCopyViewModel? _templateCopy;
 
     /// <summary>The overlay for the copy's choices.</summary>
-    public TemplateCopyViewModel TemplateCopy => _templateCopy ??= new(SubmitTemplateCopyAsync);
+    public TemplateCopyViewModel TemplateCopy => field ??= new(SubmitTemplateCopyAsync);
 
-    [RelayCommand] private Task EditTemplateCopyAsync() => GuardAsync(() => OpenTemplateCopyAsync(ActiveDocument, TemplateCopyKind.Template));
-    [RelayCommand] private Task EditStyleCopyAsync() => GuardAsync(() => OpenTemplateCopyAsync(ActiveDocument, TemplateCopyKind.Style));
+    [RelayCommand]
+    private Task EditTemplateCopyAsync() => GuardAsync(() => OpenTemplateCopyAsync(ActiveDocument, TemplateCopyKind.Template));
+
+    [RelayCommand]
+    private Task EditStyleCopyAsync() => GuardAsync(() => OpenTemplateCopyAsync(ActiveDocument, TemplateCopyKind.Style));
 
     /// <summary>Opens the overlay for the control whose start tag holds <paramref name="offset"/> (the caret when null), or says on the status bar why not.</summary>
     internal async Task OpenTemplateCopyAsync(EditorViewModel? editor, TemplateCopyKind kind, int? offset = null)
     {
-        if (editor is not { IsXaml: true }) { Status = "Open a XAML file and put the caret on a control, such as <Button>."; return; }
-        if (editor.IsReadOnly) { Status = "This file is read-only, so a copy cannot be added to it."; return; }
+        if (editor is not { IsXaml: true })
+        {
+            Status = "Open a XAML file and put the caret on a control, such as <Button>.";
+            return;
+        }
+        if (editor.IsReadOnly)
+        {
+            Status = "This file is read-only, so a copy cannot be added to it.";
+            return;
+        }
         var state = editor.State;
         var source = new TemplateCopyDocument(state.Path, state.Content, state.Version);
         int at = Math.Clamp(offset ?? state.CaretOffset, 0, source.Text.Length);
         var element = await Task.Run(() => TemplateCopyTarget.Find(source.Text, at), _lifetime.Token);
-        if (element is null) { Status = "Put the caret on a control's start tag, such as <Button>, and try again. The file must be well-formed XAML."; return; }
-        if (TemplateCopyExtractor.ControlType(element) is not { } type) { Status = TemplateCopyExtractor.WhyNot(element); return; }
+        if (element is null)
+        {
+            Status = "Put the caret on a control's start tag, such as <Button>, and try again. The file must be well-formed XAML.";
+            return;
+        }
+        if (TemplateCopyExtractor.ControlType(element) is not { } type)
+        {
+            Status = TemplateCopyExtractor.WhyNot(element);
+            return;
+        }
         var destinations = await TemplateCopyDestinationsAsync(editor, source, element);
-        if (!TemplateCopySourceCurrent(editor, source)) { Status = TemplateCopyStale; return; }
+        if (!TemplateCopySourceCurrent(editor, source))
+        {
+            Status = TemplateCopyStale;
+            return;
+        }
         TemplateCopy.Open(editor, source, element, type, kind, destinations);
     }
 
@@ -46,17 +68,34 @@ public sealed partial class ShellViewModel
     private async Task<string?> SubmitTemplateCopyAsync(TemplateCopyViewModel form)
     {
         if (form is not { Editor: { } editor, Source: { } source, Element: { } element, ControlType: { } type, Destination: { } destination }) return null;
-        if (!TemplateCopySourceCurrent(editor, source)) { form.Close(); Status = TemplateCopyStale; return null; }
+        if (!TemplateCopySourceCurrent(editor, source))
+        {
+            form.Close();
+            Status = TemplateCopyStale;
+            return null;
+        }
         // Every choice is taken now, together: the read below takes a moment, and the plan must use the choices it was asked with.
         var (theme, kind, title) = (form.Theme, form.Kind, form.Title);
         string? key = form.UsesImplicit ? null : form.Key.Trim();
         TemplateCopyExtraction extraction;
-        try { extraction = await TemplateCopyExtractor.ExtractAsync(type, theme, kind, _lifetime.Token); }
-        catch (OperationCanceledException) { form.Close(); return null; }
+        try
+        {
+            extraction = await TemplateCopyExtractor.ExtractAsync(type, theme, kind, _lifetime.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            form.Close();
+            return null;
+        }
         if (extraction.Error is { } error || extraction.Xaml is not { } xaml) return extraction.Error ?? "The copy came back empty.";
         var plan = await Task.Run(() => TemplateCopyPlanner.Plan(new(source, element.Start, kind, element.LocalName, xaml, key, destination.Kind, destination.File)), _lifetime.Token);
         if (plan.Error is { } planError) return planError;
-        if (!TemplateCopySourceCurrent(editor, source)) { form.Close(); Status = TemplateCopyStale; return null; }
+        if (!TemplateCopySourceCurrent(editor, source))
+        {
+            form.Close();
+            Status = TemplateCopyStale;
+            return null;
+        }
         form.Close();
         // The review reuses the XAML refactorings' path: it checks the snapshot again, opens the dictionary it changes, and goes to the copy.
         var request = new XamlRefactoringRequest(new XamlCompletionRequest(source.Path, source.Text, element.Start, source.Version));
@@ -110,8 +149,14 @@ public sealed partial class ShellViewModel
     /// <summary>A closed file's text as the editor would open it, or null when it cannot be read.</summary>
     private static TemplateCopyDocument? ReadTemplateCopyFile(string path)
     {
-        try { return new(Path.GetFullPath(path), TextEncoding.Decode(File.ReadAllBytes(path)).Text, 0); }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return null; }
+        try
+        {
+            return new(Path.GetFullPath(path), TextEncoding.Decode(File.ReadAllBytes(path)).Text, 0);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     /// <summary>The local name of a XAML file's root element, or null when it does not read as XML.</summary>
@@ -122,6 +167,9 @@ public sealed partial class ShellViewModel
             using var reader = XmlReader.Create(new StringReader(text), new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null });
             return reader.MoveToContent() == XmlNodeType.Element ? reader.LocalName : null;
         }
-        catch (XmlException) { return null; }
+        catch (XmlException)
+        {
+            return null;
+        }
     }
 }

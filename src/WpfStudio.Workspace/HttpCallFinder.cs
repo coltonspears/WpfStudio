@@ -26,10 +26,13 @@ public static class HttpCallFinder
         ["PostAsync"] = "POST", ["PostAsJsonAsync"] = "POST", ["PutAsync"] = "PUT", ["PutAsJsonAsync"] = "PUT", ["PatchAsync"] = "PATCH", ["PatchAsJsonAsync"] = "PATCH",
         ["DeleteAsync"] = "DELETE", ["DeleteFromJsonAsync"] = "DELETE",
     };
+
     private static readonly Dictionary<string, string> MapMethods = new(StringComparer.Ordinal)
     { ["MapGet"] = "GET", ["MapPost"] = "POST", ["MapPut"] = "PUT", ["MapDelete"] = "DELETE", ["MapPatch"] = "PATCH", ["MapMethods"] = "" };
+
     private static readonly Dictionary<string, string> ActionAttributes = new(StringComparer.Ordinal)
     { ["HttpGet"] = "GET", ["HttpPost"] = "POST", ["HttpPut"] = "PUT", ["HttpDelete"] = "DELETE", ["HttpPatch"] = "PATCH", ["HttpHead"] = "HEAD", ["HttpOptions"] = "OPTIONS" };
+
     private static readonly Dictionary<string, string> RefitAttributes = new(StringComparer.Ordinal)
     { ["Get"] = "GET", ["Post"] = "POST", ["Put"] = "PUT", ["Delete"] = "DELETE", ["Patch"] = "PATCH", ["Head"] = "HEAD", ["Options"] = "OPTIONS" };
 
@@ -242,18 +245,31 @@ public static class HttpCallFinder
     // True when some of the text is literal; holes alone tell nothing about where the call goes.
     private static bool Append(StringBuilder text, ExpressionSyntax expression, SemanticModel model, CancellationToken cancellationToken, int depth)
     {
-        if (model.GetConstantValue(expression, cancellationToken) is { HasValue: true, Value: string constant }) { text.Append(constant); return constant.Length > 0; }
+        if (model.GetConstantValue(expression, cancellationToken) is { HasValue: true, Value: string constant })
+        {
+            text.Append(constant);
+            return constant.Length > 0;
+        }
         switch (expression)
         {
-            case ParenthesizedExpressionSyntax parenthesized: return Append(text, parenthesized.Expression, model, cancellationToken, depth);
+            case ParenthesizedExpressionSyntax parenthesized:
+                return Append(text, parenthesized.Expression, model, cancellationToken, depth);
             case InterpolatedStringExpressionSyntax interpolated:
                 var literal = false;
                 foreach (var part in interpolated.Contents)
                 {
-                    if (part is InterpolatedStringTextSyntax piece) { text.Append(piece.TextToken.ValueText); literal |= piece.TextToken.ValueText.Length > 0; }
+                    if (part is InterpolatedStringTextSyntax piece)
+                    {
+                        text.Append(piece.TextToken.ValueText);
+                        literal |= piece.TextToken.ValueText.Length > 0;
+                    }
                     else if (part is InterpolationSyntax hole)
                     {
-                        if (model.GetConstantValue(hole.Expression, cancellationToken) is { HasValue: true, Value: { } value }) { text.Append(Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture)); literal = true; }
+                        if (model.GetConstantValue(hole.Expression, cancellationToken) is { HasValue: true, Value: { } value })
+                        {
+                            text.Append(Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture));
+                            literal = true;
+                        }
                         else text.Append("{{").Append(VariableName(hole.Expression)).Append("}}");
                     }
                 }
@@ -385,10 +401,24 @@ public static class HttpCallFinder
         for (var i = 0; i < route.Length; i++)
         {
             // [[ and ]] are a literal bracket.
-            if (route[i] == '[' && i + 1 < route.Length && route[i + 1] == '[') { text.Append('['); i++; continue; }
-            if (route[i] == ']' && i + 1 < route.Length && route[i + 1] == ']') { text.Append(']'); i++; continue; }
+            if (route[i] == '[' && i + 1 < route.Length && route[i + 1] == '[')
+            {
+                text.Append('[');
+                i++;
+                continue;
+            }
+            if (route[i] == ']' && i + 1 < route.Length && route[i + 1] == ']')
+            {
+                text.Append(']');
+                i++;
+                continue;
+            }
             var end = route[i] == '[' ? route.IndexOf(']', i) : -1;
-            if (end < 0) { text.Append(route[i]); continue; }
+            if (end < 0)
+            {
+                text.Append(route[i]);
+                continue;
+            }
             var token = route[(i + 1)..end];
             text.Append(token.Equals("action", StringComparison.OrdinalIgnoreCase) ? action : tokens.TryGetValue(token, out var value) ? value : "{" + token + "}");
             i = end;
@@ -441,7 +471,11 @@ public static class HttpCallFinder
         for (var i = 0; i < route.Length; i++)
         {
             var end = route[i] == '{' && (i + 1 >= route.Length || route[i + 1] != '{') ? route.IndexOf('}', i) : -1;
-            if (end < 0) { text.Append(route[i]); continue; }
+            if (end < 0)
+            {
+                text.Append(route[i]);
+                continue;
+            }
             var name = route[(i + 1)..end].TrimStart('*');
             var cut = name.IndexOfAny([':', '=', '?']);
             text.Append('{').Append(cut >= 0 ? name[..cut] : name).Append('}');

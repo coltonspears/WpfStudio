@@ -136,7 +136,11 @@ public sealed class ItemNameTests
     public static TheoryData<CodeItemKind, bool> EveryTemplate()
     {
         var data = new TheoryData<CodeItemKind, bool>();
-        foreach (var kind in Enum.GetValues<CodeItemKind>()) { data.Add(kind, true); data.Add(kind, false); }
+        foreach (var kind in Enum.GetValues<CodeItemKind>())
+        {
+            data.Add(kind, true);
+            data.Add(kind, false);
+        }
         return data;
     }
 

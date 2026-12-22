@@ -10,6 +10,7 @@ namespace WpfStudio.App.Controls;
 public sealed partial class EditorSurface
 {
     private ContextMenu? _quickActions;
+
     /// <summary>
     /// Ctrl+. in C# and XAML: a menu at the caret listing fixes first, then refactorings. Each opens the change review;
     /// a XAML refactoring that needs a key, attributes or a container asks for them first.
@@ -28,8 +29,14 @@ public sealed partial class EditorSurface
         _quickActions = menu;
         menu.IsOpen = true;
         // A failure shows as the menu's text below; the menu must not stay on "Finding quick actions…".
-        try { await vm.RefreshQuickFixesAsync(CaretOffset); }
-        catch (Exception ex) { vm.LanguageStatus = ex.Message; }
+        try
+        {
+            await vm.RefreshQuickFixesAsync(CaretOffset);
+        }
+        catch (Exception ex)
+        {
+            vm.LanguageStatus = ex.Message;
+        }
         if (!ReferenceEquals(_quickActions, menu) || !menu.IsOpen || vm != ViewModel) return;
         menu.Items.Clear();
         // A string at the caret can move to a .resx whatever the language worker offers.
@@ -55,6 +62,7 @@ public sealed partial class EditorSurface
         }
         if (menu.Items[0] is MenuItem first) first.Focus();
     }
+
     /// <summary>Expands the snippet whose shortcut is the word before the caret. Returns false to let Tab indent.</summary>
     internal bool TryExpandSnippet()
     {
@@ -64,6 +72,7 @@ public sealed partial class EditorSurface
         InsertSnippet(snippet, start, CaretOffset - start);
         return true;
     }
+
     private void InsertRequestedSnippet(CodeSnippet snippet)
     {
         if (IsReadOnly) return;
@@ -71,6 +80,7 @@ public sealed partial class EditorSurface
         if (!snippet.WrapsSelection || TextArea.Selection.IsEmpty || !SurroundSelection(snippet)) InsertSnippet(snippet, CaretOffset, 0);
         Focus();
     }
+
     /// <summary>
     /// Surround with: replaces the lines the selection touches with the snippet around them, in one undoable change. The text is
     /// final (the editor's indentation unit and the document's line breaks), so it goes in as it is; the first field is selected.
@@ -91,13 +101,16 @@ public sealed partial class EditorSurface
         TextArea.Caret.BringCaretToView();
         return true;
     }
+
     private bool InsertRequestedMember(CodeSnippet snippet, string? requiredUsing)
     {
         if (IsReadOnly || !ReferenceEquals(ViewModel, _attached)) return false;
-        _completion.CancelPending(); _completion.CloseWindow();
+        _completion.CancelPending();
+        _completion.CloseWindow();
         InsertMemberSnippet(snippet, requiredUsing);
         return true;
     }
+
     /// <summary>Replaces <paramref name="length"/> characters at <paramref name="start"/> with an interactive snippet: Tab moves between fields, Enter or Esc finishes.</summary>
     internal void InsertSnippet(CodeSnippet snippet, int start, int length)
     {
@@ -105,7 +118,11 @@ public sealed partial class EditorSurface
         // One undo step removes both the shortcut and the expansion.
         using (Document.RunUpdate())
         {
-            if (length > 0) { Document.Remove(start, length); CaretOffset = start; }
+            if (length > 0)
+            {
+                Document.Remove(start, length);
+                CaretOffset = start;
+            }
             expansion.Insert(TextArea);
         }
         TextArea.Caret.BringCaretToView();
@@ -121,13 +138,25 @@ public sealed partial class EditorSurface
         {
             switch (part)
             {
-                case SnippetLiteral literal when raw: expansion.Elements.Add(new FinalText(literal.Text)); break;
+                case SnippetLiteral literal when raw:
+                    expansion.Elements.Add(new FinalText(literal.Text));
+                    break;
                 // Snippet bodies are written with four spaces a level. Tabs become this editor's own indentation as they are inserted.
-                case SnippetLiteral literal: expansion.Elements.Add(new SnippetTextElement { Text = SnippetIndentation().Replace(literal.Text, match => new string('\t', match.Length / 4)) }); break;
-                case SnippetField field: expansion.Elements.Add(fields[field.Name] = new SnippetReplaceableTextElement { Text = field.Default }); break;
-                case SnippetMirror mirror: expansion.Elements.Add(new SnippetBoundElement { TargetElement = fields[mirror.Name] }); break;
-                case SnippetCaret: expansion.Elements.Add(new SnippetCaretElement()); break;
-                case SnippetSelection when !raw: expansion.Elements.Add(new SnippetSelectionElement()); break;
+                case SnippetLiteral literal:
+                    expansion.Elements.Add(new SnippetTextElement { Text = SnippetIndentation().Replace(literal.Text, match => new string('\t', match.Length / 4)) });
+                    break;
+                case SnippetField field:
+                    expansion.Elements.Add(fields[field.Name] = new SnippetReplaceableTextElement { Text = field.Default });
+                    break;
+                case SnippetMirror mirror:
+                    expansion.Elements.Add(new SnippetBoundElement { TargetElement = fields[mirror.Name] });
+                    break;
+                case SnippetCaret:
+                    expansion.Elements.Add(new SnippetCaretElement());
+                    break;
+                case SnippetSelection when !raw:
+                    expansion.Elements.Add(new SnippetSelectionElement());
+                    break;
             }
         }
         return expansion;

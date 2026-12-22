@@ -10,7 +10,10 @@ public sealed partial class EditorViewModel
     private long _xamlProjectRevision;
     private string? _xamlContextUnavailable;
     public ObservableCollection<WorkspaceProject> XamlProjects { get; } = [];
-    [ObservableProperty] public partial WorkspaceProject? XamlProject { get; set; }
+
+    [ObservableProperty]
+    public partial WorkspaceProject? XamlProject { get; set; }
+
     public string? XamlProjectPath => XamlProject is { } project && XamlProjects.Contains(project) ? project.ProjectPath : null;
     public long XamlContextRevision => Volatile.Read(ref _semanticRevision);
     internal long XamlProjectRevision => Volatile.Read(ref _xamlProjectRevision);
@@ -32,7 +35,10 @@ public sealed partial class EditorViewModel
             XamlProject = (previous.Length == 1 ? previous[0] : null)
                 ?? (choices.Length == 1 ? choices[0] : null);
         }
-        finally { _updatingXamlProjects = false; }
+        finally
+        {
+            _updatingXamlProjects = false;
+        }
         OnPropertyChanged(nameof(HasXamlProjects));
         InvalidateXamlProject();
     }

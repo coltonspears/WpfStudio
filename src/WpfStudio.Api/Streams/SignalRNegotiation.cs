@@ -47,8 +47,14 @@ public sealed record SignalRNegotiation
                 Error = Text(root, "error"),
             };
         }
-        catch (JsonException exception) { throw new ApiRequestException("The hub's negotiate response is not JSON: " + exception.Message, exception); }
-        catch (InvalidOperationException exception) { throw new ApiRequestException("The hub's negotiate response could not be read: " + exception.Message, exception); }
+        catch (JsonException exception)
+        {
+            throw new ApiRequestException("The hub's negotiate response is not JSON: " + exception.Message, exception);
+        }
+        catch (InvalidOperationException exception)
+        {
+            throw new ApiRequestException("The hub's negotiate response could not be read: " + exception.Message, exception);
+        }
     }
 
     /// <summary>The transports offered, in words, for a sentence: "Server-Sent Events and Long Polling".</summary>
@@ -115,8 +121,14 @@ public sealed record SignalRNegotiation
         var text = body?.Trim() ?? "";
         if (statusCode == 400 && text.Equals("Connection ID required", StringComparison.Ordinal)) return true;
         if (statusCode is < 200 or >= 300 || !text.StartsWith('{') || !text.Contains("availableTransports", StringComparison.Ordinal)) return false;
-        try { return Parse(text) is { } negotiation && (negotiation.Id is not null || negotiation.Transports.Count > 0); }
-        catch (ApiRequestException) { return false; }
+        try
+        {
+            return Parse(text) is { } negotiation && (negotiation.Id is not null || negotiation.Transports.Count > 0);
+        }
+        catch (ApiRequestException)
+        {
+            return false;
+        }
     }
 
     private static string? Text(JsonElement root, string name) =>

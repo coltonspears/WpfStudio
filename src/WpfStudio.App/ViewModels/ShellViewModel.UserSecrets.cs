@@ -15,10 +15,8 @@ namespace WpfStudio.App.ViewModels;
 /// </summary>
 public sealed partial class ShellViewModel : IUserSecretsHost
 {
-    private UserSecretsViewModel? _userSecrets;
-
     /// <summary>Created when the window first binds to it; it reads nothing until opened.</summary>
-    public UserSecretsViewModel UserSecrets => _userSecrets ??= CreateUserSecrets();
+    public UserSecretsViewModel UserSecrets => field ??= CreateUserSecrets();
 
     /// <summary>Where secrets.json files are looked for; tests point it at a temporary folder before the overlay is first used.</summary>
     internal UserSecretsLocation? UserSecretsRoot { get; set; }
@@ -48,7 +46,8 @@ public sealed partial class ShellViewModel : IUserSecretsHost
     }
 
     /// <summary>The secrets of the project Build project builds (the active file's), else the startup project.</summary>
-    [RelayCommand] private Task ManageUserSecretsAsync() => GuardAsync(() => UserSecrets.OpenAsync(CurrentProject?.ProjectPath ?? StartupProject?.ProjectPath));
+    [RelayCommand]
+    private Task ManageUserSecretsAsync() => GuardAsync(() => UserSecrets.OpenAsync(CurrentProject?.ProjectPath ?? StartupProject?.ProjectPath));
 
     IReadOnlyList<WorkspaceProject> IUserSecretsHost.WorkspaceProjects => [.. Projects];
     Task<bool> IUserSecretsHost.ReviewChangesAsync(string title, IReadOnlyList<FileChange> changes, string warnings) => PreviewAsync(title, changes, warnings);

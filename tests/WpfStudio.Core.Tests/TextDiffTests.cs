@@ -86,7 +86,9 @@ public sealed class TextDiffTests
     {
         var before = string.Join("\n", Enumerable.Range(1, 40).Select(i => $"line {i}"));
         var lines = Enumerable.Range(1, 40).Select(i => $"line {i}").ToArray();
-        lines[4] = "changed 5"; lines[8] = "changed 9"; lines[30] = "changed 31";
+        lines[4] = "changed 5";
+        lines[8] = "changed 9";
+        lines[30] = "changed 31";
         var diff = TextDiff.Compute(before, string.Join("\n", lines));
         Assert.Equal(new[] { 4, 8, 30 }, diff.ChangeBlocks);
         // Blocks at rows 4 and 8 share context; row 30 is a separate hunk.

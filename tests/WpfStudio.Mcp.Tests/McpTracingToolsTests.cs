@@ -259,7 +259,10 @@ public sealed class McpTracingToolsTests
 
     private sealed class SynchronousProgress(List<ProgressNotificationValue> reports) : IProgress<ProgressNotificationValue>
     {
-        public void Report(ProgressNotificationValue value) { lock (reports) reports.Add(value); }
+        public void Report(ProgressNotificationValue value)
+        {
+            lock (reports) reports.Add(value);
+        }
     }
 
     [Fact]

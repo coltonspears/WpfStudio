@@ -77,8 +77,14 @@ public sealed partial class GitViewModel
     private void ApplyDaily(GitSnapshot snapshot)
     {
         _applyingDaily = true;
-        try { PullMode = snapshot.Daily.PullMode; }
-        finally { _applyingDaily = false; }
+        try
+        {
+            PullMode = snapshot.Daily.PullMode;
+        }
+        finally
+        {
+            _applyingDaily = false;
+        }
         _refs = snapshot.Daily.Refs;
         ApplyStashes(snapshot.Daily.Stashes);
         _branchManager?.Apply(_refs);
@@ -122,7 +128,10 @@ public sealed partial class GitViewModel
     // ------------------------------------------------------------------ File history and compare
 
     [RelayCommand(CanExecute = nameof(CanUseChange))]
-    private void ShowFileHistory(GitChange? change) { if (change is not null) CommitHistory.ShowFileHistory(change.Path); }
+    private void ShowFileHistory(GitChange? change)
+    {
+        if (change is not null) CommitHistory.ShowFileHistory(change.Path);
+    }
 
     /// <summary>Opens the Compare tab on one changed file, to choose the branch, tag or commit to compare it with.</summary>
     [RelayCommand(CanExecute = nameof(CanUseChange))]
@@ -138,7 +147,10 @@ public sealed partial class GitViewModel
     /// <summary>Wraps an action so a refusal because of local changes offers Stash and retry for it.</summary>
     private Func<CancellationToken, Task<string>> OfferStash(string label, Func<CancellationToken, Task<string>> action, bool save, bool changesWorkspaceFiles) => async token =>
     {
-        try { return await action(token); }
+        try
+        {
+            return await action(token);
+        }
         catch (InvalidOperationException exception) when (GitLocalChanges.Is(exception))
         {
             _stashRetry = new(label, action, save, changesWorkspaceFiles);
@@ -167,7 +179,10 @@ public sealed partial class GitViewModel
             var message = "Before " + retry.Label.ToLowerInvariant();
             var stashed = await _service.StashAsync(RepositoryRoot!, message, includeUntracked: false, keepIndex: false, token);
             string output;
-            try { output = await retry.Action(token); }
+            try
+            {
+                output = await retry.Action(token);
+            }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
                 throw GitFilesChanged.Set(new InvalidOperationException($"{exception.Message}\n\nYour changes were stashed as \"{message}\" before this failed. Apply or pop that stash in Stashes to get them back.", exception));
@@ -201,13 +216,17 @@ public sealed partial class GitViewModel
 
     Task IGitOperationHost.MutateAsync(string label, Func<CancellationToken, Task<string>> action, CancellationToken cancel, bool changesWorkspaceFiles, bool save) =>
         MutateOfferingStashAsync(label, action, cancel, save, changesWorkspaceFiles);
+
     Task<bool> IGitOperationHost.ConfirmAsync(string title, string message) => ConfirmAsync(title, message);
+
     Task IGitOperationHost.BeforeDiscardAsync(IReadOnlyList<string> fullPaths, CancellationToken cancellationToken) =>
         BeforeDiscard is null || fullPaths.Count == 0 ? Task.CompletedTask : BeforeDiscard(fullPaths, cancellationToken);
+
     void IGitOperationHost.ShowCompare(string reference, string? path)
     {
         Compare.Open(reference, path);
         SelectedTab = CompareTab;
     }
+
     IReadOnlyList<GitRefInfo> IGitOperationHost.Refs => _refs;
 }
