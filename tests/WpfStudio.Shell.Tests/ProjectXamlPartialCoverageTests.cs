@@ -28,8 +28,15 @@ public sealed class ProjectXamlPartialCoverageTests
         await test.Shell.OpenDocumentAsync(views["Healthy"]);
         var editor = test.Shell.ActiveDocument!;
         int position = Markup.IndexOf("Name}", StringComparison.Ordinal);
-        await test.Shell.XamlAnalysis.RefreshAsync();
-        Assert.Contains((await editor.CompleteAsync(position)).Items, item => item.DisplayText == "Name");
+        // The files were written a moment ago, and word of that can still arrive and overtake a request.
+        async Task<(CompletionResult Completion, WorkspaceDiagnostic[] Diagnostics, string Status)> AnswersAsync(CancellationToken token)
+        {
+            await test.Shell.XamlAnalysis.RefreshAsync();
+            var completion = await editor.CompleteAsync(position, token);
+            await editor.RefreshAnalysisAsync(token);
+            return (completion, [.. editor.Diagnostics], editor.LanguageStatus);
+        }
+        Assert.Contains((await editor.AskAsync(AnswersAsync)).Completion.Items, item => item.DisplayText == "Name");
 
         // Make A unavailable without changing project membership. Then a real
         // watched write in B must enter the global pending state before refresh.
@@ -44,14 +51,11 @@ public sealed class ProjectXamlPartialCoverageTests
             while (editor.LanguageStatus != "Checking changed project source files…") await Task.Delay(10, deadline.Token);
         Assert.Empty((await editor.CompleteAsync(position)).Items);
 
-        await test.Shell.XamlAnalysis.RefreshAsync();
-
-        var completions = await editor.CompleteAsync(position);
-        Assert.Contains(completions.Items, item => item.DisplayText == "Name");
-        Assert.Contains(completions.Items, item => item.DisplayText == "Label");
-        await editor.RefreshAnalysisAsync();
-        Assert.Empty(editor.Diagnostics);
-        Assert.DoesNotContain("Checking changed", editor.LanguageStatus);
+        var restored = await editor.AskAsync(AnswersAsync);
+        Assert.Contains(restored.Completion.Items, item => item.DisplayText == "Name");
+        Assert.Contains(restored.Completion.Items, item => item.DisplayText == "Label");
+        Assert.Empty(restored.Diagnostics);
+        Assert.DoesNotContain("Checking changed", restored.Status);
         Assert.Contains("1 unavailable", test.Shell.XamlAnalysis.Status);
         Assert.Contains("partial coverage", test.Shell.XamlAnalysis.Status);
         var batch = await test.Workspace.AnalyzeXamlProjectAsync(new(100, [new(editor.State.Path, editor.State.Content, editor.State.Version)]));

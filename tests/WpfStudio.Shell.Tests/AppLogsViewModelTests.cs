@@ -184,7 +184,8 @@ public sealed class AppLogsViewModelTests : IDisposable
         // A rolling logger that starts the file again: read from its start, and said.
         File.WriteAllText(LogPath, Line(9, "INF", "Shop.App", "Started again"));
         await UntilAsync(() => model.Rows.Count == 1);
-        Assert.Contains("truncated", model.Notice);
+        // Truncated or replaced: a read can come before the file is emptied and compare with it after.
+        Assert.Contains("read again from its start", model.Notice);
         Assert.Empty(host.Faults);
     });
 

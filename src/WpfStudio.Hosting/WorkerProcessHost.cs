@@ -132,7 +132,8 @@ public sealed class WorkerProcessHost(WorkerProcessOptions options) : IDisposabl
     public void Kill(TimeSpan? waitForExit = null)
     {
         if (_process is not { } process) return;
-        ProcessLaunch.TryKill(process, options.KillProcessTree);
+        if (options.KillProcessTree) ProcessEnding.KillTree(process, leftovers: true);
+        else ProcessEnding.TryKill(process);
         if (waitForExit is not { } wait) return;
         try { process.WaitForExit(wait); }
         catch (Exception exception) when (exception is InvalidOperationException or Win32Exception) { }
@@ -145,16 +146,21 @@ public sealed class WorkerProcessHost(WorkerProcessOptions options) : IDisposabl
         {
             _pipe?.Dispose();
             if (_process is not { } process) return;
-            if (grace > TimeSpan.Zero && await ExitedWithinAsync(process, grace).ConfigureAwait(false)) return;
-            ProcessLaunch.TryKill(process, options.KillProcessTree);
-            await ExitedWithinAsync(process, ExitWait).ConfigureAwait(false);
+            // Its working directory is often the workspace, which is free only once the process has really ended.
+            var ended = grace > TimeSpan.Zero && await ProcessEnding.WaitAsync(process, grace).ConfigureAwait(false);
+            if (options.KillProcessTree)
+            {
+                // The closed pipe can make the worker end by itself, before it is killed. What it started then goes on without
+                // it in the same folder: Roslyn's build host and MSBuild, for as long as the project takes to load.
+                await ProcessEnding.KillTreeAsync(process, ExitWait, leftovers: true).ConfigureAwait(false);
+                return;
+            }
+            if (ended) return;
+            ProcessEnding.TryKill(process);
+            await ProcessEnding.WaitAsync(process, ExitWait).ConfigureAwait(false);
         }
         finally { Dispose(); }
     }
-
-    // Its working directory is often the workspace, which is free only once the process has really ended, and not when its
-    // exit code is set, which a kill does at once.
-    private static Task<bool> ExitedWithinAsync(Process process, TimeSpan wait) => ProcessLaunch.WaitForEndAsync(process, wait);
 
     /// <summary>Closes the pipe and kills the worker if it is still running, without waiting for its exit.</summary>
     public void Dispose()

@@ -320,14 +320,19 @@ public sealed class SignalRHubTests : IAsyncLifetime
         await WaitForAsync(() => Events(SignalREventKind.PingSent).Count >= 3, "three pings sent");
     }
 
+    /// <summary>
+    /// The hub looks once a second whether a ping is due, however short its interval, so the timeout leaves room for several that
+    /// come late: with two seconds, one stall of the machine lost the connection. Six pings outlast the timeout, which only they
+    /// keep from running out.
+    /// </summary>
     [Fact]
     public async Task TheHubsPingsArriveAndKeepASilentConnectionAlive()
     {
         await using var host = await SignalRTestHost.StartAsync(keepAlive: TimeSpan.FromMilliseconds(50));
-        var session = await ConnectAsync("/chat", new SignalRConnectOptions { ServerTimeout = TimeSpan.FromSeconds(2) }, host: host);
+        var session = await ConnectAsync("/chat", new SignalRConnectOptions { ServerTimeout = TimeSpan.FromSeconds(5) }, host: host);
 
-        await WaitForAsync(() => Events(SignalREventKind.Ping).Count >= 3, "three pings from the hub");
-        Assert.True(session.IsOpen);
+        await WaitForAsync(() => Events(SignalREventKind.Ping).Count >= 6 || !session.IsOpen, "six pings from the hub");
+        Assert.True(session.IsOpen, session.Ending);
     }
 
     [Fact]

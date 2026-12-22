@@ -84,6 +84,15 @@ while (ReadFrame(input) is { } request)
             Reply(sequence);
             EventWith("stopped", """{"reason":"step","threadId":7}""");
             break;
+        // The first continue reaches the breakpoint before it is answered, as a program that gets there at once can. The next one runs on.
+        case ("debug-stop-before-answer", "configurationDone"):
+            Reply(sequence);
+            EventWith("stopped", """{"reason":"step","threadId":7}""");
+            break;
+        case ("debug-stop-before-answer", "continue"):
+            if (++continues == 1) EventWith("stopped", """{"reason":"breakpoint","threadId":7,"hitBreakpointIds":[100]}""");
+            Reply(sequence);
+            break;
         // Echoes the launch options, then loads, changes and unloads modules as netcoredbg reports them.
         case ("debug-modules", "launch"):
         {

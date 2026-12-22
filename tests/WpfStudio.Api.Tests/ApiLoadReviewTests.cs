@@ -156,7 +156,10 @@ public sealed class ApiLoadUntimedRunTests : IDisposable
         if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true);
     }
 
-    private static async Task<ApiLoadSnapshot> RefusedRunAsync()
+    /// <summary>One run for every test here, which only read it: Windows takes two seconds to refuse each of its three connections.</summary>
+    private static readonly Lazy<Task<ApiLoadSnapshot>> Refused = new(RunRefusedAsync);
+
+    private static async Task<ApiLoadSnapshot> RunRefusedAsync()
     {
         var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
@@ -179,7 +182,7 @@ public sealed class ApiLoadUntimedRunTests : IDisposable
     [Fact]
     public async Task ARunWithNoResponseTimesIsNotCalledFaster()
     {
-        var failed = await RefusedRunAsync();
+        var failed = await Refused.Value;
         Assert.Equal((3L, 0L), (failed.Totals.Completed, failed.Totals.Timed));
 
         var text = ApiLoadComparison.Describe(ApiLoadRecord.From(failed), Timed(failed, 400));
@@ -192,7 +195,7 @@ public sealed class ApiLoadUntimedRunTests : IDisposable
     [Fact]
     public async Task ARunWithNoResponseTimesIsNotABaseline()
     {
-        var failed = await RefusedRunAsync();
+        var failed = await Refused.Value;
         var history = new ApiLoadHistory(_root);
         await history.AddAsync(null, Timed(failed, 200), CancellationToken.None);
         await history.AddAsync(null, ApiLoadRecord.From(failed), CancellationToken.None);
@@ -206,7 +209,7 @@ public sealed class ApiLoadUntimedRunTests : IDisposable
     [Fact]
     public async Task TheCsvLeavesTimesEmptyWhenNothingWasTimed()
     {
-        var failed = await RefusedRunAsync();
+        var failed = await Refused.Value;
 
         var lines = ApiLoadExport.ToCsv(failed).Split("\r\n");
 
@@ -220,7 +223,7 @@ public sealed class ApiLoadUntimedRunTests : IDisposable
     [Fact]
     public async Task TheMarkdownSummaryShowsNoTimesAndNoImprovement()
     {
-        var failed = await RefusedRunAsync();
+        var failed = await Refused.Value;
         var comparison = ApiLoadComparison.Describe(ApiLoadRecord.From(failed), Timed(failed, 400));
 
         var markdown = ApiLoadExport.ToMarkdown(failed, comparison);

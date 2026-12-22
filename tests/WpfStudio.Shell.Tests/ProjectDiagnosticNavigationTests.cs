@@ -37,6 +37,19 @@ public sealed class ProjectDiagnosticNavigationTests
     }
 
     [Fact]
+    public async Task AFileAnotherProgramHasOpenForWritingIsRead()
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            await File.WriteAllTextAsync(path, "<Grid />");
+            await using var writing = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+            Assert.Equal("<Grid />", await ProjectXamlDiagnosticText.ReadAsync(path));
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
     public async Task ByteBudgetAndUnavailableFileAreRejected()
     {
         var path = Path.GetTempFileName();

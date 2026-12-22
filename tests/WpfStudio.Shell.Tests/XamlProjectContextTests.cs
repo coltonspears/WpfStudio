@@ -26,27 +26,34 @@ public sealed class XamlProjectContextTests
         var editor = test.Shell.ActiveDocument!;
         Assert.Equal(2, editor.XamlProjects.Count);
         Assert.Null(editor.XamlProject);
-        await editor.RefreshAnalysisAsync();
-        Assert.Empty(editor.Diagnostics);
-        Assert.Contains("multiple project", editor.LanguageStatus);
         int member = Markup.IndexOf("Name}", StringComparison.Ordinal);
+        // The files were written a moment ago, and word of that can still arrive and overtake a request.
+        async Task<(WorkspaceDiagnostic[] Diagnostics, string Status, XamlHoverInfo? Hover, IReadOnlyList<SourceLocation> Definition, CompletionResult Completion)> AnswersAsync(CancellationToken token)
+        {
+            await editor.RefreshAnalysisAsync(token);
+            return ([.. editor.Diagnostics], editor.LanguageStatus, await editor.HoverAsync(member + 1, token),
+                await editor.XamlDefinitionAsync(member + 1, token), await editor.CompleteAsync(member, token));
+        }
+        var undecided = await editor.AskAsync(AnswersAsync);
+        Assert.Empty(undecided.Diagnostics);
+        Assert.Contains("multiple project", undecided.Status);
 
         editor.XamlProject = editor.XamlProjects.Single(project => project.Name == "First");
-        await editor.RefreshAnalysisAsync();
-        Assert.Empty(editor.Diagnostics);
-        Assert.Contains("Name", (await editor.HoverAsync(member + 1))!.Text);
-        var definition = Assert.Single(await editor.XamlDefinitionAsync(member + 1));
+        var first = await editor.AskAsync(AnswersAsync);
+        Assert.Empty(first.Diagnostics);
+        Assert.Contains("Name", first.Hover!.Text);
+        var definition = Assert.Single(first.Definition);
         Assert.Equal(Path.Combine(test.Root, "First", "Model.cs"), definition.Path);
 
         editor.XamlProject = editor.XamlProjects.Single(project => project.Name == "Second");
-        await editor.RefreshAnalysisAsync();
-        var issue = Assert.Single(editor.Diagnostics);
+        var second = await editor.AskAsync(AnswersAsync);
+        var issue = Assert.Single(second.Diagnostics);
         Assert.Equal(projects[1], issue.ProjectPath);
         Assert.Equal("Second", issue.ProjectName);
-        var completions = await editor.CompleteAsync(member);
+        var completions = second.Completion;
         Assert.Contains(completions.Items, item => item.DisplayText == "Title");
         Assert.DoesNotContain(completions.Items, item => item.DisplayText == "Name");
-        Assert.Empty(await editor.XamlDefinitionAsync(member + 1));
+        Assert.Empty(second.Definition);
         long completionContext = editor.XamlContextRevision;
         var titleCompletion = completions.Items.Single(item => item.DisplayText == "Title");
         Assert.Equal("Title", editor.XamlCompletionEdit(titleCompletion, member, 4, completionContext).NewText);

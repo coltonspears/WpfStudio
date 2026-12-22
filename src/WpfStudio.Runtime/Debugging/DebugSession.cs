@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
@@ -196,16 +195,9 @@ public sealed class DebugSession : IAsyncDisposable
         process = null;
         if (adapter is not null)
         {
-            try
-            {
-                if (!adapter.HasExited)
-                {
-                    adapter.Kill(entireProcessTree: killProcessTree);
-                    using var exitDeadline = new CancellationTokenSource(TeardownWait);
-                    await adapter.WaitForExitAsync(exitDeadline.Token).ConfigureAwait(false);
-                }
-            }
-            catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or OperationCanceledException) { }
+            // The program being debugged is the adapter's child, and the next build writes that program's files.
+            if (killProcessTree) await ProcessEnding.KillTreeAsync(adapter, TeardownWait).ConfigureAwait(false);
+            else if (ProcessEnding.TryKill(adapter)) await ProcessEnding.WaitAsync(adapter, TeardownWait).ConfigureAwait(false);
             adapter.Dispose();
         }
         var stderrTask = stderr;

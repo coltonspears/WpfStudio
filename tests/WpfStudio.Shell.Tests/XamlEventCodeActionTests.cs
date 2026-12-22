@@ -172,22 +172,25 @@ public sealed class XamlEventCodeActionTests
         int handler = Markup.IndexOf("OnActivated", StringComparison.Ordinal);
         editor.State.CaretOffset = handler + 1;
         editor.UpdateSelection(handler + 1, 0);
-        await editor.RefreshQuickFixesAsync(handler + 1);
-        var oldSelection = Assert.Single(editor.QuickFixes, item => item.Action.AdditionalEdits?.Count > 0);
+        // The files were written a moment ago, and word of that can still arrive and overtake a request.
+        async Task<XamlQuickFix[]> FixesAsync(CancellationToken token)
+        {
+            await editor.RefreshQuickFixesAsync(handler + 1, token);
+            return [.. editor.QuickFixes];
+        }
+        var oldSelection = Assert.Single(await editor.AskAsync(FixesAsync), item => item.Action.AdditionalEdits?.Count > 0);
         editor.UpdateSelection(handler, 3);
         editor.UpdateSelection(handler + 1, 0);
         await oldSelection.ApplyCommand.ExecuteAsync(oldSelection.Action);
         Assert.Equal(Code, test.Store.Find(code)?.Content ?? await File.ReadAllTextAsync(code));
 
-        await editor.RefreshQuickFixesAsync(handler + 1);
-        var oldContext = Assert.Single(editor.QuickFixes, item => item.Action.AdditionalEdits?.Count > 0);
+        var oldContext = Assert.Single(await editor.AskAsync(FixesAsync), item => item.Action.AdditionalEdits?.Count > 0);
         editor.SetXamlContextUnavailable("Reload required");
         editor.SetXamlContextUnavailable(null);
         await oldContext.ApplyCommand.ExecuteAsync(oldContext.Action);
         Assert.Equal(Code, test.Store.Find(code)?.Content ?? await File.ReadAllTextAsync(code));
 
-        await editor.RefreshQuickFixesAsync(handler + 1);
-        var current = Assert.Single(editor.QuickFixes, item => item.Action.AdditionalEdits?.Count > 0);
+        var current = Assert.Single(await editor.AskAsync(FixesAsync), item => item.Action.AdditionalEdits?.Count > 0);
         Assert.Empty(current.Action.Edit.Edits);
         Assert.Equal(Hash(Markup), current.Action.Edit.ExpectedTextHash);
         Assert.All(current.Action.AdditionalEdits!, edit => Assert.NotNull(edit.ExpectedTextHash));

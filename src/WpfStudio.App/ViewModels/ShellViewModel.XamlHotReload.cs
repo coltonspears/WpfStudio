@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using WpfStudio.App.Features.Inspection;
 using WpfStudio.App.Services;
+using WpfStudio.Contracts;
 using WpfStudio.Core.Documents;
 using WpfStudio.Core.Wpf;
 using WpfStudio.Inspection.Protocol;
@@ -59,13 +60,10 @@ public sealed partial class ShellViewModel : IXamlHotReloadHost
         try
         {
             using var process = Process.GetProcessById(processId);
-            if (process.HasExited) return;
-            process.Kill();
-            using var wait = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-            await process.WaitForExitAsync(wait.Token);
+            // The build before the launch writes the program's files, which are free only once it has really ended.
+            if (ProcessEnding.TryKill(process)) await ProcessEnding.WaitAsync(process, ProcessEnding.KillWait);
         }
-        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception
-            or NotSupportedException or OperationCanceledException) { /* Already gone, or not ours to end: the launch below still runs. */ }
+        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException) { /* Already gone: the launch below still runs. */ }
     }
 
     /// <summary>Follows the open XAML documents for one inspection session: their opening, every edit and every save.</summary>

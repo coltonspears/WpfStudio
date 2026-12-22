@@ -2,6 +2,7 @@ using WpfStudio.Contracts;
 using WpfStudio.Core.Documents;
 using WpfStudio.Core.EditorConfig;
 using WpfStudio.Core.Formatting;
+using WpfStudio.Core.History;
 using WpfStudio.Workspace;
 
 namespace WpfStudio.Shell.Tests;
@@ -270,7 +271,10 @@ public sealed class FormatOnSaveShellTests
             Assert.Contains("B.cs", shell.ChangeReview.Warnings, StringComparison.Ordinal);
             Assert.Contains("Undo last workspace edit cannot restore them", shell.ChangeReview.Warnings, StringComparison.Ordinal);
 
-            // C.cs is held open elsewhere while the changes are written.
+            // C.cs is held open elsewhere while the changes are written. Local history cannot read it then either, and what it
+            // says about that can follow the cleanup's own line in the status bar.
+            var statuses = new List<string>();
+            shell.PropertyChanged += (_, change) => { if (change.PropertyName == nameof(shell.Status)) statuses.Add(shell.Status); };
             using (await OpenAloneAsync(locked))
             {
                 shell.ChangeReview.AcceptCommand.Execute(null);
@@ -284,9 +288,16 @@ public sealed class FormatOnSaveShellTests
             var tab = Assert.Single(shell.Documents, document => Path.GetFullPath(document.State.Path).Equals(locked, StringComparison.OrdinalIgnoreCase));
             Assert.True(tab.State.IsDirty);
             Assert.DoesNotContain("using System.Text;", tab.State.Content, StringComparison.Ordinal);
-            Assert.Contains("could not be saved: C.cs", shell.Status, StringComparison.Ordinal);
+            Assert.Contains(statuses, status => status.Contains("could not be saved: C.cs", StringComparison.Ordinal));
             Assert.Contains("Code cleanup saved " + first, shell.Output, StringComparison.Ordinal);
             Assert.Contains("Code cleanup could not save " + locked, shell.Output, StringComparison.Ordinal);
+
+            // Its tab opened while the file was still held, and the history has the text on disk all the same: the document
+            // has it, so the file is not read again, and nothing follows the cleanup's line in the status bar.
+            Assert.Contains("could not be saved: C.cs", shell.Status, StringComparison.Ordinal);
+            await shell.History.ShowFileAsync(locked);
+            Assert.Contains(shell.History.Items, item => item.Entry.Reason == LocalHistoryReason.Opened);
+            Assert.DoesNotContain("Local history could not keep a version", shell.Output, StringComparison.Ordinal);
         }
         finally
         {

@@ -68,6 +68,30 @@ public sealed class WorkerProcessHostTests : IDisposable
         Assert.True(process.WaitForExit(30_000));
     }
 
+    /// <summary>
+    /// The language worker loads a project with the help of Roslyn's build host and MSBuild, which work in the project's folder.
+    /// Its connection closes before it is stopped, so it can be gone by then, and they must not go on without it.
+    /// </summary>
+    [Fact]
+    public async Task StoppingAWorkerThatHasEndedByItselfEndsWhatItLeftRunning()
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(_directory, "workspace")).FullName;
+        var worker = new WorkerProcessHost(new(Worker("start /b ping -n 120 127.0.0.1 > nul\r\nexit /b 0"), NewPipeName(), TimeSpan.FromMinutes(2))
+        {
+            WorkingDirectory = folder,
+            KillProcessTree = true
+        });
+        worker.Start();
+        var waited = Stopwatch.StartNew();
+        while (!worker.HasExited && waited.Elapsed < TimeSpan.FromSeconds(30)) await Task.Delay(20);
+        Assert.True(worker.HasExited);
+
+        await worker.StopAsync(TimeSpan.Zero);
+
+        // A folder that a process works in cannot be deleted.
+        Directory.Delete(folder);
+    }
+
     [Fact]
     public async Task CancellationIsNotReportedAsAFailedWorker()
     {

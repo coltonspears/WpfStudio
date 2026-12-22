@@ -5,6 +5,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading.Channels;
 using Microsoft.Win32.SafeHandles;
+using WpfStudio.Contracts;
 
 namespace WpfStudio.Runtime.Terminal;
 
@@ -84,6 +85,9 @@ public sealed class ConPtySession : IAsyncDisposable
             var command = new StringBuilder('"' + executable + '"' + (string.IsNullOrWhiteSpace(arguments) ? "" : " " + arguments));
             ProcessInformation information;
             var block = options.Environment is { } variables ? Marshal.StringToHGlobalUni(EnvironmentBlock(variables)) : 0;
+            // Whether Ctrl+C is ignored passes from a process to those it starts. A WpfStudio started by a shell that ignores it,
+            // as Git Bash does for what it runs in the background, would pass that on, and Ctrl+C would do nothing in the terminal.
+            _ = Native.SetConsoleCtrlHandler(0, false);
             // Suspended (0x4): the program runs only once it is held below. One that ends at once, such as `cmd /c echo`, could
             // otherwise end before it is looked up by id, and that lookup fails for a process that is no longer running.
             try { Check(Native.CreateProcess(executable, command, 0, 0, false, 0x00080000 | 0x00000400 | 0x00000004, block, workingDirectory, ref startup, out information)); }
@@ -219,7 +223,8 @@ public sealed class ConPtySession : IAsyncDisposable
         Closed?.Invoke();
         await lifetime.CancelAsync().ConfigureAwait(false);
         input.Writer.TryComplete();
-        try { if (!process.HasExited) process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { } catch (Win32Exception) { }
+        // Its folder is often the workspace, or one the person is about to delete.
+        var ended = await ProcessEnding.KillTreeAsync(process, TimeSpan.FromSeconds(2)).ConfigureAwait(false);
         var console = Interlocked.Exchange(ref pseudoConsole, null);
         if (console is not null) await Task.Run(console.Dispose).ConfigureAwait(false);
         // Closing the pseudoconsole ends the reader at the end of its output and the writer at its broken pipe. The streams are
@@ -228,12 +233,7 @@ public sealed class ConPtySession : IAsyncDisposable
         await Task.WhenAll(reader, writer).ConfigureAwait(false);
         inputStream.Dispose();
         outputStream.Dispose();
-        if (!exited.Task.IsCompleted)
-        {
-            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(2));
-            try { await process.WaitForExitAsync(deadline.Token).ConfigureAwait(false); OnProcessExited(null, EventArgs.Empty); }
-            catch (Exception ex) when (ex is OperationCanceledException or InvalidOperationException or Win32Exception) { }
-        }
+        if (ended && !exited.Task.IsCompleted) OnProcessExited(null, EventArgs.Empty);
         exited.TrySetResult(-1);
         process.Exited -= OnProcessExited;
         process.Dispose(); lifetime.Dispose();
@@ -268,6 +268,7 @@ public sealed class ConPtySession : IAsyncDisposable
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true, EntryPoint = "CreateProcessW")] [return: MarshalAs(UnmanagedType.Bool)] internal static extern bool CreateProcess(string? application, StringBuilder command, nint processAttributes, nint threadAttributes, [MarshalAs(UnmanagedType.Bool)] bool inherit, uint flags, nint environment, string directory, ref StartupInfoEx startup, out ProcessInformation process);
         [DllImport("kernel32.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)] internal static extern bool TerminateProcess(nint process, uint exitCode);
         [DllImport("kernel32.dll", SetLastError = true)] internal static extern uint ResumeThread(nint thread);
+        [DllImport("kernel32.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)] internal static extern bool SetConsoleCtrlHandler(nint handler, [MarshalAs(UnmanagedType.Bool)] bool add);
         [DllImport("kernel32.dll", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)] internal static extern bool CloseHandle(nint handle);
     }
 }

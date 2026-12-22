@@ -67,9 +67,7 @@ public sealed partial class GitService
         }
         catch
         {
-            try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
-            catch (Exception kill) when (kill is InvalidOperationException or Win32Exception) { /* Exited meanwhile. */ }
-            await process.WaitForExitAsync(CancellationToken.None);
+            await ProcessEnding.KillTreeAsync(process);
             try { await errorTask.WaitAsync(TimeSpan.FromSeconds(2), CancellationToken.None); }
             catch (TimeoutException) { errorTask.Forget(); }
             throw;

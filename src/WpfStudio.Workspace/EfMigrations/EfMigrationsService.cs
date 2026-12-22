@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text;
+using WpfStudio.Contracts;
 
 namespace WpfStudio.Workspace.EfMigrations;
 
@@ -49,7 +50,7 @@ public sealed class EfMigrationsService : IEfMigrationsRunner
             line?.Invoke(value);
         }
         string Text() { lock (gate) return text.ToString(); }
-        using var registration = cancellationToken.Register(() => ProcessRunner.Kill(process));
+        using var cancellation = new ProcessCancellation(process, cancellationToken);
         async Task PumpAsync(StreamReader reader)
         {
             // Killing the process ends these streams; cancelling the read instead would lose the last lines.
@@ -65,8 +66,7 @@ public sealed class EfMigrationsService : IEfMigrationsRunner
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            ProcessRunner.Kill(process);
-            await process.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false);
+            await cancellation.EndAsync().ConfigureAwait(false);
             await Task.WhenAll(stdout, stderr).ConfigureAwait(false);
             return new EfMigrationsRun(-1, true, Text());
         }

@@ -280,8 +280,10 @@ public sealed class MemoryProfilerViewModelTests
         Assert.Contains("200.00 MiB", model.Timeline.LiveMemoryText);
     }
 
+    // On a UI thread, as in the app: a sample is taken off it and shown on it. Without one it could show before the lines after
+    // a change of process had run.
     [Fact]
-    public async Task TheTimelineSamplesOnlyWhileWatchedAndStartsOverForAnotherProcess()
+    public Task TheTimelineSamplesOnlyWhileWatchedAndStartsOverForAnotherProcess() => ShellTestContext.OnUiThreadAsync(async _ =>
     {
         var sampler = new Sampler();
         await using var model = new MemoryProfilerViewModel(new Profiler(), new Files(), new FakeDesktop(), sampler);
@@ -332,7 +334,7 @@ public sealed class MemoryProfilerViewModelTests
         Assert.Equal(3600, timeline.WindowSeconds);
         timeline.SetWindowCommand.Execute("no such window");
         Assert.Equal("1 hour", timeline.Window);
-    }
+    });
 
     [Fact]
     public async Task GroupingTypesAssignsEachRowItsGroupAndNamesTheGroupingProperty()

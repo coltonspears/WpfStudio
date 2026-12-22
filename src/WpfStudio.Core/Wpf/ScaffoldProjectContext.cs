@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
+using WpfStudio.Contracts;
 
 namespace WpfStudio.Core.Wpf;
 
@@ -27,11 +28,24 @@ public sealed record ScaffoldProjectContext(string RootNamespace, bool HasToolki
         try
         {
             using var process = Process.Start(start)!;
-            using var cancellation = deadline.Token.Register(() => { try { if (!process.HasExited) process.Kill(true); } catch (InvalidOperationException) { } catch (System.ComponentModel.Win32Exception) { } });
+            using var cancellation = new ProcessCancellation(process, deadline.Token);
             var output = process.StandardOutput.ReadToEndAsync(deadline.Token);
             var error = process.StandardError.ReadToEndAsync(deadline.Token);
-            await process.WaitForExitAsync(deadline.Token).ConfigureAwait(false);
-            var text = await output.ConfigureAwait(false); await error.ConfigureAwait(false);
+            string text;
+            try
+            {
+                await process.WaitForExitAsync(deadline.Token).ConfigureAwait(false);
+                text = await output.ConfigureAwait(false);
+                await error.ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                // It runs in the project's folder, which the caller may be about to change.
+                await cancellation.EndAsync().ConfigureAwait(false);
+                output.Forget();
+                error.Forget();
+                throw;
+            }
             var begin = text.IndexOf('{');
             if (process.ExitCode != 0 || begin < 0) return null;
             using var json = JsonDocument.Parse(text[begin..]);

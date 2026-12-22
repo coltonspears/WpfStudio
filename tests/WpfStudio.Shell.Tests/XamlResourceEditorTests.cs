@@ -57,9 +57,14 @@ public sealed class XamlResourceEditorTests
         await test.Shell.OpenDocumentAsync(files.View);
         var consumer = test.Shell.ActiveDocument!;
         int position = Position(consumer.State.Content);
-        Assert.Contains((await consumer.CompleteAsync(position)).Items, item => item.DisplayText == "Name");
-        Assert.Contains("Customer", Assert.IsType<XamlHoverInfo>(await consumer.HoverAsync(position + 1)).Text);
-        Assert.Equal(files.Model, Assert.Single(await consumer.XamlDefinitionAsync(position + 1)).Path);
+        // The files were written a moment ago, and word of that can still arrive and overtake a request.
+        var disk = await consumer.AskAsync(async token => (
+            Completion: await consumer.CompleteAsync(position, token),
+            Hover: await consumer.HoverAsync(position + 1, token),
+            Definition: await consumer.XamlDefinitionAsync(position + 1, token)));
+        Assert.Contains(disk.Completion.Items, item => item.DisplayText == "Name");
+        Assert.Contains("Customer", Assert.IsType<XamlHoverInfo>(disk.Hover).Text);
+        Assert.Equal(files.Model, Assert.Single(disk.Definition).Path);
         await test.Shell.OpenDocumentAsync(files.Data);
         var dictionary = test.Shell.ActiveDocument!;
         long consumerVersion = consumer.State.Version;
@@ -70,13 +75,16 @@ public sealed class XamlResourceEditorTests
         // rescheduled by the resource overlay notification.
         await UntilAsync(() => consumer.Diagnostics.Any(item => item.Id == "XAMLBIND001"));
         Assert.Equal(consumerVersion, consumer.State.Version);
-        var completion = await consumer.CompleteAsync(position);
+        var completion = await consumer.AskAsync(token => consumer.CompleteAsync(position, token));
         Assert.Contains(completion.Items, item => item.DisplayText == "Title");
         Assert.DoesNotContain(completion.Items, item => item.DisplayText == "Name");
         consumer.State.Content = View("Title");
         position = Position(consumer.State.Content);
-        Assert.Contains("Order", Assert.IsType<XamlHoverInfo>(await consumer.HoverAsync(position + 1)).Text);
-        var definition = Assert.Single(await consumer.XamlDefinitionAsync(position + 1));
+        var unsaved = await consumer.AskAsync(async token => (
+            Hover: await consumer.HoverAsync(position + 1, token),
+            Definition: await consumer.XamlDefinitionAsync(position + 1, token)));
+        Assert.Contains("Order", Assert.IsType<XamlHoverInfo>(unsaved.Hover).Text);
+        var definition = Assert.Single(unsaved.Definition);
         Assert.Equal("Title", Models.Substring(definition.Start, definition.Length));
 
         consumer.State.Content = View("Ttile");
@@ -110,14 +118,13 @@ public sealed class XamlResourceEditorTests
 
         dictionary.State.Content = Dictionary("Order");
         consumer.State.Content = View("Name");
-        await consumer.RefreshAnalysisAsync();
-        Assert.Contains(consumer.Diagnostics, item => item.Id == "XAMLBIND001");
+        Assert.Contains((await SettledAsync(consumer, position)).Diagnostics, item => item.Id == "XAMLBIND001");
         long unchangedVersion = consumer.State.Version;
         test.Dialogs.SaveDecisions.Enqueue(SaveDecision.Discard);
         Assert.True(await test.Shell.CloseDocumentAsync(dictionary));
-        await consumer.RefreshAnalysisAsync();
-        Assert.Empty(consumer.Diagnostics);
-        Assert.Contains((await consumer.CompleteAsync(position)).Items, item => item.DisplayText == "Name");
+        var (diagnostics, closed) = await SettledAsync(consumer, position);
+        Assert.Empty(diagnostics);
+        Assert.Contains(closed.Items, item => item.DisplayText == "Name");
         Assert.Equal(unchangedVersion, consumer.State.Version);
         Assert.Equal(Dictionary("Customer"), await File.ReadAllTextAsync(files.Data));
         Assert.Null(test.Store.Find(files.Data));
@@ -163,19 +170,13 @@ public sealed class XamlResourceEditorTests
     /// cancelled the refresh after the first and the third invalidated the completion asked for next. An editor drops an answer for
     /// superseded resources, as the case above checks, so the observation is repeated until nothing overtakes it.
     /// </summary>
-    private static async Task<(WorkspaceDiagnostic[] Diagnostics, CompletionResult Completion)> SettledAsync(EditorViewModel editor, int position)
-    {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
-        while (true)
+    private static Task<(WorkspaceDiagnostic[] Diagnostics, CompletionResult Completion)> SettledAsync(EditorViewModel editor, int position) =>
+        editor.AskAsync(async token =>
         {
-            long revision = editor.XamlContextRevision;
-            await editor.RefreshAnalysisAsync(timeout.Token);
+            await editor.RefreshAnalysisAsync(token);
             var diagnostics = editor.Diagnostics.ToArray();
-            var completion = await editor.CompleteAsync(position, timeout.Token);
-            if (editor.XamlContextRevision == revision) return (diagnostics, completion);
-            await Task.Delay(30, timeout.Token);
-        }
-    }
+            return (diagnostics, await editor.CompleteAsync(position, token));
+        });
 
     [Fact]
     public async Task ResourceInvalidationRejectsQueuedAnalysisBeforeDispatcherNotification()
@@ -310,7 +311,8 @@ public sealed class XamlResourceEditorTests
 
     private static async Task UntilAsync(Func<bool> condition)
     {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        // Only against a hang: on a busy machine a file event and the scan it starts have taken longer than twenty seconds.
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(1));
         while (!condition()) await Task.Delay(30, timeout.Token);
     }
 

@@ -13,6 +13,8 @@ public sealed partial class EditorViewModel
     [ObservableProperty] public partial WorkspaceProject? XamlProject { get; set; }
     public string? XamlProjectPath => XamlProject is { } project && XamlProjects.Contains(project) ? project.ProjectPath : null;
     public long XamlContextRevision => Volatile.Read(ref _semanticRevision);
+    /// <summary>False while changed project files are being read, say; the editor then answers nothing about its XAML.</summary>
+    internal bool IsXamlContextAvailable => _xamlContextUnavailable is null;
     internal long XamlProjectRevision => Volatile.Read(ref _xamlProjectRevision);
     public bool HasXamlProjects => IsXaml && XamlProjects.Count > 0;
 

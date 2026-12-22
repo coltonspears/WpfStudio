@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Windows.Threading;
 using WpfStudio.Api.Contract;
 using WpfStudio.Api.History;
 using WpfStudio.Api.Models;
@@ -146,7 +147,7 @@ public sealed class ApiContractViewModelTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task CheckingFromTheHistoryListsEachRequestWithItsFindings()
+    public Task CheckingFromTheHistoryListsEachRequestWithItsFindings() => OnDispatcherAsync(async () =>
     {
         var overlay = await OpenAsync(Shop());
 
@@ -174,7 +175,7 @@ public sealed class ApiContractViewModelTests : IAsyncLifetime
         Assert.False(overlay.AllCalled);
         Assert.Equal(["Errors (1)", "Warnings (1)", "Passed (1)", "Not called (1)"], new[] { overlay.ErrorsText, overlay.WarningsText, overlay.PassedText, overlay.NotCalledText });
         Assert.True(overlay.ExportMarkdownCommand.CanExecute(null));
-    }
+    });
 
     [Fact]
     public async Task TheChipsFilterTheListAndKeepTheSelectionWhenTheyCan()
@@ -350,6 +351,27 @@ public sealed class ApiContractViewModelTests : IAsyncLifetime
         // Cancelling the save dialog writes nothing.
         await overlay.ExportJsonCommand.ExecuteAsync(null);
         Assert.Equal(2, Directory.GetFiles(_root).Length);
+    }
+
+    /// <summary>On a dispatcher thread, as in the app, so the last report of the check's progress comes before its end and not after it.</summary>
+    private static Task OnDispatcherAsync(Func<Task> action)
+    {
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var thread = new Thread(() =>
+        {
+            var dispatcher = Dispatcher.CurrentDispatcher;
+            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(dispatcher));
+            dispatcher.BeginInvoke(async () =>
+            {
+                try { await action(); completion.SetResult(); }
+                catch (Exception exception) { completion.SetException(exception); }
+                finally { dispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
+            });
+            Dispatcher.Run();
+        }) { IsBackground = true };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        return completion.Task.WaitAsync(TimeSpan.FromMinutes(2));
     }
 
     public async Task InitializeAsync()

@@ -20,20 +20,16 @@ public sealed class ProjectDiagnosticsShellTests
 
         // Handlers run in subscription order, so these two surround the editor's and see what it does synchronously.
         EditorViewModel? editor = null;
-        Func<bool>? symbolContext = null;
         int before = -1, after = -1, pushes = 0, analyses = 0;
-        var symbolContextHeld = false;
         void Before(object? sender, EventArgs args)
         {
             if (editor is null) return;
             before = editor.Diagnostics.Count;
-            symbolContext = CaptureSymbolContext(test.Shell, editor);
         }
         void After(object? sender, EventArgs args)
         {
             if (editor is null) return;
             after = editor.Diagnostics.Count;
-            symbolContextHeld = symbolContext!();
             Interlocked.Increment(ref pushes);
         }
         test.Workspace.ProjectDiagnosticsChanged += Before;
@@ -51,10 +47,11 @@ public sealed class ProjectDiagnosticsShellTests
         editor.State.Content = Source.Replace("private int _unused;", "private int _unused; private int _second;", StringComparison.Ordinal);
         await WaitForAsync(() => Ids(editor).Count(id => id == "CS0169") == 2);
         Assert.True(before > 0, "The push did not arrive with diagnostics on screen.");
-        Assert.Equal(before, after);
-        Assert.True(symbolContextHeld, "The push invalidated a symbol operation in progress.");
+        // Never fewer. The edit's own results can arrive between the two handlers, and they only add to what was there.
+        Assert.True(after >= before, $"The push took {before - after} of {before} diagnostics off the screen.");
 
-        // Settled, with lenses current. A push must leave those lenses and every revision alone, and must not loop.
+        // Settled, with lenses current. A push must leave those lenses, every revision and a symbol operation in progress alone,
+        // and must not loop. Only here: until then the edit itself, which arrives on its own, may invalidate such an operation.
         await WaitForAsync(() => editor.CodeLensVersion == editor.State.Version);
         var diagnostics = editor.Diagnostics.ToArray();
         var lensRequest = Field(Field(editor, "_codeLensWork")!, "_pending");

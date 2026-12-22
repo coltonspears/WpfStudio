@@ -20,6 +20,7 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
     private readonly object _bufferGate = new();
     private readonly PerfMonitor _perf;
     private WorkerProcessHost? _worker;
+    private Task _stopping = Task.CompletedTask;
     private JsonRpc? _rpc;
     private IWorkspaceRpc? _proxy;
     private IWorkerDiagnosticsRpc? _diagnostics;
@@ -579,13 +580,21 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
         return WorkerHostLocator.Find("WpfStudio.WorkspaceHost", "WorkspaceHost", "net10.0", [current, "Debug", "Release"], [".dll"], []);
     }
 
-    private void StopWorker() => DetachWorker()?.Dispose();
+    // Kills the worker and goes on. A solution can be closed while one stopped before it is still ending, a load that was
+    // cancelled say, so what is still ending is kept for that wait.
+    private void StopWorker()
+    {
+        if (DetachWorker() is not { } worker) return;
+        var stopped = worker.StopAsync(TimeSpan.Zero);
+        _stopping = _stopping.IsCompleted ? stopped : Task.WhenAll(_stopping, stopped);
+    }
 
     // The worker's working directory is the workspace, and a killed process takes a moment to exit, longer with Server GC.
     // Waiting for it means the folder is free once a solution is closed.
-    private async Task StopWorkerAndWaitAsync()
+    private Task StopWorkerAndWaitAsync()
     {
-        if (DetachWorker() is { } worker) await worker.StopAsync(TimeSpan.Zero).ConfigureAwait(false);
+        StopWorker();
+        return _stopping;
     }
 
     private WorkerProcessHost? DetachWorker()

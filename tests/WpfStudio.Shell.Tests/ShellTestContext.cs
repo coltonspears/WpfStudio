@@ -100,6 +100,7 @@ internal sealed class ShellTestContext : IAsyncDisposable
             try { Directory.Delete(root, recursive: true); return; }
             catch (IOException) when (attempt < 6)
             { await Task.Delay(50 << attempt).ConfigureAwait(false); }
+            catch (IOException exception) { throw new IOException(exception.Message + FolderHolders.Describe(root), exception); }
         }
     }
 }
