@@ -118,8 +118,7 @@ public sealed class XamlResourceEditorTests
 
         dictionary.State.Content = Dictionary("Order");
         consumer.State.Content = View("Name");
-        await consumer.RefreshAnalysisAsync();
-        Assert.Contains(consumer.Diagnostics, item => item.Id == "XAMLBIND001");
+        Assert.Contains((await SettledAsync(consumer, position)).Diagnostics, item => item.Id == "XAMLBIND001");
         long unchangedVersion = consumer.State.Version;
         test.Dialogs.SaveDecisions.Enqueue(SaveDecision.Discard);
         Assert.True(await test.Shell.CloseDocumentAsync(dictionary));
@@ -312,7 +311,8 @@ public sealed class XamlResourceEditorTests
 
     private static async Task UntilAsync(Func<bool> condition)
     {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        // Only against a hang: on a busy machine a file event and the scan it starts have taken longer than twenty seconds.
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(1));
         while (!condition()) await Task.Delay(30, timeout.Token);
     }
 

@@ -1,3 +1,4 @@
+using WpfStudio.App.ViewModels;
 using WpfStudio.Contracts;
 using WpfStudio.Workspace;
 
@@ -22,7 +23,7 @@ public sealed class XamlNavigationTests
         int member = Markup.IndexOf("Name}", StringComparison.Ordinal);
         editor.State.CaretOffset = member + 1;
 
-        var hover = await editor.HoverAsync(member + 1);
+        var hover = await editor.AskAsync(token => editor.HoverAsync(member + 1, token));
 
         Assert.NotNull(hover);
         Assert.Contains("Name", hover.Text);
@@ -35,8 +36,12 @@ public sealed class XamlNavigationTests
         await test.Shell.OpenDocumentAsync(view);
         editor.State.Content = Markup.Replace("Name}", "Nmae}", StringComparison.Ordinal);
         editor.State.CaretOffset = member + 1;
-        await editor.RefreshQuickFixesAsync(editor.State.CaretOffset);
-        var fix = Assert.Single(editor.QuickFixes);
+        async Task<XamlQuickFix[]> FixesAsync(CancellationToken token)
+        {
+            await editor.RefreshQuickFixesAsync(member + 1, token);
+            return [.. editor.QuickFixes];
+        }
+        var fix = Assert.Single(await editor.AskAsync(FixesAsync));
         Assert.Contains("Name", fix.Title);
         Assert.Equal(editor.State.Version, fix.Action.Edit.Version);
         Assert.NotNull(fix.Action.Edit.ExpectedTextHash);
@@ -52,8 +57,7 @@ public sealed class XamlNavigationTests
         Assert.Contains("Nmae}", editor.State.Content);
 
         editor.State.Content = Markup.Replace("Name}", "Nmae}", StringComparison.Ordinal);
-        await editor.RefreshQuickFixesAsync(member + 1);
-        var obsoleteBufferFix = Assert.Single(editor.QuickFixes);
+        var obsoleteBufferFix = Assert.Single(await editor.AskAsync(FixesAsync));
         editor.State.Content += " ";
         Assert.Empty(editor.QuickFixes);
         string changedText = editor.State.Content;
@@ -61,8 +65,7 @@ public sealed class XamlNavigationTests
         Assert.Equal(changedText, editor.State.Content);
         Assert.Contains("changed", editor.LanguageStatus);
 
-        await editor.RefreshQuickFixesAsync(member + 1);
-        var obsoleteTypeFix = Assert.Single(editor.QuickFixes);
+        var obsoleteTypeFix = Assert.Single(await editor.AskAsync(FixesAsync));
         var modelEditor = Assert.Single(test.Shell.Documents, document => document.State.Path == model);
         modelEditor.State.Content = Model.Replace(" Name ", " Nmae ", StringComparison.Ordinal);
         await modelEditor.SyncAsync();
