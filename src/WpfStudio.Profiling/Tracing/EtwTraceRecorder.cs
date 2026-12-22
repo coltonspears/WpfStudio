@@ -99,6 +99,10 @@ internal sealed class EtwTraceRecorder : ITraceRecording
     {
         try
         {
+            // The copy a memory snapshot makes of a process is listed too, without threads, and stays when the program that took
+            // the snapshot has died. Asking one for its modules is tried for most of a second before it fails: with a hundred of
+            // them left behind, the list took over a minute and a half.
+            if (process.HasExited) return false;
             foreach (ProcessModule module in process.Modules)
                 using (module)
                     if (module.ModuleName.Equals("clr.dll", StringComparison.OrdinalIgnoreCase)) return true;

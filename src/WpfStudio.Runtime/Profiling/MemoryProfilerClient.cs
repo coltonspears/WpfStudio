@@ -52,6 +52,9 @@ public sealed class MemoryProfilerClient(string? hostPath = null) : IMemoryProfi
                 {
                     if (process.Id == Environment.ProcessId || process.ProcessName.Contains("WpfStudio.ProfilingHost", StringComparison.OrdinalIgnoreCase) ||
                         _ownedWorkers.TryGetValue(process.Id, out var workerStart) && process.StartTime.ToUniversalTime().Ticks == workerStart) continue;
+                    // The copy a memory snapshot makes of a process is listed too, and may be left behind. It counts as ended, and
+                    // asking it for its modules takes most of a second.
+                    if (process.HasExited) continue;
                     var modules = process.Modules.Cast<ProcessModule>().Select(m => m.ModuleName).ToArray();
                     var runtime = modules.Any(m => m.Equals("coreclr.dll", StringComparison.OrdinalIgnoreCase)) ? ".NET"
                         : modules.Any(m => m.Equals("clr.dll", StringComparison.OrdinalIgnoreCase) || m.Equals("mscorwks.dll", StringComparison.OrdinalIgnoreCase)) ? ".NET Framework" : null;
