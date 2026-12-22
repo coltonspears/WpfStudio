@@ -58,7 +58,9 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         }) { IsBackground = true, Name = "WpfStudio UI smoke" };
         thread.SetApartmentState(ApartmentState.STA); thread.Start();
         // A guard against a hang, not a time budget. The checks take about four minutes on CI's faster runners and over five on its slowest.
-        await completion.Task.WaitAsync(TimeSpan.FromMinutes(10));
+        // A guide recording takes longer: its benchmark scene alone runs real benchmarks for about ten minutes.
+        var guard = Environment.GetEnvironmentVariable("WPFSTUDIO_GUIDE_RECORD") is { Length: > 0 } ? TimeSpan.FromMinutes(60) : TimeSpan.FromMinutes(10);
+        await completion.Task.WaitAsync(guard);
     }
 
     private async Task VerifyAsync()
@@ -128,6 +130,11 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
             Assert.Contains(manager.Layout.Descendents().OfType<LayoutDocument>(), d => d.ContentId == "Welcome");
             Screenshot((FrameworkElement)window.Content, Path.Combine(root, "artifacts/screenshots/welcome.png"));
             Application.Current.MainWindow = window;
+            if (Environment.GetEnvironmentVariable("WPFSTUDIO_GUIDE_RECORD") is { Length: > 0 } guideScenes)
+            {
+                await RecordGuideAsync(root, data, window, shell, dialogs, guideScenes);
+                return;
+            }
             if (Environment.GetEnvironmentVariable("WPFSTUDIO_TEST_CODELENS_ONLY") == "1")
             {
                 await VerifyLensRowsKeepTheirPlaceAsync(root, window, shell);
@@ -2267,7 +2274,9 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
     {
         public Queue<string?> Prompts { get; } = new();
         public List<string> Errors { get; } = [];
-        public Task<string?> OpenFileAsync(string title, string filter, string? initialDirectory = null) => Task.FromResult<string?>(null);
+        /// <summary>The files the next open dialogs choose, in order; cancelled when empty.</summary>
+        public Queue<string?> Files { get; } = new();
+        public Task<string?> OpenFileAsync(string title, string filter, string? initialDirectory = null) => Task.FromResult(Files.TryDequeue(out var file) ? file : null);
         public Task<string?> SaveFileAsync(string title, string filter, string? suggestedFileName = null) => Task.FromResult<string?>(null);
         public Task<string?> OpenFolderAsync(string title, string? initialDirectory = null) => Task.FromResult<string?>(null);
         public Task<bool> ConfirmAsync(string title, string message) => Task.FromResult(false);

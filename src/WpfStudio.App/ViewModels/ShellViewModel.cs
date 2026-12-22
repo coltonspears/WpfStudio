@@ -157,7 +157,8 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
     public bool HasWorkspace => Workspace != null;
     public bool IsWelcomeVisible => !HasDocuments;
     partial void OnWorkspaceChanged(WorkspaceSnapshot? value) { Messenger.Send(new WorkspaceChangedMessage(value)); NotifyWorkspaceSummary(); _partialPropertySupport.Clear(); XamlAnalysis.Reset(value); }
-    partial void OnStartupProjectChanged(WorkspaceProject? value) { if (value != null) _ = GuardAsync(RefreshLaunchChoicesAsync); }
+    // Also without a startup project, as when the solution closes: the refresh then only ends the listing still running in the old project's folder.
+    partial void OnStartupProjectChanged(WorkspaceProject? value) => _ = GuardAsync(RefreshLaunchChoicesAsync);
     partial void OnConfigurationChanged(string value) { if (!string.IsNullOrWhiteSpace(value)) ScheduleContextReload(); }
     partial void OnTargetFrameworkChanged(string? value) { if (value != null) ScheduleContextReload(); }
     private void ScheduleContextReload() => WorkspaceLifecycle.ScheduleContextReload();
@@ -620,6 +621,8 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         Features.Dispose();
         Updates.Dispose();
         WorkspaceLifecycle.Cancel(); _lifetime.Cancel(); await DocumentSessions.StopRecoveryLoopAsync();
+        // Its MSBuild process runs in the startup project's folder, as the worker stopped below does.
+        await BuildAndLaunch.StopLaunchChoicesAsync();
         await FinishHistoryAsync();
         DocumentSessions.DisposeAllDocuments();
         // Dispose UI-bound commands while the shell still owns its dispatcher

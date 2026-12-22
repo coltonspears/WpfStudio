@@ -1,0 +1,6 @@
+<definitions name="Orders" targetNamespace="urn:Orders" xmlns="http://schemas.xmlsoap.org/wsdl/" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:tns="urn:Orders" xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/">
+<types><xsd:schema targetNamespace="urn:Orders"><xsd:element name="GetOrder"><xsd:complexType><xsd:sequence><xsd:element name="id" type="xsd:int"/></xsd:sequence></xsd:complexType></xsd:element><xsd:element name="Reply" type="xsd:string"/></xsd:schema></types>
+<message name="Input"><part name="parameters" element="tns:GetOrder"/></message><message name="Output"><part name="parameters" element="tns:Reply"/></message>
+<portType name="OrderPort"><operation name="GetOrder"><input message="tns:Input"/><output message="tns:Output"/></operation></portType>
+<binding name="OrdersSoap" type="tns:OrderPort"><soap:binding style="document" transport="http://schemas.xmlsoap.org/soap/http"/><operation name="GetOrder"><soap:operation soapAction="urn:Orders/GetOrder"/><input><soap:body use="literal"/></input><output><soap:body use="literal"/></output></operation></binding>
+<service name="Orders"><port name="OrdersSoap" binding="tns:OrdersSoap"><soap:address location="https://orders.example.invalid/soap"/></port></service></definitions>

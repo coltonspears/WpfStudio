@@ -1,0 +1,3963 @@
+{
+ "start": {
+  "title": "Open a project and find a command",
+  "aspect": {
+   "metrics": 0.6214,
+   "qpalette": 0.6214,
+   "view": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "view",
+    "view": null,
+    "caption": "Open MainWindow.xaml and wait for both explorers to fill in."
+   },
+   {
+    "shot": "qpalette",
+    "view": [
+     700.0,
+     195.0,
+     840.0
+    ],
+    "caption": "Press Ctrl+Shift+P and search for Code metrics."
+   },
+   {
+    "shot": "metrics",
+    "view": [
+     690.0,
+     245.0,
+     1170.0
+    ],
+    "caption": "Press Enter. The form opens without starting a calculation."
+   }
+  ],
+  "narration": {
+   "intro": "Open a project and find a command. Start from the bundled CounterApp sample on the Start page. The editing and testing clips use a separate Order Desk practice project, which comes with the exercise files.",
+   "steps": [
+    "Open MainWindow dot zammel, and wait for both explorers to fill in.",
+    "Press Control, Shift, P to open the command palette, and search for Code metrics.",
+    "Press Enter. The form opens, but it doesn't start a calculation until you ask it to."
+   ]
+  }
+ },
+ "navigation": {
+  "title": "Jump to a method",
+  "aspect": {
+   "desk": 0.6214,
+   "outline": 0.6214,
+   "outline2": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "desk",
+    "view": [
+     660.0,
+     305.0,
+     938.0
+    ],
+    "caption": "Open OrderDesk.cs and press Alt+\\ for File structure."
+   },
+   {
+    "shot": "outline",
+    "view": [
+     700.0,
+     225.0,
+     800.0
+    ],
+    "caption": "Scan the members and their signatures."
+   },
+   {
+    "shot": "outline2",
+    "view": [
+     700.0,
+     170.0,
+     810.0
+    ],
+    "caption": "Type Lab after @ and press Enter to jump to Label."
+   }
+  ],
+  "narration": {
+   "intro": "Jump to a method. Find Label in a C sharp file without scrolling. Use the file outline to tell a declaration from a call with the same spelling.",
+   "steps": [
+    "Open OrderDesk dot C S, and press Alt, backslash for File structure.",
+    "Scan the members and their signatures.",
+    "Type Lab after the at sign, and press Enter to jump to Label."
+   ]
+  }
+ },
+ "bookmarks": {
+  "title": "Return to a line",
+  "aspect": {
+   "bookmark": 0.6214,
+   "line": 0.6214,
+   "marks": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "line",
+    "view": [
+     700.0,
+     180.0,
+     820.0
+    ],
+    "caption": "Press Ctrl+G. Type 14 to preview the destination."
+   },
+   {
+    "shot": "bookmark",
+    "view": [
+     520.0,
+     388.0,
+     810.0
+    ],
+    "caption": "Accept with Enter. Press Ctrl+F2 to bookmark the line."
+   },
+   {
+    "shot": "marks",
+    "view": [
+     490.0,
+     724.0,
+     970.0
+    ],
+    "caption": "Run Show bookmarks. F8 takes you to the next mark."
+   }
+  ],
+  "narration": {
+   "intro": "Return to a line. Keep the caller in reach while investigating a bug. Try a relative line number if the file has changed since you copied the number.",
+   "steps": [
+    "Press Control, G. Type 14 to preview the destination.",
+    "Accept with Enter. Press Control, F2 to bookmark the line.",
+    "Run Show bookmarks. F8 takes you to the next mark."
+   ]
+  }
+ },
+ "sessions": {
+  "title": "Restore tabs by workspace",
+  "aspect": {
+   "nested": 0.6214,
+   "qsession": 0.6214,
+   "qtab": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "nested",
+    "view": [
+     620.0,
+     160.0,
+     995.0
+    ],
+    "caption": "Open related files and pin the tab you want to keep."
+   },
+   {
+    "shot": "qsession",
+    "view": [
+     695.0,
+     190.0,
+     820.0
+    ],
+    "caption": "Find Reopen last session’s tabs to restore a saved set."
+   },
+   {
+    "shot": "qtab",
+    "view": [
+     700.0,
+     190.0,
+     800.0
+    ],
+    "caption": "For one closed tab, use Alt+Shift+T instead."
+   }
+  ],
+  "narration": {
+   "intro": "Restore tabs by workspace. Pin a reference file before you leave a branch. Save your edits first, so the branch prompt can appear when you switch back.",
+   "steps": [
+    "Open related files, and pin the tab you want to keep.",
+    "Find Reopen last session's tabs to restore a saved set.",
+    "For one closed tab, press Alt, Shift, T instead."
+   ]
+  }
+ },
+ "layouts": {
+  "title": "Switch window layouts",
+  "aspect": {
+   "desk": 0.6214,
+   "focus": 0.6214,
+   "qlayout": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "desk",
+    "view": null,
+    "caption": "Start with the explorers and Output visible."
+   },
+   {
+    "shot": "qlayout",
+    "view": [
+     700.0,
+     200.0,
+     820.0
+    ],
+    "caption": "Search for Apply layout. Choose Focus."
+   },
+   {
+    "shot": "focus",
+    "view": null,
+    "caption": "The panes move out of the way. Use Default to bring them back."
+   }
+  ],
+  "narration": {
+   "intro": "Switch window layouts. Try Focus while writing a method. Move back to Debugging when you need the debugger panes. Save a custom arrangement before experimenting with resets.",
+   "steps": [
+    "Start with the explorers and Output visible.",
+    "Search for Apply layout, and choose Focus.",
+    "The panes move out of the way. Use Default to bring them back."
+   ]
+  }
+ },
+ "shortcuts": {
+  "title": "Find and reassign shortcuts",
+  "aspect": {
+   "keymap": 0.6214,
+   "keymap2": 0.6214,
+   "settings": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "settings",
+    "view": [
+     470.0,
+     433.0,
+     775.0
+    ],
+    "caption": "Press Ctrl+, and choose Keyboard shortcuts."
+   },
+   {
+    "shot": "keymap",
+    "view": [
+     795.0,
+     365.0,
+     850.0
+    ],
+    "caption": "Search by command name or by the keys you remember."
+   },
+   {
+    "shot": "keymap2",
+    "view": [
+     780.0,
+     326.0,
+     790.0
+    ],
+    "caption": "Filter by signature. Choose Record to try a new binding."
+   }
+  ],
+  "narration": {
+   "intro": "Find and reassign shortcuts. Look up Control, F6 before taking it for another command. If a key seems to disagree with a menu, trust the shortcut in the command palette.",
+   "steps": [
+    "Press Control, Comma, and choose Keyboard shortcuts.",
+    "Search by command name, or by the keys you remember.",
+    "Filter by signature. Choose Record to try a new binding."
+   ]
+  }
+ },
+ "nesting": {
+  "title": "Group related files",
+  "aspect": {
+   "flat": 0.6214,
+   "nested": 0.6214,
+   "qnest": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "flat",
+    "view": [
+     225.0,
+     323.0,
+     650.0
+    ],
+    "caption": "In Off mode, MainWindow.xaml.cs has its own row."
+   },
+   {
+    "shot": "qnest",
+    "view": [
+     700.0,
+     202.0,
+     790.0
+    ],
+    "caption": "Find File nesting and select As Visual Studio does."
+   },
+   {
+    "shot": "nested",
+    "view": [
+     226.0,
+     365.0,
+     620.0
+    ],
+    "caption": "Expand MainWindow.xaml to reach its code-behind."
+   }
+  ],
+  "narration": {
+   "intro": "Group related files. Look for the code-behind under the view before adding a missing file. Changing the nesting rule only changes the tree, so nothing on disk moves.",
+   "steps": [
+    "In Off mode, MainWindow dot zammel dot C S has its own row.",
+    "Find File nesting, and select As Visual Studio does.",
+    "Expand MainWindow dot zammel to reach its code-behind."
+   ]
+  }
+ },
+ "markdown": {
+  "title": "Preview a Markdown guide",
+  "aspect": {
+   "md": 0.6214,
+   "md1": 0.6214,
+   "md2": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "md1",
+    "view": [
+     660.0,
+     282.0,
+     880.0
+    ],
+    "caption": "Open a Markdown file in Source mode."
+   },
+   {
+    "shot": "md",
+    "view": [
+     685.0,
+     282.0,
+     950.0
+    ],
+    "caption": "Select Split. Compare the heading and list with the source."
+   },
+   {
+    "shot": "md2",
+    "view": [
+     650.0,
+     306.0,
+     880.0
+    ],
+    "caption": "Switch to Preview to read the formatted page."
+   }
+  ],
+  "narration": {
+   "intro": "Preview a Markdown guide. Open a README with a heading, a list and a fenced code block. Use Source when you need the exact Markdown.",
+   "steps": [
+    "Open a Markdown file in Source mode.",
+    "Select Split. Compare the heading and list with the source.",
+    "Switch to Preview to read the formatted page."
+   ]
+  }
+ },
+ "tables": {
+  "title": "Inspect CSV and TSV files",
+  "aspect": {
+   "csv": 0.6214,
+   "csv1": 0.6214,
+   "csv2": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "csv1",
+    "view": [
+     575.0,
+     228.0,
+     720.0
+    ],
+    "caption": "Open the delimited file and check its header row."
+   },
+   {
+    "shot": "csv",
+    "view": [
+     663.0,
+     230.0,
+     885.0
+    ],
+    "caption": "Choose Preview. Check the totals against the Region column."
+   },
+   {
+    "shot": "csv2",
+    "view": [
+     660.0,
+     230.0,
+     860.0
+    ],
+    "caption": "Use Split and double-click a row to reach its line."
+   }
+  ],
+  "narration": {
+   "intro": "Inspect CSV and TSV files. Use the same orders file as a table and as text. A row that looks wrong in the preview is easiest to diagnose at its delimiter in the source.",
+   "steps": [
+    "Open the delimited file, and check its header row.",
+    "Choose Preview. Check the totals against the Region column.",
+    "Use Split, and double-click a row to reach its line."
+   ]
+  }
+ },
+ "pictures": {
+  "title": "Inspect an image and its pack URI",
+  "aspect": {
+   "image": 0.6214,
+   "look": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "image",
+    "view": [
+     710.0,
+     305.0,
+     980.0
+    ],
+    "caption": "Open the image tab and choose Quick look."
+   },
+   {
+    "shot": "look",
+    "view": [
+     703.0,
+     435.0,
+     740.0
+    ],
+    "caption": "Use the checkerboard to inspect transparency. Press 1 for 100%."
+   },
+   {
+    "shot": "look",
+    "view": [
+     920.0,
+     703.0,
+     1010.0
+    ],
+    "caption": "Copy XAML or the pack URI. Press Esc to return to the tab."
+   }
+  ],
+  "narration": {
+   "intro": "Inspect an image and its pack URI. Open a transparent PNG from the project. Check its dimensions before copying zammel into a view. Use the frame list for icons or multipage images.",
+   "steps": [
+    "Open the image tab, and choose Quick look.",
+    "Use the checkerboard to inspect transparency. Press 1 for 100 percent.",
+    "Copy the zammel or the pack URI. Press Escape to return to the tab."
+   ]
+  }
+ },
+ "carets": {
+  "title": "Edit several occurrences",
+  "aspect": {
+   "multi": 0.6214,
+   "name": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "name",
+    "view": [
+     635.0,
+     355.0,
+     670.0
+    ],
+    "caption": "Select name in the parameter list."
+   },
+   {
+    "shot": "multi",
+    "view": [
+     610.0,
+     361.0,
+     690.0
+    ],
+    "caption": "Press Shift+Alt+Semicolon to select every match in the file."
+   },
+   {
+    "shot": "multi",
+    "view": [
+     613.0,
+     361.0,
+     545.0
+    ],
+    "caption": "Check all three selections. Type once and press Esc when done."
+   }
+  ],
+  "narration": {
+   "intro": "Edit several occurrences at once. Select a local name in a small method, and check each highlighted occurrence before you type. For a symbol that's used across files, use Rename instead.",
+   "steps": [
+    "Select the word name, in the parameter list.",
+    "Press Shift, Alt, Semicolon to select every match in the file.",
+    "Check all three selections. Type once to change them together, then press Escape when you're done."
+   ]
+  }
+ },
+ "clipboard": {
+  "title": "Paste as code",
+  "aspect": {
+   "desk": 0.6214,
+   "qclip": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "desk",
+    "view": [
+     598.0,
+     325.0,
+     820.0
+    ],
+    "caption": "Put the caret where the converted text should go."
+   },
+   {
+    "shot": "qclip",
+    "view": [
+     700.0,
+     224.0,
+     830.0
+    ],
+    "caption": "Search for Paste as and choose the target syntax."
+   },
+   {
+    "shot": "qclip",
+    "view": [
+     647.0,
+     230.0,
+     650.0
+    ],
+    "caption": "For a previous copy, use Paste from history in the editor."
+   }
+  ],
+  "narration": {
+   "intro": "Paste as code. Try copying a short JSON object. Decide whether you need an escaped string, a C sharp type, or an earlier clipboard entry.",
+   "steps": [
+    "Put the caret where the converted text should go.",
+    "Search for Paste as, and choose the target syntax.",
+    "For a previous copy, use Paste from history in the editor."
+   ]
+  }
+ },
+ "signature": {
+  "title": "Change a method signature",
+  "aspect": {
+   "label": 0.6214,
+   "sig": 0.6214,
+   "sig2": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "label",
+    "view": [
+     662.0,
+     327.0,
+     780.0
+    ],
+    "caption": "Place the caret on Label. Press Ctrl+F6."
+   },
+   {
+    "shot": "sig",
+    "view": [
+     710.0,
+     405.0,
+     770.0
+    ],
+    "caption": "Select name and move it below number."
+   },
+   {
+    "shot": "sig2",
+    "view": [
+     700.0,
+     441.0,
+     740.0
+    ],
+    "caption": "Review the new order. Check every caller before applying changes."
+   }
+  ],
+  "narration": {
+   "intro": "Change a method signature. Swap two parameters without manually rewriting the callers by hand, and keep the call sites consistent. Check named arguments and any calls outside the loaded projects before you save.",
+   "steps": [
+    "Place the caret on Label, and press Control, F6.",
+    "Select name, and move it below number.",
+    "Review the new order. Check every caller before applying changes."
+   ]
+  }
+ },
+ "members": {
+  "title": "Generate a constructor",
+  "aspect": {
+   "ctor": 0.6214,
+   "desk": 0.6214,
+   "qrefactor": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "desk",
+    "view": [
+     608.0,
+     306.0,
+     740.0
+    ],
+    "caption": "Place the caret on the containing type, OrderDesk."
+   },
+   {
+    "shot": "qrefactor",
+    "view": [
+     700.0,
+     209.0,
+     810.0
+    ],
+    "caption": "Choose Generate constructor from the palette."
+   },
+   {
+    "shot": "ctor",
+    "view": [
+     700.0,
+     435.0,
+     650.0
+    ],
+    "caption": "Select both fields and review the generated constructor."
+   }
+  ],
+  "narration": {
+   "intro": "Generate a constructor. Initialize region and limit together. Select just the fields the caller must supply, and check the generated assignments before applying. This can remove the implicit parameterless constructor.",
+   "steps": [
+    "Place the caret on the containing type, OrderDesk.",
+    "Choose Generate constructor from the palette.",
+    "Select both fields, and review the generated constructor."
+   ]
+  }
+ },
+ "structural": {
+  "title": "Search for a code pattern",
+  "aspect": {
+   "desk": 0.6214,
+   "find": 0.6214,
+   "find2": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "desk",
+    "view": [
+     600.0,
+     355.0,
+     720.0
+    ],
+    "caption": "Find a representative comparison such as name == null."
+   },
+   {
+    "shot": "find",
+    "view": [
+     650.0,
+     295.0,
+     1080.0
+    ],
+    "caption": "Pick the null comparison example. $x$ stands for the expression."
+   },
+   {
+    "shot": "find2",
+    "view": [
+     550.0,
+     448.0,
+     930.0
+    ],
+    "caption": "Choose Find. Review each match before Replace selected."
+   }
+  ],
+  "narration": {
+   "intro": "Search for a code pattern. Find null comparisons even when spacing differs. A type can overload the equals operator, so inspect it before changing comparisons.",
+   "steps": [
+    "Find a representative comparison, such as name equals equals null.",
+    "Pick the null comparison example. Dollar x dollar stands for the expression.",
+    "Choose Find. Review each match before Replace selected."
+   ]
+  }
+ },
+ "unused": {
+  "title": "Investigate unused code",
+  "aspect": {
+   "dead": 0.6214,
+   "dead2": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "dead",
+    "view": [
+     692.0,
+     293.0,
+     1100.0
+    ],
+    "caption": "Open Find unused code. Choose the scope and exclusions."
+   },
+   {
+    "shot": "dead2",
+    "view": [
+     667.0,
+     428.0,
+     1050.0
+    ],
+    "caption": "Choose Find and expand the project to inspect candidates."
+   },
+   {
+    "shot": "dead2",
+    "view": [
+     494.0,
+     395.0,
+     805.0
+    ],
+    "caption": "Inspect the result tree. Check the evidence before Remove or Ignore."
+   }
+  ],
+  "narration": {
+   "intro": "Investigate unused code. Check whether a retired export method can go. Search for configuration strings, reflection and external consumers before you delete a public member of the class.",
+   "steps": [
+    "Open Find unused code. Choose the scope and exclusions.",
+    "Choose Find, and expand the project to inspect candidates.",
+    "Inspect the result tree. Check the evidence before Remove or Ignore."
+   ]
+  }
+ },
+ "metrics": {
+  "title": "Measure code complexity",
+  "aspect": {
+   "metrics": 0.6214,
+   "metrics2": 0.6214,
+   "metrics3": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "metrics",
+    "view": [
+     690.0,
+     258.0,
+     1180.0
+    ],
+    "caption": "Open Code metrics, select the scope and click Calculate."
+   },
+   {
+    "shot": "metrics2",
+    "view": [
+     666.0,
+     395.0,
+     1150.0
+    ],
+    "caption": "Expand the tree to compare methods and complexity."
+   },
+   {
+    "shot": "metrics3",
+    "view": [
+     596.0,
+     329.0,
+     1010.0
+    ],
+    "caption": "Filter by Label. Press Enter on a result to open its declaration."
+   }
+  ],
+  "narration": {
+   "intro": "Measure code complexity. Start with one file before measuring a large solution. A high score is a reason to inspect the method and its tests.",
+   "steps": [
+    "Open Code metrics, select the scope, and click Calculate.",
+    "Expand the tree to compare methods and complexity.",
+    "Filter by Label. Press Enter on a result to open its declaration."
+   ]
+  }
+ },
+ "regex": {
+  "title": "Test a regular expression",
+  "aspect": {
+   "regex0": 0.6214,
+   "regex1": 0.6214,
+   "regex2": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "regex0",
+    "view": [
+     702.0,
+     201.0,
+     780.0
+    ],
+    "caption": "Open Regular expression workbench from the palette."
+   },
+   {
+    "shot": "regex1",
+    "view": [
+     583.0,
+     346.0,
+     1160.0
+    ],
+    "caption": "Enter the pattern and sample. Check both highlighted order IDs."
+   },
+   {
+    "shot": "regex2",
+    "view": [
+     1007.0,
+     291.0,
+     768.0
+    ],
+    "caption": "Choose Replace. Reuse the id group and verify the refund is unchanged."
+   }
+  ],
+  "narration": {
+   "intro": "Test a regular expression. Match ORD-104 and ORD-225, but leave REF-404 alone. Try a pattern that captures the id, with a replacement that reuses it. Use a short timeout while refining a pattern.",
+   "steps": [
+    "Open Regular expression workbench from the palette.",
+    "Enter the pattern and sample. Check both highlighted order IDs.",
+    "Choose Replace. Reuse the id group, and verify the refund is unchanged."
+   ]
+  }
+ },
+ "scratchpad": {
+  "title": "Try a C# scratchpad",
+  "aspect": {
+   "executed": 0.6214,
+   "qscratch": 0.6214,
+   "scratch": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "qscratch",
+    "view": [
+     700.0,
+     170.0,
+     805.0
+    ],
+    "caption": "Choose New C# scratchpad under Tools."
+   },
+   {
+    "shot": "scratch",
+    "view": [
+     680.0,
+     336.0,
+     914.0
+    ],
+    "caption": "Edit the starter program. Ctrl+Alt+F5 saves and runs it."
+   },
+   {
+    "shot": "executed",
+    "view": [
+     596.0,
+     683.0,
+     1134.0
+    ],
+    "caption": "Read the exit code and the program output in Output."
+   }
+  ],
+  "narration": {
+   "intro": "Try a C sharp scratchpad. Use a scratchpad to reproduce a calculation outside the solution. Try writing 3 times 14, and look for 42 in Output.",
+   "steps": [
+    "Choose New C sharp scratchpad under Tools.",
+    "Edit the starter program. Control, Alt, F5 saves and runs it.",
+    "Read the exit code and the program output in Output."
+   ]
+  }
+ },
+ "hierarchy": {
+  "title": "Trace a type hierarchy",
+  "aspect": {
+   "hierarchy": 0.6214,
+   "qtype": 0.6214,
+   "types": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "types",
+    "view": [
+     670.0,
+     306.0,
+     801.0
+    ],
+    "caption": "Place the caret on the declaration of Report."
+   },
+   {
+    "shot": "qtype",
+    "view": [
+     703.0,
+     186.0,
+     805.0
+    ],
+    "caption": "Choose Type hierarchy or press Ctrl+Alt+F12."
+   },
+   {
+    "shot": "hierarchy",
+    "view": [
+     440.0,
+     693.0,
+     876.0
+    ],
+    "caption": "Check the base and derived type counts in Search."
+   }
+  ],
+  "narration": {
+   "intro": "Trace a type hierarchy. Find the implementations of an abstract Report without searching for the text of the class name. Expand the derived rows in Search before opening an implementation.",
+   "steps": [
+    "Place the caret on the declaration of Report.",
+    "Choose Type hierarchy, or press Control, Alt, F12.",
+    "Check the base and derived type counts in Search."
+   ]
+  }
+ },
+ "external": {
+  "title": "Read a .NET implementation",
+  "aspect": {
+   "external": 0.6214,
+   "types": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "types",
+    "view": [
+     656.0,
+     355.0,
+     739.0
+    ],
+    "caption": "Place the caret on the framework method ToString."
+   },
+   {
+    "shot": "external",
+    "view": [
+     665.0,
+     288.0,
+     927.0
+    ],
+    "caption": "Press F12. Check the decompiled DateTime tab."
+   },
+   {
+    "shot": "external",
+    "view": [
+     644.0,
+     334.0,
+     783.0
+    ],
+    "caption": "Read the overloads and use Ctrl+- to return."
+   }
+  ],
+  "narration": {
+   "intro": "Read a .NET implementation. Follow DateTime Today ToString into the runtime. The read-only C sharp is reconstructed from the assembly. Use it to inspect control flow, then navigate back to edit your caller.",
+   "steps": [
+    "Place the caret on the framework method ToString.",
+    "Press F12. Check the decompiled DateTime tab.",
+    "Read the overloads, and press Control, Minus to return."
+   ]
+  }
+ },
+ "sticky": {
+  "title": "Keep the enclosing method in sight",
+  "aspect": {
+   "qsticky": 0.6214,
+   "sticky": 0.6214,
+   "types": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "types",
+    "view": [
+     652.0,
+     315.0,
+     818.0
+    ],
+    "caption": "Open the long C# file and scroll into Refresh."
+   },
+   {
+    "shot": "sticky",
+    "view": [
+     602.0,
+     239.0,
+     759.0
+    ],
+    "caption": "Use the pinned opening lines to identify the enclosing method."
+   },
+   {
+    "shot": "qsticky",
+    "view": [
+     703.0,
+     194.0,
+     813.0
+    ],
+    "caption": "Search for Sticky scroll to toggle the pinned lines."
+   }
+  ],
+  "narration": {
+   "intro": "Keep the enclosing method in sight. Open a file of at least 50 lines, and scroll through a long method. Check the pinned declaration before editing a similarly named block.",
+   "steps": [
+    "Open the long C sharp file, and scroll into Refresh.",
+    "Use the pinned opening lines to identify the enclosing method.",
+    "Search for Sticky scroll to toggle the pinned lines."
+   ]
+  }
+ },
+ "snippets": {
+  "title": "Insert a reusable snippet",
+  "aspect": {
+   "qsnippet": 0.6214,
+   "snippets": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "qsnippet",
+    "view": [
+     700.0,
+     193.0,
+     849.0
+    ],
+    "caption": "Choose Insert snippet with a code editor active."
+   },
+   {
+    "shot": "snippets",
+    "view": [
+     700.0,
+     314.0,
+     854.0
+    ],
+    "caption": "Search the palette for a template such as property."
+   },
+   {
+    "shot": "snippets",
+    "view": [
+     694.0,
+     389.0,
+     736.0
+    ],
+    "caption": "Choose an entry. Tab through its placeholders after insertion."
+   }
+  ],
+  "narration": {
+   "intro": "Insert a reusable snippet. Add a snippet to the project's snippets folder, and run Reload snippets. Use a distinctive shortcut so you can find it among the built-ins.",
+   "steps": [
+    "Choose Insert snippet with a code editor active.",
+    "Search the palette for a template, such as property.",
+    "Choose an entry. Tab through its placeholders after insertion."
+   ]
+  }
+ },
+ "assist": {
+  "title": "Try local code suggestions",
+  "aspect": {
+   "code-assist-line-suggestion": 0.6214,
+   "code-assist-settings-on": 0.635
+  },
+  "steps": [
+   {
+    "shot": "code-assist-settings-on",
+    "view": [
+     640.0,
+     327.0,
+     963.0
+    ],
+    "caption": "Open Settings › Experimental and enable Code Assist."
+   },
+   {
+    "shot": "code-assist-settings-on",
+    "view": [
+     698.0,
+     392.0,
+     768.0
+    ],
+    "caption": "Choose a local model and enable line suggestions if desired."
+   },
+   {
+    "shot": "code-assist-line-suggestion",
+    "view": [
+     688.0,
+     236.0,
+     877.0
+    ],
+    "caption": "Review the grey continuation in C#. Tab accepts it."
+   }
+  ],
+  "narration": {
+   "intro": "Try local code suggestions. Enable the experimental options separately, so you can tell a reordered completion list from an inline suggestion. Read the proposed text before accepting it.",
+   "steps": [
+    "Open Settings, Experimental, and enable Code Assist.",
+    "Choose a local model, and enable line suggestions if desired.",
+    "Review the grey continuation in C sharp. Tab accepts it."
+   ]
+  }
+ },
+ "format": {
+  "title": "Control what changes on save",
+  "aspect": {
+   "desk": 0.6214,
+   "qcleanup": 0.6214,
+   "settings-files": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "desk",
+    "view": [
+     1090.0,
+     737.0,
+     620.0
+    ],
+    "caption": "Check the encoding, line endings and indentation in the status bar."
+   },
+   {
+    "shot": "settings-files",
+    "view": [
+     710.0,
+     337.0,
+     953.0
+    ],
+    "caption": "Review Files and saving, including automatic saves."
+   },
+   {
+    "shot": "qcleanup",
+    "view": [
+     700.0,
+     207.0,
+     869.0
+    ],
+    "caption": "Run Code cleanup on one document before widening the scope."
+   }
+  ],
+  "narration": {
+   "intro": "Control what changes on save. Choose the smallest cleanup scope first. Compare with the saved file before running cleanup over a project, especially when the team uses a shared editorconfig file.",
+   "steps": [
+    "Check the encoding, line endings and indentation in the status bar.",
+    "Review Files and saving, including automatic saves.",
+    "Run Code cleanup on one document before widening the scope."
+   ]
+  }
+ },
+ "diagnostics": {
+  "title": "Fix or suppress a diagnostic",
+  "aspect": {
+   "problems": 0.6214,
+   "qerror": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "problems",
+    "view": [
+     521.0,
+     697.0,
+     1036.0
+    ],
+    "caption": "Select a diagnostic and read its code and project."
+   },
+   {
+    "shot": "problems",
+    "view": [
+     611.0,
+     645.0,
+     1204.0
+    ],
+    "caption": "Open its location. Press Ctrl+. to inspect fixes and Fix all scopes."
+   },
+   {
+    "shot": "qerror",
+    "view": [
+     705.0,
+     207.0,
+     842.0
+    ],
+    "caption": "If intentional, check suppression choices for the selected warning."
+   }
+  ],
+  "narration": {
+   "intro": "Fix or suppress a diagnostic. Open Problems after editing a public member. Distinguish a compiler error from a warning. Prefer a narrow fix for an isolated problem.",
+   "steps": [
+    "Select a diagnostic, and read its code and project.",
+    "Open its location. Press Control, Period to inspect fixes and Fix all scopes.",
+    "If it's intentional, check the suppression choices for the selected warning."
+   ]
+  }
+ },
+ "files": {
+  "title": "Move a type to its own file",
+  "aspect": {
+   "qmove": 0.6214,
+   "types": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "types",
+    "view": [
+     624.0,
+     341.0,
+     720.0
+    ],
+    "caption": "Identify the type that should move out of Reports.cs."
+   },
+   {
+    "shot": "qmove",
+    "view": [
+     701.0,
+     181.0,
+     831.0
+    ],
+    "caption": "Run Move type to its own file for an eligible declaration."
+   },
+   {
+    "shot": "types",
+    "view": [
+     618.0,
+     302.0,
+     722.0
+    ],
+    "caption": "Check both declarations and their imports when reviewing the move."
+   }
+  ],
+  "narration": {
+   "intro": "Move a type to its own file. In a file declaring Report and Invoice, place the caret on Invoice. Check filenames and namespace updates in the review.",
+   "steps": [
+    "Identify the type that should move out of Reports dot C S.",
+    "Run Move type to its own file for an eligible declaration.",
+    "Check both declarations and their imports when reviewing the move."
+   ]
+  }
+ },
+ "wpf-refactor": {
+  "title": "Convert a WPF property",
+  "aspect": {
+   "tile": 0.6214,
+   "types": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "types",
+    "view": [
+     603.0,
+     401.0,
+     760.0
+    ],
+    "caption": "Find a DependencyObject subclass such as OrderTile."
+   },
+   {
+    "shot": "tile",
+    "view": [
+     594.0,
+     453.0,
+     662.0
+    ],
+    "caption": "Place the caret on Label and press Ctrl+Period."
+   },
+   {
+    "shot": "tile",
+    "view": [
+     605.0,
+     478.0,
+     574.0
+    ],
+    "caption": "Choose a dependency property conversion and inspect the wrapper."
+   }
+  ],
+  "narration": {
+   "intro": "Convert a WPF property. Use an ordinary auto-property on a class derived from DependencyObject. Check whether callers depend on a restricted setter before selecting the conversion.",
+   "steps": [
+    "Find a DependencyObject subclass, such as OrderTile.",
+    "Place the caret on Label, and press Control, Period.",
+    "Choose a dependency property conversion, and inspect the wrapper."
+   ]
+  }
+ },
+ "events": {
+  "title": "Connect a XAML event handler",
+  "aspect": {
+   "xaml-event-diagnostics": 0.635,
+   "xaml-event-generated": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "xaml-event-diagnostics",
+    "view": [
+     722.0,
+     254.0,
+     938.0
+    ],
+    "caption": "Check the Click value and handler name in XAML."
+   },
+   {
+    "shot": "xaml-event-diagnostics",
+    "view": [
+     548.0,
+     680.0,
+     1091.0
+    ],
+    "caption": "Open the diagnostic. Press Ctrl+. to create the missing method."
+   },
+   {
+    "shot": "xaml-event-generated",
+    "view": [
+     655.0,
+     281.0,
+     933.0
+    ],
+    "caption": "Verify the generated signature in the code-behind."
+   }
+  ],
+  "narration": {
+   "intro": "Connect a zammel event handler. Use the root class and a compatible instance method. If the name is missing, generate a handler, and inspect the code-behind before saving both buffers.",
+   "steps": [
+    "Check the Click value and handler name in zammel.",
+    "Open the diagnostic. Press Control, Period to create the missing method.",
+    "Verify the generated signature in the code-behind."
+   ]
+  }
+ },
+ "toolbox": {
+  "title": "Insert a control",
+  "recording": "toolbox"
+ },
+ "abbreviations": {
+  "title": "Expand a XAML abbreviation",
+  "aspect": {
+   "abbr": 0.6214,
+   "abbr2": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "abbr",
+    "view": [
+     615.0,
+     219.0,
+     690.0
+    ],
+    "caption": "Type the abbreviation between tags and select it."
+   },
+   {
+    "shot": "abbr2",
+    "view": [
+     602.0,
+     230.0,
+     700.0
+    ],
+    "caption": "Press Alt+Shift+E to expand the StackPanel."
+   },
+   {
+    "shot": "abbr2",
+    "view": [
+     601.0,
+     223.0,
+     531.0
+    ],
+    "caption": "Check both buttons. Edit the labels and format the file."
+   }
+  ],
+  "narration": {
+   "intro": "Expand an abbreviation into markup. Try one in an empty container. The greater-than sign nests controls, and plus adds a sibling. Undo once if the expanded layout is wrong.",
+   "steps": [
+    "Type the abbreviation between tags, and select it.",
+    "Press Alt, Shift, E to expand the StackPanel.",
+    "Check both buttons. Edit the labels, and format the file."
+   ]
+  }
+ },
+ "properties": {
+  "title": "Set padding on a button",
+  "aspect": {
+   "props": 0.6214,
+   "props2": 0.6214,
+   "view": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "view",
+    "view": [
+     679.0,
+     402.0,
+     809.0
+    ],
+    "caption": "Put the caret inside the Button start tag and press F4."
+   },
+   {
+    "shot": "props",
+    "view": [
+     684.0,
+     332.0,
+     900.0
+    ],
+    "caption": "Look at the properties the element already sets."
+   },
+   {
+    "shot": "props2",
+    "view": [
+     670.0,
+     223.0,
+     800.0
+    ],
+    "caption": "Filter by Padding. Edit the sides and check the source."
+   }
+  ],
+  "narration": {
+   "intro": "Set padding on a button. Put the caret on Add order. In the grid, 16 comma 6 means 16 on each horizontal side and 6 on each vertical side. Check the markup after experimenting.",
+   "steps": [
+    "Put the caret inside the Button start tag, and press F4.",
+    "Look at the properties the element already sets.",
+    "Filter by Padding. Edit the sides, and check the source."
+   ]
+  }
+ },
+ "binding": {
+  "title": "Build a binding",
+  "recording": "binding"
+ },
+ "bindsource": {
+  "title": "Bind to another element",
+  "recording": "bindsource"
+ },
+ "grid": {
+  "title": "Insert a grid row",
+  "aspect": {
+   "grid": 0.6214,
+   "grid2": 0.6214,
+   "view": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "view",
+    "view": [
+     632.0,
+     348.0,
+     771.0
+    ],
+    "caption": "Put the caret on the child in row 1. Choose Edit grid rows and columns."
+   },
+   {
+    "shot": "grid",
+    "view": [
+     380.0,
+     309.0,
+     732.0
+    ],
+    "caption": "Select row 1 and click Insert above."
+   },
+   {
+    "shot": "grid2",
+    "view": [
+     417.0,
+     501.0,
+     960.0
+    ],
+    "caption": "Read What moves. Apply once, or cancel to leave the file intact."
+   }
+  ],
+  "narration": {
+   "intro": "Insert a grid row. Make space above the order count. Grid indices start at zero. Watch the child list to see why a button moved after an insertion.",
+   "steps": [
+    "Put the caret on the child in row 1, and choose Edit grid rows and columns.",
+    "Select row 1, and click Insert above.",
+    "Read What moves. Apply once, or cancel to leave the file intact."
+   ]
+  }
+ },
+ "extract": {
+  "title": "Extract a UserControl",
+  "aspect": {
+   "extract": 0.6214,
+   "extract2": 0.6214,
+   "view": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "view",
+    "view": [
+     674.0,
+     427.0,
+     820.0
+    ],
+    "caption": "Place the caret on the StackPanel that contains both buttons."
+   },
+   {
+    "shot": "extract",
+    "view": [
+     700.0,
+     430.0,
+     733.0
+    ],
+    "caption": "Run Extract to UserControl and choose a destination folder."
+   },
+   {
+    "shot": "extract2",
+    "view": [
+     700.0,
+     440.0,
+     650.0
+    ],
+    "caption": "Name it OrderActions. Review the two new files and the original view."
+   }
+  ],
+  "narration": {
+   "intro": "Extract a UserControl. Move the action buttons into OrderActions. Check any references to names outside the selected panel before you accept a new namescope. Save the new zammel and code-behind tabs.",
+   "steps": [
+    "Place the caret on the StackPanel that contains both buttons.",
+    "Run Extract to UserControl, and choose a destination folder.",
+    "Name it OrderActions. Review the two new files and the original view."
+   ]
+  }
+ },
+ "template": {
+  "title": "Customize a control template",
+  "aspect": {
+   "template": 0.6214,
+   "template2": 0.6214,
+   "view": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "view",
+    "view": [
+     665.0,
+     418.0,
+     757.0
+    ],
+    "caption": "Select the Button tag and run Edit a copy of the template."
+   },
+   {
+    "shot": "template",
+    "view": [
+     700.0,
+     430.0,
+     678.0
+    ],
+    "caption": "Pick the source theme and destination dictionary."
+   },
+   {
+    "shot": "template2",
+    "view": [
+     699.0,
+     451.0,
+     620.0
+    ],
+    "caption": "Use OrderButton as the key. Review the resource and its use."
+   }
+  ],
+  "narration": {
+   "intro": "Customize a control template. Use an explicit key to restrict the change to controls that reference it. Check disabled, pressed and focused states afterward. Check whether the destination dictionary is actually merged.",
+   "steps": [
+    "Select the Button tag, and run Edit a copy of the template.",
+    "Pick the source theme and the destination dictionary.",
+    "Use OrderButton as the key. Review the resource and its use."
+   ]
+  }
+ },
+ "colour": {
+  "title": "Trace a colour to its source",
+  "aspect": {
+   "qcolour": 0.6214,
+   "view": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "view",
+    "view": [
+     650.0,
+     375.0,
+     829.0
+    ],
+    "caption": "Locate the Foreground value on the heading."
+   },
+   {
+    "shot": "qcolour",
+    "view": [
+     692.0,
+     182.0,
+     805.0
+    ],
+    "caption": "Run Pick colour with the caret in the literal."
+   },
+   {
+    "shot": "view",
+    "view": [
+     743.0,
+     357.0,
+     595.0
+    ],
+    "caption": "Enter accepts the new colour. Esc keeps the original hex value."
+   }
+  ],
+  "narration": {
+   "intro": "Trace a colour to its source. Find a foreground colour in zammel, and try a different hue on a literal. If the swatch takes you to a resource, check the other uses before you change it.",
+   "steps": [
+    "Locate the Foreground value on the heading.",
+    "Run Pick colour with the caret in the literal.",
+    "Enter accepts the new colour. Escape keeps the original hex value."
+   ]
+  }
+ },
+ "svg": {
+  "title": "Turn SVG into a WPF resource",
+  "aspect": {
+   "svg": 0.6214,
+   "svg2": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "svg",
+    "view": [
+     397.0,
+     311.0,
+     695.0
+    ],
+    "caption": "Choose Import SVG as XAML. Supply the SVG source."
+   },
+   {
+    "shot": "svg2",
+    "view": [
+     334.0,
+     649.0,
+     682.0
+    ],
+    "caption": "Choose DrawingImage resource and set the key to DoneIcon."
+   },
+   {
+    "shot": "svg2",
+    "view": [
+     981.0,
+     527.0,
+     895.0
+    ],
+    "caption": "Compare the small and large previews before copying the result."
+   }
+  ],
+  "narration": {
+   "intro": "Turn an SVG into a WPF resource. Try a small check mark with one filled path. Pick a descriptive resource key. Check thin edges against both background colours before inserting it.",
+   "steps": [
+    "Choose Import SVG as zammel, and supply the SVG source.",
+    "Choose DrawingImage resource, and set the key to DoneIcon.",
+    "Compare the small and large previews before you copy the result."
+   ]
+  }
+ },
+ "localise": {
+  "title": "Move visible text into resources",
+  "aspect": {
+   "local": 0.6214,
+   "local2": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "local",
+    "view": [
+     612.0,
+     296.0,
+     1120.0
+    ],
+    "caption": "Run Find XAML text to move to resources and choose the scope."
+   },
+   {
+    "shot": "local2",
+    "view": [
+     551.0,
+     351.0,
+     871.0
+    ],
+    "caption": "Filter by Review. Check the suggested key and the target file."
+   },
+   {
+    "shot": "local2",
+    "view": [
+     704.0,
+     566.0,
+     1150.0
+    ],
+    "caption": "Resolve any target warning. Review the changes before moving text."
+   }
+  ],
+  "narration": {
+   "intro": "Move visible text into resources. Select a resx file with a public strongly typed class first, because the scan does not create a missing one.",
+   "steps": [
+    "Run Find zammel text to move to resources, and choose the scope.",
+    "Filter by Review. Check the suggested key and the target file.",
+    "Resolve any target warning. Review the changes before you move text."
+   ]
+  }
+ },
+ "cleanup-xaml": {
+  "title": "Find repeated values and unused resources",
+  "aspect": {
+   "qrepeatx": 0.6214,
+   "repeats": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "qrepeatx",
+    "view": [
+     697.0,
+     203.0,
+     840.0
+    ],
+    "caption": "Run Find repeated XAML values from the palette."
+   },
+   {
+    "shot": "repeats",
+    "view": [
+     1119.0,
+     333.0,
+     651.0
+    ],
+    "caption": "In Cleanup, choose a scope and set the minimum count."
+   },
+   {
+    "shot": "repeats",
+    "view": [
+     1165.0,
+     397.0,
+     574.0
+    ],
+    "caption": "Select Find. Inspect the occurrences before extracting a resource."
+   }
+  ],
+  "narration": {
+   "intro": "Find repeated values and unused resources. Lower the minimum occurrence count if you expect two matches. Look for dynamic resource use before removing anything. The default minimum is four occurrences.",
+   "steps": [
+    "Run Find repeated zammel values from the palette.",
+    "In Cleanup, choose a scope, and set the minimum count.",
+    "Select Find. Inspect the occurrences before you extract a resource."
+   ]
+  }
+ },
+ "names": {
+  "title": "Rename a named element",
+  "aspect": {
+   "name-references": 0.6214,
+   "name-rename-review": 0.6214,
+   "named-elements": 0.635
+  },
+  "steps": [
+   {
+    "shot": "named-elements",
+    "view": [
+     677.0,
+     257.0,
+     887.0
+    ],
+    "caption": "Find the x:Name declaration and check its namescope."
+   },
+   {
+    "shot": "name-references",
+    "view": [
+     447.0,
+     685.0,
+     887.0
+    ],
+    "caption": "Press Shift+F12. Inspect both XAML and C# uses."
+   },
+   {
+    "shot": "name-rename-review",
+    "view": [
+     690.0,
+     233.0,
+     1180.0
+    ],
+    "caption": "Press F2 and review the proposed edits in both files."
+   }
+  ],
+  "narration": {
+   "intro": "Rename a named element. Look for the declaration, its ElementName bindings and the code-behind. Rebuild before you test the compiled application. A template has its own namescope and can contain a different element with the same spelling.",
+   "steps": [
+    "Find the x colon Name declaration, and check its namescope.",
+    "Press Shift, F12. Inspect both zammel and C sharp uses.",
+    "Press F2, and review the proposed edits in both files."
+   ]
+  }
+ },
+ "app-keys": {
+  "title": "Audit the app’s keyboard shortcuts",
+  "aspect": {
+   "qapp": 0.6214,
+   "shortcuts": 0.6214,
+   "shortcuts2": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "qapp",
+    "view": [
+     695.0,
+     180.0,
+     824.0
+    ],
+    "caption": "Run Keyboard map of this app in a WPF workspace."
+   },
+   {
+    "shot": "shortcuts",
+    "view": [
+     641.0,
+     333.0,
+     1147.0
+    ],
+    "caption": "Find Ctrl+N and its command in MainWindow.xaml."
+   },
+   {
+    "shot": "shortcuts2",
+    "view": [
+     1074.0,
+     483.0,
+     695.0
+    ],
+    "caption": "Add Alt and compare the available keys in the selected scope."
+   }
+  ],
+  "narration": {
+   "intro": "Audit your app's keyboard shortcuts. To reassign a command in the IDE, use Keyboard shortcuts in Settings. Check the selected window before you copy a free gesture.",
+   "steps": [
+    "Run Keyboard map of this app in a WPF workspace.",
+    "Find Control, N and its command in MainWindow dot zammel.",
+    "Add Alt, and compare the available keys in the selected scope."
+   ]
+  }
+ },
+ "split": {
+  "title": "Preview XAML beside its source",
+  "recording": "split"
+ },
+ "scenarios": {
+  "title": "Preview different data states",
+  "aspect": {
+   "designer-canvas": 0.635,
+   "preview-scenarios": 0.6214,
+   "xaml-designer-compiled": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "designer-canvas",
+    "view": [
+     475.0,
+     492.0,
+     935.0
+    ],
+    "caption": "Open XAML Designer and choose a source preview."
+   },
+   {
+    "shot": "preview-scenarios",
+    "view": [
+     597.0,
+     529.0,
+     892.0
+    ],
+    "caption": "Select a scenario and refresh. Check the text in the view."
+   },
+   {
+    "shot": "xaml-designer-compiled",
+    "view": [
+     482.0,
+     520.0,
+     956.0
+    ],
+    "caption": "Switch to a compiled preview to check the built view."
+   }
+  ],
+  "narration": {
+   "intro": "Preview different data states. Use CounterApp to compare Initial and Counted. For an error state, choose a scenario supplied by that project. Build factories before you run them.",
+   "steps": [
+    "Open the zammel designer, and choose a source preview.",
+    "Select a scenario, and refresh. Check the text in the view.",
+    "Switch to a compiled preview to check the built view."
+   ]
+  }
+ },
+ "variants": {
+  "title": "Check several cultures side by side",
+  "aspect": {
+   "variants": 0.6214,
+   "variants2": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "variants",
+    "view": [
+     344.0,
+     326.0,
+     686.0
+    ],
+    "caption": "Open Preview variants. Choose Culture across the grid."
+   },
+   {
+    "shot": "variants",
+    "view": [
+     316.0,
+     535.0,
+     631.0
+    ],
+    "caption": "Select cultures, check the tile count and choose Render."
+   },
+   {
+    "shot": "variants2",
+    "view": [
+     822.0,
+     314.0,
+     1095.0
+    ],
+    "caption": "Compare the tiles. Open one at 100% to check for clipping."
+   }
+  ],
+  "narration": {
+   "intro": "Check several cultures side by side. Compare text lengths and alignment before a release. A culture changes resources only when matching translations exist. Identical labels can be correct for literal text.",
+   "steps": [
+    "Open Preview variants. Choose Culture across the grid.",
+    "Select cultures, check the tile count, and choose Render.",
+    "Compare the tiles. Open one at 100% to check for clipping."
+   ]
+  }
+ },
+ "layout": {
+  "title": "Move a control on the canvas",
+  "aspect": {
+   "layout-editing": 0.6214,
+   "layout-editing-review": 0.6214,
+   "layout-observation": 0.635
+  },
+  "steps": [
+   {
+    "shot": "layout-observation",
+    "view": [
+     980.0,
+     578.0,
+     840.0
+    ],
+    "caption": "Select the element and inspect its Layout details."
+   },
+   {
+    "shot": "layout-editing",
+    "view": [
+     662.0,
+     602.0,
+     819.0
+    ],
+    "caption": "Choose Edit layout and adjust the selected bounds."
+   },
+   {
+    "shot": "layout-editing-review",
+    "view": [
+     701.0,
+     229.0,
+     1300.0
+    ],
+    "caption": "Compare the XAML on both sides before applying."
+   }
+  ],
+  "narration": {
+   "intro": "Move a control on the canvas. Work on a supported child and inspect the proposed layout changes. Margins and alignment can both affect position. Cancel if the edit moves a sibling unexpectedly.",
+   "steps": [
+    "Select the element, and inspect its Layout details.",
+    "Choose Edit layout, and adjust the selected bounds.",
+    "Compare the zammel on both sides before you apply."
+   ]
+  }
+ },
+ "snapshots": {
+  "title": "Catch visual regressions",
+  "aspect": {
+   "designer-canvas": 0.635,
+   "qsnap": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "designer-canvas",
+    "view": [
+     674.0,
+     565.0,
+     1133.0
+    ],
+    "caption": "Open the view and choose the scenario to preserve."
+   },
+   {
+    "shot": "designer-canvas",
+    "view": [
+     939.0,
+     703.0,
+     765.0
+    ],
+    "caption": "Use Approve snapshot in the designer controls."
+   },
+   {
+    "shot": "qsnap",
+    "view": [
+     700.0,
+     193.0,
+     870.0
+    ],
+    "caption": "Run Compare all view snapshots after editing the view."
+   }
+  ],
+  "narration": {
+   "intro": "Catch visual regressions. Use a stable scenario, artboard size and theme. Approve a known-good render first. Keep the baseline unchanged while you investigate an unexpected difference.",
+   "steps": [
+    "Open the view, and choose the scenario to preserve.",
+    "Use Approve snapshot in the designer controls.",
+    "Run Compare all view snapshots after you edit the view."
+   ]
+  }
+ },
+ "accessibility": {
+  "title": "Check XAML beyond the open tab",
+  "aspect": {
+   "a11y": 0.6214,
+   "project-diagnostics": 0.635
+  },
+  "steps": [
+   {
+    "shot": "project-diagnostics",
+    "view": [
+     719.0,
+     697.0,
+     1220.0
+    ],
+    "caption": "In Problems, choose Check XAML and inspect the project column."
+   },
+   {
+    "shot": "a11y",
+    "view": [
+     706.0,
+     405.0,
+     796.0
+    ],
+    "caption": "Run Accessibility report and read the finding counts."
+   },
+   {
+    "shot": "a11y",
+    "view": [
+     713.0,
+     458.0,
+     650.0
+    ],
+    "caption": "Use Copy as Markdown to share the report with a reviewer."
+   }
+  ],
+  "narration": {
+   "intro": "Check zammel beyond the open tab. Treat the accessibility report as a starting point. Test keyboard navigation and screen reader output in the running application too.",
+   "steps": [
+    "In Problems, choose Check zammel, and inspect the project column.",
+    "Run Accessibility report, and read the finding counts.",
+    "Use Copy as Markdown to share the report with a reviewer."
+   ]
+  }
+ },
+ "live": {
+  "title": "Pick a running element",
+  "aspect": {
+   "live-binding-source": 0.6214,
+   "live-xaml-picked": 0.6214,
+   "qinspector": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "qinspector",
+    "view": [
+     707.0,
+     185.0,
+     859.0
+    ],
+    "caption": "Start Run with XAML inspection and open Live XAML."
+   },
+   {
+    "shot": "live-xaml-picked",
+    "view": [
+     402.0,
+     579.0,
+     801.0
+    ],
+    "caption": "Choose Pick from app. Select the control in the running window."
+   },
+   {
+    "shot": "live-binding-source",
+    "view": [
+     824.0,
+     605.0,
+     1050.0
+    ],
+    "caption": "Read its binding source and open the matching declaration."
+   }
+  ],
+  "narration": {
+   "intro": "Pick a running element. Start a trusted WPF project with inspection. Use the picker when several controls share the same text. Confirm the selected instance in the tree before tracing a binding.",
+   "steps": [
+    "Start Run with zammel inspection, and open Live zammel.",
+    "Choose Pick from app. Select the control in the running window.",
+    "Read its binding source, and open the matching declaration."
+   ]
+  }
+ },
+ "bindings": {
+  "title": "Locate a broken binding",
+  "recording": "bindings"
+ },
+ "appearance": {
+  "title": "Try a temporary property value",
+  "aspect": {
+   "appearance-observation": 0.635,
+   "live-xaml-editing": 0.6214,
+   "source-edit-review": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "appearance-observation",
+    "view": [
+     1051.0,
+     587.0,
+     730.0
+    ],
+    "caption": "Check Appearance to see which value wins."
+   },
+   {
+    "shot": "live-xaml-editing",
+    "view": [
+     1019.0,
+     626.0,
+     785.0
+    ],
+    "caption": "In Live XAML, validate a temporary value and try it."
+   },
+   {
+    "shot": "source-edit-review",
+    "view": [
+     687.0,
+     195.0,
+     1270.0
+    ],
+    "caption": "Reset the override or review the source diff before applying."
+   }
+  ],
+  "narration": {
+   "intro": "Try a temporary property value. Use a temporary override to isolate a style problem. Applying a literal to source can replace the original binding. Keep that binding in mind.",
+   "steps": [
+    "Check Appearance to see which value wins.",
+    "In Live zammel, validate a temporary value, and try it.",
+    "Reset the override, or review the source diff before you apply."
+   ]
+  }
+ },
+ "xaml-hot-reload": {
+  "title": "Update a running view",
+  "aspect": {
+   "live-xaml-picked": 0.6214,
+   "qinspector": 0.6214,
+   "view": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "qinspector",
+    "view": [
+     700.0,
+     186.0,
+     820.0
+    ],
+    "caption": "Start with XAML inspection. Keep XAML Hot Reload enabled."
+   },
+   {
+    "shot": "view",
+    "view": [
+     641.0,
+     368.0,
+     800.0
+    ],
+    "caption": "Edit a supported property and pause or save the file."
+   },
+   {
+    "shot": "live-xaml-picked",
+    "view": [
+     616.0,
+     563.0,
+     1062.0
+    ],
+    "caption": "Verify the running instance. Rebuild if source verification fails."
+   }
+  ],
+  "narration": {
+   "intro": "Update a running view. Build and launch with inspection before you edit. Change the heading text or margin first, and keep Verify source on build enabled.",
+   "steps": [
+    "Start with zammel inspection. Keep zammel Hot Reload enabled.",
+    "Edit a supported property, and pause or save the file.",
+    "Verify the running instance. Rebuild if source verification fails."
+   ]
+  }
+ },
+ "project": {
+  "title": "Check project and launch settings",
+  "aspect": {
+   "project": 0.6214,
+   "qproj": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "qproj",
+    "view": [
+     702.0,
+     183.0,
+     810.0
+    ],
+    "caption": "Open Project properties with Alt+Enter on a project."
+   },
+   {
+    "shot": "project",
+    "view": [
+     646.0,
+     304.0,
+     991.0
+    ],
+    "caption": "Check the project, output type and target framework."
+   },
+   {
+    "shot": "project",
+    "view": [
+     406.0,
+     321.0,
+     793.0
+    ],
+    "caption": "Open Debug to inspect launch profiles. Review edits before Apply."
+   }
+  ],
+  "narration": {
+   "intro": "Check project and launch settings. Use a project's Application page to confirm its output type and framework. A solution with several applications can build correctly while the toolbar starts a different project.",
+   "steps": [
+    "Press Alt, Enter on a project to open Project properties.",
+    "Check the project, the output type and the target framework.",
+    "Open Debug to inspect the launch profiles. Review any edits before you choose Apply."
+   ]
+  }
+ },
+ "startup": {
+  "title": "Define a startup set",
+  "aspect": {
+   "startup": 0.6214,
+   "startup2": 0.6214,
+   "view": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "view",
+    "view": [
+     408.0,
+     193.0,
+     811.0
+    ],
+    "caption": "Open Choose startup projects from the palette."
+   },
+   {
+    "shot": "startup",
+    "view": [
+     700.0,
+     430.0,
+     974.0
+    ],
+    "caption": "Choose a launch action and profile for each runnable project."
+   },
+   {
+    "shot": "startup2",
+    "view": [
+     705.0,
+     431.0,
+     938.0
+    ],
+    "caption": "Name the set and check its order before using it."
+   }
+  ],
+  "narration": {
+   "intro": "Define a startup set. For a desktop client and an API, start the API first. Choose Start without debugging for the component you will only observe. Verify the service is ready before making a client request.",
+   "steps": [
+    "Open Choose startup projects from the command palette.",
+    "Choose a launch action and a profile for each runnable project.",
+    "Name the set, and check its order before you use it."
+   ]
+  }
+ },
+ "dependencies": {
+  "title": "Trace a project dependency",
+  "aspect": {
+   "deps": 0.6214,
+   "deps2": 0.6214,
+   "packages": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "packages",
+    "view": [
+     419.0,
+     334.0,
+     830.0
+    ],
+    "caption": "Find the installed package in NuGet packages."
+   },
+   {
+    "shot": "deps",
+    "view": [
+     699.0,
+     411.0,
+     1091.0
+    ],
+    "caption": "Open Project dependencies and expand the project."
+   },
+   {
+    "shot": "deps2",
+    "view": [
+     823.0,
+     355.0,
+     883.0
+    ],
+    "caption": "Select CommunityToolkit.Mvvm to see which project uses it."
+   }
+  ],
+  "narration": {
+   "intro": "Trace a project dependency. Check why a package exists before removing it. Follow a direct dependency down to the transitive package. A dependency loaded through reflection can look unused.",
+   "steps": [
+    "Find the installed package in NuGet packages.",
+    "Open Project dependencies and expand the project.",
+    "Select CommunityToolkit dot Mvvm to see which project uses it."
+   ]
+  }
+ },
+ "packages": {
+  "title": "Search package sources",
+  "aspect": {
+   "packages": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "packages",
+    "view": [
+     531.0,
+     300.0,
+     1045.0
+    ],
+    "caption": "Open NuGet packages and select a project."
+   },
+   {
+    "shot": "packages",
+    "view": [
+     376.0,
+     380.0,
+     749.0
+    ],
+    "caption": "Check Installed and Updates. Open Sources to review the feeds."
+   },
+   {
+    "shot": "packages",
+    "view": [
+     952.0,
+     295.0,
+     873.0
+    ],
+    "caption": "Choose a browse source. Inspect the version and mapping before Install."
+   }
+  ],
+  "narration": {
+   "intro": "Search package sources. Use a local folder or a configured development feed for internal packages. If a package appears under All sources, check the source and version before installing.",
+   "steps": [
+    "Open NuGet packages and select a project.",
+    "Check Installed and Updates, then open Sources to review the feeds.",
+    "Choose a browse source. Inspect the version and mapping before you choose Install."
+   ]
+  }
+ },
+ "secrets": {
+  "title": "Enable project user secrets",
+  "aspect": {
+   "qsecret": 0.6214,
+   "secrets": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "qsecret",
+    "view": [
+     706.0,
+     202.0,
+     796.0
+    ],
+    "caption": "Choose Manage user secrets from the palette."
+   },
+   {
+    "shot": "secrets",
+    "view": [
+     697.0,
+     321.0,
+     960.0
+    ],
+    "caption": "Check the selected project and whether it has a UserSecretsId."
+   },
+   {
+    "shot": "secrets",
+    "view": [
+     563.0,
+     271.0,
+     718.0
+    ],
+    "caption": "Choose Enable user secrets and review the project edit."
+   }
+  ],
+  "narration": {
+   "intro": "Enable project user secrets. Start in a development project. An ID in the project file identifies the store. The application still needs configuration support to load those values. This tour stops before enabling storage.",
+   "steps": [
+    "Choose Manage user secrets from the command palette.",
+    "Check the selected project, and whether it has a user secrets ID.",
+    "Choose Enable user secrets, and review the project edit."
+   ]
+  }
+ },
+ "services": {
+  "title": "Inspect dependency injection",
+  "aspect": {
+   "di": 0.6214,
+   "di2": 0.6214,
+   "testfile": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "testfile",
+    "view": [
+     653.0,
+     442.0,
+     835.0
+    ],
+    "caption": "Locate the AddSingleton and AddTransient registrations."
+   },
+   {
+    "shot": "di",
+    "view": [
+     553.0,
+     302.0,
+     1101.0
+    ],
+    "caption": "Open Service registrations and compare the lifetimes."
+   },
+   {
+    "shot": "di2",
+    "view": [
+     497.0,
+     243.0,
+     990.0
+    ],
+    "caption": "Filter by OrderDesk. Press Enter on its row to reach the registration."
+   }
+  ],
+  "narration": {
+   "intro": "Inspect dependency injection. Find the implementation of OrderDesk. If you expect a single instance, verify the lifetime and check for registrations that occur later in startup.",
+   "steps": [
+    "Locate the AddSingleton and AddTransient registrations.",
+    "Open Service registrations and compare the lifetimes.",
+    "Filter by OrderDesk, then press Enter on its row to reach the registration."
+   ]
+  }
+ },
+ "migrations": {
+  "title": "Check EF Core migration prerequisites",
+  "aspect": {
+   "ef": 0.6214,
+   "qef": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "qef",
+    "view": [
+     694.0,
+     185.0,
+     795.0
+    ],
+    "caption": "Open EF Core migrations from Tools."
+   },
+   {
+    "shot": "ef",
+    "view": [
+     665.0,
+     297.0,
+     1027.0
+    ],
+    "caption": "Check the project, startup project and configuration."
+   },
+   {
+    "shot": "ef",
+    "view": [
+     613.0,
+     336.0,
+     833.0
+    ],
+    "caption": "If the list is empty, check the EF Core references and dotnet ef."
+   }
+  ],
+  "narration": {
+   "intro": "Check EF Core migration prerequisites. Identify the project containing your context and the executable that supplies configuration. Verify the database target before applying changes. This example shows a project without EF Core.",
+   "steps": [
+    "Open EF Core migrations from the Tools menu.",
+    "Check the project, the startup project and the configuration.",
+    "If the list is empty, check the EF Core references and dotnet ef."
+   ]
+  }
+ },
+ "timing": {
+  "title": "Find where build time went",
+  "recording": "timing"
+ },
+ "publish": {
+  "title": "Prepare a folder publish",
+  "aspect": {
+   "publish": 0.6214,
+   "publish2": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "publish",
+    "view": [
+     678.0,
+     296.0,
+     933.0
+    ],
+    "caption": "Open Publish and select the executable project and profile."
+   },
+   {
+    "shot": "publish2",
+    "view": [
+     637.0,
+     377.0,
+     882.0
+    ],
+    "caption": "Choose Self-contained, Windows x64 and Produce a single file."
+   },
+   {
+    "shot": "publish2",
+    "view": [
+     700.0,
+     629.0,
+     935.0
+    ],
+    "caption": "Read the generated command and output path before Publish."
+   }
+  ],
+  "narration": {
+   "intro": "Prepare a folder publish. Build the executable project first. Use an empty destination for a trial publish, and check whether the target machine has the runtime. This tour previews a package and stops before publishing.",
+   "steps": [
+    "Open Publish, then select the executable project and a profile.",
+    "Choose Self-contained, Windows x64 and Produce a single file.",
+    "Read the generated command and the output path before you choose Publish."
+   ]
+  }
+ },
+ "debug": {
+  "title": "Stop at a line of code",
+  "aspect": {
+   "breakpoints": 0.6214,
+   "cs": 0.6214,
+   "qdebug": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "cs",
+    "view": [
+     611.0,
+     346.0,
+     776.0
+    ],
+    "caption": "Place the caret on Count++ in CounterApp and press F9."
+   },
+   {
+    "shot": "qdebug",
+    "view": [
+     700.0,
+     179.0,
+     805.0
+    ],
+    "caption": "Press F5 and click Increment in the running app."
+   },
+   {
+    "shot": "breakpoints",
+    "view": [
+     695.0,
+     643.0,
+     1253.0
+    ],
+    "caption": "Inspect the breakpoint list. Shift+F5 stops debugging."
+   }
+  ],
+  "narration": {
+   "intro": "Stop at a line of code. Use CounterApp, with a breakpoint on Count plus plus in Increment. If the button does nothing, verify the startup project and the breakpoint location.",
+   "steps": [
+    "Place the caret on Count plus plus in CounterApp, and press F9.",
+    "Press F5, then click Increment in the running app.",
+    "Inspect the breakpoint list. Shift, F5 stops debugging."
+   ]
+  }
+ },
+ "inline": {
+  "title": "Read inline values at a stop",
+  "aspect": {
+   "desk": 0.6214,
+   "qinline": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "desk",
+    "view": [
+     608.0,
+     343.0,
+     743.0
+    ],
+    "caption": "Set a breakpoint on a line that reads a local variable."
+   },
+   {
+    "shot": "qinline",
+    "view": [
+     695.0,
+     175.0,
+     829.0
+    ],
+    "caption": "Search for inline values. Hide means the feature is already on."
+   },
+   {
+    "shot": "desk",
+    "view": [
+     614.0,
+     361.0,
+     635.0
+    ],
+    "caption": "When paused, read the values from the signature to the stopped line."
+   }
+  ],
+  "narration": {
+   "intro": "Read inline values at a stop. While paused, compare the arguments of Label with the caller. Watch for values that change at the next stop in the same method. This clip shows where to enable the feature.",
+   "steps": [
+    "Set a breakpoint on a line that reads a local variable.",
+    "Search for inline values. If you see Hide, the feature is already on.",
+    "When paused, read the values from the signature down to the stopped line."
+   ]
+  }
+ },
+ "stepping": {
+  "title": "Step through code in a running app",
+  "recording": "stepping"
+ },
+ "threads": {
+  "title": "Trace a blocked UI thread",
+  "recording": "threads"
+ },
+ "visualiser": {
+  "title": "Inspect a JSON string",
+  "aspect": {
+   "json": 0.6214,
+   "json2": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "json",
+    "view": [
+     421.0,
+     234.0,
+     841.0
+    ],
+    "caption": "While paused, click View beside a string in Locals or Watches."
+   },
+   {
+    "shot": "json2",
+    "view": [
+     275.0,
+     149.0,
+     540.0
+    ],
+    "caption": "Choose JSON to inspect nested properties and arrays."
+   },
+   {
+    "shot": "json2",
+    "view": [
+     1040.0,
+     198.0,
+     714.0
+    ],
+    "caption": "Find a value or copy the text before resuming execution."
+   }
+  ],
+  "narration": {
+   "intro": "Inspect a JSON string. The debugger viewer here uses a sample reply containing an order and a line item. Check the formatted value against the debugger text if escaping looks unexpected.",
+   "steps": [
+    "While paused, click View beside a string in Locals or Watches.",
+    "Choose JSON to inspect nested properties and arrays.",
+    "Find a value or copy the text before you resume execution."
+   ]
+  }
+ },
+ "logs": {
+  "title": "Group recurring log messages",
+  "aspect": {
+   "entries": 0.6214,
+   "filtered": 0.6214,
+   "messages": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "entries",
+    "view": [
+     535.0,
+     356.0,
+     1060.0
+    ],
+    "caption": "Open App logs and choose the log file. Check the levels."
+   },
+   {
+    "shot": "filtered",
+    "view": [
+     600.0,
+     333.0,
+     1138.0
+    ],
+    "caption": "Search for lookup to leave just two matching warnings."
+   },
+   {
+    "shot": "messages",
+    "view": [
+     480.0,
+     355.0,
+     944.0
+    ],
+    "caption": "Switch to Top messages to see the count for that message."
+   }
+  ],
+  "narration": {
+   "intro": "Group recurring log messages. Open the demo orders log. Two customer lookups time out among six entries. Match a noisy message before narrowing the time range to one run.",
+   "steps": [
+    "Open App logs and choose the log file, then check the levels.",
+    "Search for lookup to leave two matching warnings.",
+    "Switch to Top messages to see the count for that message."
+   ]
+  }
+ },
+ "hot-reload": {
+  "title": "Run C# with Hot Reload",
+  "aspect": {
+   "cs": 0.6214,
+   "qhot": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "qhot",
+    "view": [
+     703.0,
+     182.0,
+     803.0
+    ],
+    "caption": "Use Alt+F10 for Run with Hot Reload."
+   },
+   {
+    "shot": "cs",
+    "view": [
+     626.0,
+     393.0,
+     783.0
+    ],
+    "caption": "Edit a method body and save it with Ctrl+S."
+   },
+   {
+    "shot": "cs",
+    "view": [
+     532.0,
+     184.0,
+     928.0
+    ],
+    "caption": "Check the toolbar status before testing the changed method."
+   }
+  ],
+  "narration": {
+   "intro": "Run C sharp with Hot Reload. Choose a runnable project. Change the body of a method and save. Try an edit that does not change a type's shape first, so you can check that state survives.",
+   "steps": [
+    "Press Alt, F10 for Run with Hot Reload.",
+    "Edit a method body, and save it with Control, S.",
+    "Check the toolbar status before you test the changed method."
+   ]
+  }
+ },
+ "tests": {
+  "title": "Run and narrow a test suite",
+  "aspect": {
+   "cases": 0.6214,
+   "guest": 0.6214,
+   "result": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "cases",
+    "view": [
+     448.0,
+     674.0,
+     881.0
+    ],
+    "caption": "Open Tests and expand the project and class."
+   },
+   {
+    "shot": "guest",
+    "view": [
+     510.0,
+     664.0,
+     1008.0
+    ],
+    "caption": "Filter by Guest to locate GuestLabel. Clear the filter."
+   },
+   {
+    "shot": "result",
+    "view": [
+     457.0,
+     672.0,
+     901.0
+    ],
+    "caption": "Choose Run all and check the four passing cases."
+   }
+  ],
+  "narration": {
+   "intro": "Run and narrow a test suite. Start with one test project. A theory can yield more results than methods. Here, two facts and a theory with two inputs produce four passing cases.",
+   "steps": [
+    "Open Tests and expand the project and class.",
+    "Filter by Guest to locate GuestLabel, then clear the filter.",
+    "Choose Run all, and check the four passing cases."
+   ]
+  }
+ },
+ "affected": {
+  "title": "Run tests affected by an edit",
+  "aspect": {
+   "cases": 0.6214,
+   "qaffected": 0.6214,
+   "testfile": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "testfile",
+    "view": [
+     616.0,
+     311.0,
+     728.0
+    ],
+    "caption": "Check which tests call the method you plan to edit."
+   },
+   {
+    "shot": "qaffected",
+    "view": [
+     700.0,
+     188.0,
+     829.0
+    ],
+    "caption": "Use Ctrl+Alt+T to run affected tests."
+   },
+   {
+    "shot": "cases",
+    "view": [
+     454.0,
+     663.0,
+     880.0
+    ],
+    "caption": "Check the selected baseline and the number of affected tests."
+   }
+  ],
+  "narration": {
+   "intro": "Run tests affected by an edit. Run the full suite once, then change the Label method used by GuestLabel. Choose the baseline deliberately when several branches or unrelated edits are involved.",
+   "steps": [
+    "Check which tests call the method you plan to edit.",
+    "Press Control, Alt, T to run affected tests.",
+    "Check the selected baseline and the number of affected tests."
+   ]
+  }
+ },
+ "test-setup": {
+  "title": "Configure a test run",
+  "aspect": {
+   "cases": 0.6214,
+   "config": 0.6214,
+   "testfile": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "cases",
+    "view": [
+     706.0,
+     653.0,
+     1126.0
+    ],
+    "caption": "Open Tests and choose Run setup."
+   },
+   {
+    "shot": "config",
+    "view": [
+     417.0,
+     691.0,
+     828.0
+    ],
+    "caption": "Choose the settings file and add any environment variables."
+   },
+   {
+    "shot": "testfile",
+    "view": [
+     690.0,
+     341.0,
+     779.0
+    ],
+    "caption": "After running a theory, select a case to run or debug on its own."
+   }
+  ],
+  "narration": {
+   "intro": "Configure a test run. Use a dot runsettings file for shared defaults and the setup form for a local variation. Verify a narrowly selected case before applying the setup to a full suite.",
+   "steps": [
+    "Open Tests and choose Run setup.",
+    "Choose the settings file, and add any environment variables.",
+    "After running a theory, select a case to run or debug on its own."
+   ]
+  }
+ },
+ "playlist": {
+  "title": "Filter a suite with a playlist",
+  "aspect": {
+   "cases": 0.6214,
+   "one": 0.6214,
+   "qplaylist": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "cases",
+    "view": [
+     482.0,
+     671.0,
+     955.0
+    ],
+    "caption": "Expand the class to see three test methods."
+   },
+   {
+    "shot": "qplaylist",
+    "view": [
+     699.0,
+     175.0,
+     822.0
+    ],
+    "caption": "Choose a test playlist and open Guest.playlist."
+   },
+   {
+    "shot": "one",
+    "view": [
+     493.0,
+     681.0,
+     973.0
+    ],
+    "caption": "Only GuestLabel remains. Check the count before Run all."
+   }
+  ],
+  "narration": {
+   "intro": "Filter a suite with a playlist. Use the included Guest dot playlist with the example OrderTests class. Empty results can mean the fully qualified test names changed or the owning project did not load.",
+   "steps": [
+    "Expand the class to see three test methods.",
+    "Choose a test playlist, and open Guest dot playlist.",
+    "Only GuestLabel remains. Check the count before you choose Run all."
+   ]
+  }
+ },
+ "repeat": {
+  "title": "Investigate an intermittent failure",
+  "aspect": {
+   "cases": 0.6214,
+   "qrepeat": 0.6214,
+   "repeatsetup": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "cases",
+    "view": [
+     438.0,
+     679.0,
+     871.0
+    ],
+    "caption": "Select a test, class or project in the Tests pane."
+   },
+   {
+    "shot": "qrepeat",
+    "view": [
+     700.0,
+     170.0,
+     819.0
+    ],
+    "caption": "Choose Run tests until they fail and monitor progress."
+   },
+   {
+    "shot": "repeatsetup",
+    "view": [
+     456.0,
+     675.0,
+     905.0
+    ],
+    "caption": "Inspect the final results. Use the flaky check to count failures."
+   }
+  ],
+  "narration": {
+   "intro": "Investigate an intermittent failure. Start with a small, repeatable group. Use Run until failure to stop at the first failed pass. Use the flaky check when you want a pass ratio across all runs.",
+   "steps": [
+    "Select a test, class or project in the Tests pane.",
+    "Choose Run tests until they fail, and monitor progress.",
+    "Inspect the final results. Use the flaky check to count failures."
+   ]
+  }
+ },
+ "coverage": {
+  "title": "Find untested branches",
+  "aspect": {
+   "covered": 0.6214,
+   "lines": 0.6214,
+   "qcoverage": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "qcoverage",
+    "view": [
+     694.0,
+     235.0,
+     844.0
+    ],
+    "caption": "Choose Run all tests with coverage."
+   },
+   {
+    "shot": "covered",
+    "view": [
+     623.0,
+     456.0,
+     966.0
+    ],
+    "caption": "Inspect the editor bars and the coverage summary."
+   },
+   {
+    "shot": "lines",
+    "view": [
+     547.0,
+     365.0,
+     756.0
+    ],
+    "caption": "Alt+Shift+PageDown moves to the next uncovered stretch."
+   }
+  ],
+  "narration": {
+   "intro": "Find untested branches. Compare passing tests with the code they actually executed. In the order example, GuestLabel checks the null path. Add a case for a missing path and measure again.",
+   "steps": [
+    "Choose Run all tests with coverage.",
+    "Inspect the editor bars and the coverage summary.",
+    "Press Alt, Shift, Page Down to move to the next uncovered stretch."
+   ]
+  }
+ },
+ "recorder": {
+  "title": "Prepare a recorded UI test",
+  "aspect": {
+   "qui": 0.6214,
+   "uitest": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "qui",
+    "view": [
+     699.0,
+     192.0,
+     791.0
+    ],
+    "caption": "Choose Record UI test for a WPF startup project."
+   },
+   {
+    "shot": "uitest",
+    "view": [
+     959.0,
+     290.0,
+     759.0
+    ],
+    "caption": "Start with inspection. Record a short interaction, then stop."
+   },
+   {
+    "shot": "uitest",
+    "view": [
+     1048.0,
+     424.0,
+     676.0
+    ],
+    "caption": "Pick a test project and driver. Review the generated class."
+   }
+  ],
+  "narration": {
+   "intro": "Prepare a recorded UI test. Choose a small flow, such as clicking Increment once and checking the count. Use disposable sample data. This tour shows the setup before a session starts.",
+   "steps": [
+    "Choose Record UI test for a WPF startup project.",
+    "Start with inspection. Record a short interaction, then stop.",
+    "Pick a test project and driver, then review the generated class."
+   ]
+  }
+ },
+ "benchmarks": {
+  "title": "Compare benchmark runs",
+  "recording": "benchmarks"
+ },
+ "changes": {
+  "title": "Review a Git diff before staging",
+  "aspect": {
+   "git": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "git",
+    "view": [
+     397.0,
+     371.0,
+     788.0
+    ],
+    "caption": "Open Git changes and select a working change."
+   },
+   {
+    "shot": "git",
+    "view": [
+     871.0,
+     380.0,
+     1042.0
+    ],
+    "caption": "Compare the index on the left with the working tree on the right."
+   },
+   {
+    "shot": "git",
+    "view": [
+     463.0,
+     284.0,
+     925.0
+    ],
+    "caption": "Review the stage controls and confirm the staged list before commit."
+   }
+  ],
+  "narration": {
+   "intro": "Review a Git diff before staging. Open a working file and compare it with the index. Stage only the intended lines, and continue a merge only after resolving every conflict.",
+   "steps": [
+    "Open Git changes, and select a working change.",
+    "Compare the index on the left with the working tree on the right.",
+    "Review the stage controls, and confirm the staged list before you commit."
+   ]
+  }
+ },
+ "blame": {
+  "title": "Trace a line back to a commit",
+  "aspect": {
+   "blame": 0.6214,
+   "desk": 0.6214,
+   "history": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "desk",
+    "view": [
+     589.0,
+     338.0,
+     815.0
+    ],
+    "caption": "Start with the code you want to investigate."
+   },
+   {
+    "shot": "blame",
+    "view": [
+     413.0,
+     298.0,
+     816.0
+    ],
+    "caption": "Run Show blame for every line and check the annotation gutter."
+   },
+   {
+    "shot": "history",
+    "view": [
+     646.0,
+     330.0,
+     1254.0
+    ],
+    "caption": "Open History to review the commit and its changed files."
+   }
+  ],
+  "narration": {
+   "intro": "Trace a line back to a commit. Use line blame to identify a change, then check the commit in context. Read the surrounding file changes before blaming a regression on one line.",
+   "steps": [
+    "Start with the code you want to investigate.",
+    "Run Show blame for every line, and check the annotation gutter.",
+    "Open History to review the commit and its changed files."
+   ]
+  }
+ },
+ "worktrees": {
+  "title": "Check out a parallel worktree",
+  "aspect": {
+   "qrepo": 0.6214,
+   "worktree": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "qrepo",
+    "view": [
+     700.0,
+     172.0,
+     810.0
+    ],
+    "caption": "Search for Git: worktrees in the command palette."
+   },
+   {
+    "shot": "worktree",
+    "view": [
+     808.0,
+     493.0,
+     1161.0
+    ],
+    "caption": "In Branches, inspect the worktrees and the current window marker."
+   },
+   {
+    "shot": "worktree",
+    "view": [
+     878.0,
+     636.0,
+     1036.0
+    ],
+    "caption": "Choose New worktree. Verify the branch and folder before Create."
+   }
+  ],
+  "narration": {
+   "intro": "Check out a parallel worktree. Use a sibling folder to keep a bug fix separate from your current edits. Check which branches are already checked out, and whether any worktree has uncommitted changes.",
+   "steps": [
+    "Search for Git, colon, worktrees in the command palette.",
+    "In Branches, inspect the worktrees and the marker for the current window.",
+    "Choose New worktree. Verify the branch and folder before you choose Create."
+   ]
+  }
+ },
+ "rebase": {
+  "title": "Preview a squash",
+  "aspect": {
+   "history": 0.6214,
+   "rebase": 0.6214,
+   "rebase2": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "history",
+    "view": [
+     616.0,
+     342.0,
+     1174.0
+    ],
+    "caption": "Read the original commits and identify the pair to combine."
+   },
+   {
+    "shot": "rebase",
+    "view": [
+     708.0,
+     417.0,
+     1109.0
+    ],
+    "caption": "Choose Rebase commits and limit the plan to the last three."
+   },
+   {
+    "shot": "rebase2",
+    "view": [
+     739.0,
+     442.0,
+     1115.0
+    ],
+    "caption": "Choose Squash into previous. Check the preview before Start."
+   }
+  ],
+  "narration": {
+   "intro": "Preview a squash. Start with local commits on a private branch. Here, the CSV file and its guide belong together. Check the resulting messages before you rewrite history.",
+   "steps": [
+    "Read the original commits, and identify the pair to combine.",
+    "Choose Rebase commits, and limit the plan to the last three.",
+    "Choose Squash into previous. Check the preview before you choose Start."
+   ]
+  }
+ },
+ "recover": {
+  "title": "Find a lost commit",
+  "aspect": {
+   "history": 0.6214,
+   "recover": 0.6214,
+   "recover2": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "history",
+    "view": [
+     445.0,
+     354.0,
+     875.0
+    ],
+    "caption": "Check the normal branch history for the missing work."
+   },
+   {
+    "shot": "recover",
+    "view": [
+     672.0,
+     372.0,
+     1168.0
+    ],
+    "caption": "Open Recover lost work and select the relevant reflog."
+   },
+   {
+    "shot": "recover2",
+    "view": [
+     849.0,
+     391.0,
+     955.0
+    ],
+    "caption": "Inspect the files and diff. Create a branch at the verified entry."
+   }
+  ],
+  "narration": {
+   "intro": "Find a lost commit. If a commit disappeared after a reset or rebase, identify it by its patch. Creating a named branch at that commit keeps your current branch in place.",
+   "steps": [
+    "Check the normal branch history for the missing work.",
+    "Open Recover lost work, and select the relevant reflog.",
+    "Inspect the files and the diff. Then create a branch at the verified entry."
+   ]
+  }
+ },
+ "compare": {
+  "title": "Compare versions without committing",
+  "aspect": {
+   "desk": 0.6214,
+   "past": 0.6214,
+   "qdiff": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "desk",
+    "view": null,
+    "caption": "Choose the active document you want to check."
+   },
+   {
+    "shot": "qdiff",
+    "view": [
+     689.0,
+     206.0,
+     854.0
+    ],
+    "caption": "Search for Compare and choose the other source."
+   },
+   {
+    "shot": "past",
+    "view": [
+     841.0,
+     320.0,
+     1068.0
+    ],
+    "caption": "In a side-by-side comparison, check which version is current."
+   }
+  ],
+  "narration": {
+   "intro": "Compare versions without committing. Use a saved version to isolate your own unsaved edits. Use Two files when neither side is open. The Git and local history views use the same side-by-side reading pattern.",
+   "steps": [
+    "Choose the active document you want to check.",
+    "Search for Compare, and choose the other source.",
+    "In the side-by-side comparison, check which version is the current one."
+   ]
+  }
+ },
+ "local-history": {
+  "title": "Recover an older file version",
+  "aspect": {
+   "past": 0.6214,
+   "qrollback": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "qrollback",
+    "view": [
+     700.0,
+     201.0,
+     828.0
+    ],
+    "caption": "Open Local history for this file with Alt+Shift+H."
+   },
+   {
+    "shot": "past",
+    "view": [
+     622.0,
+     285.0,
+     1240.0
+    ],
+    "caption": "Choose a timestamp and compare it with the current text."
+   },
+   {
+    "shot": "past",
+    "view": [
+     1017.0,
+     675.0,
+     754.0
+    ],
+    "caption": "Choose Restore this version. Ctrl+Z undoes the editor change."
+   }
+  ],
+  "narration": {
+   "intro": "Recover an older file version. Look here for a change that never became a commit. Restore into the editor, inspect the result, and save deliberately if automatic saving is off.",
+   "steps": [
+    "Press Alt, Shift, H to open Local history for this file.",
+    "Choose a timestamp, and compare it with the current text.",
+    "Choose Restore this version. Control, Z undoes the editor change."
+   ]
+  }
+ },
+ "reviews": {
+  "title": "Inspect a pull request",
+  "aspect": {
+   "azure-pull-request-files": 0.6214,
+   "github-pull-request": 0.6214,
+   "sign-in": 0.602
+  },
+  "steps": [
+   {
+    "shot": "sign-in",
+    "view": [
+     690.0,
+     267.0,
+     837.0
+    ],
+    "caption": "Open DevOps and check the connected organization and repository."
+   },
+   {
+    "shot": "github-pull-request",
+    "view": [
+     600.0,
+     306.0,
+     1111.0
+    ],
+    "caption": "On GitHub, inspect reviewers, checks and linked issues."
+   },
+   {
+    "shot": "azure-pull-request-files",
+    "view": [
+     904.0,
+     324.0,
+     992.0
+    ],
+    "caption": "On Azure DevOps, use Files to review the diff and comments."
+   }
+  ],
+  "narration": {
+   "intro": "Inspect a pull request. Check the Git remote and branch first. Then review checks and changed files, and read unresolved discussion before deciding whether to submit a review.",
+   "steps": [
+    "Open DevOps, and check the connected organization and repository.",
+    "On GitHub, inspect the reviewers, the checks and the linked issues.",
+    "On Azure DevOps, use Files to review the diff and the comments."
+   ]
+  }
+ },
+ "work-items": {
+  "title": "Track work and diagnose a failed run",
+  "aspect": {
+   "azure-pipelines": 0.6214,
+   "azure-work-items": 0.6214,
+   "github-work-items": 0.602
+  },
+  "steps": [
+   {
+    "shot": "github-work-items",
+    "view": [
+     570.0,
+     249.0,
+     998.0
+    ],
+    "caption": "Open Issues for a GitHub repository and read the discussion."
+   },
+   {
+    "shot": "azure-work-items",
+    "view": [
+     567.0,
+     294.0,
+     1073.0
+    ],
+    "caption": "In Azure DevOps, check Work items for state and assignment."
+   },
+   {
+    "shot": "azure-pipelines",
+    "view": [
+     790.0,
+     267.0,
+     1205.0
+    ],
+    "caption": "Open Pipelines and select a failed step to read its log."
+   }
+  ],
+  "narration": {
+   "intro": "Track work and diagnose a failed run. Open the work item for the failure. Follow the build for the relevant branch, and find the first failing step before you rerun anything.",
+   "steps": [
+    "Open Issues for a GitHub repository, and read the discussion.",
+    "In Azure DevOps, check Work items for state and assignment.",
+    "Open Pipelines, and select a failed step to read its log."
+   ]
+  }
+ },
+ "http": {
+  "title": "Send requests",
+  "recording": "http"
+ },
+ "openapi": {
+  "title": "Build a collection from OpenAPI",
+  "recording": "openapi"
+ },
+ "mock": {
+  "title": "Run a local mock server",
+  "recording": "mock"
+ },
+ "checks": {
+  "title": "Test a response and capture a value",
+  "recording": "checks"
+ },
+ "history": {
+  "title": "Compare saved responses",
+  "recording": "history"
+ },
+ "runner": {
+  "title": "Run a request collection",
+  "recording": "runner"
+ },
+ "data": {
+  "title": "Repeat a run for rows of data",
+  "recording": "data"
+ },
+ "contract": {
+  "title": "Check responses against a contract",
+  "recording": "contract"
+ },
+ "load": {
+  "title": "Plan a bounded load run",
+  "aspect": {
+   "load": 0.6214,
+   "qload": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "qload",
+    "view": [
+     701.0,
+     200.0,
+     831.0
+    ],
+    "caption": "Choose API load run. Check the destination first."
+   },
+   {
+    "shot": "load",
+    "view": [
+     696.0,
+     401.0,
+     1016.0
+    ],
+    "caption": "Choose a saved request, environment and user count."
+   },
+   {
+    "shot": "load",
+    "view": [
+     705.0,
+     489.0,
+     982.0
+    ],
+    "caption": "Set duration and failure thresholds. Review the limits before Start."
+   }
+  ],
+  "narration": {
+   "intro": "Plan a bounded load run. Use a test server you own or have permission to exercise. Validate a single request and its checks before increasing concurrency. This clip stops before Start.",
+   "steps": [
+    "Choose API load run, and check the destination first.",
+    "Choose a saved request, an environment, and a user count.",
+    "Set the duration and the failure thresholds. Review the limits before you choose Start."
+   ]
+  }
+ },
+ "soap": {
+  "title": "Turn a WSDL into a SOAP request",
+  "aspect": {
+   "api": 0.6214,
+   "soap": 0.6214,
+   "wsdl": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "api",
+    "view": [
+     336.0,
+     373.0,
+     669.0
+    ],
+    "caption": "Import a local WSDL 1.1 document."
+   },
+   {
+    "shot": "wsdl",
+    "view": [
+     304.0,
+     362.0,
+     605.0
+    ],
+    "caption": "Expand Orders and its SOAP port. Select GetOrder."
+   },
+   {
+    "shot": "soap",
+    "view": [
+     771.0,
+     413.0,
+     1039.0
+    ],
+    "caption": "Inspect the generated XML envelope and replace the sample id."
+   }
+  ],
+  "narration": {
+   "intro": "Turn a W S D L file into a SOAP request. Import the included orders W S D L file. It uses an example address, so replace it with an authorized development endpoint before sending.",
+   "steps": [
+    "Import a local W S D L 1.1 document.",
+    "Expand Orders and its SOAP port, and select GetOrder.",
+    "Inspect the generated XML envelope, and replace the sample ID."
+   ]
+  }
+ },
+ "har": {
+  "title": "Import browser traffic or Insomnia requests",
+  "aspect": {
+   "api": 0.6214,
+   "har": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "api",
+    "view": [
+     346.0,
+     363.0,
+     665.0
+    ],
+    "caption": "Choose Import a file for a HAR or Insomnia v4 export."
+   },
+   {
+    "shot": "har",
+    "view": [
+     308.0,
+     344.0,
+     614.0
+    ],
+    "caption": "Expand the imported session and check the method and path."
+   },
+   {
+    "shot": "har",
+    "view": [
+     240.0,
+     345.0,
+     480.0
+    ],
+    "caption": "Inspect retained requests before selecting one to replay."
+   }
+  ],
+  "narration": {
+   "intro": "Import browser traffic or Insomnia requests. Use the synthetic session HAR file first. Review sensitive values before saving real captures, and never replay a collection blindly because it can contain writes.",
+   "steps": [
+    "Choose Import a file for a HAR or Insomnia v4 export.",
+    "Expand the imported session, and check the method and path.",
+    "Inspect the retained requests before you select one to replay."
+   ]
+  }
+ },
+ "graphql": {
+  "title": "Pair a GraphQL query with variables",
+  "aspect": {
+   "graphql": 0.6214,
+   "query": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "query",
+    "view": [
+     721.0,
+     344.0,
+     1006.0
+    ],
+    "caption": "Set the GraphQL endpoint and choose GraphQL under Body."
+   },
+   {
+    "shot": "query",
+    "view": [
+     602.0,
+     472.0,
+     637.0
+    ],
+    "caption": "Declare $id in the query. The empty variables box needs a value."
+   },
+   {
+    "shot": "graphql",
+    "view": [
+     633.0,
+     450.0,
+     676.0
+    ],
+    "caption": "Supply a JSON object with id set to 104 and check the warning clears."
+   }
+  ],
+  "narration": {
+   "intro": "Pair a GraphQL query with variables. Try a query with a required ID. A red warning under the query can point to invalid variables JSON, so fix it before investigating a schema mismatch.",
+   "steps": [
+    "Set the GraphQL endpoint, and choose GraphQL under Body.",
+    "Declare the ID variable in the query. The empty variables box needs a value.",
+    "Supply a JSON object with ID set to 104, and check that the warning clears."
+   ]
+  }
+ },
+ "grpc": {
+  "title": "Prepare a gRPC call",
+  "aspect": {
+   "proto": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "proto",
+    "view": [
+     710.0,
+     317.0,
+     900.0
+    ],
+    "caption": "Choose gRPC in Body and enter the service address."
+   },
+   {
+    "shot": "proto",
+    "view": [
+     1039.0,
+     453.0,
+     717.0
+    ],
+    "caption": "Under Descriptors, add a .proto file or use Server reflection."
+   },
+   {
+    "shot": "proto",
+    "view": [
+     747.0,
+     497.0,
+     895.0
+    ],
+    "caption": "Pick the service and method. Check the message and deadline."
+   }
+  ],
+  "narration": {
+   "intro": "Prepare a gRPC call. Start with a unary method on a local test service. Add the proto file and any import directories, or use reflection on a server that supports it. The port must serve gRPC.",
+   "steps": [
+    "Choose gRPC in Body, and enter the service address.",
+    "Under Descriptors, add a proto file, or use Server reflection.",
+    "Pick the service and the method. Check the message and the deadline."
+   ]
+  }
+ },
+ "streams": {
+  "title": "Connect to a WebSocket or event stream",
+  "aspect": {
+   "get": 0.6214,
+   "socket": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "get",
+    "view": [
+     761.0,
+     308.0,
+     1062.0
+    ],
+    "caption": "Start with an ordinary request and check its headers."
+   },
+   {
+    "shot": "socket",
+    "view": [
+     842.0,
+     310.0,
+     1104.0
+    ],
+    "caption": "Enter a ws:// or wss:// address. Send becomes Connect."
+   },
+   {
+    "shot": "socket",
+    "view": [
+     793.0,
+     661.0,
+     1088.0
+    ],
+    "caption": "Use the Stream log to follow incoming events and messages."
+   }
+  ],
+  "narration": {
+   "intro": "Connect to a WebSocket or event stream. Use an authorized development socket. The button changes to Connect for a WebSocket address. For an event stream, send the HTTP request that returns the event stream content type.",
+   "steps": [
+    "Start with an ordinary request, and check its headers.",
+    "Enter a W S or W S S address. Send becomes Connect.",
+    "Use the Stream log to follow incoming events and messages."
+   ]
+  }
+ },
+ "signalr": {
+  "title": "Prepare a SignalR invocation",
+  "aspect": {
+   "hub": 0.6214,
+   "stream": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "stream",
+    "view": [
+     792.0,
+     679.0,
+     1053.0
+    ],
+    "caption": "Open Stream and switch the connection kind to SignalR hub."
+   },
+   {
+    "shot": "hub",
+    "view": [
+     825.0,
+     348.0,
+     1104.0
+    ],
+    "caption": "Use the hub’s HTTPS address and check the negotiation settings."
+   },
+   {
+    "shot": "hub",
+    "view": [
+     796.0,
+     699.0,
+     1094.0
+    ],
+    "caption": "Enter Join and a JSON argument array. Connect before invoking."
+   }
+  ],
+  "narration": {
+   "intro": "Prepare a SignalR invocation. Use the JSON protocol on a development hub. For a method taking one string, the arguments are a JSON array. Choose whether you need a result before invoking.",
+   "steps": [
+    "Open Stream, and switch the connection kind to SignalR hub.",
+    "Use the hub's HTTPS address, and check the negotiation settings.",
+    "Enter Join and a JSON argument array. Connect before you invoke."
+   ]
+  }
+ },
+ "oauth": {
+  "title": "Sign in with tokens and API keys",
+  "recording": "auth"
+ },
+ "models": {
+  "title": "Generate C# from JSON",
+  "recording": "models"
+ },
+ "tasks": {
+  "title": "Set up a repeatable task",
+  "aspect": {
+   "qconsole": 0.6214,
+   "qtasks": 0.6214,
+   "task": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "qconsole",
+    "view": [
+     702.0,
+     189.0,
+     830.0
+    ],
+    "caption": "Use Terminal for a one-off command and verify the working folder."
+   },
+   {
+    "shot": "qtasks",
+    "view": [
+     700.0,
+     194.0,
+     817.0
+    ],
+    "caption": "Choose New task to keep the command for later."
+   },
+   {
+    "shot": "task",
+    "view": [
+     1000.0,
+     649.0,
+     821.0
+    ],
+    "caption": "Name it and check the command and arguments before saving."
+   }
+  ],
+  "narration": {
+   "intro": "Set up a repeatable task. Try a harmless process task, such as the dotnet version command. Keep a machine-specific path in a personal task. Review commands from shared files before running them.",
+   "steps": [
+    "Use Terminal for a one-off command, and verify the working folder.",
+    "Choose New task to keep the command for later.",
+    "Name it, and check the command and arguments before saving."
+   ]
+  }
+ },
+ "agents": {
+  "title": "Configure a coding agent",
+  "recording": "agents"
+ },
+ "mcp": {
+  "title": "Choose what an agent can do",
+  "recording": "mcp"
+ },
+ "agent-tools": {
+  "title": "Watch an agent use WpfStudio's tools",
+  "recording": "agent-tools"
+ },
+ "proxy": {
+  "title": "Check the IDE proxy",
+  "aspect": {
+   "proxy": 0.6214,
+   "settings": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "settings",
+    "view": [
+     442.0,
+     410.0,
+     751.0
+    ],
+    "caption": "Open Settings and select Network."
+   },
+   {
+    "shot": "proxy",
+    "view": [
+     659.0,
+     318.0,
+     906.0
+    ],
+    "caption": "Choose a proxy mode and review the sign-in options."
+   },
+   {
+    "shot": "proxy",
+    "view": [
+     767.0,
+     572.0,
+     866.0
+    ],
+    "caption": "Check agent settings and use Test connection to verify the route."
+   }
+  ],
+  "narration": {
+   "intro": "Check the IDE proxy. Use an endpoint you are permitted to contact. Test the route before diagnosing authentication errors in the API client. Check the agent proxy switch separately.",
+   "steps": [
+    "Open Settings, then select the Network section.",
+    "Choose a proxy mode, and review the sign-in options.",
+    "Check the agent settings, and use Test connection to verify the route."
+   ]
+  }
+ },
+ "sql": {
+  "title": "Run only the selected SQL",
+  "aspect": {
+   "qdb": 0.6214,
+   "sql": 0.6214
+  },
+  "steps": [
+   {
+    "shot": "qdb",
+    "view": [
+     700.0,
+     171.0,
+     800.0
+    ],
+    "caption": "Open SQL Server and choose a connection."
+   },
+   {
+    "shot": "sql",
+    "view": [
+     435.0,
+     669.0,
+     868.0
+    ],
+    "caption": "Check the server, database and authentication method."
+   },
+   {
+    "shot": "sql",
+    "view": [
+     600.0,
+     675.0,
+     1162.0
+    ],
+    "caption": "Select a query before Execute. An empty selection runs the whole script."
+   }
+  ],
+  "narration": {
+   "intro": "Run only the selected SQL. Connect to a development database first. Run a query that returns the database name, and verify it before running a longer script. This tour stops before executing.",
+   "steps": [
+    "Open SQL Server and choose a connection.",
+    "Check the server, the database and the authentication method.",
+    "Select a query before Execute. An empty selection runs the whole script."
+   ]
+  }
+ },
+ "memory": {
+  "title": "Find what keeps an object alive",
+  "recording": "memory"
+ },
+ "memory-diff": {
+  "title": "Compare two heap snapshots",
+  "recording": "memory-diff"
+ },
+ "performance": {
+  "title": "Locate a slow operation",
+  "recording": "performance"
+ },
+ "performance-diff": {
+  "title": "Compare two performance traces",
+  "recording": "performance-diff"
+ }
+}

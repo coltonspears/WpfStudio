@@ -1,5 +1,9 @@
 # WpfStudio
 
+**[WpfStudio user guide](docs/guide/README.md)** · [Practice projects and exercises](docs/guide/examples/README.md)
+
+Follow 110 short, narrated video guides across 11 chapters, or watch each chapter as one full demo. Start with [your first project](docs/guide/README.md#start-with-a-small-project), [edit a XAML view](docs/guide/xaml.md) or [run tests](docs/guide/testing.md). Search and play them [online](https://coltonspears.github.io/WpfStudio/guide/), or offline from `docs/guide/index.html` in a local copy. The guide covers builds through 0.1.54 and marks features missing from 0.1.19.
+
 A native Windows IDE focused on WPF, C#, CommunityToolkit.Mvvm, and SQL Server. It combines a dockable editor with an isolated Roslyn/MSBuild worker, debugging, an embedded terminal, WPF navigation, NuGet packages, Git, Azure DevOps and GitHub pull requests, work items and pipelines, a SQL workbench, and an Agents pane that runs coding agents such as Claude Code or Codex in the IDE.
 
 The **Memory profiler** adds full-dump and live-snapshot investigations for modern .NET and .NET Framework: object fields, GC-root paths, retained-size analysis, a draggable relationship map, snapshot comparison, and reference-removal estimates that preserve shared ownership. Open it from **Tools > Memory profiler**. See the [memory guide](docs/memory-profiler.md) and [broader profiling suite roadmap](docs/profiling-suite-design.md).

@@ -1,6 +1,7 @@
 name: CI
 
-# Builds the solution and runs every test suite on Windows, for each pull request and each push to main.
+# Builds the solution and runs every test suite on Windows, for each pull request and each push to main. A pull request
+# that changes only the user guide skips the suites (see the changes job).
 on:
   pull_request:
   push:
@@ -34,13 +35,53 @@ env:
   DOTNET_CLI_TELEMETRY_OPTOUT: true
 
 jobs:
+  # A pull request that changes only the user guide (docs, Markdown, the film tools and the recorder's scene files) cannot
+  # change what the application or its tests do, so it skips the suites; the recorder's scenes are still compiled. Pushes to
+  # main and runs started by hand always run every suite. The merge commit a pull request runs on has the base as its first
+  # parent, so the diff between them is the pull request's change.
+  changes:
+    name: What changed
+    if: ${{ !inputs.profile_startup }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.files.outputs.code }}
+      recorder: ${{ steps.files.outputs.recorder }}
+    steps:
+      - name: Check out
+        if: ${{ github.event_name == 'pull_request' }}
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+
+      - name: Sort the changed files
+        id: files
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" != pull_request ]; then echo code=true >> "$GITHUB_OUTPUT"; exit 0; fi
+          code=false; recorder=false
+          while IFS= read -r file; do
+            [ -z "$file" ] && continue
+            case "$file" in
+              tests/WpfStudio.App.Tests/ShellSmokeTests.Guide*.cs) recorder=true ;;
+              docs/*|*.md|tools/guide-film/*|tools/Build-UserGuide.ps1|tools/Build-GuideSite.ps1|.github/workflows/pages.yml) ;;
+              *) echo "Not part of the guide: $file"; code=true ;;
+            esac
+          done < <(git diff --name-only HEAD^1 HEAD)
+          echo "Code changed: $code; recorder scenes changed: $recorder"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "recorder=$recorder" >> "$GITHUB_OUTPUT"
+
   # The suites took 31 minutes one after another on one runner, after 6 minutes of setup and build. They run here in two
   # groups on two runners at once, so a pull request's result comes in about 15 to 17 minutes. Each group
   # still runs its suites one at a time: on one four-core runner, the suites together start preview hosts, language
   # workers, LocalDB and inspected applications all at once, which it cannot serve within the suites' time budgets.
   tests:
     name: Test (${{ matrix.name }})
-    if: ${{ !inputs.profile_startup }}
+    needs: changes
+    if: ${{ !inputs.profile_startup && needs.changes.outputs.code == 'true' }}
     runs-on: windows-latest
     timeout-minutes: 90
     strategy:
@@ -183,10 +224,30 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # One check that says whether every group passed, under the name the single test job had.
+  # A guide-only change to the recorder's scenes: they are part of the App tests, so they still have to compile.
+  guide-recorder:
+    name: Build the guide recorder
+    needs: changes
+    if: ${{ needs.changes.outputs.code == 'false' && needs.changes.outputs.recorder == 'true' }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Install the .NET SDK from global.json
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Build the App tests
+        run: dotnet build tests/WpfStudio.App.Tests --configuration Release
+
+  # One check that says whether every group passed, under the name the single test job had. For a guide-only pull request
+  # it says whether the recorder's scenes built, or passes when none changed.
   build-and-test:
     name: Build and test
-    needs: tests
+    needs: [changes, tests, guide-recorder]
     # Not after a cancel (a newer push to the same pull request), which would report a failure for a commit no one waits on.
     if: ${{ !cancelled() && !inputs.profile_startup }}
     runs-on: ubuntu-latest
@@ -194,10 +255,16 @@ jobs:
     steps:
       - name: Say whether every test group passed
         env:
+          CODE: ${{ needs.changes.outputs.code }}
           RESULT: ${{ needs.tests.result }}
+          RECORDER: ${{ needs.guide-recorder.result }}
         run: |
-          echo "Test groups: $RESULT"
-          test "$RESULT" = success
+          echo "Code changed: $CODE; test groups: $RESULT; guide recorder build: $RECORDER"
+          if [ "$CODE" = false ]; then
+            test "$RECORDER" = success -o "$RECORDER" = skipped
+          else
+            test "$RESULT" = success
+          fi
 
   # Run by hand, in place of the tests: starts the built application with an empty profile, as tools/Smoke-Portable.ps1
   # does, and prints how long each start took, the application's own report of what its UI thread ran, and where the

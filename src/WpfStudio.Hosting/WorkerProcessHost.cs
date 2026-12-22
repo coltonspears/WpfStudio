@@ -152,13 +152,9 @@ public sealed class WorkerProcessHost(WorkerProcessOptions options) : IDisposabl
         finally { Dispose(); }
     }
 
-    private static async Task<bool> ExitedWithinAsync(Process process, TimeSpan wait)
-    {
-        using var deadline = new CancellationTokenSource(wait);
-        try { await process.WaitForExitAsync(deadline.Token).ConfigureAwait(false); return true; }
-        catch (OperationCanceledException) { return false; }
-        catch (InvalidOperationException) { return true; } // A concurrent stop disposed the process.
-    }
+    // Its working directory is often the workspace, which is free only once the process has really ended, and not when its
+    // exit code is set, which a kill does at once.
+    private static Task<bool> ExitedWithinAsync(Process process, TimeSpan wait) => ProcessLaunch.WaitForEndAsync(process, wait);
 
     /// <summary>Closes the pipe and kills the worker if it is still running, without waiting for its exit.</summary>
     public void Dispose()

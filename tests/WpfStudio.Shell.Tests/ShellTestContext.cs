@@ -91,9 +91,10 @@ internal sealed class ShellTestContext : IAsyncDisposable
         if (!string.Equals(Path.GetDirectoryName(root), temporaryDirectory, StringComparison.OrdinalIgnoreCase)
             || !Path.GetFileName(root).StartsWith("WpfStudio-ShellTests-", StringComparison.Ordinal))
             throw new InvalidOperationException("Refusing to clean a path outside this test's temporary directory.");
-        // Worker shutdown requests process-tree termination but does not await
-        // exit. Allow transient Windows handles to close; persistent I/O errors
-        // still fail cleanup after seven attempts (3.15 seconds of total delay).
+        // A disposed shell has waited for the processes that run in a project's
+        // folder: the language worker and the launch-choice listing. Allow other
+        // transient Windows handles, such as a scanner's, to close; persistent I/O
+        // errors still fail cleanup after seven attempts (3.15 seconds of delay).
         for (int attempt = 0; ; attempt++)
         {
             try { Directory.Delete(root, recursive: true); return; }

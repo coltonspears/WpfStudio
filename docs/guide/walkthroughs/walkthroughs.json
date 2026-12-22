@@ -1,0 +1,7095 @@
+{
+ "workspace": {
+  "seconds": 331.3,
+  "title": "Workspace and navigation",
+  "topics": [
+   {
+    "id": "start",
+    "title": "Open a project and find a command",
+    "start": 0.0
+   },
+   {
+    "id": "navigation",
+    "title": "Jump to a method",
+    "start": 42.02
+   },
+   {
+    "id": "bookmarks",
+    "title": "Return to a line",
+    "start": 72.18
+   },
+   {
+    "id": "sessions",
+    "title": "Restore tabs by workspace",
+    "start": 104.43
+   },
+   {
+    "id": "layouts",
+    "title": "Switch window layouts",
+    "start": 136.37
+   },
+   {
+    "id": "shortcuts",
+    "title": "Find and reassign shortcuts",
+    "start": 167.1
+   },
+   {
+    "id": "nesting",
+    "title": "Group related files",
+    "start": 197.67
+   },
+   {
+    "id": "markdown",
+    "title": "Preview a Markdown guide",
+    "start": 230.73
+   },
+   {
+    "id": "tables",
+    "title": "Inspect CSV and TSV files",
+    "start": 258.98
+   },
+   {
+    "id": "pictures",
+    "title": "Inspect an image and its pack URI",
+    "start": 289.55
+   }
+  ],
+  "cues": [
+   {
+    "start": 0.8,
+    "end": 2.21,
+    "text": "Welcome to WpfStudio."
+   },
+   {
+    "start": 2.21,
+    "end": 5.55,
+    "text": "This tour covers the workspace: opening a project,"
+   },
+   {
+    "start": 5.55,
+    "end": 9.84,
+    "text": "moving around the code, and previewing the files you don't edit."
+   },
+   {
+    "start": 10.95,
+    "end": 12.86,
+    "text": "Open a project and find a command."
+   },
+   {
+    "start": 12.86,
+    "end": 16.18,
+    "text": "Start from the bundled CounterApp sample on the Start page."
+   },
+   {
+    "start": 16.18,
+    "end": 20.28,
+    "text": "The editing and testing clips use a separate Order Desk practice project,"
+   },
+   {
+    "start": 20.28,
+    "end": 22.3,
+    "text": "which comes with the exercise files."
+   },
+   {
+    "start": 23.86,
+    "end": 27.99,
+    "text": "Open MainWindow.xaml, and wait for both explorers to fill in."
+   },
+   {
+    "start": 29.25,
+    "end": 34.26,
+    "text": "Press Ctrl+Shift+P to open the command palette, and search for Code metrics."
+   },
+   {
+    "start": 35.32,
+    "end": 36.1,
+    "text": "Press Enter."
+   },
+   {
+    "start": 36.1,
+    "end": 40.71,
+    "text": "The form opens, but it doesn't start a calculation until you ask it to."
+   },
+   {
+    "start": 42.42,
+    "end": 45.09,
+    "text": "With the project open, let's move around the code."
+   },
+   {
+    "start": 46.48,
+    "end": 47.62,
+    "text": "Jump to a method."
+   },
+   {
+    "start": 47.62,
+    "end": 50.42,
+    "text": "Find Label in a C# file without scrolling."
+   },
+   {
+    "start": 50.42,
+    "end": 55.64,
+    "text": "Use the file outline to tell a declaration from a call with the same spelling."
+   },
+   {
+    "start": 57.39,
+    "end": 62.08,
+    "text": "Open OrderDesk.cs, and press Alt+Backslash for File structure."
+   },
+   {
+    "start": 63.48,
+    "end": 65.56,
+    "text": "Scan the members and their signatures."
+   },
+   {
+    "start": 66.89,
+    "end": 70.88,
+    "text": "Type Lab after @, and press Enter to jump to Label."
+   },
+   {
+    "start": 72.58,
+    "end": 76.06,
+    "text": "Once you've found a spot, you can mark it and come straight back."
+   },
+   {
+    "start": 77.45,
+    "end": 78.43,
+    "text": "Return to a line."
+   },
+   {
+    "start": 78.43,
+    "end": 81.35,
+    "text": "Keep the caller in reach while investigating a bug."
+   },
+   {
+    "start": 81.35,
+    "end": 85.89,
+    "text": "Try a relative line number if the file has changed since you copied the number."
+   },
+   {
+    "start": 87.72,
+    "end": 88.91,
+    "text": "Press Ctrl+G."
+   },
+   {
+    "start": 88.91,
+    "end": 92.12,
+    "text": "Type 14 to preview the destination."
+   },
+   {
+    "start": 93.54,
+    "end": 95.07,
+    "text": "Accept with Enter."
+   },
+   {
+    "start": 95.07,
+    "end": 98.05,
+    "text": "Press Ctrl+F2 to bookmark the line."
+   },
+   {
+    "start": 99.38,
+    "end": 100.83,
+    "text": "Run Show bookmarks."
+   },
+   {
+    "start": 100.83,
+    "end": 103.13,
+    "text": "F8 takes you to the next mark."
+   },
+   {
+    "start": 104.83,
+    "end": 106.7,
+    "text": "A bookmark holds one line."
+   },
+   {
+    "start": 106.7,
+    "end": 109.99,
+    "text": "A workspace holds your whole set of open tabs."
+   },
+   {
+    "start": 111.22,
+    "end": 112.74,
+    "text": "Restore tabs by workspace."
+   },
+   {
+    "start": 112.74,
+    "end": 115.49,
+    "text": "Pin a reference file before you leave a branch."
+   },
+   {
+    "start": 115.49,
+    "end": 119.93,
+    "text": "Save your edits first, so the branch prompt can appear when you switch back."
+   },
+   {
+    "start": 121.72,
+    "end": 124.69,
+    "text": "Open related files, and pin the tab you want to keep."
+   },
+   {
+    "start": 126.13,
+    "end": 129.64,
+    "text": "Find Reopen last session's tabs to restore a saved set."
+   },
+   {
+    "start": 131.04,
+    "end": 135.06,
+    "text": "For one closed tab, press Alt+Shift+T instead."
+   },
+   {
+    "start": 136.77,
+    "end": 138.62,
+    "text": "Tabs are half of a workspace."
+   },
+   {
+    "start": 138.62,
+    "end": 140.92,
+    "text": "The window layout is the other half."
+   },
+   {
+    "start": 142.27,
+    "end": 143.57,
+    "text": "Switch window layouts."
+   },
+   {
+    "start": 143.57,
+    "end": 145.53,
+    "text": "Try Focus while writing a method."
+   },
+   {
+    "start": 145.53,
+    "end": 148.85,
+    "text": "Move back to Debugging when you need the debugger panes."
+   },
+   {
+    "start": 148.85,
+    "end": 152.35,
+    "text": "Save a custom arrangement before experimenting with resets."
+   },
+   {
+    "start": 154.12,
+    "end": 156.86,
+    "text": "Start with the explorers and Output visible."
+   },
+   {
+    "start": 158.16,
+    "end": 160.95,
+    "text": "Search for Apply layout, and choose Focus."
+   },
+   {
+    "start": 162.24,
+    "end": 163.99,
+    "text": "The panes move out of the way."
+   },
+   {
+    "start": 163.99,
+    "end": 165.79,
+    "text": "Use Default to bring them back."
+   },
+   {
+    "start": 167.5,
+    "end": 170.41,
+    "text": "If a key combination doesn't suit you, change it."
+   },
+   {
+    "start": 171.8,
+    "end": 173.57,
+    "text": "Find and reassign shortcuts."
+   },
+   {
+    "start": 173.57,
+    "end": 176.91,
+    "text": "Look up Ctrl+F6 before taking it for another command."
+   },
+   {
+    "start": 176.91,
+    "end": 182.09,
+    "text": "If a key seems to disagree with a menu, trust the shortcut in the command palette."
+   },
+   {
+    "start": 183.78,
+    "end": 187.04,
+    "text": "Press Ctrl+Comma, and choose Keyboard shortcuts."
+   },
+   {
+    "start": 188.4,
+    "end": 191.21,
+    "text": "Search by command name, or by the keys you remember."
+   },
+   {
+    "start": 192.4,
+    "end": 193.84,
+    "text": "Filter by signature."
+   },
+   {
+    "start": 193.84,
+    "end": 196.36,
+    "text": "Choose Record to try a new binding."
+   },
+   {
+    "start": 198.07,
+    "end": 202.08,
+    "text": "Next, tidy the explorer by grouping files that belong together."
+   },
+   {
+    "start": 203.5,
+    "end": 204.78,
+    "text": "Group related files."
+   },
+   {
+    "start": 204.78,
+    "end": 209.2,
+    "text": "Look for the code-behind under the view before adding a missing file."
+   },
+   {
+    "start": 209.2,
+    "end": 213.94,
+    "text": "Changing the nesting rule only changes the tree, so nothing on disk moves."
+   },
+   {
+    "start": 215.54,
+    "end": 219.96,
+    "text": "In Off mode, MainWindow.xaml.cs has its own row."
+   },
+   {
+    "start": 221.47,
+    "end": 224.96,
+    "text": "Find File nesting, and select As Visual Studio does."
+   },
+   {
+    "start": 226.07,
+    "end": 229.42,
+    "text": "Expand MainWindow.xaml to reach its code-behind."
+   },
+   {
+    "start": 231.13,
+    "end": 234.94,
+    "text": "Some files are better read than edited, starting with Markdown."
+   },
+   {
+    "start": 236.32,
+    "end": 237.99,
+    "text": "Preview a Markdown guide."
+   },
+   {
+    "start": 237.99,
+    "end": 242.06,
+    "text": "Open a README with a heading, a list and a fenced code block."
+   },
+   {
+    "start": 242.06,
+    "end": 245.0,
+    "text": "Use Source when you need the exact Markdown."
+   },
+   {
+    "start": 246.62,
+    "end": 248.65,
+    "text": "Open a Markdown file in Source mode."
+   },
+   {
+    "start": 250.01,
+    "end": 250.88,
+    "text": "Select Split."
+   },
+   {
+    "start": 250.88,
+    "end": 253.87,
+    "text": "Compare the heading and list with the source."
+   },
+   {
+    "start": 255.13,
+    "end": 257.68,
+    "text": "Switch to Preview to read the formatted page."
+   },
+   {
+    "start": 259.38,
+    "end": 261.59,
+    "text": "Data files get a preview of their own."
+   },
+   {
+    "start": 263.05,
+    "end": 264.93,
+    "text": "Inspect CSV and TSV files."
+   },
+   {
+    "start": 264.93,
+    "end": 268.39,
+    "text": "Use the same orders file as a table and as text."
+   },
+   {
+    "start": 268.39,
+    "end": 275.03,
+    "text": "A row that looks wrong in the preview is easiest to diagnose at its delimiter in the source."
+   },
+   {
+    "start": 276.56,
+    "end": 279.16,
+    "text": "Open the delimited file, and check its header row."
+   },
+   {
+    "start": 280.41,
+    "end": 281.31,
+    "text": "Choose Preview."
+   },
+   {
+    "start": 281.31,
+    "end": 283.9,
+    "text": "Check the totals against the Region column."
+   },
+   {
+    "start": 285.04,
+    "end": 288.25,
+    "text": "Use Split, and double-click a row to reach its line."
+   },
+   {
+    "start": 289.95,
+    "end": 291.84,
+    "text": "And finally, images."
+   },
+   {
+    "start": 293.22,
+    "end": 295.62,
+    "text": "Inspect an image and its pack URI."
+   },
+   {
+    "start": 295.62,
+    "end": 298.45,
+    "text": "Open a transparent PNG from the project."
+   },
+   {
+    "start": 298.45,
+    "end": 302.2,
+    "text": "Check its dimensions before copying XAML into a view."
+   },
+   {
+    "start": 302.2,
+    "end": 305.66,
+    "text": "Use the frame list for icons or multipage images."
+   },
+   {
+    "start": 307.36,
+    "end": 309.62,
+    "text": "Open the image tab, and choose Quick look."
+   },
+   {
+    "start": 311.11,
+    "end": 314.32,
+    "text": "Use the checkerboard to inspect transparency."
+   },
+   {
+    "start": 314.32,
+    "end": 316.03,
+    "text": "Press 1 for 100 percent."
+   },
+   {
+    "start": 317.52,
+    "end": 319.89,
+    "text": "Copy the XAML or the pack URI."
+   },
+   {
+    "start": 319.89,
+    "end": 322.34,
+    "text": "Press Esc to return to the tab."
+   },
+   {
+    "start": 324.05,
+    "end": 325.27,
+    "text": "That's the workspace."
+   },
+   {
+    "start": 325.27,
+    "end": 329.58,
+    "text": "Each topic also has its own page in the guide, with the steps written out."
+   }
+  ]
+ },
+ "editor": {
+  "seconds": 319.28,
+  "title": "Editing and C# analysis",
+  "topics": [
+   {
+    "id": "carets",
+    "title": "Edit several occurrences",
+    "start": 0.0
+   },
+   {
+    "id": "clipboard",
+    "title": "Paste as code",
+    "start": 38.73
+   },
+   {
+    "id": "signature",
+    "title": "Change a method signature",
+    "start": 69.38
+   },
+   {
+    "id": "members",
+    "title": "Generate a constructor",
+    "start": 104.52
+   },
+   {
+    "id": "structural",
+    "title": "Search for a code pattern",
+    "start": 136.62
+   },
+   {
+    "id": "unused",
+    "title": "Investigate unused code",
+    "start": 172.78
+   },
+   {
+    "id": "metrics",
+    "title": "Measure code complexity",
+    "start": 207.75
+   },
+   {
+    "id": "regex",
+    "title": "Test a regular expression",
+    "start": 238.0
+   },
+   {
+    "id": "scratchpad",
+    "title": "Try a C# scratchpad",
+    "start": 278.02
+   }
+  ],
+  "cues": [
+   {
+    "start": 0.8,
+    "end": 2.68,
+    "text": "This tour covers editing C#,"
+   },
+   {
+    "start": 2.68,
+    "end": 7.77,
+    "text": "from quick edits in several places at once to refactoring and code analysis."
+   },
+   {
+    "start": 9.1,
+    "end": 11.11,
+    "text": "Edit several occurrences at once."
+   },
+   {
+    "start": 11.11,
+    "end": 16.76,
+    "text": "Select a local name in a small method, and check each highlighted occurrence before you type."
+   },
+   {
+    "start": 16.76,
+    "end": 20.29,
+    "text": "For a symbol that's used across files, use Rename instead."
+   },
+   {
+    "start": 22.17,
+    "end": 24.86,
+    "text": "Select the word name, in the parameter list."
+   },
+   {
+    "start": 26.28,
+    "end": 30.47,
+    "text": "Press Shift+Alt+Semicolon to select every match in the file."
+   },
+   {
+    "start": 31.7,
+    "end": 33.34,
+    "text": "Check all three selections."
+   },
+   {
+    "start": 33.34,
+    "end": 37.42,
+    "text": "Type once to change them together, then press Esc when you're done."
+   },
+   {
+    "start": 39.13,
+    "end": 41.58,
+    "text": "Editing several places at once is quick."
+   },
+   {
+    "start": 41.58,
+    "end": 44.28,
+    "text": "Pasting from elsewhere can be just as quick."
+   },
+   {
+    "start": 45.52,
+    "end": 46.54,
+    "text": "Paste as code."
+   },
+   {
+    "start": 46.54,
+    "end": 48.87,
+    "text": "Try copying a short JSON object."
+   },
+   {
+    "start": 48.87,
+    "end": 54.99,
+    "text": "Decide whether you need an escaped string, a C# type, or an earlier clipboard entry."
+   },
+   {
+    "start": 56.41,
+    "end": 58.68,
+    "text": "Put the caret where the converted text should go."
+   },
+   {
+    "start": 60.02,
+    "end": 63.16,
+    "text": "Search for Paste as, and choose the target syntax."
+   },
+   {
+    "start": 64.43,
+    "end": 68.08,
+    "text": "For a previous copy, use Paste from history in the editor."
+   },
+   {
+    "start": 69.93,
+    "end": 74.46,
+    "text": "Now for changes that ripple through a project, starting with a method signature."
+   },
+   {
+    "start": 75.85,
+    "end": 77.48,
+    "text": "Change a method signature."
+   },
+   {
+    "start": 77.48,
+    "end": 81.7,
+    "text": "Swap two parameters without manually rewriting the callers by hand,"
+   },
+   {
+    "start": 81.7,
+    "end": 83.9,
+    "text": "and keep the call sites consistent."
+   },
+   {
+    "start": 83.9,
+    "end": 88.93,
+    "text": "Check named arguments and any calls outside the loaded projects before you save."
+   },
+   {
+    "start": 90.62,
+    "end": 94.21,
+    "text": "Place the caret on Label, and press Ctrl+F6."
+   },
+   {
+    "start": 95.48,
+    "end": 98.0,
+    "text": "Select name, and move it below number."
+   },
+   {
+    "start": 99.0,
+    "end": 100.38,
+    "text": "Review the new order."
+   },
+   {
+    "start": 100.38,
+    "end": 103.21,
+    "text": "Check every caller before applying changes."
+   },
+   {
+    "start": 104.92,
+    "end": 107.57,
+    "text": "Refactoring can also write code for you."
+   },
+   {
+    "start": 108.98,
+    "end": 110.38,
+    "text": "Generate a constructor."
+   },
+   {
+    "start": 110.38,
+    "end": 112.64,
+    "text": "Initialize region and limit together."
+   },
+   {
+    "start": 112.64,
+    "end": 115.45,
+    "text": "Select just the fields the caller must supply,"
+   },
+   {
+    "start": 115.45,
+    "end": 118.63,
+    "text": "and check the generated assignments before applying."
+   },
+   {
+    "start": 118.63,
+    "end": 121.99,
+    "text": "This can remove the implicit parameterless constructor."
+   },
+   {
+    "start": 123.72,
+    "end": 126.59,
+    "text": "Place the caret on the containing type, OrderDesk."
+   },
+   {
+    "start": 128.13,
+    "end": 130.34,
+    "text": "Choose Generate constructor from the palette."
+   },
+   {
+    "start": 131.86,
+    "end": 135.3,
+    "text": "Select both fields, and review the generated constructor."
+   },
+   {
+    "start": 137.02,
+    "end": 141.57,
+    "text": "To find code by its shape rather than its text, use structural search."
+   },
+   {
+    "start": 143.0,
+    "end": 144.74,
+    "text": "Search for a code pattern."
+   },
+   {
+    "start": 144.74,
+    "end": 147.94,
+    "text": "Find null comparisons even when spacing differs."
+   },
+   {
+    "start": 147.94,
+    "end": 153.49,
+    "text": "A type can overload the equals operator, so inspect it before changing comparisons."
+   },
+   {
+    "start": 155.21,
+    "end": 159.51,
+    "text": "Find a representative comparison, such as name equals equals null."
+   },
+   {
+    "start": 161.19,
+    "end": 163.24,
+    "text": "Pick the null comparison example."
+   },
+   {
+    "start": 163.24,
+    "end": 165.85,
+    "text": "Dollar x dollar stands for the expression."
+   },
+   {
+    "start": 167.18,
+    "end": 168.14,
+    "text": "Choose Find."
+   },
+   {
+    "start": 168.14,
+    "end": 171.48,
+    "text": "Review each match before Replace selected."
+   },
+   {
+    "start": 173.18,
+    "end": 175.53,
+    "text": "Search finds code that's used."
+   },
+   {
+    "start": 175.53,
+    "end": 178.19,
+    "text": "Next, find code that nothing uses."
+   },
+   {
+    "start": 179.57,
+    "end": 181.05,
+    "text": "Investigate unused code."
+   },
+   {
+    "start": 181.05,
+    "end": 183.83,
+    "text": "Check whether a retired export method can go."
+   },
+   {
+    "start": 183.83,
+    "end": 185.87,
+    "text": "Search for configuration strings,"
+   },
+   {
+    "start": 185.87,
+    "end": 190.88,
+    "text": "reflection and external consumers before you delete a public member of the class."
+   },
+   {
+    "start": 192.41,
+    "end": 194.11,
+    "text": "Open Find unused code."
+   },
+   {
+    "start": 194.11,
+    "end": 196.58,
+    "text": "Choose the scope and exclusions."
+   },
+   {
+    "start": 197.6,
+    "end": 201.01,
+    "text": "Choose Find, and expand the project to inspect candidates."
+   },
+   {
+    "start": 201.96,
+    "end": 203.57,
+    "text": "Inspect the result tree."
+   },
+   {
+    "start": 203.57,
+    "end": 206.45,
+    "text": "Check the evidence before Remove or Ignore."
+   },
+   {
+    "start": 208.15,
+    "end": 211.52,
+    "text": "For a wider view of the code, measure its complexity."
+   },
+   {
+    "start": 212.93,
+    "end": 214.49,
+    "text": "Measure code complexity."
+   },
+   {
+    "start": 214.49,
+    "end": 218.0,
+    "text": "Start with one file before measuring a large solution."
+   },
+   {
+    "start": 218.0,
+    "end": 221.96,
+    "text": "A high score is a reason to inspect the method and its tests."
+   },
+   {
+    "start": 223.61,
+    "end": 226.95,
+    "text": "Open Code metrics, select the scope, and click Calculate."
+   },
+   {
+    "start": 228.46,
+    "end": 231.17,
+    "text": "Expand the tree to compare methods and complexity."
+   },
+   {
+    "start": 232.45,
+    "end": 233.51,
+    "text": "Filter by Label."
+   },
+   {
+    "start": 233.51,
+    "end": 236.69,
+    "text": "Press Enter on a result to open its declaration."
+   },
+   {
+    "start": 238.4,
+    "end": 241.14,
+    "text": "Regular expressions get a test bench of their own."
+   },
+   {
+    "start": 242.55,
+    "end": 244.92,
+    "text": "Test a regular expression."
+   },
+   {
+    "start": 244.92,
+    "end": 249.58,
+    "text": "Match ORD-104 and ORD-225, but leave REF-404 alone."
+   },
+   {
+    "start": 249.58,
+    "end": 255.96,
+    "text": "Try a pattern that captures the id, with a replacement that reuses it."
+   },
+   {
+    "start": 255.96,
+    "end": 260.07,
+    "text": "Use a short timeout while refining a pattern."
+   },
+   {
+    "start": 262.13,
+    "end": 264.72,
+    "text": "Open Regular expression workbench from the palette."
+   },
+   {
+    "start": 266.17,
+    "end": 268.18,
+    "text": "Enter the pattern and sample."
+   },
+   {
+    "start": 268.18,
+    "end": 270.47,
+    "text": "Check both highlighted order IDs."
+   },
+   {
+    "start": 271.53,
+    "end": 272.64,
+    "text": "Choose Replace."
+   },
+   {
+    "start": 272.64,
+    "end": 276.71,
+    "text": "Reuse the id group, and verify the refund is unchanged."
+   },
+   {
+    "start": 278.42,
+    "end": 282.32,
+    "text": "And to try an idea without touching the project, open a scratchpad."
+   },
+   {
+    "start": 283.77,
+    "end": 285.3,
+    "text": "Try a C# scratchpad."
+   },
+   {
+    "start": 285.3,
+    "end": 290.29,
+    "text": "Use a scratchpad to reproduce a calculation outside the solution."
+   },
+   {
+    "start": 290.29,
+    "end": 294.12,
+    "text": "Try writing 3 times 14, and look for 42 in Output."
+   },
+   {
+    "start": 296.03,
+    "end": 298.92,
+    "text": "Choose New C# scratchpad under Tools."
+   },
+   {
+    "start": 300.54,
+    "end": 302.74,
+    "text": "Edit the starter program."
+   },
+   {
+    "start": 302.74,
+    "end": 305.39,
+    "text": "Ctrl+Alt+F5 saves and runs it."
+   },
+   {
+    "start": 306.76,
+    "end": 309.77,
+    "text": "Read the exit code and the program output in Output."
+   },
+   {
+    "start": 311.47,
+    "end": 313.16,
+    "text": "That's editing and analysis."
+   },
+   {
+    "start": 313.16,
+    "end": 317.62,
+    "text": "Each topic also has its own page in the guide, with the steps written out."
+   }
+  ]
+ },
+ "code-tools": {
+  "seconds": 336.13,
+  "title": "More editor tools",
+  "topics": [
+   {
+    "id": "hierarchy",
+    "title": "Trace a type hierarchy",
+    "start": 0.0
+   },
+   {
+    "id": "external",
+    "title": "Read a .NET implementation",
+    "start": 33.38
+   },
+   {
+    "id": "sticky",
+    "title": "Keep the enclosing method in sight",
+    "start": 67.23
+   },
+   {
+    "id": "snippets",
+    "title": "Insert a reusable snippet",
+    "start": 98.68
+   },
+   {
+    "id": "assist",
+    "title": "Try local code suggestions",
+    "start": 128.3
+   },
+   {
+    "id": "format",
+    "title": "Control what changes on save",
+    "start": 161.67
+   },
+   {
+    "id": "diagnostics",
+    "title": "Fix or suppress a diagnostic",
+    "start": 196.4
+   },
+   {
+    "id": "files",
+    "title": "Move a type to its own file",
+    "start": 231.78
+   },
+   {
+    "id": "wpf-refactor",
+    "title": "Convert a WPF property",
+    "start": 264.37
+   },
+   {
+    "id": "events",
+    "title": "Connect a XAML event handler",
+    "start": 296.47
+   }
+  ],
+  "cues": [
+   {
+    "start": 0.8,
+    "end": 6.6,
+    "text": "This tour covers more of the editor: reading code, writing it faster, and keeping it tidy."
+   },
+   {
+    "start": 7.83,
+    "end": 9.2,
+    "text": "Trace a type hierarchy."
+   },
+   {
+    "start": 9.2,
+    "end": 14.93,
+    "text": "Find the implementations of an abstract Report without searching for the text of the class name."
+   },
+   {
+    "start": 14.93,
+    "end": 18.92,
+    "text": "Expand the derived rows in Search before opening an implementation."
+   },
+   {
+    "start": 20.53,
+    "end": 22.99,
+    "text": "Place the caret on the declaration of Report."
+   },
+   {
+    "start": 24.33,
+    "end": 28.16,
+    "text": "Choose Type hierarchy, or press Ctrl+Alt+F12."
+   },
+   {
+    "start": 29.24,
+    "end": 32.07,
+    "text": "Check the base and derived type counts in Search."
+   },
+   {
+    "start": 33.78,
+    "end": 36.39,
+    "text": "A hierarchy can lead into the framework itself."
+   },
+   {
+    "start": 36.39,
+    "end": 38.11,
+    "text": "Here's how to read that source."
+   },
+   {
+    "start": 39.37,
+    "end": 41.12,
+    "text": "Read a .NET implementation."
+   },
+   {
+    "start": 41.12,
+    "end": 44.25,
+    "text": "Follow DateTime.Today.ToString into the runtime."
+   },
+   {
+    "start": 44.25,
+    "end": 47.62,
+    "text": "The read-only C# is reconstructed from the assembly."
+   },
+   {
+    "start": 47.62,
+    "end": 52.24,
+    "text": "Use it to inspect control flow, then navigate back to edit your caller."
+   },
+   {
+    "start": 53.83,
+    "end": 56.53,
+    "text": "Place the caret on the framework method ToString."
+   },
+   {
+    "start": 57.67,
+    "end": 58.48,
+    "text": "Press F12."
+   },
+   {
+    "start": 58.48,
+    "end": 61.24,
+    "text": "Check the decompiled DateTime tab."
+   },
+   {
+    "start": 62.51,
+    "end": 65.93,
+    "text": "Read the overloads, and press Ctrl+Minus to return."
+   },
+   {
+    "start": 67.63,
+    "end": 70.67,
+    "text": "In a long method, it's easy to lose your place."
+   },
+   {
+    "start": 72.1,
+    "end": 74.29,
+    "text": "Keep the enclosing method in sight."
+   },
+   {
+    "start": 74.29,
+    "end": 78.48,
+    "text": "Open a file of at least 50 lines, and scroll through a long method."
+   },
+   {
+    "start": 78.48,
+    "end": 82.74,
+    "text": "Check the pinned declaration before editing a similarly named block."
+   },
+   {
+    "start": 84.72,
+    "end": 87.9,
+    "text": "Open the long C# file, and scroll into Refresh."
+   },
+   {
+    "start": 89.43,
+    "end": 92.74,
+    "text": "Use the pinned opening lines to identify the enclosing method."
+   },
+   {
+    "start": 94.37,
+    "end": 97.38,
+    "text": "Search for Sticky scroll to toggle the pinned lines."
+   },
+   {
+    "start": 99.08,
+    "end": 102.49,
+    "text": "Now for writing code faster, starting with snippets."
+   },
+   {
+    "start": 103.87,
+    "end": 105.46,
+    "text": "Insert a reusable snippet."
+   },
+   {
+    "start": 105.46,
+    "end": 109.85,
+    "text": "Add a snippet to the project's snippets folder, and run Reload snippets."
+   },
+   {
+    "start": 109.85,
+    "end": 113.87,
+    "text": "Use a distinctive shortcut so you can find it among the built-ins."
+   },
+   {
+    "start": 115.5,
+    "end": 118.38,
+    "text": "Choose Insert snippet with a code editor active."
+   },
+   {
+    "start": 119.6,
+    "end": 122.24,
+    "text": "Search the palette for a template, such as property."
+   },
+   {
+    "start": 123.28,
+    "end": 124.25,
+    "text": "Choose an entry."
+   },
+   {
+    "start": 124.25,
+    "end": 126.99,
+    "text": "Tab through its placeholders after insertion."
+   },
+   {
+    "start": 128.7,
+    "end": 129.88,
+    "text": "Snippets are fixed."
+   },
+   {
+    "start": 129.88,
+    "end": 132.81,
+    "text": "Local suggestions adapt to what you're writing."
+   },
+   {
+    "start": 134.2,
+    "end": 135.82,
+    "text": "Try local code suggestions."
+   },
+   {
+    "start": 135.82,
+    "end": 138.4,
+    "text": "Enable the experimental options separately,"
+   },
+   {
+    "start": 138.4,
+    "end": 142.6,
+    "text": "so you can tell a reordered completion list from an inline suggestion."
+   },
+   {
+    "start": 142.6,
+    "end": 145.18,
+    "text": "Read the proposed text before accepting it."
+   },
+   {
+    "start": 147.1,
+    "end": 150.64,
+    "text": "Open Settings, Experimental, and enable Code Assist."
+   },
+   {
+    "start": 151.98,
+    "end": 155.48,
+    "text": "Choose a local model, and enable line suggestions if desired."
+   },
+   {
+    "start": 156.55,
+    "end": 159.22,
+    "text": "Review the grey continuation in C#."
+   },
+   {
+    "start": 159.22,
+    "end": 160.36,
+    "text": "Tab accepts it."
+   },
+   {
+    "start": 162.07,
+    "end": 165.9,
+    "text": "Before you save, decide what formatting is allowed to change."
+   },
+   {
+    "start": 167.33,
+    "end": 169.12,
+    "text": "Control what changes on save."
+   },
+   {
+    "start": 169.12,
+    "end": 171.58,
+    "text": "Choose the smallest cleanup scope first."
+   },
+   {
+    "start": 171.58,
+    "end": 175.64,
+    "text": "Compare with the saved file before running cleanup over a project,"
+   },
+   {
+    "start": 175.64,
+    "end": 179.15,
+    "text": "especially when the team uses a shared editorconfig file."
+   },
+   {
+    "start": 181.02,
+    "end": 184.97,
+    "text": "Check the encoding, line endings and indentation in the status bar."
+   },
+   {
+    "start": 186.69,
+    "end": 189.81,
+    "text": "Review Files and saving, including automatic saves."
+   },
+   {
+    "start": 191.4,
+    "end": 195.09,
+    "text": "Run Code cleanup on one document before widening the scope."
+   },
+   {
+    "start": 196.8,
+    "end": 200.9,
+    "text": "When an analyzer flags a problem, you can fix it or suppress it."
+   },
+   {
+    "start": 202.23,
+    "end": 204.28,
+    "text": "Fix or suppress a diagnostic."
+   },
+   {
+    "start": 204.28,
+    "end": 207.39,
+    "text": "Open Problems after editing a public member."
+   },
+   {
+    "start": 207.39,
+    "end": 210.5,
+    "text": "Distinguish a compiler error from a warning."
+   },
+   {
+    "start": 210.5,
+    "end": 213.61,
+    "text": "Prefer a narrow fix for an isolated problem."
+   },
+   {
+    "start": 215.24,
+    "end": 218.48,
+    "text": "Select a diagnostic, and read its code and project."
+   },
+   {
+    "start": 219.65,
+    "end": 221.13,
+    "text": "Open its location."
+   },
+   {
+    "start": 221.13,
+    "end": 225.56,
+    "text": "Press Ctrl+Period to inspect fixes and Fix all scopes."
+   },
+   {
+    "start": 226.59,
+    "end": 230.47,
+    "text": "If it's intentional, check the suppression choices for the selected warning."
+   },
+   {
+    "start": 232.18,
+    "end": 236.96,
+    "text": "Some fixes reorganize files, like moving a type into a file of its own."
+   },
+   {
+    "start": 238.33,
+    "end": 240.18,
+    "text": "Move a type to its own file."
+   },
+   {
+    "start": 240.18,
+    "end": 244.61,
+    "text": "In a file declaring Report and Invoice, place the caret on Invoice."
+   },
+   {
+    "start": 244.61,
+    "end": 248.04,
+    "text": "Check filenames and namespace updates in the review."
+   },
+   {
+    "start": 249.66,
+    "end": 253.04,
+    "text": "Identify the type that should move out of Reports.cs."
+   },
+   {
+    "start": 254.35,
+    "end": 258.11,
+    "text": "Run Move type to its own file for an eligible declaration."
+   },
+   {
+    "start": 259.4,
+    "end": 263.05,
+    "text": "Check both declarations and their imports when reviewing the move."
+   },
+   {
+    "start": 264.77,
+    "end": 267.93,
+    "text": "There are refactorings just for WPF code as well."
+   },
+   {
+    "start": 269.32,
+    "end": 270.8,
+    "text": "Convert a WPF property."
+   },
+   {
+    "start": 270.8,
+    "end": 275.38,
+    "text": "Use an ordinary auto-property on a class derived from DependencyObject."
+   },
+   {
+    "start": 275.38,
+    "end": 280.8,
+    "text": "Check whether callers depend on a restricted setter before selecting the conversion."
+   },
+   {
+    "start": 282.41,
+    "end": 285.84,
+    "text": "Find a DependencyObject subclass, such as OrderTile."
+   },
+   {
+    "start": 287.19,
+    "end": 290.47,
+    "text": "Place the caret on Label, and press Ctrl+Period."
+   },
+   {
+    "start": 291.67,
+    "end": 295.16,
+    "text": "Choose a dependency property conversion, and inspect the wrapper."
+   },
+   {
+    "start": 296.87,
+    "end": 300.38,
+    "text": "And finally, connect XAML to code with an event handler."
+   },
+   {
+    "start": 301.82,
+    "end": 303.59,
+    "text": "Connect a XAML event handler."
+   },
+   {
+    "start": 303.59,
+    "end": 306.75,
+    "text": "Use the root class and a compatible instance method."
+   },
+   {
+    "start": 306.75,
+    "end": 309.37,
+    "text": "If the name is missing, generate a handler,"
+   },
+   {
+    "start": 309.37,
+    "end": 312.72,
+    "text": "and inspect the code-behind before saving both buffers."
+   },
+   {
+    "start": 314.42,
+    "end": 316.98,
+    "text": "Check the Click value and handler name in XAML."
+   },
+   {
+    "start": 318.33,
+    "end": 319.65,
+    "text": "Open the diagnostic."
+   },
+   {
+    "start": 319.65,
+    "end": 322.76,
+    "text": "Press Ctrl+Period to create the missing method."
+   },
+   {
+    "start": 324.09,
+    "end": 326.86,
+    "text": "Verify the generated signature in the code-behind."
+   },
+   {
+    "start": 328.57,
+    "end": 330.26,
+    "text": "That's the rest of the editor."
+   },
+   {
+    "start": 330.26,
+    "end": 334.43,
+    "text": "Each topic also has its own page in the guide, with the steps written out."
+   }
+  ]
+ },
+ "xaml": {
+  "seconds": 613.22,
+  "title": "Authoring XAML",
+  "topics": [
+   {
+    "id": "toolbox",
+    "title": "Insert a control",
+    "start": 0.0
+   },
+   {
+    "id": "abbreviations",
+    "title": "Expand a XAML abbreviation",
+    "start": 57.47
+   },
+   {
+    "id": "properties",
+    "title": "Set padding on a button",
+    "start": 90.6
+   },
+   {
+    "id": "binding",
+    "title": "Build a binding",
+    "start": 124.05
+   },
+   {
+    "id": "bindsource",
+    "title": "Bind to another element",
+    "start": 219.18
+   },
+   {
+    "id": "grid",
+    "title": "Insert a grid row",
+    "start": 292.08
+   },
+   {
+    "id": "extract",
+    "title": "Extract a UserControl",
+    "start": 326.67
+   },
+   {
+    "id": "template",
+    "title": "Customize a control template",
+    "start": 362.35
+   },
+   {
+    "id": "colour",
+    "title": "Trace a colour to its source",
+    "start": 397.08
+   },
+   {
+    "id": "svg",
+    "title": "Turn SVG into a WPF resource",
+    "start": 429.25
+   },
+   {
+    "id": "localise",
+    "title": "Move visible text into resources",
+    "start": 464.15
+   },
+   {
+    "id": "cleanup-xaml",
+    "title": "Find repeated values and unused resources",
+    "start": 497.92
+   },
+   {
+    "id": "names",
+    "title": "Rename a named element",
+    "start": 533.38
+   },
+   {
+    "id": "app-keys",
+    "title": "Audit the app’s keyboard shortcuts",
+    "start": 571.55
+   }
+  ],
+  "cues": [
+   {
+    "start": 0.8,
+    "end": 2.67,
+    "text": "This tour covers writing XAML,"
+   },
+   {
+    "start": 2.67,
+    "end": 7.23,
+    "text": "from inserting a control to cleaning up the resources of a whole project."
+   },
+   {
+    "start": 8.48,
+    "end": 9.49,
+    "text": "Insert a control."
+   },
+   {
+    "start": 9.49,
+    "end": 12.74,
+    "text": "Insert control lists WPF's controls and common layouts,"
+   },
+   {
+    "start": 12.74,
+    "end": 17.3,
+    "text": "and writes the one you pick with its bindings filled in from your view model."
+   },
+   {
+    "start": 18.1,
+    "end": 21.43,
+    "text": "Put the caret at the end of the Review button's line,"
+   },
+   {
+    "start": 21.43,
+    "end": 26.57,
+    "text": "inside the StackPanel that holds the buttons, and choose WPF, then Insert control."
+   },
+   {
+    "start": 27.37,
+    "end": 29.24,
+    "text": "Type button to narrow the list."
+   },
+   {
+    "start": 29.24,
+    "end": 31.95,
+    "text": "The right side shows the XAML it will insert."
+   },
+   {
+    "start": 32.75,
+    "end": 34.28,
+    "text": "Check the proposed binding."
+   },
+   {
+    "start": 34.28,
+    "end": 38.82,
+    "text": "The note at the bottom says the bindings use the properties of CounterViewModel,"
+   },
+   {
+    "start": 38.82,
+    "end": 41.88,
+    "text": "so the command is IncrementCommand, not a placeholder."
+   },
+   {
+    "start": 42.68,
+    "end": 44.35,
+    "text": "Press Enter to insert it."
+   },
+   {
+    "start": 44.35,
+    "end": 49.97,
+    "text": "Its text is selected, so type Add another, then press Tab to move on to the command."
+   },
+   {
+    "start": 50.77,
+    "end": 56.0,
+    "text": "Press Enter to finish, and press Shift+F7 to see the new button beside the others."
+   },
+   {
+    "start": 57.87,
+    "end": 59.63,
+    "text": "The toolbox is one way in."
+   },
+   {
+    "start": 59.63,
+    "end": 61.88,
+    "text": "Typing an abbreviation is faster."
+   },
+   {
+    "start": 63.3,
+    "end": 65.69,
+    "text": "Expand an abbreviation into markup."
+   },
+   {
+    "start": 65.69,
+    "end": 67.74,
+    "text": "Try one in an empty container."
+   },
+   {
+    "start": 67.74,
+    "end": 71.97,
+    "text": "The greater-than sign nests controls, and plus adds a sibling."
+   },
+   {
+    "start": 71.97,
+    "end": 74.84,
+    "text": "Undo once if the expanded layout is wrong."
+   },
+   {
+    "start": 76.49,
+    "end": 79.45,
+    "text": "Type the abbreviation between tags, and select it."
+   },
+   {
+    "start": 80.88,
+    "end": 84.15,
+    "text": "Press Alt+Shift+E to expand the StackPanel."
+   },
+   {
+    "start": 85.38,
+    "end": 86.71,
+    "text": "Check both buttons."
+   },
+   {
+    "start": 86.71,
+    "end": 89.3,
+    "text": "Edit the labels, and format the file."
+   },
+   {
+    "start": 91.0,
+    "end": 93.67,
+    "text": "With a control in place, set its properties."
+   },
+   {
+    "start": 95.07,
+    "end": 96.92,
+    "text": "Set padding on a button."
+   },
+   {
+    "start": 96.92,
+    "end": 99.01,
+    "text": "Put the caret on Add order."
+   },
+   {
+    "start": 99.01,
+    "end": 105.57,
+    "text": "In the grid, 16 comma 6 means 16 on each horizontal side and 6 on each vertical side."
+   },
+   {
+    "start": 105.57,
+    "end": 108.43,
+    "text": "Check the markup after experimenting."
+   },
+   {
+    "start": 110.15,
+    "end": 113.75,
+    "text": "Put the caret inside the Button start tag, and press F4."
+   },
+   {
+    "start": 115.2,
+    "end": 117.66,
+    "text": "Look at the properties the element already sets."
+   },
+   {
+    "start": 118.85,
+    "end": 120.13,
+    "text": "Filter by Padding."
+   },
+   {
+    "start": 120.13,
+    "end": 122.75,
+    "text": "Edit the sides, and check the source."
+   },
+   {
+    "start": 124.58,
+    "end": 127.8,
+    "text": "Next, connect a property to your data with a binding."
+   },
+   {
+    "start": 129.08,
+    "end": 130.14,
+    "text": "Build a binding."
+   },
+   {
+    "start": 130.14,
+    "end": 135.35,
+    "text": "The binding builder turns a binding into a form: you pick its source, its path,"
+   },
+   {
+    "start": 135.35,
+    "end": 140.37,
+    "text": "its mode and its format from lists, and see the markup before it is written."
+   },
+   {
+    "start": 141.17,
+    "end": 146.07,
+    "text": "Put the caret in the Text binding of the TextBlock that shows the count,"
+   },
+   {
+    "start": 146.07,
+    "end": 148.39,
+    "text": "and choose WPF, then Edit binding."
+   },
+   {
+    "start": 149.19,
+    "end": 151.95,
+    "text": "The form reads the binding as it is written."
+   },
+   {
+    "start": 151.95,
+    "end": 155.08,
+    "text": "Its source is the data context, its path is Count,"
+   },
+   {
+    "start": 155.08,
+    "end": 158.72,
+    "text": "and the type underneath, int, comes from CounterViewModel."
+   },
+   {
+    "start": 159.52,
+    "end": 164.02,
+    "text": "Open Source to see where a value can come from: the data context,"
+   },
+   {
+    "start": 164.02,
+    "end": 169.69,
+    "text": "another element by its name, a relative source such as an ancestor, or a resource."
+   },
+   {
+    "start": 169.69,
+    "end": 171.21,
+    "text": "Keep the data context."
+   },
+   {
+    "start": 172.01,
+    "end": 172.66,
+    "text": "Open Path."
+   },
+   {
+    "start": 172.66,
+    "end": 176.21,
+    "text": "The suggestions are the properties of CounterViewModel,"
+   },
+   {
+    "start": 176.21,
+    "end": 179.63,
+    "text": "each with its type, read from your code as it is now."
+   },
+   {
+    "start": 179.63,
+    "end": 180.47,
+    "text": "Choose Count."
+   },
+   {
+    "start": 181.27,
+    "end": 185.05,
+    "text": "Mode and Update source start at the property's own defaults."
+   },
+   {
+    "start": 185.05,
+    "end": 187.63,
+    "text": "A TextBlock's Text is one way by default,"
+   },
+   {
+    "start": 187.63,
+    "end": 191.35,
+    "text": "and a count you only show needs nothing more, so keep them."
+   },
+   {
+    "start": 192.15,
+    "end": 195.89,
+    "text": "Type Orders, a colon, and zero in braces as the string format."
+   },
+   {
+    "start": 195.89,
+    "end": 201.37,
+    "text": "The line below it formats a sample number, so you can check the format before you apply it."
+   },
+   {
+    "start": 202.17,
+    "end": 205.89,
+    "text": "The preview is the attribute exactly as Apply will write it."
+   },
+   {
+    "start": 205.89,
+    "end": 206.7,
+    "text": "Choose Apply."
+   },
+   {
+    "start": 207.5,
+    "end": 212.91,
+    "text": "The binding is written into the file as one change, so Ctrl+Z undoes it."
+   },
+   {
+    "start": 212.91,
+    "end": 217.72,
+    "text": "Press Shift+F7 to see the result: the count now reads Orders: 0."
+   },
+   {
+    "start": 219.78,
+    "end": 224.04,
+    "text": "A binding can also read from another element, not only the data context."
+   },
+   {
+    "start": 225.18,
+    "end": 226.68,
+    "text": "Bind to another element."
+   },
+   {
+    "start": 226.68,
+    "end": 232.06,
+    "text": "A binding can read from something other than the data context: an element by its name,"
+   },
+   {
+    "start": 232.06,
+    "end": 236.07,
+    "text": "the element itself, or one that contains it, such as the window."
+   },
+   {
+    "start": 236.87,
+    "end": 242.73,
+    "text": "Put the caret in the heading's text, Open orders, and choose WPF, then Edit binding."
+   },
+   {
+    "start": 242.73,
+    "end": 248.18,
+    "text": "A plain value starts a new binding, and the form says what Apply will replace."
+   },
+   {
+    "start": 248.98,
+    "end": 250.45,
+    "text": "Choose Relative source."
+   },
+   {
+    "start": 250.45,
+    "end": 254.33,
+    "text": "It can be the element itself, or an ancestor of a given type,"
+   },
+   {
+    "start": 254.33,
+    "end": 258.22,
+    "text": "and the ancestor starts as the outermost element: the window."
+   },
+   {
+    "start": 259.02,
+    "end": 260.37,
+    "text": "Open Ancestor type."
+   },
+   {
+    "start": 260.37,
+    "end": 265.21,
+    "text": "It lists the elements above the heading in this file, nearest first."
+   },
+   {
+    "start": 265.21,
+    "end": 268.49,
+    "text": "Keep Window, at level one: the nearest window."
+   },
+   {
+    "start": 269.29,
+    "end": 270.01,
+    "text": "Open Path."
+   },
+   {
+    "start": 270.01,
+    "end": 272.45,
+    "text": "The suggestions follow the source,"
+   },
+   {
+    "start": 272.45,
+    "end": 277.05,
+    "text": "so now they are the window's own properties, each with its type."
+   },
+   {
+    "start": 277.05,
+    "end": 278.56,
+    "text": "Type Title, a string."
+   },
+   {
+    "start": 279.36,
+    "end": 282.71,
+    "text": "The preview shows the binding with its relative source."
+   },
+   {
+    "start": 282.71,
+    "end": 283.5,
+    "text": "Choose Apply."
+   },
+   {
+    "start": 284.3,
+    "end": 285.43,
+    "text": "Press Shift+F7."
+   },
+   {
+    "start": 285.43,
+    "end": 290.63,
+    "text": "In the preview, the heading now shows the window's title, Order desk."
+   },
+   {
+    "start": 292.63,
+    "end": 293.74,
+    "text": "Now for layout."
+   },
+   {
+    "start": 293.74,
+    "end": 297.06,
+    "text": "A grid is easier to change one row at a time."
+   },
+   {
+    "start": 298.32,
+    "end": 299.6,
+    "text": "Insert a grid row."
+   },
+   {
+    "start": 299.6,
+    "end": 301.94,
+    "text": "Make space above the order count."
+   },
+   {
+    "start": 301.94,
+    "end": 303.86,
+    "text": "Grid indices start at zero."
+   },
+   {
+    "start": 303.86,
+    "end": 308.54,
+    "text": "Watch the child list to see why a button moved after an insertion."
+   },
+   {
+    "start": 310.36,
+    "end": 314.78,
+    "text": "Put the caret on the child in row 1, and choose Edit grid rows and columns."
+   },
+   {
+    "start": 316.37,
+    "end": 318.98,
+    "text": "Select row 1, and click Insert above."
+   },
+   {
+    "start": 320.54,
+    "end": 321.76,
+    "text": "Read What moves."
+   },
+   {
+    "start": 321.76,
+    "end": 325.36,
+    "text": "Apply once, or cancel to leave the file intact."
+   },
+   {
+    "start": 327.07,
+    "end": 331.3,
+    "text": "When a view grows too large, move part of it into a control of its own."
+   },
+   {
+    "start": 332.57,
+    "end": 334.0,
+    "text": "Extract a UserControl."
+   },
+   {
+    "start": 334.0,
+    "end": 336.73,
+    "text": "Move the action buttons into OrderActions."
+   },
+   {
+    "start": 336.73,
+    "end": 342.64,
+    "text": "Check any references to names outside the selected panel before you accept a new namescope."
+   },
+   {
+    "start": 342.64,
+    "end": 345.18,
+    "text": "Save the new XAML and code-behind tabs."
+   },
+   {
+    "start": 346.98,
+    "end": 350.22,
+    "text": "Place the caret on the StackPanel that contains both buttons."
+   },
+   {
+    "start": 351.66,
+    "end": 355.08,
+    "text": "Run Extract to UserControl, and choose a destination folder."
+   },
+   {
+    "start": 356.35,
+    "end": 357.8,
+    "text": "Name it OrderActions."
+   },
+   {
+    "start": 357.8,
+    "end": 361.05,
+    "text": "Review the two new files and the original view."
+   },
+   {
+    "start": 362.75,
+    "end": 366.44,
+    "text": "To change how a control looks entirely, customize its template."
+   },
+   {
+    "start": 367.93,
+    "end": 369.71,
+    "text": "Customize a control template."
+   },
+   {
+    "start": 369.71,
+    "end": 374.18,
+    "text": "Use an explicit key to restrict the change to controls that reference it."
+   },
+   {
+    "start": 374.18,
+    "end": 377.43,
+    "text": "Check disabled, pressed and focused states afterward."
+   },
+   {
+    "start": 377.43,
+    "end": 381.11,
+    "text": "Check whether the destination dictionary is actually merged."
+   },
+   {
+    "start": 382.8,
+    "end": 386.03,
+    "text": "Select the Button tag, and run Edit a copy of the template."
+   },
+   {
+    "start": 387.58,
+    "end": 390.21,
+    "text": "Pick the source theme and the destination dictionary."
+   },
+   {
+    "start": 391.45,
+    "end": 393.43,
+    "text": "Use OrderButton as the key."
+   },
+   {
+    "start": 393.43,
+    "end": 395.77,
+    "text": "Review the resource and its use."
+   },
+   {
+    "start": 397.48,
+    "end": 400.57,
+    "text": "Styles and templates can hide where a colour comes from."
+   },
+   {
+    "start": 400.57,
+    "end": 401.84,
+    "text": "Here's how to trace it."
+   },
+   {
+    "start": 403.07,
+    "end": 404.84,
+    "text": "Trace a colour to its source."
+   },
+   {
+    "start": 404.84,
+    "end": 409.16,
+    "text": "Find a foreground colour in XAML, and try a different hue on a literal."
+   },
+   {
+    "start": 409.16,
+    "end": 414.1,
+    "text": "If the swatch takes you to a resource, check the other uses before you change it."
+   },
+   {
+    "start": 415.73,
+    "end": 417.93,
+    "text": "Locate the Foreground value on the heading."
+   },
+   {
+    "start": 419.34,
+    "end": 421.87,
+    "text": "Run Pick colour with the caret in the literal."
+   },
+   {
+    "start": 423.24,
+    "end": 425.44,
+    "text": "Enter accepts the new colour."
+   },
+   {
+    "start": 425.44,
+    "end": 427.95,
+    "text": "Esc keeps the original hex value."
+   },
+   {
+    "start": 429.65,
+    "end": 432.37,
+    "text": "Artwork can come straight from an SVG file."
+   },
+   {
+    "start": 433.8,
+    "end": 436.1,
+    "text": "Turn an SVG into a WPF resource."
+   },
+   {
+    "start": 436.1,
+    "end": 439.27,
+    "text": "Try a small check mark with one filled path."
+   },
+   {
+    "start": 439.27,
+    "end": 441.57,
+    "text": "Pick a descriptive resource key."
+   },
+   {
+    "start": 441.57,
+    "end": 446.54,
+    "text": "Check thin edges against both background colours before inserting it."
+   },
+   {
+    "start": 448.36,
+    "end": 452.71,
+    "text": "Choose Import SVG as XAML, and supply the SVG source."
+   },
+   {
+    "start": 454.2,
+    "end": 457.81,
+    "text": "Choose DrawingImage resource, and set the key to DoneIcon."
+   },
+   {
+    "start": 459.24,
+    "end": 462.84,
+    "text": "Compare the small and large previews before you copy the result."
+   },
+   {
+    "start": 464.55,
+    "end": 469.16,
+    "text": "Before you ship, move visible text into resources so it can be translated."
+   },
+   {
+    "start": 470.53,
+    "end": 472.76,
+    "text": "Move visible text into resources."
+   },
+   {
+    "start": 472.76,
+    "end": 476.8,
+    "text": "Select a resx file with a public strongly typed class first,"
+   },
+   {
+    "start": 476.8,
+    "end": 479.97,
+    "text": "because the scan does not create a missing one."
+   },
+   {
+    "start": 481.6,
+    "end": 485.54,
+    "text": "Run Find XAML text to move to resources, and choose the scope."
+   },
+   {
+    "start": 486.92,
+    "end": 488.04,
+    "text": "Filter by Review."
+   },
+   {
+    "start": 488.04,
+    "end": 490.94,
+    "text": "Check the suggested key and the target file."
+   },
+   {
+    "start": 492.0,
+    "end": 493.86,
+    "text": "Resolve any target warning."
+   },
+   {
+    "start": 493.86,
+    "end": 496.61,
+    "text": "Review the changes before you move text."
+   },
+   {
+    "start": 498.32,
+    "end": 500.39,
+    "text": "Over time resources pile up."
+   },
+   {
+    "start": 500.39,
+    "end": 503.66,
+    "text": "Find the repeats, and the ones nothing uses."
+   },
+   {
+    "start": 504.95,
+    "end": 507.65,
+    "text": "Find repeated values and unused resources."
+   },
+   {
+    "start": 507.65,
+    "end": 511.56,
+    "text": "Lower the minimum occurrence count if you expect two matches."
+   },
+   {
+    "start": 511.56,
+    "end": 515.09,
+    "text": "Look for dynamic resource use before removing anything."
+   },
+   {
+    "start": 515.09,
+    "end": 517.66,
+    "text": "The default minimum is four occurrences."
+   },
+   {
+    "start": 519.28,
+    "end": 521.92,
+    "text": "Run Find repeated XAML values from the palette."
+   },
+   {
+    "start": 523.42,
+    "end": 526.53,
+    "text": "In Cleanup, choose a scope, and set the minimum count."
+   },
+   {
+    "start": 527.53,
+    "end": 528.36,
+    "text": "Select Find."
+   },
+   {
+    "start": 528.36,
+    "end": 532.07,
+    "text": "Inspect the occurrences before you extract a resource."
+   },
+   {
+    "start": 533.78,
+    "end": 537.51,
+    "text": "Renaming an element has to update everything that refers to it."
+   },
+   {
+    "start": 538.88,
+    "end": 540.32,
+    "text": "Rename a named element."
+   },
+   {
+    "start": 540.32,
+    "end": 544.78,
+    "text": "Look for the declaration, its ElementName bindings and the code-behind."
+   },
+   {
+    "start": 544.78,
+    "end": 547.86,
+    "text": "Rebuild before you test the compiled application."
+   },
+   {
+    "start": 547.86,
+    "end": 553.63,
+    "text": "A template has its own namescope and can contain a different element with the same spelling."
+   },
+   {
+    "start": 555.33,
+    "end": 558.79,
+    "text": "Find the x:Name declaration, and check its namescope."
+   },
+   {
+    "start": 560.48,
+    "end": 562.13,
+    "text": "Press Shift+F12."
+   },
+   {
+    "start": 562.13,
+    "end": 565.21,
+    "text": "Inspect both XAML and C# uses."
+   },
+   {
+    "start": 566.64,
+    "end": 570.24,
+    "text": "Press F2, and review the proposed edits in both files."
+   },
+   {
+    "start": 571.95,
+    "end": 575.3,
+    "text": "And last, check the keyboard shortcuts your app defines."
+   },
+   {
+    "start": 576.65,
+    "end": 579.0,
+    "text": "Audit your app's keyboard shortcuts."
+   },
+   {
+    "start": 579.0,
+    "end": 583.51,
+    "text": "To reassign a command in the IDE, use Keyboard shortcuts in Settings."
+   },
+   {
+    "start": 583.51,
+    "end": 587.23,
+    "text": "Check the selected window before you copy a free gesture."
+   },
+   {
+    "start": 589.14,
+    "end": 592.54,
+    "text": "Run Keyboard map of this app in a WPF workspace."
+   },
+   {
+    "start": 594.2,
+    "end": 598.34,
+    "text": "Find Ctrl+N and its command in MainWindow.xaml."
+   },
+   {
+    "start": 600.05,
+    "end": 603.77,
+    "text": "Add Alt, and compare the available keys in the selected scope."
+   },
+   {
+    "start": 605.48,
+    "end": 606.86,
+    "text": "That's XAML authoring."
+   },
+   {
+    "start": 606.86,
+    "end": 611.47,
+    "text": "Each topic also has its own page in the guide, with the steps written out."
+   }
+  ]
+ },
+ "preview": {
+  "seconds": 389.6,
+  "title": "Preview and live inspection",
+  "topics": [
+   {
+    "id": "split",
+    "title": "Preview XAML beside its source",
+    "start": 0.0
+   },
+   {
+    "id": "scenarios",
+    "title": "Preview different data states",
+    "start": 45.9
+   },
+   {
+    "id": "variants",
+    "title": "Check several cultures side by side",
+    "start": 77.75
+   },
+   {
+    "id": "layout",
+    "title": "Move a control on the canvas",
+    "start": 114.25
+   },
+   {
+    "id": "snapshots",
+    "title": "Catch visual regressions",
+    "start": 146.83
+   },
+   {
+    "id": "accessibility",
+    "title": "Check XAML beyond the open tab",
+    "start": 179.25
+   },
+   {
+    "id": "live",
+    "title": "Pick a running element",
+    "start": 211.43
+   },
+   {
+    "id": "bindings",
+    "title": "Locate a broken binding",
+    "start": 246.02
+   },
+   {
+    "id": "appearance",
+    "title": "Try a temporary property value",
+    "start": 316.47
+   },
+   {
+    "id": "xaml-hot-reload",
+    "title": "Update a running view",
+    "start": 349.13
+   }
+  ],
+  "cues": [
+   {
+    "start": 0.8,
+    "end": 4.63,
+    "text": "This tour covers previews: seeing your XAML as you write it,"
+   },
+   {
+    "start": 4.63,
+    "end": 6.99,
+    "text": "and inspecting the app while it runs."
+   },
+   {
+    "start": 8.08,
+    "end": 10.06,
+    "text": "Preview XAML beside its source."
+   },
+   {
+    "start": 10.06,
+    "end": 14.35,
+    "text": "A split shows the view your markup makes next to the markup itself,"
+   },
+   {
+    "start": 14.35,
+    "end": 16.4,
+    "text": "and the view follows your edits."
+   },
+   {
+    "start": 17.2,
+    "end": 23.79,
+    "text": "Build the project once, so that its types are known, then press Shift+F7 to split the document."
+   },
+   {
+    "start": 24.59,
+    "end": 27.19,
+    "text": "Compare the view with its markup: the heading,"
+   },
+   {
+    "start": 27.19,
+    "end": 30.08,
+    "text": "the count from the view model, and the two buttons."
+   },
+   {
+    "start": 30.88,
+    "end": 33.78,
+    "text": "Edit the markup, and the view follows it."
+   },
+   {
+    "start": 33.78,
+    "end": 36.18,
+    "text": "Rename the heading Orders to ship."
+   },
+   {
+    "start": 36.98,
+    "end": 40.49,
+    "text": "Choose Turn the split to put the view under the markup."
+   },
+   {
+    "start": 40.49,
+    "end": 44.44,
+    "text": "Open designer, beside it, adds the full outline and inspector."
+   },
+   {
+    "start": 46.3,
+    "end": 50.41,
+    "text": "A preview is only as good as its data, so try a few states."
+   },
+   {
+    "start": 51.65,
+    "end": 53.56,
+    "text": "Preview different data states."
+   },
+   {
+    "start": 53.56,
+    "end": 56.5,
+    "text": "Use CounterApp to compare Initial and Counted."
+   },
+   {
+    "start": 56.5,
+    "end": 60.52,
+    "text": "For an error state, choose a scenario supplied by that project."
+   },
+   {
+    "start": 60.52,
+    "end": 62.82,
+    "text": "Build factories before you run them."
+   },
+   {
+    "start": 64.54,
+    "end": 67.23,
+    "text": "Open the XAML designer, and choose a source preview."
+   },
+   {
+    "start": 68.66,
+    "end": 70.59,
+    "text": "Select a scenario, and refresh."
+   },
+   {
+    "start": 70.59,
+    "end": 72.28,
+    "text": "Check the text in the view."
+   },
+   {
+    "start": 73.67,
+    "end": 76.45,
+    "text": "Switch to a compiled preview to check the built view."
+   },
+   {
+    "start": 78.15,
+    "end": 80.59,
+    "text": "Culture changes text and layout too."
+   },
+   {
+    "start": 80.59,
+    "end": 82.55,
+    "text": "Compare several side by side."
+   },
+   {
+    "start": 83.82,
+    "end": 86.17,
+    "text": "Check several cultures side by side."
+   },
+   {
+    "start": 86.17,
+    "end": 89.57,
+    "text": "Compare text lengths and alignment before a release."
+   },
+   {
+    "start": 89.57,
+    "end": 93.88,
+    "text": "A culture changes resources only when matching translations exist."
+   },
+   {
+    "start": 93.88,
+    "end": 97.08,
+    "text": "Identical labels can be correct for literal text."
+   },
+   {
+    "start": 98.66,
+    "end": 100.13,
+    "text": "Open Preview variants."
+   },
+   {
+    "start": 100.13,
+    "end": 102.21,
+    "text": "Choose Culture across the grid."
+   },
+   {
+    "start": 103.69,
+    "end": 107.21,
+    "text": "Select cultures, check the tile count, and choose Render."
+   },
+   {
+    "start": 108.52,
+    "end": 109.92,
+    "text": "Compare the tiles."
+   },
+   {
+    "start": 109.92,
+    "end": 112.94,
+    "text": "Open one at 100% to check for clipping."
+   },
+   {
+    "start": 114.65,
+    "end": 116.36,
+    "text": "The preview isn't read-only."
+   },
+   {
+    "start": 116.36,
+    "end": 118.56,
+    "text": "You can move controls on the canvas."
+   },
+   {
+    "start": 119.92,
+    "end": 121.8,
+    "text": "Move a control on the canvas."
+   },
+   {
+    "start": 121.8,
+    "end": 126.08,
+    "text": "Work on a supported child and inspect the proposed layout changes."
+   },
+   {
+    "start": 126.08,
+    "end": 129.14,
+    "text": "Margins and alignment can both affect position."
+   },
+   {
+    "start": 129.14,
+    "end": 132.25,
+    "text": "Cancel if the edit moves a sibling unexpectedly."
+   },
+   {
+    "start": 133.88,
+    "end": 136.93,
+    "text": "Select the element, and inspect its Layout details."
+   },
+   {
+    "start": 138.34,
+    "end": 141.37,
+    "text": "Choose Edit layout, and adjust the selected bounds."
+   },
+   {
+    "start": 142.54,
+    "end": 145.52,
+    "text": "Compare the XAML on both sides before you apply."
+   },
+   {
+    "start": 147.23,
+    "end": 151.19,
+    "text": "To catch changes you didn't mean to make, keep visual snapshots."
+   },
+   {
+    "start": 152.42,
+    "end": 154.1,
+    "text": "Catch visual regressions."
+   },
+   {
+    "start": 154.1,
+    "end": 157.25,
+    "text": "Use a stable scenario, artboard size and theme."
+   },
+   {
+    "start": 157.25,
+    "end": 159.53,
+    "text": "Approve a known-good render first."
+   },
+   {
+    "start": 159.53,
+    "end": 164.56,
+    "text": "Keep the baseline unchanged while you investigate an unexpected difference."
+   },
+   {
+    "start": 166.29,
+    "end": 169.01,
+    "text": "Open the view, and choose the scenario to preserve."
+   },
+   {
+    "start": 170.57,
+    "end": 173.17,
+    "text": "Use Approve snapshot in the designer controls."
+   },
+   {
+    "start": 174.61,
+    "end": 177.94,
+    "text": "Run Compare all view snapshots after you edit the view."
+   },
+   {
+    "start": 179.65,
+    "end": 184.36,
+    "text": "Next, check accessibility across the project, not just the open file."
+   },
+   {
+    "start": 185.8,
+    "end": 187.61,
+    "text": "Check XAML beyond the open tab."
+   },
+   {
+    "start": 187.61,
+    "end": 190.59,
+    "text": "Treat the accessibility report as a starting point."
+   },
+   {
+    "start": 190.59,
+    "end": 195.32,
+    "text": "Test keyboard navigation and screen reader output in the running application too."
+   },
+   {
+    "start": 196.81,
+    "end": 201.25,
+    "text": "In Problems, choose Check XAML, and inspect the project column."
+   },
+   {
+    "start": 202.46,
+    "end": 205.69,
+    "text": "Run Accessibility report, and read the finding counts."
+   },
+   {
+    "start": 206.78,
+    "end": 210.12,
+    "text": "Use Copy as Markdown to share the report with a reviewer."
+   },
+   {
+    "start": 211.83,
+    "end": 215.42,
+    "text": "Now let's switch to a running app, and pick an element in it."
+   },
+   {
+    "start": 216.87,
+    "end": 218.33,
+    "text": "Pick a running element."
+   },
+   {
+    "start": 218.33,
+    "end": 221.14,
+    "text": "Start a trusted WPF project with inspection."
+   },
+   {
+    "start": 221.14,
+    "end": 224.76,
+    "text": "Use the picker when several controls share the same text."
+   },
+   {
+    "start": 224.76,
+    "end": 229.03,
+    "text": "Confirm the selected instance in the tree before tracing a binding."
+   },
+   {
+    "start": 230.84,
+    "end": 234.65,
+    "text": "Start Run with XAML inspection, and open Live XAML."
+   },
+   {
+    "start": 236.22,
+    "end": 237.49,
+    "text": "Choose Pick from app."
+   },
+   {
+    "start": 237.49,
+    "end": 239.96,
+    "text": "Select the control in the running window."
+   },
+   {
+    "start": 241.44,
+    "end": 244.71,
+    "text": "Read its binding source, and open the matching declaration."
+   },
+   {
+    "start": 246.42,
+    "end": 250.78,
+    "text": "Bindings fail quietly, so the preview shows you where one breaks."
+   },
+   {
+    "start": 251.93,
+    "end": 253.48,
+    "text": "Locate a broken binding."
+   },
+   {
+    "start": 253.48,
+    "end": 257.43,
+    "text": "A path that matches nothing fails quietly in the running app,"
+   },
+   {
+    "start": 257.43,
+    "end": 261.58,
+    "text": "so WpfStudio checks each path against its source while you edit,"
+   },
+   {
+    "start": 261.58,
+    "end": 264.04,
+    "text": "and the preview shows where it breaks."
+   },
+   {
+    "start": 264.84,
+    "end": 268.2,
+    "text": "Misspell Count as Cuont in the count's Text binding."
+   },
+   {
+    "start": 268.2,
+    "end": 271.23,
+    "text": "Within a moment, a warning underlines the name."
+   },
+   {
+    "start": 272.03,
+    "end": 272.78,
+    "text": "Point at it."
+   },
+   {
+    "start": 272.78,
+    "end": 275.36,
+    "text": "The binding's source is CounterViewModel,"
+   },
+   {
+    "start": 275.36,
+    "end": 279.58,
+    "text": "which has no property called Cuont, and the warning suggests Count."
+   },
+   {
+    "start": 280.38,
+    "end": 285.09,
+    "text": "Problems lists the warning with its file and line, and a double-click takes you to it."
+   },
+   {
+    "start": 285.89,
+    "end": 287.48,
+    "text": "Open the XAML designer."
+   },
+   {
+    "start": 287.48,
+    "end": 289.97,
+    "text": "In its preview the count is missing,"
+   },
+   {
+    "start": 289.97,
+    "end": 294.61,
+    "text": "and the Diagnostics tab has the error WPF reported for the binding."
+   },
+   {
+    "start": 295.41,
+    "end": 297.03,
+    "text": "Choose Explain binding."
+   },
+   {
+    "start": 297.03,
+    "end": 300.61,
+    "text": "The Bindings tab shows the path one step at a time,"
+   },
+   {
+    "start": 300.61,
+    "end": 303.92,
+    "text": "and where it stops: Cuont, on CounterViewModel."
+   },
+   {
+    "start": 304.72,
+    "end": 309.46,
+    "text": "Choose Show binding XAML, and the editor selects the binding the preview used."
+   },
+   {
+    "start": 309.46,
+    "end": 311.04,
+    "text": "Correct the name to Count."
+   },
+   {
+    "start": 311.84,
+    "end": 315.0,
+    "text": "The warning clears, and the preview shows the count again."
+   },
+   {
+    "start": 316.87,
+    "end": 320.83,
+    "text": "To try a fix without restarting, change a property value for now."
+   },
+   {
+    "start": 322.22,
+    "end": 324.28,
+    "text": "Try a temporary property value."
+   },
+   {
+    "start": 324.28,
+    "end": 327.74,
+    "text": "Use a temporary override to isolate a style problem."
+   },
+   {
+    "start": 327.74,
+    "end": 331.87,
+    "text": "Applying a literal to source can replace the original binding."
+   },
+   {
+    "start": 331.87,
+    "end": 333.6,
+    "text": "Keep that binding in mind."
+   },
+   {
+    "start": 335.24,
+    "end": 337.61,
+    "text": "Check Appearance to see which value wins."
+   },
+   {
+    "start": 339.19,
+    "end": 342.49,
+    "text": "In Live XAML, validate a temporary value, and try it."
+   },
+   {
+    "start": 343.97,
+    "end": 347.82,
+    "text": "Reset the override, or review the source diff before you apply."
+   },
+   {
+    "start": 349.53,
+    "end": 352.72,
+    "text": "And to keep your edits, update the running view in place."
+   },
+   {
+    "start": 354.08,
+    "end": 355.5,
+    "text": "Update a running view."
+   },
+   {
+    "start": 355.5,
+    "end": 358.68,
+    "text": "Build and launch with inspection before you edit."
+   },
+   {
+    "start": 358.68,
+    "end": 363.92,
+    "text": "Change the heading text or margin first, and keep Verify source on build enabled."
+   },
+   {
+    "start": 365.59,
+    "end": 367.5,
+    "text": "Start with XAML inspection."
+   },
+   {
+    "start": 367.5,
+    "end": 369.55,
+    "text": "Keep XAML Hot Reload enabled."
+   },
+   {
+    "start": 370.85,
+    "end": 374.19,
+    "text": "Edit a supported property, and pause or save the file."
+   },
+   {
+    "start": 375.3,
+    "end": 377.19,
+    "text": "Verify the running instance."
+   },
+   {
+    "start": 377.19,
+    "end": 379.68,
+    "text": "Rebuild if source verification fails."
+   },
+   {
+    "start": 381.4,
+    "end": 383.53,
+    "text": "That's previews and live inspection."
+   },
+   {
+    "start": 383.53,
+    "end": 387.9,
+    "text": "Each topic also has its own page in the guide, with the steps written out."
+   }
+  ]
+ },
+ "projects": {
+  "seconds": 358.57,
+  "title": "Projects, packages and builds",
+  "topics": [
+   {
+    "id": "project",
+    "title": "Check project and launch settings",
+    "start": 0.0
+   },
+   {
+    "id": "startup",
+    "title": "Define a startup set",
+    "start": 38.02
+   },
+   {
+    "id": "dependencies",
+    "title": "Trace a project dependency",
+    "start": 72.67
+   },
+   {
+    "id": "packages",
+    "title": "Search package sources",
+    "start": 104.92
+   },
+   {
+    "id": "secrets",
+    "title": "Enable project user secrets",
+    "start": 140.13
+   },
+   {
+    "id": "services",
+    "title": "Inspect dependency injection",
+    "start": 175.42
+   },
+   {
+    "id": "migrations",
+    "title": "Check EF Core migration prerequisites",
+    "start": 209.67
+   },
+   {
+    "id": "timing",
+    "title": "Find where build time went",
+    "start": 245.53
+   },
+   {
+    "id": "publish",
+    "title": "Prepare a folder publish",
+    "start": 313.22
+   }
+  ],
+  "cues": [
+   {
+    "start": 0.8,
+    "end": 7.09,
+    "text": "This tour covers projects: their settings, packages and services, then builds and publishing."
+   },
+   {
+    "start": 8.47,
+    "end": 10.35,
+    "text": "Check project and launch settings."
+   },
+   {
+    "start": 10.35,
+    "end": 14.44,
+    "text": "Use a project's Application page to confirm its output type and framework."
+   },
+   {
+    "start": 14.44,
+    "end": 20.08,
+    "text": "A solution with several applications can build correctly while the toolbar starts a different project."
+   },
+   {
+    "start": 21.73,
+    "end": 25.54,
+    "text": "Press Alt+Enter on a project to open Project properties."
+   },
+   {
+    "start": 26.68,
+    "end": 30.14,
+    "text": "Check the project, the output type and the target framework."
+   },
+   {
+    "start": 31.2,
+    "end": 33.99,
+    "text": "Open Debug to inspect the launch profiles."
+   },
+   {
+    "start": 33.99,
+    "end": 36.71,
+    "text": "Review any edits before you choose Apply."
+   },
+   {
+    "start": 38.42,
+    "end": 41.97,
+    "text": "With one project set up, decide which projects start together."
+   },
+   {
+    "start": 43.2,
+    "end": 44.62,
+    "text": "Define a startup set."
+   },
+   {
+    "start": 44.62,
+    "end": 48.19,
+    "text": "For a desktop client and an API, start the API first."
+   },
+   {
+    "start": 48.19,
+    "end": 52.99,
+    "text": "Choose Start without debugging for the component you will only observe."
+   },
+   {
+    "start": 52.99,
+    "end": 56.97,
+    "text": "Verify the service is ready before making a client request."
+   },
+   {
+    "start": 58.97,
+    "end": 61.75,
+    "text": "Open Choose startup projects from the command palette."
+   },
+   {
+    "start": 63.26,
+    "end": 66.83,
+    "text": "Choose a launch action and a profile for each runnable project."
+   },
+   {
+    "start": 68.24,
+    "end": 71.36,
+    "text": "Name the set, and check its order before you use it."
+   },
+   {
+    "start": 73.21,
+    "end": 76.19,
+    "text": "Next, trace how the projects depend on each other."
+   },
+   {
+    "start": 77.45,
+    "end": 79.17,
+    "text": "Trace a project dependency."
+   },
+   {
+    "start": 79.17,
+    "end": 82.1,
+    "text": "Check why a package exists before removing it."
+   },
+   {
+    "start": 82.1,
+    "end": 85.79,
+    "text": "Follow a direct dependency down to the transitive package."
+   },
+   {
+    "start": 85.79,
+    "end": 89.29,
+    "text": "A dependency loaded through reflection can look unused."
+   },
+   {
+    "start": 91.09,
+    "end": 93.72,
+    "text": "Find the installed package in NuGet packages."
+   },
+   {
+    "start": 95.23,
+    "end": 97.86,
+    "text": "Open Project dependencies and expand the project."
+   },
+   {
+    "start": 99.25,
+    "end": 103.61,
+    "text": "Select CommunityToolkit.Mvvm to see which project uses it."
+   },
+   {
+    "start": 105.32,
+    "end": 109.74,
+    "text": "Dependencies also come from packages, so search the package sources."
+   },
+   {
+    "start": 110.98,
+    "end": 112.44,
+    "text": "Search package sources."
+   },
+   {
+    "start": 112.44,
+    "end": 117.15,
+    "text": "Use a local folder or a configured development feed for internal packages."
+   },
+   {
+    "start": 117.15,
+    "end": 122.68,
+    "text": "If a package appears under All sources, check the source and version before installing."
+   },
+   {
+    "start": 124.48,
+    "end": 127.03,
+    "text": "Open NuGet packages and select a project."
+   },
+   {
+    "start": 128.48,
+    "end": 132.58,
+    "text": "Check Installed and Updates, then open Sources to review the feeds."
+   },
+   {
+    "start": 134.01,
+    "end": 135.38,
+    "text": "Choose a browse source."
+   },
+   {
+    "start": 135.38,
+    "end": 138.82,
+    "text": "Inspect the version and mapping before you choose Install."
+   },
+   {
+    "start": 140.53,
+    "end": 143.84,
+    "text": "Keep credentials out of source control with user secrets."
+   },
+   {
+    "start": 145.23,
+    "end": 147.06,
+    "text": "Enable project user secrets."
+   },
+   {
+    "start": 147.06,
+    "end": 149.09,
+    "text": "Start in a development project."
+   },
+   {
+    "start": 149.09,
+    "end": 152.17,
+    "text": "An ID in the project file identifies the store."
+   },
+   {
+    "start": 152.17,
+    "end": 156.82,
+    "text": "The application still needs configuration support to load those values."
+   },
+   {
+    "start": 156.82,
+    "end": 159.44,
+    "text": "This tour stops before enabling storage."
+   },
+   {
+    "start": 161.3,
+    "end": 164.06,
+    "text": "Choose Manage user secrets from the command palette."
+   },
+   {
+    "start": 165.49,
+    "end": 169.15,
+    "text": "Check the selected project, and whether it has a user secrets ID."
+   },
+   {
+    "start": 170.49,
+    "end": 174.11,
+    "text": "Choose Enable user secrets, and review the project edit."
+   },
+   {
+    "start": 175.82,
+    "end": 179.4,
+    "text": "At run time, dependency injection wires everything up."
+   },
+   {
+    "start": 179.4,
+    "end": 181.05,
+    "text": "Here's how to inspect it."
+   },
+   {
+    "start": 182.28,
+    "end": 184.1,
+    "text": "Inspect dependency injection."
+   },
+   {
+    "start": 184.1,
+    "end": 186.41,
+    "text": "Find the implementation of OrderDesk."
+   },
+   {
+    "start": 186.41,
+    "end": 188.42,
+    "text": "If you expect a single instance,"
+   },
+   {
+    "start": 188.42,
+    "end": 193.18,
+    "text": "verify the lifetime and check for registrations that occur later in startup."
+   },
+   {
+    "start": 194.86,
+    "end": 198.33,
+    "text": "Locate the AddSingleton and AddTransient registrations."
+   },
+   {
+    "start": 199.76,
+    "end": 202.65,
+    "text": "Open Service registrations and compare the lifetimes."
+   },
+   {
+    "start": 204.03,
+    "end": 208.36,
+    "text": "Filter by OrderDesk, then press Enter on its row to reach the registration."
+   },
+   {
+    "start": 210.07,
+    "end": 213.64,
+    "text": "If the app uses a database, check what its migrations need."
+   },
+   {
+    "start": 215.1,
+    "end": 217.53,
+    "text": "Check EF Core migration prerequisites."
+   },
+   {
+    "start": 217.53,
+    "end": 223.41,
+    "text": "Identify the project containing your context and the executable that supplies configuration."
+   },
+   {
+    "start": 223.41,
+    "end": 226.66,
+    "text": "Verify the database target before applying changes."
+   },
+   {
+    "start": 226.66,
+    "end": 229.54,
+    "text": "This example shows a project without EF Core."
+   },
+   {
+    "start": 230.99,
+    "end": 233.53,
+    "text": "Open EF Core migrations from the Tools menu."
+   },
+   {
+    "start": 235.0,
+    "end": 238.49,
+    "text": "Check the project, the startup project and the configuration."
+   },
+   {
+    "start": 239.81,
+    "end": 244.22,
+    "text": "If the list is empty, check the EF Core references and dotnet ef."
+   },
+   {
+    "start": 245.93,
+    "end": 249.2,
+    "text": "When a build feels slow, find out where the time went."
+   },
+   {
+    "start": 250.48,
+    "end": 252.18,
+    "text": "Find where build time went."
+   },
+   {
+    "start": 252.18,
+    "end": 258.11,
+    "text": "A timing report breaks one build down into the projects, targets and tasks that took its time."
+   },
+   {
+    "start": 258.91,
+    "end": 261.88,
+    "text": "Choose Build, then Rebuild with timing report."
+   },
+   {
+    "start": 261.88,
+    "end": 265.88,
+    "text": "It rebuilds exactly what Rebuild would, then opens the report."
+   },
+   {
+    "start": 265.88,
+    "end": 269.69,
+    "text": "Compare a rebuild with a rebuild, and a build with a build."
+   },
+   {
+    "start": 270.49,
+    "end": 274.34,
+    "text": "Read the headline: what was built, and how long it took."
+   },
+   {
+    "start": 274.34,
+    "end": 280.53,
+    "text": "Then What stands out: it names any project or step that took an unusual share of the time,"
+   },
+   {
+    "start": 280.53,
+    "end": 282.25,
+    "text": "or says that nothing did."
+   },
+   {
+    "start": 283.05,
+    "end": 286.58,
+    "text": "Projects shows each project's time, its share of the build,"
+   },
+   {
+    "start": 286.58,
+    "end": 289.39,
+    "text": "and whether it was built or already up to date."
+   },
+   {
+    "start": 289.39,
+    "end": 293.28,
+    "text": "A project's time includes waiting for the projects it references."
+   },
+   {
+    "start": 294.08,
+    "end": 295.89,
+    "text": "Open Targets, then Tasks."
+   },
+   {
+    "start": 295.89,
+    "end": 302.78,
+    "text": "Each row is a step MSBuild ran, with what it does, how long it took, and how many times it ran."
+   },
+   {
+    "start": 303.58,
+    "end": 305.64,
+    "text": "Open Compared with the previous run."
+   },
+   {
+    "start": 305.64,
+    "end": 311.75,
+    "text": "It lists the projects and targets whose time changed the most since the last timed build of the same scope."
+   },
+   {
+    "start": 313.62,
+    "end": 317.04,
+    "text": "And when the app is ready to ship, prepare a folder publish."
+   },
+   {
+    "start": 318.4,
+    "end": 319.96,
+    "text": "Prepare a folder publish."
+   },
+   {
+    "start": 319.96,
+    "end": 322.15,
+    "text": "Build the executable project first."
+   },
+   {
+    "start": 322.15,
+    "end": 324.96,
+    "text": "Use an empty destination for a trial publish,"
+   },
+   {
+    "start": 324.96,
+    "end": 328.28,
+    "text": "and check whether the target machine has the runtime."
+   },
+   {
+    "start": 328.28,
+    "end": 331.84,
+    "text": "This tour previews a package and stops before publishing."
+   },
+   {
+    "start": 333.62,
+    "end": 337.54,
+    "text": "Open Publish, then select the executable project and a profile."
+   },
+   {
+    "start": 339.19,
+    "end": 343.86,
+    "text": "Choose Self-contained, Windows x64 and Produce a single file."
+   },
+   {
+    "start": 345.37,
+    "end": 349.44,
+    "text": "Read the generated command and the output path before you choose Publish."
+   },
+   {
+    "start": 351.15,
+    "end": 352.68,
+    "text": "That's projects and builds."
+   },
+   {
+    "start": 352.68,
+    "end": 356.86,
+    "text": "Each topic also has its own page in the guide, with the steps written out."
+   }
+  ]
+ },
+ "debugging": {
+  "seconds": 411.05,
+  "title": "Debugging and diagnostics",
+  "topics": [
+   {
+    "id": "debug",
+    "title": "Stop at a line of code",
+    "start": 0.0
+   },
+   {
+    "id": "inline",
+    "title": "Read inline values at a stop",
+    "start": 36.27
+   },
+   {
+    "id": "stepping",
+    "title": "Step through code in a running app",
+    "start": 70.68
+   },
+   {
+    "id": "threads",
+    "title": "Trace a blocked UI thread",
+    "start": 235.77
+   },
+   {
+    "id": "visualiser",
+    "title": "Inspect a JSON string",
+    "start": 304.48
+   },
+   {
+    "id": "logs",
+    "title": "Group recurring log messages",
+    "start": 338.98
+   },
+   {
+    "id": "hot-reload",
+    "title": "Run C# with Hot Reload",
+    "start": 370.92
+   }
+  ],
+  "cues": [
+   {
+    "start": 0.8,
+    "end": 5.9,
+    "text": "This tour covers debugging, from a first breakpoint to tracing a frozen UI thread."
+   },
+   {
+    "start": 7.35,
+    "end": 8.81,
+    "text": "Stop at a line of code."
+   },
+   {
+    "start": 8.81,
+    "end": 12.49,
+    "text": "Use CounterApp, with a breakpoint on Count++ in Increment."
+   },
+   {
+    "start": 12.49,
+    "end": 17.76,
+    "text": "If the button does nothing, verify the startup project and the breakpoint location."
+   },
+   {
+    "start": 19.68,
+    "end": 23.55,
+    "text": "Place the caret on Count++ in CounterApp, and press F9."
+   },
+   {
+    "start": 25.63,
+    "end": 28.77,
+    "text": "Press F5, then click Increment in the running app."
+   },
+   {
+    "start": 30.49,
+    "end": 32.85,
+    "text": "Inspect the breakpoint list."
+   },
+   {
+    "start": 32.85,
+    "end": 34.95,
+    "text": "Shift+F5 stops debugging."
+   },
+   {
+    "start": 36.67,
+    "end": 39.86,
+    "text": "Once you're stopped, the values are right there in the editor."
+   },
+   {
+    "start": 41.3,
+    "end": 43.08,
+    "text": "Read inline values at a stop."
+   },
+   {
+    "start": 43.08,
+    "end": 46.81,
+    "text": "While paused, compare the arguments of Label with the caller."
+   },
+   {
+    "start": 46.81,
+    "end": 50.79,
+    "text": "Watch for values that change at the next stop in the same method."
+   },
+   {
+    "start": 50.79,
+    "end": 53.49,
+    "text": "This clip shows where to enable the feature."
+   },
+   {
+    "start": 55.19,
+    "end": 58.01,
+    "text": "Set a breakpoint on a line that reads a local variable."
+   },
+   {
+    "start": 59.47,
+    "end": 61.1,
+    "text": "Search for inline values."
+   },
+   {
+    "start": 61.1,
+    "end": 63.9,
+    "text": "If you see Hide, the feature is already on."
+   },
+   {
+    "start": 65.22,
+    "end": 69.38,
+    "text": "When paused, read the values from the signature down to the stopped line."
+   },
+   {
+    "start": 71.21,
+    "end": 76.64,
+    "text": "Now put it together: follow a wrong value through a running app, one line at a time."
+   },
+   {
+    "start": 77.72,
+    "end": 79.83,
+    "text": "Step through code in a running app."
+   },
+   {
+    "start": 79.83,
+    "end": 82.9,
+    "text": "Attach the debugger, stop where a value goes wrong,"
+   },
+   {
+    "start": 82.9,
+    "end": 86.21,
+    "text": "and follow it line by line, without restarting the app."
+   },
+   {
+    "start": 87.01,
+    "end": 92.09,
+    "text": "A customer says order S O 1042 came to exactly 500, and got no discount."
+   },
+   {
+    "start": 92.09,
+    "end": 96.04,
+    "text": "The practice app that made the invoice is still running."
+   },
+   {
+    "start": 96.04,
+    "end": 101.96,
+    "text": "Choose Debug, then Attach to process, pick the app from the list, and choose Attach."
+   },
+   {
+    "start": 102.76,
+    "end": 108.84,
+    "text": "In Invoices.cs, click the margin beside the line that works out the discount, or press F9 on it."
+   },
+   {
+    "start": 108.84,
+    "end": 112.9,
+    "text": "The circle is solid: the breakpoint is bound in the running app."
+   },
+   {
+    "start": 113.7,
+    "end": 116.38,
+    "text": "Now the app builds that order's invoice again,"
+   },
+   {
+    "start": 116.38,
+    "end": 119.3,
+    "text": "and stops on the breakpoint, before the line runs."
+   },
+   {
+    "start": 119.3,
+    "end": 122.27,
+    "text": "The arrow in the margin marks the next line to run."
+   },
+   {
+    "start": 123.07,
+    "end": 128.43,
+    "text": "Each variable's value shows after the lines that use it, and Locals lists them all."
+   },
+   {
+    "start": 128.43,
+    "end": 130.82,
+    "text": "The subtotal is 500, as it should be."
+   },
+   {
+    "start": 130.82,
+    "end": 134.63,
+    "text": "The discount is still 0, because this line has not run yet."
+   },
+   {
+    "start": 135.43,
+    "end": 140.49,
+    "text": "Choose Step into, or press F11, to follow the call into VolumeDiscount."
+   },
+   {
+    "start": 141.29,
+    "end": 143.75,
+    "text": "Step over runs one line at a time."
+   },
+   {
+    "start": 143.75,
+    "end": 148.08,
+    "text": "The comment says orders of 500 or more get five percent off,"
+   },
+   {
+    "start": 148.08,
+    "end": 150.68,
+    "text": "but the code asks for more than 500."
+   },
+   {
+    "start": 150.68,
+    "end": 152.92,
+    "text": "So for this order it returns 0."
+   },
+   {
+    "start": 153.72,
+    "end": 155.62,
+    "text": "Step out returns to Build."
+   },
+   {
+    "start": 155.62,
+    "end": 161.23,
+    "text": "In the Immediate window you can call the method yourself: for 500 it gives 0,"
+   },
+   {
+    "start": 161.23,
+    "end": 163.56,
+    "text": "and for 501 it gives a discount."
+   },
+   {
+    "start": 164.36,
+    "end": 172.19,
+    "text": "Add a watch to keep an expression in view as you step: subtotal times 0.05 is the 25 this order should get off."
+   },
+   {
+    "start": 172.99,
+    "end": 175.81,
+    "text": "Step over the call, and the discount is 0."
+   },
+   {
+    "start": 175.81,
+    "end": 180.18,
+    "text": "To see what the rest of the invoice does with the right discount,"
+   },
+   {
+    "start": 180.18,
+    "end": 185.69,
+    "text": "assign it in the Immediate window, then step on: the tax is now worked out on 475."
+   },
+   {
+    "start": 186.49,
+    "end": 189.26,
+    "text": "The call stack shows how the program got here."
+   },
+   {
+    "start": 189.26,
+    "end": 192.26,
+    "text": "Choose Desk Run to see the line that called Build,"
+   },
+   {
+    "start": 192.26,
+    "end": 195.33,
+    "text": "with its own locals: the command the app was given."
+   },
+   {
+    "start": 195.33,
+    "end": 197.19,
+    "text": "Then choose Build to come back."
+   },
+   {
+    "start": 197.99,
+    "end": 203.02,
+    "text": "Give the breakpoint a condition, so it stops only for the orders that matter."
+   },
+   {
+    "start": 203.02,
+    "end": 205.7,
+    "text": "With the caret on its line, choose Debug,"
+   },
+   {
+    "start": 205.7,
+    "end": 209.5,
+    "text": "then Breakpoint condition, and type subtotal at least 500."
+   },
+   {
+    "start": 209.5,
+    "end": 212.11,
+    "text": "A dot in the circle marks the condition."
+   },
+   {
+    "start": 212.91,
+    "end": 215.16,
+    "text": "Choose Continue, or press F5."
+   },
+   {
+    "start": 215.16,
+    "end": 216.4,
+    "text": "The app runs on."
+   },
+   {
+    "start": 216.4,
+    "end": 219.88,
+    "text": "It builds an invoice of 120 without stopping,"
+   },
+   {
+    "start": 219.88,
+    "end": 224.53,
+    "text": "then stops for an order of 750, which should get a discount."
+   },
+   {
+    "start": 225.33,
+    "end": 227.75,
+    "text": "The fix is to ask for 500 or more."
+   },
+   {
+    "start": 227.75,
+    "end": 231.17,
+    "text": "When you are done, choose Continue, then Detach."
+   },
+   {
+    "start": 231.17,
+    "end": 234.31,
+    "text": "The app keeps running, without the debugger."
+   },
+   {
+    "start": 236.17,
+    "end": 240.89,
+    "text": "Sometimes the problem isn't a wrong value, but a thread that's waiting."
+   },
+   {
+    "start": 242.17,
+    "end": 243.74,
+    "text": "Trace a blocked UI thread."
+   },
+   {
+    "start": 243.74,
+    "end": 245.48,
+    "text": "When an app stops responding,"
+   },
+   {
+    "start": 245.48,
+    "end": 250.78,
+    "text": "Threads and stacks shows what each of its threads was doing at the moment you paused it."
+   },
+   {
+    "start": 251.58,
+    "end": 255.85,
+    "text": "Here the debugger is attached to an app that stopped responding."
+   },
+   {
+    "start": 255.85,
+    "end": 257.52,
+    "text": "Choose Debug, then Pause."
+   },
+   {
+    "start": 258.32,
+    "end": 260.91,
+    "text": "Choose Debug, then Threads and stacks."
+   },
+   {
+    "start": 260.91,
+    "end": 264.18,
+    "text": "The summary says the UI thread waits for a task,"
+   },
+   {
+    "start": 264.18,
+    "end": 269.91,
+    "text": "while another thread waits for the UI thread: a possible deadlock, not a proven one."
+   },
+   {
+    "start": 270.71,
+    "end": 272.18,
+    "text": "Select the UI thread."
+   },
+   {
+    "start": 272.18,
+    "end": 278.9,
+    "text": "Its stack shows Task Wait, and under it LoadSalesReport, the method of your own code that waits."
+   },
+   {
+    "start": 279.7,
+    "end": 282.72,
+    "text": "Now select the thread that waits for the UI thread."
+   },
+   {
+    "start": 282.72,
+    "end": 285.73,
+    "text": "It is in Dispatcher Invoke, called from QuerySales,"
+   },
+   {
+    "start": 285.73,
+    "end": 288.45,
+    "text": "and the UI thread is waiting for it to finish."
+   },
+   {
+    "start": 289.25,
+    "end": 294.39,
+    "text": "Choose Stacks to merge the threads by the frames they share, read from where each one started."
+   },
+   {
+    "start": 295.19,
+    "end": 298.51,
+    "text": "Back on Threads, double-click a frame of your own code,"
+   },
+   {
+    "start": 298.51,
+    "end": 303.03,
+    "text": "such as LoadSalesReport, to open its line in the editor, where the wait is."
+   },
+   {
+    "start": 304.88,
+    "end": 308.87,
+    "text": "Some values are too long for a tooltip, like a JSON string."
+   },
+   {
+    "start": 310.32,
+    "end": 311.72,
+    "text": "Inspect a JSON string."
+   },
+   {
+    "start": 311.72,
+    "end": 316.86,
+    "text": "The debugger viewer here uses a sample reply containing an order and a line item."
+   },
+   {
+    "start": 316.86,
+    "end": 322.0,
+    "text": "Check the formatted value against the debugger text if escaping looks unexpected."
+   },
+   {
+    "start": 323.76,
+    "end": 327.91,
+    "text": "While paused, click View beside a string in Locals or Watches."
+   },
+   {
+    "start": 329.24,
+    "end": 332.48,
+    "text": "Choose JSON to inspect nested properties and arrays."
+   },
+   {
+    "start": 333.82,
+    "end": 337.68,
+    "text": "Find a value or copy the text before you resume execution."
+   },
+   {
+    "start": 339.38,
+    "end": 343.83,
+    "text": "Next, make a noisy log readable by grouping repeated messages."
+   },
+   {
+    "start": 345.22,
+    "end": 347.14,
+    "text": "Group recurring log messages."
+   },
+   {
+    "start": 347.14,
+    "end": 348.79,
+    "text": "Open the demo orders log."
+   },
+   {
+    "start": 348.79,
+    "end": 351.96,
+    "text": "Two customer lookups time out among six entries."
+   },
+   {
+    "start": 351.96,
+    "end": 356.26,
+    "text": "Match a noisy message before narrowing the time range to one run."
+   },
+   {
+    "start": 357.85,
+    "end": 361.34,
+    "text": "Open App logs and choose the log file, then check the levels."
+   },
+   {
+    "start": 362.7,
+    "end": 365.33,
+    "text": "Search for lookup to leave two matching warnings."
+   },
+   {
+    "start": 366.45,
+    "end": 369.62,
+    "text": "Switch to Top messages to see the count for that message."
+   },
+   {
+    "start": 371.51,
+    "end": 375.46,
+    "text": "And to try a fix without restarting, apply it while the app runs."
+   },
+   {
+    "start": 376.82,
+    "end": 378.31,
+    "text": "Run C# with Hot Reload."
+   },
+   {
+    "start": 378.31,
+    "end": 379.99,
+    "text": "Choose a runnable project."
+   },
+   {
+    "start": 379.99,
+    "end": 382.39,
+    "text": "Change the body of a method and save."
+   },
+   {
+    "start": 382.39,
+    "end": 388.35,
+    "text": "Try an edit that does not change a type's shape first, so you can check that state survives."
+   },
+   {
+    "start": 390.08,
+    "end": 392.96,
+    "text": "Press Alt+F10 for Run with Hot Reload."
+   },
+   {
+    "start": 394.62,
+    "end": 397.51,
+    "text": "Edit a method body, and save it with Ctrl+S."
+   },
+   {
+    "start": 398.97,
+    "end": 402.18,
+    "text": "Check the toolbar status before you test the changed method."
+   },
+   {
+    "start": 403.88,
+    "end": 404.9,
+    "text": "That's debugging."
+   },
+   {
+    "start": 404.9,
+    "end": 409.35,
+    "text": "Each topic also has its own page in the guide, with the steps written out."
+   }
+  ]
+ },
+ "testing": {
+  "seconds": 414.75,
+  "title": "Tests and benchmarks",
+  "topics": [
+   {
+    "id": "tests",
+    "title": "Run and narrow a test suite",
+    "start": 0.0
+   },
+   {
+    "id": "affected",
+    "title": "Run tests affected by an edit",
+    "start": 35.22
+   },
+   {
+    "id": "test-setup",
+    "title": "Configure a test run",
+    "start": 68.68
+   },
+   {
+    "id": "playlist",
+    "title": "Filter a suite with a playlist",
+    "start": 100.22
+   },
+   {
+    "id": "repeat",
+    "title": "Investigate an intermittent failure",
+    "start": 132.95
+   },
+   {
+    "id": "coverage",
+    "title": "Find untested branches",
+    "start": 168.88
+   },
+   {
+    "id": "recorder",
+    "title": "Prepare a recorded UI test",
+    "start": 202.18
+   },
+   {
+    "id": "benchmarks",
+    "title": "Compare benchmark runs",
+    "start": 236.05
+   }
+  ],
+  "cues": [
+   {
+    "start": 0.8,
+    "end": 5.83,
+    "text": "This tour covers tests and benchmarks, from running a suite to comparing performance."
+   },
+   {
+    "start": 7.18,
+    "end": 9.13,
+    "text": "Run and narrow a test suite."
+   },
+   {
+    "start": 9.13,
+    "end": 11.07,
+    "text": "Start with one test project."
+   },
+   {
+    "start": 11.07,
+    "end": 14.2,
+    "text": "A theory can yield more results than methods."
+   },
+   {
+    "start": 14.2,
+    "end": 19.2,
+    "text": "Here, two facts and a theory with two inputs produce four passing cases."
+   },
+   {
+    "start": 20.92,
+    "end": 23.61,
+    "text": "Open Tests and expand the project and class."
+   },
+   {
+    "start": 25.29,
+    "end": 29.1,
+    "text": "Filter by Guest to locate GuestLabel, then clear the filter."
+   },
+   {
+    "start": 30.69,
+    "end": 33.9,
+    "text": "Choose Run all, and check the four passing cases."
+   },
+   {
+    "start": 35.62,
+    "end": 38.65,
+    "text": "After an edit, you rarely need the whole suite."
+   },
+   {
+    "start": 38.65,
+    "end": 40.78,
+    "text": "Run only what the change touched."
+   },
+   {
+    "start": 42.25,
+    "end": 44.1,
+    "text": "Run tests affected by an edit."
+   },
+   {
+    "start": 44.1,
+    "end": 48.6,
+    "text": "Run the full suite once, then change the Label method used by GuestLabel."
+   },
+   {
+    "start": 48.6,
+    "end": 53.96,
+    "text": "Choose the baseline deliberately when several branches or unrelated edits are involved."
+   },
+   {
+    "start": 55.49,
+    "end": 58.19,
+    "text": "Check which tests call the method you plan to edit."
+   },
+   {
+    "start": 59.59,
+    "end": 62.76,
+    "text": "Press Ctrl+Alt+T to run affected tests."
+   },
+   {
+    "start": 63.98,
+    "end": 67.37,
+    "text": "Check the selected baseline and the number of affected tests."
+   },
+   {
+    "start": 69.23,
+    "end": 71.91,
+    "text": "Next, choose how a test run is configured."
+   },
+   {
+    "start": 73.23,
+    "end": 74.58,
+    "text": "Configure a test run."
+   },
+   {
+    "start": 74.58,
+    "end": 80.07,
+    "text": "Use a .runsettings file for shared defaults and the setup form for a local variation."
+   },
+   {
+    "start": 80.07,
+    "end": 84.84,
+    "text": "Verify a narrowly selected case before applying the setup to a full suite."
+   },
+   {
+    "start": 86.76,
+    "end": 89.1,
+    "text": "Open Tests and choose Run setup."
+   },
+   {
+    "start": 90.54,
+    "end": 93.7,
+    "text": "Choose the settings file, and add any environment variables."
+   },
+   {
+    "start": 94.79,
+    "end": 98.91,
+    "text": "After running a theory, select a case to run or debug on its own."
+   },
+   {
+    "start": 100.62,
+    "end": 103.51,
+    "text": "A playlist keeps a set of tests you run often."
+   },
+   {
+    "start": 104.92,
+    "end": 106.88,
+    "text": "Filter a suite with a playlist."
+   },
+   {
+    "start": 106.88,
+    "end": 111.04,
+    "text": "Use the included Guest.playlist with the example OrderTests class."
+   },
+   {
+    "start": 111.04,
+    "end": 117.16,
+    "text": "Empty results can mean the fully qualified test names changed or the owning project did not load."
+   },
+   {
+    "start": 119.13,
+    "end": 121.73,
+    "text": "Expand the class to see three test methods."
+   },
+   {
+    "start": 123.03,
+    "end": 126.2,
+    "text": "Choose a test playlist, and open Guest.playlist."
+   },
+   {
+    "start": 127.37,
+    "end": 128.92,
+    "text": "Only GuestLabel remains."
+   },
+   {
+    "start": 128.92,
+    "end": 131.64,
+    "text": "Check the count before you choose Run all."
+   },
+   {
+    "start": 133.35,
+    "end": 135.91,
+    "text": "Some failures only happen now and then."
+   },
+   {
+    "start": 135.91,
+    "end": 137.69,
+    "text": "Repeat a test to catch one."
+   },
+   {
+    "start": 139.1,
+    "end": 141.47,
+    "text": "Investigate an intermittent failure."
+   },
+   {
+    "start": 141.47,
+    "end": 143.9,
+    "text": "Start with a small, repeatable group."
+   },
+   {
+    "start": 143.9,
+    "end": 147.52,
+    "text": "Use Run until failure to stop at the first failed pass."
+   },
+   {
+    "start": 147.52,
+    "end": 151.67,
+    "text": "Use the flaky check when you want a pass ratio across all runs."
+   },
+   {
+    "start": 153.43,
+    "end": 156.98,
+    "text": "Select a test, class or project in the Tests pane."
+   },
+   {
+    "start": 158.6,
+    "end": 162.02,
+    "text": "Choose Run tests until they fail, and monitor progress."
+   },
+   {
+    "start": 163.51,
+    "end": 165.16,
+    "text": "Inspect the final results."
+   },
+   {
+    "start": 165.16,
+    "end": 167.58,
+    "text": "Use the flaky check to count failures."
+   },
+   {
+    "start": 169.4,
+    "end": 171.78,
+    "text": "Passing tests can still miss code."
+   },
+   {
+    "start": 171.78,
+    "end": 173.88,
+    "text": "Coverage shows which branches."
+   },
+   {
+    "start": 175.12,
+    "end": 176.59,
+    "text": "Find untested branches."
+   },
+   {
+    "start": 176.59,
+    "end": 180.37,
+    "text": "Compare passing tests with the code they actually executed."
+   },
+   {
+    "start": 180.37,
+    "end": 183.82,
+    "text": "In the order example, GuestLabel checks the null path."
+   },
+   {
+    "start": 183.82,
+    "end": 186.89,
+    "text": "Add a case for a missing path and measure again."
+   },
+   {
+    "start": 188.65,
+    "end": 191.13,
+    "text": "Choose Run all tests with coverage."
+   },
+   {
+    "start": 192.46,
+    "end": 194.99,
+    "text": "Inspect the editor bars and the coverage summary."
+   },
+   {
+    "start": 196.35,
+    "end": 200.88,
+    "text": "Press Alt+Shift+PageDown to move to the next uncovered stretch."
+   },
+   {
+    "start": 202.58,
+    "end": 205.79,
+    "text": "UI tests can be recorded instead of written by hand."
+   },
+   {
+    "start": 207.22,
+    "end": 209.0,
+    "text": "Prepare a recorded UI test."
+   },
+   {
+    "start": 209.0,
+    "end": 214.02,
+    "text": "Choose a small flow, such as clicking Increment once and checking the count."
+   },
+   {
+    "start": 214.02,
+    "end": 215.81,
+    "text": "Use disposable sample data."
+   },
+   {
+    "start": 215.81,
+    "end": 219.11,
+    "text": "This tour shows the setup before a session starts."
+   },
+   {
+    "start": 220.85,
+    "end": 224.41,
+    "text": "Choose Record UI test for a WPF startup project."
+   },
+   {
+    "start": 225.82,
+    "end": 227.25,
+    "text": "Start with inspection."
+   },
+   {
+    "start": 227.25,
+    "end": 229.71,
+    "text": "Record a short interaction, then stop."
+   },
+   {
+    "start": 231.08,
+    "end": 234.74,
+    "text": "Pick a test project and driver, then review the generated class."
+   },
+   {
+    "start": 236.45,
+    "end": 239.21,
+    "text": "And for performance, compare benchmark runs."
+   },
+   {
+    "start": 240.45,
+    "end": 241.86,
+    "text": "Compare benchmark runs."
+   },
+   {
+    "start": 241.86,
+    "end": 246.59,
+    "text": "The Benchmarks window runs a project's BenchmarkDotNet benchmarks in Release,"
+   },
+   {
+    "start": 246.59,
+    "end": 251.8,
+    "text": "keeps each run, and shows which benchmarks got slower or faster since an earlier one."
+   },
+   {
+    "start": 252.6,
+    "end": 258.42,
+    "text": "Each method marked Benchmark is measured, and the baseline is the one the others are divided by."
+   },
+   {
+    "start": 258.42,
+    "end": 261.5,
+    "text": "Params runs every method once for each order count,"
+   },
+   {
+    "start": 261.5,
+    "end": 264.72,
+    "text": "and Memory diagnoser counts what each call allocates."
+   },
+   {
+    "start": 264.72,
+    "end": 270.47,
+    "text": "The project's Main passes its arguments to Benchmark switcher, so the IDE can choose what runs."
+   },
+   {
+    "start": 271.27,
+    "end": 273.29,
+    "text": "Choose Tools, then Benchmarks."
+   },
+   {
+    "start": 273.29,
+    "end": 275.85,
+    "text": "The tree lists each benchmark project,"
+   },
+   {
+    "start": 275.85,
+    "end": 279.96,
+    "text": "its classes and its methods, with the parameters beside them."
+   },
+   {
+    "start": 279.96,
+    "end": 281.65,
+    "text": "The baseline is in color."
+   },
+   {
+    "start": 282.45,
+    "end": 283.32,
+    "text": "Choose a job."
+   },
+   {
+    "start": 283.32,
+    "end": 288.84,
+    "text": "Dry only checks that each benchmark runs, and Short gives rough numbers in seconds."
+   },
+   {
+    "start": 288.84,
+    "end": 295.77,
+    "text": "To compare runs, choose Medium or Default: their error is small enough to tell a real change from noise."
+   },
+   {
+    "start": 296.57,
+    "end": 300.79,
+    "text": "Keep Measure allocations on, to count the bytes each call allocates."
+   },
+   {
+    "start": 300.79,
+    "end": 306.0,
+    "text": "The regression threshold says how far a mean must move to count as slower or faster,"
+   },
+   {
+    "start": 306.0,
+    "end": 308.86,
+    "text": "and it must also move beyond both runs' error."
+   },
+   {
+    "start": 309.66,
+    "end": 311.39,
+    "text": "Choose Run beside the class."
+   },
+   {
+    "start": 311.39,
+    "end": 314.85,
+    "text": "The IDE saves your files, builds the project in Release,"
+   },
+   {
+    "start": 314.85,
+    "end": 319.42,
+    "text": "and runs each benchmark, with BenchmarkDotNet's output in the Output pane."
+   },
+   {
+    "start": 319.42,
+    "end": 321.46,
+    "text": "A Medium run takes a few minutes."
+   },
+   {
+    "start": 322.26,
+    "end": 325.83,
+    "text": "The results list each benchmark's mean time, its error,"
+   },
+   {
+    "start": 325.83,
+    "end": 329.4,
+    "text": "what one call allocates, and its ratio to the baseline."
+   },
+   {
+    "start": 329.4,
+    "end": 332.45,
+    "text": "This first run has nothing to compare with yet."
+   },
+   {
+    "start": 333.25,
+    "end": 339.0,
+    "text": "Choose Pin as baseline, so this run stays the one to beat, however many runs come after it."
+   },
+   {
+    "start": 339.0,
+    "end": 341.4,
+    "text": "The run list marks it as the baseline."
+   },
+   {
+    "start": 342.2,
+    "end": 343.96,
+    "text": "Now make a benchmark faster."
+   },
+   {
+    "start": 343.96,
+    "end": 346.34,
+    "text": "Double-click Best customer to open it."
+   },
+   {
+    "start": 346.34,
+    "end": 349.1,
+    "text": "It scans every order once for each customer."
+   },
+   {
+    "start": 349.1,
+    "end": 353.11,
+    "text": "Grouping the orders once gives the same answer in a single pass."
+   },
+   {
+    "start": 353.91,
+    "end": 357.89,
+    "text": "Open Benchmarks again, and run the class once more with the same job."
+   },
+   {
+    "start": 359.82,
+    "end": 365.49,
+    "text": "Set Compare with to Pinned baseline, and each benchmark is compared with the run you pinned."
+   },
+   {
+    "start": 365.49,
+    "end": 367.59,
+    "text": "Best customer is faster, in green."
+   },
+   {
+    "start": 367.59,
+    "end": 372.58,
+    "text": "The others count as the same: none moved beyond both the threshold and its error."
+   },
+   {
+    "start": 373.38,
+    "end": 375.36,
+    "text": "Alloc change shows the other side."
+   },
+   {
+    "start": 375.36,
+    "end": 378.84,
+    "text": "For a thousand orders, the new Best customer allocates more,"
+   },
+   {
+    "start": 378.84,
+    "end": 381.45,
+    "text": "because grouping keeps every order in a list."
+   },
+   {
+    "start": 381.45,
+    "end": 386.45,
+    "text": "Any increase in allocations is shown, so that you can weigh it against the time saved."
+   },
+   {
+    "start": 387.25,
+    "end": 391.82,
+    "text": "Select a result to chart its mean across the runs, with the error shaded."
+   },
+   {
+    "start": 391.82,
+    "end": 396.02,
+    "text": "A square marks the pinned baseline, and a ring the run shown above."
+   },
+   {
+    "start": 396.82,
+    "end": 402.06,
+    "text": "Copy Markdown copies the results and their changes as a table for a pull request,"
+   },
+   {
+    "start": 402.06,
+    "end": 405.42,
+    "text": "and Save CSV writes every number, for a spreadsheet."
+   },
+   {
+    "start": 407.27,
+    "end": 408.87,
+    "text": "That's tests and benchmarks."
+   },
+   {
+    "start": 408.87,
+    "end": 413.09,
+    "text": "Each topic also has its own page in the guide, with the steps written out."
+   }
+  ]
+ },
+ "git": {
+  "seconds": 307.32,
+  "title": "Git and collaboration",
+  "topics": [
+   {
+    "id": "changes",
+    "title": "Review a Git diff before staging",
+    "start": 0.0
+   },
+   {
+    "id": "blame",
+    "title": "Trace a line back to a commit",
+    "start": 35.05
+   },
+   {
+    "id": "worktrees",
+    "title": "Check out a parallel worktree",
+    "start": 67.87
+   },
+   {
+    "id": "rebase",
+    "title": "Preview a squash",
+    "start": 102.85
+   },
+   {
+    "id": "recover",
+    "title": "Find a lost commit",
+    "start": 135.83
+   },
+   {
+    "id": "compare",
+    "title": "Compare versions without committing",
+    "start": 168.57
+   },
+   {
+    "id": "local-history",
+    "title": "Recover an older file version",
+    "start": 200.5
+   },
+   {
+    "id": "reviews",
+    "title": "Inspect a pull request",
+    "start": 233.95
+   },
+   {
+    "id": "work-items",
+    "title": "Track work and diagnose a failed run",
+    "start": 267.0
+   }
+  ],
+  "cues": [
+   {
+    "start": 0.8,
+    "end": 3.14,
+    "text": "This tour covers Git and collaboration,"
+   },
+   {
+    "start": 3.14,
+    "end": 6.68,
+    "text": "from reviewing your own change to following a pull request."
+   },
+   {
+    "start": 7.98,
+    "end": 10.16,
+    "text": "Review a Git diff before staging."
+   },
+   {
+    "start": 10.16,
+    "end": 13.47,
+    "text": "Open a working file and compare it with the index."
+   },
+   {
+    "start": 13.47,
+    "end": 19.3,
+    "text": "Stage only the intended lines, and continue a merge only after resolving every conflict."
+   },
+   {
+    "start": 21.0,
+    "end": 23.86,
+    "text": "Open Git changes, and select a working change."
+   },
+   {
+    "start": 25.09,
+    "end": 28.44,
+    "text": "Compare the index on the left with the working tree on the right."
+   },
+   {
+    "start": 29.58,
+    "end": 33.74,
+    "text": "Review the stage controls, and confirm the staged list before you commit."
+   },
+   {
+    "start": 35.6,
+    "end": 38.08,
+    "text": "Your own change is one part of history."
+   },
+   {
+    "start": 38.08,
+    "end": 41.07,
+    "text": "Blame shows where the existing lines came from."
+   },
+   {
+    "start": 42.32,
+    "end": 44.24,
+    "text": "Trace a line back to a commit."
+   },
+   {
+    "start": 44.24,
+    "end": 48.72,
+    "text": "Use line blame to identify a change, then check the commit in context."
+   },
+   {
+    "start": 48.72,
+    "end": 53.45,
+    "text": "Read the surrounding file changes before blaming a regression on one line."
+   },
+   {
+    "start": 55.1,
+    "end": 57.12,
+    "text": "Start with the code you want to investigate."
+   },
+   {
+    "start": 58.59,
+    "end": 61.94,
+    "text": "Run Show blame for every line, and check the annotation gutter."
+   },
+   {
+    "start": 63.37,
+    "end": 66.56,
+    "text": "Open History to review the commit and its changed files."
+   },
+   {
+    "start": 68.27,
+    "end": 71.9,
+    "text": "To work on two branches at once, use a second worktree."
+   },
+   {
+    "start": 73.3,
+    "end": 75.03,
+    "text": "Check out a parallel worktree."
+   },
+   {
+    "start": 75.03,
+    "end": 79.18,
+    "text": "Use a sibling folder to keep a bug fix separate from your current edits."
+   },
+   {
+    "start": 79.18,
+    "end": 84.65,
+    "text": "Check which branches are already checked out, and whether any worktree has uncommitted changes."
+   },
+   {
+    "start": 86.21,
+    "end": 89.87,
+    "text": "Search for Git, colon, worktrees in the command palette."
+   },
+   {
+    "start": 91.43,
+    "end": 95.41,
+    "text": "In Branches, inspect the worktrees and the marker for the current window."
+   },
+   {
+    "start": 96.53,
+    "end": 97.88,
+    "text": "Choose New worktree."
+   },
+   {
+    "start": 97.88,
+    "end": 101.54,
+    "text": "Verify the branch and folder before you choose Create."
+   },
+   {
+    "start": 103.25,
+    "end": 106.01,
+    "text": "Before you share a branch, tidy its commits."
+   },
+   {
+    "start": 107.4,
+    "end": 108.53,
+    "text": "Preview a squash."
+   },
+   {
+    "start": 108.53,
+    "end": 111.52,
+    "text": "Start with local commits on a private branch."
+   },
+   {
+    "start": 111.52,
+    "end": 114.78,
+    "text": "Here, the CSV file and its guide belong together."
+   },
+   {
+    "start": 114.78,
+    "end": 118.51,
+    "text": "Check the resulting messages before you rewrite history."
+   },
+   {
+    "start": 120.26,
+    "end": 123.53,
+    "text": "Read the original commits, and identify the pair to combine."
+   },
+   {
+    "start": 124.99,
+    "end": 128.41,
+    "text": "Choose Rebase commits, and limit the plan to the last three."
+   },
+   {
+    "start": 129.93,
+    "end": 131.77,
+    "text": "Choose Squash into previous."
+   },
+   {
+    "start": 131.77,
+    "end": 134.52,
+    "text": "Check the preview before you choose Start."
+   },
+   {
+    "start": 136.23,
+    "end": 140.11,
+    "text": "If a rebase or a reset goes wrong, the work isn't lost."
+   },
+   {
+    "start": 141.5,
+    "end": 142.7,
+    "text": "Find a lost commit."
+   },
+   {
+    "start": 142.7,
+    "end": 147.39,
+    "text": "If a commit disappeared after a reset or rebase, identify it by its patch."
+   },
+   {
+    "start": 147.39,
+    "end": 152.08,
+    "text": "Creating a named branch at that commit keeps your current branch in place."
+   },
+   {
+    "start": 153.79,
+    "end": 156.32,
+    "text": "Check the normal branch history for the missing work."
+   },
+   {
+    "start": 157.8,
+    "end": 161.07,
+    "text": "Open Recover lost work, and select the relevant reflog."
+   },
+   {
+    "start": 162.48,
+    "end": 164.48,
+    "text": "Inspect the files and the diff."
+   },
+   {
+    "start": 164.48,
+    "end": 167.26,
+    "text": "Then create a branch at the verified entry."
+   },
+   {
+    "start": 168.97,
+    "end": 171.3,
+    "text": "Comparing doesn't need a commit at all."
+   },
+   {
+    "start": 172.72,
+    "end": 175.02,
+    "text": "Compare versions without committing."
+   },
+   {
+    "start": 175.02,
+    "end": 178.47,
+    "text": "Use a saved version to isolate your own unsaved edits."
+   },
+   {
+    "start": 178.47,
+    "end": 181.03,
+    "text": "Use Two files when neither side is open."
+   },
+   {
+    "start": 181.03,
+    "end": 185.76,
+    "text": "The Git and local history views use the same side-by-side reading pattern."
+   },
+   {
+    "start": 187.52,
+    "end": 189.7,
+    "text": "Choose the active document you want to check."
+   },
+   {
+    "start": 191.24,
+    "end": 194.0,
+    "text": "Search for Compare, and choose the other source."
+   },
+   {
+    "start": 195.38,
+    "end": 199.2,
+    "text": "In the side-by-side comparison, check which version is the current one."
+   },
+   {
+    "start": 200.9,
+    "end": 205.08,
+    "text": "WpfStudio also keeps a history of its own for every file."
+   },
+   {
+    "start": 206.48,
+    "end": 208.4,
+    "text": "Recover an older file version."
+   },
+   {
+    "start": 208.4,
+    "end": 211.6,
+    "text": "Look here for a change that never became a commit."
+   },
+   {
+    "start": 211.6,
+    "end": 217.61,
+    "text": "Restore into the editor, inspect the result, and save deliberately if automatic saving is off."
+   },
+   {
+    "start": 219.11,
+    "end": 222.72,
+    "text": "Press Alt+Shift+H to open Local history for this file."
+   },
+   {
+    "start": 224.02,
+    "end": 226.85,
+    "text": "Choose a timestamp, and compare it with the current text."
+   },
+   {
+    "start": 227.92,
+    "end": 230.12,
+    "text": "Choose Restore this version."
+   },
+   {
+    "start": 230.12,
+    "end": 232.64,
+    "text": "Ctrl+Z undoes the editor change."
+   },
+   {
+    "start": 234.35,
+    "end": 237.51,
+    "text": "Now to collaboration, starting with a pull request."
+   },
+   {
+    "start": 238.9,
+    "end": 240.3,
+    "text": "Inspect a pull request."
+   },
+   {
+    "start": 240.3,
+    "end": 242.62,
+    "text": "Check the Git remote and branch first."
+   },
+   {
+    "start": 242.62,
+    "end": 244.88,
+    "text": "Then review checks and changed files,"
+   },
+   {
+    "start": 244.88,
+    "end": 249.4,
+    "text": "and read unresolved discussion before deciding whether to submit a review."
+   },
+   {
+    "start": 251.05,
+    "end": 254.89,
+    "text": "Open DevOps, and check the connected organization and repository."
+   },
+   {
+    "start": 256.24,
+    "end": 260.45,
+    "text": "On GitHub, inspect the reviewers, the checks and the linked issues."
+   },
+   {
+    "start": 261.69,
+    "end": 265.7,
+    "text": "On Azure DevOps, use Files to review the diff and the comments."
+   },
+   {
+    "start": 267.53,
+    "end": 271.34,
+    "text": "And to finish, follow the work and the builds behind it."
+   },
+   {
+    "start": 272.75,
+    "end": 275.0,
+    "text": "Track work and diagnose a failed run."
+   },
+   {
+    "start": 275.0,
+    "end": 277.13,
+    "text": "Open the work item for the failure."
+   },
+   {
+    "start": 277.13,
+    "end": 279.63,
+    "text": "Follow the build for the relevant branch,"
+   },
+   {
+    "start": 279.63,
+    "end": 283.16,
+    "text": "and find the first failing step before you rerun anything."
+   },
+   {
+    "start": 284.89,
+    "end": 288.22,
+    "text": "Open Issues for a GitHub repository, and read the discussion."
+   },
+   {
+    "start": 289.62,
+    "end": 293.14,
+    "text": "In Azure DevOps, check Work items for state and assignment."
+   },
+   {
+    "start": 294.41,
+    "end": 297.87,
+    "text": "Open Pipelines, and select a failed step to read its log."
+   },
+   {
+    "start": 299.58,
+    "end": 301.28,
+    "text": "That's Git and collaboration."
+   },
+   {
+    "start": 301.28,
+    "end": 305.6,
+    "text": "Each topic also has its own page in the guide, with the steps written out."
+   }
+  ]
+ },
+ "api": {
+  "seconds": 897.1,
+  "title": "API client",
+  "topics": [
+   {
+    "id": "openapi",
+    "title": "Build a collection from OpenAPI",
+    "start": 0.0
+   },
+   {
+    "id": "mock",
+    "title": "Run a local mock server",
+    "start": 63.78
+   },
+   {
+    "id": "http",
+    "title": "Send requests",
+    "start": 113.43
+   },
+   {
+    "id": "oauth",
+    "title": "Sign in with tokens and API keys",
+    "start": 169.72
+   },
+   {
+    "id": "checks",
+    "title": "Test a response and capture a value",
+    "start": 267.62
+   },
+   {
+    "id": "history",
+    "title": "Compare saved responses",
+    "start": 345.15
+   },
+   {
+    "id": "runner",
+    "title": "Run a request collection",
+    "start": 405.3
+   },
+   {
+    "id": "data",
+    "title": "Repeat a run for rows of data",
+    "start": 459.0
+   },
+   {
+    "id": "contract",
+    "title": "Check responses against a contract",
+    "start": 515.43
+   },
+   {
+    "id": "load",
+    "title": "Plan a bounded load run",
+    "start": 580.42
+   },
+   {
+    "id": "soap",
+    "title": "Turn a WSDL into a SOAP request",
+    "start": 616.12
+   },
+   {
+    "id": "har",
+    "title": "Import browser traffic or Insomnia requests",
+    "start": 649.42
+   },
+   {
+    "id": "graphql",
+    "title": "Pair a GraphQL query with variables",
+    "start": 684.55
+   },
+   {
+    "id": "grpc",
+    "title": "Prepare a gRPC call",
+    "start": 719.85
+   },
+   {
+    "id": "streams",
+    "title": "Connect to a WebSocket or event stream",
+    "start": 753.62
+   },
+   {
+    "id": "signalr",
+    "title": "Prepare a SignalR invocation",
+    "start": 791.55
+   },
+   {
+    "id": "models",
+    "title": "Generate C# from JSON",
+    "start": 825.4
+   }
+  ],
+  "cues": [
+   {
+    "start": 0.8,
+    "end": 8.42,
+    "text": "This tour covers the API client from end to end, with a practice API called Order desk: importing its contract, mocking it,"
+   },
+   {
+    "start": 8.42,
+    "end": 11.27,
+    "text": "sending requests and signing in, then testing,"
+   },
+   {
+    "start": 11.27,
+    "end": 15.54,
+    "text": "running whole collections, and the other protocols the client speaks."
+   },
+   {
+    "start": 16.63,
+    "end": 18.85,
+    "text": "Build a collection from OpenAPI."
+   },
+   {
+    "start": 18.85,
+    "end": 24.73,
+    "text": "The practice files include orders.json: a small order service with eleven operations,"
+   },
+   {
+    "start": 24.73,
+    "end": 27.85,
+    "text": "an example for each, and two ways to sign in."
+   },
+   {
+    "start": 28.65,
+    "end": 33.18,
+    "text": "Choose Import a file, and pick orders.json from the practice files."
+   },
+   {
+    "start": 33.98,
+    "end": 37.26,
+    "text": "Each tag in the contract becomes a folder."
+   },
+   {
+    "start": 37.26,
+    "end": 42.49,
+    "text": "Orders holds five operations: list, create, get, change and cancel."
+   },
+   {
+    "start": 43.29,
+    "end": 44.51,
+    "text": "Open Get an order."
+   },
+   {
+    "start": 44.51,
+    "end": 50.32,
+    "text": "The address starts with baseUrl, a collection variable set from the contract's server,"
+   },
+   {
+    "start": 50.32,
+    "end": 54.71,
+    "text": "and id is a path parameter, already filled with the example: 104."
+   },
+   {
+    "start": 55.51,
+    "end": 56.9,
+    "text": "Open Create an order."
+   },
+   {
+    "start": 56.9,
+    "end": 62.33,
+    "text": "Its body is the contract's example: a customer and two order lines, ready to send."
+   },
+   {
+    "start": 64.32,
+    "end": 65.17,
+    "text": "No server yet?"
+   },
+   {
+    "start": 65.17,
+    "end": 66.89,
+    "text": "Mock one from that contract."
+   },
+   {
+    "start": 68.1,
+    "end": 69.64,
+    "text": "Run a local mock server."
+   },
+   {
+    "start": 69.64,
+    "end": 73.54,
+    "text": "It answers every operation in the contract from its examples,"
+   },
+   {
+    "start": 73.54,
+    "end": 78.21,
+    "text": "on this computer only, so you can try the API before its back end exists."
+   },
+   {
+    "start": 79.01,
+    "end": 83.91,
+    "text": "Choose Mock server, pick Order desk, then Mock from OpenAPI."
+   },
+   {
+    "start": 85.71,
+    "end": 87.86,
+    "text": "Each operation is now a route."
+   },
+   {
+    "start": 87.86,
+    "end": 91.08,
+    "text": "Select Get an order: it answers with its 200,"
+   },
+   {
+    "start": 91.08,
+    "end": 97.73,
+    "text": "and keeps the 401 and the 404 for requests that ask for them with the x-mock-response header."
+   },
+   {
+    "start": 98.53,
+    "end": 104.41,
+    "text": "Clear Free port, and set the port to 48623, the one in the contract's address."
+   },
+   {
+    "start": 104.41,
+    "end": 105.77,
+    "text": "Then choose Start."
+   },
+   {
+    "start": 106.57,
+    "end": 107.45,
+    "text": "Close the panel."
+   },
+   {
+    "start": 107.45,
+    "end": 111.98,
+    "text": "The server keeps running, and the toolbar button shows its port until you stop it."
+   },
+   {
+    "start": 113.83,
+    "end": 116.27,
+    "text": "With the mock running, send some requests."
+   },
+   {
+    "start": 117.52,
+    "end": 118.32,
+    "text": "Send requests."
+   },
+   {
+    "start": 118.32,
+    "end": 122.81,
+    "text": "With the mock running, every operation in Order desk has a server to answer it."
+   },
+   {
+    "start": 122.81,
+    "end": 127.08,
+    "text": "The mock doesn't check credentials, so sign-in can wait for the next topic."
+   },
+   {
+    "start": 127.88,
+    "end": 130.47,
+    "text": "Open Check the service, and choose Send."
+   },
+   {
+    "start": 130.47,
+    "end": 133.45,
+    "text": "It is the one operation that needs no sign-in."
+   },
+   {
+    "start": 134.25,
+    "end": 135.39,
+    "text": "Open List orders."
+   },
+   {
+    "start": 135.39,
+    "end": 139.29,
+    "text": "Its query parameters come from the contract, switched off."
+   },
+   {
+    "start": 139.29,
+    "end": 141.78,
+    "text": "Tick region, and the address follows."
+   },
+   {
+    "start": 142.58,
+    "end": 143.05,
+    "text": "Send it."
+   },
+   {
+    "start": 143.05,
+    "end": 147.8,
+    "text": "The mock answers with the contract's example: three orders from the North region."
+   },
+   {
+    "start": 148.6,
+    "end": 150.84,
+    "text": "Open Get an order, and send it."
+   },
+   {
+    "start": 150.84,
+    "end": 156.05,
+    "text": "Its path parameter is already 104, so you get that order with its lines."
+   },
+   {
+    "start": 156.85,
+    "end": 160.08,
+    "text": "Open Create an order, and send its example body."
+   },
+   {
+    "start": 160.08,
+    "end": 163.38,
+    "text": "The mock answers 201 Created, with the new order."
+   },
+   {
+    "start": 164.18,
+    "end": 168.27,
+    "text": "History keeps every request you send, to open again or to compare."
+   },
+   {
+    "start": 170.12,
+    "end": 174.95,
+    "text": "Most real APIs need sign-in, and Order desk is no exception."
+   },
+   {
+    "start": 176.2,
+    "end": 177.38,
+    "text": "Sign in to an API."
+   },
+   {
+    "start": 177.38,
+    "end": 182.78,
+    "text": "Order desk wants a bearer token on most operations, and an API key on its reports."
+   },
+   {
+    "start": 182.78,
+    "end": 185.35,
+    "text": "The import read both from the contract."
+   },
+   {
+    "start": 186.15,
+    "end": 189.65,
+    "text": "Right-click Order desk, and choose Collection settings."
+   },
+   {
+    "start": 189.65,
+    "end": 194.42,
+    "text": "The bearer token and the API key are variables of their own, marked secret."
+   },
+   {
+    "start": 195.22,
+    "end": 197.31,
+    "text": "Type the practice key into apiKey."
+   },
+   {
+    "start": 197.31,
+    "end": 201.79,
+    "text": "A secret is hidden on screen, protected for your Windows account on disk,"
+   },
+   {
+    "start": 201.79,
+    "end": 203.57,
+    "text": "and left out when you export."
+   },
+   {
+    "start": 204.37,
+    "end": 208.13,
+    "text": "Under Auth, the collection sends the bearer token variable."
+   },
+   {
+    "start": 208.13,
+    "end": 211.82,
+    "text": "Switch it to OAuth 2.0, with the client credentials grant,"
+   },
+   {
+    "start": 211.82,
+    "end": 214.37,
+    "text": "and WpfStudio fetches the token for you."
+   },
+   {
+    "start": 215.17,
+    "end": 222.88,
+    "text": "Point the token URL at the mock's /oauth/token, and enter a client ID, a secret and the scopes."
+   },
+   {
+    "start": 222.88,
+    "end": 224.58,
+    "text": "The mock accepts any."
+   },
+   {
+    "start": 225.38,
+    "end": 226.87,
+    "text": "Choose Get new token."
+   },
+   {
+    "start": 226.87,
+    "end": 233.02,
+    "text": "The mock hands back a token that lasts an hour, and sending renews it when it runs out."
+   },
+   {
+    "start": 233.02,
+    "end": 233.73,
+    "text": "Then save."
+   },
+   {
+    "start": 234.53,
+    "end": 235.6,
+    "text": "Send List orders."
+   },
+   {
+    "start": 235.6,
+    "end": 240.37,
+    "text": "Every request set to inherit the collection's sign-in now carries the token."
+   },
+   {
+    "start": 241.17,
+    "end": 243.19,
+    "text": "The mock's log shows what arrived."
+   },
+   {
+    "start": 243.19,
+    "end": 248.7,
+    "text": "First the token request, then List orders, with the bearer token in its Authorization header."
+   },
+   {
+    "start": 249.5,
+    "end": 251.86,
+    "text": "Daily sales signs in its own way."
+   },
+   {
+    "start": 251.86,
+    "end": 254.85,
+    "text": "The contract gives the reports an API key,"
+   },
+   {
+    "start": 254.85,
+    "end": 259.28,
+    "text": "sent in the X-API-Key header, from the variable you filled in."
+   },
+   {
+    "start": 260.08,
+    "end": 264.46,
+    "text": "In the mock's log, the key arrived in its header, and the report came back."
+   },
+   {
+    "start": 268.02,
+    "end": 271.31,
+    "text": "With the mock running, turn its responses into tests."
+   },
+   {
+    "start": 272.5,
+    "end": 274.73,
+    "text": "Test a response and capture a value."
+   },
+   {
+    "start": 274.73,
+    "end": 277.21,
+    "text": "Tests check each response as it arrives,"
+   },
+   {
+    "start": 277.21,
+    "end": 281.23,
+    "text": "and a capture keeps a value from it for the requests that follow."
+   },
+   {
+    "start": 282.03,
+    "end": 284.92,
+    "text": "Open List orders, and its Tests section."
+   },
+   {
+    "start": 284.92,
+    "end": 289.46,
+    "text": "Choose Add test, and the new test expects the status to be 200."
+   },
+   {
+    "start": 290.26,
+    "end": 293.16,
+    "text": "Send it, and open the response's Tree view."
+   },
+   {
+    "start": 293.16,
+    "end": 295.92,
+    "text": "Expand the first order to see its values."
+   },
+   {
+    "start": 296.96,
+    "end": 300.84,
+    "text": "Right-click its region, and choose Add test for this value."
+   },
+   {
+    "start": 300.84,
+    "end": 303.47,
+    "text": "The new test expects North at that path."
+   },
+   {
+    "start": 304.27,
+    "end": 305.22,
+    "text": "Send it again."
+   },
+   {
+    "start": 305.22,
+    "end": 309.08,
+    "text": "Both tests pass, and the count beside the status says so."
+   },
+   {
+    "start": 309.08,
+    "end": 311.79,
+    "text": "The response's Tests tab lists each one."
+   },
+   {
+    "start": 312.59,
+    "end": 313.97,
+    "text": "Choose Add capture."
+   },
+   {
+    "start": 313.97,
+    "end": 318.67,
+    "text": "Name the variable orderId, and take it from the first order's id."
+   },
+   {
+    "start": 319.47,
+    "end": 321.48,
+    "text": "Send it, and save the request."
+   },
+   {
+    "start": 321.48,
+    "end": 323.75,
+    "text": "The capture stores 104 in orderId."
+   },
+   {
+    "start": 323.75,
+    "end": 328.17,
+    "text": "With no environment chosen, it goes to the collection's variables."
+   },
+   {
+    "start": 328.97,
+    "end": 335.51,
+    "text": "Open Get an order, and type {{orderId}} as its id, in place of the example."
+   },
+   {
+    "start": 335.51,
+    "end": 336.64,
+    "text": "Then save it."
+   },
+   {
+    "start": 337.44,
+    "end": 337.96,
+    "text": "Send it."
+   },
+   {
+    "start": 337.96,
+    "end": 343.7,
+    "text": "The response's details show the address it went to, with 104 filled in from the variable."
+   },
+   {
+    "start": 345.55,
+    "end": 348.47,
+    "text": "Every response is kept, so you can compare them."
+   },
+   {
+    "start": 349.7,
+    "end": 351.26,
+    "text": "Compare saved responses."
+   },
+   {
+    "start": 351.26,
+    "end": 354.12,
+    "text": "A saved request keeps the responses it gets,"
+   },
+   {
+    "start": 354.12,
+    "end": 357.63,
+    "text": "so you can see what changed from one send to the next."
+   },
+   {
+    "start": 358.43,
+    "end": 360.99,
+    "text": "Open Get an order, and send it."
+   },
+   {
+    "start": 360.99,
+    "end": 365.19,
+    "text": "The mock answers 200, with order 104 and its lines."
+   },
+   {
+    "start": 365.99,
+    "end": 372.84,
+    "text": "Under Headers, add x-mock-response with the value 404, and send it again."
+   },
+   {
+    "start": 372.84,
+    "end": 376.69,
+    "text": "This time the mock answers 404 Not Found."
+   },
+   {
+    "start": 377.49,
+    "end": 379.46,
+    "text": "Open History in the response."
+   },
+   {
+    "start": 379.46,
+    "end": 384.5,
+    "text": "Each response is kept there, newest first, with its status, time and size."
+   },
+   {
+    "start": 385.3,
+    "end": 389.41,
+    "text": "Choose the 404, then pick the 200 under Compare with."
+   },
+   {
+    "start": 390.73,
+    "end": 394.81,
+    "text": "The comparison lists what changed, here the status and the body,"
+   },
+   {
+    "start": 394.81,
+    "end": 397.61,
+    "text": "and the diff shows their lines side by side."
+   },
+   {
+    "start": 398.41,
+    "end": 403.85,
+    "text": "Point at a kept response to see the request it answered, with its method and full address."
+   },
+   {
+    "start": 405.82,
+    "end": 407.86,
+    "text": "Now run the whole collection in order."
+   },
+   {
+    "start": 409.13,
+    "end": 410.68,
+    "text": "Run a request collection."
+   },
+   {
+    "start": 410.68,
+    "end": 414.88,
+    "text": "The runner sends every request of a folder or a collection in order,"
+   },
+   {
+    "start": 414.88,
+    "end": 417.73,
+    "text": "with their tests, and lists how each one went."
+   },
+   {
+    "start": 418.53,
+    "end": 421.3,
+    "text": "Right-click the Orders folder, and choose Run."
+   },
+   {
+    "start": 421.3,
+    "end": 424.79,
+    "text": "Its five requests run in the order the sidebar shows them."
+   },
+   {
+    "start": 425.59,
+    "end": 432.22,
+    "text": "Set the iterations to 2 and the delay to 200 milliseconds, and tick Stop at the first failure."
+   },
+   {
+    "start": 433.02,
+    "end": 433.8,
+    "text": "Choose Run."
+   },
+   {
+    "start": 433.8,
+    "end": 439.79,
+    "text": "Each result appears as its response arrives, with its status, its time and its tests."
+   },
+   {
+    "start": 440.59,
+    "end": 443.06,
+    "text": "List orders passes both of its tests."
+   },
+   {
+    "start": 443.06,
+    "end": 448.66,
+    "text": "Get an order gets 200 OK, because it asks for the orderId that List orders captured."
+   },
+   {
+    "start": 449.46,
+    "end": 453.25,
+    "text": "The summary counts the requests and tests that passed."
+   },
+   {
+    "start": 453.25,
+    "end": 457.53,
+    "text": "Save the results as JSON, or as JUnit XML for a build server."
+   },
+   {
+    "start": 459.4,
+    "end": 462.32,
+    "text": "A run can repeat for every row of a data file."
+   },
+   {
+    "start": 463.55,
+    "end": 465.69,
+    "text": "Repeat a run for rows of data."
+   },
+   {
+    "start": 465.69,
+    "end": 469.55,
+    "text": "Each row of a CSV or JSON file is one pass of the run,"
+   },
+   {
+    "start": 469.55,
+    "end": 472.7,
+    "text": "and its columns are variables for that pass."
+   },
+   {
+    "start": 473.5,
+    "end": 478.45,
+    "text": "In List orders, set the region parameter to {{region}}, and save."
+   },
+   {
+    "start": 478.45,
+    "end": 480.96,
+    "text": "Each row of the file fills it in."
+   },
+   {
+    "start": 481.76,
+    "end": 484.35,
+    "text": "Right-click Orders, and choose Run."
+   },
+   {
+    "start": 484.35,
+    "end": 490.04,
+    "text": "On the Data row, choose Browse, and pick regions.csv from the practice files."
+   },
+   {
+    "start": 490.84,
+    "end": 493.97,
+    "text": "The preview shows its two rows, North and West."
+   },
+   {
+    "start": 493.97,
+    "end": 499.37,
+    "text": "List orders uses the region column, and expectedStatus checks the status it gets."
+   },
+   {
+    "start": 500.17,
+    "end": 500.88,
+    "text": "Choose Run."
+   },
+   {
+    "start": 500.88,
+    "end": 506.04,
+    "text": "Each row is one pass of the folder, listed under a header with the row's values."
+   },
+   {
+    "start": 506.84,
+    "end": 507.86,
+    "text": "Both rows pass."
+   },
+   {
+    "start": 507.86,
+    "end": 513.98,
+    "text": "List orders was sent once for North and once for West, and got the expected 200 each time."
+   },
+   {
+    "start": 515.83,
+    "end": 517.91,
+    "text": "Tests check what you expect."
+   },
+   {
+    "start": 517.91,
+    "end": 521.75,
+    "text": "A contract check covers everything the API promises."
+   },
+   {
+    "start": 522.72,
+    "end": 524.83,
+    "text": "Check responses against a contract."
+   },
+   {
+    "start": 524.83,
+    "end": 530.8,
+    "text": "The check holds each request's latest response against what the OpenAPI document says it should be."
+   },
+   {
+    "start": 531.6,
+    "end": 535.6,
+    "text": "Choose Tools, then Check API against OpenAPI."
+   },
+   {
+    "start": 536.4,
+    "end": 540.87,
+    "text": "Pick the Order desk collection, the orders.json it was imported from,"
+   },
+   {
+    "start": 540.87,
+    "end": 543.33,
+    "text": "and the latest responses from history."
+   },
+   {
+    "start": 543.33,
+    "end": 545.02,
+    "text": "That choice sends nothing."
+   },
+   {
+    "start": 545.82,
+    "end": 546.64,
+    "text": "Choose Check."
+   },
+   {
+    "start": 546.64,
+    "end": 552.67,
+    "text": "A request that was never sent has no response in its history, so there is nothing to check yet."
+   },
+   {
+    "start": 553.47,
+    "end": 558.31,
+    "text": "Not called is empty, because every operation in the contract has a request."
+   },
+   {
+    "start": 558.31,
+    "end": 562.5,
+    "text": "One without a request would be listed here, as a gap in coverage."
+   },
+   {
+    "start": 563.3,
+    "end": 567.08,
+    "text": "Close the check, open Get a customer, and send it to the mock."
+   },
+   {
+    "start": 570.6,
+    "end": 573.23,
+    "text": "Open the check again, and choose Check."
+   },
+   {
+    "start": 573.23,
+    "end": 577.13,
+    "text": "Get a customer now passes: its response fits the contract."
+   },
+   {
+    "start": 580.82,
+    "end": 584.73,
+    "text": "Before you put the API under load, set limits on the run."
+   },
+   {
+    "start": 586.17,
+    "end": 587.81,
+    "text": "Plan a bounded load run."
+   },
+   {
+    "start": 587.81,
+    "end": 591.7,
+    "text": "Use a test server you own or have permission to exercise."
+   },
+   {
+    "start": 591.7,
+    "end": 596.54,
+    "text": "Validate a single request and its checks before increasing concurrency."
+   },
+   {
+    "start": 596.54,
+    "end": 598.52,
+    "text": "This clip stops before Start."
+   },
+   {
+    "start": 600.05,
+    "end": 603.5,
+    "text": "Choose API load run, and check the destination first."
+   },
+   {
+    "start": 604.89,
+    "end": 608.37,
+    "text": "Choose a saved request, an environment, and a user count."
+   },
+   {
+    "start": 609.65,
+    "end": 612.29,
+    "text": "Set the duration and the failure thresholds."
+   },
+   {
+    "start": 612.29,
+    "end": 614.81,
+    "text": "Review the limits before you choose Start."
+   },
+   {
+    "start": 616.52,
+    "end": 619.04,
+    "text": "The client speaks more than REST."
+   },
+   {
+    "start": 619.04,
+    "end": 619.96,
+    "text": "First, SOAP."
+   },
+   {
+    "start": 621.38,
+    "end": 623.97,
+    "text": "Turn a WSDL file into a SOAP request."
+   },
+   {
+    "start": 623.97,
+    "end": 626.56,
+    "text": "Import the included orders WSDL file."
+   },
+   {
+    "start": 626.56,
+    "end": 628.44,
+    "text": "It uses an example address,"
+   },
+   {
+    "start": 628.44,
+    "end": 633.27,
+    "text": "so replace it with an authorized development endpoint before sending."
+   },
+   {
+    "start": 635.0,
+    "end": 638.43,
+    "text": "Import a local WSDL 1.1 document."
+   },
+   {
+    "start": 639.61,
+    "end": 643.04,
+    "text": "Expand Orders and its SOAP port, and select GetOrder."
+   },
+   {
+    "start": 644.07,
+    "end": 648.1,
+    "text": "Inspect the generated XML envelope, and replace the sample ID."
+   },
+   {
+    "start": 649.82,
+    "end": 653.78,
+    "text": "Requests can also come from browser traffic, or from another tool."
+   },
+   {
+    "start": 655.17,
+    "end": 658.06,
+    "text": "Import browser traffic or Insomnia requests."
+   },
+   {
+    "start": 658.06,
+    "end": 660.76,
+    "text": "Use the synthetic session HAR file first."
+   },
+   {
+    "start": 660.76,
+    "end": 664.18,
+    "text": "Review sensitive values before saving real captures,"
+   },
+   {
+    "start": 664.18,
+    "end": 668.65,
+    "text": "and never replay a collection blindly because it can contain writes."
+   },
+   {
+    "start": 670.3,
+    "end": 674.2,
+    "text": "Choose Import a file for a HAR or Insomnia v4 export."
+   },
+   {
+    "start": 675.43,
+    "end": 678.64,
+    "text": "Expand the imported session, and check the method and path."
+   },
+   {
+    "start": 679.75,
+    "end": 683.25,
+    "text": "Inspect the retained requests before you select one to replay."
+   },
+   {
+    "start": 685.07,
+    "end": 686.89,
+    "text": "Next, GraphQL."
+   },
+   {
+    "start": 688.3,
+    "end": 690.76,
+    "text": "Pair a GraphQL query with variables."
+   },
+   {
+    "start": 690.76,
+    "end": 692.88,
+    "text": "Try a query with a required ID."
+   },
+   {
+    "start": 692.88,
+    "end": 697.38,
+    "text": "A red warning under the query can point to invalid variables JSON,"
+   },
+   {
+    "start": 697.38,
+    "end": 700.73,
+    "text": "so fix it before investigating a schema mismatch."
+   },
+   {
+    "start": 702.48,
+    "end": 706.09,
+    "text": "Set the GraphQL endpoint, and choose GraphQL under Body."
+   },
+   {
+    "start": 707.48,
+    "end": 709.78,
+    "text": "Declare the ID variable in the query."
+   },
+   {
+    "start": 709.78,
+    "end": 712.15,
+    "text": "The empty variables box needs a value."
+   },
+   {
+    "start": 713.37,
+    "end": 718.54,
+    "text": "Supply a JSON object with ID set to 104, and check that the warning clears."
+   },
+   {
+    "start": 720.25,
+    "end": 722.01,
+    "text": "Then gRPC."
+   },
+   {
+    "start": 723.43,
+    "end": 724.83,
+    "text": "Prepare a gRPC call."
+   },
+   {
+    "start": 724.83,
+    "end": 728.34,
+    "text": "Start with a unary method on a local test service."
+   },
+   {
+    "start": 728.34,
+    "end": 734.94,
+    "text": "Add the proto file and any import directories, or use reflection on a server that supports it."
+   },
+   {
+    "start": 734.94,
+    "end": 736.7,
+    "text": "The port must serve gRPC."
+   },
+   {
+    "start": 738.35,
+    "end": 741.72,
+    "text": "Choose gRPC in Body, and enter the service address."
+   },
+   {
+    "start": 743.2,
+    "end": 746.97,
+    "text": "Under Descriptors, add a proto file, or use Server reflection."
+   },
+   {
+    "start": 748.39,
+    "end": 750.26,
+    "text": "Pick the service and the method."
+   },
+   {
+    "start": 750.26,
+    "end": 752.31,
+    "text": "Check the message and the deadline."
+   },
+   {
+    "start": 754.15,
+    "end": 756.83,
+    "text": "Not every API is request and response."
+   },
+   {
+    "start": 756.83,
+    "end": 758.81,
+    "text": "Some keep a connection open."
+   },
+   {
+    "start": 760.08,
+    "end": 762.62,
+    "text": "Connect to a WebSocket or event stream."
+   },
+   {
+    "start": 762.62,
+    "end": 765.03,
+    "text": "Use an authorized development socket."
+   },
+   {
+    "start": 765.03,
+    "end": 768.54,
+    "text": "The button changes to Connect for a WebSocket address."
+   },
+   {
+    "start": 768.54,
+    "end": 774.14,
+    "text": "For an event stream, send the HTTP request that returns the event stream content type."
+   },
+   {
+    "start": 775.9,
+    "end": 778.95,
+    "text": "Start with an ordinary request, and check its headers."
+   },
+   {
+    "start": 780.45,
+    "end": 783.21,
+    "text": "Enter a WS or WSS address."
+   },
+   {
+    "start": 783.21,
+    "end": 785.44,
+    "text": "Send becomes Connect."
+   },
+   {
+    "start": 786.92,
+    "end": 790.24,
+    "text": "Use the Stream log to follow incoming events and messages."
+   },
+   {
+    "start": 791.95,
+    "end": 794.07,
+    "text": "SignalR hubs work the same way."
+   },
+   {
+    "start": 795.45,
+    "end": 797.35,
+    "text": "Prepare a SignalR invocation."
+   },
+   {
+    "start": 797.35,
+    "end": 800.17,
+    "text": "Use the JSON protocol on a development hub."
+   },
+   {
+    "start": 800.17,
+    "end": 804.29,
+    "text": "For a method taking one string, the arguments are a JSON array."
+   },
+   {
+    "start": 804.29,
+    "end": 807.5,
+    "text": "Choose whether you need a result before invoking."
+   },
+   {
+    "start": 809.31,
+    "end": 812.72,
+    "text": "Open Stream, and switch the connection kind to SignalR hub."
+   },
+   {
+    "start": 814.2,
+    "end": 818.24,
+    "text": "Use the hub's HTTPS address, and check the negotiation settings."
+   },
+   {
+    "start": 819.5,
+    "end": 822.2,
+    "text": "Enter Join and a JSON argument array."
+   },
+   {
+    "start": 822.2,
+    "end": 824.09,
+    "text": "Connect before you invoke."
+   },
+   {
+    "start": 825.8,
+    "end": 829.4,
+    "text": "And finally, turn a response into C# types."
+   },
+   {
+    "start": 830.35,
+    "end": 832.31,
+    "text": "Generate C# from JSON."
+   },
+   {
+    "start": 832.31,
+    "end": 835.07,
+    "text": "A response, or any JSON sample,"
+   },
+   {
+    "start": 835.07,
+    "end": 841.3,
+    "text": "becomes C# classes or records for System.Text.Json or Newtonsoft.Json."
+   },
+   {
+    "start": 842.1,
+    "end": 844.4,
+    "text": "Open Get an order, and send it."
+   },
+   {
+    "start": 844.4,
+    "end": 848.42,
+    "text": "The response is order 104, with its lines in an array."
+   },
+   {
+    "start": 849.22,
+    "end": 851.81,
+    "text": "Choose Generate C# beside the response."
+   },
+   {
+    "start": 851.81,
+    "end": 855.59,
+    "text": "The source is a JSON sample, filled in with the response."
+   },
+   {
+    "start": 856.39,
+    "end": 858.51,
+    "text": "Name the top-level type Order."
+   },
+   {
+    "start": 858.51,
+    "end": 863.94,
+    "text": "The preview follows, and each item of lines becomes a class of its own: Line."
+   },
+   {
+    "start": 864.74,
+    "end": 868.91,
+    "text": "Choose the serializer and the C# version your project uses."
+   },
+   {
+    "start": 868.91,
+    "end": 871.73,
+    "text": "Newtonsoft.Json gets its own attributes."
+   },
+   {
+    "start": 872.53,
+    "end": 876.93,
+    "text": "Tick Records instead of classes, and Order and Line become records."
+   },
+   {
+    "start": 877.73,
+    "end": 883.14,
+    "text": "Choose OpenAPI schemas, and tick Order, to use the contract's own types instead."
+   },
+   {
+    "start": 883.14,
+    "end": 886.39,
+    "text": "The schemas it uses come too, such as OrderLine."
+   },
+   {
+    "start": 888.25,
+    "end": 889.56,
+    "text": "That's the API client."
+   },
+   {
+    "start": 889.56,
+    "end": 892.29,
+    "text": "Each topic also has its own page in the guide,"
+   },
+   {
+    "start": 892.29,
+    "end": 895.56,
+    "text": "and the practice files include the contracts used here."
+   }
+  ]
+ },
+ "tools": {
+  "seconds": 682.22,
+  "title": "Tools and profiling",
+  "topics": [
+   {
+    "id": "tasks",
+    "title": "Set up a repeatable task",
+    "start": 0.0
+   },
+   {
+    "id": "agents",
+    "title": "Configure a coding agent",
+    "start": 38.42
+   },
+   {
+    "id": "mcp",
+    "title": "Choose what an agent can do",
+    "start": 119.77
+   },
+   {
+    "id": "agent-tools",
+    "title": "Watch an agent use WpfStudio's tools",
+    "start": 209.37
+   },
+   {
+    "id": "proxy",
+    "title": "Check the IDE proxy",
+    "start": 355.1
+   },
+   {
+    "id": "sql",
+    "title": "Run only the selected SQL",
+    "start": 388.8
+   },
+   {
+    "id": "memory",
+    "title": "Find what keeps an object alive",
+    "start": 420.65
+   },
+   {
+    "id": "memory-diff",
+    "title": "Compare two heap snapshots",
+    "start": 495.35
+   },
+   {
+    "id": "performance",
+    "title": "Locate a slow operation",
+    "start": 560.45
+   },
+   {
+    "id": "performance-diff",
+    "title": "Compare two performance traces",
+    "start": 626.73
+   }
+  ],
+  "cues": [
+   {
+    "start": 0.8,
+    "end": 3.91,
+    "text": "This tour covers tools and profiling: tasks,"
+   },
+   {
+    "start": 3.91,
+    "end": 8.72,
+    "text": "coding agents and databases, then finding memory and speed problems."
+   },
+   {
+    "start": 9.83,
+    "end": 11.54,
+    "text": "Set up a repeatable task."
+   },
+   {
+    "start": 11.54,
+    "end": 15.92,
+    "text": "Try a harmless process task, such as the dotnet version command."
+   },
+   {
+    "start": 15.92,
+    "end": 19.2,
+    "text": "Keep a machine-specific path in a personal task."
+   },
+   {
+    "start": 19.2,
+    "end": 22.89,
+    "text": "Review commands from shared files before running them."
+   },
+   {
+    "start": 24.65,
+    "end": 28.42,
+    "text": "Use Terminal for a one-off command, and verify the working folder."
+   },
+   {
+    "start": 29.88,
+    "end": 32.42,
+    "text": "Choose New task to keep the command for later."
+   },
+   {
+    "start": 33.62,
+    "end": 37.11,
+    "text": "Name it, and check the command and arguments before saving."
+   },
+   {
+    "start": 38.82,
+    "end": 40.66,
+    "text": "Tasks run your own commands."
+   },
+   {
+    "start": 40.66,
+    "end": 43.15,
+    "text": "A coding agent can work alongside you."
+   },
+   {
+    "start": 44.42,
+    "end": 46.1,
+    "text": "Configure a coding agent."
+   },
+   {
+    "start": 46.1,
+    "end": 52.49,
+    "text": "WpfStudio runs Claude Code, Codex, Cursor or a terminal program of your own in its Agents pane,"
+   },
+   {
+    "start": 52.49,
+    "end": 55.45,
+    "text": "in the folder of the solution you have open."
+   },
+   {
+    "start": 56.25,
+    "end": 58.96,
+    "text": "Choose Tools, then Settings, then Agents."
+   },
+   {
+    "start": 58.96,
+    "end": 64.71,
+    "text": "Each built-in agent shows where its program was found, or the command that installs it."
+   },
+   {
+    "start": 65.51,
+    "end": 68.81,
+    "text": "This recording uses a harmless stand-in for an agent."
+   },
+   {
+    "start": 68.81,
+    "end": 74.35,
+    "text": "Under Add your own agent, give it a name and the program that starts it, then choose Add."
+   },
+   {
+    "start": 75.15,
+    "end": 80.24,
+    "text": "Its row in the list shows where the program was found, the arguments every session gets,"
+   },
+   {
+    "start": 80.24,
+    "end": 84.34,
+    "text": "and the arguments added only when it is connected to WpfStudio's tools."
+   },
+   {
+    "start": 85.14,
+    "end": 87.2,
+    "text": "Choose it as the default agent."
+   },
+   {
+    "start": 87.2,
+    "end": 92.72,
+    "text": "New session, and Send to agent, start the default agent when no session is running."
+   },
+   {
+    "start": 93.52,
+    "end": 96.41,
+    "text": "Close Settings, and open View, then Agents."
+   },
+   {
+    "start": 96.41,
+    "end": 100.57,
+    "text": "New session starts the default agent in the solution's folder."
+   },
+   {
+    "start": 101.6,
+    "end": 106.28,
+    "text": "The session's tab shows how it is going and the command line it started with."
+   },
+   {
+    "start": 106.28,
+    "end": 109.99,
+    "text": "Stop, restart or close a session without touching the others."
+   },
+   {
+    "start": 110.79,
+    "end": 112.61,
+    "text": "Choose Prompts, and pick one."
+   },
+   {
+    "start": 112.61,
+    "end": 118.31,
+    "text": "It is typed into the agent's prompt, and nothing is sent until you read it and press Enter."
+   },
+   {
+    "start": 120.32,
+    "end": 123.3,
+    "text": "Next, decide what an agent is allowed to do."
+   },
+   {
+    "start": 124.57,
+    "end": 126.66,
+    "text": "Choose what an agent can do."
+   },
+   {
+    "start": 126.66,
+    "end": 131.65,
+    "text": "WpfStudio's MCP server lets a coding agent use the IDE's own tools,"
+   },
+   {
+    "start": 131.65,
+    "end": 134.19,
+    "text": "and you decide how much it may do."
+   },
+   {
+    "start": 134.99,
+    "end": 137.98,
+    "text": "Choose Tools, then Agents, MCP server."
+   },
+   {
+    "start": 137.98,
+    "end": 145.06,
+    "text": "The server is off until you turn it on: nothing listens, and no agent can reach WpfStudio."
+   },
+   {
+    "start": 145.86,
+    "end": 147.62,
+    "text": "Turn on Run the MCP server."
+   },
+   {
+    "start": 147.62,
+    "end": 151.19,
+    "text": "It listens on this computer only, at the address shown,"
+   },
+   {
+    "start": 151.19,
+    "end": 155.16,
+    "text": "and refuses requests from other computers and from web pages."
+   },
+   {
+    "start": 155.96,
+    "end": 158.04,
+    "text": "Every request must carry the token."
+   },
+   {
+    "start": 158.04,
+    "end": 161.66,
+    "text": "It stays hidden on screen, and Copy puts it on the clipboard."
+   },
+   {
+    "start": 161.66,
+    "end": 163.14,
+    "text": "Treat it like a password."
+   },
+   {
+    "start": 163.94,
+    "end": 168.35,
+    "text": "Reading is always allowed: traces, snapshots, the open solution,"
+   },
+   {
+    "start": 168.35,
+    "end": 171.73,
+    "text": "and your open documents with their unsaved edits."
+   },
+   {
+    "start": 171.73,
+    "end": 177.66,
+    "text": "Control the IDE lets an agent start recordings, open files, and rename or format code."
+   },
+   {
+    "start": 178.46,
+    "end": 182.5,
+    "text": "Build and test, and Start programs, both run your own code,"
+   },
+   {
+    "start": 182.5,
+    "end": 186.06,
+    "text": "so each is a separate choice, and both need Control."
+   },
+   {
+    "start": 186.06,
+    "end": 189.83,
+    "text": "Leave them off unless you trust the agent and its task."
+   },
+   {
+    "start": 190.63,
+    "end": 193.02,
+    "text": "Under Connect a client, pick your agent."
+   },
+   {
+    "start": 193.02,
+    "end": 198.68,
+    "text": "The setup it needs is shown with the token hidden, and Copy takes the text with the real token."
+   },
+   {
+    "start": 199.48,
+    "end": 200.53,
+    "text": "Close Settings."
+   },
+   {
+    "start": 200.53,
+    "end": 207.91,
+    "text": "In the Agents pane the dot is now green: sessions started from now on are connected to WpfStudio's tools."
+   },
+   {
+    "start": 209.77,
+    "end": 214.6,
+    "text": "Then watch an agent use those tools: a rename, a check and a test run."
+   },
+   {
+    "start": 215.85,
+    "end": 218.38,
+    "text": "Watch an agent use WpfStudio's tools."
+   },
+   {
+    "start": 218.38,
+    "end": 222.55,
+    "text": "Connected to the MCP server, an agent finds code, renames it,"
+   },
+   {
+    "start": 222.55,
+    "end": 227.88,
+    "text": "checks it and tests it through the IDE, and each step shows up where you work."
+   },
+   {
+    "start": 228.68,
+    "end": 233.23,
+    "text": "Choose Tools, then Agents, MCP server, and turn the server on."
+   },
+   {
+    "start": 233.23,
+    "end": 238.23,
+    "text": "It listens on this computer only, and every request needs its token."
+   },
+   {
+    "start": 239.03,
+    "end": 242.75,
+    "text": "This task ends with the tests, so allow Build and test."
+   },
+   {
+    "start": 242.75,
+    "end": 249.05,
+    "text": "Let agents save open documents too, so a rename is written to disk before the tests build it."
+   },
+   {
+    "start": 249.85,
+    "end": 253.3,
+    "text": "Close Settings, and choose New session in the Agents pane."
+   },
+   {
+    "start": 253.3,
+    "end": 256.15,
+    "text": "The session gets the server's address and token,"
+   },
+   {
+    "start": 256.15,
+    "end": 259.78,
+    "text": "so the agent connects at once and lists the tools it may use."
+   },
+   {
+    "start": 259.78,
+    "end": 264.18,
+    "text": "This one is a stand-in that makes one real call each time you press Enter."
+   },
+   {
+    "start": 264.98,
+    "end": 269.43,
+    "text": "Give it the task: rename Count to OpenOrders, then run the tests."
+   },
+   {
+    "start": 269.43,
+    "end": 271.76,
+    "text": "First it asks where Count is used."
+   },
+   {
+    "start": 271.76,
+    "end": 277.58,
+    "text": "The language service answers with every use, the binding in MainWindow.xaml included."
+   },
+   {
+    "start": 278.38,
+    "end": 280.44,
+    "text": "Next it asks for a rename plan."
+   },
+   {
+    "start": 280.44,
+    "end": 285.7,
+    "text": "Nothing changes yet: the plan lists the files and how many edits each one gets."
+   },
+   {
+    "start": 286.5,
+    "end": 288.65,
+    "text": "Then it asks to make the rename."
+   },
+   {
+    "start": 288.65,
+    "end": 293.09,
+    "text": "WpfStudio opens its own change review, and the call waits for you."
+   },
+   {
+    "start": 293.09,
+    "end": 296.92,
+    "text": "Check each file, the binding in MainWindow.xaml included,"
+   },
+   {
+    "start": 296.92,
+    "end": 301.15,
+    "text": "and choose Apply changes: the editor shows the renamed binding."
+   },
+   {
+    "start": 301.95,
+    "end": 304.28,
+    "text": "It checks its work in the Problems list."
+   },
+   {
+    "start": 304.28,
+    "end": 309.35,
+    "text": "The language service has already analysed the change, files that are not open included,"
+   },
+   {
+    "start": 309.35,
+    "end": 312.67,
+    "text": "so the agent knows it compiles without building anything."
+   },
+   {
+    "start": 313.47,
+    "end": 314.91,
+    "text": "Then it runs the tests."
+   },
+   {
+    "start": 314.91,
+    "end": 318.22,
+    "text": "They run in the Tests pane, where you can watch them,"
+   },
+   {
+    "start": 318.22,
+    "end": 321.16,
+    "text": "and the agent gets the totals and any failures."
+   },
+   {
+    "start": 321.96,
+    "end": 323.49,
+    "text": "It can use the debugger too."
+   },
+   {
+    "start": 323.49,
+    "end": 327.2,
+    "text": "Here it sets a breakpoint on the line where Increment adds an order,"
+   },
+   {
+    "start": 327.2,
+    "end": 329.11,
+    "text": "just as you would set one yourself."
+   },
+   {
+    "start": 329.91,
+    "end": 333.58,
+    "text": "Then it brings CounterViewModel.cs in front of you, at that line."
+   },
+   {
+    "start": 333.58,
+    "end": 336.74,
+    "text": "The breakpoint shows in the editor like one of your own."
+   },
+   {
+    "start": 337.54,
+    "end": 341.68,
+    "text": "Every call is listed under Recent activity on the settings page: the tool,"
+   },
+   {
+    "start": 341.68,
+    "end": 346.26,
+    "text": "the client that made it, and how long it took, with the error whenever one failed."
+   },
+   {
+    "start": 347.06,
+    "end": 349.73,
+    "text": "When the task is done, turn the server off."
+   },
+   {
+    "start": 349.73,
+    "end": 353.64,
+    "text": "Nothing can reach WpfStudio's tools until you turn it on again."
+   },
+   {
+    "start": 355.5,
+    "end": 360.58,
+    "text": "Agents and the API client both go through the network settings, so check the proxy."
+   },
+   {
+    "start": 361.97,
+    "end": 363.3,
+    "text": "Check the IDE proxy."
+   },
+   {
+    "start": 363.3,
+    "end": 366.3,
+    "text": "Use an endpoint you are permitted to contact."
+   },
+   {
+    "start": 366.3,
+    "end": 371.16,
+    "text": "Test the route before diagnosing authentication errors in the API client."
+   },
+   {
+    "start": 371.16,
+    "end": 373.83,
+    "text": "Check the agent proxy switch separately."
+   },
+   {
+    "start": 375.59,
+    "end": 378.34,
+    "text": "Open Settings, then select the Network section."
+   },
+   {
+    "start": 379.64,
+    "end": 382.51,
+    "text": "Choose a proxy mode, and review the sign-in options."
+   },
+   {
+    "start": 383.62,
+    "end": 387.49,
+    "text": "Check the agent settings, and use Test connection to verify the route."
+   },
+   {
+    "start": 389.34,
+    "end": 390.73,
+    "text": "Now to databases."
+   },
+   {
+    "start": 392.15,
+    "end": 393.88,
+    "text": "Run only the selected SQL."
+   },
+   {
+    "start": 393.88,
+    "end": 396.54,
+    "text": "Connect to a development database first."
+   },
+   {
+    "start": 396.54,
+    "end": 402.46,
+    "text": "Run a query that returns the database name, and verify it before running a longer script."
+   },
+   {
+    "start": 402.46,
+    "end": 404.66,
+    "text": "This tour stops before executing."
+   },
+   {
+    "start": 406.37,
+    "end": 408.88,
+    "text": "Open SQL Server and choose a connection."
+   },
+   {
+    "start": 410.2,
+    "end": 413.48,
+    "text": "Check the server, the database and the authentication method."
+   },
+   {
+    "start": 414.66,
+    "end": 416.64,
+    "text": "Select a query before Execute."
+   },
+   {
+    "start": 416.64,
+    "end": 419.35,
+    "text": "An empty selection runs the whole script."
+   },
+   {
+    "start": 421.05,
+    "end": 423.61,
+    "text": "Then profiling, starting with memory."
+   },
+   {
+    "start": 424.88,
+    "end": 426.82,
+    "text": "Find what keeps an object alive."
+   },
+   {
+    "start": 426.82,
+    "end": 431.0,
+    "text": "The memory profiler takes a snapshot of a running app's managed heap,"
+   },
+   {
+    "start": 431.0,
+    "end": 433.49,
+    "text": "and shows why each object is still there."
+   },
+   {
+    "start": 434.29,
+    "end": 436.62,
+    "text": "Choose Tools, then Memory profiler."
+   },
+   {
+    "start": 436.62,
+    "end": 443.68,
+    "text": "Pick the running app, here a practice app that opened and closed a few customer pages, and choose Capture."
+   },
+   {
+    "start": 443.68,
+    "end": 445.15,
+    "text": "The app keeps running."
+   },
+   {
+    "start": 445.95,
+    "end": 447.31,
+    "text": "Start with Findings."
+   },
+   {
+    "start": 447.31,
+    "end": 451.17,
+    "text": "Here, some objects are kept alive only by event handlers."
+   },
+   {
+    "start": 451.17,
+    "end": 456.32,
+    "text": "That is a common leak: a page that subscribed to an event that lives longer,"
+   },
+   {
+    "start": 456.32,
+    "end": 457.88,
+    "text": "and never unsubscribed."
+   },
+   {
+    "start": 458.68,
+    "end": 460.44,
+    "text": "Open Details and next steps."
+   },
+   {
+    "start": 460.44,
+    "end": 463.7,
+    "text": "It says what to check, and lists the types involved."
+   },
+   {
+    "start": 463.7,
+    "end": 467.02,
+    "text": "Choose one to open an instance in the object browser."
+   },
+   {
+    "start": 467.82,
+    "end": 470.35,
+    "text": "Compare its own size with what it retains."
+   },
+   {
+    "start": 470.35,
+    "end": 475.05,
+    "text": "The page itself is small, but it keeps its whole list of orders alive with it."
+   },
+   {
+    "start": 475.85,
+    "end": 476.92,
+    "text": "Open Why alive."
+   },
+   {
+    "start": 476.92,
+    "end": 481.75,
+    "text": "Each path runs from a root down to this object: here a static event,"
+   },
+   {
+    "start": 481.75,
+    "end": 486.23,
+    "text": "its list of handlers, and the handler that points at this page."
+   },
+   {
+    "start": 487.03,
+    "end": 489.82,
+    "text": "Choose Graph to see the same owners drawn as a graph,"
+   },
+   {
+    "start": 489.82,
+    "end": 493.88,
+    "text": "with the roots at the top, and follow each reference back to where it starts."
+   },
+   {
+    "start": 495.75,
+    "end": 498.16,
+    "text": "One snapshot shows what's alive."
+   },
+   {
+    "start": 498.16,
+    "end": 499.98,
+    "text": "Two show what's growing."
+   },
+   {
+    "start": 501.1,
+    "end": 502.8,
+    "text": "Compare two heap snapshots."
+   },
+   {
+    "start": 502.8,
+    "end": 506.83,
+    "text": "Capture once the app has settled, repeat what you suspect leaks,"
+   },
+   {
+    "start": 506.83,
+    "end": 509.03,
+    "text": "and capture again to see what grew."
+   },
+   {
+    "start": 509.83,
+    "end": 512.12,
+    "text": "Open Tools, then Memory profiler."
+   },
+   {
+    "start": 512.12,
+    "end": 516.15,
+    "text": "Pick the app, and capture once it has started and settled."
+   },
+   {
+    "start": 518.34,
+    "end": 519.75,
+    "text": "Choose Set baseline."
+   },
+   {
+    "start": 519.75,
+    "end": 523.69,
+    "text": "Later captures are compared with this one, type by type."
+   },
+   {
+    "start": 524.49,
+    "end": 527.47,
+    "text": "Repeat the same workflow a few times in the app,"
+   },
+   {
+    "start": 527.47,
+    "end": 531.45,
+    "text": "here opening and closing customer pages, and then capture again."
+   },
+   {
+    "start": 532.25,
+    "end": 533.17,
+    "text": "Open Snapshots."
+   },
+   {
+    "start": 533.17,
+    "end": 535.08,
+    "text": "The history shows each capture,"
+   },
+   {
+    "start": 535.08,
+    "end": 540.24,
+    "text": "and the table shows how the count and size of every type changed since the baseline."
+   },
+   {
+    "start": 541.04,
+    "end": 545.88,
+    "text": "Choose Growing, and My code, to keep only the types of your own code that grew."
+   },
+   {
+    "start": 545.88,
+    "end": 549.86,
+    "text": "The page type grew by one instance for each page that was closed."
+   },
+   {
+    "start": 550.66,
+    "end": 553.05,
+    "text": "Double-click a type that keeps growing."
+   },
+   {
+    "start": 553.05,
+    "end": 555.25,
+    "text": "Types lists its surviving instances,"
+   },
+   {
+    "start": 555.25,
+    "end": 558.99,
+    "text": "and shows that all of them are kept by the same static event."
+   },
+   {
+    "start": 560.85,
+    "end": 564.48,
+    "text": "From memory to speed: find a slow operation."
+   },
+   {
+    "start": 565.73,
+    "end": 567.3,
+    "text": "Locate a slow operation."
+   },
+   {
+    "start": 567.3,
+    "end": 573.51,
+    "text": "Record the app while you make the delay happen once, then narrow the trace down to that moment."
+   },
+   {
+    "start": 574.31,
+    "end": 577.04,
+    "text": "Choose Tools, then Performance profiler."
+   },
+   {
+    "start": 577.04,
+    "end": 579.78,
+    "text": "Pick the running app, and choose Record."
+   },
+   {
+    "start": 581.92,
+    "end": 584.43,
+    "text": "Make the delay happen once in the app,"
+   },
+   {
+    "start": 584.43,
+    "end": 588.78,
+    "text": "here recalculating the order totals, then choose Stop and analyze."
+   },
+   {
+    "start": 589.58,
+    "end": 590.95,
+    "text": "Read Findings first."
+   },
+   {
+    "start": 590.95,
+    "end": 595.26,
+    "text": "A UI freeze says which thread was busy, when, and for how long."
+   },
+   {
+    "start": 595.26,
+    "end": 598.21,
+    "text": "The thread timeline shows the same stretch."
+   },
+   {
+    "start": 599.01,
+    "end": 600.25,
+    "text": "Choose the evidence."
+   },
+   {
+    "start": 600.25,
+    "end": 603.11,
+    "text": "The timeline selects that time on that thread,"
+   },
+   {
+    "start": 603.11,
+    "end": 606.27,
+    "text": "and every view now counts only what happened there."
+   },
+   {
+    "start": 607.07,
+    "end": 608.5,
+    "text": "Open the flame graph."
+   },
+   {
+    "start": 608.5,
+    "end": 614.15,
+    "text": "Width is time, so the widest box of your own code is where the time went: FindRate,"
+   },
+   {
+    "start": 614.15,
+    "end": 615.71,
+    "text": "called for every order."
+   },
+   {
+    "start": 616.51,
+    "end": 619.8,
+    "text": "Open Hot spots, which ranks methods by their own time."
+   },
+   {
+    "start": 619.8,
+    "end": 625.28,
+    "text": "Select FindRate, and the inspector shows which method calls it, and what it calls in turn."
+   },
+   {
+    "start": 627.13,
+    "end": 629.82,
+    "text": "And to check a fix, compare two traces."
+   },
+   {
+    "start": 631.05,
+    "end": 633.15,
+    "text": "Compare two performance traces."
+   },
+   {
+    "start": 633.15,
+    "end": 636.4,
+    "text": "Record the same steps before and after a change,"
+   },
+   {
+    "start": 636.4,
+    "end": 640.2,
+    "text": "and WpfStudio lines the two traces up, method by method."
+   },
+   {
+    "start": 641.0,
+    "end": 643.68,
+    "text": "Start from the trace of the slow version."
+   },
+   {
+    "start": 643.68,
+    "end": 645.64,
+    "text": "Hot spots puts FindRate first,"
+   },
+   {
+    "start": 645.64,
+    "end": 650.61,
+    "text": "and its callers show RecalculateTotals asks for a rate once for every order."
+   },
+   {
+    "start": 651.41,
+    "end": 654.44,
+    "text": "After changing FindRate to look the rate up by region,"
+   },
+   {
+    "start": 654.44,
+    "end": 659.03,
+    "text": "record the same steps again, with the same input and the same build configuration."
+   },
+   {
+    "start": 659.83,
+    "end": 663.78,
+    "text": "Open Compare, and choose the earlier trace as the one to compare with."
+   },
+   {
+    "start": 664.58,
+    "end": 666.52,
+    "text": "The largest changes come first."
+   },
+   {
+    "start": 666.52,
+    "end": 672.54,
+    "text": "FindRate's own time fell the most, and the summary shows how much less time the same steps took."
+   },
+   {
+    "start": 674.4,
+    "end": 676.04,
+    "text": "That's tools and profiling."
+   },
+   {
+    "start": 676.04,
+    "end": 680.54,
+    "text": "Each topic also has its own page in the guide, with the steps written out."
+   }
+  ]
+ }
+}
