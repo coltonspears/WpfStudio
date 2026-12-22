@@ -13,7 +13,8 @@ public static class ProjectXamlDiagnosticText
         token.ThrowIfCancellationRequested();
         try
         {
-            await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 8192,
+            // Shared, as the document store reads: an editor or a build may be writing the file at this moment.
+            await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 8192,
                 FileOptions.Asynchronous | FileOptions.SequentialScan);
             if (stream.Length > (long)MaximumCharacters * 4 + 4) return null;
             using var reader = new StreamReader(stream, new UTF8Encoding(false, true), detectEncodingFromByteOrderMarks: true,

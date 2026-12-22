@@ -382,7 +382,9 @@ public sealed partial class WorkspaceEngine
     {
         try
         {
-            await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 8192,
+            // Shared: this reads files the moment they change, and a read that let others only read made the program writing them
+            // fail. What is read mid-write can be incomplete; the write's own change notification brings the next read.
+            await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 8192,
                 FileOptions.Asynchronous | FileOptions.SequentialScan);
             // UTF-32 needs four bytes per character; reject before allocating for much larger files.
             if (stream.Length > (long)maximumCharacters * 4 + 4) return new(null, "TooLarge", "The source file exceeds the text read budget.");

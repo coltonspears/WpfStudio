@@ -371,6 +371,9 @@ public sealed class XamlProjectAnalysisIntegrationTests
             Assert.False(string.IsNullOrWhiteSpace(unavailable.Status));
         }
         AssertMissingMember(FileResult(await fixture.Client.AnalyzeXamlProjectAsync(new(6, [])), path, fixture.Project), original, "Nmae");
+        // Only a program that shares nothing keeps the file from being read; an editor that is about to write it does not.
+        using (var writing = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite))
+            AssertMissingMember(FileResult(await fixture.Client.AnalyzeXamlProjectAsync(new(7, [])), path, fixture.Project), original, "Nmae");
     }
 
     [Fact]

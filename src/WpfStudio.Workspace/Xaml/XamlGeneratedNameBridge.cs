@@ -190,7 +190,7 @@ internal static class XamlGeneratedNameBridge
 
     internal static async Task<byte[]> ReadSourceBytesAsync(string path, CancellationToken token)
     {
-        await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 16_384, FileOptions.Asynchronous | FileOptions.SequentialScan);
+        await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 16_384, FileOptions.Asynchronous | FileOptions.SequentialScan);
         if (stream.Length > MaximumSourceBytes) throw new IOException("The XAML byte budget was exceeded.");
         using var output = new MemoryStream((int)stream.Length);
         byte[] buffer = new byte[16_384];
