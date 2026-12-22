@@ -17,7 +17,7 @@ FONT = 'C:/Windows/Fonts/seguisb.ttf'
 TEAL, LOGO, TEXT, BG = (127, 226, 218), (169, 186, 220), (242, 246, 254), (16, 23, 37)
 LEAD, TAIL, MOVE, FADE = 0.5, 1.3, 1.25, 0.3
 DEFAULT_ASPECT = 870 / 1400
-# Clips and demo links are encoded alike, so a demo can copy the clips' video stream unchanged.
+# Clips and demo links are encoded alike, so a demo can join their video streams as they are.
 VIDEO = ['-c:v', 'libx264', '-preset', 'slow', '-crf', '21', '-tune', 'animation', '-g', str(FPS * 10), '-pix_fmt', 'yuv420p']
 
 

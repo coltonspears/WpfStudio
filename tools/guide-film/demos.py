@@ -22,6 +22,9 @@ from render import font, bar as bar1, ease, TEAL, LOGO, TEXT, BG, LEAD, FPS, VID
 from recorded import bar as bar2
 from captions import display, pieces
 
+# A demo repeats clips that are published by themselves too, so it is compressed more than they are:
+# GitHub Pages publishes at most 1 GB, which tools/Build-GuideSite.ps1 checks.
+DEMO_VIDEO = ['-c:v', 'libx264', '-preset', 'medium', '-crf', '24', '-tune', 'animation', '-g', str(FPS * 10), '-pix_fmt', 'yuv420p']
 DEMO = re.compile(r'(?m)^\[Watch the full demo\]\(walkthroughs/([a-z-]+)\.mp4\) · .*$')
 
 
@@ -252,8 +255,9 @@ def build(guide, chapter, plan, narration, work, recorded=frozenset()):
     sound = work / f'{chapter}.m4a'
     subprocess.run(cmd + ['-/filter_complex', str(script), '-map', '[a]', '-c:a', 'aac', '-b:a', '64k', '-ar', '44100', str(sound)], check=True)
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', str(listing), '-i', str(sound), '-i', str(meta),
-                    '-map', '0:v', '-map', '1:a', '-map_metadata', '2', '-map_chapters', '2', '-c', 'copy', '-movflags', '+faststart', str(out)], check=True)
-    # The copied stream has to decode cleanly from end to end, with every frame in place.
+                    '-map', '0:v', '-map', '1:a', '-map_metadata', '2', '-map_chapters', '2'] + DEMO_VIDEO +
+                   ['-fps_mode', 'passthrough', '-c:a', 'copy', '-movflags', '+faststart', str(out)], check=True)
+    # The video has to decode cleanly from end to end, with every frame in place.
     check = subprocess.run(['ffmpeg', '-v', 'error', '-i', str(out), '-map', '0:v', '-f', 'null', '-'], capture_output=True, text=True)
     if check.stderr.strip(): raise RuntimeError(f'{chapter}: {check.stderr.strip()[:300]}')
     frames_out = nframes(out)
