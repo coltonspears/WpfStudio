@@ -240,7 +240,7 @@ public sealed partial class PreviewClient(string? hostPath = null, TimeSpan? req
                 shadow.CleanupAsync().Forget();
                 if (lease is not null && ReferenceEquals(Volatile.Read(ref _lease), lease) && _proxy is not null && !_disposed)
                 {
-                    string reason = lease.Reason ?? worker.ErrorTail;
+                    string reason = lease.Reason ?? worker.ExitReason;
                     Disconnected?.Invoke(this, string.IsNullOrEmpty(reason) ? "Preview process exited. Refresh to reconnect." : reason);
                 }
             });
@@ -249,7 +249,7 @@ public sealed partial class PreviewClient(string? hostPath = null, TimeSpan? req
         lease = new PreviewProcessLease(worker, sessionId);
         Volatile.Write(ref _lease, lease);
         try { await worker.ConnectAsync(token).ConfigureAwait(false); }
-        catch (WorkerConnectionException ex) { throw new InvalidOperationException("Preview process could not connect. " + ex.ErrorTail, ex); }
+        catch (WorkerConnectionException ex) { throw new InvalidOperationException("Preview process could not connect. " + ex.Message, ex); }
         _rpc = new JsonRpc(worker.Pipe);
         _proxy = _rpc.Attach<IPreviewRpc>();
         _rpc.StartListening();

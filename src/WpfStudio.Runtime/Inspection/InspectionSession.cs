@@ -377,7 +377,12 @@ public sealed class InspectionSession : IInspectionSession
         }
         catch (OperationCanceledException) when (!_lifetimeToken.IsCancellationRequested)
         {
-            var failure = new TimeoutException("The application did not connect to the inspector in time. It may use an unsupported runtime or have startup hooks disabled.");
+            int? expected;
+            lock (_stateGate) expected = _expectedProcessId;
+            // An application that runs as administrator refuses this pipe without a word, since its owner is somebody else to it.
+            var reason = expected is { } target ? PrivilegeLevel.WhyOutOfReach(target, "the application") : null;
+            var failure = new TimeoutException("The application did not connect to the inspector in time. " +
+                (reason ?? "It may use an unsupported runtime or have startup hooks disabled."));
             Close(failure.Message, failure);
         }
         catch (Exception exception) when (exception is IOException or InvalidDataException or JsonException or InvalidOperationException or OperationCanceledException

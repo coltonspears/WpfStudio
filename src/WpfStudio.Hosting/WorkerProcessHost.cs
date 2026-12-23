@@ -22,8 +22,8 @@ public sealed record WorkerProcessOptions(string HostPath, string PipeName, Time
     public bool VerifyServerProcess { get; init; } = true;
 }
 
-/// <summary>A worker that never opened its pipe. <see cref="ExitCode"/> is set when it exited, and null when its connect budget ran out.</summary>
-public sealed class WorkerConnectionException(string message, string errorTail, int? exitCode = null) : InvalidOperationException(message)
+/// <summary>A worker that could not be reached. <see cref="ExitCode"/> is set when it exited, and null when its connect budget ran out or Windows refused it.</summary>
+public sealed class WorkerConnectionException(string message, string errorTail, int? exitCode = null, Exception? innerException = null) : InvalidOperationException(message, innerException)
 {
     /// <summary>The last lines the worker wrote to stderr, which usually say why.</summary>
     public string ErrorTail { get; } = errorTail;
@@ -64,8 +64,24 @@ public sealed class WorkerProcessHost(WorkerProcessOptions options) : IDisposabl
     /// <summary>The last lines the worker wrote to stderr, so a crash report keeps its exception message and not only the final stack frame.</summary>
     public string ErrorTail { get { lock (_errorLines) return string.Join(Environment.NewLine, _errorLines); } }
 
+    /// <summary>
+    /// How the worker ended and the last it wrote, for whoever tells the user that it is gone. Only a crash has its exit code
+    /// explained: a worker that says why it stops has said it on stderr.
+    /// </summary>
+    public string ExitReason
+    {
+        get
+        {
+            string? meaning = null;
+            try { if (_process is { HasExited: true } process && WorkerExit.Meaning(process.ExitCode) is not null) meaning = $"The worker {WorkerExit.Describe(process.ExitCode)}."; }
+            catch (InvalidOperationException) { } // A concurrent stop disposed the process.
+            return string.Join(Environment.NewLine, new[] { meaning, ErrorTail }.Where(part => !string.IsNullOrEmpty(part)));
+        }
+    }
+
     private void RecordError(string line)
     {
+        line = WorkerExit.Reword(line);
         if (line.Length > ErrorTailCharacters) line = line[^ErrorTailCharacters..];
         lock (_errorLines)
         {
@@ -75,6 +91,7 @@ public sealed class WorkerProcessHost(WorkerProcessOptions options) : IDisposabl
         }
     }
 
+    /// <exception cref="WorkerConnectionException">Windows starts the worker's program only as administrator.</exception>
     public void Start()
     {
         ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
@@ -95,11 +112,16 @@ public sealed class WorkerProcessHost(WorkerProcessOptions options) : IDisposabl
             ProcessId = process.Id;
             process.BeginErrorReadLine(); process.BeginOutputReadLine();
         }
-        catch { Dispose(); throw; }
+        catch (Exception exception)
+        {
+            Dispose();
+            if (PrivilegeLevel.WhyNotStarted(exception, start.FileName) is { } reason) throw new WorkerConnectionException(reason, "", innerException: exception);
+            throw;
+        }
     }
 
     /// <summary>Connects to the worker's pipe and checks who serves it.</summary>
-    /// <exception cref="WorkerConnectionException">The worker exited first, or its budget ran out.</exception>
+    /// <exception cref="WorkerConnectionException">The worker exited first, its budget ran out, or its pipe belongs to another privilege level.</exception>
     /// <exception cref="InvalidDataException">Another process serves the pipe.</exception>
     /// <exception cref="OperationCanceledException">The caller cancelled.</exception>
     public async Task ConnectAsync(CancellationToken cancellationToken)
@@ -119,13 +141,21 @@ public sealed class WorkerProcessHost(WorkerProcessOptions options) : IDisposabl
         if (gone)
         {
             connected.Forget();
-            throw new WorkerConnectionException($"The worker exited with code {process.ExitCode} before connecting. {ErrorTail}", ErrorTail, process.ExitCode);
+            throw new WorkerConnectionException($"The worker {WorkerExit.Describe(process.ExitCode)}, before connecting. {ErrorTail}", ErrorTail, process.ExitCode);
         }
         try { await connected.ConfigureAwait(false); }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         { throw new WorkerConnectionException($"The worker did not connect within {options.ConnectTimeout.TotalSeconds:0.#} s. {ErrorTail}", ErrorTail); }
+        catch (UnauthorizedAccessException exception)
+        { throw new WorkerConnectionException(PrivilegeLevel.PipeRefused(PrivilegeLevel.IsElevated, WorkerElevated(process)), ErrorTail, innerException: exception); }
         if (options.VerifyServerProcess && (!NamedPipeIdentity.TryGetServerProcessId(pipe, out var server) || server != ProcessId))
             throw new InvalidDataException("The worker's pipe server is not the process launched for this session.");
+    }
+
+    private static bool? WorkerElevated(Process process)
+    {
+        try { return PrivilegeLevel.IsProcessElevated(process.SafeHandle); }
+        catch (InvalidOperationException) { return null; } // It is gone.
     }
 
     /// <summary>Ends the worker. Never throws; a process that ignores the kill for <paramref name="waitForExit"/> is left to the OS.</summary>

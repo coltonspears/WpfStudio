@@ -1,6 +1,8 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using WpfStudio.Contracts;
 using WpfStudio.Hosting;
 
@@ -17,7 +19,7 @@ public sealed record DebugEvent(string Name, JsonElement Body);
 public sealed record DebugLaunchOptions(bool JustMyCode = true, bool StepFiltering = true, bool StopAtEntry = false);
 
 /// <summary>Owns one managed debug session; the adapter never runs inside the IDE process.</summary>
-public sealed class DebugSession : IAsyncDisposable
+public sealed partial class DebugSession : IAsyncDisposable
 {
     private Process? process;
     private DapTransport? transport;
@@ -86,7 +88,12 @@ public sealed class DebugSession : IAsyncDisposable
             var launch = RequestAsync("launch", new { program = Path.GetFullPath(configuration.Program), cwd = configuration.WorkingDirectory, args = configuration.Arguments ?? [], env = environment, stopAtEntry = options.StopAtEntry, justMyCode = options.JustMyCode, enableStepFiltering = options.StepFiltering }, cancellationToken);
             await ConfigureWhileStartingAsync(launch, breakpoints, breakOnThrown, cancellationToken).ConfigureAwait(false);
         }
-        catch { await TearDownAsync(killProcessTree: true).ConfigureAwait(false); throw; }
+        catch (Exception exception)
+        {
+            await TearDownAsync(killProcessTree: true).ConfigureAwait(false);
+            if (AdapterError(exception) is { } error && PrivilegeLevel.WhyNotStarted(error, configuration.Program) is { } reason) throw new InvalidOperationException(reason, exception);
+            throw;
+        }
     }
 
     public async Task AttachAsync(int processId, IEnumerable<SourceBreakpoint> breakpoints, bool breakOnThrown = false, CancellationToken cancellationToken = default)
@@ -100,8 +107,25 @@ public sealed class DebugSession : IAsyncDisposable
             var attach = RequestAsync("attach", new { processId }, cancellationToken);
             await ConfigureWhileStartingAsync(attach, breakpoints, breakOnThrown, cancellationToken).ConfigureAwait(false);
         }
-        catch { await TearDownAsync(); throw; }
+        catch (Exception exception)
+        {
+            await TearDownAsync();
+            // The adapter reports every refusal as a number, and one for a process it may not open is "invalid argument".
+            if (AdapterError(exception) is not null && PrivilegeLevel.WhyOutOfReach(processId) is { } reason) throw new InvalidOperationException(reason, exception);
+            throw;
+        }
     }
+
+    /// <summary>The Win32 error in an adapter's "Failed command 'launch' : 0x800702e4", or null when its answer has none.</summary>
+    internal static int? AdapterError(Exception failure)
+    {
+        if (failure is not InvalidOperationException) return null;
+        var code = AdapterErrorCode().Match(failure.Message);
+        return code.Success ? int.Parse(code.Groups[1].ValueSpan, NumberStyles.HexNumber, CultureInfo.InvariantCulture) : null;
+    }
+
+    [GeneratedRegex(@"\b0x8007([0-9a-f]{4})\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex AdapterErrorCode();
 
     /// <summary>The adapter answers launch and attach only after configuration, so both run at once and neither may be abandoned.</summary>
     private async Task ConfigureWhileStartingAsync(Task start, IEnumerable<SourceBreakpoint> breakpoints, bool thrown, CancellationToken cancellationToken)

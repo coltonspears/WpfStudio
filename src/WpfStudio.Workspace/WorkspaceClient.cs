@@ -583,7 +583,7 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
                 SemanticStateChanged?.Invoke(this, EventArgs.Empty);
                 NotifyNameProjectionChanged();
                 ProjectErrorsChanged?.Invoke(this, EventArgs.Empty);
-                WorkerExited?.Invoke(this, worker.ErrorTail);
+                WorkerExited?.Invoke(this, worker.ExitReason);
             }
         };
         _stoppedWorkerError = "";
@@ -616,12 +616,13 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
             };
             _rpc.StartListening();
         }
-        catch
+        catch (Exception exception)
         {
-            var error = WorkerError;
+            // A refused or failed connection says why itself; anything else is explained by what the worker wrote, if by anything.
+            var error = exception is WorkerConnectionException ? exception.Message : $"{exception.Message} {WorkerError}";
             StopWorker();
             cancellationToken.ThrowIfCancellationRequested();
-            throw new InvalidOperationException($"Workspace worker failed to connect. {error}");
+            throw new InvalidOperationException($"Workspace worker failed to connect. {error}", exception);
         }
     }
 

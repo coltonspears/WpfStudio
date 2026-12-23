@@ -85,4 +85,12 @@ public sealed class DebugSessionTests
         await run.AttachAsync(seconds: 10);
         Assert.Equal("The debugger connection closed.", await reported.Task.WaitAsync(TimeSpan.FromSeconds(10)));
     }
+
+    [Theory]
+    [InlineData("Failed command 'configurationDone' : 0x800702e4", 740)]
+    [InlineData("Failed command 'attach' : 0x80070005", 5)]
+    [InlineData("Failed command 'attach' : 0x80131c3c", null)]
+    [InlineData("attach rejected", null)]
+    public void OnlyAWindowsErrorIsReadFromTheAdaptersAnswer(string message, int? expected) =>
+        Assert.Equal(expected, WpfStudio.Runtime.Debugging.DebugSession.AdapterError(new InvalidOperationException(message)));
 }

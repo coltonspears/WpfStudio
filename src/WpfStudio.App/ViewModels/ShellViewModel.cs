@@ -13,6 +13,7 @@ using WpfStudio.Core;
 using WpfStudio.Core.Documents;
 using WpfStudio.Core.Wpf;
 using WpfStudio.Database.ViewModels;
+using WpfStudio.Hosting;
 using WpfStudio.Runtime.Debugging;
 using WpfStudio.Runtime.Terminal;
 using WpfStudio.Workspace;
@@ -162,7 +163,8 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
     [RelayCommand] private void ToggleInlayHints() { ShowInlayHints = !ShowInlayHints; Status = ShowInlayHints ? "Inline hints shown" : "Inline hints hidden"; }
     [RelayCommand] private void CollapseAll() => ActiveDocument?.SetAllFolded(true);
     [RelayCommand] private void ExpandAll() => ActiveDocument?.SetAllFolded(false);
-    public string WindowTitle => Workspace == null ? "WpfStudio" : $"{Path.GetFileNameWithoutExtension(Workspace.Path)} — WpfStudio";
+    /// <summary>The solution's name and the program's. An administrator's window says so: programs it starts run as administrator too, and what works from it may not from another.</summary>
+    public string WindowTitle => (Workspace == null ? "WpfStudio" : $"{Path.GetFileNameWithoutExtension(Workspace.Path)} — WpfStudio") + (PrivilegeLevel.IsElevated ? " (Administrator)" : "");
     public bool HasWorkspace => Workspace != null;
     public bool IsWelcomeVisible => !HasDocuments;
     partial void OnWorkspaceChanged(WorkspaceSnapshot? value) { Messenger.Send(new WorkspaceChangedMessage(value)); NotifyWorkspaceSummary(); _partialPropertySupport.Clear(); XamlAnalysis.Reset(value); RecallReferenceCountsAsync(value?.Path).Forget(ReportBackgroundFault); }
