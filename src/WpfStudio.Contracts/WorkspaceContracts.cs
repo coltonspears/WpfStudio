@@ -13,9 +13,11 @@ public sealed record LoadWorkspaceRequest(string Path, string Configuration = "D
 /// filter points at; null for a project opened on its own. <paramref name="SolutionProjects"/> are all the project files that solution
 /// lists, loaded or not, so that the ones left out can still be shown and loaded. <paramref name="Cached"/> is true for a model saved by
 /// an earlier load; MSBuild then has to refresh it, unless <paramref name="Verified"/> says that nothing it was made from has changed.
+/// <paramref name="SolutionFolders"/> gives the solution folder of each of those projects that is in one, by project path, with the
+/// folders around it before it: <c>src/Tools</c>.
 /// </summary>
 public sealed record WorkspaceSnapshot(string Path, string SdkVersion, IReadOnlyList<WorkspaceProject> Projects, IReadOnlyList<WorkspaceIssue> Issues, IReadOnlyList<string>? Configurations = null, bool Cached = false,
-    string? SolutionPath = null, IReadOnlyList<string>? SolutionProjects = null, bool Verified = false);
+    string? SolutionPath = null, IReadOnlyList<string>? SolutionProjects = null, bool Verified = false, IReadOnlyDictionary<string, string>? SolutionFolders = null);
 /// <summary>
 /// <paramref name="IsSdkStyle"/> is false for a legacy project file, which only Visual Studio's MSBuild builds completely.
 /// <paramref name="TargetFrameworkMoniker"/> is the evaluated framework identity, such as <c>.NETFramework,Version=v4.8</c>;

@@ -322,7 +322,8 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
                 .Forget(fault => Console.Error.WriteLine("Workspace cache: " + fault.Message));
         }
         return new WorkspaceSnapshot(path, sdk, models, issues.ToArray(), configurations.OrderBy(value => value == "Debug" ? 0 : value == "Release" ? 1 : 2).ThenBy(value => value, StringComparer.OrdinalIgnoreCase).ToArray(), acquired.Cached,
-            acquired.Layout.SolutionPath, acquired.Layout.SolutionPath is null ? null : acquired.Layout.Projects.Select(project => project.Path).ToArray(), acquired.Verified);
+            acquired.Layout.SolutionPath, acquired.Layout.SolutionPath is null ? null : acquired.Layout.Projects.Select(project => project.Path).ToArray(), acquired.Verified,
+            acquired.Layout.SolutionFolders);
     }
 
     private async Task WarmPageProjectionAsync()

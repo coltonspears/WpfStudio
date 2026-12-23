@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
 using WpfStudio.Contracts;
@@ -9,9 +10,10 @@ namespace WpfStudio.Workspace;
 
 /// <summary>
 /// A project as its solution lists it. <paramref name="Listed"/> is the path as the solution file writes it, which a
-/// solution filter has to repeat for MSBuild to find the project in the solution.
+/// solution filter has to repeat for MSBuild to find the project in the solution. <paramref name="Folder"/> is the solution folder
+/// it is in, with the folders around that one before it, such as <c>src/Tools</c>; empty at the top of the solution.
 /// </summary>
-public sealed record SolutionProject(string Path, string Listed)
+public sealed record SolutionProject(string Path, string Listed, string Folder = "")
 {
     public string Name => System.IO.Path.GetFileNameWithoutExtension(Path);
 }
@@ -21,7 +23,13 @@ public sealed record SolutionProject(string Path, string Listed)
 /// filter points at; a project opened on its own has none. <paramref name="Projects"/> are all the C# projects of that
 /// solution in its order, and <paramref name="Chosen"/> the ones a solution filter lists, null when the file is not a filter.
 /// </summary>
-public sealed record WorkspaceLayout(string Path, string? SolutionPath, IReadOnlyList<SolutionProject> Projects, IReadOnlyList<string>? Chosen, IReadOnlyList<string> Issues);
+public sealed record WorkspaceLayout(string Path, string? SolutionPath, IReadOnlyList<SolutionProject> Projects, IReadOnlyList<string>? Chosen, IReadOnlyList<string> Issues)
+{
+    /// <summary>The <see cref="SolutionProject.Folder"/> of each project that is in one, by project path; null when there is no solution.</summary>
+    public IReadOnlyDictionary<string, string>? SolutionFolders => SolutionPath is null
+        ? null
+        : Projects.Where(project => project.Folder.Length > 0).ToDictionary(project => project.Path, project => project.Folder, StringComparer.OrdinalIgnoreCase);
+}
 
 /// <summary>Solutions, the solution filters (.slnf) that name part of one, and which projects need which.</summary>
 public static partial class ProjectDiscovery
@@ -90,16 +98,57 @@ public static partial class ProjectDiscovery
     private static IReadOnlyList<SolutionProject> ReadSolutionEntries(string solutionPath)
     {
         var directory = System.IO.Path.GetDirectoryName(solutionPath)!;
-        IEnumerable<string> listed;
+        IEnumerable<(string Text, string Folder)> listed;
         if (solutionPath.EndsWith(".slnx", StringComparison.OrdinalIgnoreCase))
-            listed = XDocument.Load(solutionPath).Descendants().Where(e => e.Name.LocalName == "Project")
-                .Select(e => (string?)e.Attribute("Path")).OfType<string>();
+            listed = ListedInXml(XDocument.Load(solutionPath));
         else if (solutionPath.EndsWith(".sln", StringComparison.OrdinalIgnoreCase))
-            listed = SolutionProjectRegex().Matches(SharedFile.ReadAllText(solutionPath))
-                .Where(m => !m.Groups[1].Value.Equals(SolutionFolderType, StringComparison.OrdinalIgnoreCase)).Select(m => m.Groups[2].Value);
+            listed = ListedInText(SharedFile.ReadAllText(solutionPath));
         else throw new ArgumentException("Open a .sln, .slnx, .slnf or .csproj file.", nameof(solutionPath));
-        return listed.Select(text => FullPath(text, directory) is { } path ? new SolutionProject(path, text) : null).OfType<SolutionProject>()
+        return listed.Select(entry => FullPath(entry.Text, directory) is { } path ? new SolutionProject(path, entry.Text, entry.Folder) : null).OfType<SolutionProject>()
             .DistinctBy(project => project.Path, StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+
+    /// <summary>
+    /// The projects of a .slnx, each with its solution folder. A folder's name there is its whole path, <c>/src/Tools/</c>, and
+    /// folders are written side by side, never inside one another.
+    /// </summary>
+    private static IEnumerable<(string Text, string Folder)> ListedInXml(XDocument solution)
+    {
+        foreach (var project in solution.Descendants().Where(element => element.Name.LocalName == "Project"))
+        {
+            if ((string?)project.Attribute("Path") is not { } text)
+                continue;
+            var folder = project.Parent is { Name.LocalName: "Folder" } parent ? (string?)parent.Attribute("Name") : null;
+            yield return (text, string.Join('/', (folder ?? "").Split('/', StringSplitOptions.RemoveEmptyEntries)));
+        }
+    }
+
+    /// <summary>
+    /// The projects of a .sln, each with its solution folder. The folders are written among the projects, and a section of their
+    /// own says by id what is in which.
+    /// </summary>
+    private static IEnumerable<(string Text, string Folder)> ListedInText(string solution)
+    {
+        var entries = SolutionProjectRegex().Matches(solution).ToLookup(entry => entry.Groups["type"].Value.Equals(SolutionFolderType, StringComparison.OrdinalIgnoreCase));
+        var folderNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var folder in entries[true])
+            folderNames[folder.Groups["id"].Value] = folder.Groups["name"].Value;
+        var folderOf = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (Match nested in NestedProjectRegex().Matches(NestedProjectsRegex().Match(solution).Groups["entries"].Value))
+            folderOf[nested.Groups["id"].Value] = nested.Groups["folder"].Value;
+        foreach (var project in entries[false])
+        {
+            var folders = new Stack<string>();
+            // A badly merged file can put a folder inside itself.
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var id = project.Groups["id"].Value;
+            while (folderOf.TryGetValue(id, out var folder) && folderNames.TryGetValue(folder, out var name) && seen.Add(folder))
+            {
+                folders.Push(name);
+                id = folder;
+            }
+            yield return (project.Groups["path"].Value, string.Join('/', folders));
+        }
     }
 
     /// <summary>The project type a .sln gives a solution folder.</summary>

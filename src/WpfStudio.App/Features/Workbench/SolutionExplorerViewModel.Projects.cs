@@ -170,7 +170,29 @@ public sealed partial class SolutionExplorerViewModel
     private void SelectProject(string projectPath)
     {
         EnsureProjectShown(projectPath);
-        foreach (var node in Nodes.SelectMany(root => root.Kind == ExplorerNodeKind.Solution ? root.Children.AsEnumerable() : [root]))
-            if (node.Kind == ExplorerNodeKind.Project && node.ProjectPath is { } path && path.Equals(projectPath, StringComparison.OrdinalIgnoreCase)) { node.IsSelected = true; return; }
+        SelectShownProject(projectPath);
+    }
+
+    /// <summary>Selects the node of a project, opening the solution and the solution folders it is in; null when the tree does not show it.</summary>
+    internal ExplorerNode? SelectShownProject(string projectPath)
+    {
+        var node = Find(Nodes);
+        node?.IsSelected = true;
+        return node;
+
+        ExplorerNode? Find(IEnumerable<ExplorerNode> level)
+        {
+            foreach (var candidate in level)
+            {
+                if (candidate.Kind == ExplorerNodeKind.Project && projectPath.Equals(candidate.ProjectPath, StringComparison.OrdinalIgnoreCase))
+                    return candidate;
+                if (candidate.HoldsProjects && Find(candidate.Children) is { } found)
+                {
+                    candidate.IsExpanded = true;
+                    return found;
+                }
+            }
+            return null;
+        }
     }
 }

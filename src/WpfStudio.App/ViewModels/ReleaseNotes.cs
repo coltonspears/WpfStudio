@@ -21,7 +21,7 @@ public static class ReleaseNoteCatalog
         ]),
         new("Unreleased", "Projects, solutions and branches within reach",
         [
-            "Solution Explorer lists projects by name. Pin the ones you use most, focus on one with or without the projects it references, or hide the rest; hidden projects stay loaded and built.",
+            "Solution Explorer groups projects in their solution folders, as Visual Studio does, and lists them by name. Pin the ones you use most, focus on one with or without the projects it references, or hide the rest; hidden projects stay loaded and built.",
             "The solution's name in the status bar (Ctrl+Alt+O) lists your recent solutions and the others in the repository, to open here or in another window.",
             "The branch in the status bar (Ctrl+Alt+B) switches and creates branches, with your uncommitted changes stashed or brought along, and holds your stashes and worktrees.",
         ]),
