@@ -32,6 +32,8 @@
     <KeyBinding Key="P" Modifiers="Control+Shift" Command="{Binding CommandPaletteCommand}" />
     <KeyBinding Key="O" Modifiers="Control" Command="{Binding OpenFileCommand}" />
     <KeyBinding Key="O" Modifiers="Control+Shift" Command="{Binding OpenWorkspaceCommand}" />
+    <KeyBinding Key="O" Modifiers="Control+Alt" Command="{Binding Solutions.ShowCommand}" />
+    <KeyBinding Key="B" Modifiers="Control+Alt" Command="{Binding ShowBranchStatusCommand}" />
     <KeyBinding Key="S" Modifiers="Control" Command="{Binding SaveCommand}" />
     <KeyBinding Key="S" Modifiers="Control+Shift" Command="{Binding SaveAllCommand}" />
     <KeyBinding Key="W" Modifiers="Control" Command="{Binding CloseActiveCommand}" />

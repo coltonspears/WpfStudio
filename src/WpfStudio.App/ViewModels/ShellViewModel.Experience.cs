@@ -116,6 +116,7 @@ public sealed partial class ShellViewModel
     private IEnumerable<PaletteEntry> CommandEntries()
     {
         yield return Command("File", "Open solution or project…", OpenWorkspaceCommand, shortcut: "Ctrl+Shift+O", icon: "FolderOpen");
+        foreach (var entry in SolutionSwitcherCommands()) yield return entry;
         yield return Command("File", "Open file…", OpenFileCommand, shortcut: "Ctrl+O", icon: "File");
         if (HasSample) yield return Command("File", "Open the CounterApp sample", OpenSampleCommand, icon: "Sample");
         yield return Command("File", "Save", SaveCommand, shortcut: "Ctrl+S", icon: "Save");

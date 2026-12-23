@@ -33,6 +33,8 @@ public static class ShortcutCatalog
         ["CommandPaletteCommand"] = ("View", "Command palette"),
         ["OpenFileCommand"] = ("File", "Open file…"),
         ["OpenWorkspaceCommand"] = ("File", "Open solution or project…"),
+        ["Solutions.ShowCommand"] = ("File", "Switch solution…"),
+        ["ShowBranchStatusCommand"] = ("Tools", "Switch or create a Git branch…"),
         ["SaveCommand"] = ("File", "Save"),
         ["SaveAllCommand"] = ("File", "Save all"),
         ["CloseActiveCommand"] = ("File", "Close document"),

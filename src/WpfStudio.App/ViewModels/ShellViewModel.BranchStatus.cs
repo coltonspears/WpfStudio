@@ -30,7 +30,7 @@ public sealed partial class ShellViewModel : IBranchStatusHost
     private IEnumerable<PaletteEntry> BranchStatusCommands()
     {
         if (!BranchStatus.HasBranch) yield break;
-        yield return Command("Git", "Switch or create a branch…", ShowBranchStatusCommand, BranchStatusSection.Branches, icon: "Git", detail: "On " + BranchStatus.Branch);
+        yield return Command("Git", "Switch or create a branch…", ShowBranchStatusCommand, BranchStatusSection.Branches, shortcut: "Ctrl+Alt+B", icon: "Git", detail: "On " + BranchStatus.Branch);
         yield return Command("Git", "Stash or bring back changes…", ShowBranchStatusCommand, BranchStatusSection.Stashes, icon: "Stack", detail: "Put uncommitted changes aside, and apply or pop them later");
         yield return Command("Git", "Open or add a worktree…", ShowBranchStatusCommand, BranchStatusSection.Worktrees, icon: "FolderOpen", detail: "Another folder with another branch of this repository checked out");
     }

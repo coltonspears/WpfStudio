@@ -651,6 +651,7 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         FileGroups.Picker.PropertyChanged -= OverlayFormChanged; Breakpoints.Settings.PropertyChanged -= OverlayFormChanged;
         Breakpoints.Dispose();
         BranchStatus.Dispose();
+        Solutions.Dispose();
         Features.Dispose();
         Updates.Dispose();
         WorkspaceLifecycle.Stop(); _lifetime.Cancel(); await DocumentSessions.StopRecoveryLoopAsync();

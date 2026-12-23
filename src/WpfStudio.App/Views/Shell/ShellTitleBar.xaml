@@ -86,6 +86,7 @@
           <Separator />
           <MenuItem Header="Open solution or project…" c:Ui.Icon="FolderOpen" Command="{Binding OpenWorkspaceCommand}" InputGestureText="Ctrl+Shift+O" />
           <MenuItem Header="Open file…" c:Ui.Icon="File" Command="{Binding OpenFileCommand}" InputGestureText="Ctrl+O" />
+          <MenuItem Header="Switch solution…" c:Ui.Icon="Swap" Command="{Binding Solutions.ShowCommand}" InputGestureText="Ctrl+Alt+O" ToolTip="Recent solutions and the others in this repository" />
           <MenuItem Header="Open recent" c:Ui.Icon="Clock" ItemsSource="{Binding RecentWorkspaces}">
             <MenuItem.Style>
               <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
