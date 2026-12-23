@@ -14,6 +14,8 @@ $repository = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $artifacts = [IO.Path]::GetFullPath((Join-Path $repository 'artifacts'))
 $destination = [IO.Path]::GetFullPath((Join-Path $artifacts 'WpfStudio'))
 $staging = [IO.Path]::GetFullPath((Join-Path $artifacts ('publish-' + [Guid]::NewGuid().ToString('N'))))
+# Where .github/workflows/pages.yml publishes docs/guide, with its videos.
+$guideSite = 'https://coltonspears.github.io/WpfStudio/guide/'
 
 function Assert-ArtifactPath([string]$Path) {
     $absolute = [IO.Path]::GetFullPath($Path)
@@ -39,6 +41,41 @@ function Assert-PackageLinks([string[]]$Documents) {
         }
     }
     if ($broken) { throw "Published package has links to files it does not contain. Copy them in tools/Publish.ps1:`n$($broken -join "`n")" }
+}
+
+# Copies docs without the user guide's videos: they are about 500 MB, and a checkout without Git LFS, such as the release
+# runner's, has only pointers to them. The packaged guide's links to them, which its player follows too, lead to the
+# published guide instead.
+function Copy-PackageDocumentation([string]$Folder) {
+    $source = Join-Path $repository 'docs'
+    $guide = (Join-Path $source 'guide') + [IO.Path]::DirectorySeparatorChar
+    foreach ($file in Get-ChildItem -LiteralPath $source -Recurse -File -Force) {
+        if ($file.Extension -eq '.mp4' -and $file.FullName.StartsWith($guide, [StringComparison]::OrdinalIgnoreCase)) { continue }
+        $target = Join-Path $Folder ([IO.Path]::GetRelativePath($source, $file.FullName))
+        New-Item -ItemType Directory -Path (Split-Path $target -Parent) -Force | Out-Null
+        Copy-Item -LiteralPath $file.FullName -Destination $target -Force
+        if ($file.Extension -notin '.md', '.html') { continue }
+        $text = [IO.File]::ReadAllText($file.FullName)
+        $online = [regex]::Replace($text, '(?<=\]\(<?|\bhref=")[^")>\s#?:]+\.mp4(?=[")>])', {
+            param($match)
+            $video = [IO.Path]::GetFullPath((Join-Path $file.DirectoryName ([Uri]::UnescapeDataString($match.Value))))
+            if (-not $video.StartsWith($guide, [StringComparison]::OrdinalIgnoreCase)) { return $match.Value }
+            if (-not (Test-Path -LiteralPath $video -PathType Leaf)) { throw "$($file.FullName) links to $($match.Value), which does not exist." }
+            $guideSite + ([IO.Path]::GetRelativePath($guide, $video) -replace '\\', '/')
+        })
+        if ($online -cne $text) { [IO.File]::WriteAllText($target, $online, [Text.UTF8Encoding]::new($false)) }
+    }
+}
+
+# A checkout without Git LFS has a small text file, a pointer, in place of each file LFS stores. In the package it would
+# be a file that does not open.
+function Assert-NoLfsPointers {
+    $pointers = @(foreach ($file in Get-ChildItem -LiteralPath $staging -Recurse -File -Force | Where-Object Length -lt 1024) {
+        if ([IO.File]::ReadAllText($file.FullName).StartsWith('version https://git-lfs.github.com/spec/', [StringComparison]::Ordinal)) {
+            [IO.Path]::GetRelativePath($staging, $file.FullName)
+        }
+    })
+    if ($pointers) { throw "Published package has $($pointers.Count) Git LFS pointers in place of files. Leave them out in tools/Publish.ps1, or run git lfs pull first:`n$($pointers -join "`n")" }
 }
 
 function Invoke-DotNet([string[]]$Arguments) {
@@ -192,7 +229,7 @@ try {
         '(src/WpfStudio.Runtime/Assets/Terminal/THIRD-PARTY-NOTICES.md)', '(Assets/Terminal/THIRD-PARTY-NOTICES.md)')
     [IO.File]::WriteAllText((Join-Path $staging 'THIRD-PARTY-NOTICES.md'), $packageNoticesText)
     $documentationDirectory = Join-Path $staging 'docs'
-    Copy-Item -LiteralPath (Join-Path $repository 'docs') -Destination $documentationDirectory -Recurse -Force
+    Copy-PackageDocumentation $documentationDirectory
     $benchmarkDocumentation = Join-Path $staging 'tools/XamlLanguageBench'
     New-Item -ItemType Directory -Path $benchmarkDocumentation -Force | Out-Null
     Copy-Item -LiteralPath (Join-Path $repository 'tools/XamlLanguageBench/README.md') -Destination $benchmarkDocumentation
@@ -222,6 +259,7 @@ try {
     }
     # Without a byte order mark whichever PowerShell runs this: Windows PowerShell's -Encoding utf8 writes one.
     [IO.File]::WriteAllText((Join-Path $staging 'WpfStudio.package.json'), ($package | ConvertTo-Json), [Text.UTF8Encoding]::new($false))
+    Assert-NoLfsPointers
     Assert-ArtifactPath $destination
     Assert-ArtifactPath $staging
     if (Test-Path -LiteralPath $destination) { Remove-Item -LiteralPath $destination -Recurse -Force }
