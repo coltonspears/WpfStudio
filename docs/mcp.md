@@ -8,7 +8,7 @@ The server is **off until you turn it on**, listens on this computer only, and a
 
 ![Settings, Agents: the server running, its address and token, what an agent may do, and the setup text for a client](images/mcp/agents-settings.png)
 
-The picture was drawn in a test harness that registers the tracing and workspace tools, hence 22 tools, and before the Build and test level existed. The application registers every tool set below: 85 tools at the default levels, 90 with every level on.
+The picture was drawn in a test harness that registers the tracing and workspace tools, hence 22 tools, and before the Build and test level existed. The application registers every tool set below: 95 tools at the default levels, 101 with every level on.
 
 ## Turn it on and connect a client
 
@@ -197,11 +197,11 @@ The debugger is the IDE's own, for .NET 5 and later. What the tools set and step
 
 ### WPF views
 
-These tools let an agent see the view it is changing, and document it. None starts, stops or changes your application, and all but two only read.
+These tools let an agent see the view it is changing, and document it. None starts, stops or changes your application. `xaml_sample_values` and `xaml_usage_video` can write files into your repository; the others only read.
 
 | Tool | Level | What it does |
 | --- | --- | --- |
-| `xaml_preview_render` | Read | Render a `.xaml` file of the open solution as the designer does and attach the picture as a PNG, with the render's errors and warnings, the elements it has and where its design-time data came from. The text is the editor's when the file is open, unsaved edits included. `source` mode (the default) uses the project's last build for its own types; `compiled` mode activates the built view with its code-behind. Optional `width` and `height` (32 to 2,048 pixels; without them the view's `d:DesignWidth` and `d:DesignHeight`, else 960 by 640) and a `scenario` from the project's `wpfstudio.preview.json`. A picture over 3 MB is left out, and the result says to ask for a smaller one |
+| `xaml_preview_render` | Read | Render a `.xaml` file of the open solution as the designer does and attach the picture as a PNG, with the render's errors and warnings, the elements it has and where its design-time data came from. The text is the editor's when the file is open, unsaved edits included. `source` mode (the default) uses the project's last build for its own types; `compiled` mode activates the built view with its code-behind. Optional `width` and `height` (32 to 2,048 pixels; without them the view's `d:DesignWidth` and `d:DesignHeight`, else 960 by 640) and a `scenario` from the project's `wpfstudio.preview.json`. `state`, `items` and `seed` choose the [generated data](xaml-preview-scenarios.md#sample-states-and-values): an empty, loading or failed view, the number of rows, and which values. A picture over 3 MB is left out, and the result says to ask for a smaller one |
 | `xaml_usage_describe` | Read | What a [usage video](control-showcase.md) can do with a view, or with a control of its project shown in a line of markup: a picture, the parts that can be clicked, typed into or selected in with the names to call them by, the control's properties, the properties of its data, the voices installed, and the script and page made before |
 | `xaml_usage_video` | Control | Play steps in a fresh view and make a narrated video of them, with captions, a picture of each step and a page about the control, in `docs/controls/<name>` beside the solution. `steps` holds what is said and done in each; what is left out stays as the last script had it. Returns which steps could not be done and why, and one picture with the end of every step. Sends progress for each step |
 | `xaml_sample_values` | Control | List the members a view shows from generated data, with their types and values, and write better values for some into the project's [`wpfstudio.samples.json`](xaml-preview-scenarios.md#sample-states-and-values) |
