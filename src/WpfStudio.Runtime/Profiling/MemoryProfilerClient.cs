@@ -37,7 +37,14 @@ public sealed class MemoryProfilerClient(string? hostPath = null) : IMemoryProfi
                 TimeSpan.FromMinutes(5)).ConfigureAwait(false);
             return session;
         }
-        catch { await session.DisposeAsync().ConfigureAwait(false); throw; }
+        catch (Exception exception)
+        {
+            await session.DisposeAsync().ConfigureAwait(false);
+            // Asked only now: what the worker may open is decided when it tries, and a capture that works needs no second opinion.
+            if (exception is InvalidOperationException && request.ProcessId is { } target && PrivilegeLevel.WhyOutOfReach(target) is { } reason)
+                throw new InvalidOperationException(reason, exception);
+            throw;
+        }
     }
 
     public Task<IReadOnlyList<ProfileProcess>> GetProcessesAsync(CancellationToken cancellationToken = default) => Task.Run<IReadOnlyList<ProfileProcess>>(() =>
@@ -101,7 +108,7 @@ public sealed class MemoryProfilerClient(string? hostPath = null) : IMemoryProfi
             catch (WorkerConnectionException ex)
             {
                 await StopAsync(worker, owned, TimeSpan.Zero).ConfigureAwait(false);
-                throw new InvalidOperationException(ex.ExitCode is { } code ? $"The profiling worker exited with code {code} before connecting. {ex.ErrorTail}" : "The profiling worker did not connect. " + ex.ErrorTail, ex);
+                throw new InvalidOperationException("The profiler could not start. " + ex.Message, ex);
             }
             catch { await StopAsync(worker, owned, TimeSpan.Zero).ConfigureAwait(false); throw; }
         }
@@ -112,7 +119,7 @@ public sealed class MemoryProfilerClient(string? hostPath = null) : IMemoryProfi
             try { return await call(_proxy).WaitAsync(timeout ?? TimeSpan.FromSeconds(60), token).ConfigureAwait(false); }
             catch (TimeoutException) { await DisposeAsync().ConfigureAwait(false); throw new TimeoutException("Memory analysis timed out. Reopen the capture; the target application keeps running."); }
             catch (RemoteInvocationException ex) { throw new InvalidOperationException(ex.Message, ex); }
-            catch (ConnectionLostException ex) { throw new InvalidOperationException("The profiling worker stopped. Reopen the memory capture. " + ex.Message, ex); }
+            catch (ConnectionLostException ex) { throw new InvalidOperationException("The profiling worker stopped. Reopen the memory capture. " + (_worker.ExitReason is { Length: > 0 } reason ? reason : ex.Message), ex); }
         }
         public Task<MemoryObjectPage> GetObjectsAsync(MemoryObjectQuery query, CancellationToken cancellationToken = default) => CallAsync(p => p.GetObjectsAsync(query, cancellationToken), cancellationToken);
         public Task<MemoryObjectDetails> InspectAsync(int objectId, CancellationToken cancellationToken = default) => CallAsync(p => p.InspectAsync(objectId, cancellationToken), cancellationToken);

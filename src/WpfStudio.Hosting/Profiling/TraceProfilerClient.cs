@@ -27,7 +27,10 @@ public sealed class TraceProfilerClient(string? hostPath = null) : ISharedTraceP
 
     public async Task<TraceRecordingStatus> StartRecordingAsync(TraceRecordingRequest request, CancellationToken cancellationToken = default)
     {
-        var status = await CallAsync((p, t) => p.StartRecordingAsync(request, t), cancellationToken).ConfigureAwait(false);
+        TraceRecordingStatus status;
+        try { status = await CallAsync((p, t) => p.StartRecordingAsync(request, t), cancellationToken).ConfigureAwait(false); }
+        catch (Exception exception) when (exception is InvalidOperationException or UnauthorizedAccessException && request.ProcessId is { } target && PrivilegeLevel.WhyOutOfReach(target) is { } reason)
+        { throw new InvalidOperationException(reason, exception); }
         Raise(new(TraceChangeKind.RecordingStarted, status.RecordingId, Recording: status));
         return status;
     }
@@ -109,7 +112,7 @@ public sealed class TraceProfilerClient(string? hostPath = null) : ISharedTraceP
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
             await DropAsync(worker).ConfigureAwait(false);
-            throw new InvalidOperationException("The profiling worker stopped. Its recordings and open traces are gone; trace files already written are still on disk and can be opened again. " + worker.ErrorTail, ex);
+            throw new InvalidOperationException("The profiling worker stopped. Its recordings and open traces are gone; trace files already written are still on disk and can be opened again. " + worker.ExitReason, ex);
         }
     }
 
@@ -185,7 +188,7 @@ public sealed class TraceProfilerClient(string? hostPath = null) : ISharedTraceP
         public event Action? Lost;
         public ITraceProfiler Proxy { get; }
         public bool IsConnected => Volatile.Read(ref _stopped) == 0 && !_rpc.IsDisposed && !_rpc.Completion.IsCompleted;
-        public string ErrorTail => _process.ErrorTail;
+        public string ExitReason => _process.ExitReason;
         public int ProcessId => _process.ProcessId;
 
         public static async Task<Worker> StartAsync(string path, CancellationToken token)
@@ -211,7 +214,7 @@ public sealed class TraceProfilerClient(string? hostPath = null) : ISharedTraceP
             catch (WorkerConnectionException ex)
             {
                 await process.StopAsync(TimeSpan.Zero).ConfigureAwait(false);
-                throw new InvalidOperationException(ex.ExitCode is { } code ? $"The profiling worker exited with code {code} before connecting. {ex.ErrorTail}" : "The profiling worker did not connect. " + ex.ErrorTail, ex);
+                throw new InvalidOperationException("The profiler could not start. " + ex.Message, ex);
             }
             catch { await process.StopAsync(TimeSpan.Zero).ConfigureAwait(false); throw; }
         }

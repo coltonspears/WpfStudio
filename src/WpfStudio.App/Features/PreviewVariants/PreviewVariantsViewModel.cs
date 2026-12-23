@@ -9,6 +9,7 @@ using WpfStudio.Contracts;
 using WpfStudio.Core.Documents;
 using WpfStudio.Core.Files.QuickLook;
 using WpfStudio.Core.Imaging.SnapshotCompare;
+using WpfStudio.Core.Wpf;
 using WpfStudio.Core.Wpf.PreviewVariants;
 using WpfStudio.Runtime.Design;
 
@@ -301,7 +302,7 @@ public sealed partial class PreviewVariantsViewModel : ObservableObject
             Variant = tile.Tile.ToSettings(themeText),
         };
         PreviewSnapshot snapshot;
-        try { snapshot = await client.RenderAsync(request, token); }
+        try { snapshot = await client.RenderAsync(await PreviewSampleCatalog.ApplyAsync(request, token), token); }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
         catch (Exception exception) { tile.Fail(exception.Message); return; }
         if (snapshot.Version != version) { tile.Fail("The preview answered an earlier request. Render again."); return; }

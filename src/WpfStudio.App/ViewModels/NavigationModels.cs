@@ -28,6 +28,8 @@ public sealed partial class ExplorerNode : ObservableObject
     public ProjectDependency? Dependency { get; }
     /// <summary>A project of the solution that is not loaded: shown greyed, without children, so that it can be loaded again.</summary>
     public bool IsUnloaded { get; private init; }
+    /// <summary>A project the user keeps at the top of the tree, marked with a pin.</summary>
+    public bool IsPinned { get; internal set; }
     public bool IsLoadedProject => Kind == ExplorerNodeKind.Project && !IsUnloaded;
     public bool IsSolution => Kind == ExplorerNodeKind.Solution;
     /// <summary>The name for a menu header, where a single underscore would mark the access key instead of showing.</summary>

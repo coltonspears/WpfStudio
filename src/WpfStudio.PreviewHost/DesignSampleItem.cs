@@ -15,11 +15,16 @@ public sealed class DesignSampleItem : DynamicObject, INotifyPropertyChanged
     private readonly int _depth;
     private readonly string _text;
     private readonly string? _member;
+    private readonly DesignSampleData _data;
 
     /// <param name="member">The member of another sample item that this one is the value of, if any.</param>
-    internal DesignSampleItem(int index, int depth = 0, string? text = null, string? member = null)
+    /// <param name="data">Where the item takes its values from; the typical ones when omitted.</param>
+    internal DesignSampleItem(int index, int depth = 0, string? text = null, string? member = null, DesignSampleData? data = null)
     {
-        _index = index; _depth = depth; _member = member;
+        _index = index;
+        _depth = depth;
+        _member = member;
+        _data = data ?? new DesignSampleData();
         _text = text ?? "Sample item " + (index + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
     }
 
@@ -27,7 +32,7 @@ public sealed class DesignSampleItem : DynamicObject, INotifyPropertyChanged
 
     public override bool TryGetMember(GetMemberBinder binder, out object? result)
     {
-        if (!_values.TryGetValue(binder.Name, out result)) _values[binder.Name] = result = DesignSampleValues.Untyped(binder.Name, _member, _index, _depth);
+        if (!_values.TryGetValue(binder.Name, out result)) _values[binder.Name] = result = DesignSampleValues.Untyped(binder.Name, _member, _index, _depth, _data);
         return true;
     }
 

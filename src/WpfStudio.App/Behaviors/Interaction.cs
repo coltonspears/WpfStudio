@@ -146,6 +146,8 @@ public static class Interaction
         if (sender is not ListBox list) return;
         for (var item = args.OriginalSource as DependencyObject; item != null && !ReferenceEquals(item, list); item = item is System.Windows.Media.Visual ? System.Windows.Media.VisualTreeHelper.GetParent(item) : LogicalTreeHelper.GetParent(item))
         {
+            // A button in the row does its own thing instead of the row's.
+            if (item is System.Windows.Controls.Primitives.ButtonBase) return;
             if (item is not ListBoxItem container) continue;
             list.SelectedItem = container.DataContext;
             if (GetActivateCommand(list) is { } command && command.CanExecute(container.DataContext)) { command.Execute(container.DataContext); args.Handled = true; }

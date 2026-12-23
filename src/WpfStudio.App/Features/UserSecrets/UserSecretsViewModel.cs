@@ -109,7 +109,7 @@ public sealed partial class UserSecretsViewModel : ObservableObject
     /// <summary>Opens the overlay on a project, or on the first SDK-style project when the path is null or not one of them.</summary>
     public async Task OpenAsync(string? projectPath)
     {
-        var projects = _host.WorkspaceProjects.Where(project => project.IsSdkStyle).ToList();
+        var projects = _host.WorkspaceProjects.Where(project => project.IsSdkStyle).OrderBy(project => project.Name, StringComparer.OrdinalIgnoreCase).ToList();
         if (projects.Count == 0) { _host.ReportStatus(_host.WorkspaceProjects.Count == 0 ? "Open a solution or project first" : "User secrets need an SDK-style project; this workspace has none"); return; }
         var target = projects.FirstOrDefault(project => projectPath != null && project.ProjectPath.Equals(projectPath, StringComparison.OrdinalIgnoreCase)) ?? projects[0];
         if (IsBusy) { Status = "Wait for the current write to finish."; return; }

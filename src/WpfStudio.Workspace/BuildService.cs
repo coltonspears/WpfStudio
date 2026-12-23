@@ -1,9 +1,11 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using WpfStudio.Contracts;
 using WpfStudio.Core.Run;
+using WpfStudio.Hosting;
 
 namespace WpfStudio.Workspace;
 
@@ -144,7 +146,8 @@ public sealed partial class BuildService
         if (PrepareProcess(start, cancellationToken) is { } substitute) return await RunSubstituteAsync(substitute, start, output, cancellationToken).ConfigureAwait(false);
         using var process = new Process { StartInfo = start, EnableRaisingEvents = true };
         cancellationToken.ThrowIfCancellationRequested();
-        if (!process.Start()) throw new InvalidOperationException($"Could not start {Path.GetFileName(start.FileName)}.");
+        try { if (!process.Start()) throw new InvalidOperationException($"Could not start {Path.GetFileName(start.FileName)}."); }
+        catch (Win32Exception exception) when (PrivilegeLevel.WhyNotStarted(exception, start.FileName) is { } reason) { throw new InvalidOperationException(reason, exception); }
         using var cancellation = new ProcessCancellation(process, cancellationToken);
         async Task PumpAsync(StreamReader reader, bool error)
         {

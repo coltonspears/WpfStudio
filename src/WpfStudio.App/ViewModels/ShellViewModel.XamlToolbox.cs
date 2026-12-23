@@ -82,10 +82,13 @@ public sealed partial class ShellViewModel : IXamlToolboxHost
 
     IReadOnlyList<XamlToolboxControl> IXamlToolboxHost.ProjectControls(EditorViewModel editor)
     {
-        if (WpfExplorer.Index is not { } index) return [];
         var path = editor.State.Path;
-        var project = editor.XamlProject ?? Projects.FirstOrDefault(p => p.Files.Any(file => file.Path.Equals(path, StringComparison.OrdinalIgnoreCase)));
-        if (project is null) return [];
+        return ProjectControlsOf(path, editor.XamlProject ?? Projects.FirstOrDefault(p => p.Files.Any(file => file.Path.Equals(path, StringComparison.OrdinalIgnoreCase))));
+    }
+
+    private IReadOnlyList<XamlToolboxControl> ProjectControlsOf(string path, WpfStudio.Contracts.WorkspaceProject? project)
+    {
+        if (WpfExplorer.Index is not { } index || project is null) return [];
         if (_projectControls is { } cached && ReferenceEquals(cached.Index, index) && cached.Project == project.ProjectPath && cached.File == path) return cached.Controls;
         var files = project.Files.Select(file => file.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
         // A view cannot contain itself, so the file's own class and its code-behind are left out.

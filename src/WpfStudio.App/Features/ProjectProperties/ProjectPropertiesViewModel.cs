@@ -89,7 +89,7 @@ public sealed partial class ProjectPropertiesViewModel : ObservableObject
     public async Task OpenAsync(string? projectPath)
     {
         Projects.Clear();
-        foreach (var project in _host.WorkspaceProjects) Projects.Add(project);
+        foreach (var project in _host.WorkspaceProjects.OrderBy(project => project.Name, StringComparer.OrdinalIgnoreCase)) Projects.Add(project);
         if (Projects.Count == 0) { _host.ReportStatus("Open a solution or project first"); return; }
         var target = Projects.FirstOrDefault(project => projectPath != null && project.ProjectPath.Equals(projectPath, StringComparison.OrdinalIgnoreCase)) ?? Projects[0];
         // Asked again while open, for another project: the changes on screen are not dropped without a word.

@@ -116,6 +116,7 @@ public sealed partial class ShellViewModel
     private IEnumerable<PaletteEntry> CommandEntries()
     {
         yield return Command("File", "Open solution or project…", OpenWorkspaceCommand, shortcut: "Ctrl+Shift+O", icon: "FolderOpen");
+        foreach (var entry in SolutionSwitcherCommands()) yield return entry;
         yield return Command("File", "Open file…", OpenFileCommand, shortcut: "Ctrl+O", icon: "File");
         if (HasSample) yield return Command("File", "Open the CounterApp sample", OpenSampleCommand, icon: "Sample");
         yield return Command("File", "Save", SaveCommand, shortcut: "Ctrl+S", icon: "Save");
@@ -271,6 +272,7 @@ public sealed partial class ShellViewModel
         yield return Command("View", "WPF Explorer", ShowToolCommand, Workbenches.WpfTools, icon: "Layers");
         yield return Command("View", "XAML Designer", OpenDesignerCommand, icon: "Layers");
         yield return Command("WPF", "Compare all view snapshots", CompareAllViewSnapshotsCommand, icon: "Diff", detail: "Render every view that has approved snapshots and list what changed");
+        yield return Command("WPF", "Open view in its own window", OpenShowcaseCommand, icon: "Window", detail: "Use the active view live, take pictures of it, and make videos that show how it is used");
         yield return Command("WPF", "Preview variants", OpenPreviewVariantsCommand, icon: "Grid", detail: "See the active view in several cultures, themes, sizes and scales side by side");
         yield return Command("View", "Split XAML and preview", ToggleSplitCommand, shortcut: "Shift+F7", icon: "SplitView", detail: "Show the active XAML file's live preview beside its markup, or hide it");
         yield return Command("View", "Live XAML", ShowToolCommand, Workbenches.LiveInspection, icon: "Layers");
@@ -292,7 +294,6 @@ public sealed partial class ShellViewModel
         yield return Command("Tools", "Benchmarks", OpenBenchmarksCommand, icon: "Timeline", detail: "Run BenchmarkDotNet benchmarks and see which got slower or allocate more than before");
         yield return Command("Tools", "Run benchmark at caret", RunBenchmarkAtCaretCommand, icon: "Play", detail: "The [Benchmark] method around the caret, or every benchmark of its class");
         yield return Command("Tools", "Open performance trace…", OpenPerformanceTraceCommand, icon: "FolderOpen", detail: "A .nettrace or .etl file recorded here, by dotnet-trace, by PerfView or by an agent");
-        yield return Command("Tools", "Agents and MCP server settings", OpenSettingsCommand, AgentsPage, icon: "Plug", detail: "Coding agents, and the tools they may use in this IDE: traces, snapshots, the open solution");
         foreach (var entry in ScratchpadCommands()) yield return entry;
         yield return Command("Tools", "API client", OpenApiClientCommand, icon: "Request", detail: "Send HTTP requests, import OpenAPI or Postman collections, generate C# models");
         yield return Command("Tools", "API load run", OpenApiLoadRunCommand, icon: "Gauge", detail: "Send a request or a collection from many users at once: response times, errors and a pass or fail verdict");
@@ -331,6 +332,7 @@ public sealed partial class ShellViewModel
         }
         yield return Command("Tools", "Rebase commits", OpenRebasePlanCommand, icon: "Commit", detail: "Reorder, reword, squash or drop the branch's commits, previewed before anything is rewritten");
         yield return Command("Tools", "Git changes", OpenGitCommand, icon: "Git", detail: "Stage, commit, branches and history");
+        foreach (var entry in BranchStatusCommands()) yield return entry;
         foreach (var entry in BlameLineCommands()) yield return entry;
         var devOps = Features.DevOps;
         yield return Command("Tools", "DevOps: Pull requests", OpenDevOpsTabCommand, "0", icon: "PullRequest", detail: "Review, vote, comment, complete and check out pull requests on Azure DevOps or GitHub");
@@ -349,6 +351,7 @@ public sealed partial class ShellViewModel
         yield return Command("View", "Reset zoom", Editor.ResetZoomCommand, icon: "ActualSize", detail: "The default editor font size");
         yield return Command("View", StickyScroll.IsEnabled ? "Hide sticky scroll" : "Show sticky scroll", StickyScroll.ToggleCommand, icon: "Pin", detail: "Pin the headers of the classes, members and XAML elements you are scrolling through");
         yield return Command("Tools", "Reload workspace", ReloadWorkspaceCommand, icon: "Refresh");
+        foreach (var entry in ProjectViewCommands()) yield return entry;
         foreach (var entry in FileNestingCommands()) yield return entry;
         yield return Command("Tools", "Restart language service", RestartWorkspaceCommand, icon: "Restart");
         yield return Command("Help", "Open WpfStudio data folder", OpenDataFolderCommand, icon: "FolderOpen", detail: "Settings, layouts, logs and recovery files");

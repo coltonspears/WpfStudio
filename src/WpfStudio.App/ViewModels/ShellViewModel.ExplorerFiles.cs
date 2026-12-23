@@ -21,6 +21,7 @@ public sealed partial class ShellViewModel : ISolutionExplorerFileHost
     {
         Explorer.AttachFileOperations();
         InitializeFileNesting();
+        InitializeProjectView();
         // The form is an overlay like the others, which the designer's native preview must not cover.
         Explorer.PropertyChanged += (_, e) =>
         {

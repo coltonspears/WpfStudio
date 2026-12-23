@@ -18,13 +18,15 @@ public sealed record PreviewScenarioProvenance(PreviewScenario Configuration, st
 /// <paramref name="SymbolDirectories"/> are the folders from Settings › Symbol directories, in their order. They are
 /// searched last, for an assembly that is in neither the build output, the staged references nor a HintPath folder.
 /// <paramref name="Variant"/> renders the view in another culture, theme or scale (WPF › Preview variants…); null renders it as designed.
+/// <paramref name="Sample"/> chooses the situation and values of generated sample data; null generates the typical ones.
 /// </summary>
 public sealed record PreviewRequest(string Path, string Text, long Version, double Width = 960, double Height = 640,
     string? AssemblyPath = null, string? ProjectDirectory = null, PreviewMode Mode = PreviewMode.Source,
     string? ViewTypeName = null, string? ApplicationResourcePath = "App.xaml",
     PreviewScenario? Scenario = null, bool UseDesignTimeValues = true, bool SizeToRoot = false,
     string? ProjectAssetsPath = null, PreviewReferenceSet? References = null, bool InferDesignData = true,
-    IReadOnlyList<string>? SymbolDirectories = null, PreviewVariantSettings? Variant = null);
+    IReadOnlyList<string>? SymbolDirectories = null, PreviewVariantSettings? Variant = null,
+    PreviewSampleSettings? Sample = null);
 /// <summary>
 /// A non-package assembly the project references, as MSBuild resolved it: a HintPath or file reference, a project
 /// reference's output, or a dependency or satellite found beside one. <see cref="RelativePath"/> is its place in
@@ -47,9 +49,10 @@ public sealed record PreviewNode(string Id, string? ParentId, string? LogicalPar
 /// Where one piece of a preview's design-time data came from. <paramref name="Property"/> is the property it was
 /// declared for, such as DataContext or ItemsSource, and <paramref name="TypeName"/> the declared or matched type.
 /// <paramref name="AssemblyName"/> accompanies a type matched by name, so that the match can be written into the view.
+/// <paramref name="Members"/> are the members the generated data filled, for editing their values.
 /// </summary>
 public sealed record PreviewDesignData(string Property, string Kind, string? TypeName, string Summary, int? Line = null, int? Column = null,
-    string? AssemblyName = null);
+    string? AssemblyName = null, IReadOnlyList<PreviewSampleMember>? Members = null);
 /// <summary>The values of <see cref="PreviewDesignData.Kind"/>.</summary>
 public static class PreviewDesignDataKinds
 {
@@ -108,6 +111,10 @@ public interface IPreviewRpc
         WpfStudio.Inspection.Protocol.AppearanceRequest request, CancellationToken cancellationToken);
     Task<WpfStudio.Inspection.Protocol.BindingSourceResponse> GetBindingSourceAsync(
         WpfStudio.Inspection.Protocol.BindingSourceRequest request, CancellationToken cancellationToken);
+    Task<PreviewDemoDescription> DescribeDemoAsync(PreviewCaptureRequest request, CancellationToken cancellationToken);
+    Task<PreviewDemoStatus> StartDemoAsync(PreviewDemoRequest request, CancellationToken cancellationToken);
+    Task<PreviewDemoStatus> GetDemoAsync(CancellationToken cancellationToken);
+    Task<PreviewDemoStatus> StopDemoAsync(bool keep, CancellationToken cancellationToken);
 }
 #else
 public interface IPreviewRpc
@@ -131,5 +138,14 @@ public interface IPreviewRpc
         WpfStudio.Inspection.Protocol.AppearanceRequest request, CancellationToken cancellationToken);
     Task<WpfStudio.Inspection.Protocol.BindingSourceResponse> GetBindingSourceAsync(
         WpfStudio.Inspection.Protocol.BindingSourceRequest request, CancellationToken cancellationToken);
+    /// <summary>What a usage video of the current view can work with.</summary>
+    Task<PreviewDemoDescription> DescribeDemoAsync(PreviewCaptureRequest request, CancellationToken cancellationToken) =>
+        Task.FromResult(new PreviewDemoDescription(request.Version, false, Error: "This preview host cannot record views."));
+    /// <summary>Starts recording the current view and answers at once; <see cref="GetDemoAsync"/> tells how far it is.</summary>
+    Task<PreviewDemoStatus> StartDemoAsync(PreviewDemoRequest request, CancellationToken cancellationToken) =>
+        Task.FromResult(new PreviewDemoStatus(PreviewDemoStage.Failed, Error: "This preview host cannot record views."));
+    Task<PreviewDemoStatus> GetDemoAsync(CancellationToken cancellationToken) => Task.FromResult(new PreviewDemoStatus(PreviewDemoStage.None));
+    /// <summary>Ends the recording, and with <paramref name="keep"/> finishes the file; otherwise it is deleted.</summary>
+    Task<PreviewDemoStatus> StopDemoAsync(bool keep, CancellationToken cancellationToken) => GetDemoAsync(cancellationToken);
 }
 #endif

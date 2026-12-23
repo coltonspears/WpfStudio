@@ -26,7 +26,7 @@ public sealed class McpAnalysisToolsTests
         var analysis = new FakeAnalysisHosts(ide);
         // Every tool set the application registers. The hosts behind the WPF tools are never called here, only asked for their tools.
         IMcpToolProvider[] all = [.. ide.Providers(), .. workspace.Providers().Skip(1), .. Providers(ide, analysis, workspace),
-            new WpfToolProvider(DispatchProxy.Create<IWpfHost, Unused>(), ide, ide), new TracingToolProvider(new StubProfiler()), new MemoryToolProvider(new StubMemory())];
+            new WpfToolProvider(DispatchProxy.Create<IWpfHost, Unused>(), ide, ide), new UsageToolProvider(DispatchProxy.Create<IUsageHost, Unused>(), ide), new TracingToolProvider(new StubProfiler()), new MemoryToolProvider(new StubMemory())];
         await using var test = await McpTestServer.StartAsync(all, allowBuild: true, allowLaunch: true);
         var tools = await (await test.ConnectAsync()).ListToolsAsync();
         var duplicates = tools.GroupBy(t => t.Name).Where(group => group.Count() > 1).Select(group => group.Key).ToArray();

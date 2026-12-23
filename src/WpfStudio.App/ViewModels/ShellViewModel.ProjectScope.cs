@@ -147,6 +147,7 @@ public sealed partial class ShellViewModel
     /// <summary>Reads the projects chosen for a workspace before it loads; null when the workspace file decides.</summary>
     private async Task<IReadOnlyList<string>?> ReadProjectChoiceAsync(string workspacePath)
     {
+        await ReadProjectViewAsync(workspacePath);
         var chosen = await ProjectChoices.LoadAsync(workspacePath, _lifetime.Token);
         return ChosenProjects = chosen.Count > 0 ? chosen : null;
     }

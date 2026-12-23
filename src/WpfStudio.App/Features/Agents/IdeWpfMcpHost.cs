@@ -1,6 +1,7 @@
 using System.IO;
 using System.Xml;
 using System.Xml.Linq;
+using CommunityToolkit.Mvvm.Messaging;
 using WpfStudio.App.Features.Inspection;
 using WpfStudio.App.Services;
 using WpfStudio.Contracts;
@@ -32,14 +33,10 @@ public interface IAgentWpfShell
 /// carried there. The preview runs in a preview process of its own, started at the first render and stopped after a few
 /// idle minutes: the designer's process holds the view the user is looking at, which an agent's render must not replace.
 /// </summary>
-public sealed class IdeWpfMcpHost(IUiDispatcher dispatcher, StudioMcpHost studio, SymbolPreferences symbols, PerfMonitor perf) : IWpfHost, IAsyncDisposable
+public sealed partial class IdeWpfMcpHost(IUiDispatcher dispatcher, StudioMcpHost studio, SymbolPreferences symbols, PerfMonitor perf, INarrator narrator, IMessenger messenger) : IWpfHost, IUsageHost, IAsyncDisposable
 {
-    private static readonly TimeSpan IdleStop = TimeSpan.FromMinutes(5);
-    private readonly object _gate = new();
-    private PreviewClient? _preview;
-    private CancellationTokenSource? _idle;
+    private readonly AgentPreview _renders = new(perf);
     private long _version;
-    private bool _disposed;
     // MSBuild resolves a project's references in seconds; they change with a build, which the assembly's time shows.
     private ResolvedReferences? _references;
     private sealed record ResolvedReferences(string Key, PreviewReferenceSet References);
@@ -49,6 +46,17 @@ public sealed class IdeWpfMcpHost(IUiDispatcher dispatcher, StudioMcpHost studio
     // ------------------------------------------------------------------ Preview
 
     public async Task<WpfRender> RenderAsync(WpfRenderCall call, CancellationToken cancellationToken)
+    {
+        var view = await PrepareAsync(call, cancellationToken).ConfigureAwait(false);
+        var preview = _renders.Take();
+        try { return new(await DrawAsync(preview, view, cancellationToken).ConfigureAwait(false), view.Source.EditorText is not null, view.Source.Unsaved, view.Description, view.Scenarios); }
+        finally { _renders.Release(preview); }
+    }
+
+    /// <param name="Warnings">What went wrong while the project's references were resolved.</param>
+    private sealed record PreparedView(PreviewRequest Request, AgentPreviewSource Source, string Description, IReadOnlyList<string> Scenarios, IReadOnlyList<string> Warnings);
+
+    private async Task<PreparedView> PrepareAsync(WpfRenderCall call, CancellationToken cancellationToken)
     {
         string[] symbolPaths = [];
         var source = await OnUiAsync(() =>
@@ -101,22 +109,24 @@ public sealed class IdeWpfMcpHost(IUiDispatcher dispatcher, StudioMcpHost studio
         var mode = call.Mode == XamlPreviewMode.Compiled ? PreviewMode.Compiled : PreviewMode.Source;
         var request = new PreviewRequest(call.Path, text, Interlocked.Increment(ref _version), call.Width, call.Height, built || mode == PreviewMode.Compiled ? assembly : null,
             projectDirectory, mode, string.IsNullOrEmpty(viewType) ? null : viewType, "App.xaml", scenario, UseDesignTimeValues: true, SizeToRoot: call.SizeToRoot,
-            ProjectAssetsPath: project?.ProjectAssetsPath, References: references, InferDesignData: true, SymbolDirectories: symbolPaths);
-        var preview = Preview();
+            ProjectAssetsPath: project?.ProjectAssetsPath, References: references, InferDesignData: true, SymbolDirectories: symbolPaths, Sample: call.Sample);
+        string description = mode == PreviewMode.Compiled ? $"Compiled preview: {viewType} from the last {source.Configuration} build of {project!.Name}, with its code-behind; unsaved edits are not in it"
+            : built ? $"Source preview with the last {source.Configuration} build of {project!.Name} for its own types; code-behind and application startup do not run"
+            : project is null ? "Source preview with framework controls only: the file belongs to no loaded project"
+            : $"Source preview with framework controls only: {project.Name} has no {source.Configuration} build yet, so its own types and resources are missing. Build it for a faithful preview";
+        return new(await PreviewSampleCatalog.ApplyAsync(request, cancellationToken).ConfigureAwait(false), source, description, [.. catalog.Scenarios.Select(s => s.Name)], references?.Warnings ?? []);
+    }
+
+    private static async Task<PreviewSnapshot> DrawAsync(PreviewClient preview, PreparedView view, CancellationToken cancellationToken)
+    {
         PreviewSnapshot snapshot;
-        try { snapshot = await preview.RenderAsync(request, cancellationToken).ConfigureAwait(false); }
+        try { snapshot = await preview.RenderAsync(view.Request, cancellationToken).ConfigureAwait(false); }
         catch (TimeoutException) { throw new InvalidOperationException("The preview did not finish rendering in time, so its process was stopped. A view whose constructors or bindings block cannot be previewed; call again to start a new preview process."); }
         catch (Exception ex) when (ex is not (OperationCanceledException or InvalidOperationException))
         {
             throw new InvalidOperationException($"The XAML preview could not run: {ex.Message} The XAML designer (View > XAML Designer) shows the user the same view, and this error if it persists.", ex);
         }
-        finally { StopWhenIdle(preview); }
-        if (references?.Warnings is { Count: > 0 } warnings) snapshot = snapshot with { Diagnostics = [.. snapshot.Diagnostics, .. warnings.Take(5).Select(w => new PreviewDiagnostic(w, "Warning"))] };
-        string description = mode == PreviewMode.Compiled ? $"Compiled preview: {viewType} from the last {source.Configuration} build of {project!.Name}, with its code-behind; unsaved edits are not in it"
-            : built ? $"Source preview with the last {source.Configuration} build of {project!.Name} for its own types; code-behind and application startup do not run"
-            : project is null ? "Source preview with framework controls only: the file belongs to no loaded project"
-            : $"Source preview with framework controls only: {project.Name} has no {source.Configuration} build yet, so its own types and resources are missing. Build it for a faithful preview";
-        return new(snapshot, source.EditorText is not null, source.Unsaved, description, [.. catalog.Scenarios.Select(s => s.Name)]);
+        return view.Warnings.Count == 0 ? snapshot : snapshot with { Diagnostics = [.. snapshot.Diagnostics, .. view.Warnings.Take(5).Select(w => new PreviewDiagnostic(w, "Warning"))] };
     }
 
     private static string? BuiltAssembly(WorkspaceProject project, string configuration)
@@ -135,39 +145,6 @@ public sealed class IdeWpfMcpHost(IUiDispatcher dispatcher, StudioMcpHost studio
             return (string?)XDocument.Load(reader).Root?.Attribute(XName.Get("Class", "http://schemas.microsoft.com/winfx/2006/xaml"));
         }
         catch (XmlException) { return null; }
-    }
-
-    private PreviewClient Preview()
-    {
-        lock (_gate)
-        {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-            _idle?.Cancel();
-            return _preview ??= new PreviewClient(perf: perf);
-        }
-    }
-
-    /// <summary>Stops the preview process once no render has asked for it for a while; the next render starts a new one.</summary>
-    private void StopWhenIdle(PreviewClient preview)
-    {
-        CancellationTokenSource idle;
-        lock (_gate)
-        {
-            if (_disposed || !ReferenceEquals(_preview, preview)) return;
-            _idle?.Cancel(); _idle?.Dispose();
-            _idle = idle = new CancellationTokenSource();
-        }
-        StopAfterAsync(preview, idle.Token).Forget();
-    }
-
-    private static async Task StopAfterAsync(PreviewClient preview, CancellationToken token)
-    {
-        try
-        {
-            await Task.Delay(IdleStop, token).ConfigureAwait(false);
-            await preview.StopAsync(token).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) { }
     }
 
     // ------------------------------------------------------------------ Live XAML
@@ -202,14 +179,8 @@ public sealed class IdeWpfMcpHost(IUiDispatcher dispatcher, StudioMcpHost studio
 
     public async ValueTask DisposeAsync()
     {
-        PreviewClient? preview;
-        lock (_gate)
-        {
-            if (_disposed) return;
-            _disposed = true;
-            _idle?.Cancel(); _idle?.Dispose(); _idle = null;
-            preview = _preview; _preview = null;
-        }
-        if (preview is not null) await preview.DisposeAsync().ConfigureAwait(false);
+        await _renders.DisposeAsync().ConfigureAwait(false);
+        await _usage.DisposeAsync().ConfigureAwait(false);
+        _oneUsage.Dispose();
     }
 }

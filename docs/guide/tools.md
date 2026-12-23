@@ -47,7 +47,7 @@ Install and sign in to your chosen CLI first, and open the solution the agent sh
 
 Sessions start in the solution's folder. Check the working folder, and review any file content or diagnostics before you send them to an agent.
 
-If the command cannot start, verify the program path and sign-in in a terminal. Configure the MCP server separately if the agent needs IDE diagnostics or preview tools. See [agent setup](../mcp.md).
+If the command cannot start, verify the program path and sign-in in a terminal. In newer builds the page is Tools › Agents › Coding agents. Configure the MCP server separately if the agent needs IDE diagnostics or preview tools. See [agent setup](../mcp.md).
 
 ## Choose what an agent can do
 
@@ -63,7 +63,7 @@ Use a trusted client and start with the minimum access your task requires. An ag
 6. Under Connect a client, pick your agent and copy its setup. The token stays hidden.
 7. In the Agents pane, the dot turns green: new sessions get WpfStudio's tools.
 
-Build and test and Start programs also require Control. When a tool is unavailable, check the client's address, its token and the permitted level. Build 0.1.54 exposes affected tests, type relationships, build timing and code metrics. See the [permission guide](../mcp.md).
+In newer builds, open the server's page with Tools › Agents › MCP server; what an agent may do is on the Permissions page below it. Build and test and Start programs also require Control. When a tool is unavailable, check the client's address, its token and the permitted level. Build 0.1.54 exposes affected tests, type relationships, build timing and code metrics. See the [permission guide](../mcp.md).
 
 ## Watch an agent use WpfStudio's tools
 
@@ -84,7 +84,7 @@ An agent connected to the MCP server works through the IDE. The language service
 11. Under Recent activity, Settings lists every call: the tool, the client and how long it took.
 12. When the task is done, turn the server off.
 
-A tool whose level is off is not offered to the agent at all. A rename always waits for you in the change review, whatever the levels allow, and Undo last workspace edit takes all of it back. Without Agents may save open documents, a rename stays unsaved in the editor, and a test run is refused while a document has unsaved edits. An agent removes only the breakpoints it set, unless it passes `force`. See [every tool and the level it needs](../mcp.md#the-tools).
+In newer builds, these settings are under Tools › Agents, on the pages MCP server, Permissions and Activity. A tool whose level is off is not offered to the agent at all. A rename always waits for you in the change review, whatever the levels allow, and Undo last workspace edit takes all of it back. Without Agents may save open documents, a rename stays unsaved in the editor, and a test run is refused while a document has unsaved edits. An agent removes only the breakpoints it set, unless it passes `force`. See [every tool and the level it needs](../mcp.md#the-tools).
 
 ## Check the IDE proxy
 

@@ -168,6 +168,7 @@ public sealed partial class SolutionExplorerViewModel
 
     private void SelectProject(string projectPath)
     {
+        EnsureProjectShown(projectPath);
         foreach (var node in Nodes.SelectMany(root => root.Kind == ExplorerNodeKind.Solution ? root.Children.AsEnumerable() : [root]))
             if (node.Kind == ExplorerNodeKind.Project && node.ProjectPath is { } path && path.Equals(projectPath, StringComparison.OrdinalIgnoreCase)) { node.IsSelected = true; return; }
     }

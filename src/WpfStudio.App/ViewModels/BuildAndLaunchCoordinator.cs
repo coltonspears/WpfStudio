@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using CommunityToolkit.Mvvm.Input;
@@ -7,6 +8,7 @@ using WpfStudio.App.Features.Workbench;
 using WpfStudio.App.Services;
 using WpfStudio.Contracts;
 using WpfStudio.Core.Wpf;
+using WpfStudio.Hosting;
 using WpfStudio.Runtime.Debugging;
 using WpfStudio.Runtime.Inspection;
 using WpfStudio.Workspace;
@@ -386,8 +388,7 @@ internal sealed partial class BuildAndLaunchCoordinator(
                 // The debugger owns output capture for debug launches. A standalone
                 // application must not block on redirected streams nobody drains.
                 start.RedirectStandardOutput = false; start.RedirectStandardError = false;
-                using var target = Process.Start(start)
-                    ?? throw new InvalidOperationException("The target application could not be launched.");
+                using var target = StartTarget(start);
                 attached.ExpectProcess(target.Id);
             }
             await connection;
@@ -404,6 +405,12 @@ internal sealed partial class BuildAndLaunchCoordinator(
             lifecycle.EndOperation(operation);
         }
     });
+
+    private static Process StartTarget(ProcessStartInfo start)
+    {
+        try { return Process.Start(start) ?? throw new InvalidOperationException("The target application could not be launched."); }
+        catch (Win32Exception exception) when (PrivilegeLevel.WhyNotStarted(exception, start.FileName) is { } reason) { throw new InvalidOperationException(reason, exception); }
+    }
 
     public BufferedBuildProgress CreateBuildProgress()
     {

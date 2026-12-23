@@ -21,9 +21,25 @@ internal sealed partial class PreviewDocument
     private readonly List<object?> _designValues = [];
     private string? _designToken;
     private DesignSampleFactory? _samples;
+    private DesignSampleData? _sampleData;
+
+    /// <summary>Where every generated value of this document comes from.</summary>
+    private DesignSampleData SampleValues => _sampleData ??= new DesignSampleData();
+    private DesignSampleFactory Samples(Assembly? assembly) => _samples ??= new DesignSampleFactory(assembly, SampleValues);
 
     /// <summary>What each design-time data declaration resolved to, in document order.</summary>
     public List<PreviewDesignData> DesignData { get; } = [];
+    /// <summary>What the design data resolved to, with the members generated so far on the first entry that was generated.</summary>
+    public PreviewDesignData[] DescribeDesignData()
+    {
+        var described = DesignData.ToArray();
+        int first = Array.FindIndex(described, data => data.Kind is PreviewDesignDataKinds.Sample or PreviewDesignDataKinds.Inferred or PreviewDesignDataKinds.Untyped);
+        if (first >= 0 && _sampleData is { Members: { Count: > 0 } members }) described[first] = described[first] with { Members = members };
+        return described;
+    }
+
+    /// <summary>The project's own sample values that did not fit their member.</summary>
+    public IEnumerable<PreviewDiagnostic> SampleProblems => (_sampleData?.Problems ?? []).Select(problem => new PreviewDiagnostic(problem, "Warning"));
     /// <summary>The root's x:Class, which pairs the view with a view model by name.</summary>
     public string? ClassName { get; private set; }
     /// <summary>
@@ -116,7 +132,7 @@ internal sealed partial class PreviewDocument
             return null;
         }
         string name = declared.FullName ?? declared.Name;
-        _samples ??= new DesignSampleFactory(assembly);
+        var samples = Samples(assembly);
         // A list property given a single item's type means a list of that item, as CreateList says outright.
         bool asList = createList || listTarget && !DesignSampleFactory.IsSequence(declared);
         if (creatable)
@@ -137,17 +153,17 @@ internal sealed partial class PreviewDocument
         }
         bool sequence = !asList && DesignSampleFactory.IsSequence(declared);
         object? value;
-        try { value = asList ? _samples.CreateList(declared, 5) : sequence ? _samples.CreateSequence(declared) : _samples.Create(declared); }
+        try { value = asList ? samples.CreateList(declared, SampleValues.Items(5, 0)) : sequence ? samples.CreateSequence(declared) : samples.Create(declared); }
         // Filling a collection runs its constructor, which is project code for a project's own collection class.
         catch (Exception) { value = null; }
-        if (value is IList { Count: > 0 } or not (null or IList))
+        if (value is IList { Count: > 0 } or not (null or IList) || value is IList && SampleValues.IsWithoutItems)
             return (value, PreviewDesignDataKinds.Sample, name,
-                asList ? $"Design data: a list of sample {name} items, generated without running a constructor."
+                (asList ? $"Design data: a list of sample {name} items, generated without running a constructor."
                 : sequence ? $"Design data: a {name} filled with generated sample items."
-                : $"Design data: sample values generated from {name}; its constructor was not run.");
+                : $"Design data: sample values generated from {name}; its constructor was not run.") + SampleValues.StateText);
         // An interface nothing implements, or a type with no public properties: answer bindings by name instead.
-        return (asList ? UntypedItems(5) : new DesignSampleItem(0), PreviewDesignDataKinds.Untyped, name,
-            $"Design data: {name} has no class the preview can fill, so untyped sample values answer its bindings by property name.");
+        return (asList ? UntypedItems(5) : new DesignSampleItem(0, data: SampleValues), PreviewDesignDataKinds.Untyped, name,
+            $"Design data: {name} has no class the preview can fill, so untyped sample values answer its bindings by property name." + SampleValues.StateText);
     }
 
     private (object? Value, string Kind, string? TypeName, string Summary)? SampleData(XObject source, DesignMarkup markup, bool listTarget)
@@ -159,15 +175,17 @@ internal sealed partial class PreviewDocument
             DesignDiagnostic(source, "d:SampleData takes one option, ItemCount, from 1 to 100; the authored runtime value is retained.");
             return null;
         }
-        return listTarget
-            ? (UntypedItems(count), PreviewDesignDataKinds.Untyped, null, $"Design data: {count} sample items that answer the item template's bindings by property name.")
-            : (new DesignSampleItem(0), PreviewDesignDataKinds.Untyped, null, "Design data: a sample object that answers bindings by property name.");
+        if (!listTarget) return (new DesignSampleItem(0, data: SampleValues), PreviewDesignDataKinds.Untyped, null, "Design data: a sample object that answers bindings by property name." + SampleValues.StateText);
+        var items = UntypedItems(count);
+        return (items, PreviewDesignDataKinds.Untyped, null, $"Design data: {items.Count} sample items that answer the item template's bindings by property name." + SampleValues.StateText);
     }
 
-    private static ObservableCollection<object> UntypedItems(int count)
+    /// <param name="typical">How many items the typical state shows.</param>
+    private ObservableCollection<object> UntypedItems(int typical)
     {
         var items = new ObservableCollection<object>();
-        for (int item = 0; item < count; item++) items.Add(new DesignSampleItem(item));
+        int count = SampleValues.Items(typical, 0);
+        for (int item = 0; item < count; item++) items.Add(new DesignSampleItem(item, data: SampleValues));
         return items;
     }
 
@@ -289,11 +307,11 @@ internal sealed partial class PreviewDocument
             return;
         }
         object? value;
-        try { value = (_samples ??= new DesignSampleFactory(assembly)).Create(viewModel); }
+        try { value = Samples(assembly).Create(viewModel); }
         catch (Exception) { value = null; }
         if (value is null) return;
         string name = viewModel.FullName ?? viewModel.Name;
-        string summary = $"Design data: sample values generated from {name}, matched to this view by name; its constructor was not run.";
+        string summary = $"Design data: sample values generated from {name}, matched to this view by name; its constructor was not run." + SampleValues.StateText;
         root.SetAttributeValue("DataContext", RegisterDesignValue(value, prefix));
         if (root.Attribute(sourceNamespace + "PreviewSource.Id") is { } identity)
         {

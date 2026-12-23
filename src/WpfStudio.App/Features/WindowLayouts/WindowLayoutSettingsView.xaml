@@ -4,23 +4,19 @@
              Loaded="ReadLayouts">
   <!-- Settings › Appearance: the rules that switch window layouts by themselves. The DataContext is the WindowLayoutsViewModel. -->
   <UserControl.Resources>
-    <Style x:Key="RuleName" TargetType="TextBlock">
-      <Setter Property="FontWeight" Value="SemiBold" />
-      <Setter Property="TextWrapping" Value="Wrap" />
-    </Style>
-    <Style x:Key="RuleNote" TargetType="TextBlock" BasedOn="{StaticResource Caption}">
-      <Setter Property="FontSize" Value="11.5" />
-      <Setter Property="Margin" Value="0,2,0,0" />
-      <Setter Property="TextWrapping" Value="Wrap" />
-    </Style>
-    <Style x:Key="RuleChoice" TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
-      <Setter Property="DockPanel.Dock" Value="Right" />
-      <Setter Property="VerticalAlignment" Value="Center" />
-      <Setter Property="Width" Value="200" />
-      <Setter Property="Margin" Value="12,0,0,0" />
-      <Setter Property="SelectedValuePath" Value="Value" />
-      <Setter Property="DisplayMemberPath" Value="Label" />
-    </Style>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="/WpfStudio;component/Views/SettingsStyles.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+      <Style x:Key="RuleChoice" TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
+        <Setter Property="DockPanel.Dock" Value="Right" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="Width" Value="200" />
+        <Setter Property="Margin" Value="12,0,0,0" />
+        <Setter Property="SelectedValuePath" Value="Value" />
+        <Setter Property="DisplayMemberPath" Value="Label" />
+      </Style>
+    </ResourceDictionary>
   </UserControl.Resources>
   <StackPanel Margin="0,0,0,22">
     <TextBlock Text="WINDOW LAYOUTS" Style="{StaticResource SectionLabel}" Margin="2,0,0,8" />
@@ -29,25 +25,25 @@
         <DockPanel Margin="0,0,0,12">
           <ComboBox Style="{StaticResource RuleChoice}" ItemsSource="{Binding RuleChoices}" SelectedValue="{Binding DebuggingLayout}" AutomationProperties.Name="While debugging, use layout" />
           <StackPanel>
-            <TextBlock Text="While debugging, use layout" Style="{StaticResource RuleName}" />
-            <TextBlock Text="When the session ends, the panes return as they were, and what you changed while debugging is kept in that layout." Style="{StaticResource RuleNote}" />
+            <TextBlock Text="While debugging, use layout" Style="{StaticResource RowName}" />
+            <TextBlock Text="When the session ends, the panes return as they were, and what you changed while debugging is kept in that layout." Style="{StaticResource RowNote}" />
           </StackPanel>
         </DockPanel>
         <DockPanel Margin="0,0,0,12">
           <ComboBox Style="{StaticResource RuleChoice}" ItemsSource="{Binding RuleChoices}" SelectedValue="{Binding TestingLayout}" AutomationProperties.Name="While running tests, use layout" />
           <StackPanel>
-            <TextBlock Text="While running tests, use layout" Style="{StaticResource RuleName}" />
-            <TextBlock Text="Debugging a test follows the debugging rule." Style="{StaticResource RuleNote}" />
+            <TextBlock Text="While running tests, use layout" Style="{StaticResource RowName}" />
+            <TextBlock Text="Debugging a test follows the debugging rule." Style="{StaticResource RowNote}" />
           </StackPanel>
         </DockPanel>
         <DockPanel>
           <ComboBox Style="{StaticResource RuleChoice}" ItemsSource="{Binding RuleChoices}" SelectedValue="{Binding XamlLayout}" AutomationProperties.Name="When a XAML file is active, use layout" />
           <StackPanel>
-            <TextBlock Text="When a XAML file is active, use layout" Style="{StaticResource RuleName}" />
-            <TextBlock Text="Switches each time you move between a XAML file and another tab." Style="{StaticResource RuleNote}" />
+            <TextBlock Text="When a XAML file is active, use layout" Style="{StaticResource RowName}" />
+            <TextBlock Text="Switches each time you move between a XAML file and another tab." Style="{StaticResource RowNote}" />
           </StackPanel>
         </DockPanel>
-        <TextBlock Style="{StaticResource RuleNote}" Margin="0,12,0,0">
+        <TextBlock Style="{StaticResource RowNote}" Margin="0,12,0,0">
           <Run Text="Save, apply and manage layouts under View › Layout, or type" />
           <Run Text="layout" FontWeight="SemiBold" />
           <Run Text="in the command palette." />

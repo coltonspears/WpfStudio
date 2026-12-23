@@ -104,6 +104,19 @@ public static class AgentPrompts
         return text.Append("\nFind out why it fails and fix the cause.").ToString();
     }
 
+    /// <summary>Asks for sample values that suit a view. <paramref name="view"/> is the reference from <see cref="FileReference"/>.</summary>
+    public static string SampleData(string view) =>
+        "Write realistic sample data for the designer preview of " + view + ". Call WpfStudio's xaml_sample_values tool without values to see which members the view shows and their types, " +
+        "read the view and its view model to learn what they mean, then call the tool again with values for them: short, varied, consistent across the properties of one item, and nothing real or personal. " +
+        "Look at the view with xaml_preview_render afterwards, also with the states empty, longText and error, and tell me what looks wrong.";
+
+    /// <summary>Asks for a narrated video and a page about a view, or about a control of its project. <paramref name="view"/> is the reference from <see cref="FileReference"/>.</summary>
+    public static string Usage(string view, string? controlType) =>
+        "Document how " + (controlType is null ? view : "the control " + controlType + " is used (its project is the one of " + view + ")") + (controlType is null ? " is used" : "") + ", with a narrated video. " +
+        "Call WpfStudio's xaml_usage_describe tool to see the control, what can be used in it, its properties and the script it has so far, and read its source to learn what it is for. " +
+        "Then write the script and make the video with xaml_usage_video: a short summary, 4 to 10 steps that do one thing each in the order a user would, and for each what is said, in one or two plain sentences a listener follows without seeing the code. " +
+        "Look at the pictures it returns, correct steps that failed or do not show what is said, and make it again until it is right. Tell me where the page is.";
+
     /// <summary>A prompt of the menu with its file filled in. <paramref name="file"/> is the reference from <see cref="FileReference"/>.</summary>
     public static string Fill(AgentQuickPrompt prompt, string file) => prompt.Text.Replace(FilePlaceholder, file, StringComparison.Ordinal);
 

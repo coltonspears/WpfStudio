@@ -9,7 +9,7 @@ using WpfStudio.Inspection.Protocol;
 namespace WpfStudio.PreviewHost;
 
 /// <summary>Dispatcher-owned preview and inspection, reusable by a future running-app agent. This is the RPC surface: each request is serialized here and the work is done by the parts it composes.</summary>
-public sealed class PreviewEngine : IPreviewRpc, IDisposable
+public sealed partial class PreviewEngine : IPreviewRpc, IDisposable
 {
     static PreviewEngine()
     {
@@ -232,11 +232,12 @@ public sealed class PreviewEngine : IPreviewRpc, IDisposable
         string? dataNotice = _scene.Root?.DataContext is null && bindingFailures.Any(failure => failure.UnavailableDataContext)
             ? "The preview has no root DataContext, and some binding sources are unavailable. Declare d:DataContext on the view, for example d:DataContext=\"{d:DesignInstance Type=local:MainViewModel}\", or choose a preview scenario with a data factory; application startup is not run." : null;
         var diagnostics = _log.Snapshot().Concat(bindingFailures.Select(failure => failure.Diagnostic));
+        if (_scene.Document is { } sampled) diagnostics = diagnostics.Concat(sampled.SampleProblems);
         if (dataNotice is not null) diagnostics = diagnostics.Prepend(new PreviewDiagnostic(dataNotice, "Information"));
         string status = _status ?? "Isolated XAML preview. Code-behind and application startup are not executed. Source navigation tracks authored elements, including template instances.";
         return new(_scene.Version, true, image, _scene.PixelWidth, _scene.PixelHeight, nodes, diagnostics.Distinct().ToArray(),
             dataNotice is null ? status : dataNotice + " " + status, _build, _scenario, _native.Identity,
-            _scene.Document?.DesignData is { Count: > 0 } designData ? designData.ToArray() : null);
+            _scene.Document is { DesignData.Count: > 0 } document ? document.DescribeDesignData() : null);
     }
 
     private void ClearPreview()

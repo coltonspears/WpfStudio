@@ -86,7 +86,7 @@ public sealed class ProjectScopeTests
     }
 
     [Fact]
-    public void UnloadedProjectsStayInTheTreeGreyedInTheSolutionsOrder()
+    public void UnloadedProjectsStayInTheTreeGreyedAmongTheOthersByName()
     {
         var host = new Host { WorkspacePath = Path.Combine(Root, "Shop.slnf") };
         var projects = new ObservableCollection<WorkspaceProject> { Project("Library", "Catalog.cs"), Project("App", "Program.cs") };
@@ -102,8 +102,8 @@ public sealed class ProjectScopeTests
         Assert.Equal("Solution 'Shop'", solution.Name);
         Assert.Equal(Path.Combine(Root, "Shop.slnf"), solution.Path);
         Assert.Equal("2 of 3 projects loaded", solution.Detail);
-        Assert.Equal(["App", "Tools", "Library"], solution.Children.Select(node => node.Name));
-        var tools = solution.Children[1];
+        Assert.Equal(["App", "Library", "Tools"], solution.Children.Select(node => node.Name));
+        var tools = solution.Children[2];
         Assert.True(tools.IsUnloaded);
         Assert.False(tools.IsLoadedProject);
         Assert.False(tools.CanBuild);

@@ -1,0 +1,91 @@
+<UserControl x:Class="WpfStudio.App.Features.Agents.McpServerSettings"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:WpfStudio.App.Controls">
+  <!-- DataContext: McpSettingsViewModel. -->
+  <UserControl.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="/WpfStudio;component/Views/SettingsStyles.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+      <BooleanToVisibilityConverter x:Key="SettingsBoolVisibility" />
+    </ResourceDictionary>
+  </UserControl.Resources>
+  <StackPanel Margin="28,22,28,24">
+    <TextBlock Text="MCP server" Style="{StaticResource PageTitle}" />
+    <TextBlock Text="Lets a coding agent use WpfStudio itself, through the Model Context Protocol: ask the language service, read problems, tests and traces, render a view, and more. The server runs inside WpfStudio, listens on this computer only, and answers only requests that carry the token below. What an agent may do with it is set under Permissions." Style="{StaticResource PageIntro}" />
+    <TextBlock Text="SERVER" Style="{StaticResource GroupLabel}" />
+    <Border Style="{StaticResource Group}" Padding="16,8">
+      <StackPanel>
+        <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding IsEnabled}" AutomationProperties.Name="Run the MCP server">
+          <StackPanel><TextBlock Text="Run the MCP server while WpfStudio is open" Style="{StaticResource RowName}" /><TextBlock Text="Off by default. While it is off nothing listens and no agent can reach WpfStudio." Style="{StaticResource RowNote}" /></StackPanel>
+        </CheckBox>
+        <Border Style="{StaticResource Divider}" />
+        <DockPanel Margin="0,10,0,4">
+          <Border DockPanel.Dock="Left" Style="{StaticResource Badge}" Margin="0,0,10,0" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal">
+              <Ellipse Width="7" Height="7" Margin="0,1,6,0" VerticalAlignment="Center">
+                <Ellipse.Style>
+                  <Style TargetType="Ellipse">
+                    <Setter Property="Fill" Value="{DynamicResource SubtleBrush}" />
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding IsRunning}" Value="True"><Setter Property="Fill" Value="{DynamicResource SuccessBrush}" /></DataTrigger>
+                      <DataTrigger Binding="{Binding HasError}" Value="True"><Setter Property="Fill" Value="{DynamicResource DangerBrush}" /></DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </Ellipse.Style>
+              </Ellipse>
+              <TextBlock Text="{Binding StatusText}" FontSize="11.5" FontWeight="SemiBold" />
+            </StackPanel>
+          </Border>
+          <TextBlock Text="{Binding StatusDetail}" Style="{StaticResource RowNote}" VerticalAlignment="Center" Margin="0" AutomationProperties.LiveSetting="Polite" />
+        </DockPanel>
+        <TextBlock Text="{Binding Error}" Foreground="{DynamicResource DangerBrush}" FontSize="11.5" TextWrapping="Wrap" Margin="0,4,0,4" Visibility="{Binding Error, Converter={StaticResource Presence}}" />
+        <Grid Margin="0,8,0,8">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="16" /><ColumnDefinition Width="130" /></Grid.ColumnDefinitions>
+          <StackPanel>
+            <TextBlock Text="Address" Style="{StaticResource RowName}" Margin="0,0,0,6" />
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Copy" Command="{Binding CopyEndpointCommand}" ToolTip="Copy the address" AutomationProperties.Name="Copy the server address" Margin="6,0,0,0" />
+              <TextBox Text="{Binding Endpoint, Mode=OneWay}" IsReadOnly="True" FontFamily="{DynamicResource CodeFont}" AutomationProperties.Name="MCP server address" />
+            </DockPanel>
+          </StackPanel>
+          <StackPanel Grid.Column="2">
+            <TextBlock Text="Port" Style="{StaticResource RowName}" Margin="0,0,0,6" />
+            <c:NumberBox Value="{Binding Port}" Minimum="1024" Maximum="65535" AutomationProperties.Name="MCP server port" ToolTip="A fixed port, so a client configured once keeps working. Change it if another program uses this one." />
+          </StackPanel>
+        </Grid>
+        <TextBlock Text="Streamable HTTP on 127.0.0.1. Requests from other computers, from web pages (a foreign Origin or Host) and without the token are refused." Style="{StaticResource RowNote}" Margin="0,0,0,6" />
+      </StackPanel>
+    </Border>
+
+    <TextBlock Text="TOKEN" Style="{StaticResource GroupLabel}" />
+    <Border Style="{StaticResource Group}" Padding="16,14">
+      <StackPanel>
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="8,0,0,0">
+            <Button Content="{Binding RevealLabel}" Command="{Binding ToggleTokenCommand}" Style="{StaticResource QuietButton}" AutomationProperties.Name="Reveal or hide the token" />
+            <Button Content="Copy" c:Ui.Icon="Copy" Command="{Binding CopyTokenCommand}" Margin="4,0,0,0" />
+            <Button Content="Replace…" Command="{Binding RegenerateTokenCommand}" Style="{StaticResource QuietButton}" Margin="4,0,0,0" ToolTip="Make a new token. Clients using the current one stop working until they are given the new one." />
+          </StackPanel>
+          <TextBox Text="{Binding TokenText, Mode=OneWay}" IsReadOnly="True" FontFamily="{DynamicResource CodeFont}" AutomationProperties.Name="MCP bearer token" />
+        </DockPanel>
+        <TextBlock Text="Treat it like a password: whoever has it can use every tool allowed under Permissions for as long as WpfStudio runs. It is stored protected for your Windows account in mcp.json, in WpfStudio's data folder." Style="{StaticResource RowNote}" Margin="0,8,0,0" />
+        <TextBlock Text="{Binding Notice}" Foreground="{DynamicResource WarningBrush}" FontSize="11.5" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="{Binding Notice, Converter={StaticResource Presence}}" />
+      </StackPanel>
+    </Border>
+
+    <TextBlock Text="CONNECT A CLIENT" Style="{StaticResource GroupLabel}" />
+    <Border Style="{StaticResource Group}" Padding="16,14">
+      <StackPanel>
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Content="Copy" c:Ui.Icon="Copy" Command="{Binding CopySetupCommand}" Margin="8,0,0,0" />
+          <ComboBox ItemsSource="{Binding Clients}" SelectedIndex="{Binding SelectedClient}" AutomationProperties.Name="MCP client" />
+        </DockPanel>
+        <TextBox Text="{Binding SetupPreview, Mode=OneWay}" IsReadOnly="True" FontFamily="{DynamicResource CodeFont}" FontSize="11.5" TextWrapping="Wrap" AcceptsReturn="True" MaxHeight="190" VerticalScrollBarVisibility="Auto" Margin="0,8,0,0" Padding="8,6" AutomationProperties.Name="Client configuration" />
+        <TextBlock Text="{Binding SetupNote}" Style="{StaticResource RowNote}" Margin="0,8,0,0" />
+        <TextBlock Text="{Binding Message}" FontSize="11.5" TextWrapping="Wrap" Margin="0,6,0,0" Foreground="{DynamicResource AccentBrush}" Visibility="{Binding Message, Converter={StaticResource Presence}}" AutomationProperties.LiveSetting="Polite" />
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

@@ -16,12 +16,15 @@ namespace WpfStudio.PreviewHost;
 /// filled with values chosen from each property's name and type. Computed properties work from those fields as they
 /// do at run time. Collections come with a few items, to a bounded depth.
 /// </summary>
-internal sealed class DesignSampleFactory(Assembly? projectAssembly)
+internal sealed class DesignSampleFactory(Assembly? projectAssembly, DesignSampleData? data = null)
 {
     private const int MaximumDepth = 4;
     private const int MaximumObjects = 600;
+    private const int MaximumLongListObjects = 5000;
     private static readonly Dictionary<Assembly, bool> FrameworkAssemblies = [];
     private readonly Dictionary<Type, Type?> _implementations = [];
+    private readonly DesignSampleData _data = data ?? new DesignSampleData();
+    private readonly int _budget = data?.Items(5, 0) > 5 ? MaximumLongListObjects : MaximumObjects;
     private int _objects;
 
     /// <summary>A populated instance of <paramref name="type"/>, or of a class that implements it. Null when the type has no shape to fill.</summary>
@@ -50,12 +53,12 @@ internal sealed class DesignSampleFactory(Assembly? projectAssembly)
     public object? CreateSequence(Type type)
     {
         _objects = 0;
-        return Sequence(type, type.Name, 0, 0);
+        return Sequence(type, type.Name, null, 0);
     }
 
     private object? Model(Type type, int index, int depth)
     {
-        if (depth > MaximumDepth || _objects >= MaximumObjects || Implementation(type) is not { } concrete) return null;
+        if (depth > MaximumDepth || _objects >= _budget || Implementation(type) is not { } concrete) return null;
         object instance;
         try { instance = Uninitialized(concrete); }
         // Allocation runs the type's static constructor, which is project code and may need the running application.
@@ -93,7 +96,7 @@ internal sealed class DesignSampleFactory(Assembly? projectAssembly)
         }
         // "SelectedOrder" beside "Orders" is one of those orders, so a list shows its selection and the details match it.
         foreach (var (property, field) in selections)
-            Assign(instance, property, field, () => firstItems.FirstOrDefault(property.PropertyType.IsInstanceOfType) ?? Value(property.PropertyType, property.Name, type, index, depth));
+            Assign(instance, property, field, () => firstItems.FirstOrDefault(property.PropertyType.IsInstanceOfType) ?? (_data.IsWithoutItems ? null : Value(property.PropertyType, property.Name, type, index, depth)));
     }
 
     private static object? Assign(object instance, PropertyInfo property, FieldInfo? field, Func<object?> sample)
@@ -136,52 +139,37 @@ internal sealed class DesignSampleFactory(Assembly? projectAssembly)
     private object? Value(Type type, string member, Type? owner, int index, int depth)
     {
         Type core = Nullable.GetUnderlyingType(type) ?? type;
-        if (core == typeof(string)) return DesignSampleValues.Text(member, owner is null ? null : ModelName(owner), index);
-        if (core == typeof(bool)) return DesignSampleValues.Flag(member, index);
+        string? model = owner is null ? null : OwnerName(owner);
+        if (core == typeof(string)) return _data.Text(member, model, index);
+        if (core == typeof(bool)) return _data.Flag(member, model, index);
         if (core == typeof(char)) return (char)('A' + index % 26);
         // Cycling through an element's visibility would hide every second item of a list.
         if (core == typeof(System.Windows.Visibility)) return System.Windows.Visibility.Visible;
-        if (core.IsEnum) return EnumValue(core, index);
-        if (core.IsPrimitive || core == typeof(decimal)) return Number(core, DesignSampleValues.Number(member, index));
-        if (core == typeof(DateTime)) return DesignSampleValues.Date(member, index);
-        if (core == typeof(DateTimeOffset)) return new DateTimeOffset(DesignSampleValues.Date(member, index));
-        if (core == typeof(TimeSpan)) return TimeSpan.FromMinutes(DesignSampleValues.Number(member, index));
+        if (core.IsEnum) return _data.Enum(core, member, model, index);
+        if (core.IsPrimitive || core == typeof(decimal)) return Number(core, _data.Number(member, model, index, DesignSampleValues.TypeName(core)));
+        if (core == typeof(DateTime)) return _data.Date(member, model, index, "DateTime");
+        if (core == typeof(DateTimeOffset)) return new DateTimeOffset(_data.Date(member, model, index, "DateTimeOffset"));
+        if (core == typeof(TimeSpan)) return _data.Duration(member, model, index);
 #if !NETFRAMEWORK
-        if (core == typeof(DateOnly)) return DateOnly.FromDateTime(DesignSampleValues.Date(member, index));
-        if (core == typeof(TimeOnly)) return TimeOnly.FromDateTime(DesignSampleValues.Date(member, index));
+        if (core == typeof(DateOnly)) return DateOnly.FromDateTime(_data.Date(member, model, index, "DateOnly"));
+        if (core == typeof(TimeOnly)) return TimeOnly.FromDateTime(_data.Date(member, model, index, "TimeOnly"));
 #endif
         if (core == typeof(Guid)) return DesignSampleValues.Guid(member, index);
         if (core == typeof(Uri))
-            return Uri.TryCreate(DesignSampleValues.Text(DesignSampleValues.Words(member).Any(word => word is "url" or "uri" or "link") ? member : member + "Url", null, index),
+            return Uri.TryCreate(_data.Text(DesignSampleValues.Words(member).Any(word => word is "url" or "uri" or "link") ? member : member + "Url", model, index),
                 UriKind.Absolute, out var location) ? location : null;
-        if (core == typeof(Color)) return DesignSampleValues.Color(index);
-        if (core == typeof(Brush) || core == typeof(SolidColorBrush)) return DesignSampleValues.Brush(index);
-        if (core == typeof(ImageSource) || core == typeof(DrawingImage)) return DesignSamplePictures.Image(index);
+        if (core == typeof(Color)) return _data.Color(member, model, index);
+        if (core == typeof(Brush) || core == typeof(SolidColorBrush)) return _data.Brush(member, model, index);
+        if (core == typeof(ImageSource) || core == typeof(DrawingImage)) return _data.Picture(index);
         if (core == typeof(ICommand)) return DesignCommand.Instance;
         // Anything could be meant by an object, a delegate or a UI object; a guess would mislead more than an empty value.
         if (core == typeof(object) || typeof(Delegate).IsAssignableFrom(core) || typeof(DispatcherObject).IsAssignableFrom(core)) return null;
-        if (IsSequence(core)) return Sequence(core, member, index, depth);
+        if (IsSequence(core)) return Sequence(core, member, model, depth);
         return IsFramework(core.Assembly) ? null : Model(core, index, depth + 1);
     }
 
-    /// <summary>"OrderViewModel" names an order, which is what decides whether its Name is a person's.</summary>
-    private static string ModelName(Type type)
-    {
-        string name = type.Name;
-        foreach (string suffix in new[] { "ViewModel", "Model", "Dto", "Entity", "Record", "Item", "VM" })
-            if (name.Length > suffix.Length && name.EndsWith(suffix, StringComparison.Ordinal)) return name.Substring(0, name.Length - suffix.Length);
-        return name;
-    }
-
-    private static object EnumValue(Type type, int index)
-    {
-        var values = Enum.GetValues(type);
-        if (values.Length == 0) return Enum.ToObject(type, 0);
-        // "None" and "Unknown" say nothing in a preview when the enum has real states to show.
-        var named = values.Cast<object>().Where(value => Convert.ToInt64(value, CultureInfo.InvariantCulture) != 0
-            || !(Enum.GetName(type, value) is "None" or "Unknown" or "Default" or "Undefined" or "Unspecified" or "Invalid")).ToArray();
-        return named.Length == 0 ? values.GetValue(0)! : named[index % named.Length];
-    }
+    /// <summary>The class as the project's own values name it, which for a generic one is without its arguments.</summary>
+    private static string OwnerName(Type type) => type.Name.IndexOf('`') is > 0 and var mark ? type.Name.Substring(0, mark) : type.Name;
 
     private static object? Number(Type type, double value)
     {
@@ -196,18 +184,17 @@ internal sealed class DesignSampleFactory(Assembly? projectAssembly)
         catch (Exception exception) when (exception is InvalidCastException or OverflowException or FormatException) { return null; }
     }
 
-    private object? Sequence(Type type, string member, int index, int depth)
+    private object? Sequence(Type type, string member, string? owner, int depth)
     {
-        _ = index;
         // Fewer items the deeper a list sits, so a tree of lists stays small. A list counts against the budget like
         // any other object, so lists of lists run out of it too.
-        int count = _objects >= MaximumObjects ? 0 : depth switch { 0 => 5, 1 => 3, 2 => 2, _ => 0 };
+        int count = _objects >= _budget ? 0 : _data.Items(depth switch { 0 => 5, 1 => 3, 2 => 2, _ => 0 }, depth);
         _objects++;
         if (type.IsArray)
         {
             // Bytes are a file or a picture, never a list to show; made-up ones would only fail to decode.
             if (type.GetArrayRank() != 1 || type.GetElementType() is not { } element || element == typeof(byte)) return null;
-            var items = Items(element, member, count, depth);
+            var items = Items(element, member, owner, count, depth);
             var array = Array.CreateInstance(element, items.Count);
             for (int item = 0; item < items.Count; item++) array.SetValue(items[item], item);
             return array;
@@ -217,11 +204,11 @@ internal sealed class DesignSampleFactory(Assembly? projectAssembly)
         {
             // An untyped list has no shape to follow, so its items answer whatever the item template asks for.
             var untyped = new ObservableCollection<object>();
-            for (int item = 0; item < count; item++) untyped.Add(new DesignSampleItem(item));
+            for (int item = 0; item < count; item++) untyped.Add(new DesignSampleItem(item, data: _data));
             if (type.IsAssignableFrom(typeof(ObservableCollection<object>))) return untyped;
             return typeof(ICollectionView).IsAssignableFrom(type) && type.IsAssignableFrom(typeof(ListCollectionView)) ? new ListCollectionView(untyped) : null;
         }
-        var values = Items(itemType, member, count, depth);
+        var values = Items(itemType, member, owner, count, depth);
         Type observable = typeof(ObservableCollection<>).MakeGenericType(itemType), list = typeof(List<>).MakeGenericType(itemType), set = typeof(HashSet<>).MakeGenericType(itemType);
         if (type.IsInterface || type.IsAbstract)
         {
@@ -240,8 +227,10 @@ internal sealed class DesignSampleFactory(Assembly? projectAssembly)
         return null;
     }
 
-    private List<object> Items(Type itemType, string member, int count, int depth)
+    private List<object> Items(Type itemType, string member, string? owner, int count, int depth)
     {
+        // The project's own values for a list of text or numbers are the whole list.
+        if (count > 0 && _data.List(itemType, member, owner) is { } own) return [.. own];
         string singular = member.EndsWith("ies", StringComparison.Ordinal) ? member.Remove(member.Length - 3) + "y"
             : member.Length > 1 && member.EndsWith('s') && !member.EndsWith("ss", StringComparison.Ordinal) ? member.Substring(0, member.Length - 1) : member;
         // A list inside a list sits one level deeper, as a model inside a list does. Without this a collection type

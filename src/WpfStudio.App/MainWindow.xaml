@@ -32,6 +32,8 @@
     <KeyBinding Key="P" Modifiers="Control+Shift" Command="{Binding CommandPaletteCommand}" />
     <KeyBinding Key="O" Modifiers="Control" Command="{Binding OpenFileCommand}" />
     <KeyBinding Key="O" Modifiers="Control+Shift" Command="{Binding OpenWorkspaceCommand}" />
+    <KeyBinding Key="O" Modifiers="Control+Alt" Command="{Binding Solutions.ShowCommand}" />
+    <KeyBinding Key="B" Modifiers="Control+Alt" Command="{Binding ShowBranchStatusCommand}" />
     <KeyBinding Key="S" Modifiers="Control" Command="{Binding SaveCommand}" />
     <KeyBinding Key="S" Modifiers="Control+Shift" Command="{Binding SaveAllCommand}" />
     <KeyBinding Key="W" Modifiers="Control" Command="{Binding CloseActiveCommand}" />
@@ -320,7 +322,7 @@
       <Grid.InputBindings>
         <KeyBinding Key="Escape" Command="{Binding CloseSettingsCommand}" />
       </Grid.InputBindings>
-      <Border Style="{StaticResource OverlayCard}" Width="1000" Height="740" MaxWidth="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Grid}}" MaxHeight="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType=Grid}}" Margin="24" VerticalAlignment="Center" Padding="0">
+      <Border Style="{StaticResource OverlayCard}" Width="1060" Height="780" MaxWidth="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Grid}}" MaxHeight="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType=Grid}}" Margin="24" VerticalAlignment="Center" Padding="0">
         <ContentControl Focusable="False" IsTabStop="False" Content="{Binding}">
           <ContentControl.ContentTemplate><DataTemplate><views:SettingsView /></DataTemplate></ContentControl.ContentTemplate>
         </ContentControl>

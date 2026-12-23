@@ -160,6 +160,40 @@ Most view models cannot be constructed by a designer: their constructors take se
 
 What still runs is the project's own getters, and a setter where no field could be found. A getter that depends on something the constructor would have created fails as a binding error in the diagnostics, exactly as an exception in a getter does at run time. A project's own collection class is the one kind of project type that is constructed (through its parameterless constructor), because it has no storage to add items to otherwise. Use `IsDesignTimeCreatable=True`, a `d:DesignData` file or a [scenario](#declare-named-states) when the data must be exact.
 
+### Sample states and values
+
+**Sample data** on the toolbar of the designer, the split preview and the [showcase window](control-showcase.md) chooses what the generated values show. It changes the preview only, never the view or the project's code.
+
+| State | What the view gets |
+| --- | --- |
+| Typical | A few items with ordinary values |
+| Empty | Lists without items, counts of zero, and descriptions and notes left blank |
+| Many items | 100 items in each list of the view |
+| Long text | Names and texts about as long as they get, and large numbers |
+| Loading | `IsBusy`, `IsLoading` and the like are true, and lists are still empty |
+| Error | `HasError`, `ErrorMessage` and the like are set, and a status that has a failed value shows it |
+
+**Items in a list** sets another number, 0 to 500, and **Shuffle** picks other values of the same kind. The same choice always shows the same values, so snapshots stay comparable.
+
+Under **Values** the members of the view are listed with the first values of each. Write your own with `|` between them, and a list takes them in turn. **Keep these values** saves them in `wpfstudio.samples.json` beside the project file, which every preview of the project then uses:
+
+```json
+{
+  "version": 1,
+  "values": {
+    "OrderRow.Customer": ["Harbor Coffee", "Lindqvist Books", "Mori Cycles"],
+    "OrdersViewModel.Heading": ["Orders this week"],
+    "City": ["Oslo", "Kyoto", "Lyon"]
+  }
+}
+```
+
+A name is the class and its member, or the member alone for every class that has one. Dates are written as `2026-03-14`, and an enumeration's value by its name. A value that does not fit the member's type is reported in Diagnostics, and a generated one is shown. A state wins over a value where it has something to say about the member. The file is meant to be committed: write made-up values, not data of real people.
+
+**Write with the agent** asks your coding agent for values that fit the view. It uses the `xaml_sample_values` tool.
+
+These settings apply to generated data in a source preview. A scenario, a `d:DesignData` file or a view model that creates its own design-time data shows what it always did.
+
 ### A view with no DataContext
 
 Many views declare no DataContext at all: code-behind or a container assigns it, and a source preview runs neither. When the root has no `DataContext` and no `d:DataContext`, the preview looks in the built project, and then in the libraries it references, for the view model the view's `x:Class` name pairs it with:

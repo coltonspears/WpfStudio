@@ -50,4 +50,35 @@ public static class SessionGitHead
         var text = head.Trim();
         return text.StartsWith(Prefix, StringComparison.Ordinal) && text.Length > Prefix.Length ? text[Prefix.Length..] : null;
     }
+
+    /// <summary>What to call the place <paramref name="headFile"/> is at: the branch, or "detached at 1a2b3c4". Null when it cannot be read or says neither.</summary>
+    public static string? Describe(string headFile)
+    {
+        try { return DescriptionOf(SharedFile.ReadAllText(headFile)); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    /// <summary><see cref="Describe"/> for the text of a HEAD file.</summary>
+    public static string? DescriptionOf(string head)
+    {
+        var text = head.Trim();
+        return BranchOf(text) ?? (text.Length is 40 or 64 && text.All(char.IsAsciiHexDigit) ? "detached at " + text[..7] : null);
+    }
+
+    /// <summary>
+    /// The folder name of the linked worktree whose <c>HEAD</c> this is (<c>.git/worktrees/&lt;name&gt;/HEAD</c>); null for the main
+    /// worktree. The file <c>gitdir</c> beside it says where the worktree is; Git's own name for it can differ from its folder's.
+    /// </summary>
+    public static string? WorktreeName(string headFile)
+    {
+        var folder = Path.GetDirectoryName(headFile);
+        if (folder is null || Path.GetFileName(Path.GetDirectoryName(folder)) != "worktrees") return null;
+        try
+        {
+            var dotGit = SharedFile.ReadAllText(Path.Combine(folder, "gitdir")).Trim();
+            if (Path.GetFileName(Path.GetDirectoryName(dotGit)) is { Length: > 0 } name) return name;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { }
+        return Path.GetFileName(folder);
+    }
 }

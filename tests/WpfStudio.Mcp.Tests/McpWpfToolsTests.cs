@@ -63,6 +63,21 @@ public sealed class McpWpfToolsTests
     }
 
     [Fact]
+    public async Task ARenderShowsTheSituationAskedFor()
+    {
+        using var ide = new FakeIde();
+        var wpf = new FakeWpf();
+        await using var server = await McpTestServer.StartAsync([new WpfToolProvider(wpf, ide, ide)]);
+        var agent = await server.ConnectAsync();
+        await agent.CallAsync("xaml_preview_render", new { path = ide.View });
+        await agent.CallAsync("xaml_preview_render", new { path = ide.View, state = "longText", items = 30, seed = 4 });
+        await agent.CallAsync("xaml_preview_render", new { path = ide.View, items = 0 });
+        Assert.Equal([null, new(PreviewSampleState.LongText, 4, 30), new PreviewSampleSettings(ItemCount: 0)], wpf.Calls.Select(call => call.Sample));
+        Assert.Contains("source mode", await agent.FailAsync("xaml_preview_render", new { path = ide.View, state = "empty", mode = "compiled" }), StringComparison.Ordinal);
+        Assert.Contains("seed must be between", await agent.FailAsync("xaml_preview_render", new { path = ide.View, seed = -1 }), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task ARenderIsBoundedAndConfinedToTheSolutionsXaml()
     {
         using var ide = new FakeIde();

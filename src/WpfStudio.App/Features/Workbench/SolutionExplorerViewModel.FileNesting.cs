@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WpfStudio.Core.Projects.FileNesting;
+using WpfStudio.Workspace;
 
 namespace WpfStudio.App.Features.Workbench;
 
@@ -43,12 +44,18 @@ public sealed partial class SolutionExplorerViewModel
     }
 
     /// <summary>
-    /// Selects the node of a file, opening the folders and the files it nests under; a filter that hides it is cleared.
+    /// Selects the node of a file, opening the folders and the files it nests under. A project left out of the tree is
+    /// shown for it, and a filter that hides it is cleared.
     /// False when the tree does not show the file.
     /// </summary>
     public bool Reveal(string path)
     {
         if (Patch.Select(path, null)) return true;
+        if (ProjectDiscovery.OwningProject(_projects, path) is { } owner && !IsProjectShown(owner.ProjectPath))
+        {
+            EnsureProjectShown(owner.ProjectPath);
+            if (Patch.Select(path, null)) return true;
+        }
         if (!IsFiltered) return false;
         Filter = "";
         return Patch.Select(path, null);

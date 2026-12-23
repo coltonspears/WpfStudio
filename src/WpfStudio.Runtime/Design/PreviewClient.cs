@@ -60,6 +60,14 @@ public sealed partial class PreviewClient(string? hostPath = null, TimeSpan? req
         ExecuteAsync(proxy => proxy.SetPropertyAsync(request, cancellationToken), null, cancellationToken);
     public Task<PreviewPropertyValidation> ValidatePropertyAsync(PreviewPropertyEdit request, CancellationToken cancellationToken = default) =>
         ExecuteAsync(proxy => proxy.ValidatePropertyAsync(request, cancellationToken), null, cancellationToken);
+    public Task<PreviewDemoDescription> DescribeDemoAsync(PreviewCaptureRequest request, CancellationToken cancellationToken = default) =>
+        ExecuteAsync(proxy => proxy.DescribeDemoAsync(request, cancellationToken), null, cancellationToken);
+    public Task<PreviewDemoStatus> StartDemoAsync(PreviewDemoRequest request, CancellationToken cancellationToken = default) =>
+        ExecuteAsync(proxy => proxy.StartDemoAsync(request, cancellationToken), null, cancellationToken);
+    public Task<PreviewDemoStatus> GetDemoAsync(CancellationToken cancellationToken = default) =>
+        ExecuteAsync(proxy => proxy.GetDemoAsync(cancellationToken), null, cancellationToken);
+    public Task<PreviewDemoStatus> StopDemoAsync(bool keep, CancellationToken cancellationToken = default) =>
+        ExecuteAsync(proxy => proxy.StopDemoAsync(keep, cancellationToken), null, cancellationToken);
     public async Task<PreviewLayoutValidationResult> ValidateLayoutEditAsync(PreviewLayoutValidationRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -240,7 +248,7 @@ public sealed partial class PreviewClient(string? hostPath = null, TimeSpan? req
                 shadow.CleanupAsync().Forget();
                 if (lease is not null && ReferenceEquals(Volatile.Read(ref _lease), lease) && _proxy is not null && !_disposed)
                 {
-                    string reason = lease.Reason ?? worker.ErrorTail;
+                    string reason = lease.Reason ?? worker.ExitReason;
                     Disconnected?.Invoke(this, string.IsNullOrEmpty(reason) ? "Preview process exited. Refresh to reconnect." : reason);
                 }
             });
@@ -249,7 +257,7 @@ public sealed partial class PreviewClient(string? hostPath = null, TimeSpan? req
         lease = new PreviewProcessLease(worker, sessionId);
         Volatile.Write(ref _lease, lease);
         try { await worker.ConnectAsync(token).ConfigureAwait(false); }
-        catch (WorkerConnectionException ex) { throw new InvalidOperationException("Preview process could not connect. " + ex.ErrorTail, ex); }
+        catch (WorkerConnectionException ex) { throw new InvalidOperationException("Preview process could not connect. " + ex.Message, ex); }
         _rpc = new JsonRpc(worker.Pipe);
         _proxy = _rpc.Attach<IPreviewRpc>();
         _rpc.StartListening();

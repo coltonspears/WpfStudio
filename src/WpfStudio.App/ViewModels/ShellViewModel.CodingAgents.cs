@@ -1,6 +1,7 @@
 using System.Collections;
 using CommunityToolkit.Mvvm.Input;
 using WpfStudio.App.Features.Agents;
+using WpfStudio.App.Features.Designer;
 using WpfStudio.App.Features.Testing;
 using WpfStudio.App.Features.Workbench;
 using WpfStudio.Contracts;
@@ -9,7 +10,7 @@ using WpfStudio.Core.Agents;
 namespace WpfStudio.App.ViewModels;
 
 /// <summary>The shell as the Agents pane's host, and the gestures that hand an agent what the user is looking at.</summary>
-public sealed partial class ShellViewModel : ICodingAgentHost
+public sealed partial class ShellViewModel : ICodingAgentHost, IDesignerAgentHost
 {
     /// <summary>The Agents pane: coding agents running in terminal tabs.</summary>
     public CodingAgentsViewModel CodingAgents => Features.CodingAgents;
@@ -67,6 +68,12 @@ public sealed partial class ShellViewModel : ICodingAgentHost
         if (details is not { Failed: true }) { Status = "Select a failed test first"; return; }
         await CodingAgents.HandOverAsync(_ => AgentPrompts.TestFailure(details.FullName, details.Message, details.StackTrace));
     });
+    Task IDesignerAgentHost.AskAgentForSampleDataAsync(string viewPath) => GuardAsync(() =>
+    {
+        var folder = Workspace is null ? null : WorkspaceRoot;
+        return CodingAgents.HandOverAsync(agent => AgentPrompts.SampleData(AgentPrompts.FileReference(agent.Files, folder, viewPath)));
+    });
+
     private static bool CanAskAgentAboutTest(TestDetails? details) => details is null || details.Failed;
 
     private IEnumerable<PaletteEntry> CodingAgentCommands()
@@ -77,5 +84,9 @@ public sealed partial class ShellViewModel : ICodingAgentHost
         foreach (var prompt in CodingAgents.QuickPrompts)
             yield return Command("Agents", "Agent: " + prompt.Label, CodingAgents.SendPromptCommand, prompt, icon: "Chat");
         yield return Command("Agents", "Coding agent settings", OpenSettingsCommand, AgentsPage, icon: "Settings", detail: "Default agent, commands and arguments, your own agents");
+        yield return Command("Agents", "MCP server settings", OpenSettingsCommand, McpServerPage, icon: "Plug", detail: "Let agents use this IDE's tools: the switch, the address, the token and how to connect a client");
+        yield return Command("Agents", "Agent permissions", OpenSettingsCommand, McpAccessPage, icon: "Toggle", detail: "Whether agents may only read, or also control the IDE, save, build, test and start programs");
+        yield return Command("Agents", "Tools offered to agents", OpenSettingsCommand, McpToolsPage, icon: "Build", detail: "Every tool, what it does and the permission it needs");
+        yield return Command("Agents", "Agent activity", OpenSettingsCommand, McpActivityPage, icon: "Clock", detail: "What agents called, how long it took and what failed");
     }
 }

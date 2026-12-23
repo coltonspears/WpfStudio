@@ -91,11 +91,13 @@
                 MinWidth="100" MaxWidth="180" VerticalAlignment="Center" AutomationProperties.Name="Preview scenario" ToolTip="{Binding ScenarioDescription}"/>
       <CheckBox Content="d:" IsChecked="{Binding UseDesignTimeValues}" IsEnabled="{Binding SupportsLivePreview}" Style="{StaticResource ToolbarToggle}" c:Ui.Icon="Braces" Height="24"
                 AutomationProperties.Name="Use design-time values" ToolTip="Design-time values: apply d: values, d:DataContext and sample data in Source mode. Refresh to apply changes."/>
+      <local:SampleDataButton DataContext="{Binding SampleData}" VerticalAlignment="Center"/>
       <Border Style="{StaticResource SplitSeparator}"/>
       <Button Command="{Binding Canvas.ZoomOutCommand}" Style="{StaticResource SplitBarButton}" c:Ui.Icon="ZoomOut" AutomationProperties.Name="Zoom out" ToolTip="Zoom out (Ctrl+wheel)"/>
       <TextBlock Text="{Binding Canvas.ZoomText}" MinWidth="36" TextAlignment="Center" VerticalAlignment="Center" FontSize="11" AutomationProperties.Name="Zoom level"/>
       <Button Command="{Binding Canvas.ZoomInCommand}" Style="{StaticResource SplitBarButton}" c:Ui.Icon="ZoomIn" AutomationProperties.Name="Zoom in" ToolTip="Zoom in (Ctrl+wheel)"/>
       <ToggleButton IsChecked="{Binding Canvas.IsZoomToFit}" Style="{StaticResource IconButton}" Width="26" Height="24" c:Ui.Icon="Fit" AutomationProperties.Name="Zoom to fit" ToolTip="Fit the artboard in the preview"/>
+      <Button Command="{Binding PopOutCommand}" Style="{StaticResource SplitBarButton}" c:Ui.Icon="Window" AutomationProperties.Name="Open in its own window" ToolTip="Open the view in a window of its own: use it live, take pictures, and make videos that show how it is used"/>
      </WrapPanel>
     </WrapPanel>
    </DockPanel>

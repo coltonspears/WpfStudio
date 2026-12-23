@@ -8,6 +8,29 @@ public static class ReleaseNoteCatalog
 {
     public static IReadOnlyList<ReleaseNote> All { get; } =
     [
+        new("Unreleased", "Show how a control is used",
+        [
+            "WPF > Open view in its own window shows a view, or a control of its project, live beside your code. Resize it, use it, copy or save its picture, or record yourself using it.",
+            "Make the video plays a list of steps with a pointer, reads what you wrote with a Windows voice and adds captions. The video, a picture of each step and a page about the control are kept in docs/controls.",
+            "Document with the agent has your coding agent write the steps and what is said in them, make the video, look at the result and correct it.",
+        ]),
+        new("Unreleased", "Better sample data in the designer",
+        [
+            "Sample data on the designer's toolbar shows a view empty, full, with long text, loading or with an error, and with as many items as you choose.",
+            "Give members your own values. They are kept in wpfstudio.samples.json beside the project, and your coding agent can write them for you.",
+        ]),
+        new("Unreleased", "Projects, solutions and branches within reach",
+        [
+            "Solution Explorer lists projects by name. Pin the ones you use most, focus on one with or without the projects it references, or hide the rest; hidden projects stay loaded and built.",
+            "The solution's name in the status bar (Ctrl+Alt+O) lists your recent solutions and the others in the repository, to open here or in another window.",
+            "The branch in the status bar (Ctrl+Alt+B) switches and creates branches, with your uncommitted changes stashed or brought along, and holds your stashes and worktrees.",
+        ]),
+        new("Unreleased", "Settings you can search",
+        [
+            "Settings are grouped under General, Code and Agents, and the search box finds a setting by its name or description.",
+            "Tools > Agents is a menu of its own that says what each entry is for: the Agents pane, the coding agents, the MCP server, permissions, tools and activity.",
+            "When WpfStudio and a program it works with run at different privilege levels, the message says which one runs as administrator and what to do.",
+        ]),
         new("Unreleased", "Solutions open right away",
         [
             "Solution Explorer shows the solution and your tabs come back at once. The language services start behind them, and the status bar says when they are ready.",

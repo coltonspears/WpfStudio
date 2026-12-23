@@ -2,30 +2,26 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:svc="clr-namespace:WpfStudio.App.Services">
-  <!-- Sticky scroll's row on the Text editor settings page. DataContext is the shell, as on the page that hosts it; the page's own
-       styles are not visible from here when this view is built, so the few it uses are repeated. -->
+  <!-- Sticky scroll's row on the Text editor settings page. DataContext is the shell, as on the page that hosts it. -->
   <UserControl.Resources>
-    <Style x:Key="StickyRowName" TargetType="TextBlock">
-      <Setter Property="FontWeight" Value="SemiBold" />
-      <Setter Property="TextWrapping" Value="Wrap" />
-    </Style>
-    <Style x:Key="StickyRowNote" TargetType="TextBlock" BasedOn="{StaticResource Caption}">
-      <Setter Property="FontSize" Value="11.5" />
-      <Setter Property="Margin" Value="0,2,0,0" />
-    </Style>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="/WpfStudio;component/Views/SettingsStyles.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
   </UserControl.Resources>
   <StackPanel>
-    <Border Height="1" Margin="0,2" Background="{DynamicResource BorderBrush}" />
+    <Border Style="{StaticResource Divider}" />
     <DockPanel>
-      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" IsEnabled="{Binding StickyScroll.IsEnabled}">
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0" IsEnabled="{Binding StickyScroll.IsEnabled}">
         <TextBlock Text="at most" Style="{StaticResource Caption}" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0" />
         <ComboBox ItemsSource="{x:Static svc:StickyScrollPreferences.LineChoices}" SelectedItem="{Binding StickyScroll.MaximumLines}" ItemStringFormat="{}{0} lines"
                   Width="96" AutomationProperties.Name="Most lines sticky scroll pins" />
       </StackPanel>
-      <CheckBox IsChecked="{Binding StickyScroll.IsEnabled}" Margin="0,9" VerticalContentAlignment="Top">
+      <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding StickyScroll.IsEnabled}">
         <StackPanel>
-          <TextBlock Text="Sticky scroll" Style="{StaticResource StickyRowName}" />
-          <TextBlock Text="While you scroll, the lines that open the C# namespaces, types, members and blocks, or the XAML elements, around the top of the editor stay pinned above the text. Click one to go to it. Files under 50 lines are left as they are." Style="{StaticResource StickyRowNote}" />
+          <TextBlock Text="Sticky scroll" Style="{StaticResource RowName}" />
+          <TextBlock Text="While you scroll, the lines that open the C# namespaces, types, members and blocks, or the XAML elements, around the top of the editor stay pinned above the text. Click one to go to it. Files under 50 lines are left as they are." Style="{StaticResource RowNote}" />
         </StackPanel>
       </CheckBox>
     </DockPanel>

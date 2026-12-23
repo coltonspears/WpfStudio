@@ -1,0 +1,68 @@
+<UserControl x:Class="WpfStudio.App.Features.Agents.McpAccessSettings"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:WpfStudio.App.Controls">
+  <!-- DataContext: McpSettingsViewModel. -->
+  <UserControl.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="/WpfStudio;component/Views/SettingsStyles.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+      <BooleanToVisibilityConverter x:Key="SettingsBoolVisibility" />
+    </ResourceDictionary>
+  </UserControl.Resources>
+  <StackPanel Margin="28,22,28,24">
+    <TextBlock Text="Permissions" Style="{StaticResource PageTitle}" />
+    <TextBlock Text="What an agent that is connected to the MCP server may do. A change takes effect at once, also for agents that are already connected. An agent is not offered a tool it has no permission for, and is told which switch here would allow it." Style="{StaticResource PageIntro}" />
+    <TextBlock Text="WHAT AN AGENT MAY DO" Style="{StaticResource GroupLabel}" />
+    <Border Style="{StaticResource Group}">
+      <StackPanel>
+        <DockPanel Margin="0,9">
+          <Border DockPanel.Dock="Right" Style="{StaticResource Badge}" Margin="20,0,0,0"><TextBlock Text="Always on" FontSize="11" Foreground="{DynamicResource AccentBrush}" /></Border>
+          <StackPanel>
+            <TextBlock Text="Read" Style="{StaticResource RowName}" />
+            <TextBlock Text="Look, and change nothing: the open solution and its code, your open documents with their unsaved edits, problems and test results, Git status and history, packages, open traces and heap snapshots, and the debugger's state." Style="{StaticResource RowNote}" />
+          </StackPanel>
+        </DockPanel>
+        <Border Style="{StaticResource Divider}" />
+        <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding AllowControl}">
+          <StackPanel>
+            <TextBlock Text="Control the IDE" Style="{StaticResource RowName}" />
+            <TextBlock Text="Work WpfStudio as you would: open files, rename symbols and format code, record traces and take heap snapshots of running programs, and set breakpoints, step and evaluate in a program you are debugging. Your own breakpoints are not removed. The permissions below need this one." Style="{StaticResource RowNote}" />
+          </StackPanel>
+        </CheckBox>
+        <Border Style="{StaticResource Divider}" />
+        <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding AllowSaveDocuments}" IsEnabled="{Binding AllowControl}">
+          <StackPanel>
+            <TextBlock Text="Agents may save open documents" Style="{StaticResource RowName}" />
+            <TextBlock Text="Write your unsaved edits to disk: with Save all, after a rename or a format, and before a build, a test run or a debug start. Saving replaces what was on disk. While this is off, those tools leave your edits alone and say which documents you need to save." Style="{StaticResource RowNote}" />
+          </StackPanel>
+        </CheckBox>
+      </StackPanel>
+    </Border>
+    <TextBlock Text="RUNNING CODE ON THIS COMPUTER" Style="{StaticResource GroupLabel}" />
+    <Border Style="{StaticResource Group}">
+      <StackPanel>
+        <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding AllowBuild}" IsEnabled="{Binding AllowControl}">
+          <StackPanel>
+            <TextBlock Text="Build and test" Style="{StaticResource RowName}" />
+            <TextBlock Text="Build, rebuild, clean or restore the solution and run its tests, with coverage if asked. You see each run in Output, Problems and Tests. This runs your solution's build scripts and tests as you." Style="{StaticResource RowNote}" />
+          </StackPanel>
+        </CheckBox>
+        <Border Style="{StaticResource Divider}" />
+        <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding AllowLaunch}" IsEnabled="{Binding AllowControl}">
+          <StackPanel>
+            <TextBlock Text="Start programs" Style="{StaticResource RowName}" />
+            <TextBlock Text="Start the startup project under the debugger, start a program to record it from its first instruction, run a task from tasks.json, and send API requests that change data. This can run any program as you." Style="{StaticResource RowNote}" />
+          </StackPanel>
+        </CheckBox>
+      </StackPanel>
+    </Border>
+    <Border Style="{StaticResource Card}" Background="{DynamicResource WarningSoftBrush}" BorderThickness="0">
+      <DockPanel>
+        <c:Glyph DockPanel.Dock="Left" Kind="Warning" Width="16" Height="16" Margin="0,1,10,0" VerticalAlignment="Top" Foreground="{DynamicResource WarningBrush}" />
+        <TextBlock TextWrapping="Wrap" Text="Leave the last two off unless you trust the agent and what it is working on: an agent can be misled by text it reads in a file or on a web page." />
+      </DockPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

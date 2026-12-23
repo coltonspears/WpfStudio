@@ -1,7 +1,8 @@
 <UserControl x:Class="WpfStudio.App.Views.Shell.ShellTitleBar"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:c="clr-namespace:WpfStudio.App.Controls">
+             xmlns:c="clr-namespace:WpfStudio.App.Controls"
+             xmlns:vm="clr-namespace:WpfStudio.App.ViewModels">
   <UserControl.Resources>
     <!-- Window caption buttons (Segoe Fluent Icons, falling back to MDL2 on Windows 10). -->
     <Style x:Key="CaptionButton" TargetType="Button">
@@ -86,6 +87,7 @@
           <Separator />
           <MenuItem Header="Open solution or project…" c:Ui.Icon="FolderOpen" Command="{Binding OpenWorkspaceCommand}" InputGestureText="Ctrl+Shift+O" />
           <MenuItem Header="Open file…" c:Ui.Icon="File" Command="{Binding OpenFileCommand}" InputGestureText="Ctrl+O" />
+          <MenuItem Header="Switch solution…" c:Ui.Icon="Swap" Command="{Binding Solutions.ShowCommand}" InputGestureText="Ctrl+Alt+O" ToolTip="Recent solutions and the others in this repository" />
           <MenuItem Header="Open recent" c:Ui.Icon="Clock" ItemsSource="{Binding RecentWorkspaces}">
             <MenuItem.Style>
               <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
@@ -304,6 +306,7 @@
           <MenuItem Header="Refresh WPF index" c:Ui.Icon="Refresh" Command="{Binding RefreshWpfCommand}" />
           <MenuItem Header="Extract to UserControl…" c:Ui.Icon="Layers" Command="{Binding ExtractUserControlCommand}" ToolTip="Move the element at the caret into a new UserControl" />
           <MenuItem Header="Find unused XAML…" c:Ui.Icon="Search" Command="{Binding FindUnusedXamlCommand}" />
+          <MenuItem Header="Open view in its own window" c:Ui.Icon="Window" Command="{Binding OpenShowcaseCommand}" ToolTip="Use the active view live in a window of its own, take pictures of it, and make videos that show how it is used" />
           <MenuItem Header="Preview variants…" c:Ui.Icon="Grid" Command="{Binding OpenPreviewVariantsCommand}" ToolTip="See the active view in several cultures, themes, sizes and scales side by side" xmlns:pv="clr-namespace:WpfStudio.App.Features.PreviewVariants" pv:PreviewVariantsOverlayHost.Model="{Binding PreviewVariants}" />
           <MenuItem Header="Compare all view snapshots…" c:Ui.Icon="Diff" Command="{Binding CompareAllViewSnapshotsCommand}" />
         </MenuItem>
@@ -399,7 +402,30 @@
           <MenuItem Header="Memory profiler…" c:Ui.Icon="Layers" Command="{Binding ShowToolCommand}" CommandParameter="Profiler" />
           <MenuItem Header="Performance profiler…" c:Ui.Icon="Gauge" Command="{Binding ShowToolCommand}" CommandParameter="Performance" ToolTip="Record a .NET process and see where the time goes: flame graph, call tree, hot spots and thread timeline" />
           <MenuItem xmlns:bm="clr-namespace:WpfStudio.App.Features.Benchmarks" Header="Benchmarks…" c:Ui.Icon="Timeline" Command="{Binding OpenBenchmarksCommand}" bm:BenchmarksOverlayHost.Model="{Binding Benchmarks}" ToolTip="Run BenchmarkDotNet benchmarks in Release and see which got slower or allocate more than before" />
-          <MenuItem Header="Agents (MCP server)…" c:Ui.Icon="Plug" Command="{Binding OpenSettingsCommand}" CommandParameter="Agents" ToolTip="Let a coding agent use the profilers and the workspace of this IDE" />
+          <MenuItem Header="_Agents" c:Ui.Icon="Chat">
+            <MenuItem.Resources>
+              <!-- The item's name with what it is for, from its Tag, on a second line. -->
+              <Style x:Key="Described" TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                <Setter Property="HeaderTemplate">
+                  <Setter.Value>
+                    <DataTemplate>
+                      <StackPanel Margin="0,3">
+                        <TextBlock Text="{Binding}" />
+                        <TextBlock Text="{Binding Tag, RelativeSource={RelativeSource AncestorType=MenuItem}}" FontSize="11" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" MaxWidth="330" HorizontalAlignment="Left" Margin="0,1,0,0" />
+                      </StackPanel>
+                    </DataTemplate>
+                  </Setter.Value>
+                </Setter>
+              </Style>
+            </MenuItem.Resources>
+            <MenuItem Style="{StaticResource Described}" Header="Open the Agents pane" c:Ui.Icon="Terminal" Command="{Binding OpenAgentsCommand}" Tag="Run Claude Code, Codex, Cursor or another agent in this solution's folder" />
+            <Separator />
+            <MenuItem Style="{StaticResource Described}" Header="Coding agents…" c:Ui.Icon="Chat" Command="{Binding OpenSettingsCommand}" CommandParameter="{x:Static vm:ShellViewModel.AgentsPage}" Tag="Which agent a new session starts, each agent's program and arguments, and agents of your own" />
+            <MenuItem Style="{StaticResource Described}" Header="MCP server…" c:Ui.Icon="Plug" Command="{Binding OpenSettingsCommand}" CommandParameter="{x:Static vm:ShellViewModel.McpServerPage}" Tag="Let agents use WpfStudio's language service, tests, debugger and profilers: turn the server on and connect a client" />
+            <MenuItem Style="{StaticResource Described}" Header="Permissions…" c:Ui.Icon="Toggle" Command="{Binding OpenSettingsCommand}" CommandParameter="{x:Static vm:ShellViewModel.McpAccessPage}" Tag="Whether agents may only read, or also control the IDE, save your files, build, test and start programs" />
+            <MenuItem Style="{StaticResource Described}" Header="Tools…" c:Ui.Icon="Build" Command="{Binding OpenSettingsCommand}" CommandParameter="{x:Static vm:ShellViewModel.McpToolsPage}" Tag="Every tool an agent is offered, what it does and the permission it needs" />
+            <MenuItem Style="{StaticResource Described}" Header="Activity…" c:Ui.Icon="Clock" Command="{Binding OpenSettingsCommand}" CommandParameter="{x:Static vm:ShellViewModel.McpActivityPage}" Tag="What agents called, how long it took and what failed" />
+          </MenuItem>
           <MenuItem Header="API load run…" c:Ui.Icon="Gauge" Command="{Binding OpenApiLoadRunCommand}" ToolTip="Send a request or a collection from many users at once and see how the server holds up" />
           <MenuItem xmlns:ac="clr-namespace:WpfStudio.App.Features.ApiContract" Header="Check API against OpenAPI…" c:Ui.Icon="Target" Command="{Binding OpenApiContractCommand}" ac:ApiContractOverlayHost.Model="{Binding ApiContract}" ToolTip="Check the responses of a collection's requests against its OpenAPI description, and list the operations no request calls" />
           <MenuItem Header="API client…" c:Ui.Icon="Request" Command="{Binding OpenApiClientCommand}" ToolTip="Send HTTP requests, import OpenAPI or Postman collections and generate C# models" />
