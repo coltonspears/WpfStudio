@@ -25,6 +25,8 @@ public sealed class NativePreviewPane : Grid
     public static readonly DependencyProperty ContentWidthProperty = DependencyProperty.Register(nameof(ContentWidth), typeof(double), typeof(NativePreviewPane), new PropertyMetadata(0d, Changed));
     public static readonly DependencyProperty ContentHeightProperty = DependencyProperty.Register(nameof(ContentHeight), typeof(double), typeof(NativePreviewPane), new PropertyMetadata(0d, Changed));
     public static readonly DependencyProperty ExitInteractionCommandProperty = DependencyProperty.Register(nameof(ExitInteractionCommand), typeof(ICommand), typeof(NativePreviewPane));
+    public static readonly DependencyProperty StaysWhenDeactivatedProperty = DependencyProperty.Register(nameof(StaysWhenDeactivated), typeof(bool), typeof(NativePreviewPane), new PropertyMetadata(false, Changed));
+    public static readonly DependencyProperty FitsContentProperty = DependencyProperty.Register(nameof(FitsContent), typeof(bool), typeof(NativePreviewPane), new PropertyMetadata(false, Changed));
     private static readonly DependencyProperty DockSuppressedProperty = DependencyProperty.Register("DockSuppressed", typeof(bool), typeof(NativePreviewPane), new PropertyMetadata(false, Changed));
     private static readonly DependencyPropertyKey IsAttachedPropertyKey = DependencyProperty.RegisterReadOnly(nameof(IsAttached), typeof(bool), typeof(NativePreviewPane), new PropertyMetadata(false));
     public static readonly DependencyProperty IsAttachedProperty = IsAttachedPropertyKey.DependencyProperty;
@@ -47,6 +49,13 @@ public sealed class NativePreviewPane : Grid
     public double ContentWidth { get => (double)GetValue(ContentWidthProperty); set => SetValue(ContentWidthProperty, value); }
     public double ContentHeight { get => (double)GetValue(ContentHeightProperty); set => SetValue(ContentHeightProperty, value); }
     public ICommand? ExitInteractionCommand { get => (ICommand?)GetValue(ExitInteractionCommandProperty); set => SetValue(ExitInteractionCommandProperty, value); }
+    /// <summary>Keeps the view on screen while another window is active: for a window that is looked at beside the work, not worked in.</summary>
+    public bool StaysWhenDeactivated { get => (bool)GetValue(StaysWhenDeactivatedProperty); set => SetValue(StaysWhenDeactivatedProperty, value); }
+    /// <summary>
+    /// Makes the pane as large as the view, where there is room, with a scroll bar only where there is not. Otherwise the
+    /// pane fills its place and keeps both bars, so that the view does not move when it is resized.
+    /// </summary>
+    public bool FitsContent { get => (bool)GetValue(FitsContentProperty); set => SetValue(FitsContentProperty, value); }
     public bool IsAttached => (bool)GetValue(IsAttachedProperty);
     public string Status => (string)GetValue(StatusProperty);
 
@@ -97,7 +106,7 @@ public sealed class NativePreviewPane : Grid
             _manualScrollAt = -1;
         }
         Surface.SetSession(Session);
-        Surface.SetActive(IsActive && !IsSuppressed && !(bool)GetValue(DockSuppressedProperty) && !_deactivated && IsLoaded && IsVisible);
+        Surface.SetActive(IsActive && !IsSuppressed && !(bool)GetValue(DockSuppressedProperty) && !IsDeactivated && IsLoaded && IsVisible);
         UpdateScrollbars();
         UpdateStatus();
     }
@@ -118,8 +127,24 @@ public sealed class NativePreviewPane : Grid
             _vertical.IsEnabled = _vertical.Maximum > 0;
         }
         finally { _updatingScrollbars = false; }
+        if (FitsContent) FitContent();
         // Range coercion also clamps offsets after resizing or changing the view.
         UpdateOffsets();
+    }
+
+    private void FitContent()
+    {
+        double width = SafeSize(ContentWidth), height = SafeSize(ContentHeight);
+        double barWidth = _vertical.DesiredSize.Width, barHeight = _horizontal.DesiredSize.Height;
+        // What the view could have without the bars, compared with a little less than it needs because layout rounds.
+        double availableWidth = Surface.ViewportWidth + barWidth + 1, availableHeight = Surface.ViewportHeight + barHeight + 1;
+        bool vertical = height > availableHeight;
+        bool horizontal = width > availableWidth - (vertical ? barWidth : 0);
+        vertical |= horizontal && height > availableHeight - barHeight;
+        _vertical.Visibility = vertical ? Visibility.Visible : Visibility.Collapsed;
+        _horizontal.Visibility = horizontal ? Visibility.Visible : Visibility.Collapsed;
+        MaxWidth = width + (vertical ? barWidth : 0);
+        MaxHeight = height + (horizontal ? barHeight : 0) + _status.DesiredSize.Height;
     }
 
     private void UpdateOffsets() => Surface.SetScrollOffsets(_horizontal.Value, _vertical.Value);
@@ -170,7 +195,7 @@ public sealed class NativePreviewPane : Grid
     {
         SetValue(IsAttachedPropertyKey, Surface.IsAttached);
         string status = IsActive && (IsSuppressed || (bool)GetValue(DockSuppressedProperty)) ? "Interaction is hidden while an IDE overlay or auto-hide pane is open."
-            : IsActive && _deactivated ? "Interaction resumes when this IDE window is active."
+            : IsActive && IsDeactivated ? "Interaction resumes when this IDE window is active."
             : Surface.Status;
         SetValue(StatusPropertyKey, status);
         _status.Text = status;
@@ -220,6 +245,7 @@ public sealed class NativePreviewPane : Grid
         _window = null; _deactivated = false;
     }
 
+    private bool IsDeactivated => _deactivated && !StaysWhenDeactivated;
     private void Activated(object? sender, EventArgs args) { _deactivated = false; Update(); }
     private void Deactivated(object? sender, EventArgs args) { _deactivated = true; Update(); }
     private void Closing(object? sender, CancelEventArgs args)

@@ -272,6 +272,7 @@ public sealed partial class ShellViewModel
         yield return Command("View", "WPF Explorer", ShowToolCommand, Workbenches.WpfTools, icon: "Layers");
         yield return Command("View", "XAML Designer", OpenDesignerCommand, icon: "Layers");
         yield return Command("WPF", "Compare all view snapshots", CompareAllViewSnapshotsCommand, icon: "Diff", detail: "Render every view that has approved snapshots and list what changed");
+        yield return Command("WPF", "Open view in its own window", OpenShowcaseCommand, icon: "Window", detail: "Use the active view live, take pictures of it, and make videos that show how it is used");
         yield return Command("WPF", "Preview variants", OpenPreviewVariantsCommand, icon: "Grid", detail: "See the active view in several cultures, themes, sizes and scales side by side");
         yield return Command("View", "Split XAML and preview", ToggleSplitCommand, shortcut: "Shift+F7", icon: "SplitView", detail: "Show the active XAML file's live preview beside its markup, or hide it");
         yield return Command("View", "Live XAML", ShowToolCommand, Workbenches.LiveInspection, icon: "Layers");

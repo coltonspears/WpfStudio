@@ -17,6 +17,23 @@ public static class UsageVideoMaker
 {
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(150);
 
+    /// <summary>
+    /// Makes everything that documents the view: keeps the script, its picture before anything is done, the video with its
+    /// pictures and captions, and the page that shows them.
+    /// </summary>
+    /// <param name="view">The render the preview shows, untouched since.</param>
+    public static async Task<UsageVideo> PublishAsync(IPreviewRpc preview, PreviewSnapshot view, UsageScript script, UsageFiles files, INarrator narrator,
+        IProgress<PreviewDemoStatus>? progress = null, CancellationToken cancellationToken = default)
+    {
+        var control = await preview.DescribeDemoAsync(new(view.Version), cancellationToken).ConfigureAwait(false);
+        await script.SaveAsync(files.Script, cancellationToken).ConfigureAwait(false);
+        var video = await MakeAsync(preview, view.Version, script, files, narrator, progress, cancellationToken).ConfigureAwait(false);
+        if (view.PngBytes is { Length: > 0 } picture) await File.WriteAllBytesAsync(files.Picture, picture, cancellationToken).ConfigureAwait(false);
+        string? existing = File.Exists(files.Page) ? await File.ReadAllTextAsync(files.Page, cancellationToken).ConfigureAwait(false) : null;
+        await File.WriteAllTextAsync(files.Page, UsagePage.Write(files, script, control.Available ? control : null, video.Results, video.Seconds, existing), cancellationToken).ConfigureAwait(false);
+        return video;
+    }
+
     /// <param name="version">The render the preview shows.</param>
     public static async Task<UsageVideo> MakeAsync(IPreviewRpc preview, long version, UsageScript script, UsageFiles files, INarrator narrator,
         IProgress<PreviewDemoStatus>? progress = null, CancellationToken cancellationToken = default)

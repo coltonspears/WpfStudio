@@ -107,6 +107,8 @@
               ToolTip="The view model was matched to this view by name. Declare writes d:DataContext for it into the view, after you review the change, so the editor completes and checks the view's bindings too."/>
      </WrapPanel>
      <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top" Margin="8,0,0,0">
+      <Button Command="{Binding PopOutCommand}" Style="{StaticResource IconButton}" c:Ui.Icon="Window"
+              AutomationProperties.Name="Open in its own window" ToolTip="Open the view in a window of its own: use it live, take pictures, and make videos that show how it is used"/>
       <Button Command="{Binding UpdateSnapshotCommand}" Style="{StaticResource IconButton}" c:Ui.Icon="Camera"
               AutomationProperties.Name="Update preview snapshot" ToolTip="Update snapshot: reread the existing view, tree and diagnostics without recreating the preview"/>
       <Button Command="{Binding RestartCommand}" Style="{StaticResource IconButton}" c:Ui.Icon="Restart"

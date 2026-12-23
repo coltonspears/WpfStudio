@@ -1,0 +1,176 @@
+<Window x:Class="WpfStudio.App.Features.Showcase.ShowcaseWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:WpfStudio.App.Features.Showcase"
+        xmlns:designer="clr-namespace:WpfStudio.App.Features.Designer"
+        xmlns:c="clr-namespace:WpfStudio.App.Controls"
+        Title="{Binding WindowTitle}" Icon="/WpfStudio;component/Resources/WpfStudio.ico" Width="1240" Height="800" MinWidth="820" MinHeight="480"
+        Background="{DynamicResource WindowBrush}" Foreground="{DynamicResource TextBrush}" FontFamily="{StaticResource UiFont}" FontSize="{StaticResource UiFontSize}"
+        UseLayoutRounding="True" WindowStartupLocation="CenterScreen">
+  <!-- DataContext: ShowcaseViewModel -->
+  <Window.InputBindings>
+    <KeyBinding Key="F5" Command="{Binding RefreshCommand}" />
+    <KeyBinding Key="S" Modifiers="Control" Command="{Binding SavePictureCommand}" />
+    <KeyBinding Key="C" Modifiers="Control+Shift" Command="{Binding CopyPictureCommand}" />
+  </Window.InputBindings>
+  <Window.Resources>
+    <Style x:Key="Field" TargetType="TextBlock" BasedOn="{StaticResource Caption}">
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Margin" Value="0,0,8,0" />
+    </Style>
+    <DataTemplate x:Key="StepTemplate" DataType="{x:Type local:UsageStepViewModel}">
+      <Border x:Name="Frame" Background="{DynamicResource EditorBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,0,8">
+        <StackPanel>
+          <DockPanel>
+            <TextBlock DockPanel.Dock="Left" Text="{Binding Number}" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" MinWidth="18" />
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+              <Button Command="{Binding DataContext.MoveStepUpCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" Style="{StaticResource IconButton}" c:Ui.Icon="ChevronUp" AutomationProperties.Name="Move the step up" ToolTip="Earlier" />
+              <Button Command="{Binding DataContext.MoveStepDownCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" Style="{StaticResource IconButton}" c:Ui.Icon="ChevronDown" AutomationProperties.Name="Move the step down" ToolTip="Later" />
+              <Button Command="{Binding DataContext.AddStepCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" Style="{StaticResource IconButton}" c:Ui.Icon="Plus" AutomationProperties.Name="Add a step after this one" ToolTip="Add a step after this one" />
+              <Button Command="{Binding DataContext.RemoveStepCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" Style="{StaticResource IconButton}" c:Ui.Icon="Trash" AutomationProperties.Name="Remove the step" ToolTip="Remove" />
+            </StackPanel>
+            <ComboBox ItemsSource="{x:Static local:UsageStepViewModel.Actions}" SelectedItem="{Binding Action}" DisplayMemberPath="Name" MinWidth="130" HorizontalAlignment="Left" AutomationProperties.Name="What the step does" />
+          </DockPanel>
+          <ComboBox ItemsSource="{Binding DataContext.Targets, RelativeSource={RelativeSource AncestorType=ItemsControl}}" Text="{Binding Target, UpdateSourceTrigger=PropertyChanged}" IsEditable="True" IsTextSearchEnabled="False" Margin="0,6,0,0"
+                    c:Ui.Placeholder="Its name, or the text it shows" AutomationProperties.Name="The part of the view" ToolTip="An x:Name, an automation id, the text it shows, or its type. Save#2 is the second one called Save."
+                    Visibility="{Binding NeedsTarget, Converter={StaticResource BooleanToVisibility}}" />
+          <TextBox Text="{Binding Property, UpdateSourceTrigger=PropertyChanged}" Margin="0,6,0,0" c:Ui.Placeholder="Property" AutomationProperties.Name="The property to set" Visibility="{Binding NeedsProperty, Converter={StaticResource BooleanToVisibility}}" />
+          <TextBox Text="{Binding Value, UpdateSourceTrigger=PropertyChanged}" Margin="0,6,0,0" c:Ui.Placeholder="{Binding ValueHint}" AutomationProperties.Name="The value" ToolTip="{Binding ValueHint}" Visibility="{Binding NeedsValue, Converter={StaticResource BooleanToVisibility}}" />
+          <TextBox Text="{Binding Narration, UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap" AcceptsReturn="True" MinHeight="46" MaxHeight="140" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top" Margin="0,6,0,0" SpellCheck.IsEnabled="True"
+                   c:Ui.Placeholder="What is said meanwhile" AutomationProperties.Name="Narration" />
+          <TextBlock Text="{Binding Problem}" TextWrapping="Wrap" FontSize="11" Margin="2,6,0,0" Foreground="{DynamicResource WarningBrush}" Visibility="{Binding Problem, Converter={StaticResource Presence}}" />
+        </StackPanel>
+      </Border>
+      <DataTemplate.Triggers>
+        <DataTrigger Binding="{Binding IsPlaying}" Value="True">
+          <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+        </DataTrigger>
+      </DataTemplate.Triggers>
+    </DataTemplate>
+  </Window.Resources>
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="10,6">
+      <DockPanel LastChildFill="False">
+        <ComboBox ItemsSource="{Binding Subjects}" SelectedItem="{Binding Subject}" MinWidth="170" MaxWidth="280" VerticalAlignment="Center" IsEnabled="{Binding IsWorking, Converter={StaticResource Not}}"
+                  AutomationProperties.Name="What is shown" ToolTip="The view, or a control of its project" TextSearch.TextPath="Name">
+          <ComboBox.ItemTemplate>
+            <DataTemplate DataType="{x:Type local:ShowcaseSubject}">
+              <StackPanel Orientation="Horizontal">
+                <TextBlock Text="{Binding Name}" />
+                <TextBlock Text="{Binding Detail}" Margin="8,0,0,0" Foreground="{DynamicResource MutedBrush}" />
+              </StackPanel>
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+        <designer:SampleDataButton DataContext="{Binding SampleData}" VerticalAlignment="Center" Margin="6,0,0,0" IsEnabled="{Binding DataContext.IsWorking, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource Not}}" />
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0" IsEnabled="{Binding IsWorking, Converter={StaticResource Not}}">
+          <c:NumberBox Value="{Binding ViewWidth}" Minimum="32" Maximum="4096" Width="78" AutomationProperties.Name="Width" ToolTip="Width of the view" />
+          <TextBlock Text="×" Margin="6,0" VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}" />
+          <c:NumberBox Value="{Binding ViewHeight}" Minimum="32" Maximum="4096" Width="78" AutomationProperties.Name="Height" ToolTip="Height of the view" />
+          <Button Content="Refresh" Command="{Binding RefreshCommand}" Style="{StaticResource ToolbarButton}" c:Ui.Icon="Refresh" Margin="6,0,0,0" ToolTip="Show the view as the editor has it now, from its start (F5)" />
+        </StackPanel>
+        <Button DockPanel.Dock="Right" Command="{Binding ToggleRecordingCommand}" Content="{Binding RecordingLabel}" AutomationProperties.Name="{Binding RecordingLabel}" ToolTip="Record yourself using the view. The video is kept in docs/controls, and what you did can become the steps of a narrated one.">
+          <Button.Style>
+            <Style TargetType="Button" BasedOn="{StaticResource ToolbarButton}">
+              <Setter Property="c:Ui.Icon" Value="Record" />
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding IsRecording}" Value="True">
+                  <Setter Property="c:Ui.Icon" Value="Stop" />
+                  <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                </DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </Button.Style>
+        </Button>
+        <Button DockPanel.Dock="Right" Content="Save picture…" Command="{Binding SavePictureCommand}" Style="{StaticResource ToolbarButton}" c:Ui.Icon="Camera" ToolTip="Save the view as it looks now as a PNG file, at twice its size (Ctrl+S)" />
+        <Button DockPanel.Dock="Right" Content="Copy picture" Command="{Binding CopyPictureCommand}" Style="{StaticResource ToolbarButton}" c:Ui.Icon="Copy" ToolTip="Put a picture of the view as it looks now on the clipboard (Ctrl+Shift+C)" />
+      </DockPanel>
+    </Border>
+    <Border DockPanel.Dock="Bottom" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="12,4" MinHeight="26">
+      <TextBlock Text="{Binding Status}" ToolTip="{Binding Status}" TextTrimming="CharacterEllipsis" FontSize="11" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" AutomationProperties.AutomationId="ShowcaseStatus" />
+    </Border>
+    <Grid>
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" MinWidth="320" />
+        <ColumnDefinition Width="400" MinWidth="320" MaxWidth="640" />
+      </Grid.ColumnDefinitions>
+
+      <DockPanel Background="{DynamicResource CanvasBrush}">
+        <!-- A control's sample markup -->
+        <Border DockPanel.Dock="Bottom" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="12,8" Visibility="{Binding Subject.IsControl, Converter={StaticResource BooleanToVisibility}}">
+          <DockPanel>
+            <TextBlock DockPanel.Dock="Top" Text="Sample markup" Style="{StaticResource SectionLabel}" Margin="2,0,0,4" />
+            <Button DockPanel.Dock="Right" Content="Show" Command="{Binding RefreshCommand}" Style="{StaticResource QuietButton}" VerticalAlignment="Bottom" Margin="8,0,0,0" ToolTip="Show the control with this markup (F5)" />
+            <TextBox Text="{Binding Sample, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" FontFamily="Cascadia Mono, Consolas" MaxHeight="150" VerticalScrollBarVisibility="Auto" IsReadOnly="{Binding IsWorking}"
+                     AutomationProperties.Name="Sample markup" ToolTip="The control as the page shows it. The prefix c stands for its namespace. Set its properties here." />
+          </DockPanel>
+        </Border>
+        <Border DockPanel.Dock="Top" HorizontalAlignment="Center" Margin="0,12,0,0" Background="{DynamicResource EditorBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="7" Padding="1"
+                Visibility="{Binding HasVideo, Converter={StaticResource BooleanToVisibility}}">
+          <StackPanel Orientation="Horizontal">
+            <RadioButton Content="Live view" Style="{StaticResource Segment}" IsChecked="{Binding ShowsVideo, Converter={StaticResource Not}}" ToolTip="Use the view" />
+            <RadioButton Content="Video" Style="{StaticResource Segment}" IsChecked="{Binding ShowsVideo}" ToolTip="Watch the last video" />
+          </StackPanel>
+        </Border>
+        <Grid Margin="16,12,16,16">
+          <Grid Visibility="{Binding ShowsVideo, Converter={StaticResource EqualsVisibility}, ConverterParameter=False}">
+            <Image Source="{Binding Picture}" Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Center" VerticalAlignment="Center" AutomationProperties.Name="Picture of the view"
+                   Visibility="{Binding IsLive, Converter={StaticResource EqualsVisibility}, ConverterParameter=False}" />
+            <!-- The view itself, a window of its own process. It is never scaled; a larger one scrolls. -->
+            <designer:NativePreviewPane Session="{Binding Session}" IsActive="{Binding IsLive}" StaysWhenDeactivated="True" FitsContent="True"
+                                        ContentWidth="{Binding ContentWidth}" ContentHeight="{Binding ContentHeight}" ExitInteractionCommand="{Binding RefreshCommand}" />
+            <Border HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="560" Padding="16,12" CornerRadius="8" Background="{DynamicResource DangerSoftBrush}" BorderBrush="{DynamicResource DangerBrush}" BorderThickness="1"
+                    Visibility="{Binding Problem, Converter={StaticResource Presence}}">
+              <TextBlock Text="{Binding Problem}" TextWrapping="Wrap" />
+            </Border>
+          </Grid>
+          <local:VideoPlayer Source="{Binding PlayedVideo}" Visibility="{Binding ShowsVideo, Converter={StaticResource BooleanToVisibility}}" />
+        </Grid>
+      </DockPanel>
+      <ProgressBar VerticalAlignment="Top" Style="{StaticResource ActivityBar}" Visibility="{Binding IsBusy, Converter={StaticResource BooleanToVisibility}}" />
+
+      <Border Grid.Column="1" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0,0,0">
+        <DockPanel>
+          <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="14,10">
+            <StackPanel>
+              <ProgressBar Value="{Binding Progress, Mode=OneWay}" Maximum="1" Height="4" Margin="0,0,0,10" AutomationProperties.Name="Progress of the video" Visibility="{Binding IsMakingVideo, Converter={StaticResource BooleanToVisibility}}" />
+              <DockPanel LastChildFill="False">
+                <Button Content="Make the video" Command="{Binding MakeVideoCommand}" Style="{StaticResource AccentButton}" c:Ui.Icon="Play" ToolTip="Play the steps in a fresh view and keep the video, a picture of each step and a page about the control in docs/controls"
+                        Visibility="{Binding IsMakingVideo, Converter={StaticResource EqualsVisibility}, ConverterParameter=False}" />
+                <Button Content="Cancel" Command="{Binding MakeVideoCancelCommand}" c:Ui.Icon="Stop" Visibility="{Binding IsMakingVideo, Converter={StaticResource BooleanToVisibility}}" />
+                <Button DockPanel.Dock="Right" Command="{Binding OpenFolderCommand}" Style="{StaticResource IconButton}" c:Ui.Icon="FolderOpen" AutomationProperties.Name="Open the folder" ToolTip="Show the files that were made in File Explorer" />
+                <Button DockPanel.Dock="Right" Content="Open the page" Command="{Binding OpenPageCommand}" Style="{StaticResource QuietButton}" ToolTip="Open the page about the control in the editor" />
+              </DockPanel>
+            </StackPanel>
+          </Border>
+          <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" Padding="14,12,14,6">
+            <StackPanel IsEnabled="{Binding IsMakingVideo, Converter={StaticResource Not}}">
+              <TextBlock Text="Show how it is used" Style="{StaticResource PaneHeading}" />
+              <TextBlock Text="Each step does something in the view while its text is read aloud. The video, its pictures and a page about the control are kept in docs/controls." Style="{StaticResource Caption}" Margin="0,4,0,10" />
+              <WrapPanel Margin="-2,0,0,8">
+                <Button Content="Document with the agent" Command="{Binding AskAgentCommand}" c:Ui.Icon="Chat" ToolTip="Ask your coding agent to try the control, write the steps and what is said, and make the video. You read the request before you send it." />
+                <Button Content="Draft the steps" Command="{Binding DraftStepsCommand}" Style="{StaticResource QuietButton}" c:Ui.Icon="Bulb" ToolTip="Start with a step for everything that can be used in the view. This replaces the steps below." />
+                <Button Content="Use my recording" Command="{Binding UseRecordedStepsCommand}" Style="{StaticResource QuietButton}" c:Ui.Icon="Record" ToolTip="Make what you did in the last recording the steps. This replaces the steps below." />
+              </WrapPanel>
+              <TextBox Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" c:Ui.Placeholder="Title" AutomationProperties.Name="Title" ToolTip="The title of the video and the page" />
+              <TextBox Text="{Binding Summary, UpdateSourceTrigger=PropertyChanged}" Margin="0,6,0,0" TextWrapping="Wrap" AcceptsReturn="True" MinHeight="58" MaxHeight="160" VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top" SpellCheck.IsEnabled="True"
+                       c:Ui.Placeholder="What the control is for (Markdown)" AutomationProperties.Name="Summary" />
+              <DockPanel Margin="0,8,0,0">
+                <TextBlock Text="Voice" Style="{StaticResource Field}" />
+                <ComboBox ItemsSource="{Binding Voices}" SelectedItem="{Binding Voice}" AutomationProperties.Name="Voice" ToolTip="The voices installed in Windows. The text is read on this computer; nothing is sent anywhere." />
+              </DockPanel>
+              <WrapPanel Margin="0,8,0,12">
+                <CheckBox Content="Captions" IsChecked="{Binding Captions}" Margin="0,0,16,0" ToolTip="Show what is said in the picture" />
+                <CheckBox Content="Dark background" IsChecked="{Binding Dark}" ToolTip="Behind the view in the video" />
+              </WrapPanel>
+              <TextBlock Text="Steps" Style="{StaticResource SectionLabel}" Margin="2,0,0,6" />
+              <TextBlock Text="No steps yet. Record yourself using the view, draft them, or ask the agent." Style="{StaticResource Caption}" Margin="2,0,0,8" Visibility="{Binding HasSteps, Converter={StaticResource EqualsVisibility}, ConverterParameter=False}" />
+              <ItemsControl ItemsSource="{Binding Steps}" ItemTemplate="{StaticResource StepTemplate}" Focusable="False" />
+              <Button Content="Add a step" Command="{Binding AddStepCommand}" Style="{StaticResource QuietButton}" c:Ui.Icon="Plus" HorizontalAlignment="Left" />
+            </StackPanel>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+    </Grid>
+  </DockPanel>
+</Window>
