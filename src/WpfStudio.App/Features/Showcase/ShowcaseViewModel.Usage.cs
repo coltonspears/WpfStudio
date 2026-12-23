@@ -152,10 +152,10 @@ public sealed partial class ShowcaseViewModel
         }
     }
 
-    /// <summary>The script on screen is the one in the file now.</summary>
-    private void ScriptSaved()
+    /// <summary>The file has <paramref name="script"/> now. What was changed since it was taken from the window is a draft.</summary>
+    private void ScriptSaved(UsageScript script)
     {
-        _kept = Script;
+        _kept = script;
         DraftNotice = null;
         KeepDraft();
     }
@@ -271,11 +271,12 @@ public sealed partial class ShowcaseViewModel
             // Drawn anew and out of the user's reach: the video starts where a new user does, and a stray click is not in it.
             if (await RenderAsync(live: false, cancellationToken: cancel.Token) is not { } view) return;
             var files = Files;
+            var script = Script;
             Status = "Reading the narration aloud…";
             var progress = new Progress<PreviewDemoStatus>(ShowProgress);
-            var video = await UsageVideoMaker.PublishAsync(_client, view, Script, files, _narrator, progress, cancel.Token);
+            var video = await UsageVideoMaker.PublishAsync(_client, view, script, files, _narrator, progress, cancel.Token);
             for (int index = 0; index < Steps.Count && index < video.Results.Count; index++) Steps[index].Problem = video.Results[index].Problem;
-            ScriptSaved();
+            ScriptSaved(script);
             Play(files.Video);
             int problems = video.Results.Count(result => result.Problem is not null);
             Status = problems > 0 ? $"The video is made, but {problems} of its steps could not be done. They say why."
@@ -353,8 +354,9 @@ public sealed partial class ShowcaseViewModel
         {
             await TryAsync(async () =>
             {
-                await Script.SaveAsync(Files.Script, _lifetime.Token);
-                ScriptSaved();
+                var script = Script;
+                await script.SaveAsync(Files.Script, _lifetime.Token);
+                ScriptSaved(script);
             });
         }
         await _host.AskAgentForUsageAsync(ViewPath, Subject.ControlType);

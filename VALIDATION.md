@@ -2,6 +2,39 @@
 
 Validation was performed on this Windows 11 x64 workstation on 2026-09-26–28. The machine has a Ryzen 9 5900X, approximately 96 GiB of RAM, .NET SDKs 9 and 10, Desktop runtimes 8–10, WebView2, and SQL Server LocalDB. An isolated SDK 8.0.425 installation was also used for compatibility verification without changing the system toolchain. Full Visual Studio is installed on this workstation; this is not a clean-machine certification.
 
+## Projects, solutions, branches, settings, privilege levels and control showcases (2026-12-22)
+
+Projects sorted by name with pinning and hiding, a solution switcher and a branch panel in the status bar, grouped settings with an Agents menu, sample states and values in the designer, and a window that shows a view by itself, records it and makes a narrated video and a page about it, also for a coding agent.
+
+Tried in the running application, a Debug build with a data folder of its own, on a scratch solution of six projects in a Git repository, driven through UI Automation:
+
+- Pinned a project, hid two, brought them back. Switched to another solution of the repository by typing part of its name and Enter.
+- Created a branch and switched to it from the status bar, with stashes and worktrees listed.
+- Opened a view and a control in a showcase, drafted the steps, made the video (14 s, 1280 x 720, H.264, with a Windows voice), recorded by hand and stopped, opened both in the window's player, and saved a picture (840 x 1000 for a 420 x 500 view).
+- Changed the steps and closed the window, and closed the whole application: both times the steps were there again. **Discard my changes** went back to those of the last video.
+- An MCP client called `xaml_usage_describe`, `xaml_usage_video` and `xaml_sample_values` on the running application and got the pictures and the page.
+- The main window, the showcase, the Agents menu and the settings in the light and the dark theme.
+
+The report behind the privilege level change was an error that mentions memory corruption when WpfStudio runs at the wrong privilege level. That message was not reproduced. The four worker processes were started with a normal, a restricted and a low integrity token; they worked with the first two, and with the last they failed with ordinary errors. What was found and fixed are messages that hid the cause: a refused worker connection lost its reason, and the runtime's text for an access violation, `0x80070057` on attaching to a program that runs as administrator, and `0x800702e4` on debugging one that requires it were shown as they came.
+
+Two independent reviews of the change found 23 problems, all fixed, most of them with a test: among others, changes brought to another branch lost what was staged, a dirty submodule made an older stash look like the new one, a second view of the same name replaced the first one's files, and a view that hangs stopped a recording for good.
+
+| Suite | Result |
+| --- | --- |
+| Core, Workspace, Shell | 4,967 of 4,967; 2,766 of 2,767 with 1 skipped; 2,144 of 2,144 |
+| Api, CodeAssist, Database, Inspection, Mcp, Profiling, Runtime | 1,882 of 1,882 |
+| Preview, NativeView | 374 of 374; 68 of 68 |
+| App.Tests (the real window) | 3 of 3 |
+
+After these runs the automated review of the pull request found that a cancelled video had already replaced the script of the one before. With that fixed, the 43 tests of showcases, recordings and their MCP tools were run again here, and the rest in CI.
+
+Not validated:
+
+- WpfStudio itself was not run as administrator on this workstation. The messages for that case are covered by tests with the error codes Windows gives.
+- **Document with the agent** was not pressed with a real coding agent; its prompt and the tools it names were tested separately.
+- No video was made on a computer without Media Foundation or without a voice. Tests that need them are skipped there.
+- The pictures were looked at, the narration was not listened to.
+
 ## Start-up and opening a solution (2026-12-22)
 
 WpfStudio reopened the last solution at every start, and Solution Explorer, the tabs and the reference counts waited for the language worker to load the whole solution first. What held it up:

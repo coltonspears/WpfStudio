@@ -140,6 +140,7 @@ public sealed class ShowcaseViewModelTests : IAsyncLifetime
         Assert.Equal("The video was not made", _showcase.Status);
         Assert.Equal([false], _preview.Stops);
         Assert.False(File.Exists(Files("OrderView").Video));
+        Assert.False(File.Exists(Files("OrderView").Script));
         Assert.False(_showcase.IsWorking);
     }
 
@@ -269,6 +270,22 @@ public sealed class ShowcaseViewModelTests : IAsyncLifetime
         Assert.Equal(2, _showcase.Steps.Count);
         Assert.NotNull(_showcase.DraftNotice);
         Assert.True(_showcase.MakeVideoCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task MarkupChangedWhileItsVideoIsMadeIsNotTakenForSaved()
+    {
+        await _showcase.OpenAsync();
+        await ChooseAsync(1);
+        _showcase.AddStepCommand.Execute(null);
+        _preview.KeepsRecording = true;
+        var making = _showcase.MakeVideoCommand.ExecuteAsync(null);
+        await UntilAsync(() => _preview.Recording is not null);
+        _showcase.Sample = "<c:Rating Value='5' />";
+        await _preview.StopDemoAsync(keep: true, default);
+        await making;
+        Assert.Equal("<c:Rating />", (await UsageScript.LoadAsync(Files("Rating").Script))!.Sample);
+        Assert.Equal("<c:Rating Value='5' />", Assert.Single(_host.Drafts).Value.Sample);
     }
 
     [Fact]

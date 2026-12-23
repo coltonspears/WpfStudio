@@ -51,8 +51,12 @@ public sealed class UsageVideoMakerTests(PreviewFixture fixture) : IDisposable
         }
     }
 
-    private async Task Render() => Assert.True((await fixture.Engine.RenderAsync(
-        new("C:/preview/Button.xaml", "<Button xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Content='Go'/>", 1, 200, 80), default)).Success);
+    private async Task<PreviewSnapshot> Render()
+    {
+        var snapshot = await fixture.Engine.RenderAsync(new("C:/preview/Button.xaml", "<Button xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Content='Go'/>", 1, 200, 80), default);
+        Assert.True(snapshot.Success);
+        return snapshot;
+    }
 
     [VideoFact]
     public async Task TheVideoThePicturesAndTheCaptionsArePutInTheirFolder()
@@ -86,19 +90,25 @@ public sealed class UsageVideoMakerTests(PreviewFixture fixture) : IDisposable
     }
 
     [VideoFact]
-    public async Task ACancelledVideoLeavesTheEarlierOne()
+    public async Task ACancelledVideoLeavesTheEarlierOneAndItsScript()
     {
-        await Render();
-        Directory.CreateDirectory(Files.Directory);
+        var view = await Render();
+        await (Script with { Title = "Earlier" }).SaveAsync(Files.Script);
         await File.WriteAllTextAsync(Files.Video, "earlier");
         using var cancel = new CancellationTokenSource();
         var progress = new Watcher(status =>
         {
             if (status.Step == 1) cancel.Cancel();
         });
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => UsageVideoMaker.MakeAsync(fixture.Engine, 1, Script, Files, new Narrator(), progress, cancel.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => UsageVideoMaker.PublishAsync(fixture.Engine, view, Script, Files, new Narrator(), progress, cancel.Token));
         Assert.Equal("earlier", await File.ReadAllTextAsync(Files.Video));
+        Assert.Equal("Earlier", (await UsageScript.LoadAsync(Files.Script))!.Title);
+        Assert.False(File.Exists(Files.Page));
         Assert.Equal(PreviewDemoStage.Cancelled, (await fixture.Engine.GetDemoAsync(default)).Stage);
+
+        await UsageVideoMaker.PublishAsync(fixture.Engine, await Render(), Script, Files, new Narrator());
+        Assert.Equal(Script.Title, (await UsageScript.LoadAsync(Files.Script))!.Title);
+        Assert.True(File.Exists(Files.Page));
     }
 
     private sealed class Watcher(Action<PreviewDemoStatus> action) : IProgress<PreviewDemoStatus>

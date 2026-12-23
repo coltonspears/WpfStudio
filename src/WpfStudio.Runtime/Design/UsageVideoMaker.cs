@@ -29,11 +29,12 @@ public static class UsageVideoMaker
         IProgress<PreviewDemoStatus>? progress = null, CancellationToken cancellationToken = default)
     {
         var control = await preview.DescribeDemoAsync(new(view.Version), cancellationToken).ConfigureAwait(false);
-        await script.SaveAsync(files.Script, cancellationToken).ConfigureAwait(false);
         var video = await MakeAsync(preview, view.Version, script, files, narrator, progress, cancellationToken).ConfigureAwait(false);
-        if (view.PngBytes is { Length: > 0 } picture) await File.WriteAllBytesAsync(files.Picture, picture, cancellationToken).ConfigureAwait(false);
-        string? existing = File.Exists(files.Page) ? await File.ReadAllTextAsync(files.Page, cancellationToken).ConfigureAwait(false) : null;
-        await File.WriteAllTextAsync(files.Page, UsagePage.Write(files, script, control.Available ? control : null, video.Results, video.Seconds, existing), cancellationToken).ConfigureAwait(false);
+        // The script kept is that of the video there is, so it is only replaced along with it. From here on the files belong together, and cancelling is too late.
+        await script.SaveAsync(files.Script, CancellationToken.None).ConfigureAwait(false);
+        if (view.PngBytes is { Length: > 0 } picture) await File.WriteAllBytesAsync(files.Picture, picture, CancellationToken.None).ConfigureAwait(false);
+        string? existing = File.Exists(files.Page) ? await File.ReadAllTextAsync(files.Page, CancellationToken.None).ConfigureAwait(false) : null;
+        await File.WriteAllTextAsync(files.Page, UsagePage.Write(files, script, control.Available ? control : null, video.Results, video.Seconds, existing), CancellationToken.None).ConfigureAwait(false);
         return video;
     }
 
@@ -60,7 +61,7 @@ public static class UsageVideoMaker
                 if (result.StillPath is { } made && File.Exists(made)) File.Move(made, still, overwrite: true);
                 kept.Add(result with { StillPath = File.Exists(still) ? still : null });
             }
-            await File.WriteAllTextAsync(files.Captions, UsageCaptions.Write(script.Steps, kept), cancellationToken).ConfigureAwait(false);
+            await File.WriteAllTextAsync(files.Captions, UsageCaptions.Write(script.Steps, kept), CancellationToken.None).ConfigureAwait(false);
             return new(files.Video, status.Seconds, kept, voiceProblem);
         }
         finally
