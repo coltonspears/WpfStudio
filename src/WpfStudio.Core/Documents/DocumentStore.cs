@@ -185,7 +185,7 @@ public sealed class DocumentStore
         {
             try
             {
-                var value = JsonSerializer.Deserialize<RecoveryDocument>(await File.ReadAllTextAsync(file, cancellationToken));
+                var value = JsonSerializer.Deserialize<RecoveryDocument>(await SharedFile.ReadAllTextAsync(file, cancellationToken));
                 if (value != null) records.Add(value);
             }
             catch (JsonException) { /* A damaged recovery record must not prevent other records loading. */ }

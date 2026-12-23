@@ -43,7 +43,7 @@ public sealed class GraphQLSchemaCache(string directory)
         if (!File.Exists(path)) return null;
         try
         {
-            await using var stream = File.OpenRead(path);
+            await using var stream = SharedFile.OpenRead(path);
             var cached = await JsonSerializer.DeserializeAsync<GraphQLCachedSchema>(stream, ApiJson.Options, cancellationToken).ConfigureAwait(false);
             return cached is not null && cached.Endpoint == endpoint && cached.Text.Length > 0 ? cached : null;
         }

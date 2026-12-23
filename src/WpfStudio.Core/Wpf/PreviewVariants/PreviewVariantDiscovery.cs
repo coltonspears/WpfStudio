@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using System.Xml;
+using WpfStudio.Core.IO;
 using WpfStudio.Core.Resx;
 
 namespace WpfStudio.Core.Wpf.PreviewVariants;
@@ -128,7 +129,7 @@ public static partial class PreviewVariantDiscovery
     private static string? ReadText(string path, IReadOnlyDictionary<string, string>? openTexts)
     {
         if (openTexts is not null && openTexts.TryGetValue(Path.GetFullPath(path), out string? open)) return open;
-        try { return new FileInfo(path).Length > MaximumThemeBytes ? null : File.ReadAllText(path); }
+        try { return new FileInfo(path).Length > MaximumThemeBytes ? null : SharedFile.ReadAllText(path); }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return null; }
     }
 

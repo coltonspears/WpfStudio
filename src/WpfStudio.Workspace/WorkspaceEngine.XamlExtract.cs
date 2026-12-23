@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis;
 using WpfStudio.Contracts;
+using WpfStudio.Core.IO;
 using WpfStudio.Core.Projects;
 using WpfStudio.Core.Wpf;
 using WpfStudio.Workspace.Xaml;
@@ -39,7 +40,7 @@ public sealed partial class WorkspaceEngine
         var projectPath = project?.FilePath ?? (document.ProjectPath is { } given && File.Exists(given) ? given : NearestProjectFile(path));
         if (projectPath is null) return (null, "This view is in no project. Open the project that holds it, then extract.");
         string projectText;
-        try { projectText = await File.ReadAllTextAsync(projectPath, token).ConfigureAwait(false); }
+        try { projectText = await SharedFile.ReadAllTextAsync(projectPath, token).ConfigureAwait(false); }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return (null, $"{Path.GetFileName(projectPath)} could not be read: {exception.Message}"); }
         string? declared;
         try { declared = new ProjectFileEditor(projectPath, projectText).DeclaredRootNamespace; }
@@ -54,7 +55,7 @@ public sealed partial class WorkspaceEngine
             codeBehind = (await code.GetTextAsync(token).ConfigureAwait(false)).ToString();
         else if (File.Exists(codeBehindPath))
         {
-            try { codeBehind = await File.ReadAllTextAsync(codeBehindPath, token).ConfigureAwait(false); }
+            try { codeBehind = await SharedFile.ReadAllTextAsync(codeBehindPath, token).ConfigureAwait(false); }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return (null, $"{Path.GetFileName(codeBehindPath)} could not be read: {exception.Message}"); }
         }
         var folders = XamlExtractFolders(projectPath, path, rootNamespace, compilation, token);

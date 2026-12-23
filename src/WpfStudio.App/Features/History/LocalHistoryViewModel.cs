@@ -313,7 +313,7 @@ public sealed partial class LocalHistoryViewModel : ObservableObject
         try
         {
             if (!File.Exists(path)) return null;
-            return WpfStudio.Core.Text.TextEncoding.Decode(await File.ReadAllBytesAsync(path)).Text;
+            return WpfStudio.Core.Text.TextEncoding.Decode(await SharedFile.ReadAllBytesAsync(path)).Text;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
     }

@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using WpfStudio.App.Services;
 using WpfStudio.Contracts;
 using WpfStudio.Core.Documents;
+using WpfStudio.Core.IO;
 using WpfStudio.Core.Resx;
 using WpfStudio.Core.Text;
 using WpfStudio.Core.Threading;
@@ -181,7 +182,7 @@ public sealed partial class ResxTableViewModel : ObservableObject, IDisposable
 
     private static async Task<string?> ReadDiskAsync(string path, CancellationToken token)
     {
-        try { return File.Exists(path) ? TextEncoding.Decode(await File.ReadAllBytesAsync(path, token)).Text : null; }
+        try { return File.Exists(path) ? TextEncoding.Decode(await SharedFile.ReadAllBytesAsync(path, token)).Text : null; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
     }
 

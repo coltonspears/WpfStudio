@@ -1,5 +1,6 @@
 using System.Xml;
 using System.Xml.Linq;
+using WpfStudio.Core.IO;
 
 namespace WpfStudio.Core.Benchmarks;
 
@@ -41,7 +42,7 @@ public static class BenchmarkProjectFile
     {
         try
         {
-            await using var stream = File.OpenRead(projectPath);
+            await using var stream = SharedFile.OpenRead(projectPath);
             return UnoptimisedReason(await XDocument.LoadAsync(stream, LoadOptions.None, cancellationToken).ConfigureAwait(false));
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or XmlException) { return null; }

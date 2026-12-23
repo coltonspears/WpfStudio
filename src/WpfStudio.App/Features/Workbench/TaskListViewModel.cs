@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using WpfStudio.App.Services;
+using WpfStudio.Core.IO;
 using WpfStudio.Core;
 using WpfStudio.Core.Text;
 
@@ -77,7 +78,7 @@ public sealed partial class TaskListViewModel : ObservableObject, IDisposable
                     if (!buffers.TryGetValue(file, out var text))
                     {
                         if (new FileInfo(file).Length > TaskComments.MaximumFileLength) continue;
-                        text = File.ReadAllText(file);
+                        text = SharedFile.ReadAllText(file);
                     }
                     results.AddRange(TaskComments.Find(file, text));
                 }

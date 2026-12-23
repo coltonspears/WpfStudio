@@ -19,7 +19,7 @@ public sealed class FileNestingStore(string directory)
         try
         {
             if (!File.Exists(_path)) return null;
-            var saved = JsonSerializer.Deserialize<Saved>(File.ReadAllText(_path), Options);
+            var saved = JsonSerializer.Deserialize<Saved>(SharedFile.ReadAllText(_path), Options);
             return saved is not null && Enum.IsDefined(saved.Mode) ? saved.Mode : null;
         }
         catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException) { return null; }

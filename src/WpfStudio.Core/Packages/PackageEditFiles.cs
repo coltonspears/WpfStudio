@@ -15,7 +15,7 @@ public static class PackageEditFiles
     /// <summary>A file's text, or null when it does not exist or cannot be read. For <see cref="PackageEditPlanner"/>; call it off the UI thread.</summary>
     public static string? ReadText(string path)
     {
-        try { return File.Exists(path) ? TextEncoding.Decode(File.ReadAllBytes(path)).Text : null; }
+        try { return File.Exists(path) ? TextEncoding.Decode(SharedFile.ReadAllBytes(path)).Text : null; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
     }
 
@@ -37,7 +37,7 @@ public static class PackageEditFiles
             }
             if (File.GetAttributes(file.Path).HasFlag(FileAttributes.ReadOnly))
                 throw new IOException($"{Path.GetFileName(file.Path)} is read-only (checked out by source control?). Nothing was written; make it writable, then try again.");
-            var (text, encoding) = TextEncoding.Decode(await File.ReadAllBytesAsync(file.Path, cancellationToken).ConfigureAwait(false));
+            var (text, encoding) = TextEncoding.Decode(await SharedFile.ReadAllBytesAsync(file.Path, cancellationToken).ConfigureAwait(false));
             if (text != file.Before) throw new IOException($"{Path.GetFileName(file.Path)} changed after the change was prepared. Nothing was written; check again.");
             encodings.Add((file, encoding, false));
         }
@@ -78,7 +78,7 @@ public static class PackageEditFiles
         foreach (var file in files)
         {
             if (!File.Exists(file.Path)) { kept.Add(file.Path); continue; }
-            var (text, encoding) = TextEncoding.Decode(await File.ReadAllBytesAsync(file.Path).ConfigureAwait(false));
+            var (text, encoding) = TextEncoding.Decode(await SharedFile.ReadAllBytesAsync(file.Path).ConfigureAwait(false));
             if (text != file.After) { kept.Add(file.Path); continue; }
             if (file.Created) File.Delete(file.Path);
             else await AtomicFile.WriteAsync(file.Path, TextEncoding.Encode(file.Before, encoding).Bytes).ConfigureAwait(false);

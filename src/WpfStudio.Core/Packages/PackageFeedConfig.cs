@@ -1,5 +1,6 @@
 using System.Xml;
 using System.Xml.Linq;
+using WpfStudio.Core.IO;
 
 namespace WpfStudio.Core.Packages;
 
@@ -91,7 +92,7 @@ public static class PackageFeedConfig
         var files = new List<PackageFeedConfigFile>();
         foreach (var path in Discover(directory, userConfig))
         {
-            try { files.Add(new(path, File.ReadAllText(path))); }
+            try { files.Add(new(path, SharedFile.ReadAllText(path))); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         }
         return Read(files);

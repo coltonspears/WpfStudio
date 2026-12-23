@@ -44,7 +44,7 @@ public class UserSecretsStore(UserSecretsLocation location)
 
     private static async Task<byte[]?> ReadBytesAsync(string path, CancellationToken cancellationToken)
     {
-        try { return await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false); }
+        try { return await SharedFile.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false); }
         catch (Exception exception) when (exception is FileNotFoundException or DirectoryNotFoundException) { return null; }
     }
 
@@ -86,7 +86,7 @@ public class UserSecretsStore(UserSecretsLocation location)
         UserSecretsSnapshot written;
         try
         {
-            written = Snapshot(path, await File.ReadAllBytesAsync(path, CancellationToken.None).ConfigureAwait(false));
+            written = Snapshot(path, await SharedFile.ReadAllBytesAsync(path, CancellationToken.None).ConfigureAwait(false));
             problem = written.IsMalformed || !written.Content.Pairs.SequenceEqual(pairs) ? "it does not read back as written" : null;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { problem = exception.Message; written = basis; }

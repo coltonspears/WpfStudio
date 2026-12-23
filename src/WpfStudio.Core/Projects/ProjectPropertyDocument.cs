@@ -1,6 +1,7 @@
 using System.Text;
 using System.Xml;
 using System.Xml.Linq;
+using WpfStudio.Core.IO;
 
 namespace WpfStudio.Core.Projects;
 
@@ -37,7 +38,7 @@ public sealed record InheritedProperties(string Path, IReadOnlyDictionary<string
         {
             var path = System.IO.Path.Combine(current.FullName, "Directory.Build.props");
             if (!File.Exists(path)) continue;
-            try { return Parse(path, File.ReadAllText(path)); }
+            try { return Parse(path, SharedFile.ReadAllText(path)); }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or XmlException) { return null; }
         }
         return null;

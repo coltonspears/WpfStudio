@@ -1,4 +1,5 @@
 using System.Text;
+using WpfStudio.Core.IO;
 using WpfStudio.Core.Text;
 
 namespace WpfStudio.Core.EditorConfig;
@@ -46,7 +47,7 @@ public static class EditorConfigTemplate
                     if (!extensions.Contains(Path.GetExtension(file))) continue;
                     var info = new FileInfo(file);
                     if (info.Length is 0 or > MaximumFileLength) continue;
-                    found.Add((file, File.ReadAllText(file)));
+                    found.Add((file, SharedFile.ReadAllText(file)));
                 }
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }

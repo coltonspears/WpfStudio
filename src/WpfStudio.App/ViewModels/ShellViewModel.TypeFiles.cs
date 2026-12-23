@@ -5,6 +5,7 @@ using WpfStudio.App.Features.TypeFiles;
 using WpfStudio.App.Features.Workbench;
 using WpfStudio.Contracts;
 using WpfStudio.Core.Documents;
+using WpfStudio.Core.IO;
 using WpfStudio.Core.Projects;
 using WpfStudio.Core.Wpf;
 using WpfStudio.Workspace;
@@ -226,7 +227,7 @@ public sealed partial class ShellViewModel
         var changes = new List<FileChange>();
         foreach (var move in plan.Moves)
         {
-            var text = _store.Find(move.Source)?.Content ?? await File.ReadAllTextAsync(move.Source, _lifetime.Token);
+            var text = _store.Find(move.Source)?.Content ?? await SharedFile.ReadAllTextAsync(move.Source, _lifetime.Token);
             changes.Add(new(move.Source, text, "", $"Renamed to {Path.GetFileName(move.Destination)}"));
             changes.Add(new(move.Destination, "", text, $"Renamed from {Path.GetFileName(move.Source)}"));
         }

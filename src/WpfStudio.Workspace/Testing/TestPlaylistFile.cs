@@ -1,6 +1,7 @@
 using System.Text;
 using System.Xml;
 using System.Xml.Linq;
+using WpfStudio.Core.IO;
 
 namespace WpfStudio.Workspace.Testing;
 
@@ -67,7 +68,7 @@ public static class TestPlaylistFile
     public static async Task<TestPlaylist> ReadAsync(string path, CancellationToken cancellationToken = default)
     {
         if (new FileInfo(path).Length > MaximumBytes) throw new InvalidDataException($"{Path.GetFileName(path)} is too large to be a playlist.");
-        return Parse(path, await File.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false));
+        return Parse(path, await SharedFile.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false));
     }
 
     /// <summary>Reads a playlist's text; <paramref name="path"/> only names it.</summary>

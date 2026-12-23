@@ -202,7 +202,7 @@ public partial class QueryDocumentsViewModel : ObservableObject
         try
         {
             // Read as the editor reads any file: a script from SQL Server Management Studio is often UTF-16, and an older one a code page.
-            var (text, encoding) = TextEncoding.Decode(await File.ReadAllBytesAsync(path, cancellationToken));
+            var (text, encoding) = TextEncoding.Decode(await SharedFile.ReadAllBytesAsync(path, cancellationToken));
             Open(new QueryDocumentViewModel(Path.GetFileName(path), text) { FilePath = path, Encoding = encoding });
         }
         catch (Exception exception) { _report(exception.Message); }
@@ -226,7 +226,7 @@ public partial class QueryDocumentsViewModel : ObservableObject
             if (document.FilePath is not null && Path.GetFullPath(path).Equals(Path.GetFullPath(document.FilePath), StringComparison.OrdinalIgnoreCase)
                 && await Task.Run(() => File.Exists(path), cancellationToken))
             {
-                var disk = TextEncoding.Decode(await File.ReadAllBytesAsync(path, cancellationToken), encoding);
+                var disk = TextEncoding.Decode(await SharedFile.ReadAllBytesAsync(path, cancellationToken), encoding);
                 encoding ??= disk.Encoding;
                 if (disk.Text != document.SavedText && !await _dialogs.ConfirmAsync("SQL script changed outside WpfStudio", $"Overwrite the external changes to {Path.GetFileName(path)} with the editor content?"))
                 {

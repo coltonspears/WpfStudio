@@ -304,7 +304,7 @@ public sealed class LocalHistoryStore
         try
         {
             if (!File.Exists(path)) return;
-            var settings = JsonSerializer.Deserialize<StoredSettings>(await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false), Json);
+            var settings = JsonSerializer.Deserialize<StoredSettings>(await SharedFile.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false), Json);
             if (settings is not null && LocalHistoryLimits.RetentionChoices.Contains(settings.RetentionDays)) Limits = Limits with { RetentionDays = settings.RetentionDays };
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException) { }

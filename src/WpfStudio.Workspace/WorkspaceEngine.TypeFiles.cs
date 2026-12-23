@@ -1,6 +1,7 @@
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using WpfStudio.Contracts;
+using WpfStudio.Core.IO;
 
 namespace WpfStudio.Workspace;
 
@@ -95,7 +96,7 @@ public sealed partial class WorkspaceEngine
                 string? text = overlays.TryGetValue(file, out var open) ? open.Text : null;
                 if (text is null)
                 {
-                    try { text = new FileInfo(file).Length > TypeFileXamlCharacters ? null : await File.ReadAllTextAsync(file, cancellationToken).ConfigureAwait(false); }
+                    try { text = new FileInfo(file).Length > TypeFileXamlCharacters ? null : await SharedFile.ReadAllTextAsync(file, cancellationToken).ConfigureAwait(false); }
                     catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { text = null; }
                 }
                 if (text is null || (characters += text.Length) > TypeFileXamlCharacters * 4L) continue;
@@ -125,7 +126,7 @@ public sealed partial class WorkspaceEngine
         foreach (var id in solution.GetDocumentIdsWithFilePath(path))
             if (solution.GetDocument(id) is { } document && document.TryGetText(out var text)) return text.ToString();
         if (!File.Exists(path)) return null;
-        try { return new FileInfo(path).Length > 2_000_000 ? "(large)" : File.ReadAllText(path); }
+        try { return new FileInfo(path).Length > 2_000_000 ? "(large)" : SharedFile.ReadAllText(path); }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return "(unreadable)"; }
     };
 

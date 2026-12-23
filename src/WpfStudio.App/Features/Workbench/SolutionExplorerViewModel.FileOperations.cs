@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using WpfStudio.App.ViewModels;
 using WpfStudio.Contracts;
 using WpfStudio.Core.Documents;
+using WpfStudio.Core.IO;
 using WpfStudio.Core.Projects;
 using WpfStudio.Core.Wpf;
 
@@ -181,7 +182,7 @@ public sealed partial class SolutionExplorerViewModel
 
     private static async Task<string?> ReadSmallTextAsync(string path)
     {
-        try { return new FileInfo(path).Length > 2_000_000 ? null : await File.ReadAllTextAsync(path); }
+        try { return new FileInfo(path).Length > 2_000_000 ? null : await SharedFile.ReadAllTextAsync(path); }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return null; }
     }
 

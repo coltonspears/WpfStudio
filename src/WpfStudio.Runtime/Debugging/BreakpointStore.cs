@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using WpfStudio.Contracts.Debugging;
+using WpfStudio.Core.IO;
 
 namespace WpfStudio.Runtime.Debugging;
 
@@ -53,7 +54,7 @@ public sealed class BreakpointStore(string? directory = null)
             statePath = Path.Combine(directory, hash + ".json");
             Breakpoints.Clear(); WatchExpressions.Clear(); FunctionBreakpoints.Clear(); ExceptionSettings = ExceptionBreakSettings.Default;
             if (!File.Exists(statePath)) return;
-            var state = JsonSerializer.Deserialize<DebugWorkspaceState>(await File.ReadAllTextAsync(statePath));
+            var state = JsonSerializer.Deserialize<DebugWorkspaceState>(await SharedFile.ReadAllTextAsync(statePath));
             if (state is null) return;
             foreach (var item in state.Breakpoints) Breakpoints.Add(new BreakpointViewModel { Path = item.Path, Line = item.Line, Condition = item.Condition ?? "", Enabled = item.Enabled, HitCondition = item.HitCondition ?? "", LogMessage = item.LogMessage ?? "" });
             WatchExpressions.AddRange(state.Watches);

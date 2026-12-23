@@ -10,7 +10,7 @@ public sealed class SettingsStore
     public SettingsStore(string directory) => _path = Path.Combine(directory, "settings.json");
     public async Task<StudioSettings> LoadAsync(CancellationToken token = default)
     {
-        try { return File.Exists(_path) ? JsonSerializer.Deserialize<StudioSettings>(await File.ReadAllTextAsync(_path, token)) ?? new() : new(); }
+        try { return File.Exists(_path) ? JsonSerializer.Deserialize<StudioSettings>(await SharedFile.ReadAllTextAsync(_path, token)) ?? new() : new(); }
         catch (JsonException) { return new(); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return new(); }
     }

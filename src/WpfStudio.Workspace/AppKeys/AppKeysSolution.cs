@@ -1,4 +1,5 @@
 using WpfStudio.Contracts;
+using WpfStudio.Core.IO;
 using WpfStudio.Core.Text;
 
 namespace WpfStudio.Workspace.AppKeys;
@@ -39,7 +40,7 @@ public static class AppKeysSolution
 
     private static async Task<string?> ReadAsync(string path, CancellationToken token)
     {
-        try { return File.Exists(path) ? TextEncoding.Decode(await File.ReadAllBytesAsync(path, token).ConfigureAwait(false)).Text : null; }
+        try { return File.Exists(path) ? TextEncoding.Decode(await SharedFile.ReadAllBytesAsync(path, token).ConfigureAwait(false)).Text : null; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
     }
 

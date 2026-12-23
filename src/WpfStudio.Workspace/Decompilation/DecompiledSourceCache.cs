@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using WpfStudio.Core.IO;
 using WpfStudio.Core;
 
 namespace WpfStudio.Workspace.Decompilation;
@@ -97,9 +98,9 @@ internal sealed class DecompiledSourceCache(string root)
         try
         {
             if (!File.Exists(path)) return null;
-            var index = JsonSerializer.Deserialize<DecompiledFileIndex>(File.ReadAllText(Path.Combine(folder, IndexName)), Json);
+            var index = JsonSerializer.Deserialize<DecompiledFileIndex>(SharedFile.ReadAllText(Path.Combine(folder, IndexName)), Json);
             if (index is not { Format: Format }) return null;
-            var text = File.ReadAllText(path);
+            var text = SharedFile.ReadAllText(path);
             if (touch) Touch(path);
             return new(path, text, index);
         }

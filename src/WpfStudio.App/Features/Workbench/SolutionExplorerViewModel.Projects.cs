@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.Input;
 using WpfStudio.App.ViewModels;
 using WpfStudio.Contracts;
 using WpfStudio.Core.Documents;
+using WpfStudio.Core.IO;
 using WpfStudio.Core.Projects;
 using WpfStudio.Core.Wpf;
 
@@ -52,7 +53,7 @@ public sealed partial class SolutionExplorerViewModel
             foreach (var reference in added)
             {
                 string? guid = null;
-                try { guid = new ProjectFileEditor(reference, await File.ReadAllTextAsync(reference)).DeclaredProjectGuid; }
+                try { guid = new ProjectFileEditor(reference, await SharedFile.ReadAllTextAsync(reference)).DeclaredProjectGuid; }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or System.Xml.XmlException) { }
                 change = editor.AddProjectReference(reference, guid) ?? change;
             }

@@ -35,7 +35,7 @@ public sealed class SessionStore(string dataDirectory)
         try
         {
             if (!File.Exists(path)) return null;
-            var record = JsonSerializer.Deserialize<SessionRecord>(await File.ReadAllTextAsync(path, token).ConfigureAwait(false));
+            var record = JsonSerializer.Deserialize<SessionRecord>(await SharedFile.ReadAllTextAsync(path, token).ConfigureAwait(false));
             // A hash shared by two workspaces, however unlikely, must not open one's files in the other.
             if (record is null || record.Workspace is null || !string.Equals(Path.GetFullPath(record.Workspace), Path.GetFullPath(workspace), StringComparison.OrdinalIgnoreCase) || record.Branch != branch) return null;
             return record with { Tabs = record.Tabs ?? [] };
@@ -133,7 +133,7 @@ public sealed class SessionSettingsStore(string dataDirectory)
 
     public async Task<SessionSettings> LoadAsync(CancellationToken token = default)
     {
-        try { return File.Exists(Path) ? JsonSerializer.Deserialize<SessionSettings>(await File.ReadAllTextAsync(Path, token).ConfigureAwait(false)) ?? new() : new(); }
+        try { return File.Exists(Path) ? JsonSerializer.Deserialize<SessionSettings>(await SharedFile.ReadAllTextAsync(Path, token).ConfigureAwait(false)) ?? new() : new(); }
         catch (JsonException) { return new(); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return new(); }
     }

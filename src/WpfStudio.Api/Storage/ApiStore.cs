@@ -76,7 +76,7 @@ public sealed class ApiStore(string directory, ISecretProtector protector)
         {
             try
             {
-                await using var stream = File.OpenRead(path);
+                await using var stream = SharedFile.OpenRead(path);
                 if (await JsonSerializer.DeserializeAsync<ApiCollection>(stream, ApiJson.Options, cancellationToken).ConfigureAwait(false) is { } collection)
                 {
                     collection.Id = Path.GetFileNameWithoutExtension(path);
@@ -120,7 +120,7 @@ public sealed class ApiStore(string directory, ISecretProtector protector)
             ApiCollection? current;
             try
             {
-                await using var stream = File.OpenRead(path);
+                await using var stream = SharedFile.OpenRead(path);
                 current = await JsonSerializer.DeserializeAsync<ApiCollection>(stream, ApiJson.Options, cancellationToken).ConfigureAwait(false);
             }
             catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException) { return false; }
@@ -150,7 +150,7 @@ public sealed class ApiStore(string directory, ISecretProtector protector)
             {
                 try
                 {
-                    await using var stream = File.OpenRead(path);
+                    await using var stream = SharedFile.OpenRead(path);
                     file = await JsonSerializer.DeserializeAsync<EnvironmentFile>(stream, ApiJson.Options, cancellationToken).ConfigureAwait(false);
                 }
                 catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException) { return false; }
@@ -174,7 +174,7 @@ public sealed class ApiStore(string directory, ISecretProtector protector)
     public async Task<string?> LoadSpecificationAsync(string collectionId, CancellationToken cancellationToken = default)
     {
         var path = SpecificationPath(collectionId);
-        return File.Exists(path) ? await File.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false) : null;
+        return File.Exists(path) ? await SharedFile.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false) : null;
     }
 
     public async Task<EnvironmentFile> LoadEnvironmentsAsync(CancellationToken cancellationToken = default)
@@ -245,7 +245,7 @@ public sealed class ApiStore(string directory, ISecretProtector protector)
         if (!File.Exists(path)) return null;
         try
         {
-            await using var stream = File.OpenRead(path);
+            await using var stream = SharedFile.OpenRead(path);
             return await JsonSerializer.DeserializeAsync<T>(stream, ApiJson.Options, cancellationToken).ConfigureAwait(false);
         }
         catch (JsonException exception)

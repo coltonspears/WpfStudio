@@ -20,7 +20,7 @@ public sealed class ConnectionProfileStore : IConnectionProfileStore
         try
         {
             if (!File.Exists(_path)) return [];
-            await using var stream = File.OpenRead(_path);
+            await using var stream = SharedFile.OpenRead(_path);
             var saved = await JsonSerializer.DeserializeAsync<List<StoredProfile>>(stream, cancellationToken: cancellationToken).ConfigureAwait(false) ?? [];
             return saved.Select(item => item.Profile with { ProtectedPassword = item.EncryptedPassword }).ToArray();
         }
