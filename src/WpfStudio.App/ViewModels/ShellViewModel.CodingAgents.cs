@@ -1,6 +1,7 @@
 using System.Collections;
 using CommunityToolkit.Mvvm.Input;
 using WpfStudio.App.Features.Agents;
+using WpfStudio.App.Features.Designer;
 using WpfStudio.App.Features.Testing;
 using WpfStudio.App.Features.Workbench;
 using WpfStudio.Contracts;
@@ -9,7 +10,7 @@ using WpfStudio.Core.Agents;
 namespace WpfStudio.App.ViewModels;
 
 /// <summary>The shell as the Agents pane's host, and the gestures that hand an agent what the user is looking at.</summary>
-public sealed partial class ShellViewModel : ICodingAgentHost
+public sealed partial class ShellViewModel : ICodingAgentHost, IDesignerAgentHost
 {
     /// <summary>The Agents pane: coding agents running in terminal tabs.</summary>
     public CodingAgentsViewModel CodingAgents => Features.CodingAgents;
@@ -67,6 +68,12 @@ public sealed partial class ShellViewModel : ICodingAgentHost
         if (details is not { Failed: true }) { Status = "Select a failed test first"; return; }
         await CodingAgents.HandOverAsync(_ => AgentPrompts.TestFailure(details.FullName, details.Message, details.StackTrace));
     });
+    Task IDesignerAgentHost.AskAgentForSampleDataAsync(string viewPath) => GuardAsync(() =>
+    {
+        var folder = Workspace is null ? null : WorkspaceRoot;
+        return CodingAgents.HandOverAsync(agent => AgentPrompts.SampleData(AgentPrompts.FileReference(agent.Files, folder, viewPath)));
+    });
+
     private static bool CanAskAgentAboutTest(TestDetails? details) => details is null || details.Failed;
 
     private IEnumerable<PaletteEntry> CodingAgentCommands()

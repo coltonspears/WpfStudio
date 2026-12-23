@@ -51,6 +51,9 @@ public sealed partial class DesignerViewModel : IScenarioCatalogHost
 
     private void NotifyDesignData()
     {
+        // An invalidated preview says nothing about its members; the list keeps the last ones until the next render.
+        if (IsCurrent) SampleData.Show(_snapshot?.DesignData);
+        OnPropertyChanged(nameof(CanChooseSampleData));
         OnPropertyChanged(nameof(HasDesignData));
         OnPropertyChanged(nameof(DesignDataSummary));
         OnPropertyChanged(nameof(DesignDataToolTip));

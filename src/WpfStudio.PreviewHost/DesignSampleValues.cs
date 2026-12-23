@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Media;
+using WpfStudio.Contracts;
 
 namespace WpfStudio.PreviewHost;
 
@@ -63,6 +64,10 @@ internal static class DesignSampleValues
     private static readonly HashSet<string> TrueWords = Set("has can show shows allow allows supports should enable enabled visible valid online available active loaded ready connected " +
         "authenticated authorized success successful succeeded initialized expanded");
 
+    private static readonly HashSet<string> BusyWords = Set("loading busy working running processing refreshing saving syncing uploading downloading indeterminate");
+    private static readonly HashSet<string> ErrorWords = Set("error errors exception exceptions failure failures fault faults");
+    private static readonly HashSet<string> FailedWords = Set("error errors fail failed failure invalid offline fault faulted");
+
     private static HashSet<string> Set(string words) => new(words.Split(' '), StringComparer.Ordinal);
 
     /// <summary>Lower-case words of a member name: "CustomerEmailAddress" is customer, email, address; "OrderID" is order, id.</summary>
@@ -104,7 +109,7 @@ internal static class DesignSampleValues
         }
     }
 
-    private enum Kind { Text, Flag, Picture, Date, Money, Count, Number, List, Command }
+    internal enum Kind { Text, Flag, Picture, Date, Money, Count, Number, List, Command }
 
     private static Kind? KindOf(string word) =>
         PictureWords.Contains(word) ? Kind.Picture
@@ -122,7 +127,7 @@ internal static class DesignSampleValues
     /// What a name most likely holds. English names end in their noun ("ItemCount" is a count, "CountLabel" is text),
     /// so the last word decides before any other word is considered.
     /// </summary>
-    private static Kind Classify(string[] words)
+    internal static Kind Classify(string[] words)
     {
         if (words[words.Length - 1] == "command") return Kind.Command;
         if (words.Length > 1 && FlagPrefixes.Contains(words[0])) return Kind.Flag;
@@ -220,6 +225,98 @@ internal static class DesignSampleValues
         return negated ? !value : value;
     }
 
+    /// <summary>What <paramref name="state"/> says about a flag, or null when it says nothing.</summary>
+    public static bool? Flag(string member, PreviewSampleState state)
+    {
+        string[] words = Words(member);
+        bool failed = Has(words, FailedWords), busy = Has(words, BusyWords);
+        bool? value = state switch
+        {
+            PreviewSampleState.Busy when busy => true,
+            PreviewSampleState.Busy when !failed && (words.Length > 1 && words[0] == "has" || Has(words, "loaded", "ready")) => false,
+            PreviewSampleState.Error when failed => true,
+            PreviewSampleState.Error when Has(words, "online", "connected", "valid", "success", "successful", "succeeded") => false,
+            PreviewSampleState.Empty when Has(words, "empty") => true,
+            PreviewSampleState.Empty when !failed && !busy && words.Length > 1 && words[0] == "has" => false,
+            _ => null
+        };
+        return Has(words, "not", "no", "non", "never") ? !value : value;
+    }
+
+    /// <summary>What <paramref name="state"/> says about a number, or null when it says nothing.</summary>
+    public static double? Number(string[] words, PreviewSampleState state, int index)
+    {
+        if (words.Length == 0 || IsOrdinal(words)) return null;
+        var kind = Classify(words);
+        return state switch
+        {
+            PreviewSampleState.Empty or PreviewSampleState.Busy when kind is Kind.Money or Kind.Count => 0,
+            PreviewSampleState.Many when kind is Kind.Count => 100,
+            PreviewSampleState.LongText when kind is Kind.Money => 1234567.89 + index * 1111111.11,
+            PreviewSampleState.LongText when kind is Kind.Count => 1234567 + index * 1111111,
+            _ => null
+        };
+    }
+
+    /// <summary>A name that numbers its item: an id, a position, a year. Other values of the same kind would make no sense there.</summary>
+    public static bool IsOrdinal(string[] words) => words.Length > 0 && (OrdinalWords.Contains(words[words.Length - 1]) || words[words.Length - 1] is "id" or "year" or "age");
+    public static bool IsProse(string[] words) => words.Length > 0 && ProseWords.Contains(words[words.Length - 1]);
+    public static bool IsStatus(string[] words) => words.Length > 0 && StatusWords.Contains(words[words.Length - 1]) || words is ["message"] or ["status", "text"] or ["status", "message"];
+    public static bool NamesError(string[] words) => Has(words, ErrorWords);
+
+    /// <summary>
+    /// <paramref name="text"/> as an awkward user would have it: a name of several parts, a title that wraps. What has a
+    /// form of its own, such as an address, a colour or a number, keeps it.
+    /// </summary>
+    public static string LongText(string text, string[] words, int index)
+    {
+        if (text.Contains("@example.com")) return "maximiliana-alexandrina.featherstonehaugh-lovelace" + (index + 1).ToString(CultureInfo.InvariantCulture) + "@international-department.example.com";
+        if (text.Length == 0 || text[0] is '#' or '+' || text.Contains("://") || text.Contains(@":\") || !text.Any(char.IsLetter) || Has(words, "code", "sku", "key", "id", "currency", "initials", "culture", "locale", "icon", "glyph")) return text;
+        if (IsProse(words)) return string.Join(" ", Enumerable.Range(0, 5).Select(offset => Sentence(index + offset)));
+        if (Has(words, TitleWords)) return Sentence(index).TrimEnd('.') + " " + Sentence(index + 1).TrimEnd('.').ToLowerInvariant();
+        return FirstNames.Any(name => text.StartsWith(name, StringComparison.Ordinal))
+            ? text.Replace(" ", " Maximiliana-Alexandrina ") + "-Featherstonehaugh"
+            : text + " International Consolidated Holdings and Partners";
+    }
+
+    public static object EnumValue(Type type, int index)
+    {
+        var values = Enum.GetValues(type);
+        if (values.Length == 0) return Enum.ToObject(type, 0);
+        // "None" and "Unknown" say nothing in a preview when the enum has real states to show.
+        var named = values.Cast<object>().Where(value => Convert.ToInt64(value, CultureInfo.InvariantCulture) != 0
+            || !(Enum.GetName(type, value) is "None" or "Unknown" or "Default" or "Undefined" or "Unspecified" or "Invalid")).ToArray();
+        return named.Length == 0 ? values.GetValue(0)! : named[index % named.Length];
+    }
+
+    /// <summary>A type as C# writes it.</summary>
+    public static string TypeName(Type type) =>
+        type == typeof(string) ? "string" : type == typeof(bool) ? "bool" : type == typeof(int) ? "int" : type == typeof(long) ? "long" : type == typeof(short) ? "short"
+        : type == typeof(byte) ? "byte" : type == typeof(double) ? "double" : type == typeof(float) ? "float" : type == typeof(decimal) ? "decimal" : type == typeof(char) ? "char"
+        : type == typeof(uint) ? "uint" : type == typeof(ulong) ? "ulong" : type == typeof(ushort) ? "ushort" : type == typeof(sbyte) ? "sbyte" : type.Name;
+
+    /// <summary><paramref name="text"/> as a value of <paramref name="type"/>, written as code writes it whatever the machine's culture, or null.</summary>
+    public static object? Parse(string text, Type type)
+    {
+        var culture = CultureInfo.InvariantCulture;
+        try
+        {
+            if (type == typeof(string)) return text;
+            if (type == typeof(bool)) return bool.TryParse(text, out bool flag) ? flag : null;
+            if (type == typeof(char)) return text.Length == 1 ? text[0] : null;
+            if (type.IsEnum) return Enum.Parse(type, text, ignoreCase: true);
+            if (type.IsPrimitive || type == typeof(decimal)) return decimal.TryParse(text, NumberStyles.Number | NumberStyles.AllowExponent, culture, out decimal number) ? Convert.ChangeType(number, type, culture) : null;
+            if (type == typeof(DateTime)) return DateTime.TryParse(text, culture, DateTimeStyles.None, out var date) ? date : null;
+            if (type == typeof(DateTimeOffset)) return DateTimeOffset.TryParse(text, culture, DateTimeStyles.None, out var moment) ? moment : null;
+            if (type == typeof(TimeSpan)) return TimeSpan.TryParse(text, culture, out var duration) ? duration : null;
+            if (type == typeof(Guid)) return System.Guid.TryParse(text, out var id) ? id : null;
+            if (type == typeof(Uri)) return Uri.TryCreate(text, UriKind.RelativeOrAbsolute, out var location) ? location : null;
+            if (type == typeof(Color)) return ColorConverter.ConvertFromString(text);
+            return null;
+        }
+        catch (Exception exception) when (exception is FormatException or ArgumentException or OverflowException or InvalidCastException or NotSupportedException) { return null; }
+    }
+
     public static double Number(string member, int index) => Number(member, Words(member), index);
 
     private static double Number(string member, string[] words, int index) =>
@@ -279,27 +376,29 @@ internal static class DesignSampleValues
 
     /// <summary>What an untyped sample item answers for a member it has never been asked for.</summary>
     /// <param name="owner">The member this item itself was the value of, which says whose Name a nested "Name" is.</param>
-    public static object? Untyped(string member, string? owner, int index, int depth)
+    public static object? Untyped(string member, string? owner, int index, int depth, DesignSampleData data)
     {
         string[] words = Words(member);
         if (words.Length == 0) return null;
-        switch (Classify(words))
+        var kind = Classify(words);
+        if (data.Untyped(member, owner, index, kind) is { } value) return value;
+        switch (kind)
         {
             case Kind.Command: return DesignCommand.Instance;
-            case Kind.Flag: return Flag(member, index);
-            case Kind.Picture: return DesignSamplePictures.Image(index);
-            case Kind.Date: return Date(member, words, index);
-            case Kind.Money: return (decimal)Number(member, words, index);
-            case Kind.Count: return (int)Number(member, words, index);
-            case Kind.Number: return Number(member, words, index);
             case Kind.List:
                 var list = new System.Collections.ObjectModel.ObservableCollection<object>();
-                for (int item = 0; depth < 2 && item < 3; item++) list.Add(new DesignSampleItem(item, depth + 1));
+                if (data.List(typeof(string), member, owner) is { } own)
+                {
+                    foreach (object item in own) list.Add(item);
+                    return list;
+                }
+                int count = depth < 2 ? data.Items(3, depth) : 0;
+                for (int item = 0; item < count; item++) list.Add(new DesignSampleItem(item, depth + 1, data: data));
                 return list;
             default:
                 // Text that can also be walked further: "{Binding Customer}" shows it and "{Binding Customer.Name}" continues through it.
-                string text = Text(member, owner, index);
-                return depth < 3 ? new DesignSampleItem(index, depth + 1, text, member) : text;
+                string text = data.Text(member, owner ?? "", index);
+                return depth < 3 ? new DesignSampleItem(index, depth + 1, text, member, data) : text;
         }
     }
 }

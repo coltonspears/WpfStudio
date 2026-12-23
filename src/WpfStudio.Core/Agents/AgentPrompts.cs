@@ -104,6 +104,12 @@ public static class AgentPrompts
         return text.Append("\nFind out why it fails and fix the cause.").ToString();
     }
 
+    /// <summary>Asks for sample values that suit a view. <paramref name="view"/> is the reference from <see cref="FileReference"/>.</summary>
+    public static string SampleData(string view) =>
+        "Write realistic sample data for the designer preview of " + view + ". Call WpfStudio's xaml_sample_values tool without values to see which members the view shows and their types, " +
+        "read the view and its view model to learn what they mean, then call the tool again with values for them: short, varied, consistent across the properties of one item, and nothing real or personal. " +
+        "Look at the view with xaml_preview_render afterwards, also with the states empty, longText and error, and tell me what looks wrong.";
+
     /// <summary>A prompt of the menu with its file filled in. <paramref name="file"/> is the reference from <see cref="FileReference"/>.</summary>
     public static string Fill(AgentQuickPrompt prompt, string file) => prompt.Text.Replace(FilePlaceholder, file, StringComparison.Ordinal);
 

@@ -48,7 +48,7 @@ internal sealed partial class PreviewDocument
 
     private static PreviewDocument ParseCore(PreviewRequest request, Assembly? projectAssembly)
     {
-        var result = new PreviewDocument();
+        var result = new PreviewDocument { _sampleData = new DesignSampleData(request.Sample) };
         result.InitializeLayoutSources(request);
         using var reader = XmlReader.Create(new StringReader(request.Text), new XmlReaderSettings
         {

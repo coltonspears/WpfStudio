@@ -203,12 +203,15 @@ public sealed partial class DesignerViewModel : ObservableObject, IAsyncDisposab
                 if (!Current(revision)) return;
                 Status = "Rendering preview…";
             }
+            await SampleData.LoadAsync(token);
+            if (!Current(revision)) return;
             OnPropertyChanged(nameof(SessionDescription));
             var snapshot = await _client.RenderAsync(new(document.Path, text, revision, width, height,
                 assembly, ProjectDirectory, Mode,
                 string.IsNullOrWhiteSpace(ViewTypeName) ? null : ViewTypeName,
                 string.IsNullOrWhiteSpace(ApplicationResourcePath) ? null : ApplicationResourcePath,
-                scenario, UseDesignTimeValues, Canvas.AutoSize, _projectAssetsPath, _references, InferDesignData, _symbols?.Paths), token);
+                scenario, UseDesignTimeValues, Canvas.AutoSize, _projectAssetsPath, _references, InferDesignData, _symbols?.Paths,
+                Sample: UseDesignTimeValues && !IsCompiledPreview ? SampleData.Settings : null), token);
             if (!Current(revision) || document.Version != sourceVersion || snapshot.Version != revision)
             {
                 if (Current(revision)) Status = "Source changed; updating preview…";
@@ -256,6 +259,7 @@ public sealed partial class DesignerViewModel : ObservableObject, IAsyncDisposab
         NotifyDesignData();
         Diagnostics.Clear(); foreach (var diagnostic in snapshot.Diagnostics.Distinct()) Diagnostics.Add(diagnostic);
         foreach (var warning in Scenarios.Warnings) Diagnostics.Add(new(warning, "Warning"));
+        if (SampleData.Warning is { } sampleWarning) Diagnostics.Add(new(sampleWarning, "Warning"));
         RebuildTree();
     }
     private void RebuildTree()

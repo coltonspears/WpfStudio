@@ -94,11 +94,12 @@
                 ToolTip="{Binding ScenarioDescription}"/>
       <CheckBox Content="d:" IsChecked="{Binding UseDesignTimeValues}" IsEnabled="{Binding SupportsLivePreview}" Style="{StaticResource ToolbarToggle}" c:Ui.Icon="Braces"
                 AutomationProperties.Name="Use design-time values" ToolTip="Design-time values: apply d: values, d:DataContext and sample data in Source mode. Refresh to apply changes."/>
+      <local:SampleDataButton DataContext="{Binding SampleData}" VerticalAlignment="Center" Margin="1,0"
+                              Visibility="{Binding DataContext.CanChooseSampleData, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource DesignerBoolVisibility}}"/>
       <!-- What the view is drawn with: the declared or matched view model and how its data was made. -->
       <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,2,0" Background="Transparent" ToolTip="{Binding DesignDataToolTip}"
                   ToolTipService.ShowDuration="60000" AutomationProperties.Name="Design data"
                   Visibility="{Binding HasDesignData, Converter={StaticResource DesignerBoolVisibility}}">
-       <c:Glyph Kind="Database" Width="14" Height="14" Margin="0,0,5,0" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center"/>
        <TextBlock Text="{Binding DesignDataSummary}" MaxWidth="300" TextTrimming="CharacterEllipsis" FontSize="11" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center"/>
       </StackPanel>
       <Button Content="Declare" Command="{Binding DeclareDesignDataCommand}" Style="{StaticResource ToolbarButton}" c:Ui.Icon="Braces" VerticalAlignment="Center"

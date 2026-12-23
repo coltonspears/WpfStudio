@@ -1,4 +1,5 @@
 using WpfStudio.Contracts;
+using WpfStudio.Core.Wpf;
 using WpfStudio.Runtime.Design;
 
 namespace WpfStudio.App.Features.Snapshots;
@@ -24,7 +25,7 @@ public sealed class PreviewViewSnapshotRenderer(TimeSpan? requestTimeout = null,
     public async Task<ViewSnapshotRender> RenderAsync(PreviewRequest request, CancellationToken token)
     {
         _client ??= new PreviewClient(hostPath, requestTimeout);
-        var snapshot = await _client.RenderAsync(request, token).ConfigureAwait(false);
+        var snapshot = await _client.RenderAsync(await PreviewSampleCatalog.ApplyAsync(request, token).ConfigureAwait(false), token).ConfigureAwait(false);
         if (snapshot.Version != request.Version) return new(null, "The preview answered an earlier request. Compare again.");
         if (!snapshot.Success || snapshot.PngBytes is not { Length: > 0 } png)
             return new(null, snapshot.Status ?? snapshot.Diagnostics.FirstOrDefault()?.Message ?? "The view could not be rendered.");

@@ -104,7 +104,7 @@ public sealed class IdeWpfMcpHost(IUiDispatcher dispatcher, StudioMcpHost studio
             ProjectAssetsPath: project?.ProjectAssetsPath, References: references, InferDesignData: true, SymbolDirectories: symbolPaths);
         var preview = Preview();
         PreviewSnapshot snapshot;
-        try { snapshot = await preview.RenderAsync(request, cancellationToken).ConfigureAwait(false); }
+        try { snapshot = await preview.RenderAsync(await PreviewSampleCatalog.ApplyAsync(request, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false); }
         catch (TimeoutException) { throw new InvalidOperationException("The preview did not finish rendering in time, so its process was stopped. A view whose constructors or bindings block cannot be previewed; call again to start a new preview process."); }
         catch (Exception ex) when (ex is not (OperationCanceledException or InvalidOperationException))
         {
