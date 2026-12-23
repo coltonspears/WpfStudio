@@ -216,6 +216,11 @@ public interface IWorkspaceRpc
     /// <summary>Replaces the current solution with the prepared one; open buffers must be replayed afterwards.</summary>
     Task<WorkspaceSnapshot> CommitRefreshAsync(LoadWorkspaceRequest request, CancellationToken cancellationToken);
     Task<DocumentUpdateResult> UpdateDocumentAsync(UpdateDocumentRequest request, CancellationToken cancellationToken);
+    /// <summary>
+    /// The diagnostics of a C# buffer the worker holds in this version. It is not accepted when the buffer has another version by now
+    /// or was closed. Unlike an update it changes nothing, so it need not wait its turn behind edits and can be asked again.
+    /// </summary>
+    Task<DocumentUpdateResult> AnalyzeDocumentAsync(DocumentRequest request, CancellationToken cancellationToken);
     Task<XamlNameProjectionResult> ApplyXamlNameProjectionAsync(XamlNameProjectionRequest request, CancellationToken cancellationToken)
         => Task.FromResult(new XamlNameProjectionResult(false, "This language worker does not support live XAML name projection."));
     Task<XamlAnalysisResult> AnalyzeXamlAsync(XamlDocumentRequest request, CancellationToken cancellationToken);

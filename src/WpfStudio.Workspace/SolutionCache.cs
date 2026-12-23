@@ -38,7 +38,7 @@ internal static class SolutionCache
 
     internal sealed record Entry(int Format, string Path, string Configuration, string? TargetFramework, string Sdk,
         IReadOnlyList<Stamp> Inputs, IReadOnlyList<CachedProject> Projects, IReadOnlyList<CachedEvaluation> Evaluations,
-        IReadOnlyList<WorkspaceProject> Models, string? Fingerprint = null, string? Engine = null, DateTime SavedAt = default);
+        IReadOnlyList<WorkspaceProject> Models, string? Fingerprint = null, string? Engine = null, DateTime SavedAt = default, string? LeftOut = null);
     internal sealed record Stamp(string Path, long Ticks, long Length);
     internal sealed record CachedEvaluation(string ProjectPath, ProjectDiscovery.EvaluatedProject Project);
     internal sealed record CachedDocument(string Path, string Name, IReadOnlyList<string> Folders, bool Script);
@@ -103,21 +103,48 @@ internal static class SolutionCache
     private static HashSet<string> AllFiles(Entry entry) => DocumentPaths(entry).Concat(ProjectPaths(entry))
         .Concat(entry.Projects.SelectMany(project => project.MetadataReferences.Select(reference => reference.Path).Concat(project.Analyzers))).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Whether anything of this load can be saved. Without a saved model every start waits for MSBuild.</summary>
+    public static bool CanSave(Solution solution) => solution.Projects.Any(project => WhyLeftOut(project) is null);
+
+    /// <summary>
+    /// The first project a saved model has to do without, with the reason and how many more there are, or null when it has them all.
+    /// Such a model never spares a start its MSBuild load, and nothing else tells the user why.
+    /// </summary>
+    public static string? LeftOut(Solution solution, IReadOnlyDictionary<string, ProjectDiscovery.EvaluatedProject?> evaluations)
+    {
+        var left = solution.Projects.Select(project => (project.Name, project.FilePath, Reason: WhyLeftOut(project))).Where(project => project.Reason is not null).ToList();
+        left.AddRange(evaluations.Where(pair => pair.Value is null && !left.Any(project => string.Equals(project.FilePath, pair.Key, StringComparison.OrdinalIgnoreCase)))
+            .Select(pair => (Path.GetFileNameWithoutExtension(pair.Key), (string?)pair.Key, (string?)"MSBuild could not evaluate it")));
+        if (left.Count == 0) return null;
+        return $"{left[0].Name} ({left[0].Reason})" + (left.Count > 1 ? $" and {left.Count - 1} more" : "");
+    }
+
+    /// <summary>Why a project cannot be rebuilt from a saved model, or null when it can.</summary>
+    private static string? WhyLeftOut(Project project)
+    {
+        if (project.Language != LanguageNames.CSharp) return $"a {project.Language} project";
+        if (project.FilePath is null) return "it has no project file";
+        if (project.CompilationOptions is not CSharpCompilationOptions || project.ParseOptions is not CSharpParseOptions) return "its compiler options are unknown";
+        if (project.Documents.Concat<TextDocument>(project.AdditionalDocuments).Concat(project.AnalyzerConfigDocuments).Any(document => document.FilePath is null)) return "it has a file without a path";
+        if (project.MetadataReferences.Any(reference => reference is not PortableExecutableReference { FilePath: not null })) return "it has a reference without a file";
+        return project.AnalyzerReferences.Any(analyzer => analyzer.FullPath is null) ? "it has an analyzer without a file" : null;
+    }
+
     /// <param name="loadStarted">When the load that made the model began (UTC). A project file written since may have been read before that, so the model is not trusted without a refresh.</param>
     public static void Write(LoadWorkspaceRequest request, string sdk, Solution solution, IReadOnlyDictionary<string, ProjectDiscovery.EvaluatedProject?> evaluations,
         IReadOnlyList<WorkspaceProject> models, string? solutionPath = null, DateTime loadStarted = default)
     {
         // Only C# projects can be rebuilt from saved options. One that cannot be, or that MSBuild failed to evaluate, stays out, and
         // the refresh that follows every start from such a model brings it back: one odd project must not cost the others their start.
-        var projects = solution.Projects.Select(project => project.Language == LanguageNames.CSharp && project.FilePath is not null ? Capture(project) : null).OfType<CachedProject>().ToArray();
+        var projects = solution.Projects.Where(project => WhyLeftOut(project) is null).Select(Capture).ToArray();
         if (projects.Length == 0) return;
-        var complete = projects.Length == solution.ProjectIds.Count && evaluations.Values.All(evaluation => evaluation is not null);
+        var leftOut = LeftOut(solution, evaluations);
         var path = Path.GetFullPath(request.Path);
         // A solution filter is one input and the solution it points at another: either can change which projects there are.
         var inputs = InputsFor(path, projects.Select(project => project.FilePath!), evaluations.Values.OfType<ProjectDiscovery.EvaluatedProject>(), solutionPath);
         var entry = new Entry(Format, path, request.Configuration, request.TargetFramework, sdk, inputs, projects,
-            evaluations.Where(pair => pair.Value is not null).Select(pair => new CachedEvaluation(pair.Key, pair.Value!)).ToArray(), models, Engine: Engine, SavedAt: DateTime.UtcNow);
-        if (complete && loadStarted != default && inputs.All(input => input.Ticks < loadStarted.Ticks))
+            evaluations.Where(pair => pair.Value is not null).Select(pair => new CachedEvaluation(pair.Key, pair.Value!)).ToArray(), models, Engine: Engine, SavedAt: DateTime.UtcNow, LeftOut: leftOut);
+        if (leftOut is null && loadStarted != default && inputs.All(input => input.Ticks < loadStarted.Ticks))
             entry = entry with { Fingerprint = ProjectFingerprint.Compute(ProjectPaths(entry), DocumentPaths(entry), DirectoryOf(solutionPath), loadStarted) };
         var file = FileFor(request);
         System.IO.Directory.CreateDirectory(Path.GetDirectoryName(file)!);
@@ -215,24 +242,16 @@ internal static class SolutionCache
 
     private static bool Matches(Stamp stamp) => StampOf(stamp.Path) == stamp;
 
-    private static CachedProject? Capture(Project project)
+    /// <param name="project">One that <see cref="WhyLeftOut"/> has nothing against.</param>
+    private static CachedProject Capture(Project project)
     {
-        if (project.CompilationOptions is not CSharpCompilationOptions compilation || project.ParseOptions is not CSharpParseOptions parse) return null;
+        var compilation = (CSharpCompilationOptions)project.CompilationOptions!;
+        var parse = (CSharpParseOptions)project.ParseOptions!;
         static CachedDocument Document(TextDocument document) => new(document.FilePath!, document.Name, document.Folders.ToArray(),
             document is Document { SourceCodeKind: SourceCodeKind.Script });
-        if (project.Documents.Concat<TextDocument>(project.AdditionalDocuments).Concat(project.AnalyzerConfigDocuments).Any(document => document.FilePath is null)) return null;
-        var references = new List<CachedReference>();
-        foreach (var reference in project.MetadataReferences)
-        {
-            if (reference is not PortableExecutableReference { FilePath: { } path } executable) return null;
-            references.Add(new(path, executable.Properties.Aliases.ToArray(), executable.Properties.EmbedInteropTypes));
-        }
-        var analyzers = new List<string>();
-        foreach (var analyzer in project.AnalyzerReferences)
-        {
-            if (analyzer.FullPath is not { } path) return null;
-            analyzers.Add(path);
-        }
+        var references = project.MetadataReferences.Cast<PortableExecutableReference>()
+            .Select(reference => new CachedReference(reference.FilePath!, reference.Properties.Aliases.ToArray(), reference.Properties.EmbedInteropTypes)).ToArray();
+        var analyzers = project.AnalyzerReferences.Select(analyzer => analyzer.FullPath!).ToArray();
         return new(project.Id.Id, project.Name, project.AssemblyName, project.FilePath, project.OutputFilePath, project.OutputRefFilePath,
             project.CompilationOutputInfo.AssemblyPath, project.DefaultNamespace,
             new(compilation.OutputKind, compilation.ModuleName, compilation.MainTypeName, compilation.Usings.ToArray(), compilation.OptimizationLevel,

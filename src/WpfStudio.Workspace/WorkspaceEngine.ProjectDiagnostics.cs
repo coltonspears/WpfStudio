@@ -33,15 +33,20 @@ public sealed partial class WorkspaceEngine
     private sealed record ReportedDiagnostics(ProjectId Project, SourceText Text, WorkspaceDiagnostic[] All, WorkspaceDiagnostic[] CompileOnly);
 
     // Reads the pass and records the reply together, so a pass finishing at any moment either adds to this reply or sees what it lacked.
-    private IReadOnlyList<WorkspaceDiagnostic> CompleteDiagnostics(Document document, Compilation compilation, SourceText text, ImmutableArray<Diagnostic> fileDiagnostics)
+    private IReadOnlyList<WorkspaceDiagnostic>? CompleteDiagnostics(Document document, long declarations, Compilation compilation, SourceText text, ImmutableArray<Diagnostic> fileDiagnostics)
     {
         lock (_gate)
         {
-            // UpdateDocumentAsync discards a reply for a superseded solution, and it must not displace the current pass.
-            if (!IsCurrent(document)) return [];
+            // A superseded solution's diagnostics must not displace the current pass.
+            if (!StillHolds(document, declarations)) return null;
             var project = document.Project.Id;
             _projectDiagnostics.Passes.TryGetValue(project, out var pass);
-            if (pass is null || !ReferenceEquals(pass.Compilation, compilation) || pass.Cancellation.IsCancellationRequested)
+            // Method bodies edited elsewhere since leave this file's own diagnostics standing. Its project is compiled as it was only if
+            // none of them was in it, and otherwise is due to be compiled with them.
+            bool needsPass = IsCurrent(document)
+                ? pass is null || !ReferenceEquals(pass.Compilation, compilation) || pass.Cancellation.IsCancellationRequested
+                : pass is null && !_projectDiagnostics.Due.ContainsKey(project);
+            if (needsPass)
             {
                 pass?.Cancellation.Cancel();
                 _projectDiagnostics.Passes[project] = pass = new(compilation);
@@ -50,7 +55,7 @@ public sealed partial class WorkspaceEngine
             }
             var path = document.FilePath!;
             var file = fileDiagnostics.Where(diagnostic => AppliesTo(diagnostic, path)).Select(ToDiagnostic).Distinct().ToArray();
-            IEnumerable<WorkspaceDiagnostic> whole = pass.Diagnostics is { } known ? known.Where(diagnostic => AppliesTo(diagnostic, path)).Select(ToDiagnostic)
+            IEnumerable<WorkspaceDiagnostic> whole = pass?.Diagnostics is { } known ? known.Where(diagnostic => AppliesTo(diagnostic, path)).Select(ToDiagnostic)
                 : _projectDiagnostics.Reported.TryGetValue(path, out var previous) ? ThroughEdit(previous.CompileOnly, path, previous.Text, text) : [];
             var compileOnly = whole.Except(file).ToArray();
             WorkspaceDiagnostic[] all = [.. file, .. compileOnly];

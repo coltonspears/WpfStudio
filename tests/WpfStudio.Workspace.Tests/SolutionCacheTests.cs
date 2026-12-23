@@ -363,6 +363,58 @@ public sealed class SolutionCacheTests : IDisposable
         // What is missing comes back with MSBuild, so this model is never taken for a complete one.
         Assert.Null(entry.Fingerprint);
         Assert.False(SolutionCache.IsCurrent(entry, null, CancellationToken.None));
+        Assert.Equal("Odd (it has a file without a path)", entry.LeftOut);
+    }
+
+    [Fact]
+    public void WhatASavedModelHasToDoWithoutIsNamedWithTheReason()
+    {
+        using var workspace = new AdhocWorkspace();
+        var good = Path.Combine(_root, "Good.csproj");
+        var bad = Path.Combine(_root, "Bad.csproj");
+        Solution With(Solution solution, string name, string? path) => solution.AddProject(ProjectInfo.Create(ProjectId.CreateNewId(), VersionStamp.Create(), name, name, LanguageNames.CSharp, path,
+            compilationOptions: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary), parseOptions: CSharpParseOptions.Default));
+        var evaluated = new ProjectDiscovery.EvaluatedProject?[] { null }.ToDictionary(_ => bad, evaluation => evaluation);
+        var none = new Dictionary<string, ProjectDiscovery.EvaluatedProject?>();
+
+        var whole = With(workspace.CurrentSolution, "Good", good);
+        Assert.Equal((true, null), (SolutionCache.CanSave(whole), SolutionCache.LeftOut(whole, none)));
+        Assert.Equal("Bad (MSBuild could not evaluate it)", SolutionCache.LeftOut(whole, evaluated));
+
+        var unnamed = With(whole, "Unnamed", null);
+        Assert.Equal((true, "Unnamed (it has no project file)"), (SolutionCache.CanSave(unnamed), SolutionCache.LeftOut(unnamed, none)));
+        Assert.Equal("Unnamed (it has no project file) and 1 more", SolutionCache.LeftOut(unnamed, evaluated));
+
+        var nothing = With(workspace.CurrentSolution, "Unnamed", null);
+        Assert.Equal((false, "Unnamed (it has no project file)"), (SolutionCache.CanSave(nothing), SolutionCache.LeftOut(nothing, none)));
+    }
+
+    [Fact]
+    public async Task AModelThatNeverSparesAStartMSBuildSaysWhyAtEveryStart()
+    {
+        var solution = Path.Combine(_root, "Shop.slnx");
+        var healthy = Path.Combine(_root, "Healthy", "Healthy.csproj");
+        foreach (var file in new[] { healthy, Path.Combine(_root, "Broken", "Broken.csproj") })
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            await File.WriteAllTextAsync(file, "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup>"
+                + (file == healthy ? "</Project>" : "<Import Project=\"Missing.props\" /></Project>"));
+        }
+        await File.WriteAllTextAsync(Path.Combine(_root, "Healthy", "HealthyType.cs"), "namespace Healthy; public sealed class HealthyType { }");
+        Assert.Equal(0, (await ProcessRunner.CaptureAsync(ProcessRunner.DotNet(_root, "restore", healthy), CancellationToken.None)).ExitCode);
+        await File.WriteAllTextAsync(solution, "<Solution><Project Path=\"Healthy/Healthy.csproj\" /><Project Path=\"Broken/Broken.csproj\" /></Solution>");
+        await using (var first = new WorkspaceClient())
+        {
+            var loaded = await first.LoadAsync(new LoadWorkspaceRequest(solution));
+            Assert.Contains(loaded.Issues, issue => issue.Severity == "Info" && issue.Message.StartsWith("The saved project model has to do without Broken (", StringComparison.Ordinal));
+            await WaitForSavedModelAsync(solution);
+        }
+
+        await using var client = new WorkspaceClient();
+        var started = await client.LoadAsync(new LoadWorkspaceRequest(solution, UseCache: true));
+        Assert.True(started.Cached);
+        Assert.False(started.Verified);
+        Assert.Contains(started.Issues, issue => issue.Severity == "Info" && issue.Message.Contains("as after every start while that model has to do without Broken (", StringComparison.Ordinal));
     }
 
     [Fact]

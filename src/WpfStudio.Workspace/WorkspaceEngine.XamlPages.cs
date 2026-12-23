@@ -81,12 +81,12 @@ public sealed partial class WorkspaceEngine
     }
 
     /// <summary>Whether a project has XAML pages, or uses one that has.</summary>
-    private bool UsesPages(Project project)
-    {
-        var withPages = PageProjectionInventory().Select(item => item.Project).ToHashSet();
-        return withPages.Contains(project.Id)
-            || project.Solution.GetProjectDependencyGraph().GetProjectsThatThisProjectTransitivelyDependsOn(project.Id).Any(withPages.Contains);
-    }
+    private bool UsesPages(Project project) => UsesPages(project, ProjectsWithPages());
+
+    private static bool UsesPages(Project project, HashSet<ProjectId> withPages) => withPages.Contains(project.Id)
+        || project.Solution.GetProjectDependencyGraph().GetProjectsThatThisProjectTransitivelyDependsOn(project.Id).Any(withPages.Contains);
+
+    private HashSet<ProjectId> ProjectsWithPages() => PageProjectionInventory().Select(item => item.Project).ToHashSet();
 
     /// <summary>Whether what was just worked out for a document still holds. Without pages in its project, publishing them changed nothing for it.</summary>
     private bool IsCurrent(Document document)
@@ -156,12 +156,15 @@ public sealed partial class WorkspaceEngine
             // Rebuilding here needlessly invalidates concurrent hover/F12.
             string? previousText = _documents.Text(path) ?? _pages.Texts.GetValueOrDefault(path);
             bool clearedReadStatus = _pages.ReadStatuses.Remove(path);
-            if (previousText != request.Text || clearedReadStatus)
+            bool changed = previousText != request.Text || clearedReadStatus;
+            if (changed)
             {
                 _pages.Invalidate();
                 SemanticsChanged();
             }
             _documents.Set(path, request.Version, request.Text);
+            // What this page declares is in place, or being worked out for whoever needs it. The edits of every other tab wait their turn behind this one.
+            if (!changed && !request.Analyze) return new(true, request.Version, []);
         }
         await EnsurePageProjectionAsync(token).ConfigureAwait(false);
         lock (_gate)

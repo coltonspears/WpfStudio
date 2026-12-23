@@ -26,6 +26,9 @@ public sealed partial class WorkspaceEngine
     private readonly LatestRequestEntries<CompletionItem> _completions;
     private readonly LatestRequestEntries<CodeAction> _codeActions;
     private readonly CodeLensCounts _codeLensCounts;
+    // Files whose diagnostics are worked out at once. Every open tab asks at a start and after a changed declaration, and what is being
+    // typed needs processors meanwhile. It is awaited, so never while the gate is held.
+    private readonly SemaphoreSlim _analyses = new(Math.Clamp(Environment.ProcessorCount / 3, 1, 6));
 
     public WorkspaceEngine()
     {
@@ -44,6 +47,10 @@ public sealed partial class WorkspaceEngine
     // What requests answer from, and the generation every snapshot of it is checked against.
     private Solution? CurrentSolution { get { AssertGateHeld(); return field; } set { AssertGateHeld(); field = value; } }
     private long SemanticRevision { get { AssertGateHeld(); return field; } set { AssertGateHeld(); field = value; } }
+    // How many of the changes that SemanticRevision counts were edits that left every declaration alone.
+    private long _bodyEdits;
+    /// <summary>Moves with every change that can matter to the diagnostics of a file whose own text is still the same.</summary>
+    private long DeclarationRevision => SemanticRevision - _bodyEdits;
     // Typing filters the open popup without asking for a new list, so what describes its entries has to outlive the edits that clear _completions.
     private OpenCompletionList? OpenCompletions { get { AssertGateHeld(); return field; } set { AssertGateHeld(); field = value; } }
 
@@ -54,6 +61,7 @@ public sealed partial class WorkspaceEngine
     private void SemanticsChanged(IReadOnlyCollection<string>? changedNames = null)
     {
         SemanticRevision++;
+        if (changedNames is not null) _bodyEdits++;
         _completions.Clear();
         _batchCache.Clear();
         if (changedNames is null) _codeLensCounts.Clear();

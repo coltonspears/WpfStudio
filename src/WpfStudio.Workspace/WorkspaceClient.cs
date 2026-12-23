@@ -222,9 +222,46 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
     public async Task<DocumentUpdateResult> UpdateDocumentAsync(UpdateDocumentRequest request, CancellationToken cancellationToken = default)
     {
         using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _shutdown.Token);
+        // XAML is analyzed by a request of its own. For a page this only waits until what it declares is in place.
+        bool analyze = request.Analyze && !IsXaml(request.Path);
+        DocumentUpdateResult result;
+        IWorkspaceRpc? worker;
+        // Only the text has to keep its place among edits, closes and reloads. Held for the diagnostics as well, the lock made every
+        // other tab wait for them, and at a start for the first projection of all XAML pages, which they wait for in turn.
         await EnterLifecycleAsync(lifetime.Token).ConfigureAwait(false);
-        try { return await UpdateDocumentCoreAsync(request, lifetime.Token).ConfigureAwait(false); }
-        finally { _lifecycle.Release(); }
+        try
+        {
+            result = await UpdateDocumentCoreAsync(request with { Analyze = request.Analyze && !analyze }, lifetime.Token).ConfigureAwait(false);
+            worker = _proxy;
+        }
+        finally
+        {
+            _lifecycle.Release();
+        }
+        if (analyze && result.Accepted && result.Version == request.Version)
+        {
+            bool declarationsChanged = result.DeclarationsChanged;
+            result = await AnalyzeDocumentAsync(worker, new(request.Path, request.Version), lifetime.Token).ConfigureAwait(false) with { DeclarationsChanged = declarationsChanged };
+        }
+        if (result.Accepted && request.Analyze) DiagnosticsReceived?.Invoke(this, new WorkspaceDiagnosticEvent(request.Path, result.Version, result.Diagnostics));
+        return result;
+    }
+
+    public Task<DocumentUpdateResult> AnalyzeDocumentAsync(DocumentRequest request, CancellationToken cancellationToken = default) => AnalyzeDocumentAsync(_proxy, request, cancellationToken);
+
+    /// <param name="worker">The worker that has the text. One that was stopped since is no failure of the analysis.</param>
+    private async Task<DocumentUpdateResult> AnalyzeDocumentAsync(IWorkspaceRpc? worker, DocumentRequest request, CancellationToken cancellationToken)
+    {
+        // Bounded by our token even when the worker never acknowledges the cancellation.
+        try
+        {
+            return await AskAsync(proxy => proxy.AnalyzeDocumentAsync(request, cancellationToken), cancellationToken).WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        // Closing or reloading the solution does not wait for this, and whoever asked is told of the new model.
+        catch (Exception exception) when (exception is not OperationCanceledException && worker is not null && !ReferenceEquals(worker, _proxy))
+        {
+            throw new OperationCanceledException("The language worker was stopped or replaced during the analysis.", exception);
+        }
     }
 
     private async Task<DocumentUpdateResult> UpdateDocumentCoreAsync(UpdateDocumentRequest request, CancellationToken cancellationToken)
@@ -267,7 +304,6 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
             else if (IsCSharp(request.Path))
                 (declarationsChanged ? CSharpModelChanged : CSharpBodyChanged)?.Invoke(this, Path.GetFullPath(request.Path));
         }
-        if (result.Accepted && request.Analyze) DiagnosticsReceived?.Invoke(this, new WorkspaceDiagnosticEvent(request.Path, result.Version, result.Diagnostics));
         return result;
     }
 
