@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text;
 using System.Text.Json.Nodes;
 using WpfStudio.Api.CodeGeneration;
 using WpfStudio.Api.Import;
@@ -252,6 +254,104 @@ public sealed class ApiClientHardeningTests
             """;
 
         Assert.Throws<FormatException>(() => StructuredText.Parse(yaml));
+    }
+
+    // Before the limit on keys, 7 levels gave a property name of 18.8 million characters and 11 levels ran for longer than anyone waits.
+    [Theory]
+    [InlineData(7)]
+    [InlineData(11)]
+    [InlineData(200)]
+    public async Task StructuredTextRejectsAYamlKeyThatNestedAliasesExpand(int levels)
+    {
+        await AssertKeysTooLargeAsync($"? [{NestedAliases(levels, "x")}]\n: 1\n");
+    }
+
+    [Fact]
+    public async Task StructuredTextRejectsAYamlKeyThatNamesAnExpandingValue()
+    {
+        await AssertKeysTooLargeAsync($"values: [{NestedAliases(7, "x")}]\nmap:\n  ? *a6\n  : 1\n");
+    }
+
+    [Fact]
+    public async Task StructuredTextRejectsAYamlKeyThatRepeatsALongText()
+    {
+        await AssertKeysTooLargeAsync($"? [&s {new string('s', 1_000_000)}{string.Concat(Enumerable.Repeat(", *s", 20))}]\n: 1\n");
+    }
+
+    // The key itself is small enough, but it is printed again for every alias of the mapping it belongs to.
+    [Fact]
+    public async Task StructuredTextRejectsAYamlKeyThatAliasedValuesRepeat()
+    {
+        await AssertKeysTooLargeAsync($"base: &m\n  ? [{NestedAliases(4, "x")}]\n  : 1\nlist: [{NestedAliases(3, "*m")}]\n");
+    }
+
+    // Comparing two equal keys that nest 20,000 deep ended the process, so this uses a depth that was merely read.
+    [Fact]
+    public void StructuredTextRejectsAYamlKeyThatAliasesNestTooDeeply()
+    {
+        var open = new string('[', 100);
+        var close = new string(']', 100);
+
+        var exception = Assert.Throws<FormatException>(() => StructuredText.Parse($"? [&a {open}{close}, &b {open}*a{close}, &c {open}*b{close}]\n: 1\n"));
+
+        Assert.Contains("nests too deeply", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void StructuredTextReadsYamlKeysThatAliasesRepeatOften()
+    {
+        var yaml = new StringBuilder("name: &name customerAccountNumber\npair: &pair [a, b]\nbase: &base\n");
+        for (var property = 0; property < 100; property++)
+        {
+            yaml.Append(CultureInfo.InvariantCulture, $"  customerProperty{property}: {{ type: string }}\n");
+        }
+        yaml.Append("list:\n");
+        yaml.Insert(yaml.Length, "  - *base\n", 1_000);
+        yaml.Insert(yaml.Length, "  - { *name : 1, ? *pair : 2 }\n", 10_000);
+
+        var list = StructuredText.Parse(yaml.ToString())["list"]!.AsArray();
+
+        Assert.Equal(11_000, list.Count);
+        Assert.Equal(100, list[999]!.AsObject().Count);
+        Assert.Equal("""{"customerAccountNumber":1,"[ a, b ]":2}""", list[^1]!.ToJsonString());
+    }
+
+    [Fact]
+    public void StructuredTextReadsALargeFlatYamlDocument()
+    {
+        var yaml = string.Concat(Enumerable.Range(0, 200_000).Select(index => $"key{index}: value\n"));
+
+        Assert.Equal(200_000, StructuredText.Parse(yaml).AsObject().Count);
+    }
+
+    // Only what aliases add is limited, so keys that the document writes out may be longer than that together.
+    [Fact]
+    public void StructuredTextReadsLongYamlKeysWithoutAliases()
+    {
+        const int Length = 200_000;
+        var count = StructuredText.MaxYamlKeyExpansion / Length + 1;
+        var yaml = string.Concat(Enumerable.Range(0, count).Select(index => $"? [{new string('s', Length)}, {index}]\n: value\n"));
+
+        Assert.Equal(count, StructuredText.Parse(yaml).AsObject().Count);
+    }
+
+    // Without the limit some of these run for many minutes, so the wait has an end. It is long only for the sake of a busy machine.
+    private static async Task AssertKeysTooLargeAsync(string yaml)
+    {
+        var exception = await Assert.ThrowsAsync<FormatException>(() => Task.Run(() => StructuredText.Parse(yaml)).WaitAsync(TimeSpan.FromSeconds(30)));
+
+        Assert.Contains("make the mapping keys too large", exception.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>Lists named a0, a1 and so on, each of them nine times the one before it.</summary>
+    private static string NestedAliases(int levels, string item)
+    {
+        var lists = Enumerable.Range(0, levels).Select(level =>
+        {
+            var child = level == 0 ? item : $"*a{level - 1}";
+            return $"&a{level} [{string.Join(", ", Enumerable.Repeat(child, 9))}]";
+        });
+        return string.Join(", ", lists);
     }
 
     // GHSA-r5w3-c3gf-w53h: with YamlDotNet 16.3.0 most of these ended the process with a StackOverflowException, so a regression can stop the test host.
