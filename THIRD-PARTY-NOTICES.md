@@ -12,7 +12,8 @@ WpfStudio combines the following packages. Their licenses remain with their resp
 | Microsoft.Build.Locator | 1.11.2 | [microsoft/MSBuildLocator](https://github.com/microsoft/MSBuildLocator), MIT |
 | Newtonsoft.Json | 13.0.4 | [JamesNK/Newtonsoft.Json](https://github.com/JamesNK/Newtonsoft.Json), MIT; the .NET Framework preview host |
 | PolySharp | 1.15.0 | [Sergio0694/PolySharp](https://github.com/Sergio0694/PolySharp), MIT; compile-time language support in the .NET Framework preview host |
-| StreamJsonRpc | 2.25.29 | [microsoft/vs-streamjsonrpc](https://github.com/microsoft/vs-streamjsonrpc), MIT |
+| StreamJsonRpc | 2.26.150 | [microsoft/vs-streamjsonrpc](https://github.com/microsoft/vs-streamjsonrpc), MIT |
+| System.Text.Json | 10.0.16 | [dotnet/runtime](https://github.com/dotnet/runtime), MIT; the .NET Framework preview host, where StreamJsonRpc needs it |
 | Microsoft.Diagnostics.Runtime (ClrMD) | 4.1.745802 | [microsoft/clrmd](https://github.com/microsoft/clrmd), MIT; managed dump/snapshot analysis in the isolated profiling worker |
 | Microsoft.Diagnostics.NETCore.Client | 0.2.750501 | [dotnet/diagnostics](https://github.com/dotnet/diagnostics), MIT; records EventPipe traces in the isolated profiling worker, and a ClrMD dependency |
 | Microsoft.Diagnostics.Tracing.TraceEvent | 4.0.2 | [microsoft/perfview](https://github.com/microsoft/perfview), MIT; reads `.nettrace` recordings in the isolated profiling worker. Its package also places Microsoft's `KernelTraceControl.dll` and `msdia140.dll` beside the worker (`amd64/`, `x86/`); WpfStudio reads recordings without calling them |

@@ -8,6 +8,8 @@
     <RuntimeIdentifiers>win-x86</RuntimeIdentifiers>
     <ApplicationManifest>../WpfStudio.PreviewHost/app.manifest</ApplicationManifest>
     <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
+    <!-- As in the 64-bit host: every package here is a transitive one, which net48 does not audit by default. -->
+    <NuGetAuditMode>all</NuGetAuditMode>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../WpfStudio.PreviewHost.Framework/WpfStudio.PreviewHost.Framework.csproj" />
