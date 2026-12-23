@@ -69,7 +69,7 @@ public sealed partial class ShellViewModel : IShowcaseHost, IDesignerShowcaseHos
         string? assembly = source.Project is { } project ? ProjectDiscovery.FindBuiltAssembly(project, source.Configuration) : null;
         if (assembly is not null && Directory.Exists(assembly)) assembly = Path.Combine(assembly, (source.Project!.AssemblyName ?? source.Project.Name) + ".dll");
         return new(viewPath, source.EditorText ?? File.ReadAllText(viewPath), new(directory, assembly, source.Project?.ProjectAssetsPath, source.ResolveReferences),
-            new(SnapshotSettings.DefaultScenario, 480, 320, SizeToRoot: true), null, Symbols.Paths);
+            new(SnapshotSettings.DefaultScenario, ShowcaseViewModel.ViewSize.Width, ShowcaseViewModel.ViewSize.Height, SizeToRoot: true), null, Symbols.Paths);
     }
 
     IReadOnlyList<ShowcaseSubject> IShowcaseHost.ShowcaseControls(string viewPath)

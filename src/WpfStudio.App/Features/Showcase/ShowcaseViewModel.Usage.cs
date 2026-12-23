@@ -79,7 +79,8 @@ public sealed partial class ShowcaseViewModel
 
     private UsageScript Script => new(Title.Trim() is { Length: > 0 } title ? title : UsageDraft.Title(Subject.Name), [.. Steps.Select(step => step.ToStep())],
         Path.GetRelativePath(_host.DocumentationRoot(ViewPath), ViewPath).Replace('\\', '/'), Subject.IsControl ? Sample.Trim() : null,
-        Summary.Trim() is { Length: > 0 } summary ? summary : null, Voice == WindowsVoice ? null : Voice == NoVoice ? "" : Voice, Captions, Dark, _notes);
+        Summary.Trim() is { Length: > 0 } summary ? summary : null, Voice == WindowsVoice ? null : Voice == NoVoice ? "" : Voice, Captions, Dark, _notes,
+        _sizeChosen ? ViewWidth : null, _sizeChosen ? ViewHeight : null);
 
     private async Task LoadScriptAsync()
     {
@@ -92,6 +93,11 @@ public sealed partial class ShowcaseViewModel
         Captions = script?.Captions ?? true;
         Dark = script?.Dark ?? false;
         _notes = script?.Properties;
+        if (script is { Width: { } width, Height: { } height })
+        {
+            _sizeChosen = true;
+            SetSize(width, height);
+        }
         if (Subject.IsControl && script?.Sample is { Length: > 0 } sample) Sample = sample;
         string voice = script?.Voice switch { null => WindowsVoice, "" => NoVoice, var name => name };
         if (!Voices.Contains(voice)) Voices.Add(voice);
@@ -232,6 +238,8 @@ public sealed partial class ShowcaseViewModel
     private async Task ShowPublishedAsync()
     {
         await LoadScriptAsync();
+        // The live view follows the script: another size, or other markup.
+        if (HasVideo) await RenderAsync(live: true);
         ShowsVideo = HasVideo;
         Status = "The agent made a new video. Its script is here to change.";
     }

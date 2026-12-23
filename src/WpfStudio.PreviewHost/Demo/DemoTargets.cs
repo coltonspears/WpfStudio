@@ -87,7 +87,7 @@ internal sealed class DemoTargets(PreviewScene scene)
     {
         var (text, position) = Ordinal(name.Trim());
         if (text.Length == 0) return null;
-        if (text.Equals("view", StringComparison.OrdinalIgnoreCase) && scene.Root is { } root) return root;
+        if (text.Equals("view", StringComparison.OrdinalIgnoreCase) && (Control() ?? scene.Root) is { } view) return view;
         var all = Elements().ToArray();
         var named = all.Where(element => !IsPart(element)).ToArray();
         bool Same(string? value) => string.Equals(value?.TrimEnd('\u2026', ':', ' '), text.TrimEnd('\u2026', ':', ' '), StringComparison.OrdinalIgnoreCase);
@@ -185,11 +185,11 @@ internal sealed class DemoTargets(PreviewScene scene)
             control is null ? null : OwnProperties(control), scene.Root?.DataContext is { } data ? DataProperties(data) : null);
     }
 
-    /// <summary>The project's own control in the view: the view itself, or the first one a sample page holds.</summary>
+    /// <summary>The project's own control that is shown: the view itself, or the one on a sample page. A view that only contains some is none.</summary>
     private FrameworkElement? Control()
     {
         static bool IsOwn(FrameworkElement element) => !DesignSampleFactory.IsFramework(element.GetType().Assembly) && !ReferenceEquals(element.GetType().Assembly, typeof(DemoTargets).Assembly);
-        return scene.Root is null ? null : IsOwn(scene.Root) ? scene.Root : Descendants(scene.Root).FirstOrDefault(IsOwn);
+        return scene.Root is null ? null : IsOwn(scene.Root) ? scene.Root : scene.Root is UserControl or Page or Window ? null : Descendants(scene.Root).FirstOrDefault(IsOwn);
     }
 
     private static List<PreviewDemoProperty> OwnProperties(FrameworkElement control)

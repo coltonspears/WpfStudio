@@ -1,6 +1,9 @@
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Controls;
 using WpfStudio.Contracts;
+using WpfStudio.Core.Wpf.Usage;
 using WpfStudio.PreviewHost.Demo;
 using WpfStudio.Runtime.Design;
 
@@ -12,6 +15,18 @@ public sealed class VideoFactAttribute : FactAttribute
     public VideoFactAttribute()
     {
         if (!NativeLibrary.TryLoad("mfreadwrite.dll", out _)) Skip = "Windows Media Foundation is not installed.";
+    }
+}
+
+/// <summary>A control of a project, to be shown on a page of its own.</summary>
+public sealed class RatingFixture : Control
+{
+    public static readonly DependencyProperty StarsProperty = DependencyProperty.Register(nameof(Stars), typeof(int), typeof(RatingFixture), new PropertyMetadata(1));
+
+    public int Stars
+    {
+        get => (int)GetValue(StarsProperty);
+        set => SetValue(StarsProperty, value);
     }
 }
 
@@ -60,6 +75,24 @@ public sealed class PreviewDemoTests(PreviewFixture fixture) : IDisposable
         var snapshot = await fixture.Engine.CaptureAsync(new(1), default);
         var inspection = await fixture.Engine.InspectAsync(new(1, snapshot.Nodes.First(node => node.Name == name).Id), default);
         return Assert.Single(inspection.Properties, candidate => candidate.Name == property).Value;
+    }
+
+    [VideoFact]
+    public async Task TheViewOfASamplePageIsTheControlOnIt()
+    {
+        const string Namespace = "WpfStudio.Preview.Tests;assembly=WpfStudio.Preview.Tests";
+        Assert.True((await fixture.Engine.RenderAsync(new("C:/preview/RatingFixture.sample.xaml", UsageMarkup.Page("<c:RatingFixture Name='Rating' Width='80' Height='20' Stars='2' />", Namespace), 1, 300, 200), default)).Success);
+        var description = await fixture.Engine.DescribeDemoAsync(new(1), default);
+        Assert.Equal(typeof(RatingFixture).FullName, description.ViewType);
+        Assert.Equal(("Stars", "int", "2"), (description.Properties![0].Name, description.Properties[0].Type, description.Properties[0].Value));
+        var made = await UsageVideoMaker.RecordAsync(fixture.Engine, new(1, Path.Combine(_folder, "rating.mp4"), [new("", PreviewDemoAction.Set, "view", "Stars", "4")], "Rating", 320, 240, 10), null, default);
+        Assert.Null(Assert.Single(made.Results!).Problem);
+        Assert.Equal("4", await Value("Rating", "Stars"));
+
+        // A view that contains the control is not the control.
+        Assert.True((await fixture.Engine.RenderAsync(new("C:/preview/View.xaml",
+            $"<UserControl xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:c='clr-namespace:{Namespace}'><c:RatingFixture /></UserControl>", 1, 300, 200), default)).Success);
+        Assert.Null((await fixture.Engine.DescribeDemoAsync(new(1), default)).Properties);
     }
 
     [Fact]

@@ -17,6 +17,17 @@ internal static class ToolInput
     public const string AllowBuildHint = "The user can allow building and testing in WpfStudio under Settings > Agents > Build and test.";
     private static readonly TimeSpan ProgressInterval = TimeSpan.FromSeconds(1);
 
+    public static bool IsXaml(string? path) => path is not null && path.EndsWith(".xaml", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The .xaml file of the solution that <paramref name="path"/> names.</summary>
+    /// <exception cref="McpException">It is not one, or there is none.</exception>
+    public static async Task<string> XamlFileAsync(IStudioHost studio, string path, CancellationToken cancellationToken)
+    {
+        string full = await FilePathAsync(studio, path, cancellationToken).ConfigureAwait(false);
+        if (!IsXaml(full)) throw new McpException($"{Path.GetFileName(full)} is not a XAML file. Pass the .xaml file of the view to render.");
+        return File.Exists(full) ? full : throw new McpException($"There is no file at {full}.");
+    }
+
     /// <summary>The folder relative paths are read against: the open folder, or the folder of the open solution or project.</summary>
     public static string? Folder(StudioWorkspace workspace) =>
         workspace.Path is not { Length: > 0 } path ? null : Directory.Exists(path) ? path : Path.GetDirectoryName(path);

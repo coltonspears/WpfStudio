@@ -172,7 +172,7 @@ public sealed class ShowcaseViewModelTests : IAsyncLifetime
         await _showcase.OpenAsync();
         var files = Files("OrderView");
         await new UsageScript("Placing an order", [new("Press Save.", PreviewDemoAction.Click, "Save")], Voice: "Zira", Captions: false, Dark: true,
-            Properties: [new("Total", "What the order costs.")]).SaveAsync(files.Script);
+            Properties: [new("Total", "What the order costs.")], Width: 640, Height: 480).SaveAsync(files.Script);
         await File.WriteAllTextAsync(files.Video, "video");
         _messenger.Send(new UsagePublishedMessage(this, Path.Combine(_root, "elsewhere"), "OrderView"));
         Assert.Empty(_showcase.Steps);
@@ -180,11 +180,13 @@ public sealed class ShowcaseViewModelTests : IAsyncLifetime
         await UntilAsync(() => _showcase.ShowsVideo);
         Assert.Equal(("Placing an order", "Zira", false, true), (_showcase.Title, _showcase.Voice, _showcase.Captions, _showcase.Dark));
         Assert.Equal("Press Save.", Assert.Single(_showcase.Steps).Narration);
+        Assert.Equal((640d, 480d), (_preview.Requests[^1].Width, _preview.Requests[^1].Height));
 
         // What the window does not show is not lost by making the video again.
         await _showcase.AskAgentCommand.ExecuteAsync(null);
         Assert.Equal((ViewPath, null), _host.Asked);
-        Assert.Equal("What the order costs.", Assert.Single((await UsageScript.LoadAsync(files.Script))!.Properties!).Description);
+        var kept = (await UsageScript.LoadAsync(files.Script))!;
+        Assert.Equal(("What the order costs.", 640d, 480d), (Assert.Single(kept.Properties!).Description, kept.Width, kept.Height));
     }
 
     [Fact]

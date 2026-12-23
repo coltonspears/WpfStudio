@@ -56,14 +56,14 @@ public sealed class DesignSampleStateTests(PreviewFixture fixture)
         var members = Assert.Single(snapshot.DesignData!).Members!;
         var product = Assert.Single(members, member => member.Key == "DesignOrder.Product");
         Assert.Equal(("string", false, 5), (product.Type, product.IsCustom, product.Values.Count));
-        Assert.Contains(members, member => member is { Key: "DesignOrders.IsBusy", Type: "bool" } && member.Values is ["false"]);
+        Assert.Contains(members, member => member is { Key: "DesignOrdersViewModel.IsBusy", Type: "bool" } && member.Values is ["false"]);
         Assert.Contains(members, member => member.Key == "DesignOrder.Amount" && member.Type == "decimal");
     }
 
     [Fact]
     public async Task TheProjectsOwnValuesAreShownInOrderAndAWrongOneIsReported()
     {
-        var snapshot = await Render(new(Values: [new("designorder.product", ["Espresso", "Flat white"]), new("Title", ["Coffee orders"]), new("Amount", ["a lot"])]));
+        var snapshot = await Render(new(Values: [new("designorder.product", ["Espresso", "Flat white"]), new("DesignOrdersViewModel.Title", ["Coffee orders"]), new("Amount", ["a lot"])]));
         Assert.Equal("Coffee orders", await Value(snapshot, "Title"));
         var product = Assert.Single(snapshot.DesignData!.SelectMany(data => data.Members!), member => member.Name == "Product");
         Assert.True(product.IsCustom);

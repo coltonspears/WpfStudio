@@ -16,9 +16,11 @@ public sealed record UsagePropertyNote(string Name, string Description);
 /// <param name="View">The view's path relative to its project, with forward slashes.</param>
 /// <param name="Sample">Markup that shows a control which has no view of its own; null shows the view.</param>
 /// <param name="Summary">What the control is for, as Markdown.</param>
+/// <param name="Width">The size the view is shown at, with <paramref name="Height"/>; null is its own.</param>
 /// <param name="Voice">The name of the voice that reads the narration; null is the voice Windows is set to, "" is no voice.</param>
 public sealed record UsageScript(string Title, IReadOnlyList<PreviewDemoStep> Steps, string? View = null, string? Sample = null, string? Summary = null,
-    string? Voice = null, [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] bool Captions = true, bool Dark = false, IReadOnlyList<UsagePropertyNote>? Properties = null)
+    string? Voice = null, [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] bool Captions = true, bool Dark = false, IReadOnlyList<UsagePropertyNote>? Properties = null,
+    double? Width = null, double? Height = null)
 {
     public int Version { get; init; } = 1;
 

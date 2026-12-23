@@ -18,7 +18,8 @@ public enum XamlDiagnosticCategory { Binding, Resource, Accessibility, Unused, S
 /// <param name="Path">A .xaml file inside the open solution's folder.</param>
 /// <param name="SizeToRoot">Size the image from the root element's Width and Height (d:DesignWidth and d:DesignHeight included); Width and Height are the fallback.</param>
 /// <param name="Scenario">A scenario of the project's wpfstudio.preview.json by name, or null for the default.</param>
-public sealed record WpfRenderCall(string Path, double Width, double Height, bool SizeToRoot, string? Scenario, XamlPreviewMode Mode);
+/// <param name="Sample">The situation and the number of items of generated sample data; null for the typical one.</param>
+public sealed record WpfRenderCall(string Path, double Width, double Height, bool SizeToRoot, string? Scenario, XamlPreviewMode Mode, PreviewSampleSettings? Sample = null);
 
 /// <param name="FromEditor">The text rendered was the editor's, unsaved edits included; otherwise the file on disk.</param>
 /// <param name="Description">What the preview loaded, in a few words: framework controls only, the built assembly, or the compiled view.</param>
@@ -130,7 +131,7 @@ public sealed class WpfToolProvider(IWpfHost host, IProblemsHost problems, IStud
         """
         Use these to check a WPF view you changed instead of guessing how it looks.
         1. After editing a .xaml file, xaml_diagnostics lists its binding, resource, accessibility and markup problems without a build.
-        2. xaml_preview_render renders the view as the IDE's designer does and attaches the image: look at it. The preview runs the markup with the project's last build, so after changing C# types the view uses, build first (build_run) or the preview shows the old types. Pass a scenario to render it with the sample data the project declares.
+        2. xaml_preview_render renders the view as the IDE's designer does and attaches the image: look at it, also with state empty, longText and error when it shows lists or input. The preview runs the markup with the project's last build, so after changing C# types the view uses, build first (build_run) or the preview shows the old types. Pass a scenario to render it with the sample data the project declares.
         3. When the user runs the application under Live XAML (Debug > Run with XAML inspection), live_visual_tree shows its real element tree, live_property one element's property values and where each comes from, and live_binding_failures the bindings that fail at run time. These tools only read: they never start, stop or change the application, so ask the user to start it when they say none runs.
         """;
 
@@ -152,13 +153,17 @@ internal sealed class WpfTools(IWpfHost host, IProblemsHost problems, IStudioHos
         [Description("Height of the image in pixels, 32 to 2048.")] int? height = null,
         [Description("A scenario from the project's wpfstudio.preview.json, by name; the result lists the ones there are. Omit for the default.")] string? scenario = null,
         [Description("source (the default) or compiled.")] XamlPreviewMode mode = XamlPreviewMode.Source,
+        [Description("The situation generated sample data shows, in source mode: typical (the default), empty (no items, no text), many (long lists), longText, busy (loading) or error (validation and error messages).")] PreviewSampleState? state = null,
+        [Description("How many items generated lists have, 0 to 500. Omit for the state's own number.")] int? items = null,
+        [Description("Another number gives other generated values; the same one gives the same again.")] int? seed = null,
         CancellationToken cancellationToken = default)
     {
         if (width is < MinimumSize or > MaximumSize || height is < MinimumSize or > MaximumSize)
             throw new McpException($"width and height must be between {MinimumSize} and {MaximumSize} pixels.");
-        string full = await XamlFileAsync(path, cancellationToken).ConfigureAwait(false);
-        if (!File.Exists(full)) throw new McpException($"There is no file at {full}.");
-        var render = await host.RenderAsync(new(full, width ?? 960, height ?? 640, width is null && height is null, string.IsNullOrWhiteSpace(scenario) ? null : scenario.Trim(), mode), cancellationToken).ConfigureAwait(false);
+        var sample = UsageTools.Sample(state, items, seed);
+        if (sample is not null && mode == XamlPreviewMode.Compiled) throw new McpException("Compiled mode shows the view's own data, so state, items and seed need source mode.");
+        string full = await ToolInput.XamlFileAsync(studio, path, cancellationToken).ConfigureAwait(false);
+        var render = await host.RenderAsync(new(full, width ?? 960, height ?? 640, width is null && height is null, string.IsNullOrWhiteSpace(scenario) ? null : scenario.Trim(), mode, sample), cancellationToken).ConfigureAwait(false);
         var (result, image) = Describe(full, mode, render);
         var structured = JsonSerializer.SerializeToElement(result, StudioMcpTools.SerializerOptions);
         List<ContentBlock> content = [new TextContentBlock { Text = structured.GetRawText() }];
@@ -400,12 +405,5 @@ internal sealed class WpfTools(IWpfHost host, IProblemsHost problems, IStudioHos
         return dot < 0 ? type : type[(dot + 1)..];
     }
 
-    private static bool IsXaml(string? path) => path is not null && path.EndsWith(".xaml", StringComparison.OrdinalIgnoreCase);
-
-    private async Task<string> XamlFileAsync(string path, CancellationToken cancellationToken)
-    {
-        string full = await ToolInput.FilePathAsync(studio, path, cancellationToken).ConfigureAwait(false);
-        if (!IsXaml(full)) throw new McpException($"{Path.GetFileName(full)} is not a XAML file. Pass the .xaml file of the view to render.");
-        return full;
-    }
+    private static bool IsXaml(string? path) => ToolInput.IsXaml(path);
 }

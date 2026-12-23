@@ -78,12 +78,20 @@ internal sealed class DesignSampleData
         // Without an owner this is an item of a list of errors, which says something in every state.
         if (owner is not null && DesignSampleValues.NamesError(words))
             return Record(owner, member, "string", index, _state == PreviewSampleState.Error ? Custom(owner, member, index) ?? ErrorSentence : "");
-        if (_state == PreviewSampleState.LongText) return Record(owner, member, "string", index, DesignSampleValues.LongText(DesignSampleValues.Text(member, owner, Shifted(words, index)), words, index));
+        if (_state == PreviewSampleState.LongText) return Record(owner, member, "string", index, DesignSampleValues.LongText(DesignSampleValues.Text(member, ModelName(owner), Shifted(words, index)), words, index));
         if (_state == PreviewSampleState.Empty && DesignSampleValues.IsProse(words)) return Record(owner, member, "string", index, "");
         if (_state == PreviewSampleState.Busy && DesignSampleValues.IsStatus(words)) return Record(owner, member, "string", index, "Loading\u2026");
         if (_state == PreviewSampleState.Error && DesignSampleValues.IsStatus(words)) return Record(owner, member, "string", index, "Failed");
         return Record(owner, member, "string", index, Custom(owner, member, index)
-            ?? (owner is null && DesignSampleValues.NamesError(words) ? ErrorSentence : DesignSampleValues.Text(member, owner, Shifted(words, index))));
+            ?? (owner is null && DesignSampleValues.NamesError(words) ? ErrorSentence : DesignSampleValues.Text(member, ModelName(owner), Shifted(words, index))));
+    }
+
+    /// <summary>"OrderViewModel" names an order, which is what decides whether its Name is a person's.</summary>
+    private static string? ModelName(string? owner)
+    {
+        foreach (string suffix in new[] { "ViewModel", "Model", "Dto", "Entity", "Record", "Item", "VM" })
+            if (owner is not null && owner.Length > suffix.Length && owner.EndsWith(suffix, StringComparison.Ordinal)) return owner.Substring(0, owner.Length - suffix.Length);
+        return owner;
     }
 
     public bool Flag(string member, string? owner, int index)

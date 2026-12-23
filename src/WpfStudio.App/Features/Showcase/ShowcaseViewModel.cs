@@ -19,6 +19,8 @@ public sealed partial class ShowcaseViewModel : ObservableObject, ISampleDataHos
 {
     /// <summary>Device pixels per unit in the pictures: sharp on a screen at 200%, and in print.</summary>
     private const double PictureScale = 2;
+    /// <summary>The size of a view that sets none itself, and of the page a control is shown on.</summary>
+    internal static readonly System.Windows.Size ViewSize = new(800, 500), ControlSize = new(480, 320);
     private readonly IShowcaseHost _host;
     private readonly IPreviewClient _client;
     private readonly INarrator _narrator;
@@ -65,10 +67,10 @@ public sealed partial class ShowcaseViewModel : ObservableObject, ISampleDataHos
     public partial string Sample { get; set; }
 
     [ObservableProperty]
-    public partial double ViewWidth { get; set; } = 480;
+    public partial double ViewWidth { get; set; } = ControlSize.Width;
 
     [ObservableProperty]
-    public partial double ViewHeight { get; set; } = 320;
+    public partial double ViewHeight { get; set; } = ControlSize.Height;
 
     [ObservableProperty]
     public partial string Status { get; private set; } = "";
@@ -113,7 +115,7 @@ public sealed partial class ShowcaseViewModel : ObservableObject, ISampleDataHos
         if (!_opened || _disposed) return;
         Sample = value.Sample ?? "";
         _sizeChosen = false;
-        SetSize(480, 320);
+        SetSize(ControlSize.Width, ControlSize.Height);
         ReopenAsync().Forget(Report);
     }
 

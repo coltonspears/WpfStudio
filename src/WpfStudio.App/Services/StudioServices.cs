@@ -210,7 +210,9 @@ public static class StudioServices
         services.AddSingleton<IMcpToolProvider, TracingToolProvider>();
         services.AddSingleton<IMcpToolProvider, MemoryToolProvider>();
         // Seeing WPF views: the preview, XAML problems and Live XAML. XAML problems come through the same host as Problems.
+        services.AddSingleton<INarrator, SpeechNarrator>();
         services.AddSingleton<IdeWpfMcpHost>();
+        services.AddSingleton<IMcpToolProvider>(sp => new UsageToolProvider(sp.GetRequiredService<IdeWpfMcpHost>(), sp.GetRequiredService<IStudioHost>()));
         services.AddSingleton<IMcpToolProvider>(sp => new WpfToolProvider(sp.GetRequiredService<IdeWpfMcpHost>(), sp.GetRequiredService<IdeMcpHost>(), sp.GetRequiredService<IStudioHost>()));
         services.AddSingleton<IMcpToolProvider>(sp => new AppKeysToolProvider(new WpfStudio.App.Features.AppKeys.AppKeysMcpHost(sp.GetRequiredService<IUiDispatcher>(), sp.GetRequiredService<StudioMcpHost>())));
         // Building, testing, code, the editor and the debugger: one host carries their calls to the shell.

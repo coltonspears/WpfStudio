@@ -139,7 +139,7 @@ internal sealed class DesignSampleFactory(Assembly? projectAssembly, DesignSampl
     private object? Value(Type type, string member, Type? owner, int index, int depth)
     {
         Type core = Nullable.GetUnderlyingType(type) ?? type;
-        string? model = owner is null ? null : ModelName(owner);
+        string? model = owner is null ? null : OwnerName(owner);
         if (core == typeof(string)) return _data.Text(member, model, index);
         if (core == typeof(bool)) return _data.Flag(member, model, index);
         if (core == typeof(char)) return (char)('A' + index % 26);
@@ -168,14 +168,8 @@ internal sealed class DesignSampleFactory(Assembly? projectAssembly, DesignSampl
         return IsFramework(core.Assembly) ? null : Model(core, index, depth + 1);
     }
 
-    /// <summary>"OrderViewModel" names an order, which is what decides whether its Name is a person's.</summary>
-    private static string ModelName(Type type)
-    {
-        string name = type.Name;
-        foreach (string suffix in new[] { "ViewModel", "Model", "Dto", "Entity", "Record", "Item", "VM" })
-            if (name.Length > suffix.Length && name.EndsWith(suffix, StringComparison.Ordinal)) return name.Substring(0, name.Length - suffix.Length);
-        return name;
-    }
+    /// <summary>The class as the project's own values name it, which for a generic one is without its arguments.</summary>
+    private static string OwnerName(Type type) => type.Name.IndexOf('`') is > 0 and var mark ? type.Name.Substring(0, mark) : type.Name;
 
     private static object? Number(Type type, double value)
     {
