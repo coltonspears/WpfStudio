@@ -41,7 +41,7 @@ public sealed partial class ShowcaseViewModel
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsWorking))]
-    [NotifyCanExecuteChangedFor(nameof(MakeVideoCommand), nameof(ToggleRecordingCommand), nameof(DraftStepsCommand), nameof(UseRecordedStepsCommand))]
+    [NotifyCanExecuteChangedFor(nameof(MakeVideoCommand), nameof(ToggleRecordingCommand), nameof(DraftStepsCommand), nameof(UseRecordedStepsCommand), nameof(RefreshCommand), nameof(DiscardEditsCommand))]
     public partial bool IsMakingVideo { get; private set; }
 
     /// <summary>How much of the video is made, from 0 to 1.</summary>
@@ -60,7 +60,22 @@ public sealed partial class ShowcaseViewModel
     public partial bool ShowsVideo { get; set; }
 
     public bool HasSteps => Steps.Count > 0;
-    public UsageFiles Files => UsageFiles.For(_host.DocumentationRoot(ViewPath), Subject.Name);
+    public UsageFiles Files { get; private set; }
+
+    /// <summary>Why the script that was kept cannot be read, or null. Until it can, nothing is written over it.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(MakeVideoCommand))]
+    public partial string? ScriptProblem { get; private set; }
+
+    /// <summary>Why the steps shown are not the ones the last video was made of, or null.</summary>
+    [ObservableProperty]
+    public partial string? DraftNotice { get; private set; }
+
+    /// <summary>The script as its file has it, or an empty one; null while it is being read.</summary>
+    private UsageScript? _kept;
+    private bool _hasDraft;
+    private Task _keeping = Task.CompletedTask;
+    private int _loads;
 
     partial void OnShowsVideoChanged(bool value) => IsLive = !value && Session is not null && !IsMakingVideo;
 
@@ -78,16 +93,89 @@ public sealed partial class ShowcaseViewModel
     }
 
     private UsageScript Script => new(Title.Trim() is { Length: > 0 } title ? title : UsageDraft.Title(Subject.Name), [.. Steps.Select(step => step.ToStep())],
-        Path.GetRelativePath(_host.DocumentationRoot(ViewPath), ViewPath).Replace('\\', '/'), Subject.IsControl ? Sample.Trim() : null,
+        Path.GetRelativePath(_root, ViewPath).Replace('\\', '/'), Subject.IsControl ? Sample.Trim() : null,
         Summary.Trim() is { Length: > 0 } summary ? summary : null, Voice == WindowsVoice ? null : Voice == NoVoice ? "" : Voice, Captions, Dark, _notes,
-        _sizeChosen ? ViewWidth : null, _sizeChosen ? ViewHeight : null);
+        _sizeChosen ? ViewWidth : null, _sizeChosen ? ViewHeight : null, Subject.ControlType);
 
-    private async Task LoadScriptAsync()
+    /// <summary>
+    /// Shows the script kept for the subject, with the changes to it that no video was made of. False when another subject
+    /// was chosen meanwhile, whose own script is on its way.
+    /// </summary>
+    private async Task<bool> LoadScriptAsync(bool withDraft = true)
     {
-        var files = Files;
+        int load = ++_loads;
+        var token = _lifetime.Token;
+        _kept = null;
+        ScriptProblem = null;
+        DraftNotice = null;
+        SetSteps([]);
+        await _keeping;
+        var files = await UsageFiles.FindAsync(_root, UsageOwner.Of(_root, Subject.Name, ViewPath, Subject.ControlType, _project), token);
         UsageScript? script = null;
-        try { script = await UsageScript.LoadAsync(files.Script, _lifetime.Token); }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException) { Status = exception.Message; }
+        string? problem = null;
+        try { script = await UsageScript.LoadAsync(files.Script, token); }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException) { problem = exception.Message; }
+        var draft = withDraft ? await _host.ReadUsageDraftAsync(files.Directory, token) : null;
+        if (_disposed || load != _loads) return false;
+
+        Files = files;
+        ShowScript(script);
+        _kept = Script;
+        ScriptProblem = problem is null ? null : problem + " No video is made until you correct or delete the file and press Refresh, so that nothing in it is lost.";
+        if (withDraft) _hasDraft = draft is not null;
+        if (draft is not null && !draft.SaysTheSameAs(_kept))
+        {
+            ShowScript(draft);
+            DraftNotice = "These are your changes from last time. No video was made of them yet.";
+        }
+        if (File.Exists(files.Video)) Play(files.Video, show: false);
+        else StopPlaying();
+        if (Voices.Count <= 3) await LoadVoicesAsync();
+        return !_disposed && load == _loads;
+    }
+
+    /// <summary>Keeps changes to the script that no video was made of, for the next time this subject is shown.</summary>
+    private void KeepDraft()
+    {
+        if (_kept is not { } kept) return;
+        var script = Script;
+        bool edited = !script.SaysTheSameAs(kept);
+        if (!edited && !_hasDraft) return;
+        _hasDraft = edited;
+        _keeping = KeepAsync(_keeping, Files.Directory);
+
+        async Task KeepAsync(Task former, string folder)
+        {
+            await former;
+            try { await _host.KeepUsageDraftAsync(folder, edited ? script : null); }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { Status = "Your changes to the steps could not be kept: " + exception.Message; }
+        }
+    }
+
+    /// <summary>The script on screen is the one in the file now.</summary>
+    private void ScriptSaved()
+    {
+        _kept = Script;
+        DraftNotice = null;
+        KeepDraft();
+    }
+
+    private bool CanDiscardEdits() => !IsWorking;
+
+    /// <summary>Goes back to the script the last video was made of.</summary>
+    [RelayCommand(CanExecute = nameof(CanDiscardEdits))]
+    private async Task DiscardEditsAsync()
+    {
+        if (!await LoadScriptAsync(withDraft: false)) return;
+        KeepDraft();
+        await RenderAsync(live: true);
+    }
+
+    [RelayCommand]
+    private void OpenScript() => _host.OpenFile(Files.Script);
+
+    private void ShowScript(UsageScript? script)
+    {
         Title = script?.Title ?? UsageDraft.Title(Subject.Name);
         Summary = script?.Summary ?? "";
         Captions = script?.Captions ?? true;
@@ -98,14 +186,11 @@ public sealed partial class ShowcaseViewModel
             _sizeChosen = true;
             SetSize(width, height);
         }
-        if (Subject.IsControl && script?.Sample is { Length: > 0 } sample) Sample = sample;
+        if (Subject.IsControl) Sample = script?.Sample is { Length: > 0 } sample ? sample : Subject.Sample ?? "";
         string voice = script?.Voice switch { null => WindowsVoice, "" => NoVoice, var name => name };
         if (!Voices.Contains(voice)) Voices.Add(voice);
         Voice = voice;
         SetSteps(script?.Steps ?? []);
-        if (File.Exists(files.Video)) Play(files.Video, show: false);
-        else StopPlaying();
-        if (Voices.Count <= 3) await LoadVoicesAsync();
     }
 
     private async Task LoadVoicesAsync()
@@ -169,7 +254,7 @@ public sealed partial class ShowcaseViewModel
         return control;
     }
 
-    private bool CanMakeVideo() => HasView && HasSteps && !IsWorking;
+    private bool CanMakeVideo() => HasView && HasSteps && !IsWorking && ScriptProblem is null;
 
     /// <summary>Plays the steps in a fresh view and keeps the video, its pictures and its page in docs/controls.</summary>
     [RelayCommand(CanExecute = nameof(CanMakeVideo), IncludeCancelCommand = true)]
@@ -190,6 +275,7 @@ public sealed partial class ShowcaseViewModel
             var progress = new Progress<PreviewDemoStatus>(ShowProgress);
             var video = await UsageVideoMaker.PublishAsync(_client, view, Script, files, _narrator, progress, cancel.Token);
             for (int index = 0; index < Steps.Count && index < video.Results.Count; index++) Steps[index].Problem = video.Results[index].Problem;
+            ScriptSaved();
             Play(files.Video);
             int problems = video.Results.Count(result => result.Problem is not null);
             Status = problems > 0 ? $"The video is made, but {problems} of its steps could not be done. They say why."
@@ -198,7 +284,14 @@ public sealed partial class ShowcaseViewModel
             _messenger.Send(new UsagePublishedMessage(this, files.Directory, Subject.Name));
         }
         catch (OperationCanceledException) { Status = "The video was not made"; }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException or TimeoutException) { Status = exception.Message; }
+        catch (TimeoutException exception)
+        {
+            // The process that showed the view is gone with it.
+            EndLive();
+            _snapshot = null;
+            Status = exception.Message + " Press Refresh to show the view again.";
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException) { Status = exception.Message; }
         finally
         {
             IsMakingVideo = false;
@@ -237,7 +330,14 @@ public sealed partial class ShowcaseViewModel
 
     private async Task ShowPublishedAsync()
     {
-        await LoadScriptAsync();
+        if (_kept is { } kept && !Script.SaysTheSameAs(kept))
+        {
+            // What the user is writing is not replaced under their hands.
+            if (File.Exists(Files.Video)) Play(Files.Video);
+            DraftNotice = "The agent made a new video. The steps below are still yours, with changes it has not seen.";
+            return;
+        }
+        if (!await LoadScriptAsync()) return;
         // The live view follows the script: another size, or other markup.
         if (HasVideo) await RenderAsync(live: true);
         ShowsVideo = HasVideo;
@@ -249,7 +349,14 @@ public sealed partial class ShowcaseViewModel
     private async Task AskAgentAsync()
     {
         // The agent reads the steps that are here, so what the user drafted or recorded is its start.
-        if (HasSteps) await TryAsync(() => Script.SaveAsync(Files.Script, _lifetime.Token));
+        if (HasSteps && ScriptProblem is null)
+        {
+            await TryAsync(async () =>
+            {
+                await Script.SaveAsync(Files.Script, _lifetime.Token);
+                ScriptSaved();
+            });
+        }
         await _host.AskAgentForUsageAsync(ViewPath, Subject.ControlType);
         Status = "The request is in your agent's prompt. Read it there and send it.";
     }

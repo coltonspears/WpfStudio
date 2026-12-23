@@ -2,6 +2,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Threading;
 using WpfStudio.Contracts;
 using WpfStudio.Core.Wpf.Usage;
 using WpfStudio.PreviewHost.Demo;
@@ -28,6 +29,38 @@ public sealed class RatingFixture : Control
         get => (int)GetValue(StarsProperty);
         set => SetValue(StarsProperty, value);
     }
+}
+
+/// <summary>A command that takes a while: its result, a button called Later, comes a second and a half after the click.</summary>
+public sealed class SlowFixture : Button
+{
+    protected override void OnClick()
+    {
+        base.OnClick();
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            ((Panel)Parent).Children.Add(new Button { Name = "Later", Content = "Later" });
+        };
+        timer.Start();
+    }
+}
+
+/// <summary>A list whose handler fails once something is selected.</summary>
+public sealed class TouchyFixture : ListBox
+{
+    protected override void OnSelectionChanged(SelectionChangedEventArgs e)
+    {
+        base.OnSelectionChanged(e);
+        if (IsLoaded && SelectedIndex >= 0) throw new FormatException("Nobody asked.");
+    }
+}
+
+/// <summary>A click that never comes back, as one that opens a message box does not in a video.</summary>
+public sealed class HangingFixture : Button
+{
+    protected override void OnClick() => Thread.Sleep(TimeSpan.FromMinutes(2));
 }
 
 /// <summary>Usage videos: what a view offers to work with, the steps played in it, and the file that comes out.</summary>
@@ -62,12 +95,19 @@ public sealed class PreviewDemoTests(PreviewFixture fixture) : IDisposable
     {
         await Render();
         var status = await fixture.Engine.StartDemoAsync(new(1, Path.Combine(_folder, "demo.mp4"), steps, "Order form", 640, 360, 20, StillsDirectory: _folder), default);
-        for (int wait = 0; status.Stage == PreviewDemoStage.Recording && wait < 600; wait++)
+        // A busy machine takes several times as long to draw the frames, so only a recording that stands still has failed.
+        var progress = System.Diagnostics.Stopwatch.StartNew();
+        while (status.Stage == PreviewDemoStage.Recording && progress.Elapsed < TimeSpan.FromSeconds(30))
         {
             await Task.Delay(50);
-            status = await fixture.Engine.GetDemoAsync(default);
+            var now = await fixture.Engine.GetDemoAsync(default);
+            if (now.Seconds > status.Seconds) progress.Restart();
+            status = now;
         }
-        return status;
+        if (status.Stage != PreviewDemoStage.Recording) return status;
+        // The engine is shared: a recording left running would fail the tests after this one instead.
+        await fixture.Engine.StopDemoAsync(keep: false, default);
+        throw new TimeoutException($"The recording stood still for 30 seconds at step {status.Step}, {status.Seconds:0.0} s into the video.");
     }
 
     private async Task<string> Value(string name, string property)
@@ -177,6 +217,53 @@ public sealed class PreviewDemoTests(PreviewFixture fixture) : IDisposable
             "Amount: Slider has no property Volume.",
             null], status.Results!.Select(result => result.Problem));
         Assert.Equal("Grace", await Value("CustomerBox", "Text"));
+    }
+
+    private const string Fixtures = "xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:c='clr-namespace:WpfStudio.Preview.Tests;assembly=WpfStudio.Preview.Tests'";
+
+    private async Task<PreviewDemoStatus> RecordFixture(string content, params PreviewDemoStep[] steps)
+    {
+        var snapshot = await fixture.Engine.RenderAsync(new("C:/preview/Fixtures.xaml", $"<StackPanel {Fixtures}>{content}</StackPanel>", 1, 300, 200), default);
+        Assert.True(snapshot.Success, string.Join("\n", snapshot.Diagnostics.Select(diagnostic => diagnostic.Message)));
+        string path = Path.Combine(_folder, "fixture.mp4");
+        var status = await UsageVideoMaker.RecordAsync(fixture.Engine, new(1, path, steps, "Fixture", 320, 240, 10), null, default);
+        // Completed means that nothing holds the file any more.
+        File.Move(path, Path.Combine(_folder, "moved.mp4"));
+        return status;
+    }
+
+    [VideoFact]
+    public async Task WhatACommandDoesLaterIsWaitedForAndCanBeUsed()
+    {
+        var status = await RecordFixture("<c:SlowFixture Content='Load' />", new("", PreviewDemoAction.Click, "Load"), new("", PreviewDemoAction.Click, "Later"));
+        Assert.All(status.Results!, result => Assert.Null(result.Problem));
+        // The second step began before its button was there.
+        Assert.True(status.Results![1].End - status.Results[1].Start < 5);
+    }
+
+    [VideoFact]
+    public async Task AHandlerThatFailsEndsItsStepOnly()
+    {
+        var status = await RecordFixture("<c:TouchyFixture Name='List'><ListBoxItem>One</ListBoxItem><ListBoxItem>Two</ListBoxItem></c:TouchyFixture><Button Content='Save' />",
+            new("", PreviewDemoAction.Select, "List", Value: "Two"), new("", PreviewDemoAction.Click, "Save"));
+        Assert.Equal(["List: Its handler failed: Nobody asked.", null], status.Results!.Select(result => result.Problem));
+    }
+
+    [VideoFact]
+    public async Task AViewThatHangsEndsTheRecordingAndTheNextOneWorks()
+    {
+        await using var client = new PreviewClient(PreviewHostUnderTest.ExecutablePath);
+        PreviewRequest View(long version) => new("C:/preview/Hanging.xaml", $"<StackPanel {Fixtures}><c:HangingFixture Content='Open' /></StackPanel>", version, 300, 200) { AssemblyPath = typeof(HangingFixture).Assembly.Location, ProjectDirectory = AppContext.BaseDirectory, ApplicationResourcePath = null };
+        var snapshot = await client.RenderAsync(View(1));
+        Assert.True(snapshot.Success, string.Join("\n", snapshot.Diagnostics.Select(diagnostic => diagnostic.Message)));
+        string path = Path.Combine(_folder, "hanging.mp4");
+        var problem = await Assert.ThrowsAsync<TimeoutException>(() => UsageVideoMaker.RecordAsync(client,
+            new(1, path, [new("", PreviewDemoAction.Click, "Open")], "Hanging", 320, 240, 10), null, TimeSpan.FromSeconds(5), default));
+        Assert.Contains("at step 1", problem.Message, StringComparison.Ordinal);
+
+        Assert.True((await client.RenderAsync(View(2))).Success);
+        var status = await UsageVideoMaker.RecordAsync(client, new(2, path, [new("", PreviewDemoAction.Point, "Open")], "Hanging", 320, 240, 10), null, default);
+        Assert.Null(Assert.Single(status.Results!).Problem);
     }
 
     [VideoFact]

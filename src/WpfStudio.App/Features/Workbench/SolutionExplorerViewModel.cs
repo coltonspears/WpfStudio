@@ -155,6 +155,6 @@ public sealed partial class SolutionExplorerViewModel : ObservableObject
         _looseFiles = null;
         Nodes.Clear();
         IsProjectListOpen = false;
-        UseProjectView(ProjectView.Everything);
+        UseProjectView(ProjectView.Everything, workspacePath: null);
     }
 }

@@ -20,7 +20,13 @@ public sealed partial class GitService
         var modeTask = RunAsync(root, ["config", "--local", "--get", GitWorkflow.PullModeKey], cancellationToken, allowFailure: true, readOnly: true);
         await Task.WhenAll(refsTask, stashTask, modeTask);
         var refs = await refsTask; var stashes = await stashTask; var mode = await modeTask;
-        return new(refs.ExitCode == 0 ? GitRefList.Parse(refs.Output) : [], stashes.ExitCode == 0 ? GitStashes.Parse(stashes.Output) : [],
+        var stashed = stashes.ExitCode == 0 ? GitStashes.Parse(stashes.Output) : [];
+        if (stashed.Where(stash => stash.NewFilesId is not null).Select(stash => stash.NewFilesId!).ToArray() is { Length: > 0 } added)
+        {
+            var newFiles = await RunAsync(root, ["diff-tree", "--root", "-r", "--name-only", "--stdin"], cancellationToken, allowFailure: true, readOnly: true, input: string.Join('\n', added) + "\n");
+            if (newFiles.ExitCode == 0) stashed = GitStashes.WithNewFiles(stashed, newFiles.Output);
+        }
+        return new(refs.ExitCode == 0 ? GitRefList.Parse(refs.Output) : [], stashed,
             GitWorkflow.ParsePullMode(mode.ExitCode == 0 ? mode.Output : null));
     }
 
@@ -243,21 +249,37 @@ public sealed partial class GitService
         var status = GitOutput.ParseStatus((await RunAsync(root, ["status", "--porcelain=v1", "-z", includeUntracked ? "--untracked-files=all" : "--untracked-files=no"], cancellationToken)).Output);
         if (status.Count == 0) throw new InvalidOperationException(includeUntracked ? "There are no changes to stash." : "There are no changes to tracked files to stash. Include untracked files to stash new files.");
         if (status.Any(x => x.IsConflict)) throw new InvalidOperationException("Resolve the conflicts first. Git cannot stash a conflicted file.");
-        return (await RunAsync(root, GitWorkflow.StashPush(message, includeUntracked, keepIndex), cancellationToken, literalPathspecs: false)).Display;
+        var newest = await RevParseAsync(root, NewestStash, cancellationToken);
+        var display = (await RunAsync(root, GitWorkflow.StashPush(message, includeUntracked, keepIndex), cancellationToken, literalPathspecs: false)).Display;
+        // Git lists changes inside a submodule but does not stash them, and calls that a success. The newest stash is then an older one.
+        if (await RevParseAsync(root, NewestStash, CancellationToken.None) == newest)
+            throw new InvalidOperationException("Git stashed nothing: these changes are not in files of this repository. Changes inside a submodule are committed or stashed in the submodule.");
+        return display;
     }
+
+    private const string NewestStash = "stash@{0}";
 
     /// <summary>
     /// Applies a stash (and with <paramref name="pop"/> drops it once it applied cleanly). Conflicts are not an error: the files are
     /// left for the resolver, and a popped stash is kept so nothing is lost.
     /// </summary>
-    public async Task<string> ApplyStashAsync(string root, GitStash stash, bool pop, CancellationToken cancellationToken = default)
+    public Task<string> ApplyStashAsync(string root, GitStash stash, bool pop, CancellationToken cancellationToken = default) =>
+        ApplyStashAsync(root, stash, pop, restoreIndex: false, cancellationToken);
+
+    /// <param name="restoreIndex">
+    /// Stages again what was staged. A file can differ between the two, and a pop without this loses the staged version with the stash.
+    /// </param>
+    private static async Task<string> ApplyStashAsync(string root, GitStash stash, bool pop, bool restoreIndex, CancellationToken cancellationToken)
     {
         await RequireStashAsync(root, stash, cancellationToken);
-        var result = await RunAsync(root, ["stash", pop ? "pop" : "apply", stash.Selector], cancellationToken, allowFailure: true, literalPathspecs: false);
+        string[] arguments = ["stash", pop ? "pop" : "apply", .. restoreIndex ? new[] { "--index" } : [], stash.Selector];
+        var result = await RunAsync(root, arguments, cancellationToken, allowFailure: true, literalPathspecs: false);
         if (result.ExitCode == 0) return result.Display;
         var status = GitOutput.ParseStatus((await RunAsync(root, ["status", "--porcelain=v1", "-z", "--untracked-files=no"], cancellationToken)).Output);
         if (status.Any(change => change.IsConflict))
             return result.Display + "\nThe stash conflicts with your files. Resolve each conflicted file in Changes." + (pop ? " The stash was kept; drop it when you are done." : "");
+        // Git touches nothing when the staged part does not fit the files any more. All of it then comes back unstaged.
+        if (restoreIndex) return await ApplyStashAsync(root, stash, pop, restoreIndex: false, cancellationToken);
         throw new InvalidOperationException(result.Display);
     }
 
@@ -275,20 +297,20 @@ public sealed partial class GitService
     {
         await StashAsync(root, message, includeUntracked: false, keepIndex: false, cancellationToken);
         // From here the changes are only in the stash, so putting them back is not something to cancel.
-        var id = await RevParseAsync(root, "stash@{0}", CancellationToken.None) ?? throw GitFilesChanged.Set(new InvalidOperationException($"Your changes were stashed as \"{message}\", but Git could not find that stash again. Look for it in Stashes."));
-        var stash = new GitStash("stash@{0}", id, "", message, []);
+        var id = await RevParseAsync(root, NewestStash, CancellationToken.None) ?? throw GitFilesChanged.Set(new InvalidOperationException($"Your changes were stashed as \"{message}\", but Git could not find that stash again. Look for it in Stashes."));
+        var stash = new GitStash(NewestStash, id, "", message, []);
         string output;
         try { output = await action(cancellationToken); }
         catch (Exception exception)
         {
-            try { await ApplyStashAsync(root, stash, pop: true, CancellationToken.None); }
+            try { await ApplyStashAsync(root, stash, pop: true, restoreIndex: true, CancellationToken.None); }
             catch (InvalidOperationException restore)
             {
                 throw GitFilesChanged.Set(new InvalidOperationException($"{exception.Message}\n\nYour changes are in the stash \"{message}\"; Git could not put them back: {restore.Message}", exception));
             }
             throw;
         }
-        try { return output + "\n" + await ApplyStashAsync(root, stash, pop: true, CancellationToken.None); }
+        try { return output + "\n" + await ApplyStashAsync(root, stash, pop: true, restoreIndex: true, CancellationToken.None); }
         catch (InvalidOperationException exception)
         {
             throw GitFilesChanged.Set(new InvalidOperationException($"The switch worked, but your changes could not be applied on top: {exception.Message}\n\nThey are safe in the stash \"{message}\".", exception));

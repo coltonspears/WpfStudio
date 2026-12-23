@@ -85,6 +85,26 @@ public sealed class SampleDataViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task ValuesTheProjectKeepsAreAllShownAndNotReplacedByWhatThePreviewUsed()
+    {
+        string[] own = ["Ada", "Barbara", "Edsger", "Frances", "Grace", "Linus", "Ada"];
+        await PreviewSampleCatalog.SaveAsync(_directory, [new("Customer", own)]);
+        await _panel.LoadAsync(default);
+        // The preview reports the first few it used, or in another state none of them.
+        _panel.Show([Data(new("Order", "Customer", "string", ["Ada", "Barbara", "Edsger", "Frances", "Grace"], true), new("Order", "Note", "string", ["Rush"], false))]);
+        Assert.Equal(string.Join(" | ", own), _panel.Members[0].Text);
+
+        await _panel.KeepValuesCommand.ExecuteAsync(null);
+        var kept = (await PreviewSampleCatalog.LoadAsync(_directory)).Values;
+        Assert.Equal(["Customer", "Order.Note"], kept.Select(value => value.Member));
+        Assert.Equal(own, kept[0].Values);
+
+        _panel.Members[0].Text += " | Margaret";
+        await _panel.Members[0].CommitCommand.ExecuteAsync(null);
+        Assert.Equal([.. own, "Margaret"], (await PreviewSampleCatalog.LoadAsync(_directory)).Values.Single(value => value.Member == "Order.Customer").Values);
+    }
+
+    [Fact]
     public async Task AViewWithoutAProjectSaysThatItsValuesCannotBeKept()
     {
         _host.SampleProjectDirectory = null;

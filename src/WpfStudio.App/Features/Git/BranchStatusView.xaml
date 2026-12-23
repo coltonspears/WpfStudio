@@ -27,9 +27,9 @@
   <DockPanel Width="430">
     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
-        <Button Style="{StaticResource IconButton}" c:Ui.Icon="Refresh" Command="{Binding Git.FetchCommand}" ToolTip="Fetch: download new commits and branches without changing files" AutomationProperties.Name="Fetch" Width="28" Height="28" />
-        <Button Style="{StaticResource IconButton}" c:Ui.Icon="ArrowDown" Command="{Binding Git.PullWithModeCommand}" ToolTip="{Binding Git.PullToolTip}" AutomationProperties.Name="Pull" Width="28" Height="28" />
-        <Button Style="{StaticResource IconButton}" c:Ui.Icon="ArrowUp" Command="{Binding Git.PushCommand}" ToolTip="Push the current branch. Never force pushes" AutomationProperties.Name="Push" Width="28" Height="28" />
+        <Button Style="{StaticResource IconButton}" c:Ui.Icon="Refresh" Command="{Binding FetchCommand}" ToolTip="Fetch: download new commits and branches without changing files" AutomationProperties.Name="Fetch" Width="28" Height="28" />
+        <Button Style="{StaticResource IconButton}" c:Ui.Icon="ArrowDown" Command="{Binding PullCommand}" ToolTip="{Binding Git.PullToolTip}" AutomationProperties.Name="Pull" Width="28" Height="28" />
+        <Button Style="{StaticResource IconButton}" c:Ui.Icon="ArrowUp" Command="{Binding PushCommand}" ToolTip="Push the current branch. Never force pushes" AutomationProperties.Name="Push" Width="28" Height="28" />
       </StackPanel>
       <c:Glyph DockPanel.Dock="Left" Kind="Git" Width="16" Height="16" Margin="2,2,9,0" VerticalAlignment="Top" Foreground="{DynamicResource AccentBrush}" />
       <StackPanel>

@@ -46,7 +46,7 @@ public sealed partial class IdeWpfMcpHost
     public async Task<UsageMade> MakeAsync(UsageCall call, UsageEdit edit, IProgress<PreviewDemoStatus>? progress, CancellationToken cancellationToken)
     {
         var subject = await SubjectAsync(call, PictureScale, cancellationToken).ConfigureAwait(false);
-        var script = edit.ApplyTo(subject.Script, UsageDraft.Title(subject.Name), Path.GetRelativePath(subject.Root, call.Path).Replace('\\', '/'), subject.Markup, subject.Width, subject.Height);
+        var script = edit.ApplyTo(subject.Script, UsageDraft.Title(subject.Name), Path.GetRelativePath(subject.Root, call.Path).Replace('\\', '/'), subject.Markup, subject.Width, subject.Height, subject.Control);
         await _oneUsage.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
@@ -78,11 +78,12 @@ public sealed partial class IdeWpfMcpHost
     private async Task<UsageSubject> SubjectAsync(UsageCall call, double scale, CancellationToken cancellationToken)
     {
         IReadOnlyList<ShowcaseSubject> controls = [];
-        string root = "";
+        string root = "", project = "";
         await dispatcher.InvokeAsync(() =>
         {
             controls = Showcases.ShowcaseControls(call.Path);
             root = Showcases.DocumentationRoot(call.Path);
+            project = Showcases.ProjectDirectory(call.Path);
         }, cancellationToken).ConfigureAwait(false);
         string[] names = [.. controls.Select(control => control.ControlType!)];
         var chosen = call.Control is not { } wanted ? null
@@ -91,7 +92,7 @@ public sealed partial class IdeWpfMcpHost
         if (chosen is null && call.Markup is not null) throw new InvalidOperationException("Markup is how a control is written, so it needs the control's name as well.");
 
         string name = chosen?.Name ?? Path.GetFileNameWithoutExtension(call.Path);
-        var files = UsageFiles.For(root, name);
+        var files = await UsageFiles.FindAsync(root, UsageOwner.Of(root, name, call.Path, chosen?.ControlType, project), cancellationToken).ConfigureAwait(false);
         UsageScript? script;
         try { script = await UsageScript.LoadAsync(files.Script, cancellationToken).ConfigureAwait(false); }
         catch (InvalidDataException exception) { throw new InvalidOperationException(exception.Message + " Correct or delete it: " + files.Script, exception); }

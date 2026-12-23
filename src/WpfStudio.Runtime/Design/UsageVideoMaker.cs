@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using WpfStudio.Contracts;
 using WpfStudio.Core.Wpf.Usage;
@@ -16,6 +17,8 @@ public sealed record UsageVideo(string Path, double Seconds, IReadOnlyList<Previ
 public static class UsageVideoMaker
 {
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(150);
+    /// <summary>How long a recording may stand still before its view counts as hung.</summary>
+    private static readonly TimeSpan StandStill = TimeSpan.FromSeconds(30);
 
     /// <summary>
     /// Makes everything that documents the view: keeps the script, its picture before anything is done, the video with its
@@ -69,16 +72,28 @@ public static class UsageVideoMaker
 
     /// <summary>Starts a recording and waits for its end. Cancelling ends it and leaves no file.</summary>
     /// <exception cref="InvalidOperationException">The recording failed, with the reason.</exception>
-    public static async Task<PreviewDemoStatus> RecordAsync(IPreviewRpc preview, PreviewDemoRequest request, IProgress<PreviewDemoStatus>? progress, CancellationToken cancellationToken)
+    /// <exception cref="TimeoutException">The view stopped responding, and its process was ended.</exception>
+    public static Task<PreviewDemoStatus> RecordAsync(IPreviewRpc preview, PreviewDemoRequest request, IProgress<PreviewDemoStatus>? progress, CancellationToken cancellationToken) =>
+        RecordAsync(preview, request, progress, StandStill, cancellationToken);
+
+    /// <param name="standStill">How long the recording may make no progress.</param>
+    public static async Task<PreviewDemoStatus> RecordAsync(IPreviewRpc preview, PreviewDemoRequest request, IProgress<PreviewDemoStatus>? progress, TimeSpan standStill, CancellationToken cancellationToken)
     {
         var status = await preview.StartDemoAsync(request, cancellationToken).ConfigureAwait(false);
+        long moved = Stopwatch.GetTimestamp();
         try
         {
             while (status.Stage == PreviewDemoStage.Recording)
             {
                 progress?.Report(status);
                 await Task.Delay(PollInterval, cancellationToken).ConfigureAwait(false);
-                status = await preview.GetDemoAsync(cancellationToken).ConfigureAwait(false);
+                var now = await preview.GetDemoAsync(cancellationToken).ConfigureAwait(false);
+                if (now.Seconds > status.Seconds) moved = Stopwatch.GetTimestamp();
+                status = now;
+                if (status.Stage != PreviewDemoStage.Recording || Stopwatch.GetElapsedTime(moved) < standStill) continue;
+                // The view's own thread is stuck, so it cannot be asked to stop either.
+                if (preview is IPreviewClient client) await client.StopAsync(CancellationToken.None).ConfigureAwait(false);
+                throw new TimeoutException($"The view stopped responding{(status.Step > 0 ? $" at step {status.Step}" : "")} and was ended. A step may have opened a message box or a file dialog, which a video cannot answer.");
             }
         }
         catch (OperationCanceledException)

@@ -19,6 +19,10 @@ internal sealed class DemoRecording
     private const double ShortestStep = 1.2;
     /// <summary>The pause after the narration of a step, before the next one speaks.</summary>
     private const double Breath = 0.45;
+    /// <summary>How long a view is watched after something was done to it, even when nothing changes: a command may still be at work.</summary>
+    private const double Watch = 2;
+    /// <summary>How long a step waits for its element when an earlier step may still be bringing it in.</summary>
+    private const double Patience = 3;
     private readonly PreviewScene _scene;
     private readonly PreviewDemoRequest _request;
     private readonly FrameworkElement _viewport;
@@ -40,6 +44,8 @@ internal sealed class DemoRecording
     // Whether the view may still be changing by itself. While it may, frames keep to real time; once it has settled the rest of a pause is written at once.
     private bool _settled;
     private int _unchanged;
+    private double _watchUntil;
+    private bool _acted;
     private double _paceStart;
     private int _paceFrames;
     private string _drawnCaption = "";
@@ -92,16 +98,22 @@ internal sealed class DemoRecording
                 await WatchAsync(listener);
             }
             else await PlayAsync();
+            double seconds = _writer.Seconds;
             _writer.Complete();
-            _status = _status with { Stage = PreviewDemoStage.Completed, Seconds = _writer.Seconds, VideoPath = _request.VideoPath, Results = [.. _results], Recorded = listener?.Steps(_writer.Seconds) };
+            // Whoever reads that it is completed moves the file at once, so nothing may hold it any more.
+            _writer.Dispose();
+            _writer = null;
+            _status = _status with { Stage = PreviewDemoStage.Completed, Seconds = seconds, VideoPath = _request.VideoPath, Results = [.. _results], Recorded = listener?.Steps(seconds) };
         }
         catch (OperationCanceledException) { _status = _status with { Stage = PreviewDemoStage.Cancelled, Error = "The recording was cancelled." }; }
         catch (Exception exception) { _status = _status with { Stage = PreviewDemoStage.Failed, Error = exception.GetBaseException().Message }; }
         finally
         {
-            listener?.Dispose();
-            DemoInput.Hover(_hovered, false);
             _writer?.Dispose();
+            listener?.Dispose();
+            try { DemoInput.Hover(_hovered, false); }
+            // A handler of the view, which has nothing to do with the recording any more.
+            catch (Exception) { }
             if (_status.Stage != PreviewDemoStage.Completed)
                 try { File.Delete(_request.VideoPath); }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
@@ -120,8 +132,22 @@ internal sealed class DemoRecording
             _status = _status with { Step = index + 1, Results = [.. _results] };
             Speak(step, index);
             string? problem = null;
-            try { await PerformAsync(step); }
-            catch (InvalidOperationException exception) { problem = (step.Target is { Length: > 0 } target ? target + ": " : "") + exception.Message; }
+            try
+            {
+                await PerformAsync(step);
+                if (step.Action is not (PreviewDemoAction.Show or PreviewDemoAction.Point))
+                {
+                    _acted = true;
+                    _watchUntil = _clock.Elapsed.TotalSeconds + Math.Max(Watch, step.Hold);
+                    Wake();
+                }
+            }
+            catch (Exception exception) when (exception is not (OperationCanceledException or RecordingException))
+            {
+                // Whatever a handler of the view throws ends its step, not the video.
+                string reason = exception is InvalidOperationException ? exception.Message : "Its handler failed: " + exception.GetBaseException().Message;
+                problem = (step.Target is { Length: > 0 } target ? target + ": " : "") + reason;
+            }
             double spoken = _sound is null ? 0 : (double)_sound.Length / Mp4Writer.SampleRate + Breath;
             // Silent narration stays up for as long as it takes to read.
             double read = _sound is null && step.Narration.Length > 0 ? 1 + step.Narration.Length / 17d : 0;
@@ -166,7 +192,7 @@ internal sealed class DemoRecording
             return;
         }
         if (step.Target is not { Length: > 0 } name) throw new InvalidOperationException($"{step.Action} needs a target.");
-        var element = _targets.Find(name) ?? throw new InvalidOperationException("No element of the view has this name or text.");
+        var element = await FindAsync(name, step.Action) ?? throw new InvalidOperationException("No element of the view has this name or text.");
         element.BringIntoView();
         Wake();
         await AdvanceAsync(0.1);
@@ -209,6 +235,23 @@ internal sealed class DemoRecording
                 Wake();
                 break;
         }
+    }
+
+    /// <summary>
+    /// The element a step is done to. After an earlier step the view may still be loading it, or have it disabled until
+    /// something is done, so it gets a moment to appear.
+    /// </summary>
+    private async Task<FrameworkElement?> FindAsync(string name, PreviewDemoAction action)
+    {
+        bool used = action is PreviewDemoAction.Click or PreviewDemoAction.DoubleClick or PreviewDemoAction.Type or PreviewDemoAction.Select;
+        var element = _targets.Find(name);
+        for (double waited = 0; _acted && waited < Patience && (element is null || used && !element.IsEnabled); waited += 0.2)
+        {
+            Wake();
+            await AdvanceAsync(0.2);
+            element = _targets.Find(name);
+        }
+        return element;
     }
 
     /// <summary>Moves the pointer to the middle of an element, slowing down as it arrives.</summary>
@@ -256,7 +299,7 @@ internal sealed class DemoRecording
     {
         Exception? failure = null;
         try { action(); }
-        catch (InvalidOperationException exception) { failure = exception; }
+        catch (Exception exception) { failure = exception; }
         Wake();
         await AdvanceAsync(0.4, progress =>
         {
@@ -265,7 +308,7 @@ internal sealed class DemoRecording
         });
         _frames!.Ripple = 0;
         _overlayChanged = true;
-        if (failure is not null) throw failure;
+        if (failure is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
     }
 
     private async Task TypeAsync(FrameworkElement element, string text)
@@ -377,9 +420,13 @@ internal sealed class DemoRecording
         for (int frame = 1; frame <= count; frame++)
         {
             change?.Invoke((double)frame / count);
-            await FrameAsync();
+            try { await FrameAsync(); }
+            catch (Exception exception) when (exception is not OperationCanceledException) { throw new RecordingException(exception); }
         }
     }
+
+    /// <summary>The recording itself cannot go on, unlike a step that could not be done.</summary>
+    private sealed class RecordingException(Exception reason) : Exception(reason.Message, reason);
 
     private async Task FrameAsync()
     {
@@ -395,7 +442,7 @@ internal sealed class DemoRecording
             RequireSameView();
             changed = _frames!.Capture();
             _unchanged = changed ? 0 : _unchanged + 1;
-            _settled = _unchanged >= _request.FramesPerSecond / 2;
+            _settled = _unchanged >= _request.FramesPerSecond / 2 && _clock.Elapsed.TotalSeconds >= _watchUntil;
         }
         else if (_writer.Seconds % 0.5 < 0.02) await Dispatcher.Yield(DispatcherPriority.Background);
         string caption = CaptionAt(_writer.Seconds);

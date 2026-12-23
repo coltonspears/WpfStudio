@@ -46,15 +46,18 @@ public sealed partial class SampleMemberViewModel : ObservableObject
     private readonly Func<SampleMemberViewModel, Task> _save;
     private string _saved;
 
-    public SampleMemberViewModel(PreviewSampleMember member, Func<SampleMemberViewModel, Task> save)
+    /// <param name="own">All the values the project keeps for the member; null when it keeps none. The preview reports only the first few it used.</param>
+    public SampleMemberViewModel(PreviewSampleMember member, IReadOnlyList<string>? own, Func<SampleMemberViewModel, Task> save)
     {
         Member = member;
+        Own = own;
         _save = save;
-        _saved = string.Join(Separator, member.Values.Distinct());
+        _saved = string.Join(Separator, own ?? member.Values.Distinct());
         Text = _saved;
     }
 
     public PreviewSampleMember Member { get; }
+    internal IReadOnlyList<string>? Own { get; }
     public string Key => Member.Key;
     public string Type => Member.Type;
     public bool IsCustom => Member.IsCustom;
@@ -164,15 +167,21 @@ public sealed partial class SampleDataViewModel : ObservableObject
     {
         var members = (data ?? []).SelectMany(source => source.Members ?? []).ToArray();
         // The list stays as it is while nothing in it changed, so a render does not take the caret out of a box.
-        if (members.Length == Members.Count && members.Zip(Members).All(pair => Same(pair.First, pair.Second.Member))) return;
+        if (members.Length == Members.Count && members.Zip(Members).All(pair => Same(pair.First, pair.Second))) return;
         Members.Clear();
-        foreach (var member in members) Members.Add(new(member, SaveAsync));
+        foreach (var member in members) Members.Add(new(member, OwnValues(member), SaveAsync));
         OnPropertyChanged(nameof(HasMembers));
         KeepValuesCommand.NotifyCanExecuteChanged();
     }
 
-    private static bool Same(PreviewSampleMember first, PreviewSampleMember second) =>
-        first.Key == second.Key && first.Type == second.Type && first.IsCustom == second.IsCustom && first.Values.SequenceEqual(second.Values);
+    private bool Same(PreviewSampleMember member, SampleMemberViewModel shown) =>
+        member.Key == shown.Key && member.Type == shown.Type && member.IsCustom == shown.IsCustom && member.Values.SequenceEqual(shown.Member.Values)
+        && (OwnValues(member) ?? []).SequenceEqual(shown.Own ?? []);
+
+    /// <summary>What the file says for a member, by its full name before its short one, as the preview looks it up.</summary>
+    private IReadOnlyList<string>? OwnValues(PreviewSampleMember member) => !member.IsCustom ? null
+        : (_values.FirstOrDefault(value => value.Member.Equals(member.Key, StringComparison.OrdinalIgnoreCase))
+            ?? _values.FirstOrDefault(value => value.Member.Equals(member.Name, StringComparison.OrdinalIgnoreCase)))?.Values;
 
     private void Choose(PreviewSampleState state)
     {
@@ -216,11 +225,11 @@ public sealed partial class SampleDataViewModel : ObservableObject
     private Task SaveAsync(SampleMemberViewModel member) => WriteAsync([new(member.Key, member.Values)],
         member.Values.Count == 0 ? $"{member.Key} shows generated values again." : $"{member.Key} now shows your values.");
 
-    private bool CanKeepValues() => HasMembers;
+    private bool CanKeepValues() => Members.Any(member => !member.IsCustom);
 
-    /// <summary>Writes every value shown to the project's file, as a start for editing them there.</summary>
+    /// <summary>Writes the generated values shown to the project's file, as a start for editing them there. The project's own stay as they are.</summary>
     [RelayCommand(CanExecute = nameof(CanKeepValues))]
-    private Task KeepValuesAsync() => WriteAsync([.. Members.Where(member => member.Values.Count > 0).Select(member => new PreviewSampleValue(member.Key, member.Values))],
+    private Task KeepValuesAsync() => WriteAsync([.. Members.Where(member => !member.IsCustom && member.Values.Count > 0).Select(member => new PreviewSampleValue(member.Key, member.Values))],
         $"The values shown are kept in {PreviewSampleCatalog.FileName}.");
 
     private async Task WriteAsync(IReadOnlyList<PreviewSampleValue> values, string done)

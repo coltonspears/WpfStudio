@@ -166,6 +166,8 @@ public sealed partial class GitDailyWorkTests
         Assert.Equal("My [work]", stash.Message);
         Assert.Equal("main", stash.Branch);
         Assert.Contains("file.cs", stash.Files);
+        Assert.Contains("new λ.txt", stash.Files);
+        Assert.Equal("2 files, 1 new", stash.FilesText);
         await f.Service.ApplyStashAsync(f.Root, stash, pop: false);
         Assert.Equal("changed\n", await File.ReadAllTextAsync(f.File("file.cs")));
         Assert.True(File.Exists(f.File("new λ.txt")));

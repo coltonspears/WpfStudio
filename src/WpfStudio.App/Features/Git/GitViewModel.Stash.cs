@@ -34,9 +34,11 @@ public sealed partial class GitViewModel
     private bool CanUseStash() => CanOperate() && SelectedStash is not null;
 
     [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanStash))]
-    private Task StashChangesAsync(CancellationToken cancel)
+    private Task StashChangesAsync(CancellationToken cancel) => PutAsideAsync(StashKeepStaged, cancel);
+
+    internal Task PutAsideAsync(bool keepStaged, CancellationToken cancel)
     {
-        var (message, untracked, keepStaged) = (StashMessage, StashIncludeUntracked, StashKeepStaged);
+        var (message, untracked) = (StashMessage, StashIncludeUntracked);
         return MutateAsync("Stash changes", async token =>
         {
             var output = await _service.StashAsync(RepositoryRoot!, message, untracked, keepStaged, token);

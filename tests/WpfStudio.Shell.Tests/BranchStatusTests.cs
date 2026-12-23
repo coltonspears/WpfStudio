@@ -140,6 +140,109 @@ public sealed class BranchStatusTests
         Assert.Equal("feature/a", f.Git.Branch);
         Assert.Single(f.Git.Stashes);
         Assert.Contains(f.Git.Unstaged.Concat(f.Git.Staged), change => change.IsConflict);
+        // The files hold conflict markers now, so the pane that resolves them opens in place of the popup.
+        Assert.Equal(GitViewModel.ChangesTab, Assert.Single(f.ShownTabs));
+        Assert.False(f.Status.IsOpen);
+    }
+
+    [Fact]
+    public async Task CarriedChangesKeepWhatWasStaged()
+    {
+        using var f = await Fixture.CreateAsync();
+        await f.BranchWithOtherFileAsync("feature/a");
+        await f.WriteAsync("file.cs", "staged\n");
+        await f.RunAsync("add", "file.cs");
+        await f.WriteAsync("file.cs", "staged\nand more\n");
+        await f.OpenPopupAsync();
+        await f.Status.UseBranchCommand.ExecuteAsync(f.Row("feature/a"));
+        await f.Status.CarryChangesCommand.ExecuteAsync(null);
+        Assert.Equal("feature/a", f.Git.Branch);
+        Assert.Equal("file.cs", Assert.Single(f.Git.Staged).Path);
+        Assert.Equal("file.cs", Assert.Single(f.Git.Unstaged).Path);
+        Assert.Equal("staged\nand more\n", await f.ReadAsync("file.cs"));
+        await f.RunAsync("checkout", "-q", "file.cs");
+        Assert.Equal("staged\n", await f.ReadAsync("file.cs"));
+    }
+
+    [Fact]
+    public async Task ChangesInASubmoduleAreNotMistakenForAStash()
+    {
+        using var f = await Fixture.CreateAsync();
+        await f.AddSubmoduleAsync("lib");
+        await f.BranchWithOtherFileAsync("feature/a");
+        await f.WriteAsync("file.cs", "older work\n");
+        await f.RunAsync("stash", "push", "-q", "-m", "older");
+        await f.WriteAsync("lib/file.cs", "edited in the submodule\n");
+        await f.OpenPopupAsync();
+        await f.Status.UseBranchCommand.ExecuteAsync(f.Row("feature/a"));
+        Assert.True(f.Status.IsBlockedByChanges);
+
+        await f.Status.CarryChangesCommand.ExecuteAsync(null);
+        Assert.Contains("submodule", f.Status.Error);
+        Assert.Equal("older", Assert.Single(f.Git.Stashes).Message);
+        Assert.Equal("original\n", await f.ReadAsync("file.cs"));
+        Assert.Equal("edited in the submodule\n", await f.ReadAsync("lib/file.cs"));
+        Assert.Equal("main", f.Git.Branch);
+    }
+
+    [Fact]
+    public async Task ANewBranchStartsFromTheBranchThatIsCurrentByThen()
+    {
+        using var f = await Fixture.CreateAsync();
+        await f.BranchWithOtherFileAsync("feature/a");
+        await f.OpenPopupAsync();
+        Assert.Equal("main", f.Status.StartPoint);
+        await f.Status.UseBranchCommand.ExecuteAsync(f.Row("feature/a"));
+
+        await f.OpenPopupAsync();
+        Assert.Equal("feature/a", f.Status.StartPoint);
+        f.Status.Text = "feature/b";
+        await f.Status.CreateBranchCommand.ExecuteAsync(null);
+        Assert.Equal("feature/b", f.Git.Branch);
+        Assert.Equal("other\n", await f.ReadAsync("other.cs"));
+    }
+
+    [Fact]
+    public async Task AFailedFetchSaysWhyInThePopup()
+    {
+        using var f = await Fixture.CreateAsync();
+        await f.AddRemoteBranchAsync("shared");
+        await f.RunAsync("remote", "set-url", "origin", Path.Combine(f.Container, "moved away.git"));
+        await f.OpenPopupAsync();
+        await f.Status.FetchCommand.ExecuteAsync(null);
+        Assert.Contains("moved away.git", f.Status.Error);
+        Assert.True(f.Status.IsOpen);
+
+        await f.RunAsync("remote", "set-url", "origin", Path.Combine(f.Container, "remote.git"));
+        await f.Status.FetchCommand.ExecuteAsync(null);
+        Assert.Equal("", f.Status.Error);
+    }
+
+    [Fact]
+    public async Task AWindowThatCannotStartIsReportedWithWhatWasTypedKept()
+    {
+        using var f = await Fixture.CreateAsync();
+        await f.OpenPopupAsync();
+        f.WindowProblem = "no room";
+        f.Status.Text = "feature/side";
+        await f.Status.CreateInWorktreeCommand.ExecuteAsync(null);
+        Assert.True(f.Status.IsOpen);
+        Assert.Contains("no room", f.Status.Error);
+        Assert.Equal("feature/side", f.Status.Text);
+        await UntilAsync(() => !f.Status.IsLoading);
+    }
+
+    [Fact]
+    public async Task WorktreesAreReadOnceGitHasFinishedOpeningTheRepository()
+    {
+        using var f = await Fixture.CreateAsync();
+        await f.RunAsync("worktree", "add", "-q", "-b", "feature/other", Path.Combine(f.Container, "other tree"));
+        await f.OpenAsync();
+        // The Git pane is still busy with the solution that was just opened, and turns the popup's refresh away.
+        f.AnswersBeforeLoading = true;
+        f.Status.IsOpen = true;
+        await UntilAsync(() => f.Status.Worktrees.Count == 2 && !f.Status.IsLoading);
+        Assert.True(f.Row("feature/other").IsElsewhere);
     }
 
     [Fact]
@@ -228,7 +331,10 @@ public sealed class BranchStatusTests
         public BranchStatusViewModel Status { get; }
         public List<string> OpenedHere { get; } = [];
         public List<string> OpenedInNewWindow { get; } = [];
+        public List<int> ShownTabs { get; } = [];
         public int Loads { get; private set; }
+        public string? WindowProblem { get; set; }
+        public bool AnswersBeforeLoading { get; set; }
 
         public static async Task<Fixture> CreateAsync()
         {
@@ -280,6 +386,14 @@ public sealed class BranchStatusTests
             await RunAsync("fetch", "-q");
         }
 
+        public async Task AddSubmoduleAsync(string name)
+        {
+            var library = Path.Combine(Container, "library");
+            await RunAsync("clone", "-q", Root, library);
+            await RunAsync("-c", "protocol.file.allow=always", "submodule", "--quiet", "add", library, name);
+            await RunAsync("commit", "-q", "-m", "submodule");
+        }
+
         public Task WriteAsync(string name, string text) => File.WriteAllTextAsync(Path.Combine(Root, name), text);
         public Task<string> ReadAsync(string name) => File.ReadAllTextAsync(Path.Combine(Root, name));
 
@@ -302,14 +416,20 @@ public sealed class BranchStatusTests
         IUiDispatcher IBranchStatusHost.Dispatcher { get; } = new InlineDispatcher();
         CancellationToken IBranchStatusHost.Lifetime => CancellationToken.None;
         void IBranchStatusHost.ReportBackgroundFault(Exception fault) => Assert.Fail(fault.ToString());
-        Task IBranchStatusHost.ShowGitTabAsync(int tab) => Task.CompletedTask;
+
+        Task IBranchStatusHost.ShowGitTabAsync(int tab)
+        {
+            ShownTabs.Add(tab);
+            return Task.CompletedTask;
+        }
 
         Task IBranchStatusHost.LoadGitAsync()
         {
             Loads++;
             if (_loaded) return Git.RefreshCommand.ExecuteAsync(null);
             _loaded = true;
-            return Git.SetWorkspaceAsync(((IGitWorktreeShell)this).WorkspacePath);
+            var loading = Git.SetWorkspaceAsync(((IGitWorktreeShell)this).WorkspacePath);
+            return AnswersBeforeLoading ? Task.CompletedTask : loading;
         }
 
         string? IGitWorktreeShell.WorkspacePath => Path.Combine(Root, "App.sln");
@@ -320,7 +440,12 @@ public sealed class BranchStatusTests
             return Task.CompletedTask;
         }
 
-        void IGitWorktreeShell.OpenWorktreeInNewWindow(string workspacePath) => OpenedInNewWindow.Add(workspacePath);
+        void IGitWorktreeShell.OpenWorktreeInNewWindow(string workspacePath)
+        {
+            if (WindowProblem is { } problem) throw new InvalidOperationException(problem);
+            OpenedInNewWindow.Add(workspacePath);
+        }
+
         bool IGitWorktreeShell.CopyWorktreeText(string text) => true;
         Task<string?> IGitWorktreeShell.BrowseWorktreeFolderAsync(string? initialDirectory) => Task.FromResult<string?>(null);
 

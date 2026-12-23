@@ -27,6 +27,7 @@ public sealed partial class ShowcaseViewModel : ObservableObject, ISampleDataHos
     private readonly IUiDispatcher _dispatcher;
     private readonly IMessenger _messenger;
     private readonly CancellationTokenSource _lifetime;
+    private readonly string _root, _project;
     private CancellationTokenSource? _render;
     private PreviewReferenceSet? _references;
     private PreviewSnapshot? _snapshot;
@@ -42,10 +43,14 @@ public sealed partial class ShowcaseViewModel : ObservableObject, ISampleDataHos
         _messenger = messenger;
         _lifetime = CancellationTokenSource.CreateLinkedTokenSource(host.Lifetime);
         ViewPath = viewPath;
+        // Asked for once: another solution may be opened while this window stays, and what is made here belongs to this one.
+        _root = host.DocumentationRoot(viewPath);
+        _project = host.ProjectDirectory(viewPath);
         ShowcaseSubject view = new(Path.GetFileNameWithoutExtension(viewPath), "This view");
         Subjects = [view, .. host.ShowcaseControls(viewPath)];
         Subject = Subjects.FirstOrDefault(subject => controlType is not null && subject.ControlType == controlType) ?? view;
         Sample = Subject.Sample ?? "";
+        Files = UsageFiles.For(_root, Subject.Name);
         _client.Disconnected += Disconnected;
         messenger.Register<ShowcaseViewModel, UsagePublishedMessage>(this, static (showcase, message) => showcase.Published(message));
         Title = UsageDraft.Title(Subject.Name);
@@ -106,13 +111,20 @@ public sealed partial class ShowcaseViewModel : ObservableObject, ISampleDataHos
     public async Task OpenAsync()
     {
         _opened = true;
-        await LoadScriptAsync();
-        await RenderAsync(live: true);
+        if (await LoadScriptAsync()) await RenderAsync(live: true);
+    }
+
+    partial void OnSubjectChanging(ShowcaseSubject value)
+    {
+        if (_opened && !_disposed) KeepDraft();
     }
 
     partial void OnSubjectChanged(ShowcaseSubject value)
     {
         if (!_opened || _disposed) return;
+        // Nothing of the former subject stays while the new one's script is read.
+        _recordedSteps = [];
+        UseRecordedStepsCommand.NotifyCanExecuteChanged();
         Sample = value.Sample ?? "";
         _sizeChosen = false;
         SetSize(ControlSize.Width, ControlSize.Height);
@@ -122,8 +134,7 @@ public sealed partial class ShowcaseViewModel : ObservableObject, ISampleDataHos
     private async Task ReopenAsync()
     {
         ShowsVideo = false;
-        await LoadScriptAsync();
-        await RenderAsync(live: true);
+        if (await LoadScriptAsync()) await RenderAsync(live: true);
     }
 
     partial void OnViewWidthChanged(double value) => SizeChosen();
@@ -150,18 +161,27 @@ public sealed partial class ShowcaseViewModel : ObservableObject, ISampleDataHos
         }
     }
 
+    private bool CanRefresh() => !IsWorking;
+
     /// <summary>Shows the view as the editor has it now, from its start.</summary>
-    [RelayCommand]
-    private Task RefreshAsync()
+    [RelayCommand(CanExecute = nameof(CanRefresh), AllowConcurrentExecutions = true)]
+    private async Task RefreshAsync()
     {
         _references = null;
-        return RenderAsync(live: true);
+        if (ScriptProblem is not null)
+        {
+            // The file may have been corrected by now. What was written meanwhile is not lost.
+            KeepDraft();
+            if (!await LoadScriptAsync()) return;
+        }
+        await RenderAsync(live: true);
     }
 
     /// <summary>Draws the view anew. With <paramref name="pause"/> a later change that follows at once replaces this one.</summary>
     private async Task<PreviewSnapshot?> RenderAsync(bool live, bool pause = false, CancellationToken cancellationToken = default)
     {
-        if (_disposed || IsRecording) return null;
+        // A new picture of the view would end the recording of it.
+        if (_disposed || IsRecording || IsMakingVideo && live) return null;
         _render?.Cancel();
         using var render = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token, cancellationToken);
         _render = render;
@@ -310,12 +330,14 @@ public sealed partial class ShowcaseViewModel : ObservableObject, ISampleDataHos
     public async ValueTask DisposeAsync()
     {
         if (_disposed) return;
+        KeepDraft();
         _disposed = true;
         _messenger.UnregisterAll(this);
         _client.Disconnected -= Disconnected;
         EndLive();
         await _lifetime.CancelAsync();
         await _client.DisposeAsync();
+        await _keeping;
         DeletePlayed();
         _lifetime.Dispose();
     }

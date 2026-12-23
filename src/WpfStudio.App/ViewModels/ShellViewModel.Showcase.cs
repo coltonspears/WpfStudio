@@ -7,6 +7,7 @@ using WpfStudio.App.Features.QuickLook;
 using WpfStudio.App.Features.Showcase;
 using WpfStudio.App.Features.Snapshots;
 using WpfStudio.Contracts;
+using WpfStudio.Core;
 using WpfStudio.Core.Agents;
 using WpfStudio.Core.Imaging.SnapshotCompare;
 using WpfStudio.Core.Wpf.Usage;
@@ -19,6 +20,9 @@ namespace WpfStudio.App.ViewModels;
 public sealed partial class ShellViewModel : IShowcaseHost, IDesignerShowcaseHost
 {
     private readonly Dictionary<string, ShowcaseViewModel> _showcases = new(StringComparer.OrdinalIgnoreCase);
+    private Task _closingShowcases = Task.CompletedTask;
+    private WorkspaceStateStore<UsageScript>? _usageDrafts;
+    private WorkspaceStateStore<UsageScript> UsageDrafts => _usageDrafts ??= new("showcase-drafts", _paths.DataDirectory);
 
     /// <summary>A showcase was opened, or asked for again: show its window.</summary>
     public event Action<ShowcaseViewModel>? ShowcaseRequested;
@@ -57,8 +61,25 @@ public sealed partial class ShellViewModel : IShowcaseHost, IDesignerShowcaseHos
     internal void CloseShowcase(ShowcaseViewModel showcase)
     {
         _showcases.Remove(showcase.ViewPath);
-        showcase.DisposeAsync().AsTask().Forget(ReportBackgroundFault);
+        _closingShowcases = CloseAfterAsync(_closingShowcases);
+
+        async Task CloseAfterAsync(Task former)
+        {
+            try { await showcase.DisposeAsync(); }
+            catch (Exception exception) { ReportBackgroundFault(exception); }
+            await former;
+        }
     }
+
+    /// <summary>Closing a showcase keeps what was written in it, which has to be done before the program ends.</summary>
+    private Task CloseShowcasesAsync()
+    {
+        foreach (var showcase in _showcases.Values.ToArray()) CloseShowcase(showcase);
+        return _closingShowcases;
+    }
+
+    async Task<UsageScript?> IShowcaseHost.ReadUsageDraftAsync(string folder, CancellationToken cancellationToken) => (await UsageDrafts.LoadAsync(folder, cancellationToken)).FirstOrDefault();
+    Task IShowcaseHost.KeepUsageDraftAsync(string folder, UsageScript? draft) => UsageDrafts.SaveAsync(folder, draft is null ? [] : [draft]);
 
     ViewSnapshotSource IShowcaseHost.ShowcaseSource(string viewPath)
     {
@@ -81,8 +102,12 @@ public sealed partial class ShellViewModel : IShowcaseHost, IDesignerShowcaseHos
 
     string IShowcaseHost.DocumentationRoot(string viewPath) => DocumentationRootOf(viewPath);
 
-    private string DocumentationRootOf(string viewPath) => ((IViewSnapshotHost)this).SolutionDirectory
-        ?? Path.GetDirectoryName(Projects.FirstOrDefault(project => project.Files.Any(file => IsPath(file.Path, viewPath)))?.ProjectPath ?? viewPath) ?? "";
+    string IShowcaseHost.ProjectDirectory(string viewPath) => ProjectDirectoryOf(viewPath);
+
+    private string DocumentationRootOf(string viewPath) => ((IViewSnapshotHost)this).SolutionDirectory ?? ProjectDirectoryOf(viewPath);
+
+    private string ProjectDirectoryOf(string viewPath) =>
+        Path.GetDirectoryName(Projects.FirstOrDefault(project => project.Files.Any(file => IsPath(file.Path, viewPath)))?.ProjectPath ?? viewPath) ?? "";
 
     Task IShowcaseHost.AskAgentForUsageAsync(string viewPath, string? controlType) => GuardAsync(() =>
     {

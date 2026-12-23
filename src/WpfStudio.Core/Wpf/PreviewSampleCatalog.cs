@@ -21,7 +21,7 @@ public static class PreviewSampleCatalog
     public const int MaximumValues = 100;
     private const int MaximumLength = 262144;
     private const int MaximumText = 4000;
-    private static readonly JsonDocumentOptions Reading = new() { MaxDepth = 8, CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
+    private static readonly JsonDocumentOptions Reading = new() { MaxDepth = 8, AllowDuplicateProperties = false, CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
     private static readonly JsonSerializerOptions Writing = new() { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     public static async Task<PreviewSampleCatalogResult> LoadAsync(string? projectDirectory, CancellationToken token = default)

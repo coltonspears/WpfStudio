@@ -110,6 +110,8 @@ public sealed partial class SolutionSwitcherViewModel(ISolutionSwitcherHost host
             }
             foreach (var row in _all)
                 row.Branch = await Task.Run(() => SessionGitHead.FindHeadFile(row.FullPath) is { } head ? SessionGitHead.Describe(head) : null, token);
+            // What was typed in the meantime could not be looked for in the branches.
+            if (Filter.Length > 0) ShowMatches();
         }
         catch (OperationCanceledException) { }
     }

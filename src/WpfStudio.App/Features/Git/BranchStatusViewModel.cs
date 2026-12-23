@@ -57,7 +57,10 @@ public sealed partial class BranchStatusViewModel : ObservableObject, IDisposabl
         _host = host;
         git.PropertyChanged += GitChanged;
         git.RepositoryChanged += HeadMayHaveChanged;
+        foreach (var command in RemoteCommands) command.CanExecuteChanged += RemoteCommandsChanged;
     }
+
+    private IEnumerable<IAsyncRelayCommand> RemoteCommands => [Git.FetchCommand, Git.PullWithModeCommand, Git.PushCommand];
 
     /// <summary>The Git pane's view model: its counts, stashes, errors and busy state show here too.</summary>
     public GitViewModel Git { get; }
@@ -175,6 +178,8 @@ public sealed partial class BranchStatusViewModel : ObservableObject, IDisposabl
         _worktrees = [];
         Worktrees.Clear();
         Branches.Clear();
+        StartPoints.Clear();
+        StartPoint = null;
         ClearRefusal();
         Section = BranchStatusSection.Branches;
         var token = Restart(ref _read);
@@ -237,6 +242,8 @@ public sealed partial class BranchStatusViewModel : ObservableObject, IDisposabl
     {
         if (!value) return;
         Text = "";
+        // The current branch may be another one by now; reading the repository fills it in.
+        StartPoint = null;
         ClearRefusal();
         LoadAsync().Forget(_host.ReportBackgroundFault);
     }
@@ -325,7 +332,12 @@ public sealed partial class BranchStatusViewModel : ObservableObject, IDisposabl
         if (args.PropertyName is nameof(GitViewModel.IsBusy) or nameof(GitViewModel.RepositoryRoot) or nameof(GitViewModel.Tracking) or nameof(GitViewModel.ChangeCount))
         {
             // The refresh that ends an action replaces the branches and the stashes.
-            if (args.PropertyName == nameof(GitViewModel.IsBusy) && !Git.IsBusy && IsOpen) ShowRepository();
+            if (args.PropertyName == nameof(GitViewModel.IsBusy) && !Git.IsBusy && IsOpen)
+            {
+                ShowRepository();
+                // The popup opened while the Git pane was still loading the repository, so there was nothing to read worktrees from.
+                if (_worktrees.Count == 0 && !IsLoading && Git.RepositoryRoot is not null) LoadAsync().Forget(_host.ReportBackgroundFault);
+            }
             NotifyState();
         }
         else if (args.PropertyName == nameof(GitViewModel.StashesHeading)) OnPropertyChanged(nameof(StashesLabel));
@@ -394,6 +406,26 @@ public sealed partial class BranchStatusViewModel : ObservableObject, IDisposabl
             changesFiles: start is not null && start != Git.Branch);
     }
 
+    private bool CanFetch() => Git.FetchCommand.CanExecute(null);
+    private bool CanPull() => Git.PullWithModeCommand.CanExecute(null);
+    private bool CanPush() => Git.PushCommand.CanExecute(null);
+
+    [RelayCommand(CanExecute = nameof(CanFetch))]
+    private Task FetchAsync() => RunGitAsync(Git.FetchCommand);
+
+    [RelayCommand(CanExecute = nameof(CanPull))]
+    private Task PullAsync() => RunGitAsync(Git.PullWithModeCommand);
+
+    [RelayCommand(CanExecute = nameof(CanPush))]
+    private Task PushAsync() => RunGitAsync(Git.PushCommand);
+
+    private void RemoteCommandsChanged(object? sender, EventArgs args)
+    {
+        FetchCommand.NotifyCanExecuteChanged();
+        PullCommand.NotifyCanExecuteChanged();
+        PushCommand.NotifyCanExecuteChanged();
+    }
+
     private bool CanContinue() => CanAct && IsBlockedByChanges && _refused is not null;
 
     /// <summary>Goes on with the refused switch and applies the uncommitted changes on the other branch.</summary>
@@ -414,9 +446,10 @@ public sealed partial class BranchStatusViewModel : ObservableObject, IDisposabl
             var stashed = await _service.StashAsync(root, StashNote(label), includeUntracked: false, keepIndex: false, token);
             try
             {
-                return stashed + "\n" + await action(token);
+                // Cancelling here would leave the files in the stash without a word.
+                return stashed + "\n" + await action(CancellationToken.None);
             }
-            catch (Exception exception) when (exception is not OperationCanceledException)
+            catch (Exception exception)
             {
                 throw GitFilesChanged.Set(new InvalidOperationException($"{exception.Message}\n\nYour changes were stashed as \"{StashNote(label)}\" before this failed. Pop that stash to get them back.", exception));
             }
@@ -438,24 +471,17 @@ public sealed partial class BranchStatusViewModel : ObservableObject, IDisposabl
     [RelayCommand(CanExecute = nameof(CanUseStash))]
     private Task DropStashAsync(GitStash? stash) => RunStashAsync(stash, Git.DropStashCommand);
 
-    /// <summary>The Git pane's own command, on the stash whose button was pressed.</summary>
-    private async Task RunStashAsync(GitStash? stash, IAsyncRelayCommand command)
+    private Task RunStashAsync(GitStash? stash, IAsyncRelayCommand command)
     {
-        ClearRefusal();
         Git.SelectedStash = stash;
-        await command.ExecuteAsync(null);
-        Error = Git.Error;
+        return RunGitAsync(command);
     }
 
     private bool CanStashChanges() => CanAct && Git.StashChangesCommand.CanExecute(null);
 
+    /// <summary>All the changes, whatever the Git pane's own option to keep the staged ones says: that one does not show here.</summary>
     [RelayCommand(CanExecute = nameof(CanStashChanges))]
-    private async Task StashChangesAsync()
-    {
-        ClearRefusal();
-        await Git.StashChangesCommand.ExecuteAsync(null);
-        Error = Git.Error;
-    }
+    private Task StashChangesAsync() => RunGitAsync(() => Git.PutAsideAsync(keepStaged: false, CancellationToken.None));
 
     // ------------------------------------------------------------------ Worktrees
 
@@ -499,6 +525,7 @@ public sealed partial class BranchStatusViewModel : ObservableObject, IDisposabl
         if (workspace is null)
         {
             Error = $"No solution or project was found in {GitWorktreePaths.Normalize(worktree)}: not at the same place as this window's, nor at its top.";
+            Reopen();
             return;
         }
         IsOpen = false;
@@ -514,7 +541,7 @@ public sealed partial class BranchStatusViewModel : ObservableObject, IDisposabl
         catch (Exception exception) when (exception is InvalidOperationException or Win32Exception or IOException)
         {
             Error = "Another window could not start: " + exception.Message;
-            IsOpen = true;
+            Reopen();
         }
     }
 
@@ -527,6 +554,30 @@ public sealed partial class BranchStatusViewModel : ObservableObject, IDisposabl
     }
 
     // ------------------------------------------------------------------ Running an action
+
+    private Task RunGitAsync(IAsyncRelayCommand command) => RunGitAsync(() => command.ExecuteAsync(null));
+
+    /// <summary>Runs an action of the Git pane. The popup says why it did not work, as the pane may not be on screen.</summary>
+    private async Task RunGitAsync(Func<Task> action)
+    {
+        ClearRefusal();
+        var conflicts = Git.ConflictCount;
+        await action();
+        Error = Git.Error;
+        if (HasError) Reopen();
+        else await ShowConflictsAsync(conflicts);
+    }
+
+    /// <summary>
+    /// Changes that were put back or pulled in can conflict with the files there. That is no failure to Git, but the files now hold
+    /// conflict markers, so the pane that resolves them opens.
+    /// </summary>
+    private Task ShowConflictsAsync(int before)
+    {
+        if (Git.ConflictCount <= before) return Task.CompletedTask;
+        IsOpen = false;
+        return _host.ShowGitTabAsync(GitViewModel.ChangesTab);
+    }
 
     private void ClearRefusal()
     {
@@ -542,6 +593,7 @@ public sealed partial class BranchStatusViewModel : ObservableObject, IDisposabl
     private async Task<bool> ChangeAsync(string label, Func<CancellationToken, Task<string>> action, bool changesFiles = true)
     {
         ClearRefusal();
+        var conflicts = Git.ConflictCount;
         var done = false;
         await Operations.MutateAsync(label, async token =>
         {
@@ -561,20 +613,26 @@ public sealed partial class BranchStatusViewModel : ObservableObject, IDisposabl
         if (done)
         {
             IsOpen = false;
+            await ShowConflictsAsync(conflicts);
             return true;
         }
         IsBlockedByChanges = _refused is not null;
         Error = IsBlockedByChanges ? "You have uncommitted changes. Bring them to the other branch, or leave them here in a stash." : Git.Error;
-        // Saving documents may have asked something, which closes the popup.
-        if (Error.Length > 0 && !IsOpen) Reopen();
+        if (HasError) Reopen();
         return false;
     }
 
-    /// <summary>Shows the popup again with what it said, without starting over as opening it does.</summary>
+    /// <summary>
+    /// Shows the popup with what it said and what was typed, without starting over as opening it does. A question that was asked on
+    /// the way, such as whether to save, closes it.
+    /// </summary>
     private void Reopen()
     {
-        var (error, blocked, refused) = (Error, IsBlockedByChanges, _refused);
+        if (IsOpen) return;
+        var (error, blocked, refused, text, start) = (Error, IsBlockedByChanges, _refused, Text, StartPoint);
         IsOpen = true;
+        Text = text;
+        StartPoint = start;
         _refused = refused;
         Error = error;
         IsBlockedByChanges = blocked;
@@ -583,6 +641,7 @@ public sealed partial class BranchStatusViewModel : ObservableObject, IDisposabl
     public void Dispose()
     {
         Git.PropertyChanged -= GitChanged;
+        foreach (var command in RemoteCommands) command.CanExecuteChanged -= RemoteCommandsChanged;
         Git.RepositoryChanged -= HeadMayHaveChanged;
         _read?.Cancel();
         _load?.Cancel();

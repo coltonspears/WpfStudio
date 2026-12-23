@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.Messaging;
+using WpfStudio.App.Features.Designer;
 using WpfStudio.App.Features.Showcase;
 using WpfStudio.App.Features.Snapshots;
 using WpfStudio.Contracts;
@@ -189,6 +190,131 @@ public sealed class ShowcaseViewModelTests : IAsyncLifetime
         Assert.Equal(("What the order costs.", 640d, 480d), (Assert.Single(kept.Properties!).Description, kept.Width, kept.Height));
     }
 
+    private async Task ChooseAsync(int subject)
+    {
+        int requests = _preview.Requests.Count;
+        _showcase.Subject = _showcase.Subjects[subject];
+        await UntilAsync(() => _preview.Requests.Count > requests && !_showcase.IsBusy);
+    }
+
+    [Fact]
+    public async Task StepsNoVideoWasMadeOfAreThereAgainNextTime()
+    {
+        await _showcase.OpenAsync();
+        // Nothing was written, so nothing is kept.
+        await ChooseAsync(1);
+        Assert.Empty(_host.Drafts);
+        _showcase.AddStepCommand.Execute(null);
+        _showcase.Steps[0].Narration = "Three stars.";
+        await ChooseAsync(0);
+        Assert.Empty(_showcase.Steps);
+        Assert.Null(_showcase.DraftNotice);
+        Assert.Equal([Files("Rating").Directory], _host.Drafts.Keys);
+
+        await ChooseAsync(1);
+        Assert.Equal("Three stars.", Assert.Single(_showcase.Steps).Narration);
+        Assert.Contains("your changes from last time", _showcase.DraftNotice, StringComparison.Ordinal);
+        _showcase.Steps[0].Narration = "Four stars.";
+        await _showcase.DisposeAsync();
+
+        await using var next = Create();
+        await next.OpenAsync();
+        next.Subject = next.Subjects[1];
+        await UntilAsync(() => next.HasSteps && !next.IsBusy);
+        Assert.Equal("Four stars.", Assert.Single(next.Steps).Narration);
+        await next.MakeVideoCommand.ExecuteAsync(null);
+        Assert.Null(next.DraftNotice);
+        await UntilAsync(() => _host.Drafts.Count == 0);
+        Assert.Equal("Shop.Controls.Rating", (await UsageScript.LoadAsync(Files("Rating").Script))!.Control);
+    }
+
+    [Fact]
+    public async Task AnAgentsVideoLeavesStepsThatAreBeingWrittenAlone()
+    {
+        await _showcase.OpenAsync();
+        _showcase.AddStepCommand.Execute(null);
+        _showcase.Steps[0].Narration = "Mine.";
+        var files = Files("OrderView");
+        await new UsageScript("The agent's", [new("Theirs.")]).SaveAsync(files.Script);
+        await File.WriteAllTextAsync(files.Video, "video");
+        _messenger.Send(new UsagePublishedMessage(this, files.Directory, "OrderView"));
+        Assert.True(_showcase.ShowsVideo);
+        Assert.Equal("Mine.", Assert.Single(_showcase.Steps).Narration);
+        Assert.Contains("still yours", _showcase.DraftNotice, StringComparison.Ordinal);
+
+        await _showcase.DiscardEditsCommand.ExecuteAsync(null);
+        Assert.Equal(("The agent's", "Theirs."), (_showcase.Title, Assert.Single(_showcase.Steps).Narration));
+        Assert.Null(_showcase.DraftNotice);
+        Assert.Empty(_host.Drafts);
+    }
+
+    [Fact]
+    public async Task AScriptThatCannotBeReadIsNotWrittenOver()
+    {
+        var files = Files("OrderView");
+        Directory.CreateDirectory(files.Directory);
+        await File.WriteAllTextAsync(files.Script, """{ "title": "Mine", "steps": [ }""");
+        await _showcase.OpenAsync();
+        Assert.Contains("usage.json", _showcase.ScriptProblem, StringComparison.Ordinal);
+        await _showcase.DraftStepsCommand.ExecuteAsync(null);
+        Assert.True(_showcase.HasSteps);
+        Assert.False(_showcase.MakeVideoCommand.CanExecute(null));
+        await _showcase.AskAgentCommand.ExecuteAsync(null);
+        Assert.Contains("\"Mine\"", await File.ReadAllTextAsync(files.Script), StringComparison.Ordinal);
+
+        // Once it is corrected, what was written meanwhile is still there, as changes to it.
+        await new UsageScript("Mine", [new("One.")]).SaveAsync(files.Script);
+        await _showcase.RefreshCommand.ExecuteAsync(null);
+        Assert.Null(_showcase.ScriptProblem);
+        Assert.Equal(2, _showcase.Steps.Count);
+        Assert.NotNull(_showcase.DraftNotice);
+        Assert.True(_showcase.MakeVideoCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task AnotherSolutionOpenedMeanwhileGetsNoneOfItsFiles()
+    {
+        await _showcase.OpenAsync();
+        _host.Root = Path.Combine(_root, "elsewhere");
+        await _showcase.DraftStepsCommand.ExecuteAsync(null);
+        await _showcase.MakeVideoCommand.ExecuteAsync(null);
+        Assert.True(File.Exists(Files("OrderView").Script));
+        Assert.False(Directory.Exists(_host.Root));
+    }
+
+    [Fact]
+    public async Task AScriptThatArrivesLateIsNotShownForTheNextSubject()
+    {
+        await new UsageScript("Stars", [new("A rating.")], "Shop/OrderView.xaml", Control: "Shop.Controls.Rating").SaveAsync(Files("Rating").Script);
+        await _showcase.OpenAsync();
+        var late = new TaskCompletionSource();
+        _host.Reading = late.Task;
+        _showcase.Subject = _showcase.Subjects[1];
+        _host.Reading = Task.CompletedTask;
+        await ChooseAsync(0);
+        late.SetResult();
+        await Task.Delay(50);
+        Assert.Equal("Order view", _showcase.Title);
+        Assert.Empty(_showcase.Steps);
+    }
+
+    [Fact]
+    public async Task TheViewIsNotDrawnAnewWhileItIsRecorded()
+    {
+        await _showcase.OpenAsync();
+        _showcase.AddStepCommand.Execute(null);
+        _preview.KeepsRecording = true;
+        var making = _showcase.MakeVideoCommand.ExecuteAsync(null);
+        await UntilAsync(() => _preview.Recording is not null);
+        int requests = _preview.Requests.Count;
+        Assert.False(_showcase.RefreshCommand.CanExecute(null));
+        ((ISampleDataHost)_showcase).SampleDataChanged();
+        Assert.Equal(requests, _preview.Requests.Count);
+        _showcase.MakeVideoCancelCommand.Execute(null);
+        await making;
+        Assert.True(_showcase.RefreshCommand.CanExecute(null));
+    }
+
     [Fact]
     public void StepsAreMovedAddedAndNumbered()
     {
@@ -232,9 +358,28 @@ public sealed class ShowcaseViewModelTests : IAsyncLifetime
         public const string View = "<UserControl xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" />";
         public (string, string?)? Asked { get; private set; }
 
-        public ViewSnapshotSource ShowcaseSource(string viewPath) => new(viewPath, View, new(Path.Combine(root, "Shop")), new(SnapshotSettings.DefaultScenario, 800, 600, SizeToRoot: true), null);
+        public ViewSnapshotSource ShowcaseSource(string viewPath) => new(viewPath, View, new(ProjectDirectory(viewPath)), new(SnapshotSettings.DefaultScenario, 800, 600, SizeToRoot: true), null);
         public IReadOnlyList<ShowcaseSubject> ShowcaseControls(string viewPath) => [new("Rating", "Stars", UsageMarkup.For("Rating"), "Shop.Controls")];
-        public string DocumentationRoot(string viewPath) => root;
+        public string Root { get; set; } = root;
+        public Dictionary<string, UsageScript> Drafts { get; } = [];
+        /// <summary>What reading a draft waits for.</summary>
+        public Task Reading { get; set; } = Task.CompletedTask;
+        public string DocumentationRoot(string viewPath) => Root;
+        public string ProjectDirectory(string viewPath) => Path.GetDirectoryName(viewPath)!;
+
+        public async Task<UsageScript?> ReadUsageDraftAsync(string folder, CancellationToken cancellationToken)
+        {
+            await Reading;
+            return Drafts.GetValueOrDefault(folder);
+        }
+
+        public Task KeepUsageDraftAsync(string folder, UsageScript? draft)
+        {
+            if (draft is null) Drafts.Remove(folder);
+            else Drafts[folder] = draft;
+            return Task.CompletedTask;
+        }
+
         public Task AskAgentForSampleDataAsync(string viewPath) => Task.CompletedTask;
         public Task<string?> PickPictureFileAsync(string suggestedName) => Task.FromResult<string?>(null);
         public bool CopyPicture(byte[] png) => true;

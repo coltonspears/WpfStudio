@@ -66,6 +66,16 @@ public sealed class SolutionSwitcherTests : IDisposable
     }
 
     [Fact]
+    public async Task ABranchTypedBeforeTheBranchesAreReadIsStillFound()
+    {
+        var switcher = Open(Add(@"shop\Shop.sln"), Add(@"tools\Tools.sln", "feature/x"));
+        switcher.Filter = "feature/x";
+        await UntilAsync(() => switcher.Solutions.Count == 1);
+        Assert.Equal("Tools", switcher.Solutions[0].Name);
+        Assert.Same(switcher.Solutions[0], switcher.Selected);
+    }
+
+    [Fact]
     public async Task ASolutionThatIsGoneIsTakenOffTheListRatherThanOpened()
     {
         var (shop, gone) = (Add(@"shop\Shop.sln"), Path.Combine(_root, "gone", "Gone.sln"));

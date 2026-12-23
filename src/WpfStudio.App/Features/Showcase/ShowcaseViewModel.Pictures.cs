@@ -11,7 +11,7 @@ public sealed partial class ShowcaseViewModel
 {
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsWorking), nameof(RecordingLabel))]
-    [NotifyCanExecuteChangedFor(nameof(MakeVideoCommand), nameof(ToggleRecordingCommand), nameof(DraftStepsCommand))]
+    [NotifyCanExecuteChangedFor(nameof(MakeVideoCommand), nameof(ToggleRecordingCommand), nameof(DraftStepsCommand), nameof(UseRecordedStepsCommand), nameof(RefreshCommand), nameof(DiscardEditsCommand))]
     public partial bool IsRecording { get; private set; }
 
     [ObservableProperty]

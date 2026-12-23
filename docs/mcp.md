@@ -8,11 +8,11 @@ The server is **off until you turn it on**, listens on this computer only, and a
 
 ![Settings, Agents: the server running, its address and token, what an agent may do, and the setup text for a client](images/mcp/agents-settings.png)
 
-The picture was drawn in a test harness that registers the tracing and workspace tools, hence 22 tools, and before the Build and test level existed. The application registers every tool set below: 82 tools at the default levels, 87 with every level on.
+The picture was drawn in a test harness that registers the tracing and workspace tools, hence 22 tools, and before the Build and test level existed. The application registers every tool set below: 85 tools at the default levels, 90 with every level on.
 
 ## Turn it on and connect a client
 
-1. Open **Tools > Agents (MCP server)…** (in the command palette, **Agents and MCP server settings**), which is **Settings > Agents**.
+1. Open **Tools > Agents > MCP server…** (in the command palette, **Agents and MCP server settings**), which is **Settings > MCP server**. What agents may do is on the **Permissions** page below it, the list of tools on **Tools**, and their calls on **Activity**.
 2. Tick **Run the MCP server while WpfStudio is open**. The page shows **Running** and how many tools are offered. The choice is remembered, so the server starts with WpfStudio from then on.
 3. Under **Connect a client**, pick your client and press **Copy**. On screen the token is shown as dots until you choose **Reveal**, so use **Copy** rather than selecting the text: the copied text contains the real token.
 
@@ -197,11 +197,14 @@ The debugger is the IDE's own, for .NET 5 and later. What the tools set and step
 
 ### WPF views
 
-These tools let an agent see the view it is changing. All six only read, and none starts, stops or changes your application.
+These tools let an agent see the view it is changing, and document it. None starts, stops or changes your application, and all but two only read.
 
 | Tool | Level | What it does |
 | --- | --- | --- |
 | `xaml_preview_render` | Read | Render a `.xaml` file of the open solution as the designer does and attach the picture as a PNG, with the render's errors and warnings, the elements it has and where its design-time data came from. The text is the editor's when the file is open, unsaved edits included. `source` mode (the default) uses the project's last build for its own types; `compiled` mode activates the built view with its code-behind. Optional `width` and `height` (32 to 2,048 pixels; without them the view's `d:DesignWidth` and `d:DesignHeight`, else 960 by 640) and a `scenario` from the project's `wpfstudio.preview.json`. A picture over 3 MB is left out, and the result says to ask for a smaller one |
+| `xaml_usage_describe` | Read | What a [usage video](control-showcase.md) can do with a view, or with a control of its project shown in a line of markup: a picture, the parts that can be clicked, typed into or selected in with the names to call them by, the control's properties, the properties of its data, the voices installed, and the script and page made before |
+| `xaml_usage_video` | Control | Play steps in a fresh view and make a narrated video of them, with captions, a picture of each step and a page about the control, in `docs/controls/<name>` beside the solution. `steps` holds what is said and done in each; what is left out stays as the last script had it. Returns which steps could not be done and why, and one picture with the end of every step. Sends progress for each step |
+| `xaml_sample_values` | Control | List the members a view shows from generated data, with their types and values, and write better values for some into the project's [`wpfstudio.samples.json`](xaml-preview-scenarios.md#sample-states-and-values) |
 | `xaml_diagnostics` | Read | XAML problems from the IDE's analysis, each with file, line, rule, severity and a category: `binding` (a path the DataContext does not have), `resource` (a key that cannot be resolved, duplicates, cycles), `accessibility` (the `WSA` rules), `unused` (namespace aliases), `syntax` (markup and XAML compiler errors) or `other`. For one file it analyses that file now; for a folder, or with no path, it lists what the Problems pane holds for the solution's XAML files. Errors first, filtered and paged |
 | `wpf_key_map` | Read | The keyboard map of the WPF app the solution builds, read from its XAML and C# without a build (open files as the editor has them): `KeyBinding` and `MouseBinding` in markup and code, the gestures of the app's own routed commands, WPF's commands' gestures where a `CommandBinding` takes them up, menu `InputGestureText` and access keys, each with what it does, file, line and where it works. Also their problems (the `XAMLKEY` rules and `WSA005`), each with a fix. `project` and `root` narrow it to a project or a window or view, `findingsOnly` leaves the keys out, and `freeWith` (`Ctrl`, `Ctrl+Shift`, `none`...) returns which of A–Z, 0–9 and F1–F12 are free with those modifiers and what uses the others. At most 300 keys and 100 problems; `truncated` says when something was left out |
 | `live_visual_tree` | Read | The element tree of the app running under Live XAML, read fresh, as the pane's **Refresh** does: id, type, `x:Name`, child count, bounds, window and the XAML line the element came from when the build recorded it. Bounded by `depth` (6 by default) and `maxNodes` (150 by default, at most 1,000); `root` drills into an element, `search` finds elements by type or name at any depth, `logical` switches to the logical tree |

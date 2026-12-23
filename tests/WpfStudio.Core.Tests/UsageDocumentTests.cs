@@ -63,6 +63,55 @@ public sealed class UsageDocumentTests : IDisposable
         Assert.Equal(folder + ".mp4", Path.GetFileName(files.Video));
     }
 
+    private Task<UsageFiles> FindAsync(string name, string view, string? control = null, string project = "Shop") =>
+        UsageFiles.FindAsync(_folder, UsageOwner.Of(_folder, name, Path.Combine(_folder, view), control, Path.Combine(_folder, project)));
+
+    private async Task WriteViewAsync(string view)
+    {
+        string path = Path.Combine(_folder, view);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        await File.WriteAllTextAsync(path, "<Window />");
+    }
+
+    [Fact]
+    public async Task TwoViewsOfOneNameHaveFoldersOfTheirOwn()
+    {
+        await WriteViewAsync("Shop/MainWindow.xaml");
+        var first = await FindAsync("MainWindow", "Shop/MainWindow.xaml");
+        Assert.Equal("MainWindow", first.Name);
+        await (Script with { View = "Shop/MainWindow.xaml" }).SaveAsync(first.Script);
+        Assert.Equal(first, await FindAsync("MainWindow", "Shop/MainWindow.xaml"));
+
+        var second = await FindAsync("MainWindow", "Admin/MainWindow.xaml", project: "Admin");
+        Assert.Equal("MainWindow-Admin", second.Name);
+        await (Script with { View = "Admin/MainWindow.xaml" }).SaveAsync(second.Script);
+        File.Delete(first.Script);
+        Assert.Equal(second, await FindAsync("MainWindow", "Admin/MainWindow.xaml", project: "Admin"));
+    }
+
+    [Fact]
+    public async Task AScriptStaysWithAViewThatWasMovedAndWithTheControlItDeclares()
+    {
+        await WriteViewAsync("Shop/Views/OrderView.xaml");
+        var files = await FindAsync("OrderView", "Shop/Views/OrderView.xaml");
+        await (Script with { View = "Shop/OrderView.xaml" }).SaveAsync(files.Script);
+        Assert.Equal(files, await FindAsync("OrderView", "Shop/Views/OrderView.xaml"));
+        Assert.Equal(files, await FindAsync("OrderView", "Shop/MainWindow.xaml", "Shop.OrderView"));
+        Assert.Equal("Admin.OrderView", (await FindAsync("OrderView", "Admin/MainWindow.xaml", "Admin.OrderView", "Admin")).Name);
+    }
+
+    [Fact]
+    public async Task ControlsOfOneNameAreToldApartByTheirNamespace()
+    {
+        var files = await FindAsync("Rating", "Shop/MainWindow.xaml", "Shop.Rating");
+        await (Script with { View = "Shop/MainWindow.xaml", Control = "Shop.Rating" }).SaveAsync(files.Script);
+        // Shown from another view it is still the same control.
+        Assert.Equal(files, await FindAsync("Rating", "Shop/OrderView.xaml", "Shop.Rating"));
+        Assert.Equal("Shop.Old.Rating", (await FindAsync("Rating", "Shop/MainWindow.xaml", "Shop.Old.Rating")).Name);
+        await File.WriteAllTextAsync(files.Script, "{");
+        Assert.Equal(files, await FindAsync("Rating", "Shop/MainWindow.xaml", "Shop.Old.Rating"));
+    }
+
     [Fact]
     public void CaptionsFollowTheStepsOfTheVideo()
     {

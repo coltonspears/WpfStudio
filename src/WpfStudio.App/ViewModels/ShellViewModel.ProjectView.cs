@@ -15,16 +15,13 @@ public sealed partial class ShellViewModel
     private WorkspaceStateStore<ProjectView>? _projectViews;
     private WorkspaceStateStore<ProjectView> ProjectViews => _projectViews ??= new("project-view", _paths.DataDirectory);
 
-    private void InitializeProjectView() => Explorer.ProjectViewChanged += view =>
-    {
-        if (Workspace is { } workspace)
-            ProjectViews.SaveAsync(workspace.Path, [view], _lifetime.Token).Forget(ReportBackgroundFault);
-    };
+    private void InitializeProjectView() => Explorer.ProjectViewChanged += (workspacePath, view) =>
+        ProjectViews.SaveAsync(workspacePath, [view], _lifetime.Token).Forget(ReportBackgroundFault);
 
     private async Task ReadProjectViewAsync(string workspacePath)
     {
         var saved = await ProjectViews.LoadAsync(workspacePath, _lifetime.Token);
-        Explorer.UseProjectView(saved.FirstOrDefault() ?? ProjectView.Everything);
+        Explorer.UseProjectView(saved.FirstOrDefault() ?? ProjectView.Everything, workspacePath);
     }
 
     /// <summary>Focuses Solution Explorer on the project being worked in: the active file's, the selected one, or the startup project.</summary>

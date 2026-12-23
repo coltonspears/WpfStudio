@@ -15,8 +15,11 @@ public sealed partial class SolutionExplorerViewModel
     /// <summary>The projects <see cref="ProjectRows"/> was filled from, to tell a change of the view from a change of the solution.</summary>
     private IReadOnlyList<string> _listedProjects = [];
 
-    /// <summary>Raised when the user changes the view, so that the shell can save it for this workspace.</summary>
-    internal event Action<ProjectView>? ProjectViewChanged;
+    /// <summary>The workspace <see cref="ProjectView"/> belongs to. While another one loads this is already the new one, before the shell has moved to it.</summary>
+    private string? _projectViewWorkspace;
+
+    /// <summary>Raised when the user changes the view of a workspace, so that the shell can save it for that workspace.</summary>
+    internal event Action<string, ProjectView>? ProjectViewChanged;
 
     /// <summary>What the user pinned, hid and focused on. It can name projects the solution does not have at the moment.</summary>
     [ObservableProperty]
@@ -76,9 +79,10 @@ public sealed partial class SolutionExplorerViewModel
 
     internal bool IsProjectShown(string path) => EffectiveProjectView.IsShown(path);
 
-    /// <summary>Applies the view saved for the workspace that is about to load.</summary>
-    internal void UseProjectView(ProjectView view)
+    /// <summary>Applies the view saved for the workspace that is about to load; null when there is none.</summary>
+    internal void UseProjectView(ProjectView view, string? workspacePath)
     {
+        _projectViewWorkspace = workspacePath;
         ProjectView = view;
         RefreshProjectViewState();
     }
@@ -112,7 +116,8 @@ public sealed partial class SolutionExplorerViewModel
         if (view == ProjectView)
             return;
         ProjectView = view;
-        ProjectViewChanged?.Invoke(view);
+        if (_projectViewWorkspace is { } workspace)
+            ProjectViewChanged?.Invoke(workspace, view);
         if (_projects.Count > 0 || SolutionProjects.Count > 0)
             Rebuild(keepState: true);
         else

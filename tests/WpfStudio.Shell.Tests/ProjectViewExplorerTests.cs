@@ -9,6 +9,7 @@ namespace WpfStudio.Shell.Tests;
 public sealed class ProjectViewExplorerTests
 {
     private static readonly string Root = Path.Combine(Path.GetTempPath(), "Shop");
+    private static readonly string Workspace = Path.Combine(Root, "Shop.sln");
     private static string PathOf(string name) => Path.Combine(Root, name, name + ".csproj");
 
     private static WorkspaceProject Project(string name, string[] files, params string[] references) =>
@@ -18,7 +19,7 @@ public sealed class ProjectViewExplorerTests
 
     private static (SolutionExplorerViewModel Explorer, Host Host) Open(params string[] unloaded)
     {
-        var host = new Host { WorkspacePath = Path.Combine(Root, "Shop.sln") };
+        var host = new Host { WorkspacePath = Workspace };
         var projects = new ObservableCollection<WorkspaceProject>
         {
             Project("Web", ["Start.cs"], "library"), Project("App", ["Program.cs"], "Library"), Project("Library", ["Catalog.cs"], "Core"), Project("Core", ["Money.cs"])
@@ -28,6 +29,7 @@ public sealed class ProjectViewExplorerTests
             SolutionProjects = [.. projects.Select(project => project.ProjectPath), .. unloaded.Select(PathOf)],
             SolutionPath = host.WorkspacePath
         };
+        explorer.UseProjectView(ProjectView.Everything, Workspace);
         explorer.AttachFileOperations();
         explorer.Rebuild(keepState: false);
         return (explorer, host);
@@ -52,7 +54,11 @@ public sealed class ProjectViewExplorerTests
     {
         var (explorer, _) = Open();
         var saved = new List<ProjectView>();
-        explorer.ProjectViewChanged += saved.Add;
+        explorer.ProjectViewChanged += (workspace, view) =>
+        {
+            Assert.Equal(Workspace, workspace);
+            saved.Add(view);
+        };
         var web = Assert.Single(Assert.Single(explorer.Nodes).Children, node => node.Name == "Web");
         web.IsSelected = true;
         explorer.SelectedNode = web;
@@ -168,11 +174,15 @@ public sealed class ProjectViewExplorerTests
         var (explorer, _) = Open();
         explorer.FocusOnProjects([PathOf("App")]);
         var saves = 0;
-        explorer.ProjectViewChanged += _ => saves++;
+        explorer.ProjectViewChanged += (_, _) => saves++;
 
         explorer.Clear();
 
         Assert.Same(ProjectView.Everything, explorer.ProjectView);
+        Assert.Equal(0, saves);
+
+        // Until the next solution's view is read there is none to change: saving would replace what one of the two has.
+        explorer.ToggleOnlyPinnedCommand.Execute(null);
         Assert.Equal(0, saves);
     }
 

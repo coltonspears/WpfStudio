@@ -653,6 +653,7 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         FileGroups.Picker.PropertyChanged -= OverlayFormChanged; Breakpoints.Settings.PropertyChanged -= OverlayFormChanged;
         Breakpoints.Dispose();
         BranchStatus.Dispose();
+        await CloseShowcasesAsync();
         Solutions.Dispose();
         Features.Dispose();
         Updates.Dispose();

@@ -147,6 +147,18 @@
             <StackPanel IsEnabled="{Binding IsMakingVideo, Converter={StaticResource Not}}">
               <TextBlock Text="Show how it is used" Style="{StaticResource PaneHeading}" />
               <TextBlock Text="Each step does something in the view while its text is read aloud. The video, its pictures and a page about the control are kept in docs/controls." Style="{StaticResource Caption}" Margin="0,4,0,10" />
+              <Border Background="{DynamicResource WarningSoftBrush}" CornerRadius="6" Padding="10,8" Margin="0,0,0,10" Visibility="{Binding ScriptProblem, Converter={StaticResource Presence}}">
+                <StackPanel>
+                  <TextBlock Text="{Binding ScriptProblem}" TextWrapping="Wrap" />
+                  <Button Content="Open the file" Command="{Binding OpenScriptCommand}" HorizontalAlignment="Left" Margin="0,8,0,0" ToolTip="Open the kept script in the editor" />
+                </StackPanel>
+              </Border>
+              <Border Background="{DynamicResource AccentSoftBrush}" CornerRadius="6" Padding="10,8" Margin="0,0,0,10" Visibility="{Binding DraftNotice, Converter={StaticResource Presence}}">
+                <StackPanel>
+                  <TextBlock Text="{Binding DraftNotice}" TextWrapping="Wrap" />
+                  <Button Content="Discard my changes" Command="{Binding DiscardEditsCommand}" HorizontalAlignment="Left" Margin="0,8,0,0" ToolTip="Go back to the steps the last video was made of. Your changes are not kept." />
+                </StackPanel>
+              </Border>
               <WrapPanel Margin="-2,0,0,8">
                 <Button Content="Document with the agent" Command="{Binding AskAgentCommand}" c:Ui.Icon="Chat" ToolTip="Ask your coding agent to try the control, write the steps and what is said, and make the video. You read the request before you send it." />
                 <Button Content="Draft the steps" Command="{Binding DraftStepsCommand}" Style="{StaticResource QuietButton}" c:Ui.Icon="Bulb" ToolTip="Start with a step for everything that can be used in the view. This replaces the steps below." />

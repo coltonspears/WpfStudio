@@ -1,5 +1,6 @@
 using System.IO;
 using WpfStudio.App.Features.Snapshots;
+using WpfStudio.Core.Wpf.Usage;
 
 namespace WpfStudio.App.Features.Showcase;
 
@@ -26,6 +27,12 @@ public interface IShowcaseHost
     IReadOnlyList<ShowcaseSubject> ShowcaseControls(string viewPath);
     /// <summary>The folder whose docs/controls keeps what is made: the solution's, or the project's without one.</summary>
     string DocumentationRoot(string viewPath);
+    /// <summary>The folder of the view's project; the view's own folder when no project has it.</summary>
+    string ProjectDirectory(string viewPath);
+    /// <summary>Changes to a script that no video was made of yet, by the folder of its files; null when there are none. They are personal, so they are kept in the profile.</summary>
+    Task<UsageScript?> ReadUsageDraftAsync(string folder, CancellationToken cancellationToken);
+    /// <summary>Keeps such changes, or forgets them when <paramref name="draft"/> is null.</summary>
+    Task KeepUsageDraftAsync(string folder, UsageScript? draft);
     /// <summary>Asks the coding agent to show and explain the control. Its request is typed for the user to send.</summary>
     Task AskAgentForUsageAsync(string viewPath, string? controlType);
     Task AskAgentForSampleDataAsync(string viewPath);

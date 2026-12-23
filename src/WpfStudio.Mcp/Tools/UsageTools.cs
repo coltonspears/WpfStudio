@@ -32,9 +32,9 @@ public sealed record UsageSampleValues(string File, IReadOnlyList<PreviewSampleM
 public sealed record UsageEdit(string? Title, string? Summary, IReadOnlyList<PreviewDemoStep>? Steps, string? Voice, bool? Captions, bool? Dark, IReadOnlyList<UsagePropertyNote>? Properties)
 {
     /// <exception cref="InvalidOperationException">There are no steps, neither here nor kept.</exception>
-    public UsageScript ApplyTo(UsageScript? kept, string title, string view, string? markup, double? width = null, double? height = null) => new(Title ?? kept?.Title ?? title,
+    public UsageScript ApplyTo(UsageScript? kept, string title, string view, string? markup, double? width = null, double? height = null, string? control = null) => new(Title ?? kept?.Title ?? title,
         Steps ?? kept?.Steps ?? throw new InvalidOperationException("There is no script yet, so pass its steps."),
-        view, markup, Summary ?? kept?.Summary, Voice ?? kept?.Voice, Captions ?? kept?.Captions ?? true, Dark ?? kept?.Dark ?? false, Properties ?? kept?.Properties, width, height);
+        view, markup, Summary ?? kept?.Summary, Voice ?? kept?.Voice, Captions ?? kept?.Captions ?? true, Dark ?? kept?.Dark ?? false, Properties ?? kept?.Properties, width, height, control);
 }
 
 /// <summary>
@@ -57,7 +57,7 @@ public sealed record UsageStepInput(
     [property: Description("The part of the view it is done to: a name from xaml_usage_describe. data is the view's data context and view its root. Not needed for show.")] string? Target = null,
     [property: Description("For set: the property to change, such as Value or IsChecked.")] string? Property = null,
     [property: Description("type: the text. select: the item's text, or #2. set: the value. scroll: end, start or 40%. key: Enter, Tab, Down, F2 and so on.")] string? Value = null,
-    [property: Description("The least time the step takes, in seconds. 0 leaves it to the narration.")] double Hold = 0);
+    [property: Description("The least time the step takes, in seconds; 0 leaves it to the narration. The view is watched for 2 seconds after an action, and for longer when this is more: set it when what the step starts takes longer to finish.")] double Hold = 0);
 
 public sealed record UsagePropertyInput(
     [property: Description("The property's name.")] string Name,

@@ -281,6 +281,27 @@ public sealed class GitParityTests
     }
 
     [Fact]
+    public void TheNewFilesOfAStashAreCountedWithItsOthers()
+    {
+        using var repo = Repo.Create();
+        repo.Write("a.txt", "a\n");
+        repo.Commit();
+        repo.Write("a.txt", "a2\n");
+        repo.Run(GitWorkflow.StashPush("tracked", includeUntracked: false, keepIndex: false));
+        repo.Write("new.txt", "new\n");
+        repo.Run(GitWorkflow.StashPush("only new", includeUntracked: true, keepIndex: false));
+        repo.Write("a.txt", "a3\n");
+        repo.Write("other.txt", "other\n");
+        repo.Run(GitWorkflow.StashPush("both", includeUntracked: true, keepIndex: false));
+        var stashes = GitStashes.Parse(repo.Run("stash", "list", GitStashes.ListFormat, "--name-only", "--diff-merges=first-parent"));
+        Assert.Equal([true, true, false], stashes.Select(stash => stash.NewFilesId is not null));
+        string listed = string.Concat(stashes.Where(stash => stash.NewFilesId is not null).Select(stash => repo.Run("diff-tree", "--root", "-r", "--name-only", stash.NewFilesId!)));
+        stashes = GitStashes.WithNewFiles(stashes, listed);
+        Assert.Equal(["2 files, 1 new", "1 file, new", "1 file"], stashes.Select(stash => stash.FilesText));
+        Assert.Equal(["a.txt", "other.txt"], stashes[0].Files);
+    }
+
+    [Fact]
     public void StashPushKeepsTheIndexAndTakesUntrackedFilesWhenAsked()
     {
         using var repo = Repo.Create();

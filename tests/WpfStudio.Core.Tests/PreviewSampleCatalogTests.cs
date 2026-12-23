@@ -29,6 +29,7 @@ public sealed class PreviewSampleCatalogTests : IDisposable
     [InlineData("""{ "version": 2 }""", "version is not 1")]
     [InlineData("""{ "version": 1, "values": { "Order.Customer.Name": "Ada" } }""", "does not name a member")]
     [InlineData("""{ "version": 1, "values": { "Order": { "Name": "Ada" } } }""", "are not text")]
+    [InlineData("""{ "version": 1, "values": { "Total": 1, "Total": 2 } }""", "was not used")]
     [InlineData("{", "was not used")]
     public async Task AFileThatCannotBeReadIsReportedAndNeverReplaced(string text, string expected)
     {
