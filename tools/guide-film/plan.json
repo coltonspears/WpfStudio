@@ -1,4 +1,8 @@
 {
+ "whats-new": {
+  "title": "What's new in version 0.1.68",
+  "recording": "whats-new"
+ },
  "start": {
   "title": "Open a project and find a command",
   "recording": "start"

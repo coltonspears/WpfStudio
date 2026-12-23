@@ -13,6 +13,8 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using WpfStudio.App.Features.Designer;
+using WpfStudio.App.Features.Showcase;
 using WpfStudio.App.ViewModels;
 
 namespace WpfStudio.App.Tests;
@@ -121,6 +123,7 @@ public sealed partial class ShellSmokeTests
         private Point? _pointer;
         private Rect? _focus;
         private readonly HashSet<IntPtr> _openPopups = [];
+        private Window? _front;
 
         public GuideRecorder(Window window, string folder)
         {
@@ -158,6 +161,21 @@ public sealed partial class ShellSmokeTests
         {
             await MoveTo(element);
             await Hold(weight);
+        }
+
+        /// <summary>
+        /// Shows another window of WpfStudio over the main one from now on, its content's top left at <paramref name="at"/>, and finds
+        /// elements in it too; null shows the main window alone again.
+        /// </summary>
+        public async Task BringAsync(Window? window, Point at = default)
+        {
+            _front = window;
+            if (window is null) return;
+            await Settle();
+            var now = BoundsOf((FrameworkElement)window.Content).TopLeft;
+            window.Left += at.X - now.X;
+            window.Top += at.Y - now.Y;
+            await Settle();
         }
 
         /// <summary>Points at the element, presses it the way UI Automation would, and keeps the result.</summary>
@@ -325,6 +343,7 @@ public sealed partial class ShellSmokeTests
             {
                 context.DrawRectangle(Brushes.Black, null, new Rect(0, 0, Width, Height));
                 context.DrawImage(Render(content, content.ActualWidth, content.ActualHeight), new Rect(0, 0, content.ActualWidth, content.ActualHeight));
+                if (_front is { } front) DrawFront(context, front);
                 foreach (var (_, popup, bounds) in Popups())
                     context.DrawImage(Render(popup, bounds.Width, bounds.Height), bounds);
             }
@@ -340,6 +359,36 @@ public sealed partial class ShellSmokeTests
             using (var stream = File.Create(Path.Combine(_folder, file))) encoder.Save(stream);
             (_lastHash, _lastFrame) = (hash, file);
             return file;
+        }
+
+        /// <summary>
+        /// Draws the window brought to the front. Its title bar is Windows' own, which WPF cannot render, so a plain one stands for it.
+        /// So does the picture of a live view for the view itself, which is a window of another process inside this one.
+        /// </summary>
+        private void DrawFront(DrawingContext context, Window front)
+        {
+            const double Bar = 32;
+            var content = (FrameworkElement)front.Content;
+            content.UpdateLayout();
+            var bounds = BoundsOf(content);
+            var frame = new Rect(bounds.X, bounds.Y - Bar, bounds.Width, bounds.Height + Bar);
+            for (var spread = 14; spread > 0; spread -= 2)
+                context.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(16, 0, 0, 0)), null, new Rect(frame.X - spread, frame.Y - spread + 6, frame.Width + 2 * spread, frame.Height + 2 * spread), 8 + spread, 8 + spread);
+            Brush Themed(string key) => (Brush)front.FindResource(key);
+            context.DrawRoundedRectangle(Themed("SurfaceBrush"), new Pen(Themed("StrongBorderBrush"), 1), Rect.Inflate(frame, 0.5, 0.5), 7, 7);
+            context.DrawRectangle(front.Background, null, bounds);
+            if (front.Icon is { } icon) context.DrawImage(icon, new Rect(frame.X + 10, frame.Y + 8, 16, 16));
+            var title = new FormattedText(front.Title, System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface("Segoe UI"), 12, Themed("TextBrush"), Scale);
+            context.DrawText(title, new Point(frame.X + 34, frame.Y + (Bar - title.Height) / 2));
+            var line = new Pen(Themed("TextBrush"), 1);
+            var (right, middle) = (frame.Right - 23, frame.Y + Bar / 2);
+            context.DrawLine(line, new Point(right - 5, middle - 5), new Point(right + 5, middle + 5));
+            context.DrawLine(line, new Point(right - 5, middle + 5), new Point(right + 5, middle - 5));
+            context.DrawRectangle(null, line, new Rect(right - 51, middle - 5, 10, 10));
+            context.DrawLine(line, new Point(right - 97, middle), new Point(right - 87, middle));
+            context.DrawImage(Render(content, content.ActualWidth, content.ActualHeight), bounds);
+            if (front.DataContext is ShowcaseViewModel { IsLive: true, Picture: { } png } && Descendants<NativePreviewPane>(content).FirstOrDefault(pane => pane.IsVisible) is { } live)
+                context.DrawImage(BitmapFrame.Create(new MemoryStream(png), BitmapCreateOptions.None, BitmapCacheOption.OnLoad), BoundsOf(live.Surface));
         }
 
         private static BitmapSource Render(Visual visual, double width, double height)
@@ -367,7 +416,7 @@ public sealed partial class ShellSmokeTests
         }
 
         private IEnumerable<DependencyObject> Roots() =>
-            new DependencyObject[] { Content }.Concat(Popups().Select(popup => (DependencyObject)popup.Root));
+            new DependencyObject?[] { Content, _front?.Content as DependencyObject }.OfType<DependencyObject>().Concat(Popups().Select(popup => (DependencyObject)popup.Root));
 
         private Rect BoundsOf(FrameworkElement element)
         {

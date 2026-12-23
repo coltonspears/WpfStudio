@@ -1,4 +1,243 @@
 {
+ "whats-new": {
+  "seconds": 164.66,
+  "steps": [
+   14.46,
+   23.41,
+   33.97,
+   40.29,
+   49.68,
+   56.99,
+   65.55,
+   74.11,
+   81.3,
+   89.06,
+   99.61,
+   108.36,
+   117.6,
+   128.36,
+   136.93,
+   145.32,
+   156.31
+  ],
+  "cues": [
+   {
+    "start": 0.35,
+    "end": 2.54,
+    "text": "Welcome to WpfStudio 0.1.68."
+   },
+   {
+    "start": 2.54,
+    "end": 8.62,
+    "text": "Here is what's new: quicker ways around your solutions, projects and branches,"
+   },
+   {
+    "start": 8.62,
+    "end": 14.01,
+    "text": "sample data for your views, and narrated videos of your own controls."
+   },
+   {
+    "start": 14.81,
+    "end": 18.86,
+    "text": "Open a solution you had open before, and its projects are there right away."
+   },
+   {
+    "start": 18.86,
+    "end": 22.96,
+    "text": "Language services start behind it, so you can begin to read while they load."
+   },
+   {
+    "start": 23.76,
+    "end": 29.05,
+    "text": "To move to another solution, click its name in the status bar, or press Ctrl+Alt+O."
+   },
+   {
+    "start": 29.05,
+    "end": 33.52,
+    "text": "You get the ones you used last, and the others in the same repository."
+   },
+   {
+    "start": 34.32,
+    "end": 36.33,
+    "text": "Projects are now sorted by name."
+   },
+   {
+    "start": 36.33,
+    "end": 39.84,
+    "text": "Right-click the one you use most, and choose Pin to top."
+   },
+   {
+    "start": 40.64,
+    "end": 45.0,
+    "text": "When only a few of them matter, choose Focus on it and its references."
+   },
+   {
+    "start": 45.0,
+    "end": 49.23,
+    "text": "The rest leave the tree, but they stay loaded, and they still build."
+   },
+   {
+    "start": 50.03,
+    "end": 52.18,
+    "text": "This button lists every project."
+   },
+   {
+    "start": 52.18,
+    "end": 56.54,
+    "text": "Tick the ones to show, or choose Show all to bring them all back."
+   },
+   {
+    "start": 57.34,
+    "end": 59.78,
+    "text": "The status bar also shows your branch."
+   },
+   {
+    "start": 59.78,
+    "end": 61.96,
+    "text": "Click it to switch to another one."
+   },
+   {
+    "start": 61.96,
+    "end": 65.1,
+    "text": "Or type a new name, and choose Create and switch."
+   },
+   {
+    "start": 65.9,
+    "end": 69.5,
+    "text": "Next to the branches are your stashes, for changes you put aside,"
+   },
+   {
+    "start": 69.5,
+    "end": 73.66,
+    "text": "and your worktrees, which keep a second branch open in a folder of its own."
+   },
+   {
+    "start": 74.46,
+    "end": 77.23,
+    "text": "Settings have groups now, and a search."
+   },
+   {
+    "start": 77.23,
+    "end": 80.85,
+    "text": "Type sticky scroll, press Enter, and you are there."
+   },
+   {
+    "start": 81.65,
+    "end": 85.13,
+    "text": "Everything for coding agents now has a menu of its own,"
+   },
+   {
+    "start": 85.13,
+    "end": 88.61,
+    "text": "under Tools, Agents, and each item says what it is for."
+   },
+   {
+    "start": 89.41,
+    "end": 90.58,
+    "text": "On to the designer."
+   },
+   {
+    "start": 90.58,
+    "end": 95.05,
+    "text": "Choose Sample data above a preview, and see your view with nothing in it,"
+   },
+   {
+    "start": 95.05,
+    "end": 99.16,
+    "text": "with a hundred items, while it loads, or when something went wrong."
+   },
+   {
+    "start": 99.96,
+    "end": 103.58,
+    "text": "You can write your own values too, such as the names of customers."
+   },
+   {
+    "start": 103.58,
+    "end": 107.91,
+    "text": "Keep these values saves them with the project, so that every preview uses them."
+   },
+   {
+    "start": 108.71,
+    "end": 112.28,
+    "text": "Now open the view in its own window, from the WPF menu."
+   },
+   {
+    "start": 112.28,
+    "end": 117.15,
+    "text": "There you can use it as your users would, and save or copy a picture of it."
+   },
+   {
+    "start": 117.95,
+    "end": 119.66,
+    "text": "Next, show how it is used."
+   },
+   {
+    "start": 119.66,
+    "end": 124.35,
+    "text": "Draft the steps writes a first script: what each step does in the view,"
+   },
+   {
+    "start": 124.35,
+    "end": 126.13,
+    "text": "and what is said meanwhile."
+   },
+   {
+    "start": 126.13,
+    "end": 127.91,
+    "text": "Put it into your own words."
+   },
+   {
+    "start": 128.71,
+    "end": 130.67,
+    "text": "Then choose Make the video."
+   },
+   {
+    "start": 130.67,
+    "end": 136.48,
+    "text": "WpfStudio plays the steps in the view, reads your text aloud, and adds captions."
+   },
+   {
+    "start": 137.28,
+    "end": 141.02,
+    "text": "The video is kept with your project, in the docs/controls folder."
+   },
+   {
+    "start": 141.02,
+    "end": 144.87,
+    "text": "Beside it are a picture of each step, and a page about the control."
+   },
+   {
+    "start": 145.67,
+    "end": 147.71,
+    "text": "Or choose Document with the agent."
+   },
+   {
+    "start": 147.71,
+    "end": 149.87,
+    "text": "Your coding agent tries the control,"
+   },
+   {
+    "start": 149.87,
+    "end": 153.46,
+    "text": "writes the steps and the words, and makes the video for you."
+   },
+   {
+    "start": 153.46,
+    "end": 155.86,
+    "text": "You read its request before you send it."
+   },
+   {
+    "start": 156.66,
+    "end": 160.86,
+    "text": "To get all of this, open the Help menu and choose Check for updates."
+   },
+   {
+    "start": 160.86,
+    "end": 163.21,
+    "text": "Then try it on a solution of your own."
+   }
+  ]
+ },
  "start": {
   "seconds": 92.4,
   "steps": [

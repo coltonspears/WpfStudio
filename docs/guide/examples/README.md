@@ -1,6 +1,6 @@
 # Practice with Order Desk
 
-[User guide](../README.md) · [Open the player](../index.html#start)
+[User guide](../README.md) · [Open the player](../index.html)
 
 Make a copy of this folder before practicing refactorings. **OrderDesk/CounterApp.csproj** is a WPF test project for editing, preview and test discovery. Use the separate executable CounterApp on the IDE’s Start page for F5, live inspection and UI recording.
 

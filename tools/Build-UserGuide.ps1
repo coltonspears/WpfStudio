@@ -26,7 +26,8 @@ $topics = @{}
 $pages = foreach ($chapter in $chapters) {
     $name = $chapter.Groups[1].Value
     $file = Join-Path $guide $chapter.Groups[2].Value
-    $parts = (Get-Content -LiteralPath $file -Raw) -split '(?m)^## '
+    # A checkout can have Windows line endings, whose carriage returns would end up inside the page's lines.
+    $parts = (Get-Content -LiteralPath $file -Raw).Replace("`r`n","`n") -split '(?m)^## '
     if ($parts.Count - 1 -ne [int]$chapter.Groups[3].Value) { throw "Update the chapter count for $name." }
     # The version filter reads data-build: a topic is base (in 0.1.19) or later; a demo is later if any of its topics is.
     $newer = @{}
@@ -142,7 +143,7 @@ $html = @"
 </head>
 <body>
 <header>
-<a class="brand" href="#start"><img width="34" height="34" src="../images/icon/WpfStudio-256.png" alt="">WpfStudio <span>User guide</span></a>
+<a class="brand" href="#whats-new"><img width="34" height="34" src="../images/icon/WpfStudio-256.png" alt="">WpfStudio <span>User guide</span></a>
 <a href="#exercises">Practice files</a>
 <button id="theme" type="button" aria-label="Dark theme" aria-pressed="false" title="Dark theme" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg></button>
 </header>
@@ -151,7 +152,7 @@ $html = @"
 <div class="filters">
 <input id="search" type="search" placeholder="Search topics or shortcuts" aria-label="Search topics or shortcuts">
 <select id="version" aria-label="Filter by build">
-<option value="all">All topics through 0.1.54</option>
+<option value="all">All topics through 0.1.68</option>
 <option value="base">Available in 0.1.19</option>
 <option value="later">Added after 0.1.19</option>
 </select>

@@ -146,22 +146,23 @@ def main():
     plan = json.loads((HERE / 'plan.json').read_text('utf-8'))
     tour = json.loads((HERE / 'tour.json').read_text('utf-8'))
     pages = chapters(tour)
+    tour = [p for p in tour if 'links' in p]      # a chapter without spoken links, such as What's new, has no demo
     titles = {c: title for title, ids in pages.values() for c in ids}
     order = [c for _, ids in pages.values() for c in ids]
     if sorted(order) != sorted(plan):
         raise SystemExit(f'the chapter pages and plan.json list different clips: {" ".join(sorted(set(order) ^ set(plan)))}')
 
     if args.demos:
-        unknown = set(args.demos) - set(pages)
+        unknown = set(args.demos) - {p['chapter'] for p in tour}
         if unknown:
-            raise SystemExit(f'no chapter {" ".join(sorted(unknown))}; chapters: {" ".join(pages)}')
+            raise SystemExit(f'no demo of {" ".join(sorted(unknown))}; chapters with one: {" ".join(p["chapter"] for p in tour)}')
         ids, demo_chapters = [], args.demos
     else:
         ids = args.clips or order
         unknown = set(ids) - set(plan)
         if unknown:
             raise SystemExit(f'no clip {" ".join(sorted(unknown))} in plan.json')
-        demo_chapters = [ch for ch, (_, cs) in pages.items() if set(cs) & set(ids)]
+        demo_chapters = [p['chapter'] for p in tour if set(pages[p['chapter']][1]) & set(ids)]
 
     if ids:
         check_sources([f for c in ids for f in clip_sources(c, plan[c])])
@@ -175,9 +176,10 @@ def main():
     recorded = {c for c, p in plan.items() if 'recording' in p}
     check_sources([NARRATION / f'{c}.mp3' for ch in demo_chapters for c in pages[ch][1] if c not in recorded]
                   + [NARRATION / 'demos' / f'{ch}-{k}.mp3' for ch, k in zip(chs, keys)])
-    print(f'Building {len(demo_chapters)} demos', flush=True)
-    import demos
-    demos.main(GUIDE, tour, set(demo_chapters), NARRATION, WORK, recorded)
+    if demo_chapters:
+        print(f'Building {len(demo_chapters)} demos', flush=True)
+        import demos
+        demos.main(GUIDE, tour, set(demo_chapters), NARRATION, WORK, recorded)
 
     build = REPO / 'tools' / 'Build-UserGuide.ps1'
     subprocess.run(['pwsh', '-NoProfile', '-File', str(build)], check=True)

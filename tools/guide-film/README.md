@@ -1,6 +1,6 @@
 # Guide film
 
-Renders the narrated videos of the [user guide](../../docs/guide/README.md): one clip for each topic in `docs/guide/clips` and one full demo for each chapter in `docs/guide/walkthroughs`.
+Renders the narrated videos of the [user guide](../../docs/guide/README.md): one clip for each topic in `docs/guide/clips` and one full demo for each chapter in `docs/guide/walkthroughs`, except What's new, which has a single clip.
 
 ```powershell
 python tools/guide-film/build.py                     # every clip, then every demo (about 40 minutes)
@@ -61,5 +61,5 @@ To change what a clip says, edit its texts in `plan.json`, make a new MP3 from t
 | `geom.py` | How the captures frame their screenshots |
 | `captions.py` | Caption text and timing |
 | `plan.json` | For each clip: title, the three steps (screen, view, caption), each screen's height-to-width ratio, and the narration text; or, for a recorded clip, its title and scene |
-| `tour.json` | For each chapter: the spoken lines that open the demo, lead into each topic after the first, and close it |
+| `tour.json` | For each chapter, in the guide's order: the spoken lines that open the demo, lead into each topic after the first, and close it. A chapter without them has no demo |
 | `sources/` | The 8 fps captures, the recordings (`recordings/<scene>`) and the narration MP3s (Git LFS) |
