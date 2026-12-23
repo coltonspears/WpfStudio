@@ -254,6 +254,60 @@ public sealed class ApiClientHardeningTests
         Assert.Throws<FormatException>(() => StructuredText.Parse(yaml));
     }
 
+    // GHSA-r5w3-c3gf-w53h: with YamlDotNet 16.3.0 most of these ended the process with a StackOverflowException, so a regression can stop the test host.
+    [Theory]
+    [InlineData("? &a [*a]\n: value\n")]
+    [InlineData("? &a {k: *a}\n: value\n")]
+    [InlineData("openapi: 3.1.0\npaths:\n  ? &a [*a]\n  : value\n")]
+    [InlineData("? &a [*a, *a]\n: 1\n? *a\n: 2\n")]
+    [InlineData("b: &a [*a]\n")]
+    public void StructuredTextRejectsYamlThatContainsItself(string yaml)
+    {
+        var exception = Assert.Throws<FormatException>(() => StructuredText.Parse(yaml));
+
+        Assert.Contains("The alias *a refers to the value it is part of", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void StructuredTextRejectsAYamlAliasBeforeItsAnchor()
+    {
+        // Two values that name each other would contain themselves just the same.
+        Assert.Throws<FormatException>(() => StructuredText.Parse("- &a [*b]\n- &b [*a]\n"));
+    }
+
+    [Fact]
+    public void StructuredTextReadsYamlAliasesOfEarlierValues()
+    {
+        var node = StructuredText.Parse("list: &x [1, 2]\ncopy: *x\nreused: &x [&x 3, *x]\nlast: *x\n? [*x, k]\n: value\n");
+
+        Assert.Equal("""{"list":[1,2],"copy":[1,2],"reused":[3,3],"last":3,"[ 3, k ]":"value"}""", node.ToJsonString());
+    }
+
+    [Fact]
+    public void StructuredTextReadsYamlUpToTheDepthLimit()
+    {
+        var node = StructuredText.Parse(NestedYaml(StructuredText.MaxYamlDepth));
+
+        var depth = 0;
+        for (var item = node["a"]; item is JsonArray array; item = array.FirstOrDefault())
+        {
+            depth++;
+        }
+        Assert.Equal(StructuredText.MaxYamlDepth, depth);
+    }
+
+    [Theory]
+    [InlineData(StructuredText.MaxYamlDepth + 1)]
+    [InlineData(100_000)]
+    public void StructuredTextRejectsYamlThatNestsTooDeeply(int depth)
+    {
+        var exception = Assert.Throws<FormatException>(() => StructuredText.Parse(NestedYaml(depth)));
+
+        Assert.Contains("nests too deeply", exception.Message, StringComparison.Ordinal);
+    }
+
+    private static string NestedYaml(int depth) => "a: " + new string('[', depth) + new string(']', depth);
+
     [Fact]
     public void CSharpNamesLiteralEscapesLineAndParagraphSeparators()
     {

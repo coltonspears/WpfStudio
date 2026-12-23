@@ -27,11 +27,13 @@ public static partial class StructuredText
     }
 
     public const int MaxYamlNodes = 250_000;
+    public const int MaxYamlDepth = 256;
 
     private static JsonNode ParseYaml(string text)
     {
-        var stream = new YamlStream();
-        try { stream.Load(new StringReader(text)); }
+        // Past its own limit the library throws an InvalidOperationException, so that limit sits just above the one GuardedYamlParser reports.
+        var stream = new YamlStream { MaxDepth = MaxYamlDepth + 2 };
+        try { stream.Load(new GuardedYamlParser(new Parser(new StringReader(text)), MaxYamlDepth)); }
         catch (YamlException exception) { throw new FormatException($"The YAML could not be read at line {exception.Start.Line}, column {exception.Start.Column}: {exception.Message}", exception); }
         if (stream.Documents.Count == 0) throw new FormatException("The document is empty.");
         var nodes = 0;
@@ -40,7 +42,7 @@ public static partial class StructuredText
 
     private static JsonNode? Convert(YamlNode node, int depth, ref int nodes)
     {
-        if (depth > 256) throw new FormatException("The YAML nests too deeply, or refers to itself through an alias.");
+        if (depth > MaxYamlDepth) throw new FormatException("The YAML nests too deeply.");
         if (++nodes > MaxYamlNodes) throw new FormatException($"The YAML expands to more than {MaxYamlNodes:N0} nodes.");
         switch (node)
         {
