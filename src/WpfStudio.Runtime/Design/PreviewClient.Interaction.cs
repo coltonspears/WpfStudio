@@ -110,12 +110,16 @@ public sealed partial class PreviewClient
     private sealed class InteractionSession(PreviewClient owner, PreviewProcessLease lease, IPreviewRpc proxy,
         PreviewSurfaceIdentity surface, SurfaceSequence sequence) : IPreviewInteractionSession
     {
+        /// <summary>Twelve of these are the three seconds a host may stay silent. See <see cref="HearAsync"/>.</summary>
+        private static readonly TimeSpan SilenceStep = TimeSpan.FromMilliseconds(250);
+        private const int SilentStepsAllowed = 12;
         private readonly object _state = new();
         private CancellationTokenSource? _watchdog;
         private PreviewSurfaceRequest? _lastRequest;
         private long _navigationSequence;
         private long _attachmentSequence, _focusSequence;
         private string? _status;
+        private string? _endReason;
         private bool _attached;
         private bool _revoked;
 
@@ -141,7 +145,7 @@ public sealed partial class PreviewClient
             lock (_state)
             {
                 if (_revoked || !lease.IsAlive)
-                    return new(request, false, "This native preview session has ended.");
+                    return new(request, false, WithEndReason("This native preview session has ended."));
                 if (request.Action != PreviewSurfaceAction.Attach && !_attached)
                     return new(request, false, "Attach the native preview before updating it.");
                 if (_lastRequest is { } previous && _attached &&
@@ -168,7 +172,7 @@ public sealed partial class PreviewClient
             }
             lock (_state)
             {
-                if (_revoked) throw new InvalidOperationException("The native preview session ended while processing this command.");
+                if (_revoked) throw new InvalidOperationException(WithEndReason("The native preview session ended while processing this command."));
                 // A failed attach may have partially parented a window. Keep the
                 // watchdog and teardown obligation until a successful detach.
                 if (result.Success && request.Action == PreviewSurfaceAction.Detach)
@@ -223,9 +227,7 @@ public sealed partial class PreviewClient
                 {
                     // This direct proxy call deliberately bypasses the client's ordinary
                     // request gate. The host acknowledgement also bypasses its render gate.
-                    using var probe = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
-                    probe.CancelAfter(TimeSpan.FromSeconds(3));
-                    var heartbeat = await proxy.HeartbeatSurfaceAsync(new(Surface), probe.Token).WaitAsync(probe.Token).ConfigureAwait(false);
+                    var heartbeat = await HearAsync(proxy.HeartbeatSurfaceAsync(new(Surface), lifetime.Token), lifetime.Token).ConfigureAwait(false);
                     if (heartbeat.Surface != Surface || !heartbeat.Available)
                         throw new InvalidDataException(heartbeat.Status ?? "The native preview surface is no longer available.");
                     // A synchronous native send can run a nested message loop. Successful
@@ -266,6 +268,26 @@ public sealed partial class PreviewClient
             }
         }
 
+        /// <summary>
+        /// Waits for the host's answer through three seconds of silence that this process was able to hear. The answer comes in
+        /// through this process's thread pool, where a timer that is due goes ahead of it. With one deadline for the whole wait,
+        /// a pool that stood still for three seconds, as it can on few processors while worker processes start, ended a host
+        /// that had answered at once. Here a standstill is one step however long it lasts, and each step then queues behind
+        /// the work that was already waiting, the answer included.
+        /// </summary>
+        private static async Task<PreviewSurfaceHeartbeat> HearAsync(Task<PreviewSurfaceHeartbeat> answer, CancellationToken token)
+        {
+            answer.Forget(); // It can still fail once nothing waits for it any more.
+            for (int step = 0; step < SilentStepsAllowed && !answer.IsCompleted; step++)
+            {
+                await Task.WhenAny(answer, Task.Delay(SilenceStep, token)).ConfigureAwait(false);
+                token.ThrowIfCancellationRequested();
+                if (!answer.IsCompleted) await Task.Yield();
+            }
+            if (!answer.IsCompleted) throw new TimeoutException("The preview process did not answer a heartbeat for three seconds.");
+            return await answer.ConfigureAwait(false);
+        }
+
         public void Abort(string reason) => AbortCore(reason, null);
 
         private void AbortCore(string reason, CancellationTokenSource? watchdog)
@@ -274,6 +296,7 @@ public sealed partial class PreviewClient
             {
                 if (watchdog is not null && (!ReferenceEquals(_watchdog, watchdog) || watchdog.IsCancellationRequested || _revoked)) return;
                 _revoked = true;
+                _endReason ??= reason;
                 if (_attached) lease.Terminate(reason);
                 _attached = false;
                 Disarm();
@@ -288,10 +311,14 @@ public sealed partial class PreviewClient
                 if (_attached && !lease.HasExited)
                     throw new InvalidOperationException("A native preview cannot be retired before detach or process termination.");
                 _revoked = true;
+                _endReason ??= "The preview was stopped or rendered again.";
                 _attached = false;
                 Disarm();
             }
         }
+
+        // Called with _state held.
+        private string WithEndReason(string message) => _endReason is null ? message : message + " " + _endReason;
 
         private void Notify(PreviewInteractionEvent value)
         {

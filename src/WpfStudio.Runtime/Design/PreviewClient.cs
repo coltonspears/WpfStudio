@@ -131,7 +131,8 @@ public sealed partial class PreviewClient(string? hostPath = null, TimeSpan? req
             // Reject it outside the failure cleanup for ordinary calls.
             if (expectedLease is not null && (!ReferenceEquals(Volatile.Read(ref _lease), expectedLease) ||
                 !expectedLease.IsAlive || stillCurrent?.Invoke() == false))
-                throw new InvalidOperationException("This native preview session is no longer current.");
+                throw new InvalidOperationException("This native preview session is no longer current." +
+                    (expectedLease.Reason is { } ended ? " " + ended : ""));
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
             deadline.CancelAfter(RequestTimeout);
             try
@@ -202,6 +203,12 @@ public sealed partial class PreviewClient(string? hostPath = null, TimeSpan? req
             {
                 await StopCoreAsync().ConfigureAwait(false);
                 throw new TimeoutException("The preview did not respond in time. Refresh to start a new preview process.");
+            }
+            // The connection knows only that it was lost. When this client ended the process, it also knows why.
+            catch (ConnectionLostException exception) when (Volatile.Read(ref _lease)?.Reason is { } reason)
+            {
+                await StopCoreAsync().ConfigureAwait(false);
+                throw new InvalidOperationException("The preview process was ended during this request. " + reason, exception);
             }
             catch { await StopCoreAsync().ConfigureAwait(false); throw; }
         }

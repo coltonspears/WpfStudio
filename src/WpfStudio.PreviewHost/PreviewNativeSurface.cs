@@ -11,7 +11,11 @@ namespace WpfStudio.PreviewHost;
 /// <summary>Reparents the render's window into the editor's bridge window, and carries keyboard focus across that boundary.</summary>
 internal sealed partial class PreviewNativeSurface(PreviewScene scene, Dispatcher dispatcher, PreviewHostSession session)
 {
-    private PreviewSurfaceIdentity? _surfaceIdentity;
+    // These three are also read off the dispatcher, by HeartbeatBeforeJoining.
+    private volatile PreviewSurfaceIdentity? _surfaceIdentity;
+    private volatile string? _nativeFailure;
+    /// <summary>From just before the window goes into the editor's container until it has left it. The two threads share one input queue then.</summary>
+    private volatile bool _joined;
     private long _surfaceSequence;
     private long _navigationSequence;
     private PreviewSurfaceNavigation _navigation;
@@ -23,7 +27,6 @@ internal sealed partial class PreviewNativeSurface(PreviewScene scene, Dispatche
     private long _nativeCallSequence;
     private long _navigationPendingSinceTick;
     private object? _nativeHandoff;
-    private string? _nativeFailure;
     private IKeyboardInputSite? _previousKeyboardSite;
     private NativeKeyboardSite? _nativeKeyboardSite;
     private bool _nativeInputSubscribed;
@@ -34,6 +37,15 @@ internal sealed partial class PreviewNativeSurface(PreviewScene scene, Dispatche
     public PreviewSurfaceHeartbeat Heartbeat(PreviewSurfaceHeartbeatRequest request) => new(request.Surface, CurrentSurface(request.Surface) && _nativeFailure is null,
         _navigationSequence, _navigation, CurrentSurface(request.Surface) ? _nativeFailure : "The native preview surface changed or closed.",
         CurrentSurface(request.Surface) ? _focusObservation : null, _navigationPendingSinceTick);
+
+    /// <summary>
+    /// The heartbeat of a surface that is still apart from the editor's window, answered on the calling thread. Null once it has
+    /// joined, and for a surface that is not the current one or has failed: only the dispatcher can speak for those.
+    /// </summary>
+    public PreviewSurfaceHeartbeat? HeartbeatBeforeJoining(PreviewSurfaceHeartbeatRequest request) =>
+        !_joined && !scene.IsClosed && _nativeFailure is null && _surfaceIdentity is { } current && request.Surface == current
+            ? new(current, true, Interlocked.Read(ref _navigationSequence))
+            : null;
 
     public PreviewSurfaceResponse Update(PreviewSurfaceRequest request)
     {
@@ -157,6 +169,7 @@ internal sealed partial class PreviewNativeSurface(PreviewScene scene, Dispatche
                 PreviewNativeMethods.Child | PreviewNativeMethods.ClipChildren | PreviewNativeMethods.ClipSiblings);
             ValidateBridge(request);
             RequireOwnedSurface(request.Surface);
+            _joined = true;
             PreviewNativeMethods.Reparent(hwnd, (nint)request.ParentHandle);
             RequireOwnedSurface(request.Surface);
             _bridgeHandle = (nint)request.ParentHandle;
@@ -196,6 +209,7 @@ internal sealed partial class PreviewNativeSurface(PreviewScene scene, Dispatche
             nint hwnd = RequireOwnedSurface(identity);
             PreviewNativeMethods.ShowWindow(hwnd, 0);
             PreviewNativeMethods.Reparent(hwnd, 0);
+            _joined = false;
             PreviewNativeMethods.SetStyle(hwnd, _detachedStyle & ~PreviewNativeMethods.Visible);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException) { }
@@ -304,6 +318,7 @@ internal sealed partial class PreviewNativeSurface(PreviewScene scene, Dispatche
             PreviewNativeMethods.Position(RequireOwnedSurface(identity), -32000, -32000, (int)Math.Ceiling(scene.Width * scale), (int)Math.Ceiling(scene.Height * scale));
             RequireOwnedSurface(identity);
         }
+        _joined = false;
         _bridgeHandle = 0;
         _bridgeToken = null;
         _nativeNavigationToken = null;
@@ -321,6 +336,7 @@ internal sealed partial class PreviewNativeSurface(PreviewScene scene, Dispatche
         finally
         {
             _surfaceIdentity = null;
+            _joined = false;
             _bridgeHandle = 0;
             _bridgeToken = null;
             _nativeNavigationToken = null;

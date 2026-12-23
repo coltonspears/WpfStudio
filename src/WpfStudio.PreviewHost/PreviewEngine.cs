@@ -205,8 +205,11 @@ public sealed partial class PreviewEngine : IPreviewRpc, IDisposable
     public Task<PreviewSurfaceHeartbeat> HeartbeatSurfaceAsync(PreviewSurfaceHeartbeatRequest request, CancellationToken cancellationToken) =>
         // This acknowledgement deliberately bypasses _requests and runs no application
         // getters, layout or rendering. The client can observe a dispatcher blocked by an
-        // input handler even while the ordinary RPC semaphore is occupied.
-        _dispatcher.InvokeAsync(() => _native.Heartbeat(request), DispatcherPriority.Normal, cancellationToken).Task;
+        // input handler even while the ordinary RPC semaphore is occupied. Until the
+        // window joins the editor's, a busy dispatcher holds up nothing but the attach
+        // itself, whose own request deadline covers it, so the answer does not wait for it.
+        _native.HeartbeatBeforeJoining(request) is { } apart ? Task.FromResult(apart) :
+            _dispatcher.InvokeAsync(() => _native.Heartbeat(request), DispatcherPriority.Normal, cancellationToken).Task;
 
     public Task<PreviewSurfaceResponse> UpdateSurfaceAsync(PreviewSurfaceRequest request, CancellationToken cancellationToken) =>
         OnDispatcher(() => Task.FromResult(_native.Update(request)), cancellationToken);
