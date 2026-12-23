@@ -65,6 +65,7 @@ public sealed partial class ShellViewModel
             case nameof(Workspace):
                 if (Workspace is null) ChosenProjects = null;
                 Explorer.SolutionProjects = Workspace?.SolutionProjects ?? [];
+                Explorer.SolutionFolders = Workspace?.SolutionFolders;
                 Explorer.SolutionPath = Workspace?.SolutionPath;
                 OnPropertyChanged(nameof(IsPartiallyLoaded)); OnPropertyChanged(nameof(CanChooseProjects));
                 UnloadProjectCommand.NotifyCanExecuteChanged(); LoadProjectCommand.NotifyCanExecuteChanged(); LoadAllProjectsCommand.NotifyCanExecuteChanged();

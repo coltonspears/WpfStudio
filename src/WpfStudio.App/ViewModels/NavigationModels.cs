@@ -6,7 +6,7 @@ using WpfStudio.Core.Projects.FileNesting;
 
 namespace WpfStudio.App.ViewModels;
 
-public enum ExplorerNodeKind { File, Folder, Solution, Project, Dependencies, DependencyGroup, Dependency }
+public enum ExplorerNodeKind { File, Folder, Solution, SolutionFolder, Project, Dependencies, DependencyGroup, Dependency }
 
 public sealed partial class ExplorerNode : ObservableObject
 {
@@ -48,7 +48,12 @@ public sealed partial class ExplorerNode : ObservableObject
         _ => IsFolder ? "Folder" : FileTypes.For(Path).Icon
     };
     /// <summary>Identifies the same node in a rebuilt tree, so a reload keeps what was expanded and selected.</summary>
-    public string Key => Kind == ExplorerNodeKind.Project ? $"{Kind}|{Path}" : $"{Kind}|{ProjectPath}|{Path}|{Name}"; // MSBuild may name a project otherwise than its file.
+    public string Key => Kind switch
+    {
+        ExplorerNodeKind.Project => $"{Kind}|{Path}", // MSBuild may name a project otherwise than its file.
+        ExplorerNodeKind.SolutionFolder => $"{Kind}|{_solutionFolder}", // Two folders can hold one of the same name.
+        _ => $"{Kind}|{ProjectPath}|{Path}|{Name}"
+    };
     public ObservableCollection<ExplorerNode> Children { get; } = [];
     [ObservableProperty] public partial bool IsExpanded { get; set; }
     [ObservableProperty] public partial bool IsSelected { get; set; }
@@ -61,11 +66,14 @@ public sealed partial class ExplorerNode : ObservableObject
 
     /// <param name="solutionPath">The workspace file: the solution, or a solution filter, which a build of the node builds.</param>
     /// <param name="name">The solution the node is named after, when it is not <paramref name="solutionPath"/>, such as the one a filter points at.</param>
-    /// <param name="detail">Says how many of the solution's projects are loaded, in place of the count of the nodes below it.</param>
-    public static ExplorerNode ForSolution(string solutionPath, IReadOnlyList<ExplorerNode> projects, string? name = null, string? detail = null)
+    /// <param name="detail">Says how many of the solution's projects are loaded, in place of the count of <paramref name="projects"/>.</param>
+    /// <param name="folders">The solution folder of each project that is in one, by project path; the projects are put under them.</param>
+    public static ExplorerNode ForSolution(string solutionPath, IReadOnlyList<ExplorerNode> projects, string? name = null, string? detail = null,
+        IReadOnlyDictionary<string, string>? folders = null)
     {
+        var children = InSolutionFolders(projects, folders);
         var node = new ExplorerNode($"Solution '{System.IO.Path.GetFileNameWithoutExtension(name ?? solutionPath)}'", solutionPath, ExplorerNodeKind.Solution,
-            () => projects, detail: detail ?? (projects.Count == 1 ? "1 project" : $"{projects.Count} projects"));
+            () => children, detail: detail ?? (projects.Count == 1 ? "1 project" : $"{projects.Count} projects"));
         node.IsExpanded = true;
         return node;
     }
@@ -138,30 +146,39 @@ public sealed partial class ExplorerNode : ObservableObject
             project.ProjectPath);
 
     /// <summary>Keys of the expanded nodes and of the selected node, in a tree whose children have been loaded.</summary>
-    public static (HashSet<string> Expanded, string? Selected) CaptureState(IEnumerable<ExplorerNode> nodes)
+    /// <remarks>Solution folders start open, so the closed ones are kept: one that was not in the earlier tree then opens as in a new tree.</remarks>
+    public static (HashSet<string> Expanded, HashSet<string> ClosedFolders, string? Selected) CaptureState(IEnumerable<ExplorerNode> nodes)
     {
         var expanded = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var closedFolders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         string? selected = null;
         void Visit(IEnumerable<ExplorerNode> level)
         {
             foreach (var node in level)
             {
                 if (node.IsSelected) selected = node.Key;
-                if (node.IsExpanded) { expanded.Add(node.Key); Visit(node.Children); }
+                if (node.IsExpanded) expanded.Add(node.Key);
+                else if (node.IsSolutionFolder) closedFolders.Add(node.Key);
+                if (node.IsExpanded || node.HoldsProjects) Visit(node.Children);
             }
         }
         Visit(nodes);
-        return (expanded, selected);
+        return (expanded, closedFolders, selected);
     }
 
     /// <summary>Expands and selects the nodes captured from an earlier tree; expanding loads their children.</summary>
-    public static void RestoreState(IEnumerable<ExplorerNode> nodes, (HashSet<string> Expanded, string? Selected) state)
+    public static void RestoreState(IEnumerable<ExplorerNode> nodes, (HashSet<string> Expanded, HashSet<string> ClosedFolders, string? Selected) state)
     {
         foreach (var node in nodes)
         {
-            node.IsExpanded = state.Expanded.Contains(node.Key);
+            node.IsExpanded = node.IsSolutionFolder ? !state.ClosedFolders.Contains(node.Key) : state.Expanded.Contains(node.Key);
             if (node.Key == state.Selected) node.IsSelected = true;
-            if (node.IsExpanded) RestoreState(node.Children, state);
+            if (node.IsExpanded || node.HoldsProjects)
+            {
+                RestoreState(node.Children, state);
+                // A project that moved into a closed folder, such as one just unpinned: the folder opens so the selection stays in view.
+                if (node.IsSolutionFolder && !node.IsExpanded && HoldsSelection(node)) node.IsExpanded = true;
+            }
             // A file that now nests under one that was not expanded: the parent opens so the selection stays in view.
             else if (node.Kind == ExplorerNodeKind.File && state.Selected is { } selected && RevealNested(node, selected)) node.IsExpanded = true;
         }

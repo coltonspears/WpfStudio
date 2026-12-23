@@ -133,8 +133,16 @@ public static partial class ProjectDiscovery
     }
 
     // A project line of a .sln: its type, then its name, path and id. The path of a solution folder is its name.
-    [GeneratedRegex("^Project\\(\"\\{([^}]*)\\}\"\\)\\s*=\\s*\"[^\"]*\",\\s*\"([^\"]+)\"", RegexOptions.Multiline | RegexOptions.IgnoreCase)]
+    [GeneratedRegex("^Project\\(\"\\{(?<type>[^}]*)\\}\"\\)\\s*=\\s*\"(?<name>[^\"]*)\",\\s*\"(?<path>[^\"]+)\"(,\\s*\"\\{(?<id>[^}]*)\\}\")?", RegexOptions.Multiline | RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture)]
     private static partial Regex SolutionProjectRegex();
+
+    // The section of a .sln that says which solution folder each project and folder is in.
+    [GeneratedRegex(@"GlobalSection\(NestedProjects\)(?<entries>.*?)EndGlobalSection", RegexOptions.Singleline | RegexOptions.IgnoreCase)]
+    private static partial Regex NestedProjectsRegex();
+
+    // One line of that section: the id of a project or folder, then the id of the folder it is in.
+    [GeneratedRegex(@"\{(?<id>[^}]*)\}\s*=\s*\{(?<folder>[^}]*)\}")]
+    private static partial Regex NestedProjectRegex();
 
     public static IReadOnlyList<string> GetDeclaredConfigurations(string workspacePath)
     {

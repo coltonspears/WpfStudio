@@ -109,6 +109,20 @@ public sealed class LanguageLoadTests
     }
 
     [Fact]
+    public async Task ASolutionShowsItsFoldersBeforeTheLanguageServicesAreThere()
+    {
+        await using var test = new ShellTestContext(configure: WithoutAWorker);
+        await CreateProjectAsync(test);
+        var solution = await test.CreateFileAsync("Shop.slnx", "<Solution><Folder Name=\"/src/\"><Project Path=\"App/App.csproj\" /></Folder></Solution>");
+
+        await Assert.ThrowsAnyAsync<Exception>(() => test.Shell.LoadWorkspaceAsync(solution));
+
+        var folder = Assert.Single(Assert.Single(test.Shell.Explorer.Nodes).Children);
+        Assert.Equal(("src", ExplorerNodeKind.SolutionFolder), (folder.Name, folder.Kind));
+        Assert.Equal("App", Assert.Single(folder.Children).Name);
+    }
+
+    [Fact]
     public async Task AFileThatIsNoSolutionLeavesNothingOpen()
     {
         await using var test = new ShellTestContext(configure: WithoutAWorker);
