@@ -28,12 +28,14 @@ public static partial class StructuredText
 
     public const int MaxYamlNodes = 250_000;
     public const int MaxYamlDepth = 256;
+    /// <summary>How many characters aliases may add to mapping keys. Each one counts again for every collection around it in the key.</summary>
+    public const int MaxYamlKeyExpansion = 16 * 1024 * 1024;
 
     private static JsonNode ParseYaml(string text)
     {
         // Past its own limit the library throws an InvalidOperationException, so that limit sits just above the one GuardedYamlParser reports.
         var stream = new YamlStream { MaxDepth = MaxYamlDepth + 2 };
-        try { stream.Load(new GuardedYamlParser(new Parser(new StringReader(text)), MaxYamlDepth)); }
+        try { stream.Load(new GuardedYamlParser(new Parser(new StringReader(text)), MaxYamlDepth, MaxYamlKeyExpansion)); }
         catch (YamlException exception) { throw new FormatException($"The YAML could not be read at line {exception.Start.Line}, column {exception.Start.Column}: {exception.Message}", exception); }
         if (stream.Documents.Count == 0) throw new FormatException("The document is empty.");
         var nodes = 0;
