@@ -12,6 +12,14 @@ const player = document.createElement('video');
 player.controls = true;
 player.playsInline = true;
 player.preload = 'metadata';
+// A video can fail to load: a release package's guide plays the online guide's videos, so it needs a connection, and a
+// clone made without Git LFS has only pointers to them.
+const failure = document.createElement('p');
+const online = document.createElement('a');
+failure.className = 'failure';
+failure.setAttribute('role', 'status');
+online.textContent = 'Watch it in the online guide';
+failure.append('This video could not be loaded. ', online, '.');
 const groups = new Map();
 let current;
 let steps = [];
@@ -112,6 +120,7 @@ function show() {
     (location.hash === '#exercises' ? practice : topics[0]);
   player.pause();
   player.remove();
+  failure.remove();
   for (const article of [...topics, practice]) article.hidden = article !== current;
   for (const link of links) {
     if (link.hash === '#' + current.id) link.setAttribute('aria-current', 'page');
@@ -178,6 +187,10 @@ syncTheme();
 theme.hidden = false;
 
 player.addEventListener('timeupdate', syncStep);
+player.addEventListener('error', () => {
+  online.href = 'https://coltonspears.github.io/WpfStudio/guide/#' + current.id;
+  player.after(failure);
+});
 window.addEventListener('hashchange', show);
 browse.onclick = () => expand(!contents.classList.contains('open'));
 contents.onclick = event => { if (event.target.closest('a')) expand(false); };
