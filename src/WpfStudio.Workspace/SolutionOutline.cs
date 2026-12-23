@@ -38,7 +38,7 @@ public static class SolutionOutline
         var projects = model is null ? ReadProjects(request, layout, cancellationToken) : StillThere(model.Models, cancellationToken);
         var configurations = ProjectDiscovery.GetDeclaredConfigurations(layout.Path);
         return new(layout.Path, model?.Sdk ?? "…", projects, [], configurations.Count > 0 ? configurations : null, Cached: true, layout.SolutionPath,
-            layout.SolutionPath is null ? null : layout.Projects.Select(project => project.Path).ToArray());
+            layout.SolutionPath is null ? null : layout.Projects.Select(project => project.Path).ToArray(), SolutionFolders: layout.SolutionFolders);
     }
 
     private static SavedModel? ReadSaved(LoadWorkspaceRequest request)

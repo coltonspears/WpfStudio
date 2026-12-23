@@ -164,7 +164,7 @@ internal sealed class ExplorerTreePatch
     /// <summary>Whether anything remembered lies under this node, so that nodes elsewhere are not expanded or walked.</summary>
     private bool Concerns(ExplorerNode node)
     {
-        if (node.Kind == ExplorerNodeKind.Solution) return true;
+        if (node.HoldsProjects) return true;
         if (node.Directory is not { } directory) return false;
         return _removed.Any(path => IsUnder(path, directory)) || _added.Any(added => added.ProjectPath == node.ProjectPath && IsUnder(added.Path, directory));
     }

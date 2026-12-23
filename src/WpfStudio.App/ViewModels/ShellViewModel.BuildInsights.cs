@@ -123,17 +123,12 @@ public sealed partial class ShellViewModel : IBuildInsightsHost
 
     async Task IBuildInsightsHost.ShowProjectAsync(string projectPath)
     {
-        // A project of the tree is one of the roots, or a child of the solution root, as Solution Explorer lays them out.
-        foreach (var root in Explorer.Nodes)
-            foreach (var node in root.Kind == ExplorerNodeKind.Solution ? root.Children.AsEnumerable() : [root])
-                if (node.Kind == ExplorerNodeKind.Project && node.ProjectPath is { } path && path.Equals(projectPath, StringComparison.OrdinalIgnoreCase))
-                {
-                    if (root != node) root.IsExpanded = true;
-                    node.IsSelected = true;
-                    ToolRequested?.Invoke(Workbenches.Explorer);
-                    Status = node.Name + " is selected in Solution Explorer";
-                    return;
-                }
+        if (Explorer.SelectShownProject(projectPath) is { } node)
+        {
+            ToolRequested?.Invoke(Workbenches.Explorer);
+            Status = node.Name + " is selected in Solution Explorer";
+            return;
+        }
         if (File.Exists(projectPath)) await OpenDocumentAsync(projectPath);
         else Status = "The project file is no longer there: " + projectPath;
     }

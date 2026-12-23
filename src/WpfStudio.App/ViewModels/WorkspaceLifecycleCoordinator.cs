@@ -340,7 +340,10 @@ internal sealed class WorkspaceLifecycleCoordinator
         || shown.Projects.Count == next.Projects.Count && shown.Projects.Zip(next.Projects).All(pair => pair.First.Name == pair.Second.Name
             && pair.First.ProjectPath == pair.Second.ProjectPath && pair.First.Files.SequenceEqual(pair.Second.Files)
             && (pair.First.Dependencies ?? []).SequenceEqual(pair.Second.Dependencies ?? []))
-        && (shown.SolutionProjects ?? []).SequenceEqual(next.SolutionProjects ?? []);
+        && (shown.SolutionProjects ?? []).SequenceEqual(next.SolutionProjects ?? [])
+        && (shown.SolutionFolders ?? NoFolders).SequenceEqual(next.SolutionFolders ?? NoFolders);
+
+    private static readonly IReadOnlyDictionary<string, string> NoFolders = new Dictionary<string, string>();
 
     public async Task<bool> CloseWorkspaceAsync()
     {

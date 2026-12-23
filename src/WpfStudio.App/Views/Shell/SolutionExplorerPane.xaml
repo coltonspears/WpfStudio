@@ -160,18 +160,18 @@
             <MenuItem Header="Open in terminal" c:Ui.Icon="Terminal" Command="{Binding Explorer.OpenInTerminalCommand}" Visibility="{Binding Explorer.SelectedNode.HasLocation, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
             <MenuItem Header="Copy relative path" c:Ui.Icon="Link" Command="{Binding Explorer.CopyRelativePathCommand}" Visibility="{Binding Explorer.SelectedNode.HasLocation, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
             <Separator />
-            <MenuItem Header="Set as startup project" c:Ui.Icon="Target" Command="{Binding Explorer.SetStartupProjectCommand}" />
+            <MenuItem Header="Set as startup project" c:Ui.Icon="Target" Command="{Binding Explorer.SetStartupProjectCommand}" Visibility="{Binding Explorer.SelectedNode.IsSolutionFolder, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
             <MenuItem Header="Unload project" Command="{Binding UnloadProjectCommand}" ToolTip="Stop loading this project; it stays listed so you can load it again" Visibility="{Binding Explorer.SelectedNode.IsLoadedProject, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
             <MenuItem Header="Load project" c:Ui.Icon="Refresh" Command="{Binding LoadProjectCommand}" ToolTip="Load this project and the projects it references" Visibility="{Binding Explorer.SelectedNode.IsUnloaded, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
             <MenuItem Header="Choose projects to load…" Command="{Binding ChooseProjectsToLoadCommand}" Visibility="{Binding Explorer.SelectedNode.IsSolution, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
             <MenuItem Header="Load all projects" Command="{Binding LoadAllProjectsCommand}" Visibility="{Binding IsPartiallyLoaded, Converter={StaticResource BooleanToVisibility}}" />
             <MenuItem Header="Save as solution filter…" c:Ui.Icon="Save" Command="{Binding SaveSolutionFilterCommand}" Visibility="{Binding Explorer.SelectedNode.IsSolution, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
-            <MenuItem Header="{Binding Explorer.EditFileLabel}" c:Ui.Icon="Markup" Command="{Binding Explorer.EditProjectCommand}" />
+            <MenuItem Header="{Binding Explorer.EditFileLabel}" c:Ui.Icon="Markup" Command="{Binding Explorer.EditProjectCommand}" Visibility="{Binding Explorer.SelectedNode.IsSolutionFolder, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
             <MenuItem Header="Manage NuGet packages…" c:Ui.Icon="Package" Command="{Binding OpenSelectedProjectPackagesCommand}" />
             <Separator />
             <MenuItem Header="Git changes…" c:Ui.Icon="Git" Command="{Binding OpenGitCommand}" />
-            <MenuItem Header="Open containing folder" c:Ui.Icon="FolderOpen" Command="{Binding Explorer.RevealSelectedCommand}" />
-            <MenuItem Header="Copy full path" c:Ui.Icon="Link" Command="{Binding Explorer.CopySelectedPathCommand}" />
+            <MenuItem Header="Open containing folder" c:Ui.Icon="FolderOpen" Command="{Binding Explorer.RevealSelectedCommand}" Visibility="{Binding Explorer.SelectedNode.IsSolutionFolder, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
+            <MenuItem Header="Copy full path" c:Ui.Icon="Link" Command="{Binding Explorer.CopySelectedPathCommand}" Visibility="{Binding Explorer.SelectedNode.IsSolutionFolder, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
             <MenuItem Header="File nesting" c:Ui.Icon="Tree" ToolTip="How related files, such as code-behind, nest under the file they belong to">
               <MenuItem Header="Off" IsChecked="{Binding Explorer.IsNestingOff, Mode=OneWay}" Command="{Binding Explorer.ChooseNestingCommand}" CommandParameter="{x:Static nesting:FileNestingMode.Off}" ToolTip="List every file on its own" />
               <MenuItem Header="As Visual Studio does" IsChecked="{Binding Explorer.IsNestingAsVisualStudio, Mode=OneWay}" Command="{Binding Explorer.ChooseNestingCommand}" CommandParameter="{x:Static nesting:FileNestingMode.VisualStudio}" ToolTip="Code-behind under XAML, Designer and generated files under their source, appsettings.Development.json under appsettings.json" />

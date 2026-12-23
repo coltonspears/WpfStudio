@@ -17,8 +17,8 @@ public interface ISolutionExplorerHost : IWorkbenchHost
 }
 
 /// <summary>
-/// The Solution Explorer tree: projects under their solution, a name filter that expands every match, and the
-/// choice to nest code-behind and partial files under their main file.
+/// The Solution Explorer tree: projects under their solution and its solution folders, a name filter that expands every
+/// match, and the choice to nest code-behind and partial files under their main file.
 /// </summary>
 public sealed partial class SolutionExplorerViewModel : ObservableObject
 {
@@ -26,7 +26,7 @@ public sealed partial class SolutionExplorerViewModel : ObservableObject
     private readonly IDesktopService _desktop;
     private readonly IClipboardService _clipboard;
     private readonly ObservableCollection<WorkspaceProject> _projects;
-    private (HashSet<string> Expanded, string? Selected)? _stateBeforeFilter;
+    private (HashSet<string> Expanded, HashSet<string> ClosedFolders, string? Selected)? _stateBeforeFilter;
 
     /// <param name="projects">The loaded projects, owned by the shell; the tree is rebuilt from them on request.</param>
     public SolutionExplorerViewModel(ISolutionExplorerHost host, ObservableCollection<WorkspaceProject> projects, IDesktopService desktop, IClipboardService clipboard)
@@ -50,6 +50,8 @@ public sealed partial class SolutionExplorerViewModel : ObservableObject
     }
     /// <summary>All the projects of the open solution, loaded or not, in its order. Those not loaded are shown greyed so they can be loaded again.</summary>
     public IReadOnlyList<string> SolutionProjects { get; set; } = [];
+    /// <summary>The solution folder of each project of the solution that is in one, by project path, such as <c>src/Tools</c>.</summary>
+    public IReadOnlyDictionary<string, string>? SolutionFolders { get; set; }
     /// <summary>The solution the workspace file names: itself, or the solution a solution filter points at. It names the solution node.</summary>
     public string? SolutionPath { get; set; }
     public bool IsFiltered => Filter.Trim().Length > 0;
@@ -102,9 +104,9 @@ public sealed partial class SolutionExplorerViewModel : ObservableObject
     }
 
     /// <summary>
-    /// A solution appears as one node above its projects; an opened project file appears on its own. A reload, such as
-    /// the one after each build, keeps the nodes that were expanded and selected. Projects are listed by name, pinned
-    /// ones first, without those the <see cref="ProjectView"/> leaves out.
+    /// A solution appears as one node above its projects, which are in its solution folders as in Visual Studio; an opened
+    /// project file appears on its own. A reload, such as the one after each build, keeps the nodes that were expanded and
+    /// selected. Projects are listed by name, pinned ones first, without those the <see cref="ProjectView"/> leaves out.
     /// </summary>
     public void Rebuild(bool keepState)
     {
@@ -120,7 +122,7 @@ public sealed partial class SolutionExplorerViewModel : ObservableObject
         var (children, loadedDetail) = WithUnloadedProjects(projects, view, filter.Length > 0);
         RefreshProjectViewState();
         if (_host.WorkspacePath is { } workspace && children.Length > 0 && !Path.GetExtension(workspace).Equals(".csproj", StringComparison.OrdinalIgnoreCase))
-            Nodes.Add(ExplorerNode.ForSolution(workspace, children, SolutionPath, loadedDetail));
+            Nodes.Add(ExplorerNode.ForSolution(workspace, children, SolutionPath, loadedDetail, SolutionFolders));
         else foreach (var project in children) Nodes.Add(project);
         // A filtered tree shows every match; the unfiltered layout comes back when the filter is cleared.
         if (filter.Length > 0) ExplorerNode.ExpandAll(Nodes);

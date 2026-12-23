@@ -32,11 +32,14 @@ public sealed class PartialSolutionTests : IAsyncLifetime
             "Project(\"{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}\") = \"App\", \"App\\App.csproj\", \"{11111111-1111-1111-1111-111111111111}\"", "EndProject",
             "Project(\"{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}\") = \"Library\", \"Library\\Library.csproj\", \"{22222222-2222-2222-2222-222222222222}\"", "EndProject",
             "Project(\"{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}\") = \"Broken\", \"Broken\\Broken.csproj\", \"{33333333-3333-3333-3333-333333333333}\"", "EndProject",
+            "Project(\"{2150E333-8FDC-42A3-9474-1A3956D46DE8}\") = \"Shared\", \"Shared\", \"{44444444-4444-4444-4444-444444444444}\"", "EndProject",
             // MSBuild builds only the projects a solution configuration maps, as Visual Studio writes them.
             "Global", "GlobalSection(SolutionConfigurationPlatforms) = preSolution", "Debug|Any CPU = Debug|Any CPU", "EndGlobalSection",
             "GlobalSection(ProjectConfigurationPlatforms) = postSolution",
             .. new[] { "1111", "2222", "3333" }.SelectMany(id => new[] { $"{{{id}{id}-{id}-{id}-{id}-{id}{id}{id}}}.Debug|Any CPU.ActiveCfg = Debug|Any CPU", $"{{{id}{id}-{id}-{id}-{id}-{id}{id}{id}}}.Debug|Any CPU.Build.0 = Debug|Any CPU" }),
-            "EndGlobalSection", "EndGlobal", ""]));
+            "EndGlobalSection",
+            "GlobalSection(NestedProjects) = preSolution", "{22222222-2222-2222-2222-222222222222} = {44444444-4444-4444-4444-444444444444}", "EndGlobalSection",
+            "EndGlobal", ""]));
         var restore = await ProcessRunner.CaptureAsync(ProcessRunner.DotNet(Path.GetDirectoryName(App)!, "restore", App), CancellationToken.None);
         Assert.True(restore.ExitCode == 0, restore.Output + restore.Error);
     }
@@ -142,6 +145,7 @@ public sealed class PartialSolutionTests : IAsyncLifetime
         // The chosen project and the one it references; the solution's whole list still names the one left out.
         Assert.Equal([App, Library], snapshot.Projects.Select(project => project.ProjectPath).Order(StringComparer.Ordinal));
         Assert.Equal([App, Library, Broken], snapshot.SolutionProjects);
+        Assert.Equal([new(Library, "Shared")], snapshot.SolutionFolders!);
         Assert.All(snapshot.Projects, project => Assert.Contains(project.Files, file => file.Kind == "Compile"));
         Assert.DoesNotContain("Broken", issues, StringComparison.Ordinal);
         Assert.DoesNotContain(snapshot.Issues, issue => issue.Severity == "Error");
