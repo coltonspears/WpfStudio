@@ -296,7 +296,7 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
         }
         await RefreshPageProjectionSourcesAsync(null, cancellationToken).ConfigureAwait(false);
         // Every semantic request waits for the projection itself, so a cached start returns without it. The other projects are only compiled
-        // ahead when the model stays: one that MSBuild refreshes takes them with it, and until then they only slowed the open tabs down.
+        // ahead when the model stays: one that MSBuild refreshes takes them with it, and before that they showed no clear gain.
         if (acquired.Verified) Task.Run(WarmAsync, CancellationToken.None).Forget(fault => Console.Error.WriteLine("Compilation warm-up: " + fault.Message));
         else if (acquired.Cached) Task.Run(WarmPageProjectionAsync, CancellationToken.None).Forget();
         else await EnsurePageProjectionAsync(cancellationToken).ConfigureAwait(false);

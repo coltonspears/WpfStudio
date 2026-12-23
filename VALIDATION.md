@@ -2,6 +2,63 @@
 
 Validation was performed on this Windows 11 x64 workstation on 2026-09-26–28. The machine has a Ryzen 9 5900X, approximately 96 GiB of RAM, .NET SDKs 9 and 10, Desktop runtimes 8–10, WebView2, and SQL Server LocalDB. An isolated SDK 8.0.425 installation was also used for compatibility verification without changing the system toolchain. Full Visual Studio is installed on this workstation; this is not a clean-machine certification.
 
+## Opening a solution with several tabs (2026-12-23)
+
+What held up the tabs after the project model was there, found with `tools/StartupBench`, a new tool that replays what the IDE asks of the language worker when a solution opens:
+
+- The client held the lock that orders edits while the worker analyzed a tab, so every other tab's text waited for that analysis, and with it for the XAML pages of the whole solution. Only the text goes under the lock now (`WorkspaceClient.UpdateDocumentAsync`). The diagnostics are a request of their own (`AnalyzeDocumentAsync`), for up to six files at once. An edit to a method body in another tab leaves a running analysis valid.
+- The compiler and the project's analyzers went through a file one after the other. They now do so at the same time, and are reported in the same order as before.
+- After a start from the saved model a project was compiled when something first asked for it. When MSBuild does not have to refresh that model, the worker now compiles every project in the background, on half the processors.
+
+Milliseconds since the load was asked for, main at 480d44cf → this change. Each number is the middle of two starts. Both versions ran at the same time, each on 12 of the 24 logical processors (Ryzen 9 5900X), and once more with the halves swapped, because other work was running on the computer. The worker was published with ReadyToRun, as in a release. With 8 tabs, 2 are XAML pages.
+
+| Saved model, no project changed | WpfStudio.sln (47 projects), 8 tabs | WpfStudio.sln, 1 tab | 40 generated projects, 8 tabs |
+| --- | --- | --- | --- |
+| First C# tab analyzed | 21,523 → 7,145 | 17,327 → 16,701 | 7,908 → 4,987 |
+| Every tab analyzed | 30,876 → 21,168 | the same | 8,191 → 6,899 |
+| Last time a tab was analyzed again | 33,830 → 21,168 | 19,943 → 16,701 | 12,761 → 6,899 |
+| Reference counts in every tab | 31,771 → 27,284 | 26,996 → 22,228 | 21,699 → 20,789 |
+| XAML of all projects checked | 35,555 → 23,082 | 23,229 → 19,004 | 16,704 → 12,232 |
+| Longest wait of one request for another's turn | 11,971 → 62 | 14,180 → 17 | 4,403 → 88 |
+| A file opened 12 s after the load, until analyzed | not measured | 3,863 → 2,411 | not measured |
+
+| WpfStudio.sln, 8 tabs | Saved model, refreshed by MSBuild | Full MSBuild load |
+| --- | --- | --- |
+| Project model there | 2,544 → 2,601 | 31,134 → 30,915 |
+| First C# tab analyzed | 22,137 → 9,713 | 34,966 → 34,194 |
+| Every tab analyzed | 30,999 → 26,996 | 43,631 → 38,107 |
+| Last time a tab was analyzed again | 61,090 → 49,893 | 48,942 → 38,107 |
+| Reference counts in every tab | 34,354 → 33,738 | 44,354 → 42,023 |
+| XAML of all projects checked | 63,428 → 50,596 | 50,957 → 37,761 |
+
+What each change does by itself, measured the same way against the one before it:
+
+| Change | Measured |
+| --- | --- |
+| Diagnostics outside the lock | First C# tab of 8: 20,482 → 7,078 in WpfStudio.sln, 7,830 → 5,347 in the generated solution |
+| Compiler and analyzers at once | One analysis after an edit in a method body: 427 → 319 (`WorkspaceClient.cs`), 209 → 168 (`UiTestRecordCodeGenerator.cs`), 2,667 → 2,109 (`EditorViewModel.cs`, one run). First C# tab of 8: 5,408 → 5,064 in the generated solution, no difference in WpfStudio.sln, where 8 tabs already keep the processors busy |
+| Compiling ahead | In WpfStudio.sln, reference counts with 1 tab 24,803 → 22,130 and with 3 tabs 26,928 → 23,261; a file opened later 2,955 → 2,273 and 5,589 → 4,342. No clear difference with 8 tabs, and none in the generated solution. When MSBuild refreshed the model it showed no clear gain (reference counts 32,185 → 31,476, sooner in one start and later in the other; every tab analyzed 25,423 → 26,994), so it is left out there |
+
+With 8 tabs in WpfStudio.sln the worker used 171 s of processor time instead of 140 s, and 296 s instead of 249 s when MSBuild refreshed the model. Its peak was 2,319 MiB instead of 2,419 MiB, and 3,392 MiB instead of 3,546 MiB. Compiling ahead by itself added up to 200 MiB.
+
+Output now says when MSBuild runs at every start because a project cannot be part of the saved model, and names the project and the reason (`SolutionCache.LeftOut`). Main already had two more ideas of the branch these come from: leaving a file alone that is opened with the text it has on disk, and compiling the projects with pages concurrently.
+
+| Check | Result |
+| --- | --- |
+| `WpfStudio.sln`, Debug | Built without warnings |
+| Workspace | 2,781 of 2,782 with 1 skipped |
+| Shell | 2,144 of 2,144 |
+
+New tests cover edits, closing a file, closing the solution and a refreshed model while a tab is analyzed, the order of the diagnostics, compiling ahead, and the message about the saved model.
+
+Not validated:
+
+- Nobody used the window. The numbers are the worker's and its client's, with the tabs' requests replayed by the tool, not times on the screen.
+- The other test projects and CI have not run.
+- Two starts for each number tell a large difference from none, but not one of 5 %.
+- The worker analyzes one file at once for every three processors, up to six. With the 12 it had here that is four; neither six nor fewer than four was measured.
+- The numbers for an unchanged saved model and for a full load, and the gain of each change, were measured before compiling ahead was left out of starts that MSBuild refreshes. That changes nothing for the first two kinds of start, so they were not measured again.
+
 ## Projects, solutions, branches, settings, privilege levels and control showcases (2026-12-22)
 
 Projects sorted by name with pinning and hiding, a solution switcher and a branch panel in the status bar, grouped settings with an Agents menu, sample states and values in the designer, and a window that shows a view by itself, records it and makes a narrated video and a page about it, also for a coding agent.
