@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Text;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
+using WpfStudio.Core.IO;
 
 namespace WpfStudio.Mcp.Tools;
 
@@ -103,7 +104,7 @@ internal sealed class EditorTools(IEditorHost host, IStudioHost studio, StudioMc
             var file = new FileInfo(full);
             if (!file.Exists) throw new McpException($"There is no file at {full}, and no document of that path is open in the editor. editor_state lists the open documents.");
             if (file.Length > MostFileBytes) throw new McpException($"{file.Name} is {file.Length / 1048576.0:N0} MB, too large to return as text.");
-            text = await File.ReadAllTextAsync(full, cancellationToken).ConfigureAwait(false);
+            text = await SharedFile.ReadAllTextAsync(full, cancellationToken).ConfigureAwait(false);
         }
         var lines = text.ReplaceLineEndings("\n").Split('\n');
         int first = startLine ?? 1;

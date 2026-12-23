@@ -4,6 +4,7 @@ using WpfStudio.App.Features.Agents;
 using WpfStudio.App.Features.Testing;
 using WpfStudio.App.Features.Workbench;
 using WpfStudio.Contracts;
+using WpfStudio.Core.IO;
 using WpfStudio.Mcp.Tools;
 using WpfStudio.Runtime.Debugging;
 using WpfStudio.Workspace;
@@ -141,7 +142,7 @@ public sealed partial class ShellViewModel : IAgentIdeShell
         if (!File.Exists(path)) throw new InvalidOperationException($"There is no file at {path}.");
         if (path.EndsWith(".xaml", StringComparison.OrdinalIgnoreCase))
         {
-            var text = await File.ReadAllTextAsync(path, token);
+            var text = await SharedFile.ReadAllTextAsync(path, token);
             var result = await _workspace.AnalyzeXamlAsync(new(path, text, 0, ProjectOfFile(path)?.ProjectPath, SymbolXamlOverlays()), token);
             return new(result.Diagnostics, false, false, result.Accepted ? NullIfEmpty(result.Status) : result.Status ?? "The file could not be analysed.");
         }
@@ -345,7 +346,7 @@ public sealed partial class ShellViewModel : IAgentIdeShell
         if (!File.Exists(path)) throw new InvalidOperationException($"There is no file at {path}.");
         // A closed file is version 0 in the worker, read from disk; this has it read again in case the agent just changed it.
         if (synchronize) await _workspace.RefreshDiskDocumentsAsync(new([path]), token);
-        return (await File.ReadAllTextAsync(path, token), 0, null);
+        return (await SharedFile.ReadAllTextAsync(path, token), 0, null);
     }
 
     private static int OffsetForAgent(string text, CodePosition position)

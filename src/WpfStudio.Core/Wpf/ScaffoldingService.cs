@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using WpfStudio.Core.Documents;
+using WpfStudio.Core.IO;
 
 namespace WpfStudio.Core.Wpf;
 
@@ -37,7 +38,7 @@ public sealed partial class ScaffoldingService
     {
         if (NameProblem(name) is { } problem) throw new ArgumentException(problem);
         projectPath = Path.GetFullPath(projectPath);
-        var project = new ProjectFileEditor(projectPath, await File.ReadAllTextAsync(projectPath, token));
+        var project = new ProjectFileEditor(projectPath, await SharedFile.ReadAllTextAsync(projectPath, token));
         var rootDirectory = Path.GetDirectoryName(projectPath)!;
         directory = Path.GetFullPath(directory);
         if (!directory.StartsWith(rootDirectory + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) && !string.Equals(directory, rootDirectory, StringComparison.OrdinalIgnoreCase)) throw new ArgumentException("Create files inside the selected project.");

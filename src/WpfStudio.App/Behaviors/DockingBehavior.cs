@@ -15,6 +15,7 @@ using WpfStudio.App.Features.WindowLayouts;
 using WpfStudio.App.Features.Workbench;
 using WpfStudio.App.Services;
 using WpfStudio.App.ViewModels;
+using WpfStudio.Core.IO;
 
 namespace WpfStudio.App.Behaviors;
 
@@ -243,7 +244,7 @@ public static class DockingBehavior
         {
             Capture();
             if (!File.Exists(LayoutPath)) return;
-            try { using var stream = File.OpenRead(LayoutPath); RestoreFrom(stream); }
+            try { using var stream = SharedFile.OpenRead(LayoutPath); RestoreFrom(stream); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or System.Xml.XmlException) { shell.Status = "Saved layout could not be restored. Using the default layout."; Reset(); }
         }
         private void Reset()

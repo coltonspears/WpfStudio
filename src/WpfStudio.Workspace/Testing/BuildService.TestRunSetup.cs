@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text.Json;
+using WpfStudio.Core.IO;
 using WpfStudio.Workspace.Testing;
 
 namespace WpfStudio.Workspace;
@@ -53,7 +54,7 @@ public sealed partial class BuildService
 
     private static async Task<string> ReadAllTextOrEmptyAsync(string path, CancellationToken cancellationToken)
     {
-        try { return await File.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false); }
+        try { return await SharedFile.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false); }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return ""; }
     }
 

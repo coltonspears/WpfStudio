@@ -37,7 +37,7 @@ public sealed class KeymapStore
         try
         {
             if (!File.Exists(_path)) return new(new Dictionary<string, IReadOnlyList<Shortcut>>());
-            file = JsonSerializer.Deserialize<KeymapFile>(await File.ReadAllTextAsync(_path, cancellationToken).ConfigureAwait(false), Options);
+            file = JsonSerializer.Deserialize<KeymapFile>(await SharedFile.ReadAllTextAsync(_path, cancellationToken).ConfigureAwait(false), Options);
         }
         catch (JsonException exception)
         {

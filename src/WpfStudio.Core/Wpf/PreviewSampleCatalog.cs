@@ -3,6 +3,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using WpfStudio.Contracts;
+using WpfStudio.Core.IO;
 
 namespace WpfStudio.Core.Wpf;
 
@@ -78,7 +79,7 @@ public static class PreviewSampleCatalog
     private static async Task<JsonObject> ReadAsync(string path, CancellationToken token)
     {
         if (new FileInfo(path).Length > MaximumLength) throw new InvalidDataException("The file is larger than 256 KB.");
-        string text = await File.ReadAllTextAsync(path, token).ConfigureAwait(false);
+        string text = await SharedFile.ReadAllTextAsync(path, token).ConfigureAwait(false);
         return JsonNode.Parse(text, documentOptions: Reading) as JsonObject ?? throw new InvalidDataException("The file is not a JSON object.");
     }
 

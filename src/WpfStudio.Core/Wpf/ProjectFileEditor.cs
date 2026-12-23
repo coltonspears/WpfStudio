@@ -2,6 +2,7 @@ using System.Text;
 using System.Xml;
 using System.Xml.Linq;
 using WpfStudio.Core.Documents;
+using WpfStudio.Core.IO;
 
 namespace WpfStudio.Core.Wpf;
 
@@ -54,7 +55,7 @@ public sealed partial class ProjectFileEditor
         if (context?.ManageVersionsCentrally == true && centralPath == null) throw new InvalidOperationException($"This project imports central package management from a custom location. Add {ToolkitPackage} to its central versions file first.");
         if (centralPath != null && context?.ManageVersionsCentrally == true)
         {
-            var centralText = await File.ReadAllTextAsync(centralPath, token);
+            var centralText = await SharedFile.ReadAllTextAsync(centralPath, token);
             var central = XDocument.Parse(centralText, LoadOptions.PreserveWhitespace);
             if (!central.Descendants().Any(e => e.Name.LocalName == "PackageVersion" && IsToolkitPackage(e)))
             {

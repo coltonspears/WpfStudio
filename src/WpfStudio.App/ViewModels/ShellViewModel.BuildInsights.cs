@@ -5,6 +5,7 @@ using WpfStudio.App.Features.BuildInsights;
 using WpfStudio.App.Features.Workbench;
 using WpfStudio.Contracts;
 using WpfStudio.Core.Build.Insights;
+using WpfStudio.Core.IO;
 using WpfStudio.Workspace;
 
 namespace WpfStudio.App.ViewModels;
@@ -99,7 +100,7 @@ public sealed partial class ShellViewModel : IBuildInsightsHost
     /// <summary>The log as MSBuild left it; none when the process could not write one (it did not start, or was stopped at once).</summary>
     private static async Task<string> ReadBuildInsightLogAsync(string path)
     {
-        try { return File.Exists(path) ? await File.ReadAllTextAsync(path) : ""; }
+        try { return File.Exists(path) ? await SharedFile.ReadAllTextAsync(path) : ""; }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return ""; }
     }
 

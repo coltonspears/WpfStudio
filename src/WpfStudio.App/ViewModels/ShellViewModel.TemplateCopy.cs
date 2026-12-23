@@ -3,6 +3,7 @@ using System.Xml;
 using CommunityToolkit.Mvvm.Input;
 using WpfStudio.App.Features.TemplateCopy;
 using WpfStudio.Contracts;
+using WpfStudio.Core.IO;
 using WpfStudio.Core.Text;
 using WpfStudio.Core.Xaml.TemplateCopy;
 
@@ -110,7 +111,7 @@ public sealed partial class ShellViewModel
     /// <summary>A closed file's text as the editor would open it, or null when it cannot be read.</summary>
     private static TemplateCopyDocument? ReadTemplateCopyFile(string path)
     {
-        try { return new(Path.GetFullPath(path), TextEncoding.Decode(File.ReadAllBytes(path)).Text, 0); }
+        try { return new(Path.GetFullPath(path), TextEncoding.Decode(SharedFile.ReadAllBytes(path)).Text, 0); }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return null; }
     }
 

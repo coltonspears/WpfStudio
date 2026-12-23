@@ -8,6 +8,7 @@ using WpfStudio.App.Features.Snapshots;
 using WpfStudio.Contracts;
 using WpfStudio.Core.Documents;
 using WpfStudio.Core.Files.QuickLook;
+using WpfStudio.Core.IO;
 using WpfStudio.Core.Imaging.SnapshotCompare;
 using WpfStudio.Core.Wpf;
 using WpfStudio.Core.Wpf.PreviewVariants;
@@ -337,7 +338,7 @@ public sealed partial class PreviewVariantsViewModel : ObservableObject
         {
             string full = Path.GetFullPath(path);
             if (openTexts.TryGetValue(full, out string? open)) { texts[path] = new(open, null); continue; }
-            try { texts[path] = new(File.ReadAllText(full), null); }
+            try { texts[path] = new(SharedFile.ReadAllText(full), null); }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
                 texts[path] = new(null, $"{Path.GetFileName(path)} could not be read: {exception.Message}");

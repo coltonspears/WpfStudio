@@ -104,7 +104,7 @@ public sealed class ResxEditingCoordinator : IResxTableHost
         var path = Path.Combine(_dataDirectory, PreferenceFile);
         bool? table = await Task.Run(async () =>
         {
-            try { return File.Exists(path) ? JsonSerializer.Deserialize<ResxPreference>(await File.ReadAllTextAsync(path))?.OpenAsTable : null; }
+            try { return File.Exists(path) ? JsonSerializer.Deserialize<ResxPreference>(await SharedFile.ReadAllTextAsync(path))?.OpenAsTable : null; }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return null; }
         });
         if (table is { } value) await _host.UiDispatcher.InvokeAsync(() => _openAsTable = value);
@@ -189,7 +189,7 @@ public sealed class ResxEditingCoordinator : IResxTableHost
 
     private static async Task<string?> ReadDiskAsync(string path, CancellationToken token)
     {
-        try { return File.Exists(path) ? TextEncoding.Decode(await File.ReadAllBytesAsync(path, token)).Text : null; }
+        try { return File.Exists(path) ? TextEncoding.Decode(await SharedFile.ReadAllBytesAsync(path, token)).Text : null; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
     }
 
@@ -263,7 +263,7 @@ public sealed class ResxEditingCoordinator : IResxTableHost
         try
         {
             var path = Path.GetFullPath(Path.Combine(directory, relative.Replace('\\', Path.DirectorySeparatorChar)));
-            return File.Exists(path) && new FileInfo(path).Length < 1024 * 1024 ? TextEncoding.Decode(File.ReadAllBytes(path)).Text : null;
+            return File.Exists(path) && new FileInfo(path).Length < 1024 * 1024 ? TextEncoding.Decode(SharedFile.ReadAllBytes(path)).Text : null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { return null; }
     }
@@ -277,7 +277,7 @@ public sealed class ResxEditingCoordinator : IResxTableHost
         Encoding encoding = new UTF8Encoding(true);
         if (File.Exists(path))
         {
-            var (current, existing) = TextEncoding.Decode(await File.ReadAllBytesAsync(path, token));
+            var (current, existing) = TextEncoding.Decode(await SharedFile.ReadAllBytesAsync(path, token));
             if (current != expected) return false;
             encoding = existing;
         }

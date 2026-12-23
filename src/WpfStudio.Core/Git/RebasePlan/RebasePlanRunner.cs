@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using WpfStudio.Core.IO;
 
 namespace WpfStudio.Core.Git.RebasePlan;
 
@@ -259,7 +260,7 @@ public sealed class RebasePlanRunner : IRebasePlanRunner
         var progress = RebasePlanParsing.ParseProgress(name =>
         {
             var file = Path.Combine(folder, name);
-            try { return File.Exists(file) ? File.ReadAllText(file) : null; }
+            try { return File.Exists(file) ? SharedFile.ReadAllText(file) : null; }
             catch (IOException) { return null; }
         }, interactive);
         var status = await Git(root, ["--no-optional-locks", "status", "--porcelain=v1", "-z", "--untracked-files=no"], cancellationToken, allowFailure: true).ConfigureAwait(false);
@@ -297,7 +298,7 @@ public sealed class RebasePlanRunner : IRebasePlanRunner
         if (stop.Progress is not { IsInteractive: true, Branch: { } branch, OriginalHeadId: { } original }) return [];
         var backup = await Git(root, ["rev-parse", "--verify", "--quiet", BackupRef(branch) + "^{commit}"], cancellationToken, allowFailure: true).ConfigureAwait(false);
         if (backup.ExitCode != 0 || backup.Output.Trim() != original || await StateFolderAsync(root, cancellationToken).ConfigureAwait(false) is not { Interactive: true, Folder: var folder }) return [];
-        string Read(string name) { try { var file = Path.Combine(folder, name); return File.Exists(file) ? File.ReadAllText(file) : ""; } catch (IOException) { return ""; } }
+        string Read(string name) { try { var file = Path.Combine(folder, name); return File.Exists(file) ? SharedFile.ReadAllText(file) : ""; } catch (IOException) { return ""; } }
         var ids = RebasePlanParsing.CommandIds(Read("done") + "\n" + Read("git-rebase-todo")).Where(id => !id.StartsWith('-')).Distinct(StringComparer.Ordinal).ToList();
         if (ids.Count == 0) return [];
         var log = await Git(root, ["log", "--no-walk=unsorted", "--no-show-signature", "--format=%x1e%B", .. ids, "--"], cancellationToken, allowFailure: true).ConfigureAwait(false);

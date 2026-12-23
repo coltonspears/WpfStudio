@@ -11,6 +11,7 @@ using Microsoft.CodeAnalysis.Formatting;
 using Microsoft.CodeAnalysis.MSBuild;
 using Microsoft.CodeAnalysis.Text;
 using WpfStudio.Contracts;
+using WpfStudio.Core.IO;
 using WorkspaceDiagnostic = WpfStudio.Contracts.WorkspaceDiagnostic;
 
 namespace WpfStudio.Workspace;
@@ -785,7 +786,7 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
             // #line maps generated WPF fields back to XAML. Their C# offsets are not XAML offsets.
             try
             {
-                var text = SourceText.From(await File.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false));
+                var text = SourceText.From(await SharedFile.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false));
                 var sourceLine = text.Lines[Math.Clamp(line.StartLinePosition.Line, 0, text.Lines.Count - 1)];
                 start = Math.Min(sourceLine.End, sourceLine.Start + line.StartLinePosition.Character);
                 shown = text;

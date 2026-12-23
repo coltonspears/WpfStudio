@@ -66,7 +66,7 @@ public sealed class DevOpsCredentials(string directory, GitService git) : IDevOp
         if (!File.Exists(_path)) return new();
         try
         {
-            var settings = JsonSerializer.Deserialize<DevOpsSettings>(await File.ReadAllTextAsync(_path, cancellationToken)) ?? new();
+            var settings = JsonSerializer.Deserialize<DevOpsSettings>(await SharedFile.ReadAllTextAsync(_path, cancellationToken)) ?? new();
             // Deserialized dictionaries compare keys exactly; keys differ only in case when typed by hand.
             return settings with { ProtectedTokens = new(settings.ProtectedTokens, StringComparer.OrdinalIgnoreCase) };
         }

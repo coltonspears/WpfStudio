@@ -35,7 +35,7 @@ public sealed class WindowLayoutStore(string directory)
     {
         var entry = Find(await IndexAsync(cancellationToken), name);
         if (entry?.File is not { } file) return null;
-        try { return await File.ReadAllTextAsync(Path.Combine(Directory, file), cancellationToken).ConfigureAwait(false); }
+        try { return await SharedFile.ReadAllTextAsync(Path.Combine(Directory, file), cancellationToken).ConfigureAwait(false); }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return null; }
     }, cancellationToken);
 
@@ -146,7 +146,7 @@ public sealed class WindowLayoutStore(string directory)
         if (_index is not null) return _index;
         Index? read = null;
         var path = Path.Combine(Directory, IndexFile);
-        try { if (File.Exists(path)) read = JsonSerializer.Deserialize<Index>(await File.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false)); }
+        try { if (File.Exists(path)) read = JsonSerializer.Deserialize<Index>(await SharedFile.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false)); }
         // A damaged index loses the list, not the window: the built-in layouts are back and the files stay on disk.
         catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException) { }
         return _index = Normalize(read);

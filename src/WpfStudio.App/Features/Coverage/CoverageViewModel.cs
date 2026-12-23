@@ -9,6 +9,7 @@ using WpfStudio.App.Features.Workbench;
 using WpfStudio.App.Services;
 using WpfStudio.Contracts;
 using WpfStudio.Core.Git;
+using WpfStudio.Core.IO;
 using WpfStudio.Workspace.Coverage;
 
 namespace WpfStudio.App.Features.Coverage;
@@ -269,7 +270,7 @@ public sealed partial class CoverageViewModel : ObservableObject
             if (!info.Exists) return true;
             // Untouched since: no need to read it.
             if (info.Length == stamp.Length && info.LastWriteTimeUtc.Ticks == stamp.LastWriteUtcTicks) return false;
-            return CoverageText.Hash(File.ReadAllText(path)) != stamp.TextHash;
+            return CoverageText.Hash(SharedFile.ReadAllText(path)) != stamp.TextHash;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return true; }
     }
@@ -300,7 +301,7 @@ public sealed partial class CoverageViewModel : ObservableObject
                 var gitBase = await _git.GetFileBaseAsync(path, token, pass);
                 // A binary or very large committed file is not compared, as in the editor's change margin.
                 if (gitBase is null || gitBase.IsTracked && gitBase.HeadText is null && gitBase.HeadCommit is not null) continue;
-                var text = await File.ReadAllTextAsync(path, token);
+                var text = await SharedFile.ReadAllTextAsync(path, token);
                 var lines = await Task.Run(() => LineChanges.Compute(gitBase.IsTracked ? gitBase.HeadText ?? "" : null, text)
                     .Where(line => line.Kind != LineChangeKind.Deleted).SelectMany(line => Enumerable.Range(line.StartLine, line.LineCount)).ToArray(), token);
                 if (lines.Length > 0) changed[path] = lines;

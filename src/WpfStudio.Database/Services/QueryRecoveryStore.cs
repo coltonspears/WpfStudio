@@ -24,7 +24,7 @@ public sealed class QueryRecoveryStore : IQueryRecoveryStore
         try
         {
             if (!File.Exists(_path)) return [];
-            await using var stream = File.OpenRead(_path);
+            await using var stream = SharedFile.OpenRead(_path);
             return await JsonSerializer.DeserializeAsync<List<QueryRecoveryDocument>>(stream, cancellationToken: cancellationToken).ConfigureAwait(false) ?? [];
         }
         finally { _gate.Release(); }

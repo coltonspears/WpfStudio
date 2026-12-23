@@ -1,6 +1,7 @@
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Text;
 using WpfStudio.Contracts;
+using WpfStudio.Core.IO;
 
 namespace WpfStudio.Workspace;
 
@@ -62,7 +63,7 @@ public sealed partial class WorkspaceEngine
         if (open is not null) return (path, SourceText.From(open));
         if (document.Project.Documents.FirstOrDefault(d => string.Equals(d.FilePath, path, StringComparison.OrdinalIgnoreCase)) is { } existing)
             return (path, await existing.GetTextAsync(cancellationToken).ConfigureAwait(false));
-        if (File.Exists(path)) return (path, SourceText.From(await File.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false)));
+        if (File.Exists(path)) return (path, SourceText.From(await SharedFile.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false)));
         return (path, null);
     }
 

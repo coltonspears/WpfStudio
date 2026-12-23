@@ -9,6 +9,7 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Host.Mef;
 using WpfStudio.Contracts;
+using WpfStudio.Core.IO;
 
 namespace WpfStudio.Workspace;
 
@@ -71,7 +72,7 @@ internal static class SolutionCache
         Entry? entry;
         try
         {
-            await using var stream = File.OpenRead(file);
+            await using var stream = SharedFile.OpenRead(file);
             entry = await JsonSerializer.DeserializeAsync<Entry>(stream, Json, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException or NotSupportedException) { return null; }
@@ -168,7 +169,7 @@ internal static class SolutionCache
         {
             var start = new byte[4096];
             int length;
-            using (var stream = File.OpenRead(file)) length = stream.ReadAtLeast(start, start.Length, throwOnEndOfStream: false);
+            using (var stream = SharedFile.OpenRead(file)) length = stream.ReadAtLeast(start, start.Length, throwOnEndOfStream: false);
             var reader = new Utf8JsonReader(start.AsSpan(0, length), isFinalBlock: false, state: default);
             while (reader.Read())
                 if (reader.TokenType == JsonTokenType.PropertyName && reader.CurrentDepth == 1 && reader.ValueTextEquals(nameof(Entry.Path)))
@@ -392,7 +393,7 @@ internal static class SolutionCache
 
             public Assembly LoadFile(string path) => _loaded.GetOrAdd(Path.GetFullPath(path), file =>
             {
-                using var stream = new MemoryStream(File.ReadAllBytes(file));
+                using var stream = new MemoryStream(SharedFile.ReadAllBytes(file));
                 return LoadFromStream(stream);
             });
 

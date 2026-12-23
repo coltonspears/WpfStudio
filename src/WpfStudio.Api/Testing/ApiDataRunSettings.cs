@@ -64,7 +64,7 @@ public sealed class ApiDataRunSettings(string filePath)
         if (!File.Exists(FilePath)) return new();
         try
         {
-            await using var stream = File.OpenRead(FilePath);
+            await using var stream = SharedFile.OpenRead(FilePath);
             var contents = await JsonSerializer.DeserializeAsync<ApiDataRunSettingsFile>(stream, ApiJson.Options, cancellationToken).ConfigureAwait(false) ?? new();
             contents.Collections ??= [];
             return contents;

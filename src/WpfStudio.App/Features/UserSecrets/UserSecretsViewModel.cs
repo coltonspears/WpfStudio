@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WpfStudio.Contracts;
 using WpfStudio.Core.Documents;
+using WpfStudio.Core.IO;
 using WpfStudio.Core.Projects;
 using WpfStudio.Core.Projects.UserSecrets;
 
@@ -241,7 +242,7 @@ public sealed partial class UserSecretsViewModel : ObservableObject
             // The assets file of a large solution runs to megabytes; only a mention of the package is looked for.
             var file = new FileInfo(path);
             if (!file.Exists || file.Length > 64 * 1024 * 1024) return null;
-            return await File.ReadAllTextAsync(path, cancellationToken);
+            return await SharedFile.ReadAllTextAsync(path, cancellationToken);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return null; }
     }

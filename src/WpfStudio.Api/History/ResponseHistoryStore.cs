@@ -45,7 +45,7 @@ public sealed class ResponseHistoryStore
         if (!File.Exists(path)) return empty;
         try
         {
-            await using var stream = File.OpenRead(path);
+            await using var stream = SharedFile.OpenRead(path);
             var file = await JsonSerializer.DeserializeAsync<ResponseHistoryFile>(stream, ApiJson.Options, cancellationToken).ConfigureAwait(false) ?? empty;
             file.RequestId = requestId;
             file.Entries.RemoveAll(entry => entry is null);

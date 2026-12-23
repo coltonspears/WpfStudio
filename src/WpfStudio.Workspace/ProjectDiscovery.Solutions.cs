@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
 using WpfStudio.Contracts;
+using WpfStudio.Core.IO;
 
 namespace WpfStudio.Workspace;
 
@@ -101,7 +102,7 @@ public static partial class ProjectDiscovery
         if (solutionPath.EndsWith(".slnx", StringComparison.OrdinalIgnoreCase))
             listed = ListedInXml(XDocument.Load(solutionPath));
         else if (solutionPath.EndsWith(".sln", StringComparison.OrdinalIgnoreCase))
-            listed = ListedInText(File.ReadAllText(solutionPath));
+            listed = ListedInText(SharedFile.ReadAllText(solutionPath));
         else throw new ArgumentException("Open a .sln, .slnx, .slnf or .csproj file.", nameof(solutionPath));
         return listed.Select(entry => FullPath(entry.Text, directory) is { } path ? new SolutionProject(path, entry.Text, entry.Folder) : null).OfType<SolutionProject>()
             .DistinctBy(project => project.Path, StringComparer.OrdinalIgnoreCase).ToArray();
@@ -162,7 +163,7 @@ public static partial class ProjectDiscovery
         var name = System.IO.Path.GetFileName(filterPath);
         try
         {
-            using var json = JsonDocument.Parse(File.ReadAllText(filterPath), FilterJson);
+            using var json = JsonDocument.Parse(SharedFile.ReadAllText(filterPath), FilterJson);
             if (json.RootElement.ValueKind != JsonValueKind.Object || !json.RootElement.TryGetProperty("solution", out var solution) || solution.ValueKind != JsonValueKind.Object
                 || !solution.TryGetProperty("path", out var path) || path.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(path.GetString()))
                 throw new InvalidDataException($"{name} is not a solution filter: it does not name a solution. A filter looks like {{ \"solution\": {{ \"path\": \"App.sln\", \"projects\": [ \"App\\\\App.csproj\" ] }} }}.");

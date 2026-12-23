@@ -1,6 +1,7 @@
 using System.IO;
 using CommunityToolkit.Mvvm.Input;
 using WpfStudio.Contracts;
+using WpfStudio.Core.IO;
 
 namespace WpfStudio.App.ViewModels;
 
@@ -66,7 +67,7 @@ public sealed partial class ShellViewModel
         if (_store.Find(path) is { } open) return open.Content;
         var file = new FileInfo(path);
         if (!file.Exists || file.Length > PeekViewModel.MaximumLength) return null;
-        return await File.ReadAllTextAsync(path, token);
+        return await SharedFile.ReadAllTextAsync(path, token);
     }
 
     private IEnumerable<PaletteEntry> NavigationBarCommands()

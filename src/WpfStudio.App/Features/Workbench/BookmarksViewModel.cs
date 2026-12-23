@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using WpfStudio.App.Services;
 using WpfStudio.Contracts;
+using WpfStudio.Core.IO;
 using WpfStudio.Core;
 using WpfStudio.Core.Text;
 
@@ -86,7 +87,7 @@ public sealed partial class BookmarksViewModel : ObservableObject, IDisposable
         foreach (var file in entries.GroupBy(entry => entry.Path, StringComparer.OrdinalIgnoreCase))
         {
             string text;
-            try { text = await File.ReadAllTextAsync(file.Key, _host.Lifetime); }
+            try { text = await SharedFile.ReadAllTextAsync(file.Key, _host.Lifetime); }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { continue; }
             foreach (var entry in file) entry.LineText = LineAnchors.LineText(text, entry.Line);
         }

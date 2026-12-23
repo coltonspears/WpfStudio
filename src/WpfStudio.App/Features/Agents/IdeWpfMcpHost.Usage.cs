@@ -2,6 +2,7 @@ using System.IO;
 using CommunityToolkit.Mvvm.Messaging;
 using WpfStudio.App.Features.Showcase;
 using WpfStudio.Contracts;
+using WpfStudio.Core.IO;
 using WpfStudio.Core.Wpf;
 using WpfStudio.Core.Wpf.Usage;
 using WpfStudio.Mcp.Tools;
@@ -71,7 +72,7 @@ public sealed partial class IdeWpfMcpHost
     {
         var stills = new List<byte[]>();
         foreach (var result in video.Results.Take(UsageSheet.MaximumPictures))
-            if (result.StillPath is { } still) stills.Add(await File.ReadAllBytesAsync(still, cancellationToken).ConfigureAwait(false));
+            if (result.StillPath is { } still) stills.Add(await SharedFile.ReadAllBytesAsync(still, cancellationToken).ConfigureAwait(false));
         return await Task.Run(() => UsageSheet.Make(stills), cancellationToken).ConfigureAwait(false);
     }
 

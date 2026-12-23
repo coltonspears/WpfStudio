@@ -28,7 +28,7 @@ public sealed class StickyScrollSettingsStore(string directory)
         try
         {
             if (!File.Exists(Path)) return new();
-            return (JsonSerializer.Deserialize<StickyScrollSettings>(await File.ReadAllTextAsync(Path, token).ConfigureAwait(false)) ?? new()).Normalized();
+            return (JsonSerializer.Deserialize<StickyScrollSettings>(await SharedFile.ReadAllTextAsync(Path, token).ConfigureAwait(false)) ?? new()).Normalized();
         }
         catch (JsonException) { return new(); }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return new(); }

@@ -1,3 +1,5 @@
+using WpfStudio.Core.IO;
+
 namespace WpfStudio.Core.Projects.Publish;
 
 /// <summary>
@@ -21,7 +23,7 @@ public sealed record PublishProjectFacts(
     public static PublishProjectFacts Read(string projectPath)
     {
         projectPath = Path.GetFullPath(projectPath);
-        var text = File.ReadAllText(projectPath);
+        var text = SharedFile.ReadAllText(projectPath);
         return FromText(projectPath, text, InheritedProperties.Find(Path.GetDirectoryName(projectPath)!));
     }
 

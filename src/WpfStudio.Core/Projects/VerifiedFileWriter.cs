@@ -15,7 +15,7 @@ public static class VerifiedFileWriter
     public static async Task<(string Text, Encoding Encoding, bool Exists)> ReadAsync(string path, CancellationToken cancellationToken)
     {
         if (!File.Exists(path)) return ("", new UTF8Encoding(false), false);
-        var bytes = await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false);
+        var bytes = await SharedFile.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false);
         var (text, encoding) = TextEncoding.Decode(bytes);
         return (text, encoding, true);
     }
@@ -26,7 +26,7 @@ public static class VerifiedFileWriter
     {
         var name = Path.GetFileName(path);
         var exists = File.Exists(path);
-        byte[]? previous = exists ? await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false) : null;
+        byte[]? previous = exists ? await SharedFile.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false) : null;
         var (current, encoding) = previous != null ? TextEncoding.Decode(previous) : ("", new UTF8Encoding(false));
         if (current != before) throw new InvalidOperationException($"{name} changed on disk after the change was prepared. Reopen project properties and make the change again.");
         var (bytes, _) = TextEncoding.Encode(after, encoding);
@@ -34,7 +34,7 @@ public static class VerifiedFileWriter
         string? problem;
         try
         {
-            var (readBack, _) = TextEncoding.Decode(await File.ReadAllBytesAsync(path, CancellationToken.None).ConfigureAwait(false));
+            var (readBack, _) = TextEncoding.Decode(await SharedFile.ReadAllBytesAsync(path, CancellationToken.None).ConfigureAwait(false));
             problem = readBack != after ? "it does not read back as written" : verify(readBack);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { problem = exception.Message; }

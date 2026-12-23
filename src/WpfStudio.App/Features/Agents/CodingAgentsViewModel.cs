@@ -407,7 +407,7 @@ public sealed partial class CodingAgentsViewModel : ObservableObject, IAsyncDisp
 
     private static string? ReadOrNull(string path)
     {
-        try { return File.Exists(path) ? File.ReadAllText(path) : null; }
+        try { return File.Exists(path) ? SharedFile.ReadAllText(path) : null; }
         // A file that exists but cannot be read must not look like a missing one, which Add would replace.
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { return "\0unreadable"; }
     }
