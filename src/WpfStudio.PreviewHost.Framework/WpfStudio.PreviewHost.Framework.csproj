@@ -7,12 +7,16 @@
     <Prefer32Bit>false</Prefer32Bit>
     <ApplicationManifest>../WpfStudio.PreviewHost/app.manifest</ApplicationManifest>
     <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
+    <!-- The default for net48 is direct packages only, and nearly everything here comes in through StreamJsonRpc. -->
+    <NuGetAuditMode>all</NuGetAuditMode>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../Shared/XamlNamespaceLibrary.cs" Link="XamlNamespaceLibrary.cs" />
     <Compile Include="../Shared/XamlNamespaceLibraryReader.cs" Link="XamlNamespaceLibraryReader.cs" />
     <ProjectReference Include="../WpfStudio.PreviewHost/WpfStudio.PreviewHost.csproj" />
     <PackageReference Include="StreamJsonRpc" Version="2.26.150" />
+    <!-- Not used directly. StreamJsonRpc asks for 10.0.10, which has two high-severity advisories (GHSA-jhxf-6qff-p2jg, GHSA-mr7c-36pq-2g89), and on .NET Framework this package, not the runtime, supplies the assembly. Remove it once StreamJsonRpc asks for 10.0.16 or later. The 32-bit host gets it from here. -->
+    <PackageReference Include="System.Text.Json" Version="10.0.16" />
     <PackageReference Include="System.Reflection.Metadata" Version="8.0.1" />
   </ItemGroup>
 </Project>
