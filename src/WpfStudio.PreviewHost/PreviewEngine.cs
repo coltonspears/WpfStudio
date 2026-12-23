@@ -9,7 +9,7 @@ using WpfStudio.Inspection.Protocol;
 namespace WpfStudio.PreviewHost;
 
 /// <summary>Dispatcher-owned preview and inspection, reusable by a future running-app agent. This is the RPC surface: each request is serialized here and the work is done by the parts it composes.</summary>
-public sealed class PreviewEngine : IPreviewRpc, IDisposable
+public sealed partial class PreviewEngine : IPreviewRpc, IDisposable
 {
     static PreviewEngine()
     {

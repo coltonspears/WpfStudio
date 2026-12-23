@@ -111,6 +111,10 @@ public interface IPreviewRpc
         WpfStudio.Inspection.Protocol.AppearanceRequest request, CancellationToken cancellationToken);
     Task<WpfStudio.Inspection.Protocol.BindingSourceResponse> GetBindingSourceAsync(
         WpfStudio.Inspection.Protocol.BindingSourceRequest request, CancellationToken cancellationToken);
+    Task<PreviewDemoDescription> DescribeDemoAsync(PreviewCaptureRequest request, CancellationToken cancellationToken);
+    Task<PreviewDemoStatus> StartDemoAsync(PreviewDemoRequest request, CancellationToken cancellationToken);
+    Task<PreviewDemoStatus> GetDemoAsync(CancellationToken cancellationToken);
+    Task<PreviewDemoStatus> StopDemoAsync(bool keep, CancellationToken cancellationToken);
 }
 #else
 public interface IPreviewRpc
@@ -134,5 +138,14 @@ public interface IPreviewRpc
         WpfStudio.Inspection.Protocol.AppearanceRequest request, CancellationToken cancellationToken);
     Task<WpfStudio.Inspection.Protocol.BindingSourceResponse> GetBindingSourceAsync(
         WpfStudio.Inspection.Protocol.BindingSourceRequest request, CancellationToken cancellationToken);
+    /// <summary>What a usage video of the current view can work with.</summary>
+    Task<PreviewDemoDescription> DescribeDemoAsync(PreviewCaptureRequest request, CancellationToken cancellationToken) =>
+        Task.FromResult(new PreviewDemoDescription(request.Version, false, Error: "This preview host cannot record views."));
+    /// <summary>Starts recording the current view and answers at once; <see cref="GetDemoAsync"/> tells how far it is.</summary>
+    Task<PreviewDemoStatus> StartDemoAsync(PreviewDemoRequest request, CancellationToken cancellationToken) =>
+        Task.FromResult(new PreviewDemoStatus(PreviewDemoStage.Failed, Error: "This preview host cannot record views."));
+    Task<PreviewDemoStatus> GetDemoAsync(CancellationToken cancellationToken) => Task.FromResult(new PreviewDemoStatus(PreviewDemoStage.None));
+    /// <summary>Ends the recording, and with <paramref name="keep"/> finishes the file; otherwise it is deleted.</summary>
+    Task<PreviewDemoStatus> StopDemoAsync(bool keep, CancellationToken cancellationToken) => GetDemoAsync(cancellationToken);
 }
 #endif

@@ -60,6 +60,14 @@ public sealed partial class PreviewClient(string? hostPath = null, TimeSpan? req
         ExecuteAsync(proxy => proxy.SetPropertyAsync(request, cancellationToken), null, cancellationToken);
     public Task<PreviewPropertyValidation> ValidatePropertyAsync(PreviewPropertyEdit request, CancellationToken cancellationToken = default) =>
         ExecuteAsync(proxy => proxy.ValidatePropertyAsync(request, cancellationToken), null, cancellationToken);
+    public Task<PreviewDemoDescription> DescribeDemoAsync(PreviewCaptureRequest request, CancellationToken cancellationToken = default) =>
+        ExecuteAsync(proxy => proxy.DescribeDemoAsync(request, cancellationToken), null, cancellationToken);
+    public Task<PreviewDemoStatus> StartDemoAsync(PreviewDemoRequest request, CancellationToken cancellationToken = default) =>
+        ExecuteAsync(proxy => proxy.StartDemoAsync(request, cancellationToken), null, cancellationToken);
+    public Task<PreviewDemoStatus> GetDemoAsync(CancellationToken cancellationToken = default) =>
+        ExecuteAsync(proxy => proxy.GetDemoAsync(cancellationToken), null, cancellationToken);
+    public Task<PreviewDemoStatus> StopDemoAsync(bool keep, CancellationToken cancellationToken = default) =>
+        ExecuteAsync(proxy => proxy.StopDemoAsync(keep, cancellationToken), null, cancellationToken);
     public async Task<PreviewLayoutValidationResult> ValidateLayoutEditAsync(PreviewLayoutValidationRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
