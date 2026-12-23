@@ -98,7 +98,7 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
     /// <summary>What a load produced before it replaces the engine's state: a solution, evaluations and timings.</summary>
     private sealed record Acquired(Microsoft.CodeAnalysis.Workspace? Workspace, Solution? Solution, string Sdk, bool Cached, IReadOnlyList<string> Paths,
         ConcurrentQueue<WorkspaceIssue> Issues, Func<string, Task<ProjectDiscovery.EvaluatedProject?>> Evaluate, LoadTimings Timings,
-        IReadOnlyDictionary<string, WorkspaceProject> CachedModels, WorkspaceLayout Layout, bool OutOfDate = false, bool Verified = false, DateTime Started = default);
+        IReadOnlyDictionary<string, WorkspaceProject> CachedModels, WorkspaceLayout Layout, bool OutOfDate = false, bool Verified = false, DateTime Started = default, string? LeftOut = null);
 
     private static async Task<Acquired> AcquireAsync(LoadWorkspaceRequest request, CancellationToken cancellationToken)
     {
@@ -187,7 +187,7 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
             var evaluations = entry.Evaluations.ToDictionary(item => item.ProjectPath, item => Task.FromResult<ProjectDiscovery.EvaluatedProject?>(item.Project), StringComparer.OrdinalIgnoreCase);
             return new(workspace, solution, sdk, true, paths, new(),
                 projectPath => evaluations.GetValueOrDefault(projectPath) ?? Task.FromResult<ProjectDiscovery.EvaluatedProject?>(null), timings,
-                entry.Models.ToDictionary(model => model.ProjectPath, StringComparer.OrdinalIgnoreCase), layout, !verified && SolutionCache.IsOutOfDate(entry), verified);
+                entry.Models.ToDictionary(model => model.ProjectPath, StringComparer.OrdinalIgnoreCase), layout, !verified && SolutionCache.IsOutOfDate(entry), verified, LeftOut: entry.LeftOut);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -295,8 +295,10 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
             }
         }
         await RefreshPageProjectionSourcesAsync(null, cancellationToken).ConfigureAwait(false);
-        // Every semantic request waits for the projection itself, so a cached start returns without it.
-        if (acquired.Cached) Task.Run(WarmPageProjectionAsync, CancellationToken.None).Forget();
+        // Every semantic request waits for the projection itself, so a cached start returns without it. The other projects are only compiled
+        // ahead when the model stays: one that MSBuild refreshes takes them with it, and until then they only slowed the open tabs down.
+        if (acquired.Verified) Task.Run(WarmAsync, CancellationToken.None).Forget(fault => Console.Error.WriteLine("Compilation warm-up: " + fault.Message));
+        else if (acquired.Cached) Task.Run(WarmPageProjectionAsync, CancellationToken.None).Forget();
         else await EnsurePageProjectionAsync(cancellationToken).ConfigureAwait(false);
         timings.Mark("XAML pages");
         issues.Enqueue(new WorkspaceIssue(acquired.OutOfDate
@@ -304,7 +306,8 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
             : acquired.Verified
                 ? $"Language services started from the saved project model in {timings}. Nothing it was made from has changed, so MSBuild did not have to run."
             : acquired.Cached
-                ? $"Language services started from the saved project model in {timings}; MSBuild is refreshing it in the background."
+                ? $"Language services started from the saved project model in {timings}; MSBuild is refreshing it in the background"
+                    + (acquired.LeftOut is { } missing ? $", as after every start while that model has to do without {missing}." : ".")
                 : $"Language services loaded in {timings}.", "Info"));
         if (configurations.Count == 0) { configurations.Add("Debug"); configurations.Add("Release"); }
         if (!acquired.Cached && acquired.Solution is { } fresh)
@@ -316,12 +319,70 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
             // same XAML checks.
             foreach (var projectPath in loadedProjects.Select(project => project.FilePath).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).Where(item => !evaluated.ContainsKey(item)))
                 evaluated[projectPath] = await Evaluate(projectPath).ConfigureAwait(false);
+            // With no project loaded there are errors to read that say more.
+            if (loadedProjects.Length > 0 && SolutionCache.LeftOut(fresh, evaluated) is { } leftOut)
+                issues.Enqueue(new WorkspaceIssue(SolutionCache.CanSave(fresh)
+                    ? $"The saved project model has to do without {leftOut}, so MSBuild runs in the background after every start of this workspace."
+                    : $"The project model cannot be saved for a quick start because of {leftOut}, so every start of this workspace waits for MSBuild.", "Info"));
             var saved = models.ToArray();
             Task.Run(() => SolutionCache.Write(request, sdk, fresh, evaluated, saved, acquired.Layout.SolutionPath, acquired.Started), CancellationToken.None)
                 .Forget(fault => Console.Error.WriteLine("Workspace cache: " + fault.Message));
         }
         return new WorkspaceSnapshot(path, sdk, models, issues.ToArray(), configurations.OrderBy(value => value == "Debug" ? 0 : value == "Release" ? 1 : 2).ThenBy(value => value, StringComparer.OrdinalIgnoreCase).ToArray(), acquired.Cached,
             acquired.Layout.SolutionPath, acquired.Layout.SolutionPath is null ? null : acquired.Layout.Projects.Select(project => project.Path).ToArray(), acquired.Verified);
+    }
+
+    /// <summary>
+    /// Works out the pages after a start from a saved model that needs no refresh, and compiles every project, so that reference counts and
+    /// files opened later find them compiled. The projects that have nothing to do with pages are compiled beside the pages, as their files
+    /// are answered for without them; the others after that, with what the pages declare. Nothing is written: these are the compilations
+    /// every answer needs anyway.
+    /// </summary>
+    private async Task WarmAsync()
+    {
+        long epoch;
+        Solution? solution;
+        HashSet<ProjectId> withPages;
+        lock (_gate)
+        {
+            epoch = _pages.LoadEpoch;
+            solution = _pages.Authored;
+            withPages = ProjectsWithPages();
+        }
+        if (solution is null) return;
+        var usesPages = solution.GetProjectDependencyGraph().GetTopologicallySortedProjects().ToLookup(id => UsesPages(solution.GetProject(id)!, withPages));
+        // Half the processors, because the editors ask meanwhile.
+        int slots = Math.Max(1, Environment.ProcessorCount / 2);
+        await Task.WhenAll(WarmPageProjectionAsync(), CompileAsync(usesPages[false], Current, slots)).ConfigureAwait(false);
+        await CompileAsync(usesPages[true], Current, slots).ConfigureAwait(false);
+
+        // From the solution the next request is answered from, and nothing more once another load began.
+        Project? Current(ProjectId id)
+        {
+            lock (_gate)
+                return epoch == _pages.LoadEpoch ? (_pages.Pending ? _pages.Authored : CurrentSolution)?.GetProject(id) : null;
+        }
+    }
+
+    /// <param name="projects">Dependencies first: the semaphore lets them in as they were queued.</param>
+    /// <param name="current">The project to compile when its turn comes, or null when that is no longer wanted.</param>
+    internal static async Task CompileAsync(IEnumerable<ProjectId> projects, Func<ProjectId, Project?> current, int atOnce)
+    {
+        using var slots = new SemaphoreSlim(atOnce);
+        await Task.WhenAll(projects.Select(async id =>
+        {
+            await slots.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                // Looking up a type binds the references too, as the first request would have to.
+                if (current(id) is { } project && await project.GetCompilationAsync().ConfigureAwait(false) is { } compilation)
+                    compilation.GetSpecialType(SpecialType.System_Object);
+            }
+            finally
+            {
+                slots.Release();
+            }
+        })).ConfigureAwait(false);
     }
 
     private async Task WarmPageProjectionAsync()
@@ -344,7 +405,7 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
         var unchanged = await SolutionWithThisTextAsync(path, request, cancellationToken).ConfigureAwait(false);
         var sameDeclarations = unchanged is null ? await SolutionWithSameDeclarationsAsync(path, request, cancellationToken).ConfigureAwait(false) : null;
         var privately = unchanged is null && sameDeclarations is null ? await SolutionWithPrivateChangesAsync(path, request, cancellationToken).ConfigureAwait(false) : null;
-        bool declarationsChanged = false;
+        bool declarationsChanged = false, textChanged = false;
         lock (_gate)
         {
             if (_documents.OpenVersion(path) is { } current && request.Version < current) return new DocumentUpdateResult(false, current, []);
@@ -363,6 +424,7 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
             }
             else
             {
+                textChanged = true;
                 var text = SourceText.From(request.Text);
                 bool seenByOthers = !ReferenceEquals(solution, privately);
                 // The texts the comparison below the lock was made with, each derived from its document's previous text, so that the
@@ -391,19 +453,67 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
             }
             document = solution.GetDocument(ids[0])!;
         }
+        if (request.Analyze)
+            return await AnalyzeDocumentAsync(new(path, request.Version), cancellationToken).ConfigureAwait(false) with { DeclarationsChanged = declarationsChanged };
+        // Text the worker already had is in place once it is recorded. Waiting for the pages here would hold up the edits of every other
+        // tab, which wait their turn behind this request, for a projection that it has no part in.
+        if (!textChanged) return new DocumentUpdateResult(true, request.Version, [], declarationsChanged);
         await EnsurePagesForAsync(document.Project, cancellationToken).ConfigureAwait(false);
         lock (_gate)
-        {
-            if (_pages.Pending && !CanAnswerBeforePages(document.Project) || _documents.Version(path) != request.Version
-                || (_pages.Pending ? _pages.Authored : CurrentSolution)?.GetDocument(document.Id) is not { } currentDocument)
-                return new(false, _documents.Version(path), []);
-            document = currentDocument;
-        }
-        if (!request.Analyze) return new DocumentUpdateResult(true, request.Version, [], declarationsChanged);
-        var diagnostics = await GetDiagnosticsAsync(document, cancellationToken).ConfigureAwait(false);
-        lock (_gate)
-            return _documents.OpenVersion(path) == request.Version && IsCurrent(document) ? new DocumentUpdateResult(true, request.Version, diagnostics, declarationsChanged) : new DocumentUpdateResult(false, _documents.Version(path), []);
+            return CurrentDocument(document.Id, path, request.Version) is null ? new(false, _documents.Version(path), []) : new(true, request.Version, [], declarationsChanged);
     }
+
+    /// <summary>The document to answer from while its buffer has this version and what the pages declare to it is known; otherwise null.</summary>
+    private Document? CurrentDocument(DocumentId id, string path, long version)
+    {
+        AssertGateHeld();
+        if (_documents.Version(path) != version) return null;
+        var document = (_pages.Pending ? _pages.Authored : CurrentSolution)?.GetDocument(id);
+        return document is not null && _pages.Pending && !CanAnswerBeforePages(document.Project) ? null : document;
+    }
+
+    public async Task<DocumentUpdateResult> AnalyzeDocumentAsync(DocumentRequest request, CancellationToken cancellationToken)
+    {
+        var path = Path.GetFullPath(request.Path);
+        while (true)
+        {
+            DocumentId? id;
+            Project? project;
+            lock (_gate)
+            {
+                id = _pages.Authored?.GetDocumentIdsWithFilePath(path).FirstOrDefault();
+                project = id is null ? null : _pages.Authored!.GetProject(id.ProjectId);
+                if (project is null || _documents.OpenVersion(path) != request.Version) return new(false, _documents.Version(path), []);
+            }
+            await EnsurePagesForAsync(project, cancellationToken).ConfigureAwait(false);
+            await _analyses.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                Document? document;
+                long declarations;
+                lock (_gate)
+                {
+                    document = CurrentDocument(id!, path, request.Version);
+                    declarations = DeclarationRevision;
+                    // Pages that are pending again were made so by an edit after the wait for them.
+                    if (document is null && !_pages.Pending) return new(false, _documents.Version(path), []);
+                }
+                if (document is null) continue;
+                var diagnostics = await GetDiagnosticsAsync(document, declarations, cancellationToken).ConfigureAwait(false);
+                lock (_gate)
+                    if (diagnostics is not null && _documents.OpenVersion(path) == request.Version && StillHolds(document, declarations)) return new(true, request.Version, diagnostics);
+                // Other tabs are edited meanwhile. Whoever hears of a changed declaration gives this request up and asks again, but not
+                // every change is announced to every file, and then nobody would ask for what is thrown away here.
+            }
+            finally
+            {
+                _analyses.Release();
+            }
+        }
+    }
+
+    /// <summary>Whether a file's diagnostics from this document are what the current solution would give: nothing changed since but method bodies in other files.</summary>
+    private bool StillHolds(Document document, long declarations) => IsCurrent(document) || declarations == DeclarationRevision;
 
     /// <summary>
     /// The solution in which a file that is being opened already has this text, or null when there is none. Opening it then changes nothing:
@@ -745,21 +855,36 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
 
     private Solution RequireSolution() => CurrentSolution ?? throw new InvalidOperationException("Language services are unavailable. Check workspace loading diagnostics.");
 
-    private async Task<IReadOnlyList<WorkspaceDiagnostic>> GetDiagnosticsAsync(Document document, CancellationToken cancellationToken)
+    /// <summary>A file's diagnostics, or null when they no longer hold for the current solution.</summary>
+    private async Task<IReadOnlyList<WorkspaceDiagnostic>?> GetDiagnosticsAsync(Document document, long declarations, CancellationToken cancellationToken)
     {
         var compilation = await document.Project.GetCompilationAsync(cancellationToken).ConfigureAwait(false);
         var semantic = await document.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false);
         if (compilation is null || semantic is null) return [];
-        var diagnostics = semantic.GetDiagnostics(cancellationToken: cancellationToken);
-        var analyzers = document.Project.AnalyzerReferences.SelectMany(r => r.GetAnalyzers(document.Project.Language)).ToImmutableArray();
-        if (!analyzers.IsEmpty)
+        var diagnostics = await FileDiagnosticsAsync(document.Project, compilation, semantic, cancellationToken).ConfigureAwait(false);
+        return CompleteDiagnostics(document, declarations, compilation, await semantic.SyntaxTree.GetTextAsync(cancellationToken).ConfigureAwait(false), diagnostics);
+    }
+
+    /// <summary>
+    /// What the compiler and the project's analyzers say about one file: first the compiler, then the analyzers' findings in its syntax, then
+    /// those in its meaning. The order is fixed, although both work at once on the same semantic model.
+    /// </summary>
+    internal static async Task<ImmutableArray<Diagnostic>> FileDiagnosticsAsync(Project project, Compilation compilation, SemanticModel semantic, CancellationToken cancellationToken)
+    {
+        var analyzers = project.AnalyzerReferences.SelectMany(reference => reference.GetAnalyzers(project.Language)).ToImmutableArray();
+        if (analyzers.IsEmpty) return semantic.GetDiagnostics(cancellationToken: cancellationToken);
+        var compiler = Task.Run(() => semantic.GetDiagnostics(cancellationToken: cancellationToken), cancellationToken);
+        var analysis = compilation.WithAnalyzers(analyzers, new CompilationWithAnalyzersOptions(project.AnalyzerOptions, null, true, false, false));
+        var findings = AnalyzerDiagnosticsAsync();
+        // Both to their end: a failure of one must not leave the other at work for a request that is over.
+        await Task.WhenAll(compiler, findings).ConfigureAwait(false);
+        return [.. await compiler.ConfigureAwait(false), .. await findings.ConfigureAwait(false)];
+
+        async Task<ImmutableArray<Diagnostic>> AnalyzerDiagnosticsAsync()
         {
-            var options = new CompilationWithAnalyzersOptions(document.Project.AnalyzerOptions, null, true, false, false);
-            var analysis = compilation.WithAnalyzers(analyzers, options);
-                diagnostics = diagnostics.AddRange(await analysis.GetAnalyzerSyntaxDiagnosticsAsync(semantic.SyntaxTree, cancellationToken).ConfigureAwait(false));
-                diagnostics = diagnostics.AddRange(await analysis.GetAnalyzerSemanticDiagnosticsAsync(semantic, null, cancellationToken).ConfigureAwait(false));
-            }
-        return CompleteDiagnostics(document, compilation, await semantic.SyntaxTree.GetTextAsync(cancellationToken).ConfigureAwait(false), diagnostics);
+            var syntax = await analysis.GetAnalyzerSyntaxDiagnosticsAsync(semantic.SyntaxTree, cancellationToken).ConfigureAwait(false);
+            return syntax.AddRange(await analysis.GetAnalyzerSemanticDiagnosticsAsync(semantic, null, cancellationToken).ConfigureAwait(false));
+        }
     }
 
     private static WorkspaceDiagnostic ToDiagnostic(Diagnostic diagnostic)

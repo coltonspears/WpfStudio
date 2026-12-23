@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Reflection;
 using WpfStudio.Contracts;
 
@@ -51,10 +52,42 @@ public sealed class WorkspaceClientNotificationTests
         Assert.Equal(2, fields);
     }
 
+    /// <summary>An analysis the stand-in worker has been asked for and answers when the test says so.</summary>
+    public sealed class HeldAnalysis
+    {
+        private readonly TaskCompletionSource _received = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource<DocumentUpdateResult> _answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task Received => _received.Task;
+
+        public void Answer(DocumentUpdateResult result) => _answer.SetResult(result);
+
+        public void Fail(Exception exception) => _answer.SetException(exception);
+
+        internal Task<DocumentUpdateResult> Receive()
+        {
+            _received.SetResult();
+            return _answer.Task;
+        }
+    }
+
     /// <summary>Answers every update, or holds the next one, as the worker does while it computes, until its caller gives up.</summary>
     public class HeldWorker : DispatchProxy
     {
+        private readonly ConcurrentQueue<UpdateDocumentRequest> _updates = new();
         private TaskCompletionSource? _received;
+        private HeldAnalysis? _analysis;
+
+        /// <summary>Every text the worker was sent, in order.</summary>
+        public UpdateDocumentRequest[] Updates => [.. _updates];
+
+        /// <summary>Holds the next analysis; later ones are answered at once again.</summary>
+        public HeldAnalysis HoldAnalysis()
+        {
+            var held = new HeldAnalysis();
+            _analysis = held;
+            return held;
+        }
 
         public static HeldWorker Connect(WorkspaceClient client)
         {
@@ -80,6 +113,7 @@ public sealed class WorkspaceClientNotificationTests
         {
             if (method is { Name: nameof(IWorkspaceRpc.UpdateDocumentAsync) } && args?[0] is UpdateDocumentRequest request)
             {
+                _updates.Enqueue(request);
                 if (Interlocked.Exchange(ref _received, null) is { } received)
                 {
                     received.TrySetResult();
@@ -87,6 +121,11 @@ public sealed class WorkspaceClientNotificationTests
                 }
                 return Task.FromResult(new DocumentUpdateResult(true, request.Version, []));
             }
+            if (method is { Name: nameof(IWorkspaceRpc.AnalyzeDocumentAsync) } && args?[0] is DocumentRequest analyzed)
+                return Interlocked.Exchange(ref _analysis, null)?.Receive() ?? Task.FromResult(new DocumentUpdateResult(true, analyzed.Version, []));
+            if (method is { Name: nameof(IWorkspaceRpc.PrepareRefreshAsync) }) return Task.FromResult(true);
+            if (method is { Name: nameof(IWorkspaceRpc.CommitRefreshAsync) } && args?[0] is LoadWorkspaceRequest load)
+                return Task.FromResult(new WorkspaceSnapshot(load.Path, "", [], []));
             if (method?.Name.StartsWith("add_", StringComparison.Ordinal) == true || method?.Name.StartsWith("remove_", StringComparison.Ordinal) == true) return null;
             throw new NotSupportedException(method?.Name);
         }

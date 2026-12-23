@@ -107,6 +107,8 @@ Two things to keep in mind when comparing runs:
 
 `tools/Summarize-Trace.py` prints the same summary from any Speedscope file that `dotnet-trace convert --format Speedscope` writes. `--thread-with` chooses the thread by a method on its stack, `--ours` the namespace that counts as our code, and `--from` with `--for-ms` a part of the recording.
 
+These measure the window. What follows it, the language worker answering for the tabs of a solution that opens, is measured by `tools/StartupBench`, whose README says how to compare two builds of the worker.
+
 What this found on 2026-12-17: the window was shown in the same dispatcher operation that gave it its data context. WPF attaches the bindings that wait for a data context in a later operation, so the first layout ran with none attached, and everything whose visibility is bound was measured, arranged and drawn once as if visible: every overlay and every page of Settings. On the slowest runners the window was shown 7.7 seconds after the process started. `MainWindow.ShowWhenBoundAsync` now lets the bindings attach first, and there the window is shown after 1.9 seconds.
 
 ## Cost
