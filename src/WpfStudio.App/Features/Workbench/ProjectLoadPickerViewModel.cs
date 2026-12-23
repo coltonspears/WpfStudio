@@ -43,7 +43,7 @@ public sealed partial class ProjectLoadPickerViewModel : ObservableObject
 
     [ObservableProperty] public partial bool IsOpen { get; private set; }
     [ObservableProperty] public partial string Title { get; private set; } = "";
-    /// <summary>The projects whose name or folder contains <see cref="Filter"/>, in the solution's order.</summary>
+    /// <summary>The projects whose name or folder contains <see cref="Filter"/>, by name.</summary>
     [ObservableProperty] public partial IReadOnlyList<ProjectLoadChoice> Projects { get; private set; } = [];
     [ObservableProperty] public partial string Filter { get; set; } = "";
     /// <summary>"5 of 87 projects will load", counting the projects the chosen ones need.</summary>
@@ -66,7 +66,8 @@ public sealed partial class ProjectLoadPickerViewModel : ObservableObject
         OnPropertyChanged(nameof(HasStartupProject));
         StartupAndReferencesCommand.NotifyCanExecuteChanged();
         var ticked = loaded.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        _all = projects.Select(path => new ProjectLoadChoice(path, RelativeFolder(path, solutionDirectory)) { IsChosen = ticked.Contains(path) }).ToArray();
+        _all = projects.Select(path => new ProjectLoadChoice(path, RelativeFolder(path, solutionDirectory)) { IsChosen = ticked.Contains(path) })
+            .OrderBy(choice => choice.Name, StringComparer.OrdinalIgnoreCase).ToArray();
         foreach (var choice in _all) choice.PropertyChanged += ChoiceChanged;
         Filter = "";
         ShowMatches();

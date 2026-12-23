@@ -56,7 +56,7 @@ public sealed class LaunchSetShellTests
             { "profiles": { "https": { "commandName": "Project" }, "IIS Express": { "commandName": "IISExpress" }, "Seeded": { "commandName": "Project" } } }
             """);
         var choices = test.Shell.StartupChoices;
-        Assert.Equal(["Api", "Client", "Worker", "Shared", "Several projects…"], choices.Select(choice => choice is WorkspaceProject project ? project.Name : choice.ToString()));
+        Assert.Equal(["Api", "Client", "Shared", "Worker", "Several projects…"], choices.Select(choice => choice is WorkspaceProject project ? project.Name : choice.ToString()));
         Assert.Null(test.Shell.StartupChoice);
 
         test.Shell.StartupChoice = choices[^1];

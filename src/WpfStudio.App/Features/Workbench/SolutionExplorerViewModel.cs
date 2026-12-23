@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using WpfStudio.App.ViewModels;
 using WpfStudio.Contracts;
+using WpfStudio.Core.Projects;
 using WpfStudio.Core.Projects.FileNesting;
 
 namespace WpfStudio.App.Features.Workbench;
@@ -35,7 +36,7 @@ public sealed partial class SolutionExplorerViewModel : ObservableObject
     }
 
     public ObservableCollection<ExplorerNode> Nodes { get; } = [];
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(EditFileLabel))] public partial ExplorerNode? SelectedNode { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(EditFileLabel), nameof(PinLabel))] public partial ExplorerNode? SelectedNode { get; set; }
     /// <summary>Shows only files whose name contains this text, with their folders expanded.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(IsFiltered))] public partial string Filter { get; set; } = "";
     /// <summary>
@@ -102,7 +103,8 @@ public sealed partial class SolutionExplorerViewModel : ObservableObject
 
     /// <summary>
     /// A solution appears as one node above its projects; an opened project file appears on its own. A reload, such as
-    /// the one after each build, keeps the nodes that were expanded and selected.
+    /// the one after each build, keeps the nodes that were expanded and selected. Projects are listed by name, pinned
+    /// ones first, without those the <see cref="ProjectView"/> leaves out.
     /// </summary>
     public void Rebuild(bool keepState)
     {
@@ -112,9 +114,11 @@ public sealed partial class SolutionExplorerViewModel : ObservableObject
         if (_projects.Count > 0) _looseFiles = null;
         var filter = Filter.Trim();
         var nesting = NestingMode;
-        var projects = _projects.Select(project => filter.Length == 0 ? ExplorerNode.ForProject(project, nesting) : ExplorerNode.ForFilteredProject(project, filter, nesting))
+        var view = EffectiveProjectView;
+        var projects = _projects.Where(project => view.IsShown(project.ProjectPath)).Select(project => filter.Length == 0 ? ExplorerNode.ForProject(project, nesting) : ExplorerNode.ForFilteredProject(project, filter, nesting))
             .OfType<ExplorerNode>().ToArray();
-        var (children, loadedDetail) = WithUnloadedProjects(projects, filter.Length > 0);
+        var (children, loadedDetail) = WithUnloadedProjects(projects, view, filter.Length > 0);
+        RefreshProjectViewState();
         if (_host.WorkspacePath is { } workspace && children.Length > 0 && !Path.GetExtension(workspace).Equals(".csproj", StringComparison.OrdinalIgnoreCase))
             Nodes.Add(ExplorerNode.ForSolution(workspace, children, SolutionPath, loadedDetail));
         else foreach (var project in children) Nodes.Add(project);
@@ -124,19 +128,24 @@ public sealed partial class SolutionExplorerViewModel : ObservableObject
     }
 
     /// <summary>
-    /// The project nodes with the solution's unloaded projects among them, in the solution's order, and the solution node's
+    /// The project nodes with the solution's unloaded projects among them, in the tree's order, and the solution node's
     /// "3 of 12 projects loaded" when some are left out. A filtered tree lists matches only, so it leaves them out.
     /// </summary>
-    private (ExplorerNode[] Children, string? Detail) WithUnloadedProjects(ExplorerNode[] projects, bool filtered)
+    private (ExplorerNode[] Children, string? Detail) WithUnloadedProjects(ExplorerNode[] projects, ProjectView view, bool filtered)
     {
+        ExplorerNode[] Ordered(IEnumerable<ExplorerNode> nodes)
+        {
+            var listed = nodes.ToArray();
+            foreach (var node in listed)
+                node.IsPinned = view.IsPinned(node.Path);
+            return InTreeOrder(listed);
+        }
         var loaded = _projects.Select(project => project.ProjectPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var unloaded = SolutionProjects.Where(path => !loaded.Contains(path)).ToArray();
-        if (unloaded.Length == 0) return (projects, null);
+        if (unloaded.Length == 0)
+            return (Ordered(projects), filtered || projects.Length == _projects.Count ? null : $"{projects.Length} of {_projects.Count} projects");
         var detail = $"{SolutionProjects.Count(loaded.Contains)} of {SolutionProjects.Count} projects loaded";
-        if (filtered) return (projects, detail);
-        var order = SolutionProjects.Select((path, index) => (path, index)).ToDictionary(item => item.path, item => item.index, StringComparer.OrdinalIgnoreCase);
-        return (projects.Concat(unloaded.Select(ExplorerNode.ForUnloadedProject))
-            .OrderBy(node => order.TryGetValue(node.Path, out var index) ? index : int.MaxValue).ToArray(), detail);
+        return (Ordered(filtered ? projects : projects.Concat(unloaded.Where(view.IsShown).Select(ExplorerNode.ForUnloadedProject))), detail);
     }
 
     /// <summary>Empties the tree and forgets the filter, as when the solution closes or another one starts loading.</summary>
@@ -145,5 +154,7 @@ public sealed partial class SolutionExplorerViewModel : ObservableObject
         _stateBeforeFilter = null; Filter = "";
         _looseFiles = null;
         Nodes.Clear();
+        IsProjectListOpen = false;
+        UseProjectView(ProjectView.Everything);
     }
 }

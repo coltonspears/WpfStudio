@@ -98,7 +98,8 @@ public partial class PackagesViewModel : ObservableObject, IDisposable
         try
         {
             Projects.Clear();
-            var projects = (workspace?.Projects ?? []).Where(project => Path.GetExtension(project.ProjectPath).Equals(".csproj", StringComparison.OrdinalIgnoreCase)).ToArray();
+            var projects = (workspace?.Projects ?? []).Where(project => Path.GetExtension(project.ProjectPath).Equals(".csproj", StringComparison.OrdinalIgnoreCase))
+                .OrderBy(project => project.Name, StringComparer.OrdinalIgnoreCase).ToArray();
             // The scope dropdown starts with the whole solution; a project stays the default, as before.
             if (workspace is not null && IsSolutionFile(workspace.Path) && projects.Length > 0) Projects.Add(SolutionScope(workspace.Path, projects.Length));
             foreach (var project in projects) Projects.Add(project);

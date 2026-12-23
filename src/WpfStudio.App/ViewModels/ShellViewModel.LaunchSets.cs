@@ -66,7 +66,7 @@ public sealed partial class ShellViewModel
     private LaunchSetsViewModel CreateLaunchSets()
     {
         var launchSets = _launchSets = new(new LaunchSetStore(_paths.DataDirectory), DiscoverFrameworksAsync, status => Status = status);
-        _startupChoices = [.. Projects, _chooseSeveralProjects];
+        _startupChoices = [.. ProjectsByName, _chooseSeveralProjects];
         Projects.CollectionChanged += SyncStartupChoices;
         launchSets.PropertyChanged += LaunchSetsChanged;
         PropertyChanged += WatchForLaunchSets;
@@ -110,7 +110,10 @@ public sealed partial class ShellViewModel
         OnPropertyChanged(nameof(StartupChoice));
     }
 
-    /// <summary>Follows the project list in place: the projects are the dropdown's first items, in the same order.</summary>
+    /// <summary>The projects as the dropdowns list them. <see cref="Projects"/> keeps the solution's order, which decides the default startup project.</summary>
+    private IEnumerable<WorkspaceProject> ProjectsByName => Projects.OrderBy(project => project.Name, StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Follows the project list in place: the projects are the dropdown's first items, by name.</summary>
     private void SyncStartupChoices(object? sender, NotifyCollectionChangedEventArgs e)
     {
         var choices = _startupChoices!;
@@ -120,20 +123,20 @@ public sealed partial class ShellViewModel
             switch (e.Action)
             {
                 case NotifyCollectionChangedAction.Add when e.NewItems is not null:
-                    for (var i = 0; i < e.NewItems.Count; i++) choices.Insert(e.NewStartingIndex + i, e.NewItems[i]!);
+                    foreach (WorkspaceProject project in e.NewItems) InsertByName(choices, project);
                     break;
                 case NotifyCollectionChangedAction.Remove when e.OldItems is not null:
-                    for (var i = 0; i < e.OldItems.Count; i++) choices.RemoveAt(e.OldStartingIndex);
+                    foreach (var project in e.OldItems) choices.Remove(project!);
                     break;
-                case NotifyCollectionChangedAction.Replace when e.NewItems is not null:
-                    for (var i = 0; i < e.NewItems.Count; i++) choices[e.NewStartingIndex + i] = e.NewItems[i]!;
+                case NotifyCollectionChangedAction.Replace when e.NewItems is not null && e.OldItems is not null:
+                    foreach (var project in e.OldItems) choices.Remove(project!);
+                    foreach (WorkspaceProject project in e.NewItems) InsertByName(choices, project);
                     break;
                 case NotifyCollectionChangedAction.Move:
-                    choices.Move(e.OldStartingIndex, e.NewStartingIndex);
                     break;
                 default:
                     choices.Clear();
-                    foreach (var project in Projects) choices.Add(project);
+                    foreach (var project in ProjectsByName) choices.Add(project);
                     if (_chosenSetChoice is not null) choices.Add(_chosenSetChoice);
                     choices.Add(_chooseSeveralProjects);
                     break;
@@ -141,6 +144,14 @@ public sealed partial class ShellViewModel
         }
         finally { _updatingStartupChoices = false; }
         OnPropertyChanged(nameof(StartupChoice));
+    }
+
+    private static void InsertByName(ObservableCollection<object> choices, WorkspaceProject project)
+    {
+        var index = 0;
+        while (index < choices.Count && choices[index] is WorkspaceProject listed && StringComparer.OrdinalIgnoreCase.Compare(listed.Name, project.Name) <= 0)
+            index++;
+        choices.Insert(index, project);
     }
 
     /// <summary>Opens the launch set editor with the solution's runnable projects.</summary>
