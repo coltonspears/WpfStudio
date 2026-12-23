@@ -10,6 +10,7 @@ using WpfStudio.Contracts;
 using WpfStudio.Core;
 using WpfStudio.Core.Agents;
 using WpfStudio.Core.Imaging.SnapshotCompare;
+using WpfStudio.Core.IO;
 using WpfStudio.Core.Wpf.Usage;
 using WpfStudio.Runtime.Design;
 using WpfStudio.Workspace;
@@ -89,7 +90,7 @@ public sealed partial class ShellViewModel : IShowcaseHost, IDesignerShowcaseHos
         string directory = Path.GetDirectoryName(source.Project?.ProjectPath ?? viewPath) ?? "";
         string? assembly = source.Project is { } project ? ProjectDiscovery.FindBuiltAssembly(project, source.Configuration) : null;
         if (assembly is not null && Directory.Exists(assembly)) assembly = Path.Combine(assembly, (source.Project!.AssemblyName ?? source.Project.Name) + ".dll");
-        return new(viewPath, source.EditorText ?? File.ReadAllText(viewPath), new(directory, assembly, source.Project?.ProjectAssetsPath, source.ResolveReferences),
+        return new(viewPath, source.EditorText ?? SharedFile.ReadAllText(viewPath), new(directory, assembly, source.Project?.ProjectAssetsPath, source.ResolveReferences),
             new(SnapshotSettings.DefaultScenario, ShowcaseViewModel.ViewSize.Width, ShowcaseViewModel.ViewSize.Height, SizeToRoot: true), null, Symbols.Paths);
     }
 

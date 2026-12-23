@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using WpfStudio.Contracts;
+using WpfStudio.Core.IO;
 using WpfStudio.Core.Wpf.Usage;
 
 namespace WpfStudio.Runtime.Design;
@@ -33,7 +34,7 @@ public static class UsageVideoMaker
         // The script kept is that of the video there is, so it is only replaced along with it. From here on the files belong together, and cancelling is too late.
         await script.SaveAsync(files.Script, CancellationToken.None).ConfigureAwait(false);
         if (view.PngBytes is { Length: > 0 } picture) await File.WriteAllBytesAsync(files.Picture, picture, CancellationToken.None).ConfigureAwait(false);
-        string? existing = File.Exists(files.Page) ? await File.ReadAllTextAsync(files.Page, CancellationToken.None).ConfigureAwait(false) : null;
+        string? existing = File.Exists(files.Page) ? await SharedFile.ReadAllTextAsync(files.Page, CancellationToken.None).ConfigureAwait(false) : null;
         await File.WriteAllTextAsync(files.Page, UsagePage.Write(files, script, control.Available ? control : null, video.Results, video.Seconds, existing), CancellationToken.None).ConfigureAwait(false);
         return video;
     }

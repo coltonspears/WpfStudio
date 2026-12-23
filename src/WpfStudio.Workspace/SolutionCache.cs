@@ -169,7 +169,7 @@ internal static class SolutionCache
         {
             var start = new byte[4096];
             int length;
-            using (var stream = File.OpenRead(file)) length = stream.ReadAtLeast(start, start.Length, throwOnEndOfStream: false);
+            using (var stream = SharedFile.OpenRead(file)) length = stream.ReadAtLeast(start, start.Length, throwOnEndOfStream: false);
             var reader = new Utf8JsonReader(start.AsSpan(0, length), isFinalBlock: false, state: default);
             while (reader.Read())
                 if (reader.TokenType == JsonTokenType.PropertyName && reader.CurrentDepth == 1 && reader.ValueTextEquals(nameof(Entry.Path)))

@@ -3,6 +3,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using WpfStudio.Contracts;
+using WpfStudio.Core.IO;
 
 namespace WpfStudio.Core.Wpf.Usage;
 
@@ -48,7 +49,7 @@ public sealed record UsageScript(string Title, IReadOnlyList<PreviewDemoStep> St
         if (!File.Exists(path)) return null;
         try
         {
-            string text = await File.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false);
+            string text = await SharedFile.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false);
             var script = JsonSerializer.Deserialize<UsageScript>(text, Json);
             if (script is not { Title: not null, Steps: not null } || script.Steps.Any(step => step is null)) throw new InvalidDataException($"{Path.GetFileName(path)} has no title or no steps.");
             if (script.Version > 1) throw new InvalidDataException($"{Path.GetFileName(path)} was written by a later version of WpfStudio.");

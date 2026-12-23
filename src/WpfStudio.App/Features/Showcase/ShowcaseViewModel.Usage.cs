@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using WpfStudio.Contracts;
+using WpfStudio.Core.IO;
 using WpfStudio.Core.Wpf.Usage;
 using WpfStudio.Runtime.Design;
 
@@ -314,7 +315,7 @@ public sealed partial class ShowcaseViewModel
         // The picture of the last step done, while its folder still exists.
         if (status.Results is not { } results || results.Count <= _stillsShown || results[^1].StillPath is not { } still) return;
         _stillsShown = results.Count;
-        try { Picture = File.ReadAllBytes(still); }
+        try { Picture = SharedFile.ReadAllBytes(still); }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
     }
 

@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Xml;
 using System.Xml.Linq;
 using WpfStudio.Contracts;
+using WpfStudio.Core.IO;
 
 namespace WpfStudio.Workspace;
 
@@ -47,7 +48,7 @@ public static class SolutionOutline
         {
             var file = SolutionCache.FileFor(request);
             if (!File.Exists(file)) return null;
-            using var stream = File.OpenRead(file);
+            using var stream = SharedFile.OpenRead(file);
             var model = JsonSerializer.Deserialize<SavedModel>(stream);
             return model is { Models.Count: > 0 } && string.Equals(model.Path, Path.GetFullPath(request.Path), StringComparison.OrdinalIgnoreCase) ? model : null;
         }
@@ -79,7 +80,8 @@ public static class SolutionOutline
         XDocument? xml = null;
         try
         {
-            xml = XDocument.Load(projectPath);
+            using var stream = SharedFile.OpenRead(projectPath);
+            xml = XDocument.Load(stream);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or XmlException)
         {

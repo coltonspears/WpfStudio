@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Xml;
 using System.Xml.Linq;
+using WpfStudio.Core.IO;
 
 namespace WpfStudio.Workspace;
 
@@ -167,7 +168,10 @@ internal static class ProjectFingerprint
             if (!File.Exists(file)) return true;
             var directory = Path.GetDirectoryName(file)!;
             if (!_documents.TryGetValue(file, out var document))
-                _documents.Add(file, document = XDocument.Load(file));
+            {
+                using var stream = SharedFile.OpenRead(file);
+                _documents.Add(file, document = XDocument.Load(stream));
+            }
             foreach (var element in document.Descendants())
             {
                 if (element.Name.LocalName is "Import" && element.Attribute("Sdk") is null)
