@@ -38,6 +38,6 @@ Clips are narrated sequences of WpfStudio screens with on-screen steps and close
 
 Use a copy of a project for editing exercises. Check the target before running a task, sending requests, publishing, executing SQL or applying a workspace edit. To try an operation without keeping it, cancel the review before applying.
 
-Each change to this folder on `main` publishes it to GitHub Pages through [the Pages workflow](../../.github/workflows/pages.yml). To see the site as Pages serves it, run `tools/Build-GuideSite.ps1 -Output <empty folder>` and serve that folder.
+Each change to this folder on `main` publishes it to GitHub Pages through the Pages workflow (`.github/workflows/pages.yml`). To see the site as Pages serves it, run `tools/Build-GuideSite.ps1 -Output <empty folder>` and serve that folder.
 
 For deeper investigations, see [XAML inspection](../xaml-feature-tour.md), [memory investigations](../memory-profiler.md), [performance traces](../performance-profiler.md), [DevOps](../devops.md) and [agents and MCP](../mcp.md).
