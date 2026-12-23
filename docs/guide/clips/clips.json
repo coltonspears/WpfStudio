@@ -1,466 +1,1217 @@
 {
  "start": {
-  "seconds": 31.56,
+  "seconds": 92.4,
   "steps": [
-   12.56,
-   17.95,
-   24.02
+   8.21,
+   19.29,
+   33.57,
+   37.13,
+   49.67,
+   57.16,
+   64.77,
+   74.6,
+   81.22
   ],
   "cues": [
    {
-    "start": 0.5,
-    "end": 2.41,
-    "text": "Open a project and find a command."
+    "start": 0.35,
+    "end": 3.34,
+    "text": "Open a project, and find your way around it."
    },
    {
-    "start": 2.41,
-    "end": 5.73,
-    "text": "Start from the bundled CounterApp sample on the Start page."
+    "start": 3.34,
+    "end": 7.76,
+    "text": "One search box, in the title bar, finds files, code and commands."
    },
    {
-    "start": 5.73,
-    "end": 9.83,
-    "text": "The editing and testing clips use a separate Order Desk practice project,"
+    "start": 8.56,
+    "end": 12.15,
+    "text": "On the Start page, choose Open solution or project,"
    },
    {
-    "start": 9.83,
-    "end": 11.85,
-    "text": "which comes with the exercise files."
+    "start": 12.15,
+    "end": 15.67,
+    "text": "and pick the practice project, Counter App.csproj."
    },
    {
-    "start": 13.41,
-    "end": 17.54,
-    "text": "Open MainWindow.xaml, and wait for both explorers to fill in."
+    "start": 15.67,
+    "end": 18.84,
+    "text": "Projects you opened before wait under Recent."
    },
    {
-    "start": 18.8,
-    "end": 23.81,
-    "text": "Press Ctrl+Shift+P to open the command palette, and search for Code metrics."
+    "start": 19.64,
+    "end": 24.68,
+    "text": "In Solution Explorer, on the left, expand the project to see its files."
    },
    {
-    "start": 24.87,
-    "end": 25.65,
-    "text": "Press Enter."
+    "start": 24.68,
+    "end": 30.57,
+    "text": "WPF Explorer, on the right, has already found what WPF projects are made of: views,"
    },
    {
-    "start": 25.65,
-    "end": 30.26,
-    "text": "The form opens, but it doesn't start a calculation until you ask it to."
+    "start": 30.57,
+    "end": 33.12,
+    "text": "view models, resources and pictures."
+   },
+   {
+    "start": 33.92,
+    "end": 36.68,
+    "text": "Double-click MainWindow.xaml to open it."
+   },
+   {
+    "start": 37.48,
+    "end": 42.81,
+    "text": "Press Ctrl+P, or click the search box, and type a few letters of a file's name."
+   },
+   {
+    "start": 42.81,
+    "end": 47.67,
+    "text": "They don't have to be next to each other: w, s, t finds Warehouse Stock."
+   },
+   {
+    "start": 47.67,
+    "end": 49.22,
+    "text": "Press Enter to open it."
+   },
+   {
+    "start": 50.02,
+    "end": 53.42,
+    "text": "Add a colon and a number, and the file opens at that line."
+   },
+   {
+    "start": 53.42,
+    "end": 56.71,
+    "text": "That helps with a line number from a log or a colleague."
+   },
+   {
+    "start": 57.51,
+    "end": 62.01,
+    "text": "Start with a hash sign to find a type or a member anywhere in the project."
+   },
+   {
+    "start": 62.01,
+    "end": 64.32,
+    "text": "Type ship, and choose the Ship method."
+   },
+   {
+    "start": 65.12,
+    "end": 68.49,
+    "text": "Press Ctrl+Shift+P for every command in WpfStudio."
+   },
+   {
+    "start": 68.49,
+    "end": 74.15,
+    "text": "Each one shows the menu it is in, and its shortcut, so you can learn them as you go."
+   },
+   {
+    "start": 74.95,
+    "end": 77.58,
+    "text": "Type metrics, and choose Code metrics."
+   },
+   {
+    "start": 77.58,
+    "end": 80.77,
+    "text": "Its form opens, ready to measure this project."
+   },
+   {
+    "start": 81.57,
+    "end": 86.26,
+    "text": "Close it, and press Ctrl+E for the files you used last, the newest first."
+   },
+   {
+    "start": 86.26,
+    "end": 90.95,
+    "text": "The one you were in before this is on top, so Enter takes you back to it."
    }
   ]
  },
  "navigation": {
-  "seconds": 26.2,
+  "seconds": 91.32,
   "steps": [
-   10.56,
-   16.65,
-   20.06
+   7.53,
+   13.71,
+   25.89,
+   33.26,
+   44.37,
+   51.98,
+   61.8,
+   69.84,
+   80.31
   ],
   "cues": [
    {
-    "start": 0.5,
-    "end": 1.64,
+    "start": 0.35,
+    "end": 1.39,
     "text": "Jump to a method."
    },
    {
-    "start": 1.64,
-    "end": 4.44,
-    "text": "Find Label in a C# file without scrolling."
+    "start": 1.39,
+    "end": 7.08,
+    "text": "You don't have to scroll to find one: lists and shortcuts take you there, and bring you back."
    },
    {
-    "start": 4.44,
-    "end": 9.66,
-    "text": "Use the file outline to tell a declaration from a call with the same spelling."
+    "start": 7.88,
+    "end": 13.26,
+    "text": "The bar above the code says where the caret is: in the Warehouse class, in its Reserve method."
    },
    {
-    "start": 11.41,
-    "end": 16.1,
-    "text": "Open OrderDesk.cs, and press Alt+Backslash for File structure."
+    "start": 14.06,
+    "end": 17.83,
+    "text": "Choose Code, then File structure, or press Alt+Backslash."
    },
    {
-    "start": 17.5,
-    "end": 19.58,
-    "text": "Scan the members and their signatures."
+    "start": 17.83,
+    "end": 21.34,
+    "text": "The list has everything this file declares, in order,"
    },
    {
-    "start": 20.91,
-    "end": 24.9,
-    "text": "Type Lab after @, and press Enter to jump to Label."
+    "start": 21.34,
+    "end": 25.44,
+    "text": "with types and parameters, and opens on the member you are in."
+   },
+   {
+    "start": 26.24,
+    "end": 29.39,
+    "text": "Type part of a name after @, and press Enter."
+   },
+   {
+    "start": 29.39,
+    "end": 32.81,
+    "text": "Ship is the first match, so the caret goes there."
+   },
+   {
+    "start": 33.61,
+    "end": 38.3,
+    "text": "Press Alt+M, or click the member's name, for the members of this type alone."
+   },
+   {
+    "start": 38.3,
+    "end": 43.92,
+    "text": "Warehouse is a partial class, and the members its other file declares are here too, dimmed."
+   },
+   {
+    "start": 44.72,
+    "end": 46.64,
+    "text": "A to Z sorts them by name."
+   },
+   {
+    "start": 46.64,
+    "end": 51.53,
+    "text": "Choose Available, and Warehouse dot Stock.cs opens at that method."
+   },
+   {
+    "start": 52.33,
+    "end": 57.16,
+    "text": "To return, choose Code, then Navigate back, or press Control, minus."
+   },
+   {
+    "start": 57.16,
+    "end": 61.35,
+    "text": "Each jump is remembered, so you can go back more than once."
+   },
+   {
+    "start": 62.15,
+    "end": 65.89,
+    "text": "With the caret on a call, press F12 to go to its definition."
+   },
+   {
+    "start": 65.89,
+    "end": 69.39,
+    "text": "Here, from the call to Release, up to the method itself."
+   },
+   {
+    "start": 70.19,
+    "end": 72.01,
+    "text": "Or press Alt+F12 to peek."
+   },
+   {
+    "start": 72.01,
+    "end": 78.84,
+    "text": "The definition of Available opens in a card under the line, even though it is in another file."
+   },
+   {
+    "start": 78.84,
+    "end": 79.86,
+    "text": "Esc closes it."
+   },
+   {
+    "start": 80.66,
+    "end": 84.57,
+    "text": "In a XAML file, the bar is the path of elements around the caret,"
+   },
+   {
+    "start": 84.57,
+    "end": 86.68,
+    "text": "from the window down to the button."
+   },
+   {
+    "start": 86.68,
+    "end": 89.87,
+    "text": "Choose the StackPanel, and its start tag is selected."
    }
   ]
  },
  "bookmarks": {
-  "seconds": 27.48,
+  "seconds": 84.29,
   "steps": [
-   9.92,
-   15.74,
-   21.58
+   6.49,
+   16.28,
+   25.62,
+   33.6,
+   44.02,
+   52.46,
+   59.01,
+   68.17,
+   77.01
   ],
   "cues": [
    {
-    "start": 0.5,
-    "end": 1.48,
+    "start": 0.35,
+    "end": 1.34,
     "text": "Return to a line."
    },
    {
-    "start": 1.48,
-    "end": 4.4,
-    "text": "Keep the caller in reach while investigating a bug."
+    "start": 1.34,
+    "end": 6.04,
+    "text": "Go straight to any line by its number, and bookmark the ones you will need again."
    },
    {
-    "start": 4.4,
-    "end": 8.94,
-    "text": "Try a relative line number if the file has changed since you copied the number."
+    "start": 6.84,
+    "end": 10.78,
+    "text": "Choose Edit, then Go to line, or press Ctrl+G."
    },
    {
-    "start": 10.77,
-    "end": 11.96,
-    "text": "Press Ctrl+G."
+    "start": 10.78,
+    "end": 15.83,
+    "text": "Type 33: the editor behind the box already shows that line."
    },
    {
-    "start": 11.96,
-    "end": 15.17,
-    "text": "Type 14 to preview the destination."
+    "start": 16.63,
+    "end": 21.74,
+    "text": "Plus 5 means five lines down from the caret, and a second number is the column."
    },
    {
-    "start": 16.59,
-    "end": 18.12,
-    "text": "Accept with Enter."
+    "start": 21.74,
+    "end": 22.84,
+    "text": "Enter goes there."
    },
    {
-    "start": 18.12,
-    "end": 21.1,
-    "text": "Press Ctrl+F2 to bookmark the line."
+    "start": 22.84,
+    "end": 25.17,
+    "text": "Escape puts you back where you were."
    },
    {
-    "start": 22.43,
-    "end": 23.88,
-    "text": "Run Show bookmarks."
+    "start": 25.97,
+    "end": 30.12,
+    "text": "Choose Edit, then Toggle bookmark, or press Ctrl+F2."
    },
    {
-    "start": 23.88,
-    "end": 26.18,
-    "text": "F8 takes you to the next mark."
+    "start": 30.12,
+    "end": 33.15,
+    "text": "A ribbon in the margin marks the line."
+   },
+   {
+    "start": 33.95,
+    "end": 37.57,
+    "text": "Now mark a second place, in another file."
+   },
+   {
+    "start": 37.57,
+    "end": 43.57,
+    "text": "Press Ctrl+P, open OrderDesk.cs at line 10, and press Ctrl+F2 again."
+   },
+   {
+    "start": 44.37,
+    "end": 46.68,
+    "text": "Choose Edit, then Show bookmarks."
+   },
+   {
+    "start": 46.68,
+    "end": 52.01,
+    "text": "The Task List has them all, from every file, each with the code on its line."
+   },
+   {
+    "start": 52.81,
+    "end": 55.44,
+    "text": "Click the label of a bookmark to give it a name,"
+   },
+   {
+    "start": 55.44,
+    "end": 58.56,
+    "text": "such as check stock first, so you know why you marked it."
+   },
+   {
+    "start": 59.36,
+    "end": 65.02,
+    "text": "F8 goes to the next bookmark, whichever file it is in, and Shift+F8 to the one before."
+   },
+   {
+    "start": 65.02,
+    "end": 67.72,
+    "text": "The status bar says which one you are at."
+   },
+   {
+    "start": 68.52,
+    "end": 70.39,
+    "text": "A bookmark stays with its line."
+   },
+   {
+    "start": 70.39,
+    "end": 75.53,
+    "text": "Go back to Ship, add two lines above it, and the bookmark moves down with the method."
+   },
+   {
+    "start": 75.53,
+    "end": 76.56,
+    "text": "The list follows."
+   },
+   {
+    "start": 77.36,
+    "end": 81.06,
+    "text": "When you are done with one, the X on its row removes it."
+   },
+   {
+    "start": 81.06,
+    "end": 82.84,
+    "text": "Clear all removes the rest."
    }
   ]
  },
  "sessions": {
-  "seconds": 25.64,
+  "seconds": 90.76,
   "steps": [
-   10.15,
-   14.56,
-   19.47
+   8.72,
+   16.28,
+   22.44,
+   34.73,
+   41.37,
+   48.22,
+   57.73,
+   70.77,
+   80.17
   ],
   "cues": [
    {
-    "start": 0.5,
-    "end": 2.02,
-    "text": "Restore tabs by workspace."
+    "start": 0.35,
+    "end": 1.59,
+    "text": "Restore your tabs."
    },
    {
-    "start": 2.02,
-    "end": 4.77,
-    "text": "Pin a reference file before you leave a branch."
+    "start": 1.59,
+    "end": 5.38,
+    "text": "WpfStudio remembers which files each solution had open,"
    },
    {
-    "start": 4.77,
-    "end": 9.21,
-    "text": "Save your edits first, so the branch prompt can appear when you switch back."
+    "start": 5.38,
+    "end": 8.27,
+    "text": "and which ones you had on each Git branch."
    },
    {
-    "start": 11.0,
-    "end": 13.97,
-    "text": "Open related files, and pin the tab you want to keep."
+    "start": 9.07,
+    "end": 12.81,
+    "text": "Right-click a tab you keep coming back to, and choose Pin tab."
    },
    {
-    "start": 15.41,
-    "end": 18.92,
-    "text": "Find Reopen last session's tabs to restore a saved set."
+    "start": 12.81,
+    "end": 15.83,
+    "text": "It moves to the front of the row, and stays there."
    },
    {
-    "start": 20.32,
-    "end": 24.34,
-    "text": "For one closed tab, press Alt+Shift+T instead."
+    "start": 16.63,
+    "end": 20.45,
+    "text": "Close all tabs, on the same menu, closes the others."
+   },
+   {
+    "start": 20.45,
+    "end": 21.99,
+    "text": "The pinned tab stays."
+   },
+   {
+    "start": 22.79,
+    "end": 24.13,
+    "text": "Closed one too many?"
+   },
+   {
+    "start": 24.13,
+    "end": 27.29,
+    "text": "Choose Reopen closed tab, or press Alt+Shift+T."
+   },
+   {
+    "start": 27.29,
+    "end": 32.0,
+    "text": "The last one you closed comes back first, with its caret where it was."
+   },
+   {
+    "start": 32.0,
+    "end": 34.28,
+    "text": "Press it again for the one before."
+   },
+   {
+    "start": 35.08,
+    "end": 37.97,
+    "text": "Now close the whole solution from the File menu,"
+   },
+   {
+    "start": 37.97,
+    "end": 40.92,
+    "text": "and open it again from Recent, on the Start page."
+   },
+   {
+    "start": 41.72,
+    "end": 44.21,
+    "text": "Its tabs come back in their order, pins included,"
+   },
+   {
+    "start": 44.21,
+    "end": 47.77,
+    "text": "with the one you were in at the front and the caret where you left it."
+   },
+   {
+    "start": 48.57,
+    "end": 50.96,
+    "text": "Each Git branch keeps its own tabs too."
+   },
+   {
+    "start": 50.96,
+    "end": 54.21,
+    "text": "Switch to the branch fix-labels: here in Git changes,"
+   },
+   {
+    "start": 54.21,
+    "end": 57.28,
+    "text": "but a terminal or another program will do as well."
+   },
+   {
+    "start": 58.08,
+    "end": 63.71,
+    "text": "WpfStudio remembers two other tabs for this branch, and leaves the choice to you."
+   },
+   {
+    "start": 63.71,
+    "end": 67.68,
+    "text": "Press Ctrl+Shift+P, and choose Reopen this branch's tabs."
+   },
+   {
+    "start": 67.68,
+    "end": 70.32,
+    "text": "Keep current tabs is the other answer."
+   },
+   {
+    "start": 71.12,
+    "end": 75.48,
+    "text": "The files you had open on fix-labels are back: OrderDesk and its tests."
+   },
+   {
+    "start": 75.48,
+    "end": 79.72,
+    "text": "The pinned tab stayed, and a tab with unsaved changes would have too."
+   },
+   {
+    "start": 80.52,
+    "end": 83.14,
+    "text": "If you would rather start clean, Settings,"
+   },
+   {
+    "start": 83.14,
+    "end": 87.07,
+    "text": "Files and saving has a switch for each: one for reopening tabs,"
+   },
+   {
+    "start": 87.07,
+    "end": 89.31,
+    "text": "and one for keeping them per branch."
    }
   ]
  },
  "layouts": {
-  "seconds": 25.32,
+  "seconds": 76.3,
   "steps": [
-   11.5,
-   15.54,
-   19.62
+   9.36,
+   18.42,
+   26.13,
+   38.55,
+   46.35,
+   56.21,
+   67.2
   ],
   "cues": [
    {
-    "start": 0.5,
-    "end": 1.8,
+    "start": 0.35,
+    "end": 1.65,
     "text": "Switch window layouts."
    },
    {
-    "start": 1.8,
-    "end": 3.76,
-    "text": "Try Focus while writing a method."
+    "start": 1.65,
+    "end": 5.31,
+    "text": "A layout is an arrangement of the tool panes around your code."
    },
    {
-    "start": 3.76,
-    "end": 7.08,
-    "text": "Move back to Debugging when you need the debugger panes."
+    "start": 5.31,
+    "end": 8.91,
+    "text": "The open files stay as they are, whichever layout you choose."
    },
    {
-    "start": 7.08,
-    "end": 10.58,
-    "text": "Save a custom arrangement before experimenting with resets."
+    "start": 9.71,
+    "end": 13.2,
+    "text": "Choose View, Layout, Apply layout, then Focus."
    },
    {
-    "start": 12.35,
-    "end": 15.09,
-    "text": "Start with the explorers and Output visible."
+    "start": 13.2,
+    "end": 17.97,
+    "text": "Every tool pane steps aside, and the code has the whole window."
    },
    {
-    "start": 16.39,
-    "end": 19.18,
-    "text": "Search for Apply layout, and choose Focus."
+    "start": 18.77,
+    "end": 22.09,
+    "text": "The command palette has the layouts too, by number."
    },
    {
-    "start": 20.47,
-    "end": 22.22,
-    "text": "The panes move out of the way."
+    "start": 22.09,
+    "end": 25.68,
+    "text": "Choose Apply layout 1, Default, and the panes are back."
    },
    {
-    "start": 22.22,
-    "end": 24.02,
-    "text": "Use Default to bring them back."
+    "start": 26.48,
+    "end": 30.6,
+    "text": "Now arrange the panes for one kind of work, such as reviewing."
+   },
+   {
+    "start": 30.6,
+    "end": 34.05,
+    "text": "Close the two on the right, WPF Explorer and Agents,"
+   },
+   {
+    "start": 34.05,
+    "end": 38.1,
+    "text": "and choose View, then Tests, to put the tests under the code."
+   },
+   {
+    "start": 38.9,
+    "end": 44.05,
+    "text": "Choose View, Layout, then Save layout as, and name it Review."
+   },
+   {
+    "start": 46.7,
+    "end": 51.72,
+    "text": "Manage layouts, on the same menu, renames, deletes and reorders them."
+   },
+   {
+    "start": 51.72,
+    "end": 55.21,
+    "text": "Move Review up twice, and it is layout number 2."
+   },
+   {
+    "start": 56.56,
+    "end": 58.82,
+    "text": "A layout can also switch by itself."
+   },
+   {
+    "start": 58.82,
+    "end": 64.04,
+    "text": "In Settings, on the Appearance page, choose Focus for when a XAML file is active."
+   },
+   {
+    "start": 64.04,
+    "end": 66.75,
+    "text": "Debugging already has a layout of its own."
+   },
+   {
+    "start": 67.55,
+    "end": 70.86,
+    "text": "Go to MainWindow.xaml, and the panes step aside."
+   },
+   {
+    "start": 70.86,
+    "end": 74.85,
+    "text": "Go back to Warehouse.cs, and they return as you left them."
    }
   ]
  },
  "shortcuts": {
-  "seconds": 26.36,
+  "seconds": 76.47,
   "steps": [
-   11.63,
-   16.25,
-   20.25
+   6.69,
+   13.92,
+   21.68,
+   30.98,
+   41.13,
+   48.84,
+   59.23,
+   66.02
   ],
   "cues": [
    {
-    "start": 0.5,
-    "end": 2.27,
-    "text": "Find and reassign shortcuts."
+    "start": 0.35,
+    "end": 2.33,
+    "text": "Find a shortcut, or change one."
    },
    {
-    "start": 2.27,
-    "end": 5.61,
-    "text": "Look up Ctrl+F6 before taking it for another command."
+    "start": 2.33,
+    "end": 6.24,
+    "text": "Every command that has a shortcut is on one page in Settings."
    },
    {
-    "start": 5.61,
-    "end": 10.79,
-    "text": "If a key seems to disagree with a menu, trust the shortcut in the command palette."
+    "start": 7.04,
+    "end": 11.1,
+    "text": "Choose Tools, then Settings, or press Control, comma."
    },
    {
-    "start": 12.48,
-    "end": 15.74,
-    "text": "Press Ctrl+Comma, and choose Keyboard shortcuts."
+    "start": 11.1,
+    "end": 13.47,
+    "text": "Then choose Keyboard shortcuts."
    },
    {
-    "start": 17.1,
-    "end": 19.91,
-    "text": "Search by command name, or by the keys you remember."
+    "start": 14.27,
+    "end": 16.54,
+    "text": "Search by what a command does."
    },
    {
-    "start": 21.1,
-    "end": 22.54,
-    "text": "Filter by signature."
+    "start": 16.54,
+    "end": 21.23,
+    "text": "Type structure, and there is File structure, on Alt+Backslash."
    },
    {
-    "start": 22.54,
-    "end": 25.06,
-    "text": "Choose Record to try a new binding."
+    "start": 22.03,
+    "end": 25.26,
+    "text": "Or search by the keys, to see whether they are free."
+   },
+   {
+    "start": 25.26,
+    "end": 30.53,
+    "text": "Ctrl+K starts a whole family of two-key shortcuts, the same ones as in Visual Studio."
+   },
+   {
+    "start": 31.33,
+    "end": 34.9,
+    "text": "Go back to File structure, and choose Record."
+   },
+   {
+    "start": 34.9,
+    "end": 35.93,
+    "text": "Press Ctrl+K."
+   },
+   {
+    "start": 35.93,
+    "end": 40.68,
+    "text": "It waits a moment for a second key, so press Ctrl+M as well."
+   },
+   {
+    "start": 41.48,
+    "end": 44.94,
+    "text": "The row is marked as changed, and now both shortcuts work."
+   },
+   {
+    "start": 44.94,
+    "end": 48.39,
+    "text": "If you don't want the old one, the X beside it removes it."
+   },
+   {
+    "start": 49.19,
+    "end": 52.11,
+    "text": "If the keys are taken, it says by what."
+   },
+   {
+    "start": 52.11,
+    "end": 54.36,
+    "text": "Ctrl+G already goes to a line."
+   },
+   {
+    "start": 54.36,
+    "end": 56.46,
+    "text": "Reassign would move it here."
+   },
+   {
+    "start": 56.46,
+    "end": 58.78,
+    "text": "Cancel leaves both as they are."
+   },
+   {
+    "start": 59.58,
+    "end": 60.81,
+    "text": "Changes work at once."
+   },
+   {
+    "start": 60.81,
+    "end": 65.37,
+    "text": "Close Settings, and the command palette shows the new keys beside the command."
+   },
+   {
+    "start": 66.37,
+    "end": 67.51,
+    "text": "Changed your mind?"
+   },
+   {
+    "start": 67.51,
+    "end": 68.79,
+    "text": "Open the page again."
+   },
+   {
+    "start": 68.79,
+    "end": 72.48,
+    "text": "The button beside Record puts this command's default back,"
+   },
+   {
+    "start": 72.48,
+    "end": 75.02,
+    "text": "and Reset all does it for every command."
    }
   ]
  },
  "nesting": {
-  "seconds": 27.72,
+  "seconds": 69.32,
   "steps": [
-   11.69,
-   17.62,
-   22.22
+   10.32,
+   18.37,
+   24.87,
+   34.23,
+   43.53,
+   50.99,
+   59.82
   ],
   "cues": [
    {
-    "start": 0.5,
-    "end": 1.78,
+    "start": 0.35,
+    "end": 1.7,
     "text": "Group related files."
    },
    {
-    "start": 1.78,
-    "end": 6.2,
-    "text": "Look for the code-behind under the view before adding a missing file."
+    "start": 1.7,
+    "end": 5.48,
+    "text": "A window is two files on disk, and settings can be more."
    },
    {
-    "start": 6.2,
-    "end": 10.94,
-    "text": "Changing the nesting rule only changes the tree, so nothing on disk moves."
+    "start": 5.48,
+    "end": 9.87,
+    "text": "Solution Explorer can keep each one under the file it belongs to."
    },
    {
-    "start": 12.54,
-    "end": 16.96,
-    "text": "In Off mode, MainWindow.xaml.cs has its own row."
+    "start": 10.67,
+    "end": 15.43,
+    "text": "With nesting off, every file has a row of its own: MainWindow.xaml,"
    },
    {
-    "start": 18.47,
-    "end": 21.96,
-    "text": "Find File nesting, and select As Visual Studio does."
+    "start": 15.43,
+    "end": 17.92,
+    "text": "and its code-behind right after it."
    },
    {
-    "start": 23.07,
-    "end": 26.42,
-    "text": "Expand MainWindow.xaml to reach its code-behind."
+    "start": 18.72,
+    "end": 24.42,
+    "text": "Right-click anywhere in the tree, choose File nesting, then As Visual Studio does."
+   },
+   {
+    "start": 25.22,
+    "end": 26.47,
+    "text": "The list is shorter."
+   },
+   {
+    "start": 26.47,
+    "end": 29.78,
+    "text": "Expand MainWindow.xaml, and there is its code-behind."
+   },
+   {
+    "start": 29.78,
+    "end": 33.78,
+    "text": "App settings holds the settings for development in the same way."
+   },
+   {
+    "start": 34.58,
+    "end": 38.34,
+    "text": "The third choice, Also partial-class files, goes one further."
+   },
+   {
+    "start": 38.34,
+    "end": 43.08,
+    "text": "Pick it in the command palette, and Warehouse dot Stock goes under Warehouse."
+   },
+   {
+    "start": 43.88,
+    "end": 47.03,
+    "text": "The filter above the tree finds nested files as well."
+   },
+   {
+    "start": 47.03,
+    "end": 50.54,
+    "text": "Type stock, and each match shows with the file it is under."
+   },
+   {
+    "start": 51.34,
+    "end": 53.22,
+    "text": "Lost the file you are editing?"
+   },
+   {
+    "start": 53.22,
+    "end": 56.23,
+    "text": "In the palette, choose show the active document."
+   },
+   {
+    "start": 56.23,
+    "end": 59.37,
+    "text": "The tree opens the files above it, and selects it."
+   },
+   {
+    "start": 60.17,
+    "end": 64.57,
+    "text": "The first button above the tree turns nesting off, and on again."
+   },
+   {
+    "start": 64.57,
+    "end": 67.87,
+    "text": "It only changes the list: no file on disk moves."
    }
   ]
  },
  "markdown": {
-  "seconds": 23.16,
+  "seconds": 70.24,
   "steps": [
-   9.95,
-   13.34,
-   18.46
+   7.25,
+   16.07,
+   28.39,
+   34.75,
+   40.17,
+   48.23,
+   58.43
   ],
   "cues": [
    {
-    "start": 0.5,
-    "end": 2.17,
+    "start": 0.35,
+    "end": 1.84,
     "text": "Preview a Markdown guide."
    },
    {
-    "start": 2.17,
-    "end": 6.24,
-    "text": "Open a README with a heading, a list and a fenced code block."
+    "start": 1.84,
+    "end": 6.8,
+    "text": "Read a Markdown file as the page it describes, and keep it in view while you write."
    },
    {
-    "start": 6.24,
-    "end": 9.18,
-    "text": "Use Source when you need the exact Markdown."
+    "start": 7.6,
+    "end": 12.01,
+    "text": "Above the file are three choices: Source, Split and Preview."
    },
    {
-    "start": 10.8,
-    "end": 12.83,
-    "text": "Open a Markdown file in Source mode."
+    "start": 12.01,
+    "end": 15.62,
+    "text": "Choose Split, and the page opens beside its text."
    },
    {
-    "start": 14.19,
-    "end": 15.06,
-    "text": "Select Split."
+    "start": 16.42,
+    "end": 19.95,
+    "text": "The page has the headings, the list, the links and the code,"
    },
    {
-    "start": 15.06,
-    "end": 18.05,
-    "text": "Compare the heading and list with the source."
+    "start": 19.95,
+    "end": 22.83,
+    "text": "and the picture from the project's Assets folder."
    },
    {
-    "start": 19.31,
-    "end": 21.86,
-    "text": "Switch to Preview to read the formatted page."
+    "start": 22.83,
+    "end": 27.94,
+    "text": "A picture from the web would stay a link: opening a file never contacts another server."
+   },
+   {
+    "start": 28.74,
+    "end": 32.83,
+    "text": "Edit the text, and the page follows, before you have even saved."
+   },
+   {
+    "start": 32.83,
+    "end": 34.3,
+    "text": "Add a line to the list."
+   },
+   {
+    "start": 35.1,
+    "end": 39.72,
+    "text": "Scroll the text, and the page keeps pace with it, tables and notes included."
+   },
+   {
+    "start": 40.52,
+    "end": 42.15,
+    "text": "It works the other way as well."
+   },
+   {
+    "start": 42.15,
+    "end": 45.52,
+    "text": "Double-click something on the page, such as the Returns heading,"
+   },
+   {
+    "start": 45.52,
+    "end": 47.78,
+    "text": "and the caret goes to its line in the text."
+   },
+   {
+    "start": 48.58,
+    "end": 49.37,
+    "text": "Links work."
+   },
+   {
+    "start": 49.37,
+    "end": 53.82,
+    "text": "This one goes to the Due dates heading, further down the page."
+   },
+   {
+    "start": 53.82,
+    "end": 57.98,
+    "text": "A link to a file, such as OrderDesk.cs, opens it in a tab."
+   },
+   {
+    "start": 58.78,
+    "end": 64.62,
+    "text": "Choose Preview for the page alone, or press Ctrl+Shift+V to switch between it and the text."
+   },
+   {
+    "start": 64.62,
+    "end": 68.79,
+    "text": "The next Markdown file you open starts in the view you used last."
    }
   ]
  },
  "tables": {
-  "seconds": 27.0,
+  "seconds": 86.82,
   "steps": [
-   13.16,
-   17.01,
-   21.64
+   8.05,
+   16.2,
+   25.38,
+   32.99,
+   42.59,
+   53.78,
+   61.07,
+   74.6
   ],
   "cues": [
    {
-    "start": 0.5,
-    "end": 2.38,
+    "start": 0.35,
+    "end": 2.13,
     "text": "Inspect CSV and TSV files."
    },
    {
-    "start": 2.38,
-    "end": 5.84,
-    "text": "Use the same orders file as a table and as text."
+    "start": 2.13,
+    "end": 7.6,
+    "text": "Read them as a table, with the text a click away for when something looks wrong."
    },
    {
-    "start": 5.84,
-    "end": 12.48,
-    "text": "A row that looks wrong in the preview is easiest to diagnose at its delimiter in the source."
+    "start": 8.4,
+    "end": 11.74,
+    "text": "As text, the columns of Orders.cs V don't line up,"
    },
    {
-    "start": 14.01,
-    "end": 16.61,
-    "text": "Open the delimited file, and check its header row."
+    "start": 11.74,
+    "end": 15.75,
+    "text": "and names such as Harbour and Sons have commas of their own."
    },
    {
-    "start": 17.86,
-    "end": 18.76,
+    "start": 16.55,
+    "end": 17.63,
     "text": "Choose Preview."
    },
    {
-    "start": 18.76,
-    "end": 21.35,
-    "text": "Check the totals against the Region column."
+    "start": 17.63,
+    "end": 21.53,
+    "text": "Now each order is a row, the numbers are on the right,"
    },
    {
-    "start": 22.49,
-    "end": 25.7,
-    "text": "Use Split, and double-click a row to reach its line."
+    "start": 21.53,
+    "end": 24.93,
+    "text": "and the bar below counts 22 rows and 6 columns."
+   },
+   {
+    "start": 25.73,
+    "end": 29.1,
+    "text": "Quotes in the file keep a comma inside its value,"
+   },
+   {
+    "start": 29.1,
+    "end": 32.54,
+    "text": "so Harbour and Sons, Limited is one cell, not two."
+   },
+   {
+    "start": 33.34,
+    "end": 37.06,
+    "text": "WpfStudio works out whether the first row names the columns."
+   },
+   {
+    "start": 37.06,
+    "end": 42.14,
+    "text": "If it is wrong, clear First row is a header, and the columns are numbered instead."
+   },
+   {
+    "start": 42.94,
+    "end": 49.1,
+    "text": "In a table, a wrong value stands out: a total of 1200 among all these small orders."
+   },
+   {
+    "start": 49.1,
+    "end": 53.33,
+    "text": "Choose Split, and double-click the row to go to its line."
+   },
+   {
+    "start": 54.13,
+    "end": 55.94,
+    "text": "The decimal point is missing."
+   },
+   {
+    "start": 55.94,
+    "end": 60.62,
+    "text": "Type 12 point zero zero in the text, and the table shows it a moment later."
+   },
+   {
+    "start": 61.42,
+    "end": 64.72,
+    "text": "The table also tells you when the file itself is broken."
+   },
+   {
+    "start": 64.72,
+    "end": 67.9,
+    "text": "Delete the closing quote of the last Harbour and Sons,"
+   },
+   {
+    "start": 67.9,
+    "end": 72.5,
+    "text": "and a note names the line, and says that everything after it became one value."
+   },
+   {
+    "start": 72.5,
+    "end": 74.15,
+    "text": "Undo, and the rows are back."
+   },
+   {
+    "start": 74.95,
+    "end": 77.34,
+    "text": "Tab-separated files work the same way."
+   },
+   {
+    "start": 77.34,
+    "end": 81.35,
+    "text": "Open Stock dot T S V, and it comes up in the view you used last."
+   },
+   {
+    "start": 81.35,
+    "end": 85.37,
+    "text": "Files with semicolons or bars between their values are read too."
    }
   ]
  },
  "pictures": {
-  "seconds": 30.92,
+  "seconds": 91.1,
   "steps": [
-   13.79,
-   17.54,
-   23.95
+   8.24,
+   17.88,
+   29.31,
+   40.81,
+   52.36,
+   59.68,
+   66.63,
+   79.93
   ],
   "cues": [
    {
-    "start": 0.5,
-    "end": 2.9,
-    "text": "Inspect an image and its pack URI."
+    "start": 0.35,
+    "end": 3.06,
+    "text": "Inspect a picture, and put it in a view."
    },
    {
-    "start": 2.9,
-    "end": 5.73,
-    "text": "Open a transparent PNG from the project."
+    "start": 3.06,
+    "end": 7.79,
+    "text": "WpfStudio opens pictures in tabs, and writes the XAML that shows them."
    },
    {
-    "start": 5.73,
-    "end": 9.48,
-    "text": "Check its dimensions before copying XAML into a view."
+    "start": 8.59,
+    "end": 11.89,
+    "text": "Expand Assets, and double-click logo dot P N G."
    },
    {
-    "start": 9.48,
-    "end": 12.94,
-    "text": "Use the frame list for icons or multipage images."
+    "start": 11.89,
+    "end": 17.43,
+    "text": "The bar above it has its size in pixels, its format, and how large the file is."
    },
    {
-    "start": 14.64,
-    "end": 16.9,
-    "text": "Open the image tab, and choose Quick look."
+    "start": 18.23,
+    "end": 24.21,
+    "text": "Zoom in with Control and the mouse wheel, or with the buttons, down to single pixels."
    },
    {
-    "start": 18.39,
-    "end": 21.6,
-    "text": "Use the checkerboard to inspect transparency."
+    "start": 24.21,
+    "end": 28.86,
+    "text": "Ctrl+1 is the actual size, and Ctrl+0 fits the picture to the tab."
    },
    {
-    "start": 21.6,
-    "end": 23.31,
-    "text": "Press 1 for 100 percent."
+    "start": 29.66,
+    "end": 33.49,
+    "text": "An icon file holds the same picture in several sizes."
    },
    {
-    "start": 24.8,
-    "end": 27.17,
-    "text": "Copy the XAML or the pack URI."
+    "start": 33.49,
+    "end": 37.25,
+    "text": "Open orders dot I C O, and choose one from the list."
    },
    {
-    "start": 27.17,
-    "end": 29.62,
-    "text": "Press Esc to return to the tab."
+    "start": 37.25,
+    "end": 40.36,
+    "text": "At 16 pixels, see what is left of the tape."
+   },
+   {
+    "start": 41.16,
+    "end": 43.85,
+    "text": "Go back to the logo, and choose Quick look."
+   },
+   {
+    "start": 43.85,
+    "end": 45.22,
+    "text": "It opens over the tab."
+   },
+   {
+    "start": 45.22,
+    "end": 49.41,
+    "text": "The checkerboard shows through wherever the picture is transparent,"
+   },
+   {
+    "start": 49.41,
+    "end": 51.91,
+    "text": "and you can try it on dark and on light."
+   },
+   {
+    "start": 52.71,
+    "end": 57.0,
+    "text": "Point at the picture, and the bar below reads the colour of that pixel."
+   },
+   {
+    "start": 57.0,
+    "end": 59.23,
+    "text": "A click copies it, ready for a brush."
+   },
+   {
+    "start": 60.03,
+    "end": 64.24,
+    "text": "The left and right arrow keys step through the other pictures in the folder."
+   },
+   {
+    "start": 64.24,
+    "end": 66.18,
+    "text": "Here are the parcel, and the stamp."
+   },
+   {
+    "start": 66.98,
+    "end": 69.67,
+    "text": "Go back to the logo, and choose Copy XAML."
+   },
+   {
+    "start": 69.67,
+    "end": 76.53,
+    "text": "Close Quick look, and the status bar shows what was copied: an Image element with the picture's pack U R I,"
+   },
+   {
+    "start": 76.53,
+    "end": 79.48,
+    "text": "the address XAML uses for a file in a project."
+   },
+   {
+    "start": 80.28,
+    "end": 85.62,
+    "text": "Paste it into MainWindow.xaml, above the buttons, and give it a row and a height."
+   },
+   {
+    "start": 85.62,
+    "end": 89.65,
+    "text": "Press Shift+F7, and the preview shows the logo in the window."
    }
   ]
  },

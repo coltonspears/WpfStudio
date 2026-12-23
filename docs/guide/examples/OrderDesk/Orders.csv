@@ -1,4 +1,23 @@
-Order,Region,Status,Total
-104,North,Paid,24.00
-225,South,Due,12.00
-338,West,Due,42.50
+Order,Region,Customer,Status,Due,Total
+104,North,"Harbour & Sons, Ltd",Paid,2026-12-03,24.00
+107,North,Lakeside Books,Paid,2026-12-04,61.50
+112,South,Cedar Cafe,Due,2026-12-18,18.25
+118,West,"Miller, Stone & Co",Paid,2026-12-05,140.00
+121,North,Lakeside Books,Due,2026-12-21,35.00
+130,South,Orchard School,Due,2026-12-22,210.75
+137,West,Tide Surf Shop,Paid,2026-12-08,54.20
+144,North,"Harbour & Sons, Ltd",Due,2026-12-24,72.00
+152,South,Cedar Cafe,Paid,2026-12-09,16.80
+160,West,Tide Surf Shop,Due,2026-12-26,33.40
+171,North,Fern Street Clinic,Paid,2026-12-10,88.00
+183,South,Orchard School,Paid,2026-12-11,95.10
+196,West,"Miller, Stone & Co",Due,2026-12-28,125.00
+204,North,Lakeside Books,Due,2026-12-29,47.75
+211,South,"Bright, the florist",Paid,2026-12-14,29.90
+225,South,Cedar Cafe,Due,2026-12-30,1200
+238,West,Tide Surf Shop,Paid,2026-12-15,64.00
+247,North,Fern Street Clinic,Due,2027-01-02,112.30
+259,South,"Bright, the florist",Due,2027-01-04,38.60
+266,West,Quarry Cycles,Paid,2026-12-17,79.95
+274,North,"Harbour & Sons, Ltd",Paid,2026-12-18,41.00
+338,West,Quarry Cycles,Due,2027-01-08,42.50

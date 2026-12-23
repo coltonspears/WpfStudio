@@ -10,9 +10,19 @@ Make a copy of this folder before practicing refactorings. **OrderDesk/CounterAp
 2. Open [MainWindow.xaml](OrderDesk/MainWindow.xaml) and press **Shift+F7**. Expect Open orders, a zero and two buttons. With the caret on Add order, press **F4** and filter by Padding. Change one side, inspect the source, then undo.
 3. In [OrderDesk.cs](OrderDesk/OrderDesk.cs), find Label and press **Ctrl+F6**. Swap the parameters. Check the call to Label in Current and in [OrderTests.cs](OrderDesk/OrderTests.cs). Cancel the review, or apply the change and save all files before testing.
 4. In **View › Tests**, clear any filters, select All tests and run the project. Expect three methods and **four passing cases**. IncludesNumber has two inputs. Open [Guest.playlist](OrderDesk/Guest.playlist) to restrict the list to GuestLabel. Switch back to All tests before a full coverage run.
-5. Try **Find unused code** for RetiredExport, **Code metrics** for Label and **Service registrations** for OrderDesk. [Reports.cs](OrderDesk/Reports.cs) adds the Report hierarchy, an external DateTime call and a WPF property for quick actions. [Guide.md](OrderDesk/Guide.md) and [Orders.csv](OrderDesk/Orders.csv) exercise document previews.
+5. Try **Find unused code** for RetiredExport, **Code metrics** for Label and **Service registrations** for OrderDesk. [Reports.cs](OrderDesk/Reports.cs) adds the Report hierarchy, an external DateTime call and a WPF property for quick actions. [Warehouse.cs](OrderDesk/Warehouse.cs) is there to move around in: nothing calls it, so it can turn up as unused as well.
 
 The practice files differ slightly from the clips. Use the declaration names if line numbers differ. RetiredExport deliberately has no callers.
+
+## Find your way around it
+
+These go with the Workspace and navigation chapter.
+
+1. Press **Ctrl+P** and type `wst` for [Warehouse.Stock.cs](OrderDesk/Warehouse.Stock.cs), then `orderdesk.cs:10` for a line of [OrderDesk.cs](OrderDesk/OrderDesk.cs). In [Warehouse.cs](OrderDesk/Warehouse.cs), press **Alt+M**: the members of its other file are listed too, dimmed.
+2. In Solution Explorer, right-click the tree and try each choice of **File nesting**. [MainWindow.xaml](OrderDesk/MainWindow.xaml), [appsettings.json](OrderDesk/appsettings.json) and Warehouse.cs each have a file to go under them.
+3. Open [Guide.md](OrderDesk/Guide.md) and choose **Split**. Change a line, and follow the link to the due dates.
+4. Open [Orders.csv](OrderDesk/Orders.csv) and choose **Preview**. One total is wrong: order 225 should be 12.00. Double-click its row in **Split**, and fix it in the text. [Stock.tsv](OrderDesk/Stock.tsv) is separated by tabs.
+5. Open [logo.png](OrderDesk/Assets/logo.png), choose **Quick look**, then **Copy XAML**. Paste it into MainWindow.xaml, build, and press **Shift+F7**. [orders.ico](OrderDesk/Assets/orders.ico) holds five sizes.
 
 ## Test an API on your own computer
 

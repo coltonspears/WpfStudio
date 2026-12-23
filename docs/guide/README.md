@@ -1,6 +1,6 @@
 # WpfStudio user guide
 
-**[Watch the guide online](https://coltonspears.github.io/WpfStudio/guide/)** to search 113 narrated clips, each about half a minute long, by topic, command or version, or watch a whole chapter as one narrated demo. The same player works offline: open `docs/guide/index.html` in a browser from a local copy of the repository. Keep this folder together. No server or sign-in is needed. The videos are stored with [Git LFS](https://git-lfs.com/): install it before you clone, or run `git lfs pull` in an existing copy. On GitHub, open the chapters below and play or download the MP4 linked beside each task, or the full demo at the top of each chapter.
+**[Watch the guide online](https://coltonspears.github.io/WpfStudio/guide/)** to search 113 narrated clips, from half a minute to three minutes long, by topic, command or version, or watch a whole chapter as one narrated demo. The same player works offline: open `docs/guide/index.html` in a browser from a local copy of the repository. Keep this folder together. No server or sign-in is needed. The videos are stored with [Git LFS](https://git-lfs.com/): install it before you clone, or run `git lfs pull` in an existing copy. On GitHub, open the chapters below and play or download the MP4 linked beside each task, or the full demo at the top of each chapter.
 
 This guide covers the IDE through **0.1.54**. Check **Help › About WpfStudio** before following a newer feature. The guide flags tools absent from **0.1.19** and tools with additional options in 0.1.54. Shortcuts assume the default keymap. **Ctrl+Shift+P** opens the command palette even if a menu has moved.
 
@@ -16,7 +16,7 @@ This guide covers the IDE through **0.1.54**. Check **Help › About WpfStudio**
 
 | Chapter | Clips | What you can do |
 | --- | ---: | --- |
-| [Workspace and navigation](workspace.md) | 10 | Organize tabs, customize keys and preview Markdown, images and tables |
+| [Workspace and navigation](workspace.md) | 10 | Open projects, jump around code, restore tabs and layouts, change shortcuts and preview Markdown, tables and pictures |
 | [Editing and C# analysis](editor.md) | 9 | Use multiple carets, refactor methods, measure complexity and test a regex |
 | [More editor tools](code-tools.md) | 10 | Trace types, read decompiled code, insert snippets and fix diagnostics |
 | [Authoring XAML](xaml.md) | 14 | Add controls, edit bindings, restructure a grid and extract a view |

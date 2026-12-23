@@ -25,6 +25,14 @@ from captions import display, pieces
 DEMO = re.compile(r'(?m)^\[Watch the full demo\]\(walkthroughs/([a-z-]+)\.mp4\) · .*$')
 
 
+# A demo repeats clips that are published by themselves too, so it is compressed more than they are:
+# GitHub Pages publishes at most 1 GB, which tools/Build-GuideSite.ps1 checks. At twice render.py's size
+# the text is large enough to stay sharp when compressed further. S is the demo's size over render.py's.
+def demo_video(S):
+    return ['-c:v', 'libx264', '-preset', 'medium', '-crf', '28' if S == 2 else '24', '-tune', 'animation',
+            '-g', str(FPS * 10), '-pix_fmt', 'yuv420p']
+
+
 def probe(path):
     out = subprocess.run(['ffmpeg', '-hide_banner', '-i', str(path), '-af', 'silencedetect=noise=-40dB:d=0.12', '-f', 'null', '-'],
                          capture_output=True, text=True).stderr
@@ -252,8 +260,9 @@ def build(guide, chapter, plan, narration, work, recorded=frozenset()):
     sound = work / f'{chapter}.m4a'
     subprocess.run(cmd + ['-/filter_complex', str(script), '-map', '[a]', '-c:a', 'aac', '-b:a', '64k', '-ar', '44100', str(sound)], check=True)
     subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', str(listing), '-i', str(sound), '-i', str(meta),
-                    '-map', '0:v', '-map', '1:a', '-map_metadata', '2', '-map_chapters', '2', '-c', 'copy', '-movflags', '+faststart', str(out)], check=True)
-    # The copied stream has to decode cleanly from end to end, with every frame in place.
+                    '-map', '0:v', '-map', '1:a', '-map_metadata', '2', '-map_chapters', '2'] + demo_video(S) +
+                   ['-fps_mode', 'passthrough', '-c:a', 'copy', '-movflags', '+faststart', str(out)], check=True)
+    # The video has to decode cleanly from end to end, with every frame in place.
     check = subprocess.run(['ffmpeg', '-v', 'error', '-i', str(out), '-map', '0:v', '-f', 'null', '-'], capture_output=True, text=True)
     if check.stderr.strip(): raise RuntimeError(f'{chapter}: {check.stderr.strip()[:300]}')
     frames_out = nframes(out)
