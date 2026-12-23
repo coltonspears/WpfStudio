@@ -331,6 +331,7 @@ public sealed partial class ShellViewModel
         }
         yield return Command("Tools", "Rebase commits", OpenRebasePlanCommand, icon: "Commit", detail: "Reorder, reword, squash or drop the branch's commits, previewed before anything is rewritten");
         yield return Command("Tools", "Git changes", OpenGitCommand, icon: "Git", detail: "Stage, commit, branches and history");
+        foreach (var entry in BranchStatusCommands()) yield return entry;
         foreach (var entry in BlameLineCommands()) yield return entry;
         var devOps = Features.DevOps;
         yield return Command("Tools", "DevOps: Pull requests", OpenDevOpsTabCommand, "0", icon: "PullRequest", detail: "Review, vote, comment, complete and check out pull requests on Azure DevOps or GitHub");

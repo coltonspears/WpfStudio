@@ -82,6 +82,7 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         InitializeSettings();
         InitializeProjectScope();
         InitializeSession();
+        InitializeBranchStatus();
         RegisterMessages();
         InitializeExplorerFiles();
         _workspace.WorkerExited += WorkerExited;
@@ -649,6 +650,7 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         XamlAnalysis.Dispose(); ProjectErrors.Dispose(); ExternalChanges.Dispose(); Images.Dispose(); AutoSave.Dispose(); DisposeSettings(); DisposeProjectRefresh(); TaskList.Dispose(); Tasks.Dispose(); Palette.Dispose();
         FileGroups.Picker.PropertyChanged -= OverlayFormChanged; Breakpoints.Settings.PropertyChanged -= OverlayFormChanged;
         Breakpoints.Dispose();
+        BranchStatus.Dispose();
         Features.Dispose();
         Updates.Dispose();
         WorkspaceLifecycle.Stop(); _lifetime.Cancel(); await DocumentSessions.StopRecoveryLoopAsync();

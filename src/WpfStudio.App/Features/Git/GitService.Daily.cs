@@ -267,6 +267,34 @@ public sealed partial class GitService
         return (await RunAsync(root, ["stash", "drop", stash.Selector], cancellationToken, literalPathspecs: false)).Display;
     }
 
+    /// <summary>
+    /// Runs <paramref name="action"/> (a switch) with the uncommitted changes to tracked files out of the way, then puts them back on top
+    /// of where it went. When it fails they go back where they were; when they conflict with the new files the stash is kept.
+    /// </summary>
+    public async Task<string> CarryChangesAsync(string root, string message, Func<CancellationToken, Task<string>> action, CancellationToken cancellationToken = default)
+    {
+        await StashAsync(root, message, includeUntracked: false, keepIndex: false, cancellationToken);
+        // From here the changes are only in the stash, so putting them back is not something to cancel.
+        var id = await RevParseAsync(root, "stash@{0}", CancellationToken.None) ?? throw GitFilesChanged.Set(new InvalidOperationException($"Your changes were stashed as \"{message}\", but Git could not find that stash again. Look for it in Stashes."));
+        var stash = new GitStash("stash@{0}", id, "", message, []);
+        string output;
+        try { output = await action(cancellationToken); }
+        catch (Exception exception)
+        {
+            try { await ApplyStashAsync(root, stash, pop: true, CancellationToken.None); }
+            catch (InvalidOperationException restore)
+            {
+                throw GitFilesChanged.Set(new InvalidOperationException($"{exception.Message}\n\nYour changes are in the stash \"{message}\"; Git could not put them back: {restore.Message}", exception));
+            }
+            throw;
+        }
+        try { return output + "\n" + await ApplyStashAsync(root, stash, pop: true, CancellationToken.None); }
+        catch (InvalidOperationException exception)
+        {
+            throw GitFilesChanged.Set(new InvalidOperationException($"The switch worked, but your changes could not be applied on top: {exception.Message}\n\nThey are safe in the stash \"{message}\".", exception));
+        }
+    }
+
     /// <summary>Stash numbers shift as stashes come and go: the selector must still name the stash the reader chose.</summary>
     private static async Task RequireStashAsync(string root, GitStash stash, CancellationToken cancellationToken)
     {
