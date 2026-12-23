@@ -389,7 +389,9 @@ public sealed partial class BranchStatusViewModel : ObservableObject, IDisposabl
         // Before the first commit there is nothing to start from, and Git makes the branch when that commit is made.
         return ChangeAsync("Create branch " + name, token => Refs.Count == 0
             ? _service.SwitchBranchAsync(root, name, create: true, token)
-            : _service.CreateBranchAsync(root, name, start ?? "HEAD", switchTo: true, token));
+            : _service.CreateBranchAsync(root, name, start ?? "HEAD", switchTo: true, token),
+            // A branch at the current commit leaves every file as it is, so nothing has to be loaded again.
+            changesFiles: start is not null && start != Git.Branch);
     }
 
     private bool CanContinue() => CanAct && IsBlockedByChanges && _refused is not null;

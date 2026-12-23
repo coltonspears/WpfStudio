@@ -6,8 +6,43 @@ using WpfStudio.Mcp;
 
 namespace WpfStudio.App.Features.Agents;
 
-/// <summary>One tool set on the settings page: what it is for and which of its tools the current access allows.</summary>
-public sealed record McpProviderItem(string Title, string Summary, string Tools, int ToolCount);
+/// <summary>One tool set on the settings page: what it is for and its tools.</summary>
+public sealed record McpProviderItem(string Title, string Summary, IReadOnlyList<McpToolItem> Tools);
+
+/// <summary>One tool: what the agent is told about it, and whether the current permissions offer it.</summary>
+public sealed record McpToolItem(string Name, string Title, string Description, McpAccess Access, bool IsAllowed)
+{
+    /// <summary>What the tool does, in one sentence; the rest of the description tells a model how to call it.</summary>
+    public string Summary => FirstSentence(Description);
+
+    /// <summary>The permission that offers it, as the Permissions page names it.</summary>
+    public string Permission => Access switch
+    {
+        McpAccess.Read => "Read",
+        McpAccess.Control => "Control the IDE",
+        McpAccess.Build => "Build and test",
+        _ => "Start programs",
+    };
+
+    public string AccessText => IsAllowed ? Permission : "Needs " + Permission;
+
+    public bool Matches(string word) => Name.Contains(word, StringComparison.OrdinalIgnoreCase) || Title.Contains(word, StringComparison.CurrentCultureIgnoreCase)
+        || Description.Contains(word, StringComparison.CurrentCultureIgnoreCase);
+
+    internal static string FirstSentence(string text)
+    {
+        var depth = 0;
+        for (var index = 0; index < text.Length; index++)
+        {
+            if (text[index] is '(' or '[') depth++;
+            else if (text[index] is ')' or ']') depth--;
+            else if (text[index] == '\n') return text[..index].TrimEnd();
+            // A full stop inside a name (.nettrace) or an abbreviation (e.g. this) does not end the sentence: a capital after it does.
+            else if (text[index] == '.' && depth <= 0 && index + 2 < text.Length && text[index + 1] == ' ' && char.IsUpper(text[index + 2])) return text[..(index + 1)];
+        }
+        return text;
+    }
+}
 
 public sealed record McpActivityItem(string Time, string Tool, string Client, string Duration, string? Error)
 {
@@ -15,7 +50,7 @@ public sealed record McpActivityItem(string Time, string Tool, string Client, st
 }
 
 /// <summary>
-/// Settings › Agents: turn the MCP server on, see how to connect a client to it, decide what a client may do, and
+/// The MCP server's pages under Settings › Agents: turn it on, see how to connect a client to it, decide what a client may do, and
 /// watch what it did. A change takes effect at once; the server restarts with it.
 /// </summary>
 public sealed partial class McpSettingsViewModel : ObservableObject, IDisposable
@@ -56,7 +91,36 @@ public sealed partial class McpSettingsViewModel : ObservableObject, IDisposable
     [ObservableProperty] public partial string Notice { get; set; } = "";
     [ObservableProperty] public partial string Endpoint { get; set; } = "";
     /// <summary>Made when the page first asks for it: listing a provider's tools builds each one, with the schema of its arguments.</summary>
-    public IReadOnlyList<McpProviderItem> Providers => _providers ??= [.. _controller.Providers.Select(provider => ProviderItem(provider, _controller.Configuration))];
+    public IReadOnlyList<McpProviderItem> Providers => _providers ??= [.. _controller.Providers.Select(provider => ProviderItem(provider, _controller.Configuration)).OrderBy(provider => provider.Title, StringComparer.CurrentCultureIgnoreCase)];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShownProviders))]
+    public partial string ToolFilter { get; set; } = "";
+
+    /// <summary>The tool sets with a tool that has every word of the filter; a set whose own title or summary has them shows all its tools.</summary>
+    public IReadOnlyList<McpProviderItem> ShownProviders
+    {
+        get
+        {
+            var words = ToolFilter.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (words.Length == 0) return Providers;
+            return [.. Providers
+                .Select(provider => words.All(word => provider.Title.Contains(word, StringComparison.CurrentCultureIgnoreCase))
+                    ? provider
+                    : provider with { Tools = [.. provider.Tools.Where(tool => words.All(tool.Matches))] })
+                .Where(provider => provider.Tools.Count > 0)];
+        }
+    }
+
+    public string ToolCountText
+    {
+        get
+        {
+            var tools = Providers.SelectMany(provider => provider.Tools).ToList();
+            var allowed = tools.Count(tool => tool.IsAllowed);
+            return allowed == tools.Count ? $"An agent is offered all {tools.Count} tools." : $"With the permissions you have given, an agent is offered {allowed} of {tools.Count} tools.";
+        }
+    }
     [ObservableProperty] public partial string Message { get; set; } = "";
     public bool HasActivity => Activity.Count > 0;
     public string RevealLabel => ShowToken ? "Hide" : "Reveal";
@@ -153,7 +217,10 @@ public sealed partial class McpSettingsViewModel : ObservableObject, IDisposable
         Notice = _controller.TokenWasReplaced ? "The saved token could not be unlocked by this Windows account, so a new one was made. Give it to each client." : "";
         StatusText = IsRunning ? "Running" : IsEnabled ? "Not running" : "Off";
         StatusDetail = IsRunning ? $"Listening on this computer only · {_controller.ToolNames.Count} tools" : IsEnabled ? "The server could not start." : "Nothing is listening. No agent can reach WpfStudio.";
-        _providers = null; OnPropertyChanged(nameof(Providers));
+        _providers = null;
+        OnPropertyChanged(nameof(Providers));
+        OnPropertyChanged(nameof(ShownProviders));
+        OnPropertyChanged(nameof(ToolCountText));
         if (Activity.Count == 0) foreach (var entry in _controller.Activity.Recent.Reverse().Take(ShownActivity)) Activity.Add(Item(entry));
         OnPropertyChanged(nameof(HasActivity)); OnPropertyChanged(nameof(TokenText)); OnPropertyChanged(nameof(Setup)); OnPropertyChanged(nameof(SetupPreview));
     }
@@ -161,8 +228,10 @@ public sealed partial class McpSettingsViewModel : ObservableObject, IDisposable
     private static McpProviderItem ProviderItem(IMcpToolProvider provider, McpConfiguration configuration)
     {
         var options = new StudioMcpOptions { Port = configuration.Port, Token = "", TraceDirectory = "", AllowControl = configuration.AllowControl, AllowBuild = configuration.AllowBuild, AllowLaunch = configuration.AllowLaunch, AllowSaveDocuments = configuration.AllowSaveDocuments };
-        var tools = provider.CreateTools(options).Where(tool => options.Allows(tool.Access)).Select(tool => tool.Tool.ProtocolTool.Name).Order(StringComparer.Ordinal).ToArray();
-        return new(provider.Title, provider.Summary, string.Join("  ", tools), tools.Length);
+        var tools = provider.CreateTools(options)
+            .Select(tool => (tool.Access, Tool: tool.Tool.ProtocolTool))
+            .Select(tool => new McpToolItem(tool.Tool.Name, tool.Tool.Title ?? tool.Tool.Annotations?.Title ?? tool.Tool.Name, tool.Tool.Description ?? "", tool.Access, options.Allows(tool.Access)));
+        return new(provider.Title, provider.Summary, [.. tools]);
     }
 
     public void Dispose()

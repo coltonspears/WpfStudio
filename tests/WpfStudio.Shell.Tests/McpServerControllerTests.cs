@@ -210,6 +210,7 @@ public sealed class McpServerControllerTests : IDisposable
         Assert.Equal($"http://127.0.0.1:{port}/mcp", page.Endpoint);
         Assert.Contains($"http://127.0.0.1:{port}/mcp", page.Setup);
         Assert.NotEmpty(page.Providers);
+        ToolsPageSaysWhatEachToolDoesAndNeeds(page);
 
         page.CopySetupCommand.Execute(null);
         Assert.Contains(controller.Token, Assert.Single(desktop.Copied));
@@ -225,6 +226,38 @@ public sealed class McpServerControllerTests : IDisposable
         await WaitAsync(() => !page.IsRunning, () => State(page, controller));
         Assert.Equal("Off", page.StatusText);
     }
+
+    private static void ToolsPageSaysWhatEachToolDoesAndNeeds(McpSettingsViewModel page)
+    {
+        var tools = page.Providers.SelectMany(provider => provider.Tools).ToList();
+        Assert.All(tools, tool =>
+        {
+            Assert.NotEqual(tool.Name, tool.Title);
+            Assert.NotEmpty(tool.Summary);
+            Assert.StartsWith(tool.Summary, tool.Description);
+        });
+        Assert.Contains(tools, tool => tool is { AccessText: "Read", IsAllowed: true });
+        Assert.Contains(tools, tool => tool is { AccessText: "Control the IDE", IsAllowed: true });
+        Assert.Contains($"all {tools.Count} tools", page.ToolCountText);
+        // Not offered until it is allowed, and the page says what would allow it.
+        Assert.Equal("Needs Start programs", new McpToolItem("tool", "Tool", "", McpAccess.Launch, false).AccessText);
+
+        page.ToolFilter = tools[0].Name;
+        Assert.Contains(page.ShownProviders.SelectMany(provider => provider.Tools), tool => tool.Name == tools[0].Name);
+        Assert.True(page.ShownProviders.Sum(provider => provider.Tools.Count) < tools.Count);
+        page.ToolFilter = "no tool is called this";
+        Assert.Empty(page.ShownProviders);
+        page.ToolFilter = "";
+        Assert.Equal(page.Providers, page.ShownProviders);
+    }
+
+    [Theory]
+    [InlineData("Lists the breakpoints. Pass file to narrow it.", "Lists the breakpoints.")]
+    [InlineData("Opens a .nettrace file (e.g. One from here. Or there) for analysis. The rest.", "Opens a .nettrace file (e.g. One from here. Or there) for analysis.")]
+    [InlineData("Reads it\nand more", "Reads it")]
+    [InlineData("No full stop", "No full stop")]
+    public void AToolIsSummedUpInItsFirstSentence(string description, string summary) =>
+        Assert.Equal(summary, new McpToolItem("tool", "Tool", description, McpAccess.Read, true).Summary);
 
     /// <param name="state">What the page and the controller show when the wait gives up, so the failure names its cause:
     /// a change the page never passed on, a port another program took, or a server that is slow to start.</param>

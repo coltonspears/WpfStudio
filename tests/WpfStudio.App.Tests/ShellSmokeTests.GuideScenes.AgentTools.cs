@@ -238,10 +238,10 @@ public sealed partial class ShellSmokeTests
             "Watch an agent use WpfStudio's tools. Connected to the MCP server, an agent finds code, renames it, checks it and tests it through the IDE, and each step shows up where you work.");
         await recorder.Hold(2.5);
 
-        recorder.Beat("Choose Tools › Agents (MCP server), and turn on Run the MCP server.",
-            "Choose Tools, then Agents, MCP server, and turn the server on. It listens on this computer only, and every request needs its token.");
-        var settings = await GuideAgentsSettingsAsync(stage, recorder, "Agents (MCP server)…");
-        var heading = GuideAgentsHeading(settings, "WPFSTUDIO'S TOOLS (MCP)");
+        recorder.Beat("Choose Tools › Agents › MCP server, and turn on Run the MCP server.",
+            "Choose Tools, then Agents, then MCP server, and turn the server on. It listens on this computer only, and every request needs its token.");
+        var settings = await GuideAgentsSettingsAsync(stage, recorder, "MCP server…");
+        var heading = GuideAgentsHeading(settings, "SERVER");
         GuideAgentsScrollTo(settings, heading, 70);
         var run = GuideRecorder.Named<CheckBox>(settings, "Run the MCP server");
         var address = GuideRecorder.Named<TextBox>(settings, "MCP server address");
@@ -253,6 +253,7 @@ public sealed partial class ShellSmokeTests
 
         recorder.Beat("This task runs the tests: allow Build and test, and let agents save what they change.",
             "This task ends with the tests, so allow Build and test. Let agents save open documents too, so a rename is written to disk before the tests build it.");
+        await GuideAgentsPageAsync(stage, recorder, settings, WpfStudio.App.ViewModels.ShellViewModel.McpAccessPage);
         var may = GuideAgentsHeading(settings, "WHAT AN AGENT MAY DO");
         GuideAgentsScrollTo(settings, may, 60);
         var save = GuideAgentsToggle(settings, "Agents may save open documents");
@@ -367,10 +368,10 @@ public sealed partial class ShellSmokeTests
         recorder.Focus(GuideToolsUnion(GuideToolsEditorArea(stage, editor), await GuideToolsOutputAsync(stage, pane, newSession, terminal)));
         await recorder.Hold(3.5);
 
-        recorder.Beat("Under Recent activity, Settings lists every call: the tool, the client and how long it took.",
-            "Every call is listed under Recent activity on the settings page: the tool, the client that made it, and how long it took, with the error whenever one failed.");
+        recorder.Beat("Tools › Agents › Activity lists every call: the tool, the client and how long it took.",
+            "Every call is listed under Tools, Agents, Activity: the tool, the client that made it, and how long it took, with the error whenever one failed.");
         terminal.Dispose();
-        settings = await GuideAgentsSettingsAsync(stage, recorder, "Agents (MCP server)…");
+        settings = await GuideAgentsSettingsAsync(stage, recorder, "Activity…");
         var recent = GuideAgentsHeading(settings, "RECENT ACTIVITY");
         GuideAgentsScrollTo(settings, recent, 60);
         await Idle();
@@ -380,6 +381,7 @@ public sealed partial class ShellSmokeTests
 
         recorder.Beat("When the task is done, turn the server off.",
             "When the task is done, turn the server off. Nothing can reach WpfStudio's tools until you turn it on again.");
+        await GuideAgentsPageAsync(stage, recorder, settings, WpfStudio.App.ViewModels.ShellViewModel.McpServerPage);
         GuideAgentsScrollTo(settings, heading, 70);
         recorder.Focus(GuideAgentsArea(stage, 24, heading, run, address));
         await recorder.Hold(0.8);

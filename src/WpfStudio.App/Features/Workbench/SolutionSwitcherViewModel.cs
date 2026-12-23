@@ -122,7 +122,7 @@ public sealed partial class SolutionSwitcherViewModel(ISolutionSwitcherHost host
         Solutions.Clear();
         foreach (var row in _all.Where(row => words.All(word => Holds(row.FullPath, word) || Holds(row.Branch, word)))) Solutions.Add(row);
         // The previous solution, not the one that is open: moving there is what the list was opened for.
-        Selected = selected is not null && Solutions.Contains(selected) ? selected : Solutions.FirstOrDefault(row => !row.IsCurrent) ?? Solutions.FirstOrDefault();
+        Selected = selected is { IsCurrent: false } && Solutions.Contains(selected) ? selected : Solutions.FirstOrDefault(row => !row.IsCurrent) ?? Solutions.FirstOrDefault();
         OnPropertyChanged(nameof(EmptyText));
     }
 

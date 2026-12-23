@@ -564,12 +564,13 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         Screenshot((FrameworkElement)window.Content, Path.Combine(root, "artifacts/screenshots/settings.png"));
         // One row for the Symbol directories page to lay out and bind. The folder is not there, so no preview ever searches it.
         Assert.True(shell.Symbols.Add(Path.Combine(Path.GetTempPath(), "WpfStudio-ui-symbols-" + Guid.NewGuid().ToString("N"))));
-        foreach (var page in new[] { ShellViewModel.EditorPage, ShellViewModel.IntelligencePage, ShellViewModel.FilesPage, ShellViewModel.SymbolsPage, ShellViewModel.AgentsPage, ShellViewModel.ShortcutsPage })
+        foreach (var page in new[] { ShellViewModel.EditorPage, ShellViewModel.IntelligencePage, ShellViewModel.FilesPage, ShellViewModel.SymbolsPage, ShellViewModel.AgentsPage, ShellViewModel.McpServerPage, ShellViewModel.McpAccessPage, ShellViewModel.McpToolsPage, ShellViewModel.McpActivityPage, ShellViewModel.ShortcutsPage })
         {
             shell.ShowSettingsPageCommand.Execute(page); await Idle();
             Assert.Equal(page, shell.SettingsPage);
             Screenshot((FrameworkElement)window.Content, Path.Combine(root, $"artifacts/screenshots/settings-{page.ToLowerInvariant()}.png"));
         }
+        await VerifySettingsSearchAsync(root, window, shell);
         Assert.NotEmpty(shell.Shortcuts);
         Assert.Contains(shell.KeyboardShortcuts.Rows, row => row.Name == "Comment selection" && row.Shortcuts.Any(chip => chip.Text == "Ctrl+K, Ctrl+C"));
         shell.ShowSettingsPageCommand.Execute(ShellViewModel.AppearancePage);
@@ -585,6 +586,29 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         Assert.Contains(sourceDocument, shell.Documents);
         shell.ShowToolCommand.Execute("Output");
         await Idle();
+    }
+
+    /// <summary>The search reads the settings off the pages, those in views of their own included, and opens the page of the one chosen.</summary>
+    private static async Task VerifySettingsSearchAsync(string root, MainWindow window, ShellViewModel shell)
+    {
+        var settings = Descendants<WpfStudio.App.Views.SettingsView>(window).Single();
+        var pages = Descendants<ListBox>(settings).Single(list => System.Windows.Automation.AutomationProperties.GetName(list) == "Settings pages");
+        foreach (var page in pages.Items.OfType<ListBoxItem>().Where(item => item.Tag is string))
+        {
+            settings.Search.Query = (string)page.Content;
+            Assert.Contains(settings.Search.Results, result => result.Page == (string)page.Tag && result.Name == (string)page.Content);
+        }
+        foreach (var (query, page) in new[] { ("sticky scroll", ShellViewModel.EditorPage), ("cleanup when saving", ShellViewModel.FilesPage), ("default agent", ShellViewModel.AgentsPage), ("start programs", ShellViewModel.McpAccessPage), ("line suggestions", ShellViewModel.ExperimentalPage) })
+        {
+            settings.Search.Query = query; await Idle();
+            Assert.Equal(page, settings.Search.Results[0].Page);
+            settings.Search.OpenCommand.Execute(null); await Idle();
+            Assert.Equal(page, shell.SettingsPage);
+            if (settings.Search.Results[0].Element is { } found) Assert.True(found.IsVisible);
+        }
+        settings.Search.Query = "tab"; await Idle();
+        Screenshot((FrameworkElement)window.Content, Path.Combine(root, "artifacts/screenshots/settings-search.png"));
+        settings.Search.Query = ""; await Idle();
     }
 
     private static async Task VerifyXamlEditingAsync(string root, string data, MainWindow window, ShellViewModel shell, TestDialogs dialogs, WorkspaceClient client)

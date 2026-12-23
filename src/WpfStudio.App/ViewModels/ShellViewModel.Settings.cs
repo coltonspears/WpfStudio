@@ -13,7 +13,12 @@ namespace WpfStudio.App.ViewModels;
 public sealed partial class ShellViewModel
 {
     public const string AppearancePage = "Appearance", EditorPage = "Editor", IntelligencePage = "Intelligence",
-        FilesPage = "Files", DebuggingPage = "Debugging", SymbolsPage = "Symbols", NetworkPage = "Network", AgentsPage = "Agents", ExperimentalPage = "Experimental", ShortcutsPage = "Shortcuts";
+        FilesPage = "Files", DebuggingPage = "Debugging", SymbolsPage = "Symbols", NetworkPage = "Network", AgentsPage = "Agents",
+        McpServerPage = "McpServer", McpAccessPage = "McpAccess", McpToolsPage = "McpTools", McpActivityPage = "McpActivity", ExperimentalPage = "Experimental", ShortcutsPage = "Shortcuts";
+    // What the settings search finds on the pages that are built only when they are first shown.
+    public static IReadOnlyList<string> McpToolTopics { get; } = ["What agents can ask of WpfStudio", "Trace folder"];
+    public static IReadOnlyList<string> ExperimentalTopics { get; } = ["Code Assist", "Member ranking model", "Line suggestions", "Line suggestion model"];
+    public static IReadOnlyList<string> ShortcutTopics { get; } = ["Change a keyboard shortcut", "Import and export shortcuts"];
     private SerialDebouncedWork? _settingsSave;
 
     public EditorPreferences Editor { get; }

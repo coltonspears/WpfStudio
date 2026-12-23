@@ -77,5 +77,9 @@ public sealed partial class ShellViewModel : ICodingAgentHost
         foreach (var prompt in CodingAgents.QuickPrompts)
             yield return Command("Agents", "Agent: " + prompt.Label, CodingAgents.SendPromptCommand, prompt, icon: "Chat");
         yield return Command("Agents", "Coding agent settings", OpenSettingsCommand, AgentsPage, icon: "Settings", detail: "Default agent, commands and arguments, your own agents");
+        yield return Command("Agents", "MCP server settings", OpenSettingsCommand, McpServerPage, icon: "Plug", detail: "Let agents use this IDE's tools: the switch, the address, the token and how to connect a client");
+        yield return Command("Agents", "Agent permissions", OpenSettingsCommand, McpAccessPage, icon: "Toggle", detail: "Whether agents may only read, or also control the IDE, save, build, test and start programs");
+        yield return Command("Agents", "Tools offered to agents", OpenSettingsCommand, McpToolsPage, icon: "Build", detail: "Every tool, what it does and the permission it needs");
+        yield return Command("Agents", "Agent activity", OpenSettingsCommand, McpActivityPage, icon: "Clock", detail: "What agents called, how long it took and what failed");
     }
 }

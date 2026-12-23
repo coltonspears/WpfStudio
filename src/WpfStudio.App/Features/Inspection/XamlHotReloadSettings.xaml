@@ -3,34 +3,19 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <!-- XAML Hot Reload on the Debugging settings page. DataContext is the shell. -->
   <UserControl.Resources>
-    <Style x:Key="HotReloadGroup" TargetType="Border" BasedOn="{StaticResource Card}">
-      <Setter Property="Padding" Value="16,6,16,6" />
-      <Setter Property="Margin" Value="0,0,0,22" />
-    </Style>
-    <Style x:Key="HotReloadGroupLabel" TargetType="TextBlock" BasedOn="{StaticResource SectionLabel}">
-      <Setter Property="Margin" Value="2,0,0,8" />
-    </Style>
-    <Style x:Key="HotReloadToggle" TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
-      <Setter Property="Margin" Value="0,9" />
-      <Setter Property="VerticalContentAlignment" Value="Top" />
-    </Style>
-    <Style x:Key="HotReloadRowName" TargetType="TextBlock">
-      <Setter Property="FontWeight" Value="SemiBold" />
-      <Setter Property="TextWrapping" Value="Wrap" />
-    </Style>
-    <Style x:Key="HotReloadRowNote" TargetType="TextBlock" BasedOn="{StaticResource Caption}">
-      <Setter Property="FontSize" Value="11.5" />
-      <Setter Property="Margin" Value="0,2,0,0" />
-      <Setter Property="TextWrapping" Value="Wrap" />
-    </Style>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="/WpfStudio;component/Views/SettingsStyles.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
   </UserControl.Resources>
   <StackPanel>
-    <TextBlock Text="XAML HOT RELOAD" Style="{StaticResource HotReloadGroupLabel}" />
-    <Border Style="{StaticResource HotReloadGroup}">
-      <CheckBox Style="{StaticResource HotReloadToggle}" IsChecked="{Binding LiveInspection.XamlHotReload}">
+    <TextBlock Text="XAML HOT RELOAD" Style="{StaticResource GroupLabel}" />
+    <Border Style="{StaticResource Group}">
+      <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding LiveInspection.XamlHotReload}">
         <StackPanel>
-          <TextBlock Text="Show XAML edits in the running app" Style="{StaticResource HotReloadRowName}" />
-          <TextBlock Text="While an app started with Run or Debug with XAML inspection is running, saving a XAML file, or pausing for a moment while typing, sets the property values you changed on every element built from it. Added, removed or moved elements, bindings and other markup extensions, event handlers, styles, templates and resources need a restart; Live XAML lists them with a Restart app button. The running app's files are not changed." Style="{StaticResource HotReloadRowNote}" />
+          <TextBlock Text="Show XAML edits in the running app" Style="{StaticResource RowName}" />
+          <TextBlock Text="While an app started with Run or Debug with XAML inspection is running, saving a XAML file, or pausing for a moment while typing, sets the property values you changed on every element built from it. Added, removed or moved elements, bindings and other markup extensions, event handlers, styles, templates and resources need a restart; Live XAML lists them with a Restart app button. The running app's files are not changed." Style="{StaticResource RowNote}" />
         </StackPanel>
       </CheckBox>
     </Border>

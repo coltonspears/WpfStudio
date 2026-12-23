@@ -1,0 +1,61 @@
+<UserControl x:Class="WpfStudio.App.Features.Agents.McpToolSettings"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:WpfStudio.App.Controls">
+  <!-- DataContext: McpSettingsViewModel. Listing the tools builds each one with the schema of its arguments, so the page is made only when it is first shown. -->
+  <UserControl.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="/WpfStudio;component/Views/SettingsStyles.xaml" />
+      </ResourceDictionary.MergedDictionaries>
+      <BooleanToVisibilityConverter x:Key="SettingsBoolVisibility" />
+    </ResourceDictionary>
+  </UserControl.Resources>
+  <StackPanel Margin="28,22,28,24">
+    <TextBlock Text="Tools" Style="{StaticResource PageTitle}" />
+    <TextBlock Text="Everything an agent can ask of WpfStudio, by the part of the IDE it uses. Hold the mouse over a tool to read all of what the agent is told about it." Style="{StaticResource PageIntro}" />
+    <TextBox Text="{Binding ToolFilter, UpdateSourceTrigger=PropertyChanged}" c:Ui.Placeholder="Find a tool by name or by what it does" AutomationProperties.Name="Find a tool" Margin="0,0,0,8" />
+    <TextBlock Text="{Binding ToolCountText}" Style="{StaticResource RowNote}" Margin="2,0,0,14" />
+    <ItemsControl ItemsSource="{Binding ShownProviders}" Focusable="False" AutomationProperties.Name="Tools">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate>
+          <Border Style="{StaticResource Group}" Padding="16,12" Margin="0,0,0,12">
+            <StackPanel>
+              <TextBlock Text="{Binding Title}" Style="{StaticResource RowName}" FontSize="13.5" />
+              <TextBlock Text="{Binding Summary}" Style="{StaticResource RowNote}" Margin="0,2,0,4" />
+              <ItemsControl ItemsSource="{Binding Tools}" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <DockPanel Margin="0,8,0,0" ToolTipService.InitialShowDelay="500" ToolTipService.ShowDuration="60000">
+                      <DockPanel.ToolTip>
+                        <ToolTip MaxWidth="560"><TextBlock Text="{Binding Description}" TextWrapping="Wrap" /></ToolTip>
+                      </DockPanel.ToolTip>
+                      <Border x:Name="Level" DockPanel.Dock="Right" Style="{StaticResource Badge}" VerticalAlignment="Top" Margin="16,1,0,0">
+                        <TextBlock x:Name="LevelText" Text="{Binding AccessText}" FontSize="11" Foreground="{DynamicResource AccentBrush}" />
+                      </Border>
+                      <StackPanel>
+                        <TextBlock TextWrapping="Wrap"><Run Text="{Binding Title, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding Name, Mode=OneWay}" FontFamily="{DynamicResource CodeFont}" FontSize="11" Foreground="{DynamicResource SubtleBrush}" /></TextBlock>
+                        <TextBlock Text="{Binding Summary}" Style="{StaticResource RowNote}" Margin="0,1,0,0" />
+                      </StackPanel>
+                    </DockPanel>
+                    <DataTemplate.Triggers>
+                      <DataTrigger Binding="{Binding IsAllowed}" Value="False">
+                        <Setter TargetName="Level" Property="Background" Value="{DynamicResource WarningSoftBrush}" />
+                        <Setter TargetName="LevelText" Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                      </DataTrigger>
+                    </DataTemplate.Triggers>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <TextBlock Text="No tool has that in its name or description." Style="{StaticResource RowNote}" Margin="2,0,0,14" Visibility="{Binding ShownProviders.Count, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
+    <DockPanel Margin="2,4,0,0">
+      <Button DockPanel.Dock="Right" Content="Open trace folder" c:Ui.Icon="FolderOpen" Command="{Binding OpenTraceFolderCommand}" Style="{StaticResource QuietButton}" />
+      <TextBlock Text="Recordings and exports are written to WpfStudio's trace folder and nowhere else." Style="{StaticResource RowNote}" VerticalAlignment="Center" Margin="0" />
+    </DockPanel>
+  </StackPanel>
+</UserControl>

@@ -346,13 +346,10 @@
       </Grid>
      </Border>
      <ControlTemplate.Triggers>
-      <MultiTrigger>
-       <MultiTrigger.Conditions>
-        <Condition Property="Text" Value=""/>
-        <Condition Property="IsKeyboardFocused" Value="False"/>
-       </MultiTrigger.Conditions>
+      <!-- Until something is typed, also with the focus: many boxes get it as they open, and would otherwise never say what they are for. -->
+      <Trigger Property="Text" Value="">
        <Setter TargetName="Hint" Property="Visibility" Value="Visible"/>
-      </MultiTrigger>
+      </Trigger>
       <MultiTrigger>
        <MultiTrigger.Conditions>
         <Condition Property="IsMouseOver" Value="True"/>

@@ -89,7 +89,7 @@ public sealed class LaunchSetShellTests
         Assert.Equal("Api and client", editor.Chosen?.Name);
         var shown = Assert.IsType<StartupSetChoice>(test.Shell.StartupChoice);
         Assert.Equal("Api and client", shown.Name);
-        Assert.Equal(["Api", "Client", "Worker", "Shared", "Api and client", "Several projects…"], choices.Select(choice => choice is WorkspaceProject project ? project.Name : choice.ToString()));
+        Assert.Equal(["Api", "Client", "Shared", "Worker", "Api and client", "Several projects…"], choices.Select(choice => choice is WorkspaceProject project ? project.Name : choice.ToString()));
         Assert.Contains("Run and Debug start Api and client: Api and Client, with the debugger on Client", test.Shell.Status);
         var saved = await new LaunchSetStore(Path.Combine(test.Root, "state")).LoadAsync(test.Shell.Workspace!.Path);
         Assert.Equal("Api and client", saved.Chosen);

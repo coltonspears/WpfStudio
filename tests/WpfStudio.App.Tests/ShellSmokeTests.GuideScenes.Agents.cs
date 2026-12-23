@@ -53,9 +53,9 @@ public sealed partial class ShellSmokeTests
             "Configure a coding agent. WpfStudio runs Claude Code, Codex, Cursor or a terminal program of your own in its Agents pane, in the folder of the solution you have open.");
         await recorder.Hold(2.5);
 
-        recorder.Beat("Choose Tools › Settings › Agents. Each agent shows its program, or how to install it.",
-            "Choose Tools, then Settings, then Agents. Each built-in agent shows where its program was found, or the command that installs it.");
-        var settings = await GuideAgentsSettingsAsync(stage, recorder);
+        recorder.Beat("Choose Tools › Agents › Coding agents. Each agent shows its program, or how to install it.",
+            "Choose Tools, then Agents, then Coding agents. Each built-in agent shows where its program was found, or the command that installs it.");
+        var settings = await GuideAgentsSettingsAsync(stage, recorder, "Coding agents…");
         var programs = GuideAgentsHeading(settings, "PROGRAMS");
         GuideAgentsScrollTo(settings, programs, 90);
         var rows = Descendants<ItemsControl>(settings).First(control => control is not Selector && ReferenceEquals(control.ItemsSource, agents.Agents));
@@ -180,10 +180,10 @@ public sealed partial class ShellSmokeTests
             "Choose what an agent can do. WpfStudio's MCP server lets a coding agent use the IDE's own tools, and you decide how much it may do.");
         await recorder.Hold(2.5);
 
-        recorder.Beat("Choose Tools › Agents (MCP server). The server starts off, so nothing listens.",
-            "Choose Tools, then Agents, MCP server. The server is off until you turn it on: nothing listens, and no agent can reach WpfStudio.");
-        var settings = await GuideAgentsSettingsAsync(stage, recorder, "Agents (MCP server)…");
-        var tools = GuideAgentsHeading(settings, "WPFSTUDIO'S TOOLS (MCP)");
+        recorder.Beat("Choose Tools › Agents › MCP server. The server starts off, so nothing listens.",
+            "Choose Tools, then Agents, then MCP server. The server is off until you turn it on: nothing listens, and no agent can reach WpfStudio.");
+        var settings = await GuideAgentsSettingsAsync(stage, recorder, "MCP server…");
+        var tools = GuideAgentsHeading(settings, "SERVER");
         GuideAgentsScrollTo(settings, tools, 70);
         var run = GuideRecorder.Named<CheckBox>(settings, "Run the MCP server");
         var address = GuideRecorder.Named<TextBox>(settings, "MCP server address");
@@ -207,8 +207,9 @@ public sealed partial class ShellSmokeTests
         await recorder.Hold(1.2);
         await recorder.PointAt(Descendants<Button>(settings).First(button => button.IsVisible && button.Command == mcp.CopyTokenCommand), 1.5);
 
-        recorder.Beat("Read is always on. Control the IDE adds recordings, navigation and code changes.",
-            "Reading is always allowed: traces, snapshots, the open solution, and your open documents with their unsaved edits. Control the IDE lets an agent start recordings, open files, and rename or format code.");
+        recorder.Beat("Under Permissions, Read is always on. Control the IDE adds recordings, navigation and code changes.",
+            "Permissions has its own page. Reading is always allowed: traces, snapshots, the open solution, and your open documents with their unsaved edits. Control the IDE lets an agent start recordings, open files, and rename or format code.");
+        await GuideAgentsPageAsync(stage, recorder, settings, WpfStudio.App.ViewModels.ShellViewModel.McpAccessPage);
         var may = GuideAgentsHeading(settings, "WHAT AN AGENT MAY DO");
         GuideAgentsScrollTo(settings, may, 60);
         var control = GuideAgentsToggle(settings, "Control the IDE");
@@ -224,8 +225,9 @@ public sealed partial class ShellSmokeTests
         await recorder.PointAt(build, 1.5);
         await recorder.PointAt(launch, 1.5);
 
-        recorder.Beat("Under Connect a client, pick your agent and copy its setup. The token stays hidden.",
-            "Under Connect a client, pick your agent. The setup it needs is shown with the token hidden, and Copy takes the text with the real token.");
+        recorder.Beat("Back on MCP server, under Connect a client, pick your agent and copy its setup. The token stays hidden.",
+            "Back on the MCP server page, under Connect a client, pick your agent. The setup it needs is shown with the token hidden, and Copy takes the text with the real token.");
+        await GuideAgentsPageAsync(stage, recorder, settings, WpfStudio.App.ViewModels.ShellViewModel.McpServerPage);
         var clientHeading = GuideAgentsHeading(settings, "CONNECT A CLIENT");
         GuideAgentsScrollTo(settings, clientHeading, 60);
         var client = GuideRecorder.Named<ComboBox>(settings, "MCP client");
@@ -325,24 +327,28 @@ public sealed partial class ShellSmokeTests
         });
     }
 
-    private static async Task<SettingsView> GuideAgentsSettingsAsync(GuideStage stage, GuideRecorder recorder, string item = "Settings…")
+    /// <summary>Opens one of the pages under Tools › Agents.</summary>
+    private static async Task<SettingsView> GuideAgentsSettingsAsync(GuideStage stage, GuideRecorder recorder, string item)
     {
-        await GuideMenuPathAsync(recorder, "_Tools", item);
+        await GuideMenuPathAsync(recorder, "_Tools", "_Agents", item);
         await recorder.Until(() => recorder.FindAll<SettingsView>().Any(view => view.IsVisible), "Settings");
         var settings = recorder.Find<SettingsView>(view => view.IsVisible);
-        GuideAgentsHideProfilePaths(stage);
-        if (stage.Shell.SettingsPage != WpfStudio.App.ViewModels.ShellViewModel.AgentsPage)
-        {
-            var pages = GuideRecorder.Named<ListBox>(settings, "Settings pages");
-            var entry = Descendants<ListBoxItem>(pages).First(entry => entry.Tag as string == WpfStudio.App.ViewModels.ShellViewModel.AgentsPage);
-            recorder.Focus(GuideAgentsArea(stage, 30, pages));
-            await recorder.Hold(0.8);
-            await recorder.Click(entry, () => entry.IsSelected = true);
-            await recorder.Until(() => stage.Shell.SettingsPage == WpfStudio.App.ViewModels.ShellViewModel.AgentsPage, "the Agents page");
-        }
         await Idle();
         GuideAgentsHideProfilePaths(stage);
         return settings;
+    }
+
+    /// <summary>Clicks another page in the page list of the open settings.</summary>
+    private static async Task GuideAgentsPageAsync(GuideStage stage, GuideRecorder recorder, SettingsView settings, string page)
+    {
+        var pages = GuideRecorder.Named<ListBox>(settings, "Settings pages");
+        var entry = Descendants<ListBoxItem>(pages).First(entry => entry.Tag as string == page);
+        recorder.Focus(GuideAgentsArea(stage, 30, pages));
+        await recorder.Hold(0.8);
+        await recorder.Click(entry, () => entry.IsSelected = true);
+        await recorder.Until(() => stage.Shell.SettingsPage == page, "the page " + page);
+        await Idle();
+        GuideAgentsHideProfilePaths(stage);
     }
 
     private static async Task GuideAgentsCloseSettingsAsync(GuideStage stage, GuideRecorder recorder)
@@ -466,11 +472,18 @@ public sealed partial class ShellSmokeTests
     }
 
     /// <summary>Opens a menu of the window's menu bar and chooses one of its items.</summary>
-    private static async Task GuideMenuPathAsync(GuideRecorder recorder, string menu, string item)
+    private static async Task GuideMenuPathAsync(GuideRecorder recorder, string menu, params string[] path)
     {
         var top = recorder.Find<MenuItem>(entry => entry.Header as string == menu);
         recorder.Focus(top, 60);
         await recorder.Click(top, 0.5);
+        foreach (var submenu in path[..^1])
+        {
+            var opened = recorder.Find<MenuItem>(entry => entry.Header as string == submenu && entry.IsVisible);
+            recorder.Focus(30, top, opened);
+            await recorder.Click(opened, () => { opened.IsSubmenuOpen = true; GuidePump(400); }, 0.4);
+        }
+        var item = path[^1];
         var entry = recorder.Find<MenuItem>(entry => entry.Header as string == item);
         recorder.Focus(30, top, entry);
         await recorder.Hold(0.6);

@@ -322,7 +322,7 @@
       <Grid.InputBindings>
         <KeyBinding Key="Escape" Command="{Binding CloseSettingsCommand}" />
       </Grid.InputBindings>
-      <Border Style="{StaticResource OverlayCard}" Width="1000" Height="740" MaxWidth="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Grid}}" MaxHeight="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType=Grid}}" Margin="24" VerticalAlignment="Center" Padding="0">
+      <Border Style="{StaticResource OverlayCard}" Width="1060" Height="780" MaxWidth="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Grid}}" MaxHeight="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType=Grid}}" Margin="24" VerticalAlignment="Center" Padding="0">
         <ContentControl Focusable="False" IsTabStop="False" Content="{Binding}">
           <ContentControl.ContentTemplate><DataTemplate><views:SettingsView /></DataTemplate></ContentControl.ContentTemplate>
         </ContentControl>
