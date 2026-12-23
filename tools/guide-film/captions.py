@@ -25,6 +25,7 @@ def display(text):
     t = t.replace('Count plus plus', 'Count++').replace(' dot JSON', '.json').replace('CommunityToolkit dot Mvvm', 'CommunityToolkit.Mvvm')
     t = t.replace('W S D L', 'WSDL').replace(' dot CSV', '.csv').replace('W S S', 'WSS').replace('W S ', 'WS ').replace('DateTime Today ToString', 'DateTime.Today.ToString')
     t = t.replace('the at sign', '@').replace('x colon Name', 'x:Name')
+    t = t.replace('zero point one point sixty-eight', '0.1.68').replace('docs controls folder', 'docs/controls folder')
     t = t.replace(' dot playlist', '.playlist').replace('dot runsettings', '.runsettings').replace('Task dot Wait', 'Task.Wait')
     return t
 

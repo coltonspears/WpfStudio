@@ -1,5 +1,9 @@
 [
  {
+  "chapter": "whats-new",
+  "title": "What's new"
+ },
+ {
   "chapter": "workspace",
   "title": "Workspace and navigation",
   "open": "Welcome to WpfStudio. This tour covers the workspace: opening a project, moving around the code, and previewing the files you don't edit.",
