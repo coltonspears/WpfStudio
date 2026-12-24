@@ -2,6 +2,46 @@
 
 Validation was performed on this Windows 11 x64 workstation on 2026-09-26–28. The machine has a Ryzen 9 5900X, approximately 96 GiB of RAM, .NET SDKs 9 and 10, Desktop runtimes 8–10, WebView2, and SQL Server LocalDB. An isolated SDK 8.0.425 installation was also used for compatibility verification without changing the system toolchain. Full Visual Studio is installed on this workstation; this is not a clean-machine certification.
 
+## The designer finds references, and waits less for them (2026-12-24)
+
+What kept views from being drawn, and what kept the designer waiting:
+
+- A view was loaded under its file's address, so `/Themes/Colors.xaml` was looked for at the root of the drive, and a neighboring dictionary was read without the project's types. It is now loaded under the address it has in the build, and `PreviewProjectFiles` reads a file from the project folder when it is newer than the build or not in it. `x:Shared`, which only compiled XAML may have, is left out.
+- A build outside the project's folder was refused.
+- MSBuild was started once for each project the view's project references, before anything was drawn, for every view opened and every Refresh. `PreviewReferenceGraph` asks one process about all of them, `PreviewReferenceCache` keeps the answer while its files are unchanged, and the view is drawn meanwhile. The preview process says when it missed a library (`PreviewSnapshot.LacksLibraries`), and only then can the answer make the designer draw the view again.
+- Any file written into the output folder replaced the preview process. `PreviewOutputFiles` leaves out what a running program writes.
+
+Release builds, main at 94a2647b → this change, on a Ryzen 9 5900X:
+
+| | Before | After |
+| --- | --- | --- |
+| WpfStudio.App's own XAML files that are drawn, of 163 | 127 | 161 |
+| Views drawn of a small project built to a folder beside it, of 6 | 0 | 6 |
+| References of WpfStudio.App (11 projects), first time | 7,980 ms, 2 false warnings | 1,652 ms |
+| References of a project with 9 others | 7,061 ms | 1,274 ms |
+| References of an old-style .NET Framework project and its library, Visual Studio's MSBuild | 1,006 ms | 390 ms |
+| The same question again, nothing changed | as the first time | 6 to 12 ms |
+| Drawing a view again after a line was added to a log in the output | 839 to 851 ms, new process | 69 to 76 ms, same process |
+
+Every library and folder the old way named is named by the new one, for these three projects and for the net48 build of WpfStudio.PreviewHost, where it also names one the old way missed. No view that was drawn before fails now. The two files that still fail, `DesignerPane.xaml` and `MemoryProfilerPane.xaml`, run code of their own that does not expect sample data.
+
+Tried by hand in the running IDE, both versions as Debug builds on the same projects, driven by the same script. Seconds from asking for the preview to its picture or its error, each measured once:
+
+| | Before | After |
+| --- | --- | --- |
+| `ApiRunnerView` of WpfStudio.App, the first view opened | 10.6, error | 3.6 |
+| `MainWindow` | 8.8, error | 6.6 |
+| `PullRequestsView` | 8.3, error | 0.2 |
+| A view with rooted sources, in a project with 9 others | 7.4, error | 1.0 |
+| The same view in a project built to a folder beside it | 1.1, error | 0.9 |
+| A view that needs a library the build does not copy, first and second time | 1.5, 1.5 | 1.4, 0.9 |
+| **Refresh** of that view | 0.7 | 0.1 |
+| An edit after a line was added to a log in the output, without the typing delay | 0.8, new process | 0.1, same process |
+
+A theme that was saved with another color and not built showed on **Refresh**, and one with a mistake in it was named in the error, with the position. This trial also found that the first view of a project was drawn twice when its references include a HintPath folder, which the tests had taken for right.
+
+Not measured: projects built against DevExpress, and Visual Studio's own designer. A scenario still gets a new process for each drawing, because its factories may keep state.
+
 ## Opening a solution with several tabs (2026-12-23)
 
 What held up the tabs after the project model was there, found with `tools/StartupBench`, a new tool that replays what the IDE asks of the language worker when a solution opens:

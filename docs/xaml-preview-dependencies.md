@@ -2,19 +2,25 @@
 
 Build the project that owns the XAML view, including its project references, before previewing custom controls. For a linked XAML file, choose its owning **Project** in the editor. That project's evaluated output assembly and restore metadata determine which libraries the preview uses.
 
+The build can be in the project's folder or anywhere else on a local drive, such as one output folder for a whole solution. It cannot be on a network share, at the root of a drive, or in a folder that also holds the project.
+
 The preview copies the built output into its isolated process's temporary directory. WPF control libraries often leave transitive NuGet packages out of their output directory. The designer now fills those gaps using the built `.deps.json` and the package folders in the project's evaluated `ProjectAssetsFile`. It selects the exact package versions and compatible runtime assets recorded by the build. Existing output files take precedence over package-cache copies, and compiler reference assemblies are excluded.
 
 ## HintPath and file references
 
-Many WPF solutions reference vendor control suites and shared libraries by file, through a `<Reference>` with a `HintPath`, rather than through NuGet. Such references are often marked `<Private>false</Private>`, so the build never copies them into the output. When the designer opens a view and on every **Refresh**, it asks MSBuild which assemblies the owning project references, in the same way a build resolves them. It runs `ResolveAssemblyReferences` with the selected configuration and target framework; nothing is compiled. The preview then stages:
+Many WPF solutions reference vendor control suites and shared libraries by file, through a `<Reference>` with a `HintPath`, rather than through NuGet. Such references are often marked `<Private>false</Private>`, so the build never copies them into the output. The designer asks MSBuild which assemblies the owning project references, in the same way a build resolves them. It runs `ResolveAssemblyReferences` with the selected configuration and target framework, in one MSBuild process for the project and everything it references; nothing is compiled. The preview then stages:
 
 - HintPath and other file references, including `Private=false` ones.
 - Assemblies those references depend on that MSBuild finds beside them (for example `Vendor.Core.dll` next to `Vendor.Controls.dll`), and their satellite resource assemblies.
-- The output of referenced projects, and their own HintPath references and dependencies. Project references are followed up to 32 projects deep; `ReferenceOutputAssembly="false"` references are skipped.
+- The output of referenced projects, and their own HintPath references and dependencies. A referenced project with several target frameworks is resolved for the one MSBuild picks for it. `ReferenceOutputAssembly="false"` references are skipped.
 
 Files already in the build output win over the original HintPath copy. Framework and NuGet reference assemblies are ignored, because packages come from the runtime manifest described above. Each folder a HintPath resolved from is also searched when a control loads an assembly late, such as a plugin, a design-time part or a native DLL. Rebuilding or adding a DLL in one of those folders replaces the preview process on the next render. Network-share paths are not loaded; copy those libraries to a local folder.
 
-Typing reuses the last resolved references; choose **Refresh** after editing the project file. If MSBuild cannot evaluate a project, for example before restore, the status bar shows the reason and the preview continues with the build output alone.
+The view is drawn while MSBuild is asked, not after it. If the preview looked for a library it did not find, and the answer names one the build does not have, the view is drawn again by itself. A view that could not be drawn for want of a library shows its error only once the answer is there and does not help; any other error is shown at once. Libraries the answer names that no view has needed yet change nothing, until an edit or another view needs one. Compiled previews and scenarios run the project's own code, so they wait for the answer instead of being drawn twice.
+
+The answer is kept for every other view of the project, until a project file, an imported `.props` or `.targets` file, the restore result or one of the libraries changes. An answer is not kept when WpfStudio cannot tell which files it depends on, such as an import whose path contains a property only MSBuild knows. **Refresh** in source mode asks MSBuild again in any case. Typing never does.
+
+If MSBuild cannot evaluate a referenced project, for example before restore, that project is asked about alone, the status bar shows the reason, and the preview continues with the references that were resolved.
 
 Both explicit CLR namespaces and libraries that publish an XML namespace through `XmlnsDefinition` are supported on a cold source preview. For example:
 
@@ -34,15 +40,17 @@ Referenced resource dictionaries can use either form:
 <ResourceDictionary Source="pack://application:,,,/MyControls;component/Themes/Colors.xaml" />
 ```
 
-Ordinary relative dictionary sources still resolve beside the authored XAML. The designer does not change the document to normalize a pack URI.
+Relative (`../Themes/Colors.xaml`) and rooted (`/Themes/Colors.xaml`) sources mean what they do in the running application: a resource of the project's build. This holds for dictionaries, pictures and other files named in the view. A file that was saved after the build, or is not part of it yet, is read from the project's folder instead, so a new color shows without a rebuild. A dictionary read this way can use the project's own types. The designer does not change the document to normalize a pack URI.
 
-After rebuilding a dependency, choose **Refresh**. The next render checks output files, runtime manifests, restore metadata and the selected package files, and replaces the preview process when those inputs change. This also happens during the next live source render. Ordinary XAML edits reuse a healthy process. Loaded libraries come from the temporary copy so project outputs and package files remain available to rebuild or restore.
+`x:Shared` is left out of a source preview, because WPF accepts it only in compiled XAML. Each use of such a resource then gets the same object, and the diagnostics say so.
+
+After rebuilding a dependency, choose **Refresh**. The next render checks output files, runtime manifests, restore metadata and the selected package files, and replaces the preview process when those inputs change. Files a program writes while it runs from its output folder do not count: logs, dumps, temporary files, databases and WebView2 profiles, nor do PDB files and a library's XML documentation. The preview also starts while the program has such files open. This also happens during the next live source render. Ordinary XAML edits reuse a healthy process. Loaded libraries come from the temporary copy so project outputs and package files remain available to rebuild or restore.
 
 If a runtime package is absent from both the output and the recorded package folders, its diagnostic names the missing dependency and expected location. Restore and rebuild the selected project, then refresh. The designer does not search arbitrary solution outputs or silently substitute another package version. The same diagnostic is shown when a library is missing from the output, the HintPath folders and the package cache. A folder listed under [Symbol directories](#symbol-directories) is searched before that diagnostic is shown.
 
 Ordinary source previews also load the built `App.xaml` resource dictionary by default, including merged theme dictionaries. The current view remains source-loaded, while application resources come from the last build; rebuild after editing those resources. **App resources** in preview settings changes or clears that path. A library without a compiled application resource can still render its own resources. Source Windows retain their real Window ancestry for attached behaviors and relative bindings.
 
-This covers builds with local outputs inside the selected project directory. Application startup and dependency-injection setup are not executed. For a view whose DataContext normally comes from startup, supply [preview scenario data](xaml-preview-scenarios.md).
+Application startup and dependency-injection setup are not executed. For a view whose DataContext normally comes from startup, supply [preview scenario data](xaml-preview-scenarios.md).
 
 ## Symbol directories
 

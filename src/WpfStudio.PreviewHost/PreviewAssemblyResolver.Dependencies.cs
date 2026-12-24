@@ -14,6 +14,28 @@ internal sealed partial class PreviewAssemblyResolver
     // File name to the symbol directory it was staged from. Kept for the life of the process: a library loads once, and every later render runs on it.
     private readonly SortedDictionary<string, string> _fromSymbolDirectories = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// Whether anything was looked for in vain since the process started. It stays so: WPF and the runtime remember what they did
+    /// not find, and a process given the library later would not look again.
+    /// </summary>
+    public bool LacksLibraries { get; private set; }
+
+    /// <summary>Takes a failure to load something for a missing library, whoever looked for it.</summary>
+    public void NoteFailure(Exception failure)
+    {
+        for (Exception? exception = failure; exception is not null; exception = exception.InnerException)
+            if (exception is FileNotFoundException or FileLoadException or BadImageFormatException or DllNotFoundException or TypeLoadException) LacksLibraries = true;
+    }
+
+    private void NoteUnresolved(AssemblyName name)
+    {
+        // Satellite and serializer probes are optional; anything else is reported if the render fails.
+        if (!string.IsNullOrEmpty(name.CultureName) || name.Name!.EndsWith(".resources", StringComparison.OrdinalIgnoreCase)
+            || name.Name.EndsWith(".XmlSerializers", StringComparison.OrdinalIgnoreCase)) return;
+        LacksLibraries = true;
+        lock (_unresolved) _unresolved.Add(name.Name);
+    }
+
     public void ForgetUnresolved() { lock (_unresolved) _unresolved.Clear(); }
 
     /// <summary>Assemblies requested since the last call that were in neither the output, the staged references, a HintPath folder nor a symbol directory.</summary>
@@ -147,6 +169,7 @@ internal sealed partial class PreviewAssemblyResolver
                 diagnostics.Add(new($"{library.Name} declares xmlns \"{library.Namespaces.FirstOrDefault()}\" but could not be loaded: {exception.Message}", "Warning"));
             }
         }
+        if (selection.Unresolved.Count > 0) LacksLibraries = true;
         foreach (var uri in selection.Unresolved)
             diagnostics.Add(new($"No referenced assembly declares xmlns \"{uri}\" with [XmlnsDefinition]. Build the project, and check that the library " +
                 "is referenced by the XAML's project or one of its project references, or that its folder is listed under Settings > Symbol directories.", "Warning"));

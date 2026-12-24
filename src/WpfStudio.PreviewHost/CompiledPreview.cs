@@ -27,7 +27,7 @@ internal static class CompiledPreview
             throw new InvalidOperationException("The compiled view needs a public parameterless constructor. A custom preview factory is not configured.");
 
         PrepareApplication(request, assembly);
-        variant?.ApplyResources(assembly);
+        variant?.ApplyResources(assembly, request.ProjectDirectory);
         // Activating the built class invokes its own constructor/InitializeComponent
         // and connection handlers. The editor buffer is deliberately not parsed.
         var view = useFactory ? scenario!.CreateView(type) : (FrameworkElement)Activator.CreateInstance(type!)!;

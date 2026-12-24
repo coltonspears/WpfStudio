@@ -64,8 +64,6 @@ public sealed partial class DesignerViewModel : ObservableObject, IAsyncDisposab
     private string? _sourceHash;
     private string? _sourceAssembly;
     private string? _projectAssetsPath;
-    private Func<CancellationToken, Task<PreviewReferenceSet>>? _referenceResolver;
-    private PreviewReferenceSet? _references;
     private bool _disposed;
     private bool _picking;
     private readonly SymbolPreferences? _symbols;
@@ -108,7 +106,7 @@ public sealed partial class DesignerViewModel : ObservableObject, IAsyncDisposab
         : "Source preview · built assembly · code-behind and application startup are not run";
 
     public async Task OpenAsync(DocumentState document, string? assemblyPath = null, string? projectDirectory = null, string? sourceAssembly = null, string? projectAssetsPath = null,
-        Func<CancellationToken, Task<PreviewReferenceSet>>? referenceResolver = null)
+        PreviewReferenceSource? references = null)
     {
         if (_disposed) return;
         if (document.Extension != ".xaml") throw new ArgumentException("The designer requires a XAML document.", nameof(document));
@@ -116,12 +114,14 @@ public sealed partial class DesignerViewModel : ObservableObject, IAsyncDisposab
         if (_document != null) _document.ContentChanged -= ContentChanged;
         _document = document; _document.ContentChanged += ContentChanged;
         DocumentName = document.Name; AssemblyPath = assemblyPath; ProjectDirectory = projectDirectory; _sourceAssembly = sourceAssembly; _projectAssetsPath = projectAssetsPath;
-        _referenceResolver = referenceResolver; _references = null;
+        _referenceSource = references;
+        _references = references?.Last();
         Scenarios.Configure(document.Path, projectDirectory);
         ViewTypeName = ReadViewType(document.Content);
         RefreshCompiledChoices();
         OnPropertyChanged(nameof(SourcePath));
-        await RefreshAsync();
+        AskForReferences(again: false);
+        await RenderAsync(debounce: false);
     }
     partial void OnDocumentNameChanged(string value) => Canvas.NotifyDocumentName();
     private void ContentChanged(object? sender, EventArgs args)
@@ -150,7 +150,14 @@ public sealed partial class DesignerViewModel : ObservableObject, IAsyncDisposab
         NotifyDesignData();
         NotifyCanvasState();
     }
-    [RelayCommand] private Task RefreshAsync() => RenderAsync(debounce: false);
+    [RelayCommand]
+    private Task RefreshAsync()
+    {
+        // Refresh is how to say that something changed, whatever it was. A preview that runs the project's code waits for the
+        // answer, so it is spared MSBuild while the project's files are as they were.
+        AskForReferences(again: !IsCompiledPreview && Scenarios.Selected?.Configuration is null);
+        return RenderAsync(debounce: false);
+    }
     private async Task RenderAsync(bool debounce)
     {
         if (_document == null || _disposed) return;
@@ -193,25 +200,31 @@ public sealed partial class DesignerViewModel : ObservableObject, IAsyncDisposab
             if (!double.IsFinite(width) || !double.IsFinite(height) || width < 32 || height < 32 || width > 4096 || height > 4096)
                 throw new InvalidOperationException("Preview width and height must be between 32 and 4096.");
             var assembly = string.IsNullOrWhiteSpace(AssemblyPath) || !IsCompiledPreview && !File.Exists(AssemblyPath) ? null : AssemblyPath;
-            // MSBuild resolves HintPath and project references; typing reuses the last answer, Refresh asks again.
-            if (_referenceResolver is { } resolve && (!debounce || _references is null))
-            {
-                Status = "Resolving project references…";
-                try { _references = await resolve(token); }
-                catch (Exception exception) when (exception is not OperationCanceledException)
-                { _references = new([], [], [$"Project references could not be resolved: {exception.Message}"]); }
-                if (!Current(revision)) return;
-                Status = "Rendering preview…";
-            }
+            // MSBuild names the HintPath and project references while the view is drawn. Where drawing runs the project's own
+            // code, it waits instead: that code is not to run a second time because the answer came late.
+            bool runsProjectCode = IsCompiledPreview || scenario is not null;
+            if (runsProjectCode) await WaitForReferencesAsync(revision, token);
+            if (!Current(revision)) return;
             await SampleData.LoadAsync(token);
             if (!Current(revision)) return;
             OnPropertyChanged(nameof(SessionDescription));
-            var snapshot = await _client.RenderAsync(new(document.Path, text, revision, width, height,
+            var request = new PreviewRequest(document.Path, text, revision, width, height,
                 assembly, ProjectDirectory, Mode,
                 string.IsNullOrWhiteSpace(ViewTypeName) ? null : ViewTypeName,
                 string.IsNullOrWhiteSpace(ApplicationResourcePath) ? null : ApplicationResourcePath,
                 scenario, UseDesignTimeValues, Canvas.AutoSize, _projectAssetsPath, _references, InferDesignData, _symbols?.Paths,
-                Sample: UseDesignTimeValues && !IsCompiledPreview ? SampleData.Settings : null), token);
+                Sample: UseDesignTimeValues && !IsCompiledPreview ? SampleData.Settings : null);
+            var snapshot = await _client.RenderAsync(request, token);
+            // The view lacks a library, and nothing was known of the project's references yet. An error that goes away by itself is not shown.
+            if (snapshot is { Success: false, LacksLibraries: true } && request.References is null && !runsProjectCode && Current(revision))
+            {
+                await WaitForReferencesAsync(revision, token);
+                if (Current(revision) && !IsDrawnWithAll(snapshot, null))
+                {
+                    request = request with { References = _references };
+                    snapshot = await _client.RenderAsync(request, token);
+                }
+            }
             if (!Current(revision) || document.Version != sourceVersion || snapshot.Version != revision)
             {
                 if (Current(revision)) Status = "Source changed; updating preview…";
@@ -222,9 +235,9 @@ public sealed partial class DesignerViewModel : ObservableObject, IAsyncDisposab
                 throw new InvalidOperationException("The preview did not confirm the selected scenario. Refresh and try again.");
             _sourceVersion = sourceVersion;
             _sourceHash = DocumentStore.Hash(System.Text.Encoding.UTF8.GetBytes(text));
+            _drawnReferences = request.References;
             SetSnapshot(snapshot);
-            Status = snapshot.Status ?? (snapshot.Success ? "Preview ready. Select an element to inspect it." : "Preview could not render; see diagnostics.");
-            if (_references?.Warnings is { Count: > 0 } warnings) Status += " " + warnings[0];
+            DescribeSnapshot(snapshot);
             if (snapshot.Success) RestoreSelection();
         }
         catch (OperationCanceledException) { }
@@ -233,6 +246,8 @@ public sealed partial class DesignerViewModel : ObservableObject, IAsyncDisposab
             if (Current(revision)) { Status = exception.Message; Diagnostics.Add(new(exception.Message)); SetRenderError(exception.Message, null); }
         }
         finally { if (Current(revision)) { IsBusy = false; if (_renderQueued) { _renderQueued = false; NotifyCanvasState(); } } }
+        // The answer may have come while the view was being drawn.
+        if (Current(revision)) ApplyReferences();
     }
     /// <summary>
     /// Settings › Symbol directories changed, so the preview may find a library it could not, or no longer find one it
@@ -570,6 +585,6 @@ public sealed partial class DesignerViewModel : ObservableObject, IAsyncDisposab
         if (_document != null) _document.ContentChanged -= ContentChanged;
         _client.Disconnected -= Disconnected; _lifetime.Cancel(); _render?.Cancel();
         if (_symbols is not null) _symbols.Changed -= SymbolDirectoriesChanged;
-        await _client.DisposeAsync(); _render?.Dispose(); _lifetime.Dispose();
+        await _client.DisposeAsync(); _render?.Dispose(); _question?.Dispose(); _lifetime.Dispose();
     }
 }

@@ -12,14 +12,27 @@ namespace WpfStudio.Workspace;
 
 public sealed partial class BuildService
 {
-    /// <summary>The non-package assemblies a XAML preview needs, resolved by MSBuild for the project and its project references.</summary>
-    public async Task<PreviewReferenceSet> ResolvePreviewReferencesAsync(string projectPath, string configuration = "Debug", string? targetFramework = null, CancellationToken cancellationToken = default)
+    private readonly PreviewReferenceCache _previewReferences = new();
+
+    /// <summary>
+    /// The non-package assemblies a XAML preview needs, resolved by MSBuild for the project and its project references. The last answer
+    /// is given again while the files it came from are unchanged.
+    /// </summary>
+    /// <param name="again">Asks MSBuild in any case.</param>
+    public Task<PreviewReferenceSet> ResolvePreviewReferencesAsync(string projectPath, string configuration = "Debug", string? targetFramework = null, CancellationToken cancellationToken = default, bool again = false) =>
+        _previewReferences.ResolveAsync(new(Path.GetFullPath(projectPath), configuration, targetFramework), AskMSBuildAsync, again, cancellationToken);
+
+    private async Task<PreviewReferenceResolver.Resolution> AskMSBuildAsync(PreviewReferenceCache.Question question, CancellationToken cancellationToken)
     {
         // A legacy project's references resolve through targets that only Visual Studio's MSBuild includes.
-        var msbuild = await Task.Run(() => ProjectDiscovery.RequiresFrameworkMSBuild(projectPath), cancellationToken).ConfigureAwait(false)
+        var msbuild = await Task.Run(() => ProjectDiscovery.RequiresFrameworkMSBuild(question.Project), cancellationToken).ConfigureAwait(false)
             ? await FindFrameworkMSBuildAsync(cancellationToken).ConfigureAwait(false) : null;
-        return await PreviewReferenceResolver.ResolveAsync(projectPath, configuration, targetFramework, cancellationToken, msbuild).ConfigureAwait(false);
+        return await PreviewReferenceResolver.ResolveProjectsAsync(question.Project, question.Configuration, question.Framework, msbuild, cancellationToken).ConfigureAwait(false);
     }
+
+    /// <summary>What <see cref="ResolvePreviewReferencesAsync"/> last said for a project, whether or not it still holds; null before the first answer.</summary>
+    public PreviewReferenceSet? LastPreviewReferences(string projectPath, string configuration = "Debug", string? targetFramework = null) =>
+        _previewReferences.Last(new(Path.GetFullPath(projectPath), configuration, targetFramework));
 
     public Task<ResolvedLaunch> ResolveLaunchAsync(string projectPath, string configuration = "Debug", string? targetFramework = null, string? profileName = null, CancellationToken cancellationToken = default)
         => ResolveLaunchAsync(projectPath, configuration, targetFramework, profileName, null, null, cancellationToken);

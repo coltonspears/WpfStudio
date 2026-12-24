@@ -41,13 +41,13 @@ internal sealed class PreviewXamlLoader(PreviewAssemblyResolver assemblies, Prev
                     ? $"Built application resources '{request.ApplicationResourcePath}' loaded; App construction and startup are not executed. Rebuild to update those resources."
                     : $"The build contains no '{request.ApplicationResourcePath}' application resource; source preview uses the view's own resources.", "Information"));
         }
-        variant?.ApplyResources(assembly);
+        variant?.ApplyResources(assembly, request.ProjectDirectory);
         log.AddRange(assemblies.PrepareXamlNamespaces(request.Text));
         var document = PreviewDocument.Parse(request, assembly);
         UsedDesignMarkup = document.UsesDesignMarkup;
         log.AddRange(document.Diagnostics);
-        // The secure source parse retains the original base URI and XML
-        // positions, including attributes moved by preview transforms.
+        // The secure source parse retains the base URI it chose and the original
+        // XML positions, including attributes moved by preview transforms.
         using var markup = document.CreateSourceReader();
         object loaded = XamlReader.Load(markup);
         cancellationToken.ThrowIfCancellationRequested();

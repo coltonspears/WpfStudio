@@ -9,10 +9,13 @@ internal sealed partial class PreviewDocument
 {
     private readonly HashSet<(int Line, int Column)> _bindingOrigins = [];
     private Uri? _bindingDocumentUri;
+    private Uri? _bindingFileUri;
 
-    private void RememberBindingOrigins(XElement root, string path)
+    /// <param name="baseUri">The address the document is loaded under, which is what WPF names as a binding's origin.</param>
+    private void RememberBindingOrigins(XElement root, string path, Uri? baseUri)
     {
-        if (Path.IsPathFullyQualified(path)) _bindingDocumentUri = new Uri(Path.GetFullPath(path), UriKind.Absolute);
+        _bindingDocumentUri = baseUri;
+        if (Path.IsPathFullyQualified(path)) _bindingFileUri = new Uri(Path.GetFullPath(path), UriKind.Absolute);
         var pending = new Stack<XElement>();
         pending.Push(root);
         int visited = 0;
@@ -50,6 +53,9 @@ internal sealed partial class PreviewDocument
             reason = "This binding was loaded from another source document. Its location is not verified against the current preview buffer.";
         else if (!_bindingOrigins.Contains((source.Line, source.Column)))
             reason = "This binding has no retained authored runtime declaration at its loader position. Generated and design-only declarations cannot be navigated as runtime XAML.";
-        return reason is null ? declaration : declaration with { Source = null, UnavailableReason = reason };
+        if (reason is not null) return declaration with { Source = null, UnavailableReason = reason };
+        // The caller's document is the file, whatever address it was loaded under.
+        return _bindingFileUri is null || _bindingFileUri == _bindingDocumentUri ? declaration
+            : declaration with { Source = source with { Uri = _bindingFileUri.AbsoluteUri } };
     }
 }

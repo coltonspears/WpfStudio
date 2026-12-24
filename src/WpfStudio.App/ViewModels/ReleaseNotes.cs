@@ -19,6 +19,13 @@ public static class ReleaseNoteCatalog
             "Sample data on the designer's toolbar shows a view empty, full, with long text, loading or with an error, and with as many items as you choose.",
             "Give members your own values. They are kept in wpfstudio.samples.json beside the project, and your coding agent can write them for you.",
         ]),
+        new("Unreleased", "The designer finds more and waits less",
+        [
+            "Relative and rooted sources, such as /Themes/Colors.xaml, find the project's own dictionaries and pictures as they do in the running app. A file saved after the build is read from disk.",
+            "Projects that build to a folder of the solution's, outside their own, can be previewed with their own types.",
+            "A view is drawn while MSBuild looks up the project's references, and the answer is kept until a project file, a restore or a library changes.",
+            "The preview no longer starts over because your running app wrote a log or a database into its output folder.",
+        ]),
         new("Unreleased", "Projects, solutions and branches within reach",
         [
             "Solution Explorer groups projects in their solution folders, as Visual Studio does, and lists them by name. Pin the ones you use most, focus on one with or without the projects it references, or hide the rest; hidden projects stay loaded and built.",

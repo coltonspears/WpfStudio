@@ -37,7 +37,17 @@ public sealed record PreviewReference(string Path, string RelativePath);
 /// The references MSBuild resolved for the previewed project and its project references, and the folders their
 /// HintPaths point to, which the preview also searches for assemblies loaded later.
 /// </summary>
-public sealed record PreviewReferenceSet(IReadOnlyList<PreviewReference> Assemblies, IReadOnlyList<string> SearchDirectories, IReadOnlyList<string> Warnings);
+public sealed record PreviewReferenceSet(IReadOnlyList<PreviewReference> Assemblies, IReadOnlyList<string> SearchDirectories, IReadOnlyList<string> Warnings)
+{
+    /// <summary>
+    /// Whether a preview process that was started with <paramref name="earlier"/> serves as well as one started with this set would:
+    /// nothing it was given is gone, and what is new it has not looked for.
+    /// </summary>
+    /// <param name="lacksLibraries">What the process says of itself, see <see cref="PreviewSnapshot"/>.</param>
+    public static bool Suffices(PreviewReferenceSet? earlier, PreviewReferenceSet? now, bool lacksLibraries) => ReferenceEquals(earlier, now)
+        || !lacksLibraries && (earlier is null || now is not null
+            && !earlier.Assemblies.Except(now.Assemblies).Any() && !earlier.SearchDirectories.Except(now.SearchDirectories, StringComparer.OrdinalIgnoreCase).Any());
+}
 public sealed record PreviewBuildProvenance(string AssemblyPath, string AssemblyName, string AssemblySha256,
     string ModuleVersionId, string ViewTypeName, string? ApplicationResourcePath);
 public sealed record PreviewBounds(double X, double Y, double Width, double Height);
@@ -67,10 +77,11 @@ public static class PreviewDesignDataKinds
     /// <summary>Objects loaded from a design data XAML file (d:DesignData).</summary>
     public const string File = "File";
 }
+/// <param name="LacksLibraries">Whether the preview process has looked for a library, in this render or one before it, that it did not find. References named since may have it.</param>
 public sealed record PreviewSnapshot(long Version, bool Success, byte[]? PngBytes, int PixelWidth, int PixelHeight,
     IReadOnlyList<PreviewNode> Nodes, IReadOnlyList<PreviewDiagnostic> Diagnostics, string? Status = null,
     PreviewBuildProvenance? Build = null, PreviewScenarioProvenance? Scenario = null, PreviewSurfaceIdentity? Surface = null,
-    IReadOnlyList<PreviewDesignData>? DesignData = null);
+    IReadOnlyList<PreviewDesignData>? DesignData = null, bool LacksLibraries = false);
 /// <summary>Observes the existing preview instance without reloading source, recreating the view, or applying scenario data.</summary>
 public sealed record PreviewCaptureRequest(long Version);
 public sealed record PreviewNodeRequest(long Version, string NodeId);
