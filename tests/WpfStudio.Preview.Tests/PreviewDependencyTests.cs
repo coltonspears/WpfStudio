@@ -180,9 +180,17 @@ public sealed class PreviewDependencyTests
             Assert.True((await client.RenderAsync(known with { Version = 4, Text = DependencyButtonSource + " " })).Success);
             Assert.Equal(second, client.ProcessId);
 
-            // A reference that is gone counts at once.
-            Assert.False((await client.RenderAsync(request with { Version = 5, Text = DependencyButtonSource })).Success);
-            Assert.NotEqual(second, client.ProcessId);
+            // The process does not say when it missed resources in another language, so new ones count at once.
+            string german = Path.Combine(Directory.CreateDirectory(Path.Combine(vendor, "de")).FullName, "PreviewDependency.Models.resources.dll");
+            await File.WriteAllTextAsync(german, "only its name matters here");
+            var localized = known with { References = known.References with { Assemblies = [.. known.References.Assemblies, new(german, "de/PreviewDependency.Models.resources.dll")] } };
+            Assert.True((await client.RenderAsync(localized with { Version = 5, Text = DependencyButtonSource })).Success);
+            int third = client.ProcessId!.Value;
+            Assert.NotEqual(second, third);
+
+            // So does a reference that is gone.
+            Assert.False((await client.RenderAsync(request with { Version = 6, Text = DependencyButtonSource })).Success);
+            Assert.NotEqual(third, client.ProcessId);
         }
         finally
         {

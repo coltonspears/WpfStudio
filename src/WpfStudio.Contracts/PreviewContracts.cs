@@ -37,17 +37,7 @@ public sealed record PreviewReference(string Path, string RelativePath);
 /// The references MSBuild resolved for the previewed project and its project references, and the folders their
 /// HintPaths point to, which the preview also searches for assemblies loaded later.
 /// </summary>
-public sealed record PreviewReferenceSet(IReadOnlyList<PreviewReference> Assemblies, IReadOnlyList<string> SearchDirectories, IReadOnlyList<string> Warnings)
-{
-    /// <summary>
-    /// Whether a preview process that was started with <paramref name="earlier"/> serves as well as one started with this set would:
-    /// nothing it was given is gone, and what is new it has not looked for.
-    /// </summary>
-    /// <param name="lacksLibraries">What the process says of itself, see <see cref="PreviewSnapshot"/>.</param>
-    public static bool Suffices(PreviewReferenceSet? earlier, PreviewReferenceSet? now, bool lacksLibraries) => ReferenceEquals(earlier, now)
-        || !lacksLibraries && (earlier is null || now is not null
-            && !earlier.Assemblies.Except(now.Assemblies).Any() && !earlier.SearchDirectories.Except(now.SearchDirectories, StringComparer.OrdinalIgnoreCase).Any());
-}
+public sealed record PreviewReferenceSet(IReadOnlyList<PreviewReference> Assemblies, IReadOnlyList<string> SearchDirectories, IReadOnlyList<string> Warnings);
 public sealed record PreviewBuildProvenance(string AssemblyPath, string AssemblyName, string AssemblySha256,
     string ModuleVersionId, string ViewTypeName, string? ApplicationResourcePath);
 public sealed record PreviewBounds(double X, double Y, double Width, double Height);

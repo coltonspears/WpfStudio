@@ -11,8 +11,28 @@ public static class PreviewLibraries
     /// Whether a view drawn by a process that was given <paramref name="earlier"/> would look the same from one given
     /// <paramref name="now"/>: the process missed nothing, or the later references name no library the build and the earlier ones lack.
     /// </summary>
+    /// <param name="lacksLibraries">What the process says of itself, see <see cref="PreviewSnapshot"/>.</param>
     public static bool Suffice(string? assemblyPath, PreviewReferenceSet? earlier, PreviewReferenceSet? now, bool lacksLibraries) =>
-        PreviewReferenceSet.Suffices(earlier, now, lacksLibraries) || AreSame(assemblyPath, earlier, now);
+        MissedNothing(assemblyPath, earlier, now, lacksLibraries) || AreSame(assemblyPath, earlier, now);
+
+    /// <summary>Whether nothing the process was given is gone, and it has not looked for what is new.</summary>
+    internal static bool MissedNothing(string? assemblyPath, PreviewReferenceSet? earlier, PreviewReferenceSet? now, bool lacksLibraries)
+    {
+        if (ReferenceEquals(earlier, now)) return true;
+        if (lacksLibraries) return false;
+        if (earlier is not null && (now is null || earlier.Assemblies.Except(now.Assemblies).Any()
+            || earlier.SearchDirectories.Except(now.SearchDirectories, StringComparer.OrdinalIgnoreCase).Any())) return false;
+        return !AddsSatellites(assemblyPath, earlier, now);
+    }
+
+    /// <summary>
+    /// Whether there are resources in another language that neither the process nor the build has. The process cannot say that it
+    /// missed those: .NET looks for them in every language it might show, and nearly always in vain.
+    /// </summary>
+    private static bool AddsSatellites(string? assemblyPath, PreviewReferenceSet? earlier, PreviewReferenceSet? now) =>
+        now is not null && !string.IsNullOrWhiteSpace(assemblyPath) && Path.GetDirectoryName(assemblyPath) is { } output
+            && now.Assemblies.Where(reference => reference.RelativePath.EndsWith(".resources.dll", StringComparison.OrdinalIgnoreCase))
+                .Except(earlier?.Assemblies ?? []).Any(reference => !File.Exists(Path.Combine(output, reference.RelativePath)));
 
     private static bool AreSame(string? assemblyPath, PreviewReferenceSet? first, PreviewReferenceSet? second)
     {

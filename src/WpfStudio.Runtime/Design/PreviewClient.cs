@@ -241,7 +241,7 @@ public sealed partial class PreviewClient(string? hostPath = null, TimeSpan? req
     private string? StampOf(PreviewRequest render)
     {
         if (_proxy is not null && string.Equals(_assembly, render.AssemblyPath, StringComparison.OrdinalIgnoreCase)
-            && !ReferenceEquals(_references, render.References) && PreviewReferenceSet.Suffices(_references, render.References, _lacksLibraries)
+            && !ReferenceEquals(_references, render.References) && PreviewLibraries.MissedNothing(render.AssemblyPath, _references, render.References, _lacksLibraries)
             && PreviewDependencyCatalog.Read(render with { References = _references }).Fingerprint() is var stamp && stamp == _assemblyStamp)
             return stamp;
         Volatile.Write(ref _references, render.References);

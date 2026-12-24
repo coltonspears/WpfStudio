@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using WpfStudio.Contracts;
+using WpfStudio.Core.Resx;
 
 namespace WpfStudio.Workspace;
 
@@ -58,9 +59,15 @@ internal sealed class PreviewReferenceCache
                 if (file.Exists && file.LastWriteTimeUtc >= unchangedSince) return null;
                 lines.Add(file.Exists ? $"{path}|{file.LastWriteTimeUtc.Ticks}|{file.Length}" : path + "|none");
             }
-            // The libraries of a reference are looked for beside it.
+            // The libraries of a reference are looked for beside it, and its resources in other languages in the folders there.
             foreach (var directory in resolution.References.SearchDirectories)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
                 lines.AddRange(Directory.EnumerateFiles(directory, "*.dll").Order(StringComparer.OrdinalIgnoreCase));
+                foreach (var folder in Directory.EnumerateDirectories(directory).Order(StringComparer.OrdinalIgnoreCase))
+                    if (ResxCultures.IsCulture(Path.GetFileName(folder)))
+                        lines.AddRange(Directory.EnumerateFiles(folder, "*.resources.dll").Order(StringComparer.OrdinalIgnoreCase));
+            }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

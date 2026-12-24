@@ -82,17 +82,31 @@ internal sealed class PreviewProjectFiles
     {
         if (type is not null && typeof(ResourceDictionary).IsAssignableFrom(type))
         {
-            if (element.Attribute("Source") is { } source) UseSavedDictionary(element, type, source, baseUri, previewNamespace);
+            if (element.Attribute("Source") is not { } source) return;
+            KeepInProject(source, baseUri);
+            UseSavedDictionary(element, type, source, baseUri, previewNamespace);
             return;
         }
         foreach (var attribute in element.Attributes())
         {
             if (attribute.IsNamespaceDeclaration || Extension(attribute.Value) is not { } extension
                 || extension.Equals(".xaml", StringComparison.OrdinalIgnoreCase)
-                || !TakesFile(element, type, attribute, Pictures.Contains(extension))
-                || Locate(baseUri, attribute.Value) is not { } file || IsCurrent(file.Uri, file.Path)) continue;
+                || !TakesFile(element, type, attribute, Pictures.Contains(extension))) continue;
+            KeepInProject(attribute, baseUri);
+            if (Locate(baseUri, attribute.Value) is not { } file || IsCurrent(file.Uri, file.Path)) continue;
             attribute.Value = new Uri(file.Path, UriKind.Absolute).AbsoluteUri;
         }
+    }
+
+    /// <summary>
+    /// Writes a rooted address out in a file from outside the project, such as a linked view. That file is its own base, for the
+    /// files beside it, and a rooted address would then lead to the root of the drive.
+    /// </summary>
+    private void KeepInProject(XAttribute address, Uri baseUri)
+    {
+        string value = address.Value;
+        if (!baseUri.IsFile || !value.StartsWith('/') || value.StartsWith("//", StringComparison.Ordinal)) return;
+        address.Value = ApplicationRoot + (value.IndexOf(Component, StringComparison.OrdinalIgnoreCase) < 0 ? _name + Component : "") + value[1..];
     }
 
     private void UseSavedDictionary(XElement element, Type type, XAttribute source, Uri baseUri, XNamespace previewNamespace)
@@ -109,14 +123,59 @@ internal sealed class PreviewProjectFiles
         else if (Scan(file.Path).IsLoose || !IsBuilt(file.Uri)) source.Value = new Uri(file.Path, UriKind.Absolute).AbsoluteUri;
     }
 
-    /// <summary>Whether an attribute with a file's name in it is an address, and not a text that looks like one.</summary>
-    private static bool TakesFile(XElement element, Type? type, XAttribute attribute, bool isPicture)
+    /// <summary>
+    /// Whether an attribute with a file's name in it is an address, and not a text that looks like one. Only the property it sets can
+    /// tell: a Tag or a Content may be shown as it is written, so those are left alone.
+    /// </summary>
+    private bool TakesFile(XElement element, Type? type, XAttribute attribute, bool isPicture)
     {
         string name = attribute.Name.LocalName;
-        if (element.Name == Presentation + "Setter") return isPicture && name == "Value";
-        if (attribute.Name.Namespace != XNamespace.None || name.Contains('.')) return isPicture;
-        if (type is null || PropertyWrappers.Find(type, name)?.PropertyType is not { } member) return false;
-        return member == typeof(Uri) || typeof(ImageSource).IsAssignableFrom(member) || member == typeof(object) && isPicture;
+        Type? taken;
+        if (attribute.Name.Namespace == XNamespace.None && !name.Contains('.') && element.Name != Presentation + "Setter")
+        {
+            if (isPicture) type ??= PreviewDocument.ResolveFrameworkType(element.Name);
+            taken = PropertyType(type, name);
+        }
+        // The rest takes longer to look up, and hardly ever names anything but a picture.
+        else if (!isPicture) return false;
+        else if (element.Name == Presentation + "Setter") taken = name == "Value" ? SetterType(element) : null;
+        else taken = OwnedType(element, attribute.Name);
+        return taken == typeof(Uri) || typeof(ImageSource).IsAssignableFrom(taken);
+    }
+
+    private static Type? PropertyType(Type? owner, string name) => owner is null ? null
+        : PropertyWrappers.Find(owner, name)?.PropertyType
+            ?? owner.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy).FirstOrDefault(method => method.Name == "Get" + name)?.ReturnType;
+
+    /// <summary>The type of the property an attribute names together with its owner, such as <c>Image.Source</c> or <c>local:Icon.Picture</c>.</summary>
+    private Type? OwnedType(XElement element, XName attribute)
+    {
+        string name = attribute.LocalName;
+        int dot = name.LastIndexOf('.');
+        if (dot < 0) return null;
+        var scope = attribute.Namespace == XNamespace.None ? element.GetDefaultNamespace() : attribute.Namespace;
+        return PropertyType(PreviewDocument.ResolveType(scope + name[..dot], _assembly), name[(dot + 1)..]);
+    }
+
+    /// <summary>The type of the property a setter sets, or null when the markup does not tell.</summary>
+    private Type? SetterType(XElement setter)
+    {
+        if (setter.Attribute("Property")?.Value.Trim() is not { Length: > 0 } property) return null;
+        int dot = property.LastIndexOf('.');
+        return PropertyType(dot < 0 ? SetterTarget(setter) : PreviewDocument.ResolveTypeValue(setter, property[..dot], _assembly), property[(dot + 1)..]);
+    }
+
+    /// <summary>The type of the element a setter applies to: the one it names in its template, or what its style or template is for.</summary>
+    private Type? SetterTarget(XElement setter)
+    {
+        if (setter.Attribute("TargetName")?.Value is { } name)
+        {
+            var named = setter.Ancestors().FirstOrDefault(ancestor => ancestor.Name.Namespace == Presentation && ancestor.Name.LocalName.EndsWith("Template", StringComparison.Ordinal)
+                && !ancestor.Name.LocalName.Contains('.'))?.Descendants().FirstOrDefault(element => (element.Attribute(XamlLanguage + "Name") ?? element.Attribute("Name"))?.Value == name);
+            return named is null ? null : PreviewDocument.ResolveType(named.Name, _assembly);
+        }
+        var scope = setter.Ancestors().FirstOrDefault(ancestor => ancestor.Name == Presentation + "Style" || ancestor.Name == Presentation + "ControlTemplate");
+        return scope?.Attribute("TargetType") is { } target ? PreviewDocument.ResolveTypeValue(scope, target.Value, _assembly) : null;
     }
 
     private static string? Extension(string address)
@@ -235,7 +294,10 @@ internal sealed class PreviewProjectFiles
     /// Reads a dictionary as loose XAML, as the view itself is read: what only compiled XAML may contain is left out, and the
     /// project's own namespaces name its assembly.
     /// </summary>
-    public static ResourceDictionary ReadDictionary(string text, string? path, PreviewProjectFiles? files, Assembly? assembly)
+    public static ResourceDictionary ReadDictionary(string text, string? path, PreviewProjectFiles? files, Assembly? assembly) =>
+        PreviewDocument.WithCache(text, () => ReadDictionaryCore(text, path, files, assembly));
+
+    private static ResourceDictionary ReadDictionaryCore(string text, string? path, PreviewProjectFiles? files, Assembly? assembly)
     {
         var baseUri = BaseUri(files, path);
         using var reader = XmlReader.Create(new StringReader(text), Settings(), baseUri?.AbsoluteUri ?? "");
@@ -252,9 +314,11 @@ internal sealed class PreviewProjectFiles
                 element.Remove();
                 continue;
             }
+            if (!element.HasAttributes) continue;
+            var type = PreviewDocument.ResolveType(element.Name, assembly);
+            foreach (var attribute in element.Attributes().Where(attribute => PreviewDocument.IsEventHandler(element, type, attribute, assembly)).ToArray()) attribute.Remove();
             if (element.Name.LocalName == "ResourceDictionary" && element.Attribute("Source") is { } source) PreviewDocument.QualifyComponent(source);
-            if (files is not null && baseUri is not null && element.Attributes().Any(attribute => Extension(attribute.Value) is not null))
-                files.UseSavedFiles(element, PreviewDocument.ResolveType(element.Name, assembly), baseUri, previewNamespace);
+            if (baseUri is not null) files?.UseSavedFiles(element, type, baseUri, previewNamespace);
         }
         if (assembly is not null) PreviewDocument.QualifyProjectNamespaces(root, assembly);
         using var markup = document.CreateReader();

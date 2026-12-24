@@ -93,9 +93,55 @@ public sealed class PreviewProjectFilesTests : IDisposable
                 Assert.EndsWith(Path.GetFileName(address), source, StringComparison.OrdinalIgnoreCase);
             }
         }
-        // A text that only looks like an address stays a text.
-        var text = await client.RenderAsync(View($"<TextBlock {Namespaces} x:Name='Subject' Text='/Theme/Added.png'/>"));
-        Assert.Equal("/Theme/Added.png", await ValueAsync(client, text, "Text"));
+    }
+
+    [Fact]
+    public async Task ANewPictureIsFoundWhereverAnAddressIsExpected()
+    {
+        await using var client = new PreviewClient(PreviewHostUnderTest.ExecutablePath);
+        File.Copy(Path.Combine(_project, "Theme", "Dot.png"), Path.Combine(_project, "Theme", "Added.png"));
+        foreach (string content in new[]
+        {
+            "<Image x:Name='Subject' Image.Source='/Theme/Added.png'/>",
+            "<Image x:Name='Subject' local:FixtureIcon.Picture='/Theme/Added.png' Source='{Binding (local:FixtureIcon.Picture), RelativeSource={RelativeSource Self}}'/>",
+            "<Image x:Name='Subject' Source='{Binding (local:FixtureIcon.Picture), RelativeSource={RelativeSource Self}}'><Image.Style><Style TargetType='Image'><Setter Property='local:FixtureIcon.Picture' Value='/Theme/Added.png'/></Style></Image.Style></Image>",
+            "<Image x:Name='Subject'><Image.Source><BitmapImage UriSource='/Theme/Added.png'/></Image.Source></Image>",
+            "<Image x:Name='Subject'><Image.Style><Style TargetType='{x:Type Image}'><Setter Property='Source' Value='/Theme/Added.png'/></Style></Image.Style></Image>",
+            "<Image x:Name='Subject'><Image.Style><Style><Setter Property='Image.Source' Value='/Theme/Added.png'/></Style></Image.Style></Image>",
+            "<Image x:Name='Subject'><Image.Style><Style TargetType='Image'><Style.Triggers><Trigger Property='IsEnabled' Value='True'><Setter Property='Source' Value='/Theme/Added.png'/></Trigger></Style.Triggers></Style></Image.Style></Image>",
+            "<Button><Button.Template><ControlTemplate TargetType='Button'><Image x:Name='Subject'/><ControlTemplate.Triggers><Trigger Property='IsEnabled' Value='True'><Setter TargetName='Subject' Property='Source' Value='/Theme/Added.png'/></Trigger></ControlTemplate.Triggers></ControlTemplate></Button.Template></Button>"
+        })
+        {
+            var snapshot = await client.RenderAsync(View($"<Grid {Namespaces}>{content}</Grid>"));
+            Assert.True(snapshot.Success, content + ": " + Errors(snapshot));
+            string? source = await ValueAsync(client, snapshot, "Source");
+            Assert.True(source?.StartsWith("file:///", StringComparison.Ordinal), $"{content}: {source}");
+        }
+    }
+
+    [Fact]
+    public async Task ATextThatOnlyLooksLikeAnAddressStaysAsItWasWritten()
+    {
+        await using var client = new PreviewClient(PreviewHostUnderTest.ExecutablePath);
+        File.Copy(Path.Combine(_project, "Theme", "Dot.png"), Path.Combine(_project, "Theme", "Added.png"));
+        foreach (var (property, content) in new[]
+        {
+            ("Text", "<TextBlock x:Name='Subject' Text='/Theme/Added.png'/>"),
+            ("Text", "<TextBlock x:Name='Subject' TextBlock.Text='/Theme/Added.png'/>"),
+            ("Text", "<TextBlock x:Name='Subject'><TextBlock.Style><Style TargetType='TextBlock'><Setter Property='Text' Value='/Theme/Added.png'/></Style></TextBlock.Style></TextBlock>"),
+            ("Text", "<TextBlock x:Name='Subject'><TextBlock.Style><Style><Setter Property='TextBlock.Text' Value='/Theme/Added.png'/></Style></TextBlock.Style></TextBlock>"),
+            ("Text", "<Button><Button.Template><ControlTemplate TargetType='Button'><TextBlock x:Name='Subject'/><ControlTemplate.Triggers><Trigger Property='IsEnabled' Value='True'><Setter TargetName='Subject' Property='Text' Value='/Theme/Added.png'/></Trigger></ControlTemplate.Triggers></ControlTemplate></Button.Template></Button>"),
+            ("Text", "<TextBlock x:Name='Subject' local:FixtureIcon.Caption='/Theme/Added.png' Text='{Binding (local:FixtureIcon.Caption), RelativeSource={RelativeSource Self}}'/>"),
+            ("Content", "<Label x:Name='Subject' Content='/Theme/Added.png'/>"),
+            ("Tag", "<Border x:Name='Subject' Tag='/Theme/Added.png'/>"),
+            ("Tag", "<Border x:Name='Subject'><Border.Style><Style TargetType='Border'><Setter Property='Tag' Value='/Theme/Added.png'/></Style></Border.Style></Border>")
+        })
+        {
+            var snapshot = await client.RenderAsync(View($"<Grid {Namespaces}>{content}</Grid>"));
+            Assert.True(snapshot.Success, content + ": " + Errors(snapshot));
+            string? value = await ValueAsync(client, snapshot, property);
+            Assert.True(value == "/Theme/Added.png", $"{content}: {value}");
+        }
     }
 
     [Fact]
@@ -116,6 +162,45 @@ public sealed class PreviewProjectFilesTests : IDisposable
         var failed = await client.RenderAsync(View(view));
         Assert.False(failed.Success);
         Assert.Contains("Theme/Local.xaml is newer than the last build and could not be read", Errors(failed), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ADictionarySavedAfterTheBuildDoesWithoutItsEventHandlers()
+    {
+        // Its code-behind connects these in the build. The view's own handlers are left out in the same way.
+        await using var client = new PreviewClient(PreviewHostUnderTest.ExecutablePath);
+        Save("Theme/Local.xaml", $"<ResourceDictionary {Namespaces} x:Class='WpfStudio.PreviewFixture.Theme.Local'><Style x:Key='Quiet' TargetType='Button'><EventSetter Event='Click' Handler='OnClick'/></Style>"
+            + "<DataTemplate x:Key='Row'><StackPanel ButtonBase.Click='OnClick' Loaded='OnLoaded'><Button Click='OnClick' Style='{StaticResource Quiet}'/><TextBlock x:Name='Subject' Text='Drawn'/></StackPanel></DataTemplate></ResourceDictionary>");
+        string view = Merging("/Theme/Local.xaml", "<ContentControl Content='row' ContentTemplate='{StaticResource Row}'/>");
+        Assert.Equal("Drawn", await ValueAsync(client, await client.RenderAsync(View(view)), "Text"));
+    }
+
+    [Fact]
+    public async Task AViewLinkedFromAnotherFolderFindsTheProjectsFilesAndThoseBesideIt()
+    {
+        string elsewhere = Directory.CreateTempSubdirectory("WpfStudio.LinkedView.").FullName;
+        try
+        {
+            await using var client = new PreviewClient(PreviewHostUnderTest.ExecutablePath);
+            PreviewRequest Linked(string text) => View(text) with { Path = Path.Combine(elsewhere, "Linked.xaml") };
+            File.Copy(Path.Combine(_project, "Theme", "Dot.png"), Path.Combine(_project, "Theme", "Added.png"));
+            foreach (var (address, scheme) in new[] { ("/Theme/Dot.png", "pack://"), ("/WpfStudio.PreviewFixture;component/Theme/Dot.png", "pack://"), ("/Theme/Added.png", "file:///") })
+            {
+                string? source = await ValueAsync(client, await client.RenderAsync(Linked($"<Grid {Namespaces}><Image x:Name='Subject' Source='{address}'/></Grid>")), "Source");
+                Assert.True(source?.StartsWith(scheme, StringComparison.Ordinal), $"{address}: {source}");
+            }
+            string view = Merging("/Theme/Local.xaml", TokenText);
+            Assert.Equal("Project-local resource", await ValueAsync(client, await client.RenderAsync(Linked(view)), "Text"));
+            Save("Theme/Local.xaml", Dictionary("<local:FixtureToken x:Key='LocalToken' Label='Saved'/>"));
+            Assert.Equal("Saved", await ValueAsync(client, await client.RenderAsync(Linked(view)), "Text"));
+
+            await File.WriteAllTextAsync(Path.Combine(elsewhere, "Beside.xaml"), "<ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'><SolidColorBrush x:Key='LocalAccent' Color='#FF654321'/></ResourceDictionary>");
+            Assert.Equal("#FF654321", await ValueAsync(client, await client.RenderAsync(Linked(Merging("Beside.xaml", AccentText))), "Foreground"));
+        }
+        finally
+        {
+            Directory.Delete(elsewhere, recursive: true);
+        }
     }
 
     [Fact]

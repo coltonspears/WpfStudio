@@ -38,12 +38,21 @@ internal sealed partial class PreviewDocument
     }
     [ThreadStatic] private static ParseCache? _parse;
 
-    public static PreviewDocument Parse(PreviewRequest request, Assembly? projectAssembly)
+    public static PreviewDocument Parse(PreviewRequest request, Assembly? projectAssembly) => WithCache(request.Text, () => ParseCore(request, projectAssembly));
+
+    /// <summary>Runs what reads <paramref name="text"/>, looking up each type it names once.</summary>
+    internal static T WithCache<T>(string text, Func<T> read)
     {
         var outer = _parse;
-        _parse = new ParseCache(request.Text);
-        try { return ParseCore(request, projectAssembly); }
-        finally { _parse = outer; }
+        _parse = new ParseCache(text);
+        try
+        {
+            return read();
+        }
+        finally
+        {
+            _parse = outer;
+        }
     }
 
     private static PreviewDocument ParseCore(PreviewRequest request, Assembly? projectAssembly)
@@ -94,22 +103,11 @@ internal sealed partial class PreviewDocument
                 result.RememberLayoutSource(sourceId, element, type, request, projectAssembly);
                 element.SetAttributeValue(sourceNamespace + "PreviewSource.Id", sourceId);
             }
-            foreach (var attribute in element.Attributes().Where(a => !a.IsNamespaceDeclaration).ToArray())
+            foreach (var attribute in element.Attributes().ToArray())
             {
-                if (attribute.Name.Namespace != XNamespace.None) continue;
-                string memberName = attribute.Name.LocalName;
-                bool isEvent = type?.GetEvent(memberName, BindingFlags.Instance | BindingFlags.Public) is not null;
-                int separator = memberName.LastIndexOf('.');
-                if (!isEvent && separator > 0)
-                {
-                    var owner = ResolveType(element.Name.Namespace + memberName[..separator], projectAssembly);
-                    isEvent = owner?.GetField(memberName[(separator + 1)..] + "Event", BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy) is not null;
-                }
-                if (isEvent || (element.Name == Presentation + "EventSetter" && memberName == "Handler"))
-                {
-                    result.AddSuppression(attribute, $"Event handler '{attribute.Value}' is omitted from the preview.");
-                    attribute.Remove();
-                }
+                if (!IsEventHandler(element, type, attribute, projectAssembly)) continue;
+                result.AddSuppression(attribute, $"Event handler '{attribute.Value}' is omitted from the preview.");
+                attribute.Remove();
             }
         }
 
@@ -147,6 +145,18 @@ internal sealed partial class PreviewDocument
     /// <summary>Whether the attribute is one that only compiled XAML may have: loose XAML that has it does not load.</summary>
     internal static bool IsCompiledOnly(XAttribute attribute) => attribute.Name.Namespace == Xaml
         && attribute.Name.LocalName is "Class" or "ClassModifier" or "FieldModifier" or "Subclass" or "Shared";
+
+    /// <summary>Whether an attribute names a method of the code-behind, which loose XAML does not have.</summary>
+    internal static bool IsEventHandler(XElement element, Type? type, XAttribute attribute, Assembly? projectAssembly)
+    {
+        if (attribute.IsNamespaceDeclaration || attribute.Name.Namespace != XNamespace.None) return false;
+        string memberName = attribute.Name.LocalName;
+        if (element.Name == Presentation + "EventSetter" && memberName == "Handler") return true;
+        if (type?.GetEvent(memberName, BindingFlags.Instance | BindingFlags.Public) is not null) return true;
+        int separator = memberName.LastIndexOf('.');
+        return separator > 0 && ResolveType(element.Name.Namespace + memberName[..separator], projectAssembly)
+            ?.GetField(memberName[(separator + 1)..] + "Event", BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy) is not null;
+    }
 
     /// <summary>Declares this host's own namespace on a document's root, under a prefix the document does not use, for what the preview puts in the markup.</summary>
     internal static (XNamespace Namespace, string Prefix) DeclarePreviewNamespace(XElement root)

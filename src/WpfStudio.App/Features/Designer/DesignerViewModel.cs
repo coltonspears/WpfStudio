@@ -215,11 +215,12 @@ public sealed partial class DesignerViewModel : ObservableObject, IAsyncDisposab
                 scenario, UseDesignTimeValues, Canvas.AutoSize, _projectAssetsPath, _references, InferDesignData, _symbols?.Paths,
                 Sample: UseDesignTimeValues && !IsCompiledPreview ? SampleData.Settings : null);
             var snapshot = await _client.RenderAsync(request, token);
-            // The view lacks a library, and nothing was known of the project's references yet. An error that goes away by itself is not shown.
-            if (snapshot is { Success: false, LacksLibraries: true } && request.References is null && !runsProjectCode && Current(revision))
+            // The view lacks a library, and the references it was drawn with are not known or may be out of date. An error that goes
+            // away by itself is not shown.
+            if (snapshot is { Success: false, LacksLibraries: true } && !runsProjectCode && Current(revision))
             {
                 await WaitForReferencesAsync(revision, token);
-                if (Current(revision) && !IsDrawnWithAll(snapshot, null))
+                if (Current(revision) && !IsDrawnWithAll(snapshot, request.References))
                 {
                     request = request with { References = _references };
                     snapshot = await _client.RenderAsync(request, token);

@@ -79,6 +79,20 @@ public sealed partial class DesignerTests
         Assert.False(model.IsBusy);
     }
 
+    [Fact]
+    public async Task AViewIsDrawnAgainForResourcesInAnotherLanguage()
+    {
+        // Nothing says that they were missed.
+        var client = new FakePreview();
+        var questions = new ReferenceQuestions();
+        await using var model = new DesignerViewModel(client, new InlineDispatcher());
+        await OpenAsync(model, questions);
+        var localized = Vendor with { Assemblies = [.. Vendor.Assemblies, new("C:/vendor/de/Vendor.Controls.resources.dll", "de/Vendor.Controls.resources.dll")] };
+        questions.Answers[0].SetResult(localized);
+        await UntilAsync(() => client.Requests.Count == 2 && model.IsCurrent);
+        Assert.Same(localized, client.Requests[1].References);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -133,12 +147,15 @@ public sealed partial class DesignerTests
         Assert.Same(Vendor, client.Requests[1].References);
     }
 
-    [Fact]
-    public async Task AFailureForWantOfALibraryIsNotShownWhileItsNameIsOnTheWay()
+    [Theory]
+    [InlineData(false)]
+    // The library was added to the project since MSBuild was last asked.
+    [InlineData(true)]
+    public async Task AFailureForWantOfALibraryIsNotShownWhileItsNameIsOnTheWay(bool answeredBefore)
     {
         var client = new FakePreview();
-        client.Render = request => Task.FromResult(request.References is null ? Failure(request.Version) : Snapshot(request.Version));
-        var questions = new ReferenceQuestions();
+        client.Render = request => Task.FromResult(ReferenceEquals(request.References, Vendor) ? Snapshot(request.Version) : Failure(request.Version));
+        var questions = new ReferenceQuestions { Last = answeredBefore ? Copied : null };
         await using var model = new DesignerViewModel(client, new InlineDispatcher());
         var opening = OpenAsync(model, questions);
         await UntilAsync(() => model.Status.StartsWith("Resolving", StringComparison.Ordinal));

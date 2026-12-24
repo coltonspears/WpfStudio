@@ -73,6 +73,7 @@ public sealed class PreviewReferenceCacheTests : IDisposable
     [InlineData("lib/Vendor.dll")]
     [InlineData("later/Missing.dll")]
     [InlineData("lib/Vendor.Core.dll")]
+    [InlineData("lib/de/Vendor.resources.dll")]
     public async Task AChangeToWhatItCameFromAsksAgain(string file)
     {
         await ResolveAsync();
@@ -92,6 +93,7 @@ public sealed class PreviewReferenceCacheTests : IDisposable
     [InlineData("App/View.xaml")]
     [InlineData("App/bin/Debug/App.dll")]
     [InlineData("App/obj/App.g.cs")]
+    [InlineData("lib/samples/Sample.resources.dll")]
     public async Task EditingAndBuildingDoNot(string file)
     {
         await ResolveAsync();

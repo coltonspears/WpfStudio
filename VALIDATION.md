@@ -20,7 +20,7 @@ Release builds, main at 94a2647b → this change, on a Ryzen 9 5900X:
 | References of WpfStudio.App (11 projects), first time | 7,980 ms, 2 false warnings | 1,652 ms |
 | References of a project with 9 others | 7,061 ms | 1,274 ms |
 | References of an old-style .NET Framework project and its library, Visual Studio's MSBuild | 1,006 ms | 390 ms |
-| The same question again, nothing changed | as the first time | 6 to 12 ms |
+| The same question again, nothing changed | as the first time | 6 to 19 ms |
 | Drawing a view again after a line was added to a log in the output | 839 to 851 ms, new process | 69 to 76 ms, same process |
 
 Every library and folder the old way named is named by the new one, for these three projects and for the net48 build of WpfStudio.PreviewHost, where it also names one the old way missed. No view that was drawn before fails now. The two files that still fail, `DesignerPane.xaml` and `MemoryProfilerPane.xaml`, run code of their own that does not expect sample data.

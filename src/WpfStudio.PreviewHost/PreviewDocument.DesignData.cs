@@ -281,7 +281,7 @@ internal sealed partial class PreviewDocument
     }
 
     /// <summary>The type an attribute value names, written as <c>prefix:Name</c> or <c>{x:Type prefix:Name}</c>.</summary>
-    private static Type? ResolveTypeValue(XElement element, string text, Assembly? assembly)
+    internal static Type? ResolveTypeValue(XElement element, string text, Assembly? assembly)
     {
         text = text.Trim();
         if (text.StartsWith('{'))
