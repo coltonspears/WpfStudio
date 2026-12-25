@@ -207,14 +207,21 @@ internal sealed partial class PreviewDocument
             var file = new FileInfo(path);
             if (!file.Exists) throw new FileNotFoundException($"The file was not found at {path}.");
             if (file.Length > MaximumDesignDataFileLength) throw new InvalidOperationException("The file is larger than 2 MB.");
+            var files = PreviewProjectFiles.For(request.ProjectDirectory, assembly);
+            var baseUri = PreviewProjectFiles.BaseUri(files, path)!;
             using var reader = XmlReader.Create(new StringReader(File.ReadAllText(path)), new XmlReaderSettings
             {
                 DtdProcessing = DtdProcessing.Prohibit,
                 XmlResolver = null,
                 MaxCharactersInDocument = MaximumDesignDataFileLength
-            }, new Uri(path, UriKind.Absolute).AbsoluteUri);
+            }, baseUri.AbsoluteUri);
             var document = XDocument.Load(reader, LoadOptions.SetLineInfo | LoadOptions.SetBaseUri);
             var root = document.Root ?? throw new InvalidOperationException("The file has no root element.");
+            if (files is not null)
+            {
+                var (previewNamespace, _) = DeclarePreviewNamespace(root);
+                foreach (var element in root.DescendantsAndSelf().ToArray()) files.UseSavedFiles(element, ResolveType(element.Name, assembly), baseUri, previewNamespace);
+            }
             if (assembly is not null) QualifyProjectNamespaces(root, assembly);
             if (PreviewData.DesignDataObjectReader.IsConstructorFree(root)) return ConstructorFreeDesignData(source, root, assembly, path);
             using var markupReader = document.CreateReader();
@@ -274,7 +281,7 @@ internal sealed partial class PreviewDocument
     }
 
     /// <summary>The type an attribute value names, written as <c>prefix:Name</c> or <c>{x:Type prefix:Name}</c>.</summary>
-    private static Type? ResolveTypeValue(XElement element, string text, Assembly? assembly)
+    internal static Type? ResolveTypeValue(XElement element, string text, Assembly? assembly)
     {
         text = text.Trim();
         if (text.StartsWith('{'))

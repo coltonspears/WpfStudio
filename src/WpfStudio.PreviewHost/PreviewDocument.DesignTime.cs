@@ -188,7 +188,7 @@ internal sealed partial class PreviewDocument
     /// CollectionViewSource in System.Windows.Data. The schema lookup is slower, so it is asked only for an element
     /// that carries design declarations.
     /// </summary>
-    private static Type? ResolveFrameworkType(XName name) => name.Namespace == Presentation && !name.LocalName.Contains('.')
+    internal static Type? ResolveFrameworkType(XName name) => name.Namespace == Presentation && !name.LocalName.Contains('.')
         ? new System.Xaml.XamlSchemaContext().GetXamlType(new System.Xaml.Schema.XamlTypeName(name.NamespaceName, name.LocalName))?.UnderlyingType : null;
 
     private static XNamespace? NamespaceOf(XElement element, string? prefix) => prefix is null ? element.GetDefaultNamespace() : element.GetNamespaceOfPrefix(prefix);

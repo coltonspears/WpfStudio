@@ -192,6 +192,31 @@ public sealed class FrameworkPreviewTests
     }
 
     [Fact]
+    public async Task AProjectBuiltBesideItsFolderFindsADictionaryThatIsNotBuiltYet()
+    {
+        string root = Directory.CreateTempSubdirectory("WpfStudio.FrameworkPreviewTest.").FullName;
+        try
+        {
+            CopyDirectory(Output, Path.Combine(root, "out"));
+            string project = Path.Combine(root, "App");
+            string dictionary = Path.Combine(Directory.CreateDirectory(Path.Combine(project, "Theme")).FullName, "New.xaml");
+            // It names a type of the project's without its assembly, as files of a project do.
+            await File.WriteAllTextAsync(dictionary, $"<ResourceDictionary {Presentation} xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' xmlns:local='clr-namespace:WpfStudio.PreviewFrameworkFixture'>"
+                + "<SolidColorBrush x:Key='Accent' Color='#FF102030'/><Style TargetType='{x:Type local:FixtureView}'/></ResourceDictionary>");
+            string view = $"<UserControl {Presentation}><UserControl.Resources><ResourceDictionary><ResourceDictionary.MergedDictionaries><ResourceDictionary Source='../Theme/New.xaml'/></ResourceDictionary.MergedDictionaries></ResourceDictionary></UserControl.Resources>"
+                + "<TextBlock Text='Subject' Foreground='{StaticResource Accent}'/></UserControl>";
+            await using var client = new PreviewClient();
+            var snapshot = await client.RenderAsync(new(Path.Combine(project, "Views", "View.xaml"), view, 1, 400, 300, Path.Combine(root, "out", Path.GetFileName(Application)), project));
+
+            Assert.True(snapshot.Success, string.Join(Environment.NewLine, snapshot.Diagnostics.Select(diagnostic => diagnostic.Message)));
+            var text = snapshot.Nodes.First(node => node.Type.EndsWith(".TextBlock", StringComparison.Ordinal));
+            var inspection = await client.InspectAsync(new(1, text.Id));
+            Assert.Contains(inspection.Properties, property => property.Name == "Foreground" && property.Value == "#FF102030");
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
+    [Fact]
     public async Task ChangingFromAFrameworkProjectToAModernOneChangesHost()
     {
         await using var client = new PreviewClient();
@@ -281,6 +306,18 @@ public sealed class FrameworkPreviewTests
             await Assert.ThrowsAnyAsync<Exception>(() => pending);
         }
         finally { Directory.Delete(directory, recursive: true); }
+    }
+
+    [Fact]
+    public async Task ItSaysWhenAViewLacksALibrary()
+    {
+        await using var client = new PreviewClient();
+        var drawn = await client.RenderAsync(Source(Application, $"<Grid {Presentation}/>"));
+        Assert.True(drawn.Success, string.Join(Environment.NewLine, drawn.Diagnostics.Select(diagnostic => diagnostic.Message)));
+        Assert.False(drawn.LacksLibraries);
+        var failed = await client.RenderAsync(Source(Application, "<v:Badge xmlns:v='clr-namespace:Vendor;assembly=Vendor.Controls'/>"));
+        Assert.False(failed.Success);
+        Assert.True(failed.LacksLibraries);
     }
 
     [Fact]

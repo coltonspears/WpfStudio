@@ -34,8 +34,9 @@ Window-only attached behaviors, `WindowChrome` and `AncestorType=Window` binding
 work. The project's view constructor and code-behind are still omitted. Page
 navigation remains omitted through the content-only adaptation.
 Standard WPF design mode is enabled before custom control construction. Project assemblies
-must be local DLLs within the caller's selected project directory. The host copies
-the complete output subtree to a client-owned temporary directory before loading.
+must be DLLs on a local drive, in a folder that does not also hold the project. The host
+copies the output subtree to a client-owned temporary directory before loading. Logs,
+dumps, temporary files and WebView2 profiles that a running program left there stay behind.
 The built `.deps.json` also supplies runtime package assets missing from ordinary
 class-library output. The evaluated `ProjectAssetsFile` supplies the restored
 package folders, including custom locations; only exact versions from the built
@@ -45,7 +46,10 @@ culture directories are preserved. Compiler reference assemblies are not loaded.
 All selected assets are copied into the owned directory so loaded code does not
 lock project outputs or package-cache files. A change to output files, manifests,
 restore metadata or selected package assets triggers a fresh host on the next
-render, including when the entry DLL itself is unchanged. The client removes only
+render, including when the entry DLL itself is unchanged. `PreviewOutputFiles` lists the
+files a running program writes, which do not. References that MSBuild names after the
+process was started count only once it has missed a library, which every snapshot says
+(`LacksLibraries`). The client removes only
 its verified temporary copy after the host exits.
 
 Before parsing source, explicit `clr-namespace` assembly references are resolved
@@ -53,7 +57,9 @@ and referenced libraries with matching `XmlnsDefinition` attributes are discover
 from assembly metadata. This covers XAML-only references and lets event suppression
 and source mapping recognize custom controls on the first render. Assembly-qualified
 resource-dictionary sources such as `/Controls;component/Themes/Colors.xaml` use
-the pack scheme; ordinary relative sources retain the authored file's base URI.
+the pack scheme. A view inside its project has the component URI it would be compiled
+with as its base, so relative and rooted sources find the build's resources;
+`PreviewProjectFiles` turns to the file on disk when it is newer than the build or not in it.
 See [multi-project dependency loading](../../docs/xaml-preview-dependencies.md).
 This is process isolation, not a security sandbox: custom constructors,
 markup extensions, converters and XAML resources still execute or load in the

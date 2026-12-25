@@ -67,10 +67,11 @@ public static class PreviewDesignDataKinds
     /// <summary>Objects loaded from a design data XAML file (d:DesignData).</summary>
     public const string File = "File";
 }
+/// <param name="LacksLibraries">Whether the preview process has looked for a library, in this render or one before it, that it did not find. References named since may have it.</param>
 public sealed record PreviewSnapshot(long Version, bool Success, byte[]? PngBytes, int PixelWidth, int PixelHeight,
     IReadOnlyList<PreviewNode> Nodes, IReadOnlyList<PreviewDiagnostic> Diagnostics, string? Status = null,
     PreviewBuildProvenance? Build = null, PreviewScenarioProvenance? Scenario = null, PreviewSurfaceIdentity? Surface = null,
-    IReadOnlyList<PreviewDesignData>? DesignData = null);
+    IReadOnlyList<PreviewDesignData>? DesignData = null, bool LacksLibraries = false);
 /// <summary>Observes the existing preview instance without reloading source, recreating the view, or applying scenario data.</summary>
 public sealed record PreviewCaptureRequest(long Version);
 public sealed record PreviewNodeRequest(long Version, string NodeId);

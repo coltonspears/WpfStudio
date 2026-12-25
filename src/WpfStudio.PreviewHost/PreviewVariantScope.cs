@@ -4,7 +4,6 @@ using System.Reflection;
 using System.Windows;
 using System.Windows.Markup;
 using System.Windows.Media;
-using System.Xml;
 using System.Xml.Linq;
 using WpfStudio.Contracts;
 
@@ -18,8 +17,6 @@ namespace WpfStudio.PreviewHost;
 /// </summary>
 internal sealed class PreviewVariantScope
 {
-    private static readonly XNamespace XamlLanguage = "http://schemas.microsoft.com/winfx/2006/xaml";
-    private static readonly XNamespace Presentation = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
     private readonly PreviewVariantSettings _settings;
     private readonly CultureInfo _previousCulture, _previousUICulture;
     private bool _cultureRestored;
@@ -81,7 +78,7 @@ internal sealed class PreviewVariantScope
     /// Replaces the application's resources with a dictionary that merges them and then the theme, so the theme's keys win over
     /// theirs for this render. Called once the application's resources for the render are loaded, before the view is created.
     /// </summary>
-    public void ApplyResources(Assembly? assembly)
+    public void ApplyResources(Assembly? assembly, string? projectDirectory)
     {
         if (_settings.ThemeText is null && !_settings.HighContrast) return;
         RestoreResources();
@@ -89,7 +86,7 @@ internal sealed class PreviewVariantScope
         var combined = new ResourceDictionary();
         var original = application.Resources;
         combined.MergedDictionaries.Add(original);
-        if (_settings.ThemeText is { } text) combined.MergedDictionaries.Add(LoadTheme(_settings.ThemePath, text, assembly));
+        if (_settings.ThemeText is { } text) combined.MergedDictionaries.Add(LoadTheme(_settings.ThemePath, text, assembly, projectDirectory));
         if (_settings.HighContrast) combined.MergedDictionaries.Add(HighContrastColours());
         application.Resources = combined;
         _applicationResources = original; _combined = combined;
@@ -139,38 +136,15 @@ internal sealed class PreviewVariantScope
     }
 
     /// <summary>
-    /// Reads the theme as loose XAML, as the view itself is read: what only compiled XAML may contain is left out, and the
-    /// project's own namespaces name its assembly. Other dictionaries it merges by a relative Source are found beside it.
+    /// Reads the theme as loose XAML, as the view itself is read. Other dictionaries it merges by a relative Source are found
+    /// as the view's are: in the project's build, or beside the theme when the build has none or an older one.
     /// </summary>
-    private static ResourceDictionary LoadTheme(string? path, string text, Assembly? assembly)
+    private static ResourceDictionary LoadTheme(string? path, string text, Assembly? assembly, string? projectDirectory)
     {
         string name = string.IsNullOrWhiteSpace(path) ? "The theme dictionary" : Path.GetFileName(path);
         try
         {
-            string baseUri = path is not null && Path.IsPathFullyQualified(path) ? new Uri(Path.GetFullPath(path), UriKind.Absolute).AbsoluteUri : "";
-            using var reader = XmlReader.Create(new StringReader(text), new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null, MaxCharactersInDocument = 2_000_000 }, baseUri);
-            var document = XDocument.Load(reader, LoadOptions.SetBaseUri | LoadOptions.SetLineInfo);
-            var root = document.Root ?? throw new InvalidOperationException("it has no root element.");
-            if (root.Name != Presentation + "ResourceDictionary") throw new InvalidOperationException("its root is not a ResourceDictionary.");
-            foreach (var element in root.DescendantsAndSelf().ToArray())
-            {
-                foreach (var attribute in element.Attributes().Where(attribute => attribute.Name.Namespace == XamlLanguage
-                    && attribute.Name.LocalName is "Class" or "ClassModifier" or "Subclass" or "FieldModifier").ToArray())
-                    attribute.Remove();
-                // An event setter needs the code-behind a loose dictionary does not have.
-                if (element.Name == Presentation + "EventSetter") { element.Remove(); continue; }
-                if (element.Name.LocalName == "ResourceDictionary" && element.Attribute("Source") is { } source)
-                {
-                    // As for the view: an assembly-qualified dictionary belongs to the pack scheme, not to a drive-rooted file path.
-                    string uri = source.Value;
-                    int component = uri.IndexOf(";component/", StringComparison.OrdinalIgnoreCase);
-                    if (uri.StartsWith('/') && component > 1 && uri.IndexOf('/', 1, component - 1) < 0)
-                        source.Value = "pack://application:,,," + uri;
-                }
-            }
-            if (assembly is not null) PreviewDocument.QualifyProjectNamespaces(root, assembly);
-            using var markup = document.CreateReader();
-            return XamlReader.Load(markup) as ResourceDictionary ?? throw new InvalidOperationException("it did not load as a ResourceDictionary.");
+            return PreviewProjectFiles.ReadDictionary(text, path, PreviewProjectFiles.For(projectDirectory, assembly), assembly);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

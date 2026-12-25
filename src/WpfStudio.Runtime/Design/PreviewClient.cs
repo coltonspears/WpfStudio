@@ -40,6 +40,9 @@ public sealed partial class PreviewClient(string? hostPath = null, TimeSpan? req
     private PreviewRuntime _runtime;
     private string? _assembly;
     private string? _assemblyStamp;
+    /// <summary>The references the running process was started with, or a later set that names the same files.</summary>
+    private PreviewReferenceSet? _references;
+    private bool _lacksLibraries;
     private string? _projectDirectory;
     private PreviewMode _mode;
     private string? _applicationResourcePath;
@@ -48,8 +51,13 @@ public sealed partial class PreviewClient(string? hostPath = null, TimeSpan? req
     public event EventHandler<string>? Disconnected;
     public int? ProcessId { get { var lease = Volatile.Read(ref _lease); return lease is { IsAlive: true } ? lease.ProcessId : null; } }
 
-    public Task<PreviewSnapshot> RenderAsync(PreviewRequest request, CancellationToken cancellationToken = default) =>
-        ExecuteAsync(proxy => proxy.RenderAsync(request, cancellationToken), request, cancellationToken);
+    public async Task<PreviewSnapshot> RenderAsync(PreviewRequest request, CancellationToken cancellationToken = default)
+    {
+        var snapshot = await ExecuteAsync(proxy => proxy.RenderAsync(request, cancellationToken), request, cancellationToken).ConfigureAwait(false);
+        // The process was started before MSBuild had named what this view turns out to need. Asked again, it is replaced.
+        return PreviewLibraries.Suffice(request.AssemblyPath, Volatile.Read(ref _references), request.References, snapshot.LacksLibraries) ? snapshot
+            : await ExecuteAsync(proxy => proxy.RenderAsync(request, cancellationToken), request, cancellationToken).ConfigureAwait(false);
+    }
     public Task<PreviewSnapshot> CaptureAsync(PreviewCaptureRequest request, CancellationToken cancellationToken = default) =>
         ExecuteAsync(proxy => proxy.CaptureAsync(request, cancellationToken), null, cancellationToken);
     public Task<PreviewInspection> InspectAsync(PreviewNodeRequest request, CancellationToken cancellationToken = default) =>
@@ -141,7 +149,7 @@ public sealed partial class PreviewClient(string? hostPath = null, TimeSpan? req
                 string? assemblyStamp; PreviewRuntime runtime;
                 try
                 {
-                    assemblyStamp = render is null ? null : await Task.Run(() => PreviewDependencyCatalog.Read(render).Fingerprint(), deadline.Token).ConfigureAwait(false);
+                    assemblyStamp = render is null ? null : await Task.Run(() => StampOf(render), deadline.Token).ConfigureAwait(false);
                     // An explicitly chosen host serves everything it is asked to.
                     runtime = render is null || hostPath is not null ? PreviewRuntime.DotNet
                         : await Task.Run(() => PreviewHostSelection.Select(render.AssemblyPath), deadline.Token).ConfigureAwait(false);
@@ -158,11 +166,18 @@ public sealed partial class PreviewClient(string? hostPath = null, TimeSpan? req
                     _mode != render.Mode || !string.Equals(_applicationResourcePath, render.ApplicationResourcePath, StringComparison.Ordinal) ||
                     !string.Equals(_projectDirectory, render.ProjectDirectory, StringComparison.OrdinalIgnoreCase)))
                 {
+                    // The new process gets every reference known now, also when the one it replaces could have done without.
+                    if (!ReferenceEquals(_references, render.References))
+                    {
+                        Volatile.Write(ref _references, render.References);
+                        assemblyStamp = await Task.Run(() => PreviewDependencyCatalog.Read(render).Fingerprint(), deadline.Token).ConfigureAwait(false);
+                    }
                     await StopCoreAsync().ConfigureAwait(false);
                     // A first render on .NET Framework compiles every library it touches, and a vendor suite's are large.
                     if (runtime != PreviewRuntime.DotNet && requestTimeout is null) deadline.CancelAfter(RequestTimeout * 2);
                     await StartAsync(runtime, deadline.Token).ConfigureAwait(false);
                     _runtime = runtime;
+                    _lacksLibraries = false;
                     _assembly = render.AssemblyPath; _assemblyStamp = assemblyStamp; _projectDirectory = render.ProjectDirectory;
                     _mode = render.Mode; _applicationResourcePath = render.ApplicationResourcePath;
                     _scenarioActive = render.Scenario is not null;
@@ -193,7 +208,11 @@ public sealed partial class PreviewClient(string? hostPath = null, TimeSpan? req
                     throw new OperationCanceledException("The preview request was cancelled.", token);
                 }
                 lifetime.Token.ThrowIfCancellationRequested();
-                if (result is PreviewSnapshot snapshot) RememberSurface(snapshot);
+                if (result is PreviewSnapshot snapshot)
+                {
+                    RememberSurface(snapshot);
+                    _lacksLibraries |= snapshot.LacksLibraries;
+                }
                 else if (result is PreviewEditResult edit) RememberSurface(edit.Snapshot);
                 return result;
             }
@@ -213,6 +232,20 @@ public sealed partial class PreviewClient(string? hostPath = null, TimeSpan? req
             catch { await StopCoreAsync().ConfigureAwait(false); throw; }
         }
         finally { if (releaseGate) _gate.Release(); }
+    }
+
+    /// <summary>
+    /// The state of every file the process for <paramref name="render"/> depends on. References MSBuild has named since the running
+    /// process was started count only once it has missed a library: until then it would draw nothing differently with them.
+    /// </summary>
+    private string? StampOf(PreviewRequest render)
+    {
+        if (_proxy is not null && string.Equals(_assembly, render.AssemblyPath, StringComparison.OrdinalIgnoreCase)
+            && !ReferenceEquals(_references, render.References) && PreviewLibraries.MissedNothing(render.AssemblyPath, _references, render.References, _lacksLibraries)
+            && PreviewDependencyCatalog.Read(render with { References = _references }).Fingerprint() is var stamp && stamp == _assemblyStamp)
+            return stamp;
+        Volatile.Write(ref _references, render.References);
+        return PreviewDependencyCatalog.Read(render).Fingerprint();
     }
 
     private async Task DrainSupersededAsync(Task call)

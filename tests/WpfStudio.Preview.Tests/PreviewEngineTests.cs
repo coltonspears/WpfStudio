@@ -183,13 +183,26 @@ public sealed class PreviewEngineTests(PreviewFixture fixture)
     }
 
     [Fact]
-    public async Task RejectsDtdAndOutOfProjectAssemblies()
+    public async Task RejectsDtd()
     {
         var dtd = await Engine.RenderAsync(Request("<!DOCTYPE Grid [<!ENTITY x 'bad'>]><Grid/>"), default);
         Assert.False(dtd.Success);
-        var assembly = await Engine.RenderAsync(Request($"<Grid {Namespace}/>") with { AssemblyPath = typeof(PreviewEngine).Assembly.Location, ProjectDirectory = "C:/unrelated-project" }, default);
-        Assert.False(assembly.Success);
-        Assert.Contains(assembly.Diagnostics, d => d.Message.Contains("inside the selected", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(@"\\server\share\bin\View.dll", @"C:\work\App", "on a local drive")]
+    [InlineData(@"bin\View.dll", @"C:\work\App", "on a local drive")]
+    [InlineData(@"C:\work\App\bin\View.txt", @"C:\work\App", "on a local drive")]
+    [InlineData(@"C:\View.dll", @"C:\work\App", "holds more than the build")]
+    [InlineData(@"C:\work\View.dll", @"C:\work\App", "holds more than the build")]
+    // Beside the project, which is where one output folder for a whole solution is, and not built yet.
+    [InlineData(@"C:\work\out\View.dll", @"C:\work\App", "has not been built")]
+    [InlineData(@"C:\work\App2\View.dll", @"C:\work\App", "has not been built")]
+    public async Task SaysWhyAnAssemblyIsNotLoaded(string assembly, string project, string reason)
+    {
+        var snapshot = await Engine.RenderAsync(Request($"<Grid {Namespace}/>") with { AssemblyPath = assembly, ProjectDirectory = project }, default);
+        Assert.False(snapshot.Success);
+        Assert.Contains(snapshot.Diagnostics, diagnostic => diagnostic.Message.Contains(reason, StringComparison.Ordinal));
     }
 
     [Fact]

@@ -38,58 +38,60 @@ internal sealed partial class PreviewDocument
     }
     [ThreadStatic] private static ParseCache? _parse;
 
-    public static PreviewDocument Parse(PreviewRequest request, Assembly? projectAssembly)
+    public static PreviewDocument Parse(PreviewRequest request, Assembly? projectAssembly) => WithCache(request.Text, () => ParseCore(request, projectAssembly));
+
+    /// <summary>Runs what reads <paramref name="text"/>, looking up each type it names once.</summary>
+    internal static T WithCache<T>(string text, Func<T> read)
     {
         var outer = _parse;
-        _parse = new ParseCache(request.Text);
-        try { return ParseCore(request, projectAssembly); }
-        finally { _parse = outer; }
+        _parse = new ParseCache(text);
+        try
+        {
+            return read();
+        }
+        finally
+        {
+            _parse = outer;
+        }
     }
 
     private static PreviewDocument ParseCore(PreviewRequest request, Assembly? projectAssembly)
     {
         var result = new PreviewDocument { _sampleData = new DesignSampleData(request.Sample) };
         result.InitializeLayoutSources(request);
+        var files = PreviewProjectFiles.For(request.ProjectDirectory, projectAssembly);
+        var baseUri = PreviewProjectFiles.BaseUri(files, request.Path);
         using var reader = XmlReader.Create(new StringReader(request.Text), new XmlReaderSettings
         {
             DtdProcessing = DtdProcessing.Prohibit,
             XmlResolver = null,
             MaxCharactersInDocument = 2_000_000
-        }, Path.IsPathFullyQualified(request.Path) ? new Uri(Path.GetFullPath(request.Path), UriKind.Absolute).AbsoluteUri : "");
+        }, baseUri?.AbsoluteUri ?? "");
         var document = XDocument.Load(reader, LoadOptions.SetLineInfo | LoadOptions.SetBaseUri | LoadOptions.PreserveWhitespace);
         var root = document.Root ?? throw new InvalidOperationException("The document has no root element.");
-        result.RememberBindingOrigins(root, request.Path);
+        result.RememberBindingOrigins(root, request.Path, baseUri);
         result.RootSource = GetSource(request, root);
-        XNamespace sourceNamespace = "clr-namespace:WpfStudio.PreviewHost;assembly=WpfStudio.PreviewHost";
-        string sourcePrefix = "wpfStudioPreview";
-        for (int suffix = 1; root.GetNamespaceOfPrefix(sourcePrefix) is not null; suffix++) sourcePrefix = "wpfStudioPreview" + suffix;
-        root.Add(new XAttribute(XNamespace.Xmlns + sourcePrefix, sourceNamespace.NamespaceName));
+        var (sourceNamespace, sourcePrefix) = DeclarePreviewNamespace(root);
         foreach (var element in root.DescendantsAndSelf())
         {
             // Loose XAML cannot compile code-behind. Suppression is explicit and
             // reported; constructor/event behavior is never presented as executed.
             foreach (var attribute in element.Attributes().ToArray())
             {
-                if (attribute.Name == Xaml + "Class" || attribute.Name == Xaml + "ClassModifier" ||
-                    attribute.Name == Xaml + "FieldModifier" || attribute.Name == Xaml + "Subclass")
-                {
-                    if (element == root && attribute.Name == Xaml + "Class") result.ClassName = attribute.Value.Trim();
-                    result.AddSuppression(attribute, $"{attribute.Name.LocalName} is omitted from the preview; code-behind is not executed.");
-                    attribute.Remove();
-                }
+                if (!IsCompiledOnly(attribute)) continue;
+                if (element == root && attribute.Name == Xaml + "Class") result.ClassName = attribute.Value.Trim();
+                result.AddSuppression(attribute, attribute.Name == Xaml + "Shared"
+                    ? "x:Shared is omitted from the preview, where every use of the resource gets the same object. Only compiled XAML can set it."
+                    : $"{attribute.Name.LocalName} is omitted from the preview; code-behind is not executed.");
+                attribute.Remove();
             }
             Type? type = ResolveType(element.Name, projectAssembly);
             if (type is not null && typeof(ResourceDictionary).IsAssignableFrom(type)
                 && element.Attribute("Source") is { } dictionarySource)
             {
-                // Loose XAML keeps a file base URI for neighboring source dictionaries.
-                // An assembly-qualified resource still belongs to WPF's pack scheme,
-                // otherwise /Library;component/... becomes a drive-rooted file path.
-                string uri = dictionarySource.Value;
-                int component = uri.IndexOf(";component/", StringComparison.OrdinalIgnoreCase);
-                if (uri.StartsWith('/') && component > 1 && !uri[1..component].Contains('/'))
-                    dictionarySource.Value = "pack://application:,,," + uri;
+                QualifyComponent(dictionarySource);
             }
+            if (baseUri is not null) files?.UseSavedFiles(element, type, baseUri, sourceNamespace);
             if (type is not null && typeof(DependencyObject).IsAssignableFrom(type))
             {
                 // Attached identity does not change NameScope behavior. It survives
@@ -101,22 +103,11 @@ internal sealed partial class PreviewDocument
                 result.RememberLayoutSource(sourceId, element, type, request, projectAssembly);
                 element.SetAttributeValue(sourceNamespace + "PreviewSource.Id", sourceId);
             }
-            foreach (var attribute in element.Attributes().Where(a => !a.IsNamespaceDeclaration).ToArray())
+            foreach (var attribute in element.Attributes().ToArray())
             {
-                if (attribute.Name.Namespace != XNamespace.None) continue;
-                string memberName = attribute.Name.LocalName;
-                bool isEvent = type?.GetEvent(memberName, BindingFlags.Instance | BindingFlags.Public) is not null;
-                int separator = memberName.LastIndexOf('.');
-                if (!isEvent && separator > 0)
-                {
-                    var owner = ResolveType(element.Name.Namespace + memberName[..separator], projectAssembly);
-                    isEvent = owner?.GetField(memberName[(separator + 1)..] + "Event", BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy) is not null;
-                }
-                if (isEvent || (element.Name == Presentation + "EventSetter" && memberName == "Handler"))
-                {
-                    result.AddSuppression(attribute, $"Event handler '{attribute.Value}' is omitted from the preview.");
-                    attribute.Remove();
-                }
+                if (!IsEventHandler(element, type, attribute, projectAssembly)) continue;
+                result.AddSuppression(attribute, $"Event handler '{attribute.Value}' is omitted from the preview.");
+                attribute.Remove();
             }
         }
 
@@ -149,6 +140,43 @@ internal sealed partial class PreviewDocument
         result.Markup = document.ToString(SaveOptions.DisableFormatting);
         result._sourceDocument = document;
         return result;
+    }
+
+    /// <summary>Whether the attribute is one that only compiled XAML may have: loose XAML that has it does not load.</summary>
+    internal static bool IsCompiledOnly(XAttribute attribute) => attribute.Name.Namespace == Xaml
+        && attribute.Name.LocalName is "Class" or "ClassModifier" or "FieldModifier" or "Subclass" or "Shared";
+
+    /// <summary>Whether an attribute names a method of the code-behind, which loose XAML does not have.</summary>
+    internal static bool IsEventHandler(XElement element, Type? type, XAttribute attribute, Assembly? projectAssembly)
+    {
+        if (attribute.IsNamespaceDeclaration || attribute.Name.Namespace != XNamespace.None) return false;
+        string memberName = attribute.Name.LocalName;
+        if (element.Name == Presentation + "EventSetter" && memberName == "Handler") return true;
+        if (type?.GetEvent(memberName, BindingFlags.Instance | BindingFlags.Public) is not null) return true;
+        int separator = memberName.LastIndexOf('.');
+        return separator > 0 && ResolveType(element.Name.Namespace + memberName[..separator], projectAssembly)
+            ?.GetField(memberName[(separator + 1)..] + "Event", BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy) is not null;
+    }
+
+    /// <summary>Declares this host's own namespace on a document's root, under a prefix the document does not use, for what the preview puts in the markup.</summary>
+    internal static (XNamespace Namespace, string Prefix) DeclarePreviewNamespace(XElement root)
+    {
+        XNamespace preview = "clr-namespace:WpfStudio.PreviewHost;assembly=WpfStudio.PreviewHost";
+        string prefix = "wpfStudioPreview";
+        for (int suffix = 1; root.GetNamespaceOfPrefix(prefix) is not null; suffix++) prefix = "wpfStudioPreview" + suffix;
+        root.Add(new XAttribute(XNamespace.Xmlns + prefix, preview.NamespaceName));
+        return (preview, prefix);
+    }
+
+    /// <summary>
+    /// Writes a dictionary's <c>/Library;component/...</c> address out in WPF's pack scheme. It always means that assembly's
+    /// resource, but beside a view with a file for its base it would be read as a path on the drive.
+    /// </summary>
+    internal static void QualifyComponent(XAttribute source)
+    {
+        string uri = source.Value;
+        int component = uri.IndexOf(";component/", StringComparison.OrdinalIgnoreCase);
+        if (uri.StartsWith('/') && component > 1 && uri.IndexOf('/', 1, component - 1) < 0) source.Value = "pack://application:,,," + uri;
     }
 
     /// <summary>Names the project assembly in every <c>clr-namespace</c> mapping that leaves it out, as the XAML compiler does for a project's own markup. Loose XAML has no assembly of its own to default to.</summary>
@@ -254,7 +282,7 @@ internal sealed partial class PreviewDocument
         return starts.ToArray();
     }
 
-    private static Type? ResolveType(XName name, Assembly? projectAssembly)
+    internal static Type? ResolveType(XName name, Assembly? projectAssembly)
     {
         if (_parse is not { } parse) return ResolveType(name.NamespaceName, name.LocalName, projectAssembly);
         if (parse.Types.TryGetValue((name, projectAssembly), out var known)) return known;
