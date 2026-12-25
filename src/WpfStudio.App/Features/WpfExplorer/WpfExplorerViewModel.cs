@@ -15,7 +15,7 @@ public sealed partial class WpfExplorerViewModel : ObservableObject
 {
     public const string AllCategory = "All WPF items";
     public string[] Categories { get; } = [AllCategory, "Views and controls", "View models", "Dictionaries", "Styles and templates", "Keyed resources", "Converters", "Assets"];
-    public ObservableCollection<WpfItem> Items { get; } = [];
+    public BulkObservableCollection<WpfItem> Items { get; } = [];
     public ObservableCollection<NavigationResult> References { get; } = [];
     public BulkObservableCollection<WorkspaceDiagnostic> Issues { get; } = [];
     [ObservableProperty] public partial string Category { get; set; } = AllCategory;
@@ -88,9 +88,7 @@ public sealed partial class WpfExplorerViewModel : ObservableObject
     public void RefreshItems()
     {
         var selected = SelectedItem;
-        Items.Clear();
-        if (Index != null)
-            foreach (var item in Index.Items.Where(i => MatchesCategory(i) && (i.Name + " " + i.Kind + " " + i.Path).Contains(Filter, StringComparison.OrdinalIgnoreCase))) Items.Add(item);
+        Items.ReplaceAll((Index?.Items ?? []).Where(i => MatchesCategory(i) && (i.Name + " " + i.Kind + " " + i.Path).Contains(Filter, StringComparison.OrdinalIgnoreCase)));
         SelectedItem = Items.FirstOrDefault(i => i == selected);
         OnPropertyChanged(nameof(ResultSummary));
         RefreshSelection();
