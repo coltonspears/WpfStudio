@@ -38,6 +38,12 @@ public static class ReleaseNoteCatalog
             "Reference counts show the last session's numbers until they have been counted again.",
             "A solution that has not changed since last time opens without running MSBuild, and one with a project that cannot be loaded no longer loses what was saved about the others.",
         ]),
+        new("Unreleased", "Less work in the background",
+        [
+            "Find references and rename answer sooner, because source files that have not changed on disk are no longer read again first. The check for changes made outside WpfStudio does the same, so an idle WpfStudio uses less of the processor.",
+            "Element properties (F4) lists all properties of your project's own controls, not only the ones the element sets.",
+            "WPF Explorer refreshes and filters long lists without holding up the window.",
+        ]),
         new("Unreleased", "Images, Markdown, tables and project files",
         [
             "PNG, BMP, JPEG, GIF, ICO and TIFF files open in a tab of their own, with zoom, the sizes in an icon and the pages of a scan. The picture follows its file when another program saves it, and its tab is reopened with the solution's other tabs.",
