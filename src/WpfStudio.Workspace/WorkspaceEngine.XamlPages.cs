@@ -1,5 +1,6 @@
 using Microsoft.CodeAnalysis;
 using WpfStudio.Contracts;
+using WpfStudio.Core.IO;
 using WpfStudio.Workspace.Xaml;
 
 namespace WpfStudio.Workspace;
@@ -23,10 +24,12 @@ public sealed partial class WorkspaceEngine
         (string Path, string? OldText, string? OldStatus)[] selected;
         Solution? original;
         long epoch;
+        Dictionary<string, (FileChangeStamp Stamp, string Text)> stamps;
         lock (_gate)
         {
             original = _pages.Authored;
             if (original is null) return false;
+            stamps = new(_pages.Stamps, StringComparer.OrdinalIgnoreCase);
             epoch = _pages.Epoch;
             var requested = paths?.Select(Path.GetFullPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
             selected = PageProjectionInventory().Select(item => item.Path).Distinct(StringComparer.OrdinalIgnoreCase)
@@ -34,14 +37,25 @@ public sealed partial class WorkspaceEngine
                 .Select(path => (path, _pages.Texts.GetValueOrDefault(path), _pages.ReadStatuses.GetValueOrDefault(path))).ToArray();
         }
         var reads = new Dictionary<string, DiskText>(StringComparer.OrdinalIgnoreCase);
+        var readStamps = new Dictionary<string, FileChangeStamp>(StringComparer.OrdinalIgnoreCase);
         long characters = 0;
         foreach (var item in selected)
         {
             token.ThrowIfCancellationRequested();
+            // As for C# files: taken before the read, and a page named in the request is read whatever its stamp says.
+            var takenUtc = DateTime.UtcNow;
+            var stamp = FileChangeStamp.Of(item.Path);
+            if (paths is null && item.OldStatus is null && item.OldText is not null && stamp is { } current
+                && stamps.TryGetValue(item.Path, out var known) && known.Stamp == current && ReferenceEquals(known.Text, item.OldText))
+            {
+                characters += item.OldText.Length;
+                continue;
+            }
             var read = characters >= 16_000_000 ? new DiskText(null, "TooLarge", "Current XAML fields exceed the workspace source budget.")
                 : await ReadBoundedTextAsync(item.Path, 1_000_000, token).ConfigureAwait(false);
             characters += read.Text?.Length ?? 0;
             reads.Add(item.Path, read);
+            if (read.Text is not null && stamp is { } taken && taken.IsSettled(takenUtc)) readStamps[item.Path] = taken;
         }
         lock (_gate)
         {
@@ -49,12 +63,13 @@ public sealed partial class WorkspaceEngine
             bool changed = false;
             foreach (var item in selected)
             {
-                if (_documents.IsOpen(item.Path)) continue;
-                var read = reads[item.Path];
+                if (_documents.IsOpen(item.Path) || !reads.TryGetValue(item.Path, out var read)) continue;
                 string text = read.Text ?? "";
                 string? status = read.Text is null ? read.Status ?? "The page source is unavailable for current XAML fields." : null;
                 changed |= item.OldText != text || item.OldStatus != status;
                 _pages.Texts[item.Path] = text;
+                if (readStamps.TryGetValue(item.Path, out var stamp)) _pages.Stamps[item.Path] = (stamp, text);
+                else _pages.Stamps.Remove(item.Path);
                 if (status is null) _pages.ReadStatuses.Remove(item.Path);
                 else _pages.ReadStatuses[item.Path] = status;
             }

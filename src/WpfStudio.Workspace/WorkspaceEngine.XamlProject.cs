@@ -59,12 +59,14 @@ public sealed partial class WorkspaceEngine
             HashSet<string> verifying;
             Dictionary<string, DocumentId[]> documents;
             string[] selected;
+            Dictionary<string, FileChangeStamp> stamps;
             lock (_gate)
             {
                 if (CurrentSolution is null) return new(false, false, 0, false, "The language workspace is unavailable.");
                 solution = _pages.Authored ?? CurrentSolution;
                 revision = SemanticRevision;
                 documents = new(_disk.Documents, StringComparer.OrdinalIgnoreCase);
+                stamps = new(_disk.Stamps, StringComparer.OrdinalIgnoreCase);
                 pending = new(_disk.Pending.Where(path => !_documents.IsOpen(path)), StringComparer.OrdinalIgnoreCase);
                 verifying = new(_disk.Verifying.Where(path => !_documents.IsOpen(path)), StringComparer.OrdinalIgnoreCase);
                 if (requested is not null)
@@ -81,6 +83,9 @@ public sealed partial class WorkspaceEngine
             }
 
             var reads = new Dictionary<string, DiskText>(StringComparer.OrdinalIgnoreCase);
+            var readStamps = new Dictionary<string, FileChangeStamp>(StringComparer.OrdinalIgnoreCase);
+            int unchanged = 0;
+            string? last = null;
             var updated = solution;
             var rewritten = new HashSet<ProjectId>();
             int total = 0;
@@ -90,9 +95,21 @@ public sealed partial class WorkspaceEngine
                 // Defer to the next sweep chunk instead of falsely classifying a valid file as
                 // oversized merely because earlier files consumed this call's aggregate budget.
                 if (DiskRefreshCharacters - total < DiskDocumentCharacters) break;
+                last = path;
+                // Taken before the text is read, so that a write in between gives the file another stamp than the one kept here.
+                var takenUtc = DateTime.UtcNow;
+                var stamp = FileChangeStamp.Of(path);
+                // A file something says changed is read whatever its stamp says.
+                if (!pending.Contains(path) && stamp is { } current && stamps.TryGetValue(path, out var known) && known == current)
+                {
+                    verifying.Remove(path);
+                    unchanged++;
+                    continue;
+                }
                 int available = DiskDocumentCharacters;
                 var read = await ReadBoundedTextAsync(path, available, cancellationToken, codePageSource: path.EndsWith(".cs", StringComparison.OrdinalIgnoreCase)).ConfigureAwait(false);
                 reads.Add(path, read);
+                if (read.Text is not null && stamp is { } taken && taken.IsSettled(takenUtc)) readStamps[path] = taken;
                 pending.Remove(path);
                 verifying.Remove(path);
                 if (read.State == "TooLarge") total += available;
@@ -139,11 +156,16 @@ public sealed partial class WorkspaceEngine
                         _disk.Unavailable[path] = reason;
                     }
                 }
+                foreach (var path in reads.Keys)
+                {
+                    if (readStamps.TryGetValue(path, out var stamp)) _disk.Stamps[path] = stamp;
+                    else _disk.Stamps.Remove(path);
+                }
                 _disk.Pending.Clear();
                 _disk.Pending.UnionWith(pending);
                 _disk.Verifying.Clear();
                 _disk.Verifying.UnionWith(verifying);
-                if (reads.Count > 0) _disk.Cursor = reads.Keys.Last();
+                if (last is not null) _disk.Cursor = last;
                 if (changed)
                 {
                     SetAuthoredSolution(updated);
@@ -154,7 +176,7 @@ public sealed partial class WorkspaceEngine
                 int remaining = requested is null ? pending.Count + verifying.Count : pending.Count;
                 if (requested is null && remaining == 0) _disk.LastVerified = System.Diagnostics.Stopwatch.GetTimestamp();
                 bool incomplete = remaining > 0 || _disk.Unavailable.Count > 0;
-                result = new(true, changed, reads.Count, incomplete, remaining > 0
+                result = new(true, changed, reads.Count + unchanged, incomplete, remaining > 0
                     ? $"Model refresh is incomplete; {remaining} known files remain in this sweep. A subsequent refresh continues it."
                     : _disk.Unavailable.Count > 0 ? $"{_disk.Unavailable.Count} model source files are missing, unreadable, or exceed the read budget; affected XAML contexts are unavailable." : null,
                     PendingFiles: remaining);

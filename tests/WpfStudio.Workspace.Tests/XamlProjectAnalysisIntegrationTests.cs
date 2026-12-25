@@ -44,6 +44,43 @@ public sealed class XamlProjectAnalysisIntegrationTests
     }
 
     [Fact]
+    public async Task AFullCheckLeavesUnchangedFilesUnreadAndMissesNoChange()
+    {
+        string xaml = View("Name");
+        await using var fixture = await Fixture.CreateAsync(new() { ["View.xaml"] = xaml });
+        string model = fixture.Models[0];
+        // A file's stamp counts once its last change is a few seconds old.
+        await Task.Delay(3500);
+        Assert.False((await fixture.Client.RefreshAllDiskDocumentsAsync(default)).Changed);
+        // Nobody else can read these files now, so a check that tried to would report them as unavailable.
+        await using (new FileStream(model, FileMode.Open, FileAccess.Read, FileShare.None))
+        await using (new FileStream(fixture.View("View.xaml"), FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            var unread = await fixture.Client.RefreshAllDiskDocumentsAsync(default);
+            Assert.True(unread.Accepted, unread.Status);
+            Assert.False(unread.Changed);
+            Assert.False(unread.Truncated, unread.Status);
+        }
+
+        // The same length and write time, and nothing names the file.
+        var timestamp = File.GetLastWriteTimeUtc(model);
+        await File.WriteAllTextAsync(model, Model("Code"));
+        File.SetLastWriteTimeUtc(model, timestamp);
+        Assert.True((await fixture.Client.RefreshAllDiskDocumentsAsync(default)).Changed);
+        AssertMissingMember(FileResult(await fixture.Client.AnalyzeXamlProjectAsync(new(1, [])), fixture.View("View.xaml"), fixture.Project), xaml, "Name");
+
+        // Another file of the same length and write time renamed over it.
+        await Task.Delay(3500);
+        Assert.False((await fixture.Client.RefreshAllDiskDocumentsAsync(default)).Changed);
+        string replacement = model + ".new";
+        await File.WriteAllTextAsync(replacement, Model("Name"));
+        File.SetLastWriteTimeUtc(replacement, timestamp);
+        File.Move(replacement, model, overwrite: true);
+        Assert.True((await fixture.Client.RefreshAllDiskDocumentsAsync(default)).Changed);
+        Assert.Empty(FileResult(await fixture.Client.AnalyzeXamlProjectAsync(new(2, [])), fixture.View("View.xaml"), fixture.Project).Diagnostics);
+    }
+
+    [Fact]
     public async Task LinkedXamlKeepsDistinctProjectDiagnosticsAndExplicitScope()
     {
         string xaml = View("Name");

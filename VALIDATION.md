@@ -43,6 +43,28 @@ With 8 tabs in WpfStudio.sln the worker used 171 s of processor time instead of 
 
 Output now says when MSBuild runs at every start because a project cannot be part of the saved model, and names the project and the reason (`SolutionCache.LeftOut`). Main already had two more ideas of the branch these come from: leaving a file alone that is opened with the text it has on disk, and compiling the projects with pages concurrently.
 
+## Checking the disk without reading it (2026-12-25)
+
+Every 15 seconds, and before each Find References and Rename, the language worker verifies the closed source files against the disk. It read all of them each time: 29 MB for WpfStudio.sln. It now keeps each file's change time from when it was read (`FileChangeStamp`) and leaves a file alone while that is the same.
+
+- The change time is not the last write time. It also moves when a program sets the write time back, or renames another file over this one, and tests cover both.
+- A stamp counts only once the change is more than three seconds old, because two writes can share a tick of the clock.
+- Files on a share or on another file system than NTFS and ReFS are read each time, as before. So is a file that something says changed.
+
+Milliseconds, main at 94a2647b → this change, WpfStudio.sln (47 projects, 2,898 C# and XAML files), Release, one version after the other (Ryzen 9 5900X):
+
+| | Median | Worst |
+| --- | --- | --- |
+| Check with nothing changed (10 runs) | 366 → 138 | 558 → 150 |
+| Processor time of the worker for one check (mean of 10) | 872 → 220 | |
+| `FindReferencesAsync` for `WorkspaceSnapshot`, 155 uses (9 runs) | 403 → 206 | 469 → 228 |
+
+WPF Explorer filled its list one row at a time. With the list shown, refreshing it took 60 → 11 ms with 5,000 items and 164 → 17 ms with 20,000, and one key in its filter 30 → 12 ms and 96 → 16 ms (medians of 9; a test ran beside the measurement of main). The items were generated, in a plain `ListBox` bound to the real view model, in a window placed beyond the edge of the screen; WpfStudio.sln itself has about 1,800.
+
+Tried for the worker's memory, about 1.9 GB with six files open, and left out: `GCConserveMemory=7` saved 6%, four heaps used more, and the workstation collector saved 17% for about 10% more processor time.
+
+Not validated: the running IDE's window, and Find References as the IDE's own pane asks for it.
+
 | Check | Result |
 | --- | --- |
 | `WpfStudio.sln`, Debug | Built without warnings |

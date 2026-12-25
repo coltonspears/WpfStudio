@@ -4,6 +4,7 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CodeActions;
 using Microsoft.CodeAnalysis.Completion;
 using WpfStudio.Contracts;
+using WpfStudio.Core.IO;
 using WpfStudio.Workspace.Xaml;
 using WorkspaceDiagnostic = WpfStudio.Contracts.WorkspaceDiagnostic;
 
@@ -136,6 +137,8 @@ public sealed partial class WorkspaceEngine
         public long LoadEpoch { get { Held(); return field; } private set { Held(); field = value; } }
         public Dictionary<string, string> Texts { get { Held(); return field; } } = new(StringComparer.OrdinalIgnoreCase);
         public Dictionary<string, string> ReadStatuses { get { Held(); return field; } } = new(StringComparer.OrdinalIgnoreCase);
+        /// <summary>The page texts read from the disk, and the files as they were then. A stamp counts only while its text is still the one in <see cref="Texts"/>.</summary>
+        public Dictionary<string, (FileChangeStamp Stamp, string Text)> Stamps { get { Held(); return field; } } = new(StringComparer.OrdinalIgnoreCase);
         public Dictionary<string, string> NameStatuses { get { Held(); return field; } } = new(StringComparer.OrdinalIgnoreCase);
 
         public void Invalidate() { Pending = true; Epoch++; }
@@ -155,6 +158,7 @@ public sealed partial class WorkspaceEngine
             ResultAuthored = null;
             Texts.Clear();
             ReadStatuses.Clear();
+            Stamps.Clear();
             NameStatuses.Clear();
             Pending = false;
             Epoch++;
@@ -177,7 +181,16 @@ public sealed partial class WorkspaceEngine
         /// <summary>When a verification last reached every known file.</summary>
         public long LastVerified { get { Held(); return field; } set { Held(); field = value; } }
 
-        public void Settled(string path) { Unavailable.Remove(path); Pending.Remove(path); Verifying.Remove(path); }
+        /// <summary>The files whose text in the solution was read from the disk, as they were then. One with the same stamp still says the same.</summary>
+        public Dictionary<string, FileChangeStamp> Stamps { get { Held(); return field; } } = new(StringComparer.OrdinalIgnoreCase);
+
+        public void Settled(string path)
+        {
+            Unavailable.Remove(path);
+            Pending.Remove(path);
+            Verifying.Remove(path);
+            Stamps.Remove(path);
+        }
 
         public void Reset()
         {
@@ -185,6 +198,7 @@ public sealed partial class WorkspaceEngine
             Unavailable.Clear();
             Pending.Clear();
             Verifying.Clear();
+            Stamps.Clear();
             Cursor = null;
             LastVerified = 0;
         }
