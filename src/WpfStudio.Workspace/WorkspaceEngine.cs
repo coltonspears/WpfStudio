@@ -670,6 +670,7 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
                     if (read.Text is null) _disk.Unavailable[path] = read.Status ?? "The model source file is unavailable.";
                     else _disk.Unavailable.Remove(path);
                     _disk.Pending.Remove(path);
+                    _disk.Stamps.Remove(path);
                 }
                 if (!unchanged)
                 {
