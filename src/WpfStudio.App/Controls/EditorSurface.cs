@@ -29,6 +29,8 @@ public sealed partial class EditorSurface : TextEditor
     public static readonly DependencyProperty ViewModelProperty = DependencyProperty.Register(nameof(ViewModel), typeof(EditorViewModel), typeof(EditorSurface), new PropertyMetadata(null, Changed));
     private EditorViewModel? _attached;
     private bool _syncing;
+    /// <summary>The text of the view model is being put in the editor, not typed.</summary>
+    internal bool IsSyncing => _syncing;
     private readonly DebugMargin _margin;
     private readonly BookmarkMargin _bookmarkMargin;
     private readonly DiagnosticRenderer _diagnostics;
@@ -81,6 +83,7 @@ public sealed partial class EditorSurface : TextEditor
         Renaming = new RenameBox(this);
         _completion = new EditorCompletion(this, _typing, _signature);
         _lineSuggestion = new EditorLineSuggestion(this, () => _completion.IsWindowOpen || _completion.IsPending); TextArea.TextView.ElementGenerators.Add(_lineSuggestion);
+        _ = new LinkedTags(this);
         TextChanged += OnEditorTextChanged;
         TextArea.Caret.PositionChanged += (_, _) => { _lineSuggestion.OnCaretMoved(); if (ViewModel is { } vm && !_syncing && Leads) vm.ReportCaret(TextArea.Caret.Line, TextArea.Caret.Column, CaretOffset); };
         TextArea.TextEntered += _completion.OnTextEntered;

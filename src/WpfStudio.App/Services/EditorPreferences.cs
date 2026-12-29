@@ -75,6 +75,10 @@ public sealed partial class EditorPreferences : ObservableObject
     public partial bool PreviewOnClick { get; set; }
     [ObservableProperty]
     public partial bool FormatWhileTyping { get; set; } = true;
+
+    /// <summary>Changing the name in one tag of a XAML element changes it in the other.</summary>
+    [ObservableProperty]
+    public partial bool LinkXamlTags { get; set; } = true;
     [ObservableProperty]
     public partial bool AddUsingsOnPaste { get; set; } = true;
     [ObservableProperty]
@@ -124,6 +128,7 @@ public sealed partial class EditorPreferences : ObservableObject
         FillDocumentationComments = settings.FillDocumentationComments;
         PreviewOnClick = settings.PreviewOnClick;
         FormatWhileTyping = settings.FormatWhileTyping;
+        LinkXamlTags = settings.LinkXamlTags;
         AddUsingsOnPaste = settings.AddUsingsOnPaste;
         CheckSpelling = settings.CheckSpelling;
         ShowProblemsInLines = settings.ShowProblemsInLines;
@@ -151,6 +156,7 @@ public sealed partial class EditorPreferences : ObservableObject
         FillDocumentationComments = FillDocumentationComments,
         HighlightUses = HighlightUses,
         FormatWhileTyping = FormatWhileTyping,
+        LinkXamlTags = LinkXamlTags,
         ShowProblemsInLines = ShowProblemsInLines,
         HighlightMatchingBrackets = HighlightMatchingBrackets, ColourBracketPairs = ColourBracketPairs, PreviewOnClick = PreviewOnClick, AddUsingsOnPaste = AddUsingsOnPaste, CheckSpelling = CheckSpelling, ShowIndentationGuides = ShowIndentationGuides, HighlightOccurrences = HighlightOccurrences,
         ControlClickNavigation = ControlClickNavigation, CompleteWhileTyping = CompleteWhileTyping,

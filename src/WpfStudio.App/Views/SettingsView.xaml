@@ -345,6 +345,10 @@
                 <StackPanel><TextBlock Text="Format C# while typing" Style="{StaticResource RowName}" /><TextBlock Text="A statement is formatted as its semicolon is typed, and a block as its closing brace is, as .editorconfig says. Ctrl+Z brings back what you typed." Style="{StaticResource RowNote}" /></StackPanel>
               </CheckBox>
               <Border Style="{StaticResource Divider}" />
+              <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding Editor.LinkXamlTags}">
+                <StackPanel><TextBlock Text="Change both tags of a XAML element" Style="{StaticResource RowName}" /><TextBlock Text="Changing the name in a start tag changes it in the end tag, and the other way round." Style="{StaticResource RowNote}" /></StackPanel>
+              </CheckBox>
+              <Border Style="{StaticResource Divider}" />
               <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding Editor.IndentPastedLines}">
                 <StackPanel><TextBlock Text="Indent pasted lines" Style="{StaticResource RowName}" /><TextBlock Text="Several lines of C# or XAML pasted at the start of a line are moved to that line's indentation, keeping their shape. A paste into the middle of a line is left as copied." Style="{StaticResource RowNote}" /></StackPanel>
               </CheckBox>

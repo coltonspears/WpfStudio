@@ -39,6 +39,8 @@ public sealed record EditorSettings
     public bool IndentPastedLines { get; init; } = true;
     /// <summary>A C# statement is formatted as its semicolon is typed, and a block as its closing brace is.</summary>
     public bool FormatWhileTyping { get; init; } = true;
+    /// <summary>Changing the name in one tag of a XAML element changes it in the other.</summary>
+    public bool LinkXamlTags { get; init; } = true;
     /// <summary>C# pasted from another file of the solution brings the usings it needs.</summary>
     public bool AddUsingsOnPaste { get; init; } = true;
     /// <summary>The message of an error or warning stands after the end of its line.</summary>
