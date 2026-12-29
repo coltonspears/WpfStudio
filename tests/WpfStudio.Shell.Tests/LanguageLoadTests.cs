@@ -43,6 +43,27 @@ public sealed class LanguageLoadTests
         Assert.True(test.Shell.IsLoadingLanguageServices);
     });
 
+    /// <summary>A file reopened with its solution is drawn before the worker can say which types it has.</summary>
+    [Fact]
+    public async Task TheNavigationBarListsTheTypesOnceTheLanguageServicesAreThere()
+    {
+        await using var test = new ShellTestContext();
+        var project = await CreateProjectAsync(test);
+        var source = await test.CreateFileAsync(Path.Combine("App", "Store.cs"), "namespace App; public sealed class Store { }");
+        Assert.Equal(0, (await new BuildService().RunAsync(new(project, WpfStudio.Contracts.BuildOperation.Restore))).ExitCode);
+        await test.Shell.OpenDocumentAsync(source);
+        var editor = test.Shell.ActiveDocument!;
+        editor.AttachNavigation(); // What the bar above the editor does when it is shown.
+        await Task.Delay(300);
+        Assert.Empty(editor.NavigationTypes);
+
+        await test.Workspace.LoadAsync(new(project));
+
+        for (var waited = 0; editor.NavigationTypes.Count == 0 && waited < 600; waited++) await Task.Delay(50);
+        Assert.Equal("Store", Assert.Single(editor.NavigationTypes).Name);
+        editor.DetachNavigation();
+    }
+
     [Fact]
     public Task StoppingTheLoadKeepsTheWorkspaceOpenAndSaysWhatIsMissing() => ShellTestContext.OnUiThreadAsync(async test =>
     {

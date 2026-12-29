@@ -78,6 +78,12 @@ public sealed partial class EditorViewModel
             ScheduleNavigation(IsXaml || _outlineVersion == State.Version ? CaretPause : TypingPause);
     }
 
+    /// <summary>Asks for the types of a file that was drawn before there was a worker to list them, as one reopened with its solution is.</summary>
+    private void CatchUpNavigation()
+    {
+        if (IsCSharp && _navigationViews > 0 && _outlineVersion != State.Version && _workspace.IsConnected) ScheduleNavigation(TimeSpan.Zero);
+    }
+
     private void ScheduleNavigation(TimeSpan delay)
     {
         if (_disposed) return;

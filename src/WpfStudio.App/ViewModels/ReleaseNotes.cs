@@ -72,6 +72,7 @@ public static class ReleaseNoteCatalog
         [
             "The find panel says which match you are at and how many there are. Select several lines and press Ctrl+F or Ctrl+H to find and replace in those lines only.",
             "Ctrl+Alt+PgDn and Ctrl+Alt+PgUp step through the members of a file, and with Shift through what changed since the last commit.",
+            "The bar above the code lists the types of a file that was reopened with its solution. It said No types until the caret was moved.",
             "Edit > Paste as makes C# classes from an XML sample, as it does from JSON. Lines can be sorted, joined and rid of repeats.",
         ]),
         new("2026-12-29", "Drop files anywhere",

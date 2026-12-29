@@ -474,6 +474,8 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
     {
         if (_disposed) return Task.CompletedTask;
         if (countsChanged) _codeLensDue = true;
+        // Not after an edit: the navigation bar waits for a pause in typing by itself.
+        if (!debounce) CatchUpNavigation();
         if (State.Extension == ".xaml")
         {
             _analysisWork.Cancel();
