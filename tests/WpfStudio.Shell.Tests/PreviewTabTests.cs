@@ -105,7 +105,12 @@ public sealed class PreviewTabTests
         return (await test.CreateFileAsync("First.cs", "class First { }"), await test.CreateFileAsync("Second.cs", "class Second { }"), await test.CreateFileAsync("Third.cs", "class Third { }"));
     }
 
-    private static Task ClickAsync(ShellTestContext test, string path) => test.Shell.PreviewNodeCommand.ExecuteAsync(new ExplorerNode(Path.GetFileName(path), path, isFolder: false));
+    /// <summary>As the tree does it, which passes over a click that the command does not take.</summary>
+    private static Task ClickAsync(ShellTestContext test, string path)
+    {
+        var node = new ExplorerNode(Path.GetFileName(path), path, isFolder: false);
+        return test.Shell.PreviewNodeCommand.CanExecute(node) ? test.Shell.PreviewNodeCommand.ExecuteAsync(node) : Task.CompletedTask;
+    }
 
     private static (string Path, bool IsPreview)[] Tabs(ShellTestContext test) => [.. test.Shell.Documents.Select(document => (document.State.Path, ((IDocumentTab)document).IsPreview))];
 }
