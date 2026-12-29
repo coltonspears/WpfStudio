@@ -144,7 +144,11 @@ public sealed class TypingPathEquivalenceTests
                 int caret = random.Next(text.Length + 1), length = random.Next(0, Math.Min(10, text.Length - caret) + 1);
                 foreach (var input in inputs)
                 {
-                    Assert.Equal(OriginalCSharpTyping.GetEdit(text, caret, 0, input, closePairs: probe % 4 != 0), CSharpTypingService.GetEdit(text, caret, 0, input, closePairs: probe % 4 != 0));
+                    var original = OriginalCSharpTyping.GetEdit(text, caret, 0, input, closePairs: probe % 4 != 0);
+                    var plan = CSharpTypingService.GetEdit(text, caret, 0, input, closePairs: probe % 4 != 0);
+                    // Enter in the middle of a string was left to the editor and splits the string since; CSharpTypingTests covers that.
+                    bool splitsString = original is null && input is "\n" or "\r\n" && plan?.Edit is { Length: 0, NewText: var added } && added.StartsWith("\" +", StringComparison.Ordinal);
+                    if (!splitsString) Assert.Equal(original, plan);
                     if (length > 0) Assert.Equal(OriginalCSharpTyping.Surround(text, caret, length, input), CSharpTypingService.Surround(text, caret, length, input));
                 }
                 Assert.Equal(OriginalCSharpTyping.Backspace(text, caret), CSharpTypingService.Backspace(text, caret));
