@@ -66,6 +66,7 @@
  <c:FileIconKindConverter x:Key="FileIconKind"/>
  <c:FileStemConverter x:Key="FileStem"/>
  <c:FileNameConverter x:Key="FileNameOf"/>
+ <c:GroupTitleConverter x:Key="GroupTitle"/>
  <c:DirectoryConverter x:Key="DirectoryOf"/>
  <c:ExtensionLabelConverter x:Key="ExtensionLabel"/>
  <c:ContentGlyphConverter x:Key="ContentGlyph"/>
@@ -944,6 +945,25 @@
      <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" TextElement.Foreground="{TemplateBinding Foreground}"/>
     </ToggleButton>
     <ContentPresenter x:Name="Body" Visibility="Collapsed" Margin="20,4,0,0"/>
+   </DockPanel>
+   <ControlTemplate.Triggers>
+    <Trigger Property="IsExpanded" Value="True"><Setter TargetName="Body" Property="Visibility" Value="Visible"/></Trigger>
+   </ControlTemplate.Triggers>
+  </ControlTemplate></Setter.Value></Setter>
+ </Style>
+
+ <!-- The header of a group of rows in a list: as high as a row, with the rows under it as wide as without groups. -->
+ <Style x:Key="GroupExpander" TargetType="Expander">
+  <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+  <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Expander">
+   <DockPanel>
+    <Border DockPanel.Dock="Top" Height="28" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
+     <DockPanel Background="Transparent">
+      <ToggleButton DockPanel.Dock="Left" Style="{StaticResource TreeExpander}" Margin="8,0,4,0" IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}" VerticalAlignment="Center" ClickMode="Press"/>
+      <ContentPresenter ContentSource="Header" VerticalAlignment="Center"/>
+     </DockPanel>
+    </Border>
+    <ContentPresenter x:Name="Body" Visibility="Collapsed"/>
    </DockPanel>
    <ControlTemplate.Triggers>
     <Trigger Property="IsExpanded" Value="True"><Setter TargetName="Body" Property="Visibility" Value="Visible"/></Trigger>

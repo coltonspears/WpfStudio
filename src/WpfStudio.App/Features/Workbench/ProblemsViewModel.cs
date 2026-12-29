@@ -7,6 +7,10 @@ using WpfStudio.Contracts;
 
 namespace WpfStudio.App.Features.Workbench;
 
+/// <summary>A way to group the problems.</summary>
+/// <param name="Property">The property of <see cref="WorkspaceDiagnostic"/> that problems of one group share, or null for a plain list.</param>
+public sealed record ProblemGrouping(string Label, string? Property);
+
 /// <summary>The Problems pane: the shell's diagnostics narrowed by severity, scope and search text.</summary>
 public sealed partial class ProblemsViewModel : ObservableObject
 {
@@ -25,6 +29,18 @@ public sealed partial class ProblemsViewModel : ObservableObject
     /// <summary>The rows the pane shows.</summary>
     public BulkObservableCollection<WorkspaceDiagnostic> Visible { get; } = [];
     public IReadOnlyList<string> Scopes { get; } = [AllFilesScope, OpenFilesScope, CurrentFileScope];
+    /// <summary>What the pane offers to group its rows by.</summary>
+    public static IReadOnlyList<ProblemGrouping> Groupings { get; } =
+    [
+        new("Not grouped", null),
+        new("By file", nameof(WorkspaceDiagnostic.Path)),
+        new("By project", nameof(WorkspaceDiagnostic.ProjectName)),
+        new("By code", nameof(WorkspaceDiagnostic.Id)),
+    ];
+
+    [ObservableProperty]
+    public partial ProblemGrouping Grouping { get; set; } = Groupings[0];
+
     [ObservableProperty] public partial string Filter { get; set; } = "";
     [ObservableProperty] public partial string Scope { get; set; } = AllFilesScope;
     [ObservableProperty] public partial bool ShowErrors { get; set; } = true;

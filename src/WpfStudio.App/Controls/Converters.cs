@@ -75,6 +75,14 @@ public sealed class FileNameConverter : IValueConverter
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
 }
 
+/// <summary>The title of a group of rows: the file name of a path, the name of anything else, and "Other" for rows that have neither.</summary>
+public sealed class GroupTitleConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        value?.ToString() is { Length: > 0 } name ? Path.IsPathRooted(name) ? Path.GetFileName(name) : name : "Other";
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
+}
+
 /// <summary>Containing folder of a path.</summary>
 public sealed class DirectoryConverter : IValueConverter
 {
