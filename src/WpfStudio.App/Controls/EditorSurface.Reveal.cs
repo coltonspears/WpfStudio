@@ -16,7 +16,19 @@ public sealed partial class EditorSurface
         CentreCaretUnlessInView();
         TextArea.Caret.BringCaretToView();
         // Lines count as one row each until they are laid out. Rows of references above the target then push it down, and off a low editor.
-        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, CentreCaretUnlessInView).Task.Forget();
+        double shown = TextArea.TextView.VerticalOffset;
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+        {
+            if (!IsScrolledFrom(shown)) CentreCaretUnlessInView();
+        }).Task.Forget();
+    }
+
+    /// <summary>Somebody has scrolled since. The layout moves the view too, up to the end of the text when it was past that.</summary>
+    private bool IsScrolledFrom(double offset)
+    {
+        var view = TextArea.TextView;
+        bool atEnd = view.VerticalOffset + view.ActualHeight >= view.DocumentHeight - 1;
+        return Math.Abs(view.VerticalOffset - offset) > 1 && !(atEnd && view.VerticalOffset < offset);
     }
 
     private void CentreCaretUnlessInView()

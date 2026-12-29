@@ -345,7 +345,11 @@ internal sealed class StickyScrollStrip : Adorner
     /// <summary>The view's own line positions: folded regions, wrapped lines and rows between lines count as drawn.</summary>
     private readonly struct ViewLines(TextView view, int lineCount) : IStickyViewport
     {
-        public int LineAt(double y) => view.GetDocumentLineByVisualTop(Math.Max(0, y)).LineNumber;
+        // The heights are added up in another order than the rows. Scrolled by whole lines, a row starts right where a line does,
+        // and must not be taken for the end of the line above.
+        private const double Rounding = 0.01;
+
+        public int LineAt(double y) => view.GetDocumentLineByVisualTop(Math.Max(0, y + Rounding)).LineNumber;
         public double LineBottom(int line) => line >= lineCount ? view.DocumentHeight : view.GetVisualTopByDocumentLine(line + 1);
     }
 }
