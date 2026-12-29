@@ -13,8 +13,8 @@
         <DockPanel.Style>
           <Style TargetType="DockPanel">
             <Style.Triggers>
-              <!-- A project of the solution that is not loaded: greyed, beside the "not loaded" detail. -->
-              <DataTrigger Binding="{Binding IsUnloaded}" Value="True">
+              <!-- A project of the solution that is not loaded: greyed, beside the "not loaded" detail. Also what builds leave behind. -->
+              <DataTrigger Binding="{Binding IsFaint}" Value="True">
                 <Setter Property="Opacity" Value="0.55" />
               </DataTrigger>
             </Style.Triggers>
@@ -99,6 +99,7 @@
           </DockPanel>
         </Border>
       </Popup>
+      <ToggleButton Style="{StaticResource ToolbarToggle}" c:Ui.Icon="Folder" IsChecked="{Binding Explorer.ShowsFolder}" ToolTip="Show the folder on disk in place of the projects, with the files that are in none" AutomationProperties.Name="Show the folder on disk" Height="26" />
       <ToggleButton Style="{StaticResource ToolbarToggle}" c:Ui.Icon="Tree" IsChecked="{Binding Explorer.NestRelatedFiles}" ToolTip="Nest related files, such as code-behind under its XAML. Right-click the tree and choose File nesting for more" Height="26" />
       <ToggleButton Style="{StaticResource ToolbarToggle}" c:Ui.Icon="Target" IsChecked="{Binding Explorer.TracksActiveFile}" ToolTip="Follow the active file: select it here whenever another editor comes to the front" AutomationProperties.Name="Follow the active file" Height="26" />
       <Button Style="{StaticResource IconButton}" c:Ui.Icon="Collapse" Command="{Binding Explorer.CollapseAllCommand}" ToolTip="Collapse all projects and folders" AutomationProperties.Name="Collapse all" Width="26" Height="26" />
@@ -175,7 +176,7 @@
             <MenuItem Header="Open in terminal" c:Ui.Icon="Terminal" Command="{Binding Explorer.OpenInTerminalCommand}" Visibility="{Binding Explorer.SelectedNode.HasLocation, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
             <MenuItem Header="Copy relative path" c:Ui.Icon="Link" Command="{Binding Explorer.CopyRelativePathCommand}" Visibility="{Binding Explorer.SelectedNode.HasLocation, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
             <Separator />
-            <MenuItem Header="Set as startup project" c:Ui.Icon="Target" Command="{Binding Explorer.SetStartupProjectCommand}" Visibility="{Binding Explorer.SelectedNode.IsSolutionFolder, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
+            <MenuItem Header="Set as startup project" c:Ui.Icon="Target" Command="{Binding Explorer.SetStartupProjectCommand}" Visibility="{Binding Explorer.SelectedNode.ProjectPath, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
             <MenuItem Header="Unload project" Command="{Binding UnloadProjectCommand}" ToolTip="Stop loading this project; it stays listed so you can load it again" Visibility="{Binding Explorer.SelectedNode.IsLoadedProject, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
             <MenuItem Header="Load project" c:Ui.Icon="Refresh" Command="{Binding LoadProjectCommand}" ToolTip="Load this project and the projects it references" Visibility="{Binding Explorer.SelectedNode.IsUnloaded, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
             <MenuItem Header="Choose projects to load…" Command="{Binding ChooseProjectsToLoadCommand}" Visibility="{Binding Explorer.SelectedNode.IsSolution, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />

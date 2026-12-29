@@ -122,6 +122,13 @@ public sealed partial class SolutionExplorerViewModel : ObservableObject
         ApplyStoredNesting();
         if (_projects.Count > 0) _looseFiles = null;
         var filter = Filter.Trim();
+        if (ShowsFolder && _host.WorkspacePath is { } opened)
+        {
+            AddFolder(opened, filter);
+            RefreshProjectViewState();
+            Arrange();
+            return;
+        }
         var nesting = NestingMode;
         var view = EffectiveProjectView;
         var projects = _projects.Where(project => view.IsShown(project.ProjectPath)).Select(project => filter.Length == 0 ? ExplorerNode.ForProject(project, nesting) : ExplorerNode.ForFilteredProject(project, filter, nesting))
@@ -131,10 +138,15 @@ public sealed partial class SolutionExplorerViewModel : ObservableObject
         if (_host.WorkspacePath is { } workspace && children.Length > 0 && !Path.GetExtension(workspace).Equals(".csproj", StringComparison.OrdinalIgnoreCase))
             Nodes.Add(ExplorerNode.ForSolution(workspace, children, SolutionPath, loadedDetail, SolutionFolders));
         else foreach (var project in children) Nodes.Add(project);
-        // A filtered tree shows every match; the unfiltered layout comes back when the filter is cleared.
-        if (filter.Length > 0) ExplorerNode.ExpandAll(Nodes);
-        else if (keepState) ExplorerNode.RestoreState(Nodes, state);
-        if (filter.Length > 0 || keepState) MarkAgain(marked);
+        Arrange();
+
+        void Arrange()
+        {
+            // A filtered tree shows every match; the unfiltered layout comes back when the filter is cleared.
+            if (filter.Length > 0) ExplorerNode.ExpandAll(Nodes);
+            else if (keepState) ExplorerNode.RestoreState(Nodes, state);
+            if (filter.Length > 0 || keepState) MarkAgain(marked);
+        }
     }
 
     /// <summary>
@@ -163,6 +175,8 @@ public sealed partial class SolutionExplorerViewModel : ObservableObject
     {
         _stateBeforeFilter = null; Filter = "";
         _looseFiles = null;
+        _otherView = null;
+        StopWatchingFolder();
         Nodes.Clear();
         IsProjectListOpen = false;
         UseProjectView(ProjectView.Everything, workspacePath: null);

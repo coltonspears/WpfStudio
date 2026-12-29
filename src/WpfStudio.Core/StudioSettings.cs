@@ -21,6 +21,8 @@ public sealed record StudioSettings
     public bool NestRelatedFiles { get; init; } = true;
     /// <summary>Solution Explorer selects the file of the editor that comes to the front.</summary>
     public bool TrackActiveFile { get; init; }
+    /// <summary>Solution Explorer shows the folder on disk in place of the projects.</summary>
+    public bool ShowFolderInExplorer { get; init; }
     /// <summary>The folder the last repository was cloned into; empty before the first.</summary>
     public string CloneFolder { get; init; } = "";
     /// <summary>The Output pane wraps long lines.</summary>

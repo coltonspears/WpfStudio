@@ -133,11 +133,11 @@ public sealed partial class ShellSmokeTests
         shell.ShowToolCommand.Execute(Workbenches.Explorer);
         var tree = Descendants<TreeView>(window).First(item => item.Name == "ExplorerTree");
         var explorer = shell.Explorer;
-        explorer.Nodes[0].IsExpanded = true;
+        var steps = StepsToFiles(explorer.Nodes) ?? throw new InvalidOperationException("No project here has four files beside each other.");
         tree.UpdateLayout();
-        var files = explorer.Nodes[0].Children.Where(child => child.Kind == ExplorerNodeKind.File).Take(4).ToArray();
+        var files = steps[^1].Children.Where(child => child.Kind == ExplorerNodeKind.File).Take(4).ToArray();
         Press(files[0], ModifierKeys.None);
-        TreeRows.RowOf(tree, [explorer.Nodes[0], files[0]])!.Focus();
+        TreeRows.RowOf(tree, [.. steps, files[0]])!.Focus();
         Press(files[2], ModifierKeys.Shift);
         Assert.Equal(files.Take(3), explorer.SelectedNodes);
         Assert.Same(files[2], tree.SelectedItem);
@@ -149,7 +149,19 @@ public sealed partial class ShellSmokeTests
         Assert.True(files[0].IsMarked && !files[1].IsMarked && !files[1].IsSelected);
 
         void Press(ExplorerNode node, ModifierKeys modifiers) =>
-            ExplorerMarks.Press(tree, explorer, TreeRows.RowOf(tree, [explorer.Nodes[0], node])!, node, modifiers);
+            ExplorerMarks.Press(tree, explorer, TreeRows.RowOf(tree, [.. steps, node])!, node, modifiers);
+
+        static IReadOnlyList<ExplorerNode>? StepsToFiles(IEnumerable<ExplorerNode> nodes)
+        {
+            foreach (var node in nodes.Where(node => node.Kind is not (ExplorerNodeKind.File or ExplorerNodeKind.Dependencies)))
+            {
+                node.IsExpanded = true;
+                if (node.Children.Count(child => child.Kind == ExplorerNodeKind.File) >= 4) return [node];
+                if (StepsToFiles(node.Children) is { } rest) return [node, .. rest];
+                node.IsExpanded = false;
+            }
+            return null;
+        }
     }
 
     /// <summary>Clicks two files of the first project in Solution Explorer, one after the other.</summary>
@@ -383,6 +395,7 @@ public sealed partial class ShellSmokeTests
         yield return new("Values of a stop", () => ShowValues(shell, 0), () =>
         {
         });
+        yield return new("Folder view", () => shell.Explorer.ShowsFolder = true, () => shell.Explorer.ShowsFolder = false);
         yield return new("Several files selected", () => SelectSeveralFiles(window, shell), shell.Explorer.ForgetSeveral);
         yield return new("Menu of several files", () =>
         {

@@ -195,17 +195,20 @@ public sealed partial class ExplorerNode : ObservableObject
     /// The folders and files below <paramref name="root"/>: folders first, each built when first expanded, then files with
     /// related files nested under the file they belong to. <paramref name="links"/> are the project file's DependentUpon links.
     /// </summary>
-    public static IEnumerable<ExplorerNode> FromFiles(string root, IEnumerable<string> paths, string? projectPath, FileNestingMode nesting, FileNestingLinks? links = null)
+    public static IEnumerable<ExplorerNode> FromFiles(string root, IEnumerable<string> paths, string? projectPath, FileNestingMode nesting, FileNestingLinks? links = null) =>
+        FromFiles(root, paths, _ => projectPath, nesting, links);
+
+    private static IEnumerable<ExplorerNode> FromFiles(string root, IEnumerable<string> paths, Func<string, string?> projectOf, FileNestingMode nesting, FileNestingLinks? links = null)
     {
         var files = paths.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         var groups = files.GroupBy(path => { var relative = System.IO.Path.GetRelativePath(root, path); var split = relative.IndexOf(System.IO.Path.DirectorySeparatorChar); return split < 0 ? "" : relative[..split]; }).ToArray();
         foreach (var group in groups.Where(g => g.Key != "").OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase))
         {
             var subRoot = System.IO.Path.Combine(root, group.Key); var subFiles = group.ToArray();
-            yield return new ExplorerNode(group.Key, subRoot, true, () => FromFiles(subRoot, subFiles, projectPath, nesting, links), projectPath);
+            yield return new ExplorerNode(group.Key, subRoot, true, () => FromFiles(subRoot, subFiles, projectOf, nesting, links), projectOf(subFiles[0]));
         }
         var level = groups.Where(g => g.Key == "").SelectMany(g => g).OrderBy(System.IO.Path.GetFileName, StringComparer.OrdinalIgnoreCase)
-            .Select(path => new ExplorerNode(System.IO.Path.GetFileName(path), path, false, projectPath: projectPath)).ToArray();
+            .Select(path => new ExplorerNode(System.IO.Path.GetFileName(path), path, false, projectPath: projectOf(path))).ToArray();
         foreach (var node in Nest(level, nesting, links?.InFolder(System.IO.Path.GetFullPath(root)))) yield return node;
     }
 

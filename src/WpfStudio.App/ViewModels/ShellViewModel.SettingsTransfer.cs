@@ -43,6 +43,7 @@ public sealed partial class ShellViewModel
         Explorer.NestRelatedFiles = settings.NestRelatedFiles;
         OutputLogs.WordWrap = settings.WrapOutput;
         Explorer.TracksActiveFile = settings.TrackActiveFile;
+        Explorer.ShowsFolder = settings.ShowFolderInExplorer;
         _cloneFolder = settings.CloneFolder;
         Editor.Load(settings.Editor);
         CodeAssist.Load(settings.CodeAssist);
@@ -70,6 +71,7 @@ public sealed partial class ShellViewModel
         NestRelatedFiles = Explorer.NestRelatedFiles,
         WrapOutput = OutputLogs.WordWrap,
         TrackActiveFile = Explorer.TracksActiveFile,
+        ShowFolderInExplorer = Explorer.ShowsFolder,
         CloneFolder = _cloneFolder,
         Editor = Editor.ToSettings(),
         CodeAssist = CodeAssist.ToSettings(),

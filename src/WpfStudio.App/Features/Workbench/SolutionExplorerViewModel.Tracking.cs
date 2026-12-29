@@ -33,6 +33,8 @@ public sealed partial class SolutionExplorerViewModel
     private void CollapseAll()
     {
         foreach (var node in Nodes) Collapse(node);
+        // The folder itself stays open, as the solution does.
+        if (ShowsFolder && Nodes is [var folder, ..]) folder.IsExpanded = true;
 
         static void Collapse(ExplorerNode node)
         {
