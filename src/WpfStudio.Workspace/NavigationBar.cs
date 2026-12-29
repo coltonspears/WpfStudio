@@ -1,3 +1,4 @@
+using Microsoft.CodeAnalysis.CSharp;
 using WpfStudio.Contracts;
 
 namespace WpfStudio.Workspace;
@@ -32,6 +33,13 @@ public static class NavigationBar
     private static readonly HashSet<string> TypeKinds = ["Class", "Record", "Interface", "Struct", "Enum", "Delegate", TopLevelKind];
 
     public static bool IsTypeKind(string kind) => TypeKinds.Contains(kind);
+
+    /// <summary>The type at a place in a file and its member there, from the text alone. Null for a file without types.</summary>
+    public static (NavigationType Type, NavigationMember? Member)? Read(string text, int caret, CancellationToken cancellationToken)
+    {
+        var outline = SyntaxOutline.Declarations(CSharpSyntaxTree.ParseText(text, cancellationToken: cancellationToken).GetRoot(cancellationToken), cancellationToken);
+        return TypeAt(Types(outline), caret) is { } type ? (type, MemberAt(Members(outline, type), caret)) : null;
+    }
 
     /// <summary>The file's types in the order they are written, so that nested ones follow the type they are in.</summary>
     public static IReadOnlyList<NavigationType> Types(IReadOnlyList<OutlineEntry> outline)

@@ -17,8 +17,7 @@
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
           <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Close" Command="{Binding CloseCommand}" ToolTip="Close (Esc). The results stay for when it is opened again." AutomationProperties.Name="Close" />
           <ComboBox DockPanel.Dock="Right" Width="300" Margin="0,0,12,0" VerticalAlignment="Center" ItemsSource="{Binding Source={x:Static ss:StructuralSearchViewModel.Examples}}"
-                    SelectedItem="{Binding Example}" DisplayMemberPath="Title" ToolTip="Fill the boxes with a ready-made search" AutomationProperties.Name="Examples" />
-          <TextBlock DockPanel.Dock="Right" Text="Examples" Style="{StaticResource Caption}" FontSize="12" Margin="0,0,8,0" VerticalAlignment="Center" />
+                    SelectedItem="{Binding Example}" DisplayMemberPath="Title" c:Ui.Placeholder="Start from an example" ToolTip="Fill the boxes with a ready-made search" AutomationProperties.Name="Examples" />
           <c:Glyph DockPanel.Dock="Left" Kind="Braces" Width="18" Height="18" Margin="0,0,10,0" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
           <TextBlock Text="Structural search and replace" FontSize="20" FontWeight="SemiBold" TextOptions.TextFormattingMode="Ideal" VerticalAlignment="Center" />
         </DockPanel>
@@ -129,8 +128,7 @@
           <TextBlock c:ToolbarRow.GivesWay="1" c:ToolbarRow.Hides="True" Text="Look in" Style="{StaticResource Caption}" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0" />
           <ComboBox Width="150" ItemsSource="{Binding Source={x:Static ss:StructuralSearchViewModel.Scopes}}" SelectedItem="{Binding Scope}" DisplayMemberPath="Label"
                     AutomationProperties.Name="Scope" ToolTip="Generated code is never searched" />
-          <TextBlock c:ToolbarRow.GivesWay="1" c:ToolbarRow.Hides="True" Text="Saved" Style="{StaticResource Caption}" FontSize="12" VerticalAlignment="Center" Margin="20,0,8,0" />
-          <ComboBox c:ToolbarRow.Fills="True" MinWidth="110" MaxWidth="180" ItemsSource="{Binding SavedSearches}" SelectedItem="{Binding SelectedSaved}" DisplayMemberPath="Name"
+          <ComboBox c:ToolbarRow.Fills="True" MinWidth="120" MaxWidth="200" Margin="20,0,0,0" ItemsSource="{Binding SavedSearches}" SelectedItem="{Binding SelectedSaved}" DisplayMemberPath="Name" c:Ui.Placeholder="Saved searches"
                     AutomationProperties.Name="Saved searches" ToolTip="Searches kept for this workspace" />
           <TextBox c:ToolbarRow.Fills="True" MinWidth="110" MaxWidth="150" Margin="8,0,0,0" Text="{Binding SaveName, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Name to save the search as"
                    c:Ui.Placeholder="Save as" ToolTip="A name for this search" VerticalContentAlignment="Center" />
@@ -153,6 +151,9 @@
         <TextBlock DockPanel.Dock="Top" Text="{Binding Summary}" Margin="0,12,0,6" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}"
                    AutomationProperties.LiveSetting="Polite" Visibility="{Binding Summary, Converter={StaticResource Presence}}" />
         <Border Style="{StaticResource Card}" Padding="0">
+         <Grid>
+          <TextBlock Text="What the pattern matches is listed here." Style="{StaticResource Caption}" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
+                     Visibility="{Binding Summary, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
           <ListBox x:Name="ResultList" ItemsSource="{Binding Results}" SelectionMode="Extended" b:Interaction.GroupBy="Path" b:Interaction.ActivateCommand="{Binding OpenResultCommand}"
                    HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled" BorderThickness="0" Background="Transparent"
                    VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.ScrollUnit="Pixel" AutomationProperties.Name="Matches">
@@ -190,6 +191,7 @@
               </DataTemplate>
             </ListBox.ItemTemplate>
           </ListBox>
+         </Grid>
         </Border>
       </DockPanel>
     </Border>

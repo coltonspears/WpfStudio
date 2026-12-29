@@ -50,6 +50,7 @@ public sealed partial class ShellViewModel : ITestHost
         yield return Command("Tests", "Run all tests", TestCommand, icon: "Flask");
         yield return Command("Tests", "Run test at caret", RunTestAtCaretCommand, icon: "Play", shortcut: "Ctrl+Shift+T", detail: "The test around the caret, or every test in the file");
         yield return Command("Tests", "Debug test at caret", DebugTestAtCaretCommand, icon: "Bug", detail: "Breakpoints in the test and in what it calls are hit");
+        yield return Command("Tests", "Go to test or tested type", GoToTestCommand, icon: "Target", detail: "From a class to its tests and back; a class without tests can have one made");
         yield return Command("Tests", "Run failed tests", Tests.RunFailedCommand, icon: "Error", detail: "The ones that failed when they last ran");
         yield return Command("Tests", "Run the same tests again", Tests.RunAgainCommand, icon: "Restart");
         yield return Command("Tests", "Test run setup…", Tests.ShowRunSetupCommand, icon: "Settings", detail: "A settings file, environment variables, a configuration, a framework and arguments for every test run");

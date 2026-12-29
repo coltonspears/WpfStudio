@@ -256,6 +256,7 @@
         <MenuItem Header="_Code">
           <MenuItem Header="Go to definition" c:Ui.Icon="Target" Command="{Binding GoToDefinitionCommand}" InputGestureText="F12" />
           <MenuItem Header="Go to implementation" Command="{Binding GoToImplementationCommand}" InputGestureText="Ctrl+F12" />
+          <MenuItem Header="Go to test or tested type" Command="{Binding GoToTestCommand}" ToolTip="From a class to its tests and back; a class without tests can have one made" />
           <MenuItem Header="Peek definition" Command="{Binding PeekDefinitionCommand}" InputGestureText="Alt+F12" />
           <MenuItem Header="Show IL" Command="{Binding ShowIntermediateLanguageCommand}" ToolTip="What the compiler makes of the member at the caret" />
           <MenuItem Header="Find references" Command="{Binding FindReferencesCommand}" InputGestureText="Shift+F12" />
