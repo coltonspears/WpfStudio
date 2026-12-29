@@ -225,9 +225,9 @@ public sealed partial class ProjectXamlAnalysisCoordinator : ObservableObject, I
 
     private void TrackedDocumentChanged(object? sender, EventArgs args)
     {
-        if (sender is DocumentState { Extension: ".xaml" })
+        if (sender is DocumentState { Extension: ".xaml" } edited)
         {
-            _host.OpenXamlDocumentsChanged();
+            _host.OpenXamlDocumentsChanged(edited);
             RequestKeepingResults();
         }
         else if (sender is DocumentState { Extension: ".cs" })

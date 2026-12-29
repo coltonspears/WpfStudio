@@ -136,7 +136,7 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
     void IProjectXamlAnalysisHost.DiagnosticsChanged() => RefreshEditorDiagnostics();
     void IProjectXamlAnalysisHost.XamlContextsChanged() => RefreshXamlContexts();
     void IProjectXamlAnalysisHost.InvalidateXamlResources() => _xamlResources.Invalidate();
-    void IProjectXamlAnalysisHost.OpenXamlDocumentsChanged() => _xamlResources.SetOpenDocuments(Documents.Select(editor => editor.State));
+    void IProjectXamlAnalysisHost.OpenXamlDocumentsChanged(DocumentState? edited) => _xamlResources.SetOpenDocuments(Documents.Select(editor => editor.State), edited);
     void IProjectXamlAnalysisHost.ForgetIndexedState() { BuildAndLaunch.ClearBuildDiagnostics(); WpfExplorer.SetIndex(null); _xaml.Index = null; }
     void IProjectXamlAnalysisHost.SemanticStateChanged() => Interlocked.Increment(ref _symbolSemanticRevision);
     void IProjectXamlAnalysisHost.AppendOutput(string line) => AppendOutput(line);
