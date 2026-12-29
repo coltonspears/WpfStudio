@@ -88,8 +88,78 @@ internal interface IDocumentSessionHost
 internal sealed class DocumentSessionManager(IDocumentSessionHost host)
 {
     private Task? _recoveryLoop;
+    private int _previewRequest;
+
+    /// <summary>
+    /// Shows a file in the preview tab: a new tab, for which the preview tab there was closes. A file that has a tab comes to the front
+    /// as it is, and one the editor does not show stays closed.
+    /// </summary>
+    public async Task PreviewDocumentAsync(string path)
+    {
+        path = Path.GetFullPath(path);
+        var opening = FileTypes.For(path).Opening;
+        if (opening == FileOpening.Binary) return;
+        // Of several files clicked in a row, only the last one is still wanted once it has been read.
+        int request = ++_previewRequest;
+        if (TabOf(path) is { } open)
+        {
+            if (open is ImageDocumentViewModel shown) host.Images.Active = shown;
+            else host.ActiveDocument = (EditorViewModel)open;
+            return;
+        }
+        var replaced = Tabs().Where(tab => tab.IsPreview).ToArray();
+        if (opening == FileOpening.Image)
+        {
+            var loading = host.Images.OpenAsync(path);
+            if (host.Images.Find(path) is { } image) image.IsPreview = !image.IsPinned;
+            await loading;
+        }
+        else
+        {
+            bool isRead = host.Store.Find(path) is not null;
+            var document = await host.Store.OpenAsync(path);
+            if (TabOf(path) is not null) return;
+            if (request != _previewRequest)
+            {
+                if (!isRead) host.Store.Close(document);
+                return;
+            }
+            AddDocument(document);
+            if (TabOf(path) is EditorViewModel { IsPinned: false } added) PreviewUntilEdited(added);
+        }
+        foreach (var tab in replaced.Where(tab => tab.IsPreview))
+        {
+            if (tab is ImageDocumentViewModel image) CloseImage(image);
+            else if (tab is EditorViewModel { State.IsDirty: false } editor && host.Documents.Contains(editor)) await CloseDocumentAsync(editor);
+        }
+    }
+
+    private IEnumerable<IDocumentTab> Tabs() => host.Documents.Concat<IDocumentTab>(host.Images.Items);
+
+    private IDocumentTab? TabOf(string path) => Tabs().FirstOrDefault(tab => tab.ContentId.Equals(path, StringComparison.OrdinalIgnoreCase));
+
+    private static void PreviewUntilEdited(EditorViewModel editor)
+    {
+        editor.IsPreview = true;
+        editor.State.ContentChanged += OnChanged;
+
+        void OnChanged(object? sender, EventArgs args)
+        {
+            // Another program changing the file is no reason to keep its tab.
+            if (!editor.State.IsDirty) return;
+            editor.State.ContentChanged -= OnChanged;
+            editor.IsPreview = false;
+        }
+    }
 
     public async Task OpenDocumentAsync(string path)
+    {
+        await OpenTabAsync(path);
+        // Opened on purpose, so it is no longer only a look at the file.
+        if (TabOf(Path.GetFullPath(path)) is { } tab) tab.IsPreview = false;
+    }
+
+    private async Task OpenTabAsync(string path)
     {
         switch (FileTypes.For(path).Opening)
         {

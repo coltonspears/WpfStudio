@@ -226,6 +226,8 @@ public sealed partial class EditorViewModel
     // ------------------------------------------------------------------ Tab state
     /// <summary>A pinned tab sits before the others, shows a pin, and stays when tabs are closed in bulk.</summary>
     [ObservableProperty] public partial bool IsPinned { get; set; }
+    [ObservableProperty] public partial bool IsPreview { get; set; }
+    partial void OnIsPinnedChanged(bool value) => IsPreview &= !value;
     /// <summary>How far the editor showing this document was last scrolled, as its view reports it; kept for "Reopen closed tab".</summary>
     public double ScrollOffset { get; set; }
     /// <summary>A scroll position for the next view that shows this document to restore, once; set when a closed tab is reopened.</summary>

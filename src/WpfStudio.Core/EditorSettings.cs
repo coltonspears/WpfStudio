@@ -55,6 +55,8 @@ public sealed record EditorSettings
     public bool ShowMarkerBar { get; init; } = true;
     /// <summary>A bar above C# and XAML editors lists the file's types and members, or the caret's element path.</summary>
     public bool ShowNavigationBar { get; init; } = true;
+    /// <summary>A click on a file in Solution Explorer shows it in a preview tab, which the next one takes over.</summary>
+    public bool PreviewOnClick { get; init; }
     /// <summary>A change to project files on disk refreshes the project model without asking.</summary>
     public bool AutoRefreshProject { get; init; } = true;
     /// <summary>What a Markdown file opens in: the choice last made for one.</summary>

@@ -21,6 +21,8 @@ public sealed partial class ImageDocumentViewModel(string path) : ObservableObje
     public string ContentId => FilePath;
     public string Title => Path.GetFileName(FilePath);
     [ObservableProperty] public partial bool IsPinned { get; set; }
+    [ObservableProperty] public partial bool IsPreview { get; set; }
+    partial void OnIsPinnedChanged(bool value) => IsPreview &= !value;
     /// <summary>The folder relative to the workspace, as editors show it.</summary>
     [ObservableProperty] public partial string Location { get; set; } = "";
 

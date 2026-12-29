@@ -315,6 +315,11 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         null or { IsFolder: true } => Task.CompletedTask,
         _ => GuardAsync(() => OpenDocumentAsync(node.Path))
     };
+    /// <summary>A click on a file, where the user has asked for it to show the file.</summary>
+    [RelayCommand]
+    private Task PreviewNodeAsync(ExplorerNode? node) => Editor.PreviewOnClick && node is { Kind: ExplorerNodeKind.File, IsFolder: false }
+        ? GuardAsync(() => DocumentSessions.PreviewDocumentAsync(node.Path))
+        : Task.CompletedTask;
     /// <summary>A package opens the package manager for its project and a project reference opens that project file. Assemblies and frameworks have no source to open.</summary>
     private async Task OpenDependencyAsync(ExplorerNode node)
     {

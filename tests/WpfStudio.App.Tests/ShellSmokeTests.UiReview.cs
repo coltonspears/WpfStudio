@@ -11,6 +11,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using AvalonDock;
+using WpfStudio.App.Behaviors;
 using WpfStudio.App.Controls;
 using WpfStudio.App.Features.Workbench;
 using WpfStudio.App.ViewModels;
@@ -113,6 +114,21 @@ public sealed partial class ShellSmokeTests
         output.WriteLine(Path.Combine(folder, "report.txt"));
     }
 
+    /// <summary>Clicks two files of the first project in Solution Explorer, one after the other.</summary>
+    private static async Task PreviewFromTheTreeAsync(MainWindow window, ShellViewModel shell)
+    {
+        shell.ShowToolCommand.Execute(Workbenches.Explorer);
+        var tree = Descendants<TreeView>(window).First(item => item.Name == "ExplorerTree");
+        shell.Explorer.Nodes[0].IsExpanded = true;
+        await Idle();
+        foreach (var node in shell.Explorer.Nodes[0].Children.Where(child => child.Kind == ExplorerNodeKind.File).Take(2))
+        {
+            node.IsSelected = true;
+            await Idle();
+            await TreeClicks.ClickAsync(tree, Descendants<TreeViewItem>(tree).First(row => ReferenceEquals(row.DataContext, node)));
+        }
+    }
+
     /// <summary>What the open popups, menus and flyouts show. Each has a window of its own, which a picture of the main one leaves out.</summary>
     private static FrameworkElement[] OpenPopups() =>
     [
@@ -174,6 +190,11 @@ public sealed partial class ShellSmokeTests
         {
             foreach (var editor in Descendants<EditorSurface>(window)) editor.FindPanel.Close();
         });
+        yield return new("Preview tab", () =>
+        {
+            shell.Editor.PreviewOnClick = true;
+            PreviewFromTheTreeAsync(window, shell).Forget(_ => { });
+        }, () => shell.Editor.PreviewOnClick = false);
         yield return new("Rename in the code", () =>
         {
             if (Descendants<EditorSurface>(window).FirstOrDefault(editor => editor.IsVisible) is not { } editor) return;

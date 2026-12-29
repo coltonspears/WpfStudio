@@ -410,6 +410,10 @@
               <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding Editor.ControlClickNavigation}">
                 <StackPanel><TextBlock Text="Ctrl+Click goes to the definition" Style="{StaticResource RowName}" /><TextBlock Text="Hold Ctrl over a name in C# or XAML to underline it, and click to go where it is declared. When this is off, Ctrl+Click selects the word." Style="{StaticResource RowNote}" /></StackPanel>
               </CheckBox>
+              <Border Style="{StaticResource Divider}" />
+              <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding Editor.PreviewOnClick}">
+                <StackPanel><TextBlock Text="A click in Solution Explorer previews the file" Style="{StaticResource RowName}" /><TextBlock Text="The file opens in a tab with an italic title, and the next file you click takes that tab. Editing or double-clicking the file, or pinning the tab, keeps it." Style="{StaticResource RowNote}" /></StackPanel>
+              </CheckBox>
             </StackPanel>
           </Border>
         </StackPanel>
