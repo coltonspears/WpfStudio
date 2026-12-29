@@ -24,7 +24,8 @@
         Width="1480" Height="940" MinWidth="1000" MinHeight="680" WindowStartupLocation="CenterScreen"
         b:KeyChords.ControlKControlE="{Binding CleanupActiveDocumentCommand}"
         b:Interaction.CloseGuard="{Binding}"
-        term:TerminalSurface.DataFolder="{Binding DataFolder}">
+        term:TerminalSurface.DataFolder="{Binding DataFolder}"
+        term:TerminalSurface.Host="{Binding}">
   <WindowChrome.WindowChrome>
     <WindowChrome CaptionHeight="40" ResizeBorderThickness="6" GlassFrameThickness="0,0,0,1" CornerRadius="0" UseAeroCaptionButtons="False" />
   </WindowChrome.WindowChrome>

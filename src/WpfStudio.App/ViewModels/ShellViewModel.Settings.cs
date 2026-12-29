@@ -127,6 +127,7 @@ public sealed partial class ShellViewModel
     private void EditorPreferenceChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
     {
         ScheduleSettingsSave();
+        if (args.PropertyName is nameof(EditorPreferences.FontFamily) or nameof(EditorPreferences.FontSize)) _terminalLookChanged?.Invoke();
         // Turned on while the project model is already out of date: there is no later change to wait for.
         if (args.PropertyName == nameof(EditorPreferences.AutoRefreshProject) && _initialized && XamlAnalysis.ProjectReloadRequired)
         {

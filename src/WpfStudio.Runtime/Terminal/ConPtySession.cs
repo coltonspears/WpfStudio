@@ -42,6 +42,13 @@ public sealed class ConPtySession : IAsyncDisposable
     private SafePseudoConsoleHandle? pseudoConsole;
     private int disposed;
     public int ProcessId => process.Id;
+
+    /// <summary>The folder the program was started in.</summary>
+    public string WorkingDirectory { get; }
+
+    /// <summary>The program is a PowerShell, whose own editor of the command line takes Ctrl+V and pastes several lines without running them.</summary>
+    public bool IsPowerShell { get; }
+
     public bool IsClosed => Volatile.Read(ref disposed) != 0;
     /// <summary>The program's exit code once it has ended; -1 when it could not be read, as after the session is disposed first.</summary>
     public Task<int> Exited => exited.Task;
@@ -61,6 +68,8 @@ public sealed class ConPtySession : IAsyncDisposable
         observeOutput = options.ObserveOutput;
         var (columns, rows) = (options.Columns, options.Rows);
         if (!Directory.Exists(workingDirectory)) throw new DirectoryNotFoundException(workingDirectory);
+        WorkingDirectory = workingDirectory;
+        IsPowerShell = Path.GetFileNameWithoutExtension(executable).ToUpperInvariant() is "PWSH" or "POWERSHELL";
         Check(Native.CreatePipe(out var readInput, out var writeInput, 0, 0));
         SafeFileHandle? readOutput = null, writeOutput = null;
         SafePseudoConsoleHandle? createdConsole = null;

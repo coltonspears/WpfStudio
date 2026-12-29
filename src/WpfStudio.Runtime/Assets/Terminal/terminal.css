@@ -1,1 +1,53 @@
-html,body,#terminal{height:100%;width:100%;margin:0;overflow:hidden;background:#111519;color:#dce4eb}#terminal{box-sizing:border-box;padding:8px}#search{position:fixed;right:12px;top:8px;z-index:10;background:#232c35;padding:6px;border:1px solid #526477;display:flex;gap:4px}#search[hidden]{display:none}input,button{background:#15202a;color:#e8eef4;border:1px solid #4b5c6d;padding:4px}input{width:220px}
+:root {
+  --background: #18191D;
+  --foreground: #E4E5E9;
+  --accent: #8C94FF;
+}
+
+html, body, #terminal {
+  height: 100%;
+  width: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: var(--background);
+  color: var(--foreground);
+}
+
+#terminal {
+  box-sizing: border-box;
+  padding: 6px 2px 4px 8px;
+}
+
+#search {
+  position: fixed;
+  right: 16px;
+  top: 8px;
+  z-index: 10;
+  display: flex;
+  gap: 4px;
+  padding: 6px;
+  border: 1px solid color-mix(in srgb, var(--foreground) 25%, var(--background));
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--foreground) 6%, var(--background));
+}
+
+#search[hidden] {
+  display: none;
+}
+
+input, button {
+  padding: 4px 8px;
+  border: 1px solid color-mix(in srgb, var(--foreground) 20%, var(--background));
+  border-radius: 4px;
+  background: var(--background);
+  color: var(--foreground);
+  font: 12px "Segoe UI", sans-serif;
+}
+
+input:focus-visible, button:focus-visible {
+  outline: 1px solid var(--accent);
+}
+
+input {
+  width: 220px;
+}
