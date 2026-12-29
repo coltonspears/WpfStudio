@@ -1,6 +1,8 @@
 using System.Windows;
 using System.Windows.Threading;
 using ICSharpCode.AvalonEdit.Document;
+using ICSharpCode.AvalonEdit.Highlighting;
+using WpfStudio.App.Controls.Editor;
 using WpfStudio.App.ViewModels;
 using WpfStudio.Contracts;
 using WpfStudio.Core.Text;
@@ -21,14 +23,30 @@ public partial class EditorSurface
 
     private void InitializePastedUsings()
     {
+        // The editor's own HTML has the colours of the theme, pale on a white page, and is made of a whole file at once.
+        DataObject.AddSettingDataHandler(TextArea, (_, e) =>
+        {
+            if (e.Format == DataFormats.Html) e.CancelCommand();
+        });
         DataObject.AddCopyingHandler(TextArea, (_, e) =>
         {
-            if (!e.CommandCancelled && !e.IsDragDrop && e.DataObject.GetData(DataFormats.UnicodeText) is string text) RememberCopy(text);
+            if (e.CommandCancelled) return;
+            if (e.DataObject is DataObject data) AddColours(data);
+            if (!e.IsDragDrop && e.DataObject.GetData(DataFormats.UnicodeText) is string text) RememberCopy(text);
         });
         DataObject.AddPastingHandler(TextArea, (_, e) =>
         {
             if (!e.CommandCancelled && e.DataObject.GetData(DataFormats.UnicodeText) is string text) FollowPaste(text);
         });
+    }
+
+    private void AddColours(DataObject data)
+    {
+        // Without a selection the caret's line is copied.
+        IReadOnlyList<ISegment> copied = SelectionLength > 0 ? [.. TextArea.Selection.Segments] : [Document.GetLineByOffset(CaretOffset)];
+        if (copied.Sum(segment => (long)segment.Length) is 0 or > LongestCopyRead) return;
+        var highlighter = TextArea.TextView.GetService(typeof(IHighlighter)) as IHighlighter;
+        HtmlClipboard.SetHtml(data, CopiedCodeHtml.Write(Document, highlighter, _semantic, copied, FontFamily, Options.IndentationSize));
     }
 
     private void RememberCopy(string text)

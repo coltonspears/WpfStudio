@@ -27,21 +27,32 @@ internal sealed class SemanticColorizer : DocumentColorizingTransformer
         {
             var span = _spans[index];
             int start = Math.Max(span.Start, lineStart), end = Math.Min(span.Start + span.Length, lineEnd);
-            if (end <= start || BrushFor(span.Value) is not { } brush) continue;
+            if (end <= start || Application.Current?.TryFindResource(KeyOf(span.Value)) is not Brush brush) continue;
             ChangeLinePart(start, end, element => element.TextRunProperties.SetForegroundBrush(brush));
         }
     }
+    /// <summary>The spans that touch a stretch of the text, with the names of their colours.</summary>
+    public IEnumerable<(int Start, int End, string Colour)> Between(int start, int end)
+    {
+        for (var index = Math.Max(0, _spans.FirstStartingAt(start) - 1); index < _spans.Count && _spans[index].Start < end; index++)
+        {
+            var span = _spans[index];
+            if (span.Start + span.Length > start) yield return (span.Start, span.Start + span.Length, KeyOf(span.Value));
+        }
+    }
+    // Locals and namespaces keep the text colour.
     private static bool IsColoured(string kind) => kind is "Type" or "Interface" or "Enum" or "TypeParameter" or "Method"
         or "Property" or "Field" or "Event" or "Constant" or "EnumMember" or "Parameter";
-    private static Brush? BrushFor(string kind) => kind switch
+    private static string KeyOf(string kind) => kind switch
     {
-        "Type" => Resource("SyntaxType"), "Interface" => Resource("SyntaxInterface"), "Enum" => Resource("SyntaxEnum"),
-        "TypeParameter" => Resource("SyntaxTypeParameter"), "Method" => Resource("SyntaxMethod"),
-        "Property" or "Field" or "Event" or "Constant" or "EnumMember" => Resource("SyntaxMember"),
-        "Parameter" => Resource("SyntaxParameter"),
-        _ => null // Locals and namespaces keep the text colour.
+        "Type" => "SyntaxType",
+        "Interface" => "SyntaxInterface",
+        "Enum" => "SyntaxEnum",
+        "TypeParameter" => "SyntaxTypeParameter",
+        "Method" => "SyntaxMethod",
+        "Parameter" => "SyntaxParameter",
+        _ => "SyntaxMember"
     };
-    private static Brush? Resource(string key) => Application.Current?.TryFindResource(key) as Brush;
 }
 /// <summary>
 /// Renders inline hints as zero-length elements. The caret never stops on a hint, and each offset emits at most
