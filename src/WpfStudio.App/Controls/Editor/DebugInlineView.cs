@@ -10,7 +10,7 @@ namespace WpfStudio.App.Controls.Editor;
 
 /// <summary>
 /// Draws the stopped frame's values after the end of each line that uses them, in a dimmed italic, with a value that changed since
-/// the previous stop in the accent colour of warnings. The notes are worked out once per stop by the shell and held by the model as
+/// the previous stop in the accent colour of warnings, and one the user pinned in the text's own colour. The notes are worked out once per stop by the shell and held by the model as
 /// a line-to-note map; drawing only looks up the visible lines and reuses their formatted text, so scrolling a long file costs the
 /// same with or without them. Like the blame note, they are painted beside the text, never part of it: never selected or copied,
 /// and the caret cannot reach them.
@@ -22,7 +22,7 @@ internal sealed class DebugInlineView : IBackgroundRenderer
     private DebugInlineNotes? _notes;
     // Each note's text, made the first time its line is drawn or measured, until the notes, the font or the theme change.
     private readonly Dictionary<DebugInlineNote, FormattedText> _formatted = new(ReferenceEqualityComparer.Instance);
-    private (double Size, FontFamily Font, Color Dim, Color Changed, double Dpi)? _formatKey;
+    private (double Size, FontFamily Font, Color Dim, Color Changed, Color Pinned, double Dpi)? _formatKey;
 
     private DebugInlineView(EditorSurface owner)
     {
@@ -93,18 +93,21 @@ internal sealed class DebugInlineView : IBackgroundRenderer
     {
         var dim = _owner.TryFindResource("InlayHintBrush") as SolidColorBrush ?? Brushes.Gray;
         var changed = _owner.TryFindResource("WarningBrush") as SolidColorBrush ?? Brushes.Goldenrod;
+        var pinned = _owner.TryFindResource("TextBrush") as SolidColorBrush ?? Brushes.Black;
         var dpi = VisualTreeHelper.GetDpi(textView).PixelsPerDip;
-        var key = (_owner.FontSize, _owner.FontFamily, dim.Color, changed.Color, dpi);
+        var key = (_owner.FontSize, _owner.FontFamily, dim.Color, changed.Color, pinned.Color, dpi);
         if (!Equals(_formatKey, key)) { _formatted.Clear(); _formatKey = key; }
         if (_formatted.TryGetValue(note, out var cached)) return cached;
         var text = new FormattedText(note.Text, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
             new Typeface(_owner.FontFamily, FontStyles.Italic, FontWeights.Normal, FontStretches.Normal), _owner.FontSize, (Brush)dim.GetCurrentValueAsFrozen(), dpi);
         var changedBrush = (Brush)changed.GetCurrentValueAsFrozen();
+        var pinnedBrush = (Brush)pinned.GetCurrentValueAsFrozen();
         int offset = 0;
         foreach (var value in note.Values)
         {
             if (offset > 0) offset += DebugInlineNote.Separator.Length;
             int start = offset + value.Label.Length + " = ".Length;
+            if (value.Pinned) text.SetForegroundBrush(pinnedBrush, offset, start - offset + value.Value.Length);
             if (value.Changed && value.Value.Length > 0) text.SetForegroundBrush(changedBrush, start, value.Value.Length);
             offset = start + value.Value.Length;
         }

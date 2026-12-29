@@ -72,6 +72,7 @@
    <MenuItem Header="Show all breakpoints" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.ShowBreakpoints}"/>
    <Separator/>
    <MenuItem Header="Add watch" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.AddWatch}"/>
+   <MenuItem Header="Pin value to line" c:Ui.Icon="Pin" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.PinValue}" ToolTip="Keep the value of the expression at the caret on its line whenever the debugger stops there. Choose it again to take it off."/>
   </MenuItem>
   <Separator/>
   <MenuItem Header="Send to agent" c:Ui.Icon="Chat" InputGestureText="Ctrl+Shift+A" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.SendToAgent}" ToolTip="Type a reference to this file and the selected lines into the coding agent's prompt"/>

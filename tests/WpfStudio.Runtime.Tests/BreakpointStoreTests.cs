@@ -18,11 +18,13 @@ public sealed class BreakpointStoreTests : IDisposable
         store.Breakpoints.Add(new BreakpointViewModel { Path = @"C:\work\App\a.cs", Line = 3, Condition = "x > 1", Enabled = false, HitCondition = ">=2", LogMessage = "at {x}" });
         store.Toggle(@"C:\work\App\b.cs", 9);
         store.WatchExpressions.Add("x");
+        store.Pinned.Add(new(@"C:\work\App\a.cs", 7, "order.Total"));
         await store.SaveAsync();
 
         var again = new BreakpointStore(directory);
         await again.LoadAsync(@"c:\WORK\app"); // The same workspace on a case-insensitive file system.
         Assert.Equal(["x"], again.WatchExpressions);
+        Assert.Equal([new(@"C:\work\App\a.cs", 7, "order.Total")], again.Pinned);
         Assert.Equal(2, again.Breakpoints.Count);
         var first = again.Breakpoints[0];
         Assert.Equal((@"C:\work\App\a.cs", 3, "x > 1", false, ">=2", "at {x}"), (first.Path, first.Line, first.Condition, first.Enabled, first.HitCondition, first.LogMessage));
@@ -257,8 +259,10 @@ public sealed class BreakpointStoreTests : IDisposable
         var store = new BreakpointStore(directory);
         store.Toggle(@"C:\work\Order.cs", 4);
         store.Toggle(@"C:\work\Other.cs", 4);
+        store.Pinned.Add(new(@"C:\work\Order.cs", 6, "total"));
         Assert.True(store.FollowMoves([new(@"C:\work\Order.cs", @"C:\work\Invoice.cs", false)]));
         Assert.Equal([@"C:\work\Invoice.cs", @"C:\work\Other.cs"], store.Files);
+        Assert.Equal(@"C:\work\Invoice.cs", Assert.Single(store.Pinned).Path);
         Assert.False(store.FollowMoves([new(@"C:\work\Order.cs", @"C:\work\Again.cs", false)]));
     }
 

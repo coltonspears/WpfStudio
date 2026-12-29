@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using WpfStudio.Contracts.Debugging;
+using WpfStudio.Core.Debugging.DebugInline;
 using WpfStudio.Core.IO;
 using WpfStudio.Core.Projects;
 using WpfStudio.Core.Text;
@@ -21,6 +22,10 @@ public sealed class BreakpointStore(string? directory = null)
     internal Func<string, string, Task> WriteFile { get; init; } = (path, text) => File.WriteAllTextAsync(path, text);
     public ObservableCollection<BreakpointViewModel> Breakpoints { get; } = [];
     public List<string> WatchExpressions { get; } = [];
+
+    /// <summary>Expressions kept on a line, whose values the editor shows there while the program is stopped.</summary>
+    public List<PinnedExpression> Pinned { get; } = [];
+
     /// <summary>Breakpoints on every method of a name, kept with the source breakpoints.</summary>
     public ObservableCollection<FunctionBreakpointViewModel> FunctionBreakpoints { get; } = [];
     /// <summary>Which exceptions stop the program in this workspace.</summary>
@@ -46,16 +51,25 @@ public sealed class BreakpointStore(string? directory = null)
     /// <summary>
     /// The text of a file changed from <paramref name="before"/> to <paramref name="after"/>: its breakpoints stay with their
     /// lines, and of two that meet on one line the first is kept. While a program is <paramref name="running"/> it keeps the
-    /// lines it was built with.
+    /// lines it was built with. Pinned expressions move the same way.
     /// </summary>
     public BreakpointMoves Follow(string path, string before, string after, bool running)
     {
         var inFile = Breakpoints.Where(item => string.Equals(item.Path, path, StringComparison.OrdinalIgnoreCase)).ToArray();
-        if (inFile.Length == 0) return BreakpointMoves.None;
-        var lines = LineAnchors.Follow(before, after, inFile.Select(item => item.Line).ToArray());
+        var pins = Enumerable.Range(0, Pinned.Count).Where(at => string.Equals(Pinned[at].Path, path, StringComparison.OrdinalIgnoreCase)).ToArray();
+        if (inFile.Length + pins.Length == 0) return BreakpointMoves.None;
+        var lines = LineAnchors.Follow(before, after, [.. inFile.Select(item => item.Line), .. pins.Select(at => Pinned[at].Line)]);
         int lineCount = after.AsSpan().Count('\n') + 1;
         var taken = new HashSet<int>();
         var moves = BreakpointMoves.None;
+        for (int index = 0; index < pins.Length; index++)
+        {
+            var pin = Pinned[pins[index]];
+            int line = Math.Clamp(lines[inFile.Length + index], 1, lineCount);
+            if (line == pin.Line) continue;
+            Pinned[pins[index]] = pin with { Line = line };
+            moves |= BreakpointMoves.Moved;
+        }
         for (int index = 0; index < inFile.Length; index++)
         {
             int line = Math.Clamp(lines[index], 1, lineCount);
@@ -73,7 +87,7 @@ public sealed class BreakpointStore(string? directory = null)
         return moves;
     }
 
-    /// <summary>Files were renamed or moved: their breakpoints go with them. True when there were any.</summary>
+    /// <summary>Files were renamed or moved: their breakpoints and pinned expressions go with them. True when there were any.</summary>
     public bool FollowMoves(IReadOnlyList<FileMove> moves)
     {
         bool any = false;
@@ -81,6 +95,12 @@ public sealed class BreakpointStore(string? directory = null)
         {
             if (FileMoves.Follow(breakpoint.Path, moves) is not { } target) continue;
             breakpoint.Path = target;
+            any = true;
+        }
+        for (int index = 0; index < Pinned.Count; index++)
+        {
+            if (FileMoves.Follow(Pinned[index].Path, moves) is not { } target) continue;
+            Pinned[index] = Pinned[index] with { Path = target };
             any = true;
         }
         return any;
@@ -115,12 +135,13 @@ public sealed class BreakpointStore(string? directory = null)
         try
         {
             statePath = Path.Combine(directory, hash + ".json");
-            Breakpoints.Clear(); WatchExpressions.Clear(); FunctionBreakpoints.Clear(); ExceptionSettings = ExceptionBreakSettings.Default;
+            Breakpoints.Clear(); WatchExpressions.Clear(); Pinned.Clear(); FunctionBreakpoints.Clear(); ExceptionSettings = ExceptionBreakSettings.Default;
             if (!File.Exists(statePath)) return;
             var state = JsonSerializer.Deserialize<DebugWorkspaceState>(await SharedFile.ReadAllTextAsync(statePath));
             if (state is null) return;
             foreach (var item in state.Breakpoints) Breakpoints.Add(new BreakpointViewModel { Path = item.Path, Line = item.Line, Condition = item.Condition ?? "", Enabled = item.Enabled, HitCondition = item.HitCondition ?? "", LogMessage = item.LogMessage ?? "" });
             WatchExpressions.AddRange(state.Watches);
+            Pinned.AddRange(state.Pinned ?? []);
             // A file from before these settings has none, and keeps the behaviour it had: stop where your code leaves an exception unhandled.
             ExceptionSettings = state.Exceptions?.Normalized() ?? ExceptionBreakSettings.Default;
             foreach (var item in state.Functions ?? []) if (item.Name.Trim().Length > 0) FunctionBreakpoints.Add(new() { Name = item.Name.Trim(), Condition = item.Condition ?? "", Enabled = item.Enabled });
@@ -141,7 +162,7 @@ public sealed class BreakpointStore(string? directory = null)
             var temporary = statePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try
             {
-                await WriteFile(temporary, JsonSerializer.Serialize(new DebugWorkspaceState(ToModels(), WatchExpressions.ToArray(), ExceptionSettings, [.. FunctionBreakpoints.Select(item => item.ToModel())])));
+                await WriteFile(temporary, JsonSerializer.Serialize(new DebugWorkspaceState(ToModels(), WatchExpressions.ToArray(), ExceptionSettings, [.. FunctionBreakpoints.Select(item => item.ToModel())], [.. Pinned])));
                 File.Move(temporary, statePath, true);
             }
             finally { if (File.Exists(temporary)) File.Delete(temporary); }
@@ -149,7 +170,7 @@ public sealed class BreakpointStore(string? directory = null)
         finally { turn.Release(); }
     }
 
-    private sealed record DebugWorkspaceState(SourceBreakpoint[] Breakpoints, string[] Watches, ExceptionBreakSettings? Exceptions = null, FunctionBreakpoint[]? Functions = null);
+    private sealed record DebugWorkspaceState(SourceBreakpoint[] Breakpoints, string[] Watches, ExceptionBreakSettings? Exceptions = null, FunctionBreakpoint[]? Functions = null, PinnedExpression[]? Pinned = null);
 }
 
 /// <summary>What an edit did to a file's breakpoints.</summary>

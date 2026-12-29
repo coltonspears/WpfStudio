@@ -55,7 +55,7 @@ internal sealed class EditorHover
                 if (await vm.DataTipValueAsync(offset, token) is { } value)
                 {
                     if (token.IsCancellationRequested || vm != _owner.ViewModel || version != vm.State.Version) return;
-                    Show(parts = parts with { DataTipValue = value, AddWatch = vm.DataTipWatch });
+                    Show(parts = parts with { DataTipValue = value, AddWatch = vm.DataTipWatch, Pin = PinFor(vm, value.Name, position.Line) });
                 }
             }
             else if (await vm.DataTipAsync(offset, token) is { } dataTip)
@@ -84,6 +84,10 @@ internal sealed class EditorHover
         catch (OperationCanceledException) { }
         catch (Exception ex) { if (!token.IsCancellationRequested && vm == _owner.ViewModel) vm.LanguageStatus = ex.Message; }
     }
+
+    private static HoverPin? PinFor(ViewModels.EditorViewModel vm, string expression, int line) =>
+        vm is { DataTipPin: { } toggle, IsValuePinned: { } isPinned } ? new HoverPin(isPinned(expression, line), () => toggle(expression, line)) : null;
+
     public void OnMouseHoverStopped(object? sender, MouseEventArgs e)
     {
         // Moving onto the popup (to read or select from it) keeps it open.

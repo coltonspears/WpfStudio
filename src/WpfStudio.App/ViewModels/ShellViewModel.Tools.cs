@@ -147,6 +147,7 @@ public sealed partial class ShellViewModel
             case EditorAction.BreakpointHitCount: Breakpoints.HitCountCommand.Execute(null); break;
             case EditorAction.BreakpointLogMessage: Breakpoints.LogMessageCommand.Execute(null); break;
             case EditorAction.AddWatch: await Breakpoints.AddWatchCommand.ExecuteAsync(null); break;
+            case EditorAction.PinValue: await Breakpoints.PinValueCommand.ExecuteAsync(null); break;
             case EditorAction.DisableBreakpoint: await Breakpoints.DisableCommand.ExecuteAsync(null); break;
             case EditorAction.ShowBreakpoints: Breakpoints.ShowCommand.Execute(null); break;
             case EditorAction.RunToCursor: await RunToCursorCommand.ExecuteAsync(null); break;

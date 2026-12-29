@@ -111,6 +111,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
         }
         catch (Exception ex) when (ex is IOException or JsonException) { Error = "Could not load debug settings: " + ex.Message; }
         LoadExceptionSettings(store.ExceptionSettings);
+        ClearPinnedCommand.NotifyCanExecuteChanged();
     }
 
     public async Task LaunchAsync(DebugLaunchConfiguration configuration, CancellationToken cancellationToken = default)

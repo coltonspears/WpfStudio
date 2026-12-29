@@ -70,6 +70,19 @@ public sealed class DebuggerFlowTests
     });
 
     [Fact]
+    public Task PinnedExpressionsAreEvaluatedInTheFrame() => WithAttachedModelAsync("debug-step", async model =>
+    {
+        await Until(() => model.SelectedFrame is not null);
+        Assert.False(model.ClearPinnedCommand.CanExecute(null));
+        Assert.True(await model.TogglePinAsync(Source, 12, " x "));
+        Assert.True(model.IsPinned(Source, 12, "x"));
+        var values = await model.ReadPinnedAsync(model.SelectedFrame!, ["x", "y", "x"]);
+        Assert.Equal([("x", "value of x"), ("y", "value of y")], values!.Select(value => (value.Key, value.Value)));
+        Assert.False(await model.TogglePinAsync(Source, 12, "x"));
+        Assert.Empty(model.PinnedIn(Source));
+    });
+
+    [Fact]
     public Task VariablesExpandInPagesOfTwoHundred() => WithAttachedModelAsync("debug-step", async model =>
     {
         await Until(() => model.Locals.Count == 2);

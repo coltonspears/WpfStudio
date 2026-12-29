@@ -48,7 +48,25 @@ public static class DebugInlineValues
     /// </summary>
     public static (int First, int Last) RangeFor(string text, int stoppedLine)
     {
-        if (stoppedLine < 1) return (0, 0);
+        var (first, _) = MemberAround(text, ref stoppedLine);
+        return (Math.Max(first, stoppedLine - MaxLines + 1), stoppedLine);
+    }
+
+    /// <summary>
+    /// The first and last line of the member around the 1-based <paramref name="stoppedLine"/>, where a pinned expression means
+    /// what it meant when it was pinned: the whole file for top-level statements, and only the line itself in a type but outside
+    /// any block.
+    /// </summary>
+    public static (int First, int Last) MemberAround(string text, int stoppedLine) => MemberAround(text, ref stoppedLine);
+
+    // Leaves the stopped line within the text.
+    private static (int First, int Last) MemberAround(string text, ref int stoppedLine)
+    {
+        if (stoppedLine < 1)
+        {
+            stoppedLine = 0;
+            return (0, 0);
+        }
         var scopes = CSharpStickyScopes.Build(text);
         var lines = new LineStarts(text);
         stoppedLine = Math.Min(stoppedLine, lines.Count);
@@ -70,8 +88,8 @@ public static class DebugInlineValues
             member = index;
         }
         // Top-level statements have no member around them: they are read from the top of the file.
-        int first = member >= 0 ? scopes[member].HeaderLine : innermost < 0 ? 1 : stoppedLine;
-        return (Math.Max(first, stoppedLine - MaxLines + 1), stoppedLine);
+        if (member >= 0) return (scopes[member].HeaderLine, scopes[member].EndLine);
+        return innermost < 0 ? (1, lines.Count) : (stoppedLine, stoppedLine);
     }
 
     private static bool IsRegion(ReadOnlySpan<char> line) => line.TrimStart().StartsWith("#");

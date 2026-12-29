@@ -16,6 +16,7 @@ using WpfStudio.App.Controls;
 using WpfStudio.App.Features.Workbench;
 using WpfStudio.App.ViewModels;
 using WpfStudio.Contracts;
+using WpfStudio.Runtime.Debugging;
 
 namespace WpfStudio.App.Tests;
 
@@ -131,6 +132,22 @@ public sealed partial class ShellSmokeTests
         }
     }
 
+    /// <summary>Shows values in the first C# file as if the program had stopped halfway down it, one of them pinned. No debugger runs.</summary>
+    private static async Task PauseInTheCodeAsync(ShellViewModel shell)
+    {
+        if (shell.Documents.FirstOrDefault(document => document.IsCSharp) is not { } document) return;
+        shell.ActiveDocument = document;
+        var lines = document.State.Content.Split('\n');
+        int line = Array.FindLastIndex(lines, lines.Length / 2, text => text.TrimStart().StartsWith("var ", StringComparison.Ordinal));
+        if (line < 0) return;
+        var names = lines[Math.Max(0, line - 20)..(line + 1)].Select(text => text.Trim().Split(' ')).Where(words => words is ["var", _, "=", ..]).Select(words => words[1]).ToArray();
+        shell.DebugInlineReader = (_, _) => Task.FromResult<DebugInlineFrameValues?>(new(1, [.. names.Select(name => new DapVariable(name, "{Count = 3}", "", 0))], []));
+        shell.PinnedReader = (_, expressions, _) => Task.FromResult<IReadOnlyDictionary<string, string>?>(expressions.ToDictionary(expression => expression, _ => "3"));
+        await shell.Debugger.TogglePinAsync(document.State.Path, line + 1, names[^1] + ".Count");
+        shell.Debugger.IsStopped = true;
+        shell.Debugger.SelectedFrame = new DebugFrame(1, "Review", document.State.Path, line + 2);
+    }
+
     private static async Task ShowIntermediateLanguageAsync(ShellViewModel shell, double place)
     {
         if (shell.Documents.FirstOrDefault(tab => tab.IsCSharp) is not { } file) return;
@@ -236,6 +253,13 @@ public sealed partial class ShellSmokeTests
         foreach (var (time, member) in new[] { ("", 0.3), (" again", 0.6) })
             yield return new("Show IL" + time, () => _ = ShowIntermediateLanguageAsync(shell, member), () => shell.CloseActiveCommand.Execute(null),
                 () => shell.ActiveDocument?.FileName.EndsWith(".il", StringComparison.Ordinal) == true);
+        yield return new("Paused in the code", () => PauseInTheCodeAsync(shell).Forget(_ => { }), () =>
+        {
+            shell.Debugger.IsStopped = false;
+            shell.Debugger.ClearPinnedCommand.Execute(null);
+            shell.DebugInlineReader = null;
+            shell.PinnedReader = null;
+        }, () => shell.ActiveDocument?.DebugInlineNotes is { Count: > 0 });
         yield return new("Full screen", () => shell.IsFullScreen = true, () => shell.IsFullScreen = false);
         yield return new("Tool panes away", () => shell.ToggleToolPanesCommand.Execute(null), () => shell.ToggleToolPanesCommand.Execute(null));
         yield return new("Find in selection", () =>

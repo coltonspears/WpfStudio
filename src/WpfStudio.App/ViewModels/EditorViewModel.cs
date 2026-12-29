@@ -18,7 +18,7 @@ namespace WpfStudio.App.ViewModels;
 
 /// <summary>The new name for a symbol, and whether to show every change before making it.</summary>
 public sealed record RenameAnswer(string Name, bool Review);
-public enum EditorAction { Definition, Implementation, References, RunTest, DebugTest, Rename, Format, OrganizeUsings, UseVar, UseExplicitType, ToggleBreakpoint, BreakpointSettings, BreakpointCondition, BreakpointHitCount, BreakpointLogMessage, AddWatch, DisableBreakpoint, ShowBreakpoints, SwitchRelated, InsertProperty, InsertCommand, InsertSnippet, SendToAgent, OpenDesigner, Callers, RunToCursor }
+public enum EditorAction { Definition, Implementation, References, RunTest, DebugTest, Rename, Format, OrganizeUsings, UseVar, UseExplicitType, ToggleBreakpoint, BreakpointSettings, BreakpointCondition, BreakpointHitCount, BreakpointLogMessage, AddWatch, PinValue, DisableBreakpoint, ShowBreakpoints, SwitchRelated, InsertProperty, InsertCommand, InsertSnippet, SendToAgent, OpenDesigner, Callers, RunToCursor }
 public sealed record BreakpointMarker(int Line, bool Enabled, bool Bound, string Condition, string Status, string HitCondition = "", string LogMessage = "")
 {
     public bool IsTracepoint => LogMessage.Length > 0;
@@ -611,6 +611,13 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
     public Func<string, CancellationToken, Task<WpfStudio.Runtime.Debugging.DebugVariableViewModel?>>? DataTipValueEvaluator { get; set; }
     /// <summary>Adds an expression to the debugger's watches, from a data tip; set by the shell.</summary>
     public Func<string, Task>? DataTipWatch { get; set; }
+
+    /// <summary>Keeps an expression's value shown on a 1-based line, or takes it off, from a data tip; set by the shell. Answers whether it is kept now.</summary>
+    public Func<string, int, Task<bool>>? DataTipPin { get; set; }
+
+    /// <summary>Whether an expression's value is kept on a 1-based line; set by the shell.</summary>
+    public Func<string, int, bool>? IsValuePinned { get; set; }
+
     public async Task<WpfStudio.Runtime.Debugging.DebugVariableViewModel?> DataTipValueAsync(int offset, CancellationToken token = default)
     {
         if (DataTipValueEvaluator is not { } evaluate || DebugExpressionAt(offset) is not { } expression) return null;
