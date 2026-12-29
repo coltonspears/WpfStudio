@@ -39,6 +39,26 @@ public sealed class ToolbarRowTests
     });
 
     [Fact]
+    public Task ACaptionThatFillsIsShownWholeOrNotAtAll() => WpfTest.RunAsync(() =>
+    {
+        var row = new ToolbarRow();
+        var caption = new TextBlock { Text = "47 projects", TextTrimming = TextTrimming.CharacterEllipsis };
+        ToolbarRow.SetFills(caption, true);
+        ToolbarRow.SetHides(caption, true);
+        var end = new Border { Width = 40 };
+        row.Children.Add(caption);
+        row.Children.Add(end);
+
+        Arrange(row, 300);
+        Assert.Equal(0, Left(caption, row));
+        Assert.Equal(260, Left(end, row));
+
+        Arrange(row, 70);
+        Assert.True(Left(caption, row) < 0);
+        Assert.Equal(30, Left(end, row));
+    });
+
+    [Fact]
     public Task FillsBetweenItsLimits() => WpfTest.RunAsync(() =>
     {
         var row = new ToolbarRow();

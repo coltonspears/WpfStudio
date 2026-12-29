@@ -40,6 +40,7 @@ public static class DockingBehavior
         private readonly Dictionary<string, object> staticContent = new(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, string> staticTitles = new(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<IDocumentTab> closing = [];
+        private readonly LentHeights heights;
         private byte[]? defaultLayout;
         private object? welcomeContent;
         private bool restoring;
@@ -47,6 +48,7 @@ public static class DockingBehavior
         public Context(DockingManager manager, ShellViewModel shell)
         {
             this.manager = manager; this.shell = shell;
+            heights = new(() => manager.ActualHeight);
             manager.Loaded += Loaded;
             manager.DocumentClosing += DocumentClosing;
             manager.ActiveContentChanged += ActiveChanged;
@@ -215,14 +217,7 @@ public static class DockingBehavior
             if (tool is null) return;
             if (tool.IsHidden) tool.Show();
             if (tool.IsAutoHidden) tool.ToggleAutoHide();
-            if (tool.Parent is LayoutAnchorablePane home)
-            {
-                // Room for a few tasks and the New task form beside them, or for a failure and the tests around it.
-                if (id is Workbenches.Tasks or Workbenches.Tests) GiveHeight(home, 340);
-                else if (id == Workbenches.Debugger) GiveHeight(home, 320);
-                else if (id == Workbenches.Designer) GiveHeight(home, 500);
-                else if (id == Workbenches.LiveInspection) GiveHeight(home, 420);
-            }
+            if (tool.Parent is LayoutAnchorablePane home) heights.Give(home, id);
             tool.IsSelected = true; tool.IsActive = true;
         }
         // One pane of each group that ToggleToolPanes put away, and the layout from before, which is what gets saved meanwhile.
@@ -258,12 +253,6 @@ public static class DockingBehavior
             beforePutAway = null;
         }
 
-        /// <summary>Makes a pane at least this high, but leaves the documents above it close to half of a small window.</summary>
-        private void GiveHeight(LayoutAnchorablePane pane, double height)
-        {
-            if (manager.ActualHeight > 0) height = Math.Min(height, manager.ActualHeight * 0.55);
-            if (!pane.DockHeight.IsAbsolute || pane.DockHeight.Value < height) pane.DockHeight = new GridLength(height);
-        }
         private void Save()
         {
             try

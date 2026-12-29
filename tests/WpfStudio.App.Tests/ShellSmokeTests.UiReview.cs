@@ -98,7 +98,8 @@ public sealed partial class ShellSmokeTests
         await SettleReviewAsync(3000);
 
         await RunAsync(new("Workspace", () => { }, () => { }));
-        foreach (var id in Workbenches.All)
+        // The Start page is a document that comes by itself when no other is open.
+        foreach (var id in Workbenches.All.Where(id => id != Workbenches.Welcome))
         {
             await RunAsync(new("Pane " + id, () => shell.ShowToolCommand.Execute(id), () => { }));
             await RunAsync(new("Pane " + id, () => shell.ShowToolCommand.Execute(id), () => { }), " again");

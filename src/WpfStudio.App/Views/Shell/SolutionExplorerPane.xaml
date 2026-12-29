@@ -30,7 +30,7 @@
   </UserControl.Resources>
   <DockPanel Background="{DynamicResource SurfaceBrush}">
     <c:ToolbarRow DockPanel.Dock="Top" Margin="12,0,6,4" Height="28">
-      <TextBlock c:ToolbarRow.Fills="True" Text="{Binding ProjectsSummary}" ToolTip="{Binding WorkspaceSummary}" Foreground="{DynamicResource SubtleBrush}" FontSize="11" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+      <TextBlock c:ToolbarRow.Fills="True" c:ToolbarRow.Hides="True" Text="{Binding ProjectsSummary}" ToolTip="{Binding WorkspaceSummary}" Foreground="{DynamicResource SubtleBrush}" FontSize="11" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
       <Button Style="{StaticResource QuietButton}" Content="Load all" Command="{Binding LoadAllProjectsCommand}" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center"
               ToolTip="Load every project of the solution" Visibility="{Binding IsPartiallyLoaded, Converter={StaticResource BooleanToVisibility}}" />
       <ToggleButton Style="{StaticResource ToolbarToggle}" c:Ui.Icon="Pin" IsChecked="{Binding Explorer.ShowOnlyPinned}" ToolTip="Show only pinned projects" AutomationProperties.Name="Show only pinned projects" Height="26"

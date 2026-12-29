@@ -18,7 +18,10 @@ public sealed class ToolbarRow : Panel
     public static int GetGivesWay(DependencyObject target) => (int)target.GetValue(GivesWayProperty);
     public static void SetGivesWay(DependencyObject target, int value) => target.SetValue(GivesWayProperty, value);
 
-    /// <summary>Stepping aside means leaving the row. For captions and the like: a command that is hidden cannot be found.</summary>
+    /// <summary>
+    /// Stepping aside means leaving the row. For captions and the like: a command that is hidden cannot be found. A child that fills
+    /// as well is shown whole or not at all, its place staying empty: the first letters of a number of projects say nothing.
+    /// </summary>
     public static readonly DependencyProperty HidesProperty = DependencyProperty.RegisterAttached("Hides", typeof(bool), typeof(ToolbarRow),
         new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsParentMeasure));
     public static bool GetHides(DependencyObject target) => (bool)target.GetValue(HidesProperty);
@@ -35,7 +38,7 @@ public sealed class ToolbarRow : Panel
 
     // Children that left the row in the last measure.
     private readonly HashSet<UIElement> _hidden = [];
-    // The width the content of each left-aligned child that fills would like, in the last measure.
+    // The width the content of each child that fills would like, in the last measure, where that matters.
     private readonly Dictionary<UIElement, double> _wanted = [];
 
     protected override Size MeasureOverride(Size available)
@@ -64,7 +67,7 @@ public sealed class ToolbarRow : Panel
         }
 
         _wanted.Clear();
-        foreach (var child in children.OfType<FrameworkElement>().Where(child => GetFills(child) && child.HorizontalAlignment == HorizontalAlignment.Left))
+        foreach (var child in children.OfType<FrameworkElement>().Where(child => GetFills(child) && (GetHides(child) || child.HorizontalAlignment == HorizontalAlignment.Left)))
         {
             child.Measure(unbounded);
             _wanted[child] = child.DesiredSize.Width;
@@ -88,7 +91,8 @@ public sealed class ToolbarRow : Panel
                 continue;
             }
             var width = shares.GetValueOrDefault(child, child.DesiredSize.Width);
-            child.Arrange(new Rect(left, 0, width, final.Height));
+            var whole = !GetFills(child) || !GetHides(child) || _wanted.GetValueOrDefault(child) <= width + 0.5;
+            child.Arrange(new Rect(whole ? left : -20_000, 0, width, final.Height));
             left += width;
         }
         return final;
@@ -116,7 +120,7 @@ public sealed class ToolbarRow : Panel
     private double Most(UIElement child)
     {
         var limit = child is FrameworkElement element ? element.MaxWidth + element.Margin.Left + element.Margin.Right : double.PositiveInfinity;
-        return Math.Min(limit, _wanted.GetValueOrDefault(child, double.PositiveInfinity));
+        return child is FrameworkElement { HorizontalAlignment: HorizontalAlignment.Left } ? Math.Min(limit, _wanted.GetValueOrDefault(child, double.PositiveInfinity)) : limit;
     }
 
     private static void SetCompact(UIElement child, bool compact)
