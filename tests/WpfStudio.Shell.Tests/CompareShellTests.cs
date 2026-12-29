@@ -40,6 +40,26 @@ public sealed class CompareShellTests
     }
 
     [Fact]
+    public async Task TwoFilesSelectedInSolutionExplorerAreComparedWithEachOther()
+    {
+        var shown = new List<CompareSessionViewModel>();
+        await using var test = Create(new ComparePicker(), shown);
+        string[] paths = [await WriteAsync(test, "Old.cs", "class Old;\n"), await WriteAsync(test, "New.cs", "class New;\n")];
+        test.Shell.Explorer.ShowFiles(test.Root, paths);
+        var files = test.Shell.Explorer.Nodes.Where(node => paths.Contains(node.Path)).ToDictionary(node => node.Name);
+        test.Shell.Explorer.SelectAlone(files["Old.cs"]);
+        await test.Shell.CompareSelectedFilesCommand.ExecuteAsync(null);
+        Assert.Empty(shown);
+
+        test.Shell.Explorer.Toggle(files["New.cs"]);
+        await test.Shell.CompareSelectedFilesCommand.ExecuteAsync(null);
+        Assert.Equal("Old.cs ↔ New.cs", Assert.Single(shown).Title);
+
+        await test.Shell.Explorer.OpenSeveralCommand.ExecuteAsync(null);
+        Assert.Equal(paths, test.Shell.Documents.Select(document => document.State.Path));
+    }
+
+    [Fact]
     public async Task ClipboardIsComparedWithTheEditorTextAndLabelledAsSuch()
     {
         var shown = new List<CompareSessionViewModel>();

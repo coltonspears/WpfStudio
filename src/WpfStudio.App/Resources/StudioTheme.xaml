@@ -893,6 +893,8 @@
      <MultiTrigger.Conditions><Condition Property="IsSelected" Value="True"/><Condition Property="IsSelectionActive" Value="True"/></MultiTrigger.Conditions>
      <Setter TargetName="Row" Property="Background" Value="{DynamicResource SelectionBrush}"/>
     </MultiTrigger>
+    <!-- One of several that are selected in Solution Explorer; the tree itself knows of one. -->
+    <Trigger Property="b:ExplorerMarks.IsMarked" Value="True"><Setter TargetName="Row" Property="Background" Value="{DynamicResource SelectionBrush}"/></Trigger>
    </ControlTemplate.Triggers>
   </ControlTemplate></Setter.Value></Setter>
   <Setter Property="ItemsPanel"><Setter.Value><ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate></Setter.Value></Setter>

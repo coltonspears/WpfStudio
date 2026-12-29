@@ -27,6 +27,21 @@
         <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
       </DockPanel>
     </HierarchicalDataTemplate>
+    <!-- In place of the tree's own menu while several files or folders are selected. -->
+    <ContextMenu x:Key="SeveralMenu" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+      <MenuItem Header="{Binding Explorer.SeveralLabel}" IsEnabled="False" />
+      <Separator />
+      <MenuItem Header="Open" c:Ui.Icon="File" Command="{Binding Explorer.OpenSeveralCommand}" InputGestureText="Enter" />
+      <MenuItem Header="Compare with each other" c:Ui.Icon="Diff" Command="{Binding CompareSelectedFilesCommand}" Visibility="{Binding Explorer.HasTwoFiles, Converter={StaticResource BooleanToVisibility}}" />
+      <MenuItem Header="Add to file group…" c:Ui.Icon="Pin" Command="{Binding FileGroups.AddSelectedCommand}" />
+      <Separator />
+      <MenuItem Header="Cut" Command="{Binding Explorer.CutItemCommand}" InputGestureText="Ctrl+X" />
+      <MenuItem Header="Copy" c:Ui.Icon="Copy" Command="{Binding Explorer.CopyItemCommand}" InputGestureText="Ctrl+C" />
+      <MenuItem Header="Delete" c:Ui.Icon="Trash" Command="{Binding Explorer.DeleteCommand}" InputGestureText="Del" />
+      <Separator />
+      <MenuItem Header="Copy full paths" c:Ui.Icon="Link" Command="{Binding Explorer.CopySelectedPathCommand}" />
+      <MenuItem Header="Copy relative paths" Command="{Binding Explorer.CopyRelativePathCommand}" />
+    </ContextMenu>
   </UserControl.Resources>
   <DockPanel Background="{DynamicResource SurfaceBrush}">
     <c:ToolbarRow DockPanel.Dock="Top" Margin="12,0,6,4" Height="28">
@@ -109,7 +124,7 @@
     </Border>
     <Grid>
       <TextBlock Text="{Binding Explorer.NoMatchesText}" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center" Margin="0,24,0,0" Visibility="{Binding Explorer.ShowNoMatches, Converter={StaticResource BooleanToVisibility}}" />
-      <TreeView x:Name="ExplorerTree" ContextMenuOpening="RefreshFileClipboard" b:Interaction.SelectOnRightClick="True" ItemsSource="{Binding Explorer.Nodes}" b:Interaction.ActivateCommand="{Binding OpenNodeCommand}" b:TreeClicks.Command="{Binding PreviewNodeCommand}" b:Interaction.TrackSelection="True" b:Interaction.SelectionSource="{Binding Explorer.SelectedNode, Mode=TwoWay}">
+      <TreeView x:Name="ExplorerTree" ContextMenuOpening="PrepareMenu" b:ExplorerMarks.Explorer="{Binding Explorer}" b:Interaction.SelectOnRightClick="True" ItemsSource="{Binding Explorer.Nodes}" b:Interaction.ActivateCommand="{Binding OpenNodeCommand}" b:TreeClicks.Command="{Binding PreviewNodeCommand}" b:Interaction.TrackSelection="True" b:Interaction.SelectionSource="{Binding Explorer.SelectedNode, Mode=TwoWay}">
         <TreeView.ContextMenu>
           <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
             <MenuItem Header="Build" c:Ui.Icon="Build" Command="{Binding BuildSelectedCommand}" Visibility="{Binding Explorer.SelectedNode.CanBuild, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
@@ -185,9 +200,11 @@
           <Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
             <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
             <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
+            <Setter Property="b:ExplorerMarks.IsMarked" Value="{Binding IsMarked}" />
           </Style>
         </TreeView.ItemContainerStyle>
         <TreeView.InputBindings>
+          <KeyBinding Key="Return" Command="{Binding Explorer.OpenSeveralCommand}" />
           <KeyBinding Key="F2" Command="{Binding Explorer.RenameCommand}" />
           <KeyBinding Key="Delete" Command="{Binding Explorer.DeleteCommand}" />
           <KeyBinding Key="X" Modifiers="Control" Command="{Binding Explorer.CutItemCommand}" />

@@ -80,6 +80,8 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
     IReadOnlyDictionary<string, string> IWorkbenchHost.OpenDocumentTexts() => Documents.ToDictionary(d => d.State.Path, d => d.State.Content, StringComparer.OrdinalIgnoreCase);
     (string Path, int Line)? IWorkbenchHost.ActiveLocation => ActiveDocument is { } active ? (active.State.Path, active.State.CaretLine) : Images.Active is { } image ? (image.FilePath, 1) : null;
     string? IWorkbenchHost.SelectedExplorerFile => Explorer.SelectedNode is { Kind: ExplorerNodeKind.File, Path.Length: > 0 } node ? node.Path : null;
+    IReadOnlyList<string> IWorkbenchHost.SelectedExplorerFiles => SelectedExplorerFiles;
+    private IReadOnlyList<string> SelectedExplorerFiles => [.. Explorer.SelectedNodes.Where(node => node.Kind == ExplorerNodeKind.File && node.Path.Length > 0).Select(node => node.Path)];
     IUserDialogService IWorkbenchHost.Dialogs => _dialogs;
     CancellationToken IWorkbenchHost.Lifetime => _lifetime.Token;
     Task IWorkbenchHost.GuardAsync(Func<Task> action) => GuardAsync(action);

@@ -57,6 +57,8 @@ public sealed partial class ExplorerNode : ObservableObject
     public ObservableCollection<ExplorerNode> Children { get; } = [];
     [ObservableProperty] public partial bool IsExpanded { get; set; }
     [ObservableProperty] public partial bool IsSelected { get; set; }
+    /// <summary>One of several that are selected at once.</summary>
+    [ObservableProperty] public partial bool IsMarked { get; set; }
     partial void OnIsExpandedChanged(bool value)
     {
         if (!value || _load == null) return;

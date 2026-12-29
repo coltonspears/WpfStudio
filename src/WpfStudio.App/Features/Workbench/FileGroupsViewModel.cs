@@ -84,7 +84,7 @@ public sealed partial class FileGroupsViewModel : ObservableObject
     });
     [RelayCommand] private void AddActive() => PickGroup("Add file to a group", _host.ActiveLocation is { } active ? [active.Path] : []);
     [RelayCommand] private void AddOpenTabs() => PickGroup("Pin open tabs as a group", _host.OpenDocumentPaths);
-    [RelayCommand] private void AddSelected() => PickGroup("Add to a file group", _host.SelectedExplorerFile is { Length: > 0 } path ? [path] : []);
+    [RelayCommand] private void AddSelected() => PickGroup("Add to a file group", _host.SelectedExplorerFiles);
 
     /// <summary>Opens every file of the group that still exists, leaving other tabs open.</summary>
     [RelayCommand] private Task OpenGroupAsync(FileGroupViewModel? group) => group == null ? Task.CompletedTask : _host.GuardAsync(async () =>

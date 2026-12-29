@@ -80,7 +80,13 @@ public sealed partial class SolutionExplorerViewModel : ObservableObject
 
     // ------------------------------------------------------------------ Context menu
     [RelayCommand] private Task RevealSelectedAsync() => _host.GuardAsync(() => { if (SelectedNode is { Path.Length: > 0 } node) _desktop.Reveal(node.Path); return Task.CompletedTask; });
-    [RelayCommand] private void CopySelectedPath() { if (SelectedNode is { Path.Length: > 0 } node && !_clipboard.TrySetText(node.Path)) _host.ReportStatus("Another application is using the clipboard. Try again."); }
+    [RelayCommand]
+    private void CopySelectedPath()
+    {
+        var paths = SelectedPaths();
+        CopyLines(paths, paths.Count == 1 ? null : $"{paths.Count} paths");
+    }
+
     /// <summary>What <see cref="EditProjectCommand"/> opens for the selected node.</summary>
     public string EditFileLabel => SelectedNode?.Kind == ExplorerNodeKind.Solution ? "Edit solution file" : "Edit project file";
     /// <summary>Opens the solution file on the solution's own node, else the selected node's project file, or the startup project's when nothing is selected.</summary>
@@ -111,6 +117,7 @@ public sealed partial class SolutionExplorerViewModel : ObservableObject
     public void Rebuild(bool keepState)
     {
         var state = ExplorerNode.CaptureState(Nodes);
+        var marked = _marked.ToArray();
         Nodes.Clear();
         ApplyStoredNesting();
         if (_projects.Count > 0) _looseFiles = null;
@@ -127,6 +134,7 @@ public sealed partial class SolutionExplorerViewModel : ObservableObject
         // A filtered tree shows every match; the unfiltered layout comes back when the filter is cleared.
         if (filter.Length > 0) ExplorerNode.ExpandAll(Nodes);
         else if (keepState) ExplorerNode.RestoreState(Nodes, state);
+        if (filter.Length > 0 || keepState) MarkAgain(marked);
     }
 
     /// <summary>

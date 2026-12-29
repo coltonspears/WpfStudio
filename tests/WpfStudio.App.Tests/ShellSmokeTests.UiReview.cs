@@ -16,6 +16,7 @@ using WpfStudio.App.Controls.Editor;
 using WpfStudio.App.Controls;
 using WpfStudio.App.Features.Workbench;
 using WpfStudio.App.ViewModels;
+using WpfStudio.App.Views.Shell;
 using WpfStudio.Contracts;
 using WpfStudio.Runtime.Debugging;
 
@@ -124,6 +125,31 @@ public sealed partial class ShellSmokeTests
             await File.WriteAllTextAsync(Path.Combine(folder, "process.txt"), Environment.ProcessId.ToString(CultureInfo.InvariantCulture));
             await Task.Delay(TimeSpan.FromSeconds(idleSeconds));
         }
+    }
+
+    /// <summary>Presses rows of Solution Explorer with Shift and Ctrl held, as a hand would, and checks what the tree then has.</summary>
+    private static void SelectSeveralFiles(Window window, ShellViewModel shell)
+    {
+        shell.ShowToolCommand.Execute(Workbenches.Explorer);
+        var tree = Descendants<TreeView>(window).First(item => item.Name == "ExplorerTree");
+        var explorer = shell.Explorer;
+        explorer.Nodes[0].IsExpanded = true;
+        tree.UpdateLayout();
+        var files = explorer.Nodes[0].Children.Where(child => child.Kind == ExplorerNodeKind.File).Take(4).ToArray();
+        Press(files[0], ModifierKeys.None);
+        TreeRows.RowOf(tree, [explorer.Nodes[0], files[0]])!.Focus();
+        Press(files[2], ModifierKeys.Shift);
+        Assert.Equal(files.Take(3), explorer.SelectedNodes);
+        Assert.Same(files[2], tree.SelectedItem);
+        Assert.True(ExplorerMarks.Key(tree, explorer, Key.Down, ModifierKeys.Shift));
+        Assert.Equal(files, explorer.SelectedNodes);
+        Press(files[1], ModifierKeys.Control);
+        ExplorerMarks.Release(explorer, files[1], ModifierKeys.Control);
+        Assert.Equal([files[0], files[2], files[3]], explorer.SelectedNodes);
+        Assert.True(files[0].IsMarked && !files[1].IsMarked && !files[1].IsSelected);
+
+        void Press(ExplorerNode node, ModifierKeys modifiers) =>
+            ExplorerMarks.Press(tree, explorer, TreeRows.RowOf(tree, [explorer.Nodes[0], node])!, node, modifiers);
     }
 
     /// <summary>Clicks two files of the first project in Solution Explorer, one after the other.</summary>
@@ -356,6 +382,20 @@ public sealed partial class ShellSmokeTests
         }, () => shell.ActiveDocument?.DebugInlineNotes is { Count: > 0 });
         yield return new("Values of a stop", () => ShowValues(shell, 0), () =>
         {
+        });
+        yield return new("Several files selected", () => SelectSeveralFiles(window, shell), shell.Explorer.ForgetSeveral);
+        yield return new("Menu of several files", () =>
+        {
+            SelectSeveralFiles(window, shell);
+            var pane = Descendants<SolutionExplorerPane>(window).First();
+            var menu = (ContextMenu)pane.FindResource("SeveralMenu");
+            menu.PlacementTarget = Descendants<TreeView>(pane).First(item => item.Name == "ExplorerTree");
+            menu.Placement = PlacementMode.Center;
+            menu.IsOpen = true;
+        }, () =>
+        {
+            ((ContextMenu)Descendants<SolutionExplorerPane>(window).First().FindResource("SeveralMenu")).IsOpen = false;
+            shell.Explorer.ForgetSeveral();
         });
         yield return new("Search results", () => SearchTwiceAsync(shell).Forget(_ => { }), () => { }, () => shell.HasEarlierResults && !shell.IsSearching);
         yield return new("Breakpoints", () => ShowBreakpoints(shell), () => shell.Debugger.Breakpoints.Clear());

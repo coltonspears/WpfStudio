@@ -23,6 +23,8 @@ public interface IWorkbenchHost
     (string Path, int Line)? ActiveLocation { get; }
     /// <summary>The file selected in Solution Explorer; null when the selection is not a file.</summary>
     string? SelectedExplorerFile { get; }
+    /// <summary>The files selected in Solution Explorer, which can be several.</summary>
+    IReadOnlyList<string> SelectedExplorerFiles => SelectedExplorerFile is { Length: > 0 } path ? [path] : [];
     IUserDialogService Dialogs { get; }
     /// <summary>Cancelled when the shell shuts down.</summary>
     CancellationToken Lifetime { get; }

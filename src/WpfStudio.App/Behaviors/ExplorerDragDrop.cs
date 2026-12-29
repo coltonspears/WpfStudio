@@ -23,10 +23,13 @@ public static class ExplorerDragDrop
     private static void DropCommandChanged(DependencyObject owner, DependencyPropertyChangedEventArgs args)
     {
         if (owner is not TreeView tree) return;
-        tree.PreviewMouseLeftButtonDown -= OnMouseDown; tree.PreviewMouseMove -= OnMouseMove; tree.DragOver -= OnDragOver; tree.Drop -= OnDrop;
+        // Also after a press that selects several, which the tree itself does not get.
+        tree.RemoveHandler(UIElement.PreviewMouseLeftButtonDownEvent, new MouseButtonEventHandler(OnMouseDown));
+        tree.PreviewMouseMove -= OnMouseMove; tree.DragOver -= OnDragOver; tree.Drop -= OnDrop;
         tree.AllowDrop = args.NewValue is not null;
         if (args.NewValue is null) return;
-        tree.PreviewMouseLeftButtonDown += OnMouseDown; tree.PreviewMouseMove += OnMouseMove; tree.DragOver += OnDragOver; tree.Drop += OnDrop;
+        tree.AddHandler(UIElement.PreviewMouseLeftButtonDownEvent, new MouseButtonEventHandler(OnMouseDown), handledEventsToo: true);
+        tree.PreviewMouseMove += OnMouseMove; tree.DragOver += OnDragOver; tree.Drop += OnDrop;
     }
 
     private static void OnMouseDown(object sender, MouseButtonEventArgs args) =>
@@ -40,7 +43,10 @@ public static class ExplorerDragDrop
         if (Math.Abs(moved.X) < SystemParameters.MinimumHorizontalDragDistance && Math.Abs(moved.Y) < SystemParameters.MinimumVerticalDragDistance) return;
         tree.SetValue(DragStartProperty, null);
         if (NodeAt(args.OriginalSource) is not { IsProjectItem: true } node) return;
-        DragDrop.DoDragDrop(tree, new DataObject(Format, node), DragDropEffects.Move | DragDropEffects.Copy);
+        ExplorerMarks.ForgetPress(tree);
+        // An array of its own: the selection can change while the drag goes on.
+        ExplorerNode[] dragged = [.. ExplorerMarks.GetExplorer(tree)?.DraggedWith(node) ?? [node]];
+        DragDrop.DoDragDrop(tree, new DataObject(Format, dragged), DragDropEffects.Move | DragDropEffects.Copy);
     }
 
     private static void OnDragOver(object sender, DragEventArgs args)
@@ -51,7 +57,7 @@ public static class ExplorerDragDrop
             args.Handled = true;
             return;
         }
-        args.Effects = Target(args) is { } target && args.Data.GetData(Format) is ExplorerNode dragged && !ReferenceEquals(dragged, target)
+        args.Effects = Target(args) is { } target && args.Data.GetData(Format) is ExplorerNode[] dragged && !dragged.Contains(target)
             ? (args.KeyStates.HasFlag(DragDropKeyStates.ControlKey) ? DragDropEffects.Copy : DragDropEffects.Move) : DragDropEffects.None;
         args.Handled = true;
     }
@@ -70,8 +76,8 @@ public static class ExplorerDragDrop
             });
             return;
         }
-        if (Target(args) is not { } target || args.Data.GetData(Format) is not ExplorerNode dragged || ReferenceEquals(dragged, target)) return;
-        var drop = new ExplorerDrop([dragged], target, args.KeyStates.HasFlag(DragDropKeyStates.ControlKey));
+        if (Target(args) is not { } target || args.Data.GetData(Format) is not ExplorerNode[] dragged || dragged.Contains(target)) return;
+        var drop = new ExplorerDrop(dragged, target, args.KeyStates.HasFlag(DragDropKeyStates.ControlKey));
         if (GetDropCommand((TreeView)sender) is { } command && command.CanExecute(drop)) command.Execute(drop);
     }
 

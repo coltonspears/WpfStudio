@@ -1,5 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using WpfStudio.App.Features.Workbench;
@@ -23,8 +25,21 @@ public partial class SolutionExplorerPane : UserControl
     /// <summary>Typing filters the list of projects as soon as it opens.</summary>
     private void FocusProjectFilter(object? sender, EventArgs e) => ProjectFilter.Focus();
 
-    /// <summary>Files may have been copied in File Explorer since the menu was open last.</summary>
-    private void RefreshFileClipboard(object sender, ContextMenuEventArgs e) => _explorer?.RefreshFileClipboard();
+    private void PrepareMenu(object sender, ContextMenuEventArgs e)
+    {
+        // Files may have been copied in File Explorer since the menu was open last.
+        _explorer?.RefreshFileClipboard();
+        if (_explorer is not { HasSeveral: true }) return;
+        e.Handled = true;
+        var menu = (ContextMenu)FindResource("SeveralMenu");
+        menu.PlacementTarget = ExplorerTree;
+        // Opened with the keyboard, it goes to the row that has it.
+        var isAtPointer = e.CursorLeft >= 0;
+        menu.Placement = isAtPointer ? PlacementMode.MousePoint : PlacementMode.Bottom;
+        if (!isAtPointer && Keyboard.FocusedElement is TreeViewItem row) menu.PlacementRectangle = new Rect(row.TranslatePoint(new Point(24, 0), ExplorerTree), new Size(1, 26));
+        else menu.PlacementRectangle = Rect.Empty;
+        menu.IsOpen = true;
+    }
 
     private void Attach(SolutionExplorerViewModel? explorer)
     {

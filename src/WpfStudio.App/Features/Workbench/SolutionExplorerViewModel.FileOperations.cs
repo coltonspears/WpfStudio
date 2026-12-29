@@ -27,7 +27,7 @@ public sealed record ExplorerDrop(IReadOnlyList<ExplorerNode> Items, ExplorerNod
 public sealed partial class SolutionExplorerViewModel
 {
     private ExplorerTreePatch? _patch;
-    private (IReadOnlyList<string> Paths, bool Cut, string? ProjectPath)? _fileClipboard;
+    private (IReadOnlyList<(string Path, string? ProjectPath)> Items, bool Cut)? _fileClipboard;
     // What the Windows clipboard held right after that. Files copied elsewhere since are newer, and are what Paste means.
     private IReadOnlyList<string> _windowsClipboardThen = [];
     private readonly Dictionary<string, ScaffoldProjectContext?> _projectContexts = new(StringComparer.OrdinalIgnoreCase);
@@ -151,6 +151,11 @@ public sealed partial class SolutionExplorerViewModel
     // ------------------------------------------------------------------ Rename
     [RelayCommand] private Task RenameAsync() => _host.GuardAsync(async () =>
     {
+        if (HasSeveral)
+        {
+            _host.ReportStatus("Select one file or folder to rename");
+            return;
+        }
         if (SelectedNode is { IsLinkedItem: true } linked) { RequireOwnItems([(linked.Path, linked.ProjectPath)], "renamed"); return; }
         if (SelectedNode is not { IsProjectItem: true } node) { _host.ReportStatus("Select a file or folder to rename"); return; }
         RequireOwnItems([(node.Path, node.ProjectPath)], "renamed");
@@ -242,13 +247,15 @@ public sealed partial class SolutionExplorerViewModel
     // ------------------------------------------------------------------ Delete
     [RelayCommand] private Task DeleteAsync() => _host.GuardAsync(async () =>
     {
-        if (SelectedNode is { IsLinkedItem: true } linked) { RequireOwnItems([(linked.Path, linked.ProjectPath)], "deleted"); return; }
-        if (SelectedNode is not { IsProjectItem: true } node) { _host.ReportStatus("Select a file or folder to delete"); return; }
+        var nodes = SelectedNodes;
+        RequireOwnItems(nodes.Where(node => node.IsLinkedItem).Select(node => (node.Path, node.ProjectPath)), "deleted");
+        if (nodes.Count == 0 || nodes.Any(node => !node.IsProjectItem)) { _host.ReportStatus("Select a file or folder to delete"); return; }
         var host = FileHost;
         var boundary = Boundary();
-        var plan = FileMoves.Deletion([node.Path], FileProbe.Disk);
+        var plan = FileMoves.Deletion(nodes.Select(node => node.Path), FileProbe.Disk);
         if (plan.Problem is { } problem) throw new InvalidOperationException(problem);
-        RequireOwnItems(plan.Paths.Select(path => (path, node.ProjectPath)), "deleted");
+        // The files that go along with one, such as its code-behind, belong to the same project.
+        RequireOwnItems(plan.Paths.Select(path => (path, (nodes.FirstOrDefault(node => node.Path.Equals(path, StringComparison.OrdinalIgnoreCase)) ?? nodes.FirstOrDefault(node => ProjectScope.Contains(node.ProjectPath!, path)) ?? nodes[0]).ProjectPath)), "deleted");
         foreach (var path in plan.Paths)
         {
             boundary.Require(path);
@@ -257,24 +264,28 @@ public sealed partial class SolutionExplorerViewModel
         var modified = _host.OpenDocumentPaths.Where(open => plan.Paths.Any(path => open.Equals(path, StringComparison.OrdinalIgnoreCase) || FileMoves.IsUnder(open, path)) && host.IsDocumentModified(open)).ToArray();
         var warning = modified.Length == 0 ? "" : modified.Length == 1 ? $"\n\n{Path.GetFileName(modified[0])} has unsaved changes, which will be lost." : $"\n\n{modified.Length} open files have unsaved changes, which will be lost.";
         if (!await _host.Dialogs.ConfirmAsync("Delete", plan.Question + " They go to the Recycle Bin." + warning)) return;
-        var project = ProjectOf(node);
-        // The project file is read first, changed only once the items are in the Recycle Bin, and the tabs are closed last:
-        // when Windows refuses or the user cancels its warning, the project file and the unsaved edits are as they were.
-        var projectChange = project is null ? null : RemoveFromProject(project, await FileHost.ReadProjectFileAsync(project.ProjectPath), plan.Paths);
+        var projects = nodes.Select(ProjectOf).OfType<WorkspaceProject>().DistinctBy(project => project.ProjectPath, StringComparer.OrdinalIgnoreCase).ToArray();
+        // The project files are read first, changed only once the items are in the Recycle Bin, and the tabs are closed last:
+        // when Windows refuses or the user cancels its warning, the project files and the unsaved edits are as they were.
+        var changes = new List<(FileChange Change, string Notes)>();
+        foreach (var project in projects)
+            if (RemoveFromProject(project, await FileHost.ReadProjectFileAsync(project.ProjectPath), plan.Paths) is { } change) changes.Add(change);
+        var changed = string.Join(" and ", changes.Select(change => Path.GetFileName(change.Change.Path)));
         bool attempted = false, recycled = false; string? error = null;
         bool Recycle() { attempted = true; return recycled = host.RecycleBin.TryRecycle(plan.Paths, out error); }
         var projectNote = "";
-        if (projectChange is { } change)
+        if (changes.Count > 0)
         {
             try
             {
-                await host.ReviewAndApplyAsync($"Update {Path.GetFileName(project!.ProjectPath)}", [change.Change], change.Notes, save: true, () => Task.FromResult(Recycle()));
+                var notes = string.Join(Environment.NewLine, changes.Select(change => change.Notes).Where(note => note.Length > 0));
+                await host.ReviewAndApplyAsync(changes.Count == 1 ? $"Update {changed}" : $"Update {changes.Count} project files", [.. changes.Select(change => change.Change)], notes, save: true, () => Task.FromResult(Recycle()));
                 if (!attempted) { _host.ReportStatus("Nothing was deleted: the project file change was declined."); return; }
             }
             catch (Exception failure) when (recycled && failure is not OperationCanceledException)
             {
                 // What is in the Recycle Bin stays there; the project file was put back, so it still lists it.
-                projectNote = $". {failure.Message} {Path.GetFileName(project!.ProjectPath)} still lists what was deleted: remove it there";
+                projectNote = $". {failure.Message} {changed} still {(changes.Count == 1 ? "lists" : "list")} what was deleted: remove it there";
             }
         }
         else Recycle();
@@ -288,10 +299,11 @@ public sealed partial class SolutionExplorerViewModel
             foreach (var path in gone) Patch.Removed(path);
             var stayed = plan.Paths.Except(gone).Select(Path.GetFileName);
             host.ProjectFilesChanged($"{failure} Moved {string.Join(", ", gone.Select(Path.GetFileName))} to the Recycle Bin; {string.Join(", ", stayed)} stayed."
-                + (projectChange is null ? "" : $" {Path.GetFileName(project!.ProjectPath)} still lists what was moved: remove it there."));
+                + (changes.Count == 0 ? "" : $" {changed} still {(changes.Count == 1 ? "lists" : "list")} what was moved: remove it there."));
             return;
         }
         await host.CloseDocumentsAsync(plan.Paths);
+        ForgetSeveral();
         foreach (var path in plan.Paths) Patch.Removed(path);
         host.ProjectFilesChanged((plan.Paths.Count == 1 ? $"Moved {Path.GetFileName(plan.Paths[0])} to the Recycle Bin" : $"Moved {plan.Paths.Count} items ({plan.FileCount} files) to the Recycle Bin")
             + projectNote);
@@ -318,13 +330,14 @@ public sealed partial class SolutionExplorerViewModel
 
     private void Remember(bool cut)
     {
-        if (SelectedNode is not { IsProjectItem: true } node) { _host.ReportStatus($"Select a file or folder to {(cut ? "cut" : "copy")}"); return; }
-        _fileClipboard = ([node.Path], cut, node.ProjectPath);
+        var nodes = SelectedNodes;
+        if (nodes.Count == 0 || nodes.Any(node => !node.IsProjectItem)) { _host.ReportStatus($"Select a file or folder to {(cut ? "cut" : "copy")}"); return; }
+        _fileClipboard = ([.. nodes.Select(node => (node.Path, node.ProjectPath))], cut);
         // What is cut moves only within the tree: File Explorer would move it without the project knowing.
-        if (!cut) _clipboard.TrySetFiles([node.Path]);
+        if (!cut) _clipboard.TrySetFiles([.. nodes.Select(node => node.Path)]);
         _windowsClipboardThen = _clipboard.TryGetFiles();
         OnPropertyChanged(nameof(HasFileClipboard));
-        _host.ReportStatus($"{(cut ? "Cut" : "Copied")} {node.Name}. Select a folder and paste (Ctrl+V).");
+        _host.ReportStatus($"{(cut ? "Cut" : "Copied")} {(nodes.Count == 1 ? nodes[0].Name : $"{nodes.Count} items")}. Select a folder and paste (Ctrl+V).");
     }
 
     [RelayCommand] private Task PasteAsync() => _host.GuardAsync(async () =>
@@ -338,8 +351,8 @@ public sealed partial class SolutionExplorerViewModel
         }
         if (_fileClipboard is not { } clipboard) { _host.ReportStatus("Cut or copy a file or folder first"); return; }
         var (project, directory) = TargetFolder();
-        if (clipboard.Cut) RequireOwnItems(clipboard.Paths.Select(path => (path, clipboard.ProjectPath)), "moved");
-        if (await TransferAsync(clipboard.Paths, project, directory, copy: !clipboard.Cut, clipboard.Cut ? "Moved" : "Pasted") && clipboard.Cut)
+        if (clipboard.Cut) RequireOwnItems(clipboard.Items, "moved");
+        if (await TransferAsync([.. clipboard.Items.Select(item => item.Path)], project, directory, copy: !clipboard.Cut, clipboard.Cut ? "Moved" : "Pasted") && clipboard.Cut)
         {
             // What was cut is now somewhere else; pasting it again would find nothing.
             _fileClipboard = null; OnPropertyChanged(nameof(HasFileClipboard));
@@ -511,11 +524,8 @@ public sealed partial class SolutionExplorerViewModel
 
     [RelayCommand] private void CopyRelativePath()
     {
-        if (SelectedNode is not { HasLocation: true } node) return;
-        var root = _host.WorkspacePath is { } workspace ? Path.GetDirectoryName(workspace)! : Path.GetDirectoryName(node.Path)!;
-        var relative = Path.GetRelativePath(root, node.Path);
-        if (!_clipboard.TrySetText(relative)) _host.ReportStatus("Another application is using the clipboard. Try again.");
-        else _host.ReportStatus($"Copied {relative}");
+        var paths = SelectedPaths().Select(RelativePath).ToArray();
+        CopyLines(paths, paths.Length == 1 ? paths[0] : $"{paths.Length} paths");
     }
 
     // ------------------------------------------------------------------ Shared
