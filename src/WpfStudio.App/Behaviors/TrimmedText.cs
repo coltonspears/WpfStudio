@@ -29,6 +29,48 @@ public static class TrimmedText
         block.ToolTip = IsTrimmed(block) ? block.Text : null;
     }
 
+    private static readonly DependencyProperty ShownProperty = DependencyProperty.RegisterAttached("Shown", typeof(bool), typeof(TrimmedText), new PropertyMetadata(false));
+    private static bool _everywhere;
+
+    /// <summary>
+    /// Gives every text of the application that is trimmed the same tooltip, without marking each one. A text that has a tooltip, or is
+    /// in something that has one, keeps it.
+    /// </summary>
+    public static void ShowEverywhere()
+    {
+        if (_everywhere) return;
+        _everywhere = true;
+        EventManager.RegisterClassHandler(typeof(TextBlock), UIElement.MouseEnterEvent, new MouseEventHandler(ShowUnlessDescribed));
+    }
+
+    private static void ShowUnlessDescribed(object sender, MouseEventArgs args)
+    {
+        var block = (TextBlock)sender;
+        if (block.TextTrimming == TextTrimming.None || GetHasToolTip(block)) return;
+        bool shown = (bool)block.GetValue(ShownProperty);
+        if (!shown && IsDescribed(block)) return;
+        // The text or the room for it may have changed since the last time.
+        if (IsTrimmed(block))
+        {
+            block.ToolTip = block.Text;
+            block.SetValue(ShownProperty, true);
+        }
+        else if (shown)
+        {
+            block.ClearValue(FrameworkElement.ToolTipProperty);
+            block.ClearValue(ShownProperty);
+        }
+    }
+
+    private static bool IsDescribed(TextBlock block)
+    {
+        // A tooltip that is bound and empty for now is one all the same.
+        if (block.ReadLocalValue(FrameworkElement.ToolTipProperty) != DependencyProperty.UnsetValue) return true;
+        for (DependencyObject? element = block; element is not null; element = VisualTreeHelper.GetParent(element))
+            if (element is FrameworkElement { ToolTip: not null }) return true;
+        return false;
+    }
+
     internal static bool IsTrimmed(TextBlock block)
     {
         if (string.IsNullOrEmpty(block.Text)) return false;

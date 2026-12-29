@@ -6,12 +6,15 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using AvalonDock;
 using WpfStudio.App.Controls;
 using WpfStudio.App.Features.Workbench;
 using WpfStudio.App.ViewModels;
+using WpfStudio.Contracts;
 
 namespace WpfStudio.App.Tests;
 
@@ -64,8 +67,9 @@ public sealed partial class ShellSmokeTests
             for (int waited = 0; step.Ready?.Invoke() == false && waited < 50; waited++) await Task.Delay(100);
             await SettleReviewAsync();
             var name = step.Name + suffix;
-            Screenshot((FrameworkElement)window.Content, Path.Combine(folder, FileName(name) + ".png"));
-            var unfit = suffix.Length > 0 ? [] : UnfitTexts((FrameworkElement)window.Content).ToArray();
+            var popups = OpenPopups();
+            ScreenshotWith(popups, (FrameworkElement)window.Content, Path.Combine(folder, FileName(name) + ".png"));
+            var unfit = suffix.Length > 0 ? [] : popups.Prepend((FrameworkElement)window.Content).SelectMany(UnfitTexts).ToArray();
             var line = $"{name,-44} command {command.TotalMilliseconds,6:N0} ms · responsive {first.TotalMilliseconds,6:N0} ms · idle {idle.TotalMilliseconds,6:N0} ms · {megabytes,6:N1} MB";
             output.WriteLine(line);
             report.AppendLine(line);
@@ -109,6 +113,50 @@ public sealed partial class ShellSmokeTests
         output.WriteLine(Path.Combine(folder, "report.txt"));
     }
 
+    /// <summary>What the open popups, menus and flyouts show. Each has a window of its own, which a picture of the main one leaves out.</summary>
+    private static FrameworkElement[] OpenPopups() =>
+    [
+        .. PresentationSource.CurrentSources.OfType<HwndSource>()
+            .Select(source => source.RootVisual)
+            .OfType<FrameworkElement>()
+            .Where(root => root is not Window && root.IsVisible && root.ActualWidth >= 1 && root.ActualHeight >= 1)
+    ];
+
+    private static void ScreenshotWith(FrameworkElement[] popups, FrameworkElement content, string path)
+    {
+        if (popups.Length == 0)
+        {
+            Screenshot(content, path);
+            return;
+        }
+        content.UpdateLayout();
+        var scale = VisualTreeHelper.GetDpi(content);
+        var origin = content.PointToScreen(default);
+        var bounds = new Rect(0, 0, content.ActualWidth, content.ActualHeight);
+        var drawing = new DrawingVisual();
+        using (var context = drawing.RenderOpen())
+        {
+            context.DrawImage(Render(content), bounds);
+            foreach (var popup in popups)
+            {
+                var place = popup.PointToScreen(default) - origin;
+                context.DrawImage(Render(popup), new Rect(place.X / scale.DpiScaleX, place.Y / scale.DpiScaleY, Math.Ceiling(popup.ActualWidth), Math.Ceiling(popup.ActualHeight)));
+            }
+        }
+        var bitmap = new RenderTargetBitmap((int)bounds.Width, (int)bounds.Height, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(drawing);
+        var encoder = new PngBitmapEncoder { Frames = { BitmapFrame.Create(bitmap) } };
+        using var stream = File.Create(path);
+        encoder.Save(stream);
+
+        static RenderTargetBitmap Render(FrameworkElement element)
+        {
+            var image = new RenderTargetBitmap((int)Math.Ceiling(element.ActualWidth), (int)Math.Ceiling(element.ActualHeight), 96, 96, PixelFormats.Pbgra32);
+            image.Render(element);
+            return image;
+        }
+    }
+
     private static IEnumerable<ReviewStep> ReviewOverlays(MainWindow window, ShellViewModel shell)
     {
         ReviewStep Step(string name, ICommand open, object? parameter = null) => new(name, () => { if (open.CanExecute(parameter)) open.Execute(parameter); }, () => EscapeOverlays(window));
@@ -125,6 +173,16 @@ public sealed partial class ShellSmokeTests
         }, () =>
         {
             foreach (var editor in Descendants<EditorSurface>(window)) editor.FindPanel.Close();
+        });
+        yield return new("Rename in the code", () =>
+        {
+            if (Descendants<EditorSurface>(window).FirstOrDefault(editor => editor.IsVisible) is not { } editor) return;
+            // The first thing the file declares.
+            int at = System.Text.RegularExpressions.Regex.Match(editor.Text, @"(?<=\b(class|record|enum|interface) )\w").Index;
+            editor.Renaming.AskAsync(at, ShellViewModel.IdentifierAt(editor.Text, at) ?? "name").Forget(_ => { });
+        }, () =>
+        {
+            foreach (var editor in Descendants<EditorSurface>(window)) editor.Renaming.Cancel();
         });
         foreach (var grouping in ProblemsViewModel.Groupings.Take(2))
         {

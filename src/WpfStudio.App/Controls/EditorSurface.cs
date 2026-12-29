@@ -80,6 +80,7 @@ public sealed partial class EditorSurface : TextEditor
         _hover = new EditorHover(this);
         _typing = new EditorTyping(this);
         _signature = new EditorSignatureHelp(this);
+        Renaming = new RenameBox(this);
         _completion = new EditorCompletion(this, _typing, _signature);
         _lineSuggestion = new EditorLineSuggestion(this, () => _completion.IsWindowOpen || _completion.IsPending); TextArea.TextView.ElementGenerators.Add(_lineSuggestion);
         TextChanged += OnEditorTextChanged;
@@ -120,6 +121,8 @@ public sealed partial class EditorSurface : TextEditor
     /// <summary>The model this control is attached to. It differs from <see cref="ViewModel"/> while a change of tab is under way.</summary>
     internal EditorViewModel? AttachedModel => _attached;
     internal BracketColorizer Brackets { get; }
+    /// <summary>The box that asks for a symbol's new name over the name itself.</summary>
+    internal RenameBox Renaming { get; }
     internal EditorLineSuggestion LineSuggestion => _lineSuggestion;
     internal Task CommitCompletionAsync(Func<CancellationToken, Task<(long Version, TextEdit Edit)>> resolve, string? punctuation = null) => _completion.CommitAsync(resolve, punctuation);
     internal void CancelCompletion() { _completion.CancelPending(); _completion.CancelRequest(); _completion.CloseWindow(); }
@@ -158,6 +161,7 @@ public sealed partial class EditorSurface : TextEditor
         ViewModel.ApplyReplacements = ApplyReplacements;
         AttachEditorConfig(ViewModel);
         ViewModel.MemberSnippetInserter = InsertRequestedMember;
+        ViewModel.NamePrompter = Renaming.AskAsync;
         _trackedDocument = Document; Document.Changed += OnDocumentChanged;
         _hints.Enabled = ViewModel.ShowInlayHints;
         ApplyDecorations();
@@ -173,6 +177,7 @@ public sealed partial class EditorSurface : TextEditor
     {
         _hover.Cancel();
         _signature.Close();
+        Renaming.Cancel();
         _annotations.ClosePopups();
         _lineSuggestion.Cancel();
         _completion.CancelPending();
@@ -193,6 +198,7 @@ public sealed partial class EditorSurface : TextEditor
             if (_attached.ApplyReplacements == ApplyReplacements) _attached.ApplyReplacements = null;
             DetachEditorConfig(_attached);
             if (_attached.MemberSnippetInserter == InsertRequestedMember) _attached.MemberSnippetInserter = null;
+            if (_attached.NamePrompter == Renaming.AskAsync) _attached.NamePrompter = null;
             _folding.Uninstall(_attached.State);
         }
         if (_trackedDocument != null) { _trackedDocument.Changed -= OnDocumentChanged; _trackedDocument = null; }
@@ -323,6 +329,7 @@ public sealed partial class EditorSurface : TextEditor
     }
     private void OnDocumentChanged(object? sender, DocumentChangeEventArgs e)
     {
+        Renaming.Cancel(); // The name it stands over may be another one now.
         _annotations.CloseChangePopup(); // Its line numbers describe the text before this edit.
         _semantic.Shift(e.Offset, e.RemovalLength, e.InsertionLength);
         Brackets.Shift(e.Offset, e.RemovalLength, e.InsertionLength);

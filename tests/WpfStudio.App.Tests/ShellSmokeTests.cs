@@ -898,8 +898,8 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
 
         async Task<Task> StartRenameAsync(string name)
         {
-            dialogs.Prompts.Enqueue(name);
             var operation = shell.RenameSymbolCommand.ExecuteAsync(null);
+            await RenameInTheCodeAsync(window, shell, name);
             using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
             while (!shell.IsPreviewOpen && !operation.IsCompleted) await Task.Delay(20, deadline.Token);
             Assert.True(shell.IsPreviewOpen, shell.Status + " | " + string.Join(" | ", dialogs.Errors));
@@ -1134,8 +1134,8 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
 
         async Task<Task> StartRenameAsync()
         {
-            dialogs.Prompts.Enqueue("EmailInput");
             var operation = shell.RenameSymbolCommand.ExecuteAsync(null);
+            await RenameInTheCodeAsync(window, shell, "EmailInput");
             using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
             while (!shell.IsPreviewOpen && !operation.IsCompleted) await Task.Delay(20, deadline.Token);
             Assert.True(shell.IsPreviewOpen, shell.Status + " | " + string.Join(" | ", dialogs.Errors));

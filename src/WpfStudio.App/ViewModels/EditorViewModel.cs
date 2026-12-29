@@ -16,6 +16,8 @@ using XamlOutline = WpfStudio.Workspace.Xaml.XamlOutline;
 
 namespace WpfStudio.App.ViewModels;
 
+/// <summary>The new name for a symbol, and whether to show every change before making it.</summary>
+public sealed record RenameAnswer(string Name, bool Review);
 public enum EditorAction { Definition, Implementation, References, RunTest, DebugTest, Rename, Format, OrganizeUsings, UseVar, UseExplicitType, ToggleBreakpoint, BreakpointSettings, BreakpointCondition, BreakpointHitCount, BreakpointLogMessage, AddWatch, DisableBreakpoint, ShowBreakpoints, SwitchRelated, InsertProperty, InsertCommand, InsertSnippet, SendToAgent, OpenDesigner, Callers, RunToCursor }
 public sealed record BreakpointMarker(int Line, bool Enabled, bool Bound, string Condition, string Status, string HitCondition = "", string LogMessage = "")
 {
@@ -294,6 +296,11 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
     /// </summary>
     public Func<WpfStudio.Core.Text.CodeSnippet, string?, bool>? MemberSnippetInserter { get; set; }
     public bool InsertMember(WpfStudio.Core.Text.CodeSnippet snippet, string? requiredUsing = null) => !IsReadOnly && MemberSnippetInserter?.Invoke(snippet, requiredUsing) == true;
+    /// <summary>
+    /// Set by the attached editor: asks for a new name over the one at an offset, and answers null when it is to stay. Without an
+    /// editor on screen the shell asks in a dialog.
+    /// </summary>
+    public Func<int, string, Task<RenameAnswer?>>? NamePrompter { get; set; }
     /// <summary>Asks the attached editor to select the next larger piece of syntax (true) or go back to the one before it (false).</summary>
     public event Action<bool>? SelectionResizeRequested;
     public void ResizeSelection(bool extend) => SelectionResizeRequested?.Invoke(extend);

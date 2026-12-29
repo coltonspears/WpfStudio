@@ -63,6 +63,19 @@ public sealed class PerfPassRenameCheckTests
     }
 
     [Fact]
+    public async Task OnlyNamesThatNothingButCodeCanHoldAreRenamedWithoutAWarning()
+    {
+        using var workspace = new AdhocWorkspace();
+        var solution = Solution(workspace, "public class Store { private int _count; [System.Obsolete] private int _name; public int Count => _count; private int Total => 1; }", "");
+
+        Assert.True(WorkspaceEngine.IsOnlyNamedInCode(await DeclaredAsync(solution, "_count")));
+        // A generator may make a property of a field with an attribute, and a binding can name that one.
+        Assert.False(WorkspaceEngine.IsOnlyNamedInCode(await DeclaredAsync(solution, "_name")));
+        Assert.False(WorkspaceEngine.IsOnlyNamedInCode(await DeclaredAsync(solution, "Count")));
+        Assert.False(WorkspaceEngine.IsOnlyNamedInCode(await DeclaredAsync(solution, "Total")));
+    }
+
+    [Fact]
     public async Task ALocalVariableRenameCompilesOnlyItsOwnProjectEvenWhereOthersUseTheName()
     {
         using var workspace = new AdhocWorkspace();
