@@ -65,6 +65,7 @@ public static class ShortcutCatalog
         ["OpenWebLinkCommand"] = ("Edit", "Open the selected lines in the browser"),
         ["CopyPathWithLineCommand"] = ("Edit", "Copy path with line"),
         ["CopyQualifiedNameCommand"] = ("Edit", "Copy name in full"),
+        ["SafeDeleteCommand"] = ("Code", "Safe delete"),
         ["GoToTypeDefinitionCommand"] = ("Code", "Go to type definition"),
         ["GoToTestCommand"] = ("Tests", "Go to test or tested type"),
         ["PeekDefinitionCommand"] = ("Code", "Peek definition"),

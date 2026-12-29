@@ -18,7 +18,7 @@ namespace WpfStudio.App.ViewModels;
 
 /// <summary>The new name for a symbol, and whether to show every change before making it.</summary>
 public sealed record RenameAnswer(string Name, bool Review);
-public enum EditorAction { CopyWebLink, OpenWebLink, CopyPathWithLine, CopyQualifiedName, Definition, TypeDefinition, Implementation, References, RunTest, DebugTest, Rename, Format, OrganizeUsings, UseVar, UseExplicitType, ToggleBreakpoint, BreakpointSettings, BreakpointCondition, BreakpointHitCount, BreakpointLogMessage, AddWatch, PinValue, DisableBreakpoint, ShowBreakpoints, SwitchRelated, InsertProperty, InsertCommand, InsertSnippet, SendToAgent, OpenDesigner, Callers, RunToCursor }
+public enum EditorAction { SafeDelete, CopyWebLink, OpenWebLink, CopyPathWithLine, CopyQualifiedName, Definition, TypeDefinition, Implementation, References, RunTest, DebugTest, Rename, Format, OrganizeUsings, UseVar, UseExplicitType, ToggleBreakpoint, BreakpointSettings, BreakpointCondition, BreakpointHitCount, BreakpointLogMessage, AddWatch, PinValue, DisableBreakpoint, ShowBreakpoints, SwitchRelated, InsertProperty, InsertCommand, InsertSnippet, SendToAgent, OpenDesigner, Callers, RunToCursor }
 public sealed record BreakpointMarker(int Line, bool Enabled, bool Bound, string Condition, string Status, string HitCondition = "", string LogMessage = "")
 {
     public bool IsTracepoint => LogMessage.Length > 0;

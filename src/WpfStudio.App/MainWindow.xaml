@@ -87,6 +87,7 @@
     <KeyBinding Key="PageDown" Modifiers="Control+Alt+Shift" Command="{Binding NextChangeCommand}" />
     <KeyBinding Key="PageUp" Modifiers="Control+Alt+Shift" Command="{Binding PreviousChangeCommand}" />
     <KeyBinding Key="Home" Modifiers="Alt" Command="{Binding GoToBaseCommand}" />
+    <KeyBinding Key="Delete" Modifiers="Alt" Command="{Binding SafeDeleteCommand}" />
     <KeyBinding Key="Oem5" Modifiers="Alt" Command="{Binding ShowFileStructureCommand}" />
     <KeyBinding Key="M" Modifiers="Alt" Command="{Binding OpenMemberListCommand}" />
     <KeyBinding Key="E" Modifiers="Alt+Shift" Command="{Binding ExpandXamlAbbreviationCommand}" />

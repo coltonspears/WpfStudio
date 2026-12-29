@@ -79,6 +79,14 @@ public sealed partial class ShellViewModel
             else Status = "Symbol references are unavailable while the language worker is disconnected.";
             return;
         }
+        if (await ReadSymbolReferencesAsync(editor) is not { } result) return;
+        if (editor.IsXaml && !result.SymbolFound) { FindResourceReferences(result.Warnings); return; }
+        PublishSymbolReferences(result);
+    }
+
+    /// <summary>The uses of the symbol at the caret, in C# and XAML. Null, with a status that says why, when the file or its types moved on meanwhile.</summary>
+    private async Task<SymbolReferenceResult?> ReadSymbolReferencesAsync(EditorViewModel editor)
+    {
         // A search reads and changes nothing, so it runs on the model that is loaded and says what that may leave out.
         var notes = new List<string>();
         if (XamlAnalysis.ProjectReloadRequired)
@@ -93,7 +101,7 @@ public sealed partial class ShellViewModel
         // A file read from disk while the search ran outdates it. That settles by itself, so look again rather than hand the retry to the user.
         for (int attempt = 0; attempt < 3 && result is null; attempt++)
         {
-            if (!ReferenceEquals(ActiveDocument, editor)) { EndProgressStatus("Finding references…"); return; }
+            if (!ReferenceEquals(ActiveDocument, editor)) { EndProgressStatus("Finding references…"); return null; }
             string? incomplete;
             try { incomplete = await SynchronizeSymbolBuffersAsync(editor, requireComplete: false); }
             // The project model was swapped, or a buffer changed, while the buffers were being synchronized.
@@ -106,10 +114,12 @@ public sealed partial class ShellViewModel
                 state.Content, editor.XamlProjectPath, SymbolXamlOverlays()), _lifetime.Token);
             if (current()) result = found;
         }
-        if (result is null) { Status = "The document or its types kept changing. Find references again."; return; }
-        if (notes.Count > 0) result = result with { Warnings = [.. notes, .. result.Warnings] };
-        if (editor.IsXaml && !result.SymbolFound) { FindResourceReferences(result.Warnings); return; }
-        PublishSymbolReferences(result);
+        if (result is null)
+        {
+            Status = "The document or its types kept changing. Try again.";
+            return null;
+        }
+        return notes.Count > 0 ? result with { Warnings = [.. notes, .. result.Warnings] } : result;
     }
 
     internal void PublishSymbolReferences(SymbolReferenceResult result)

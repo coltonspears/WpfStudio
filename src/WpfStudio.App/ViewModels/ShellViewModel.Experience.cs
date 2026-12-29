@@ -195,6 +195,7 @@ public sealed partial class ShellViewModel
         foreach (var entry in TextCommands()) yield return entry;
         yield return Command("Code", "Navigate back", NavigateBackCommand, shortcut: "Ctrl+-", icon: "ArrowLeft");
         yield return Command("Code", "Navigate forward", NavigateForwardCommand, shortcut: "Ctrl+Shift+-", icon: "ArrowRight");
+        yield return Command("Code", "Safe delete…", SafeDeleteCommand, shortcut: "Alt+Delete", detail: "Delete the type or member at the caret when nothing in C# or XAML uses it, and list the uses otherwise");
         yield return Command("Code", "Rename symbol…", RenameSymbolCommand, shortcut: "F2");
         yield return Command("Code", "Change signature…", ChangeSignatureCommand, shortcut: "Ctrl+F6", detail: "Reorder, rename, remove or add parameters, and fix every call");
         yield return Command("Code", "Use expression body", BodyRefactoringCommand, WpfStudio.Contracts.BodyRefactoringKinds.ExpressionBody, detail: "Turn the member or accessor at the caret into => form");

@@ -41,6 +41,7 @@
     </MenuItem.ItemContainerStyle>
    </MenuItem>
    <MenuItem Header="Rename symbol…" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.Rename}" InputGestureText="F2"/>
+   <MenuItem Header="Safe delete…" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.SafeDelete}" InputGestureText="Alt+Delete" IsEnabled="{Binding IsCSharp, Mode=OneWay}" ToolTip="Delete the type or member at the caret when nothing in C# or XAML uses it, and list the uses otherwise"/>
    <MenuItem Header="Organize usings…" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.OrganizeUsings}"/>
    <MenuItem Header="Use var…" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.UseVar}"/>
    <MenuItem Header="Use explicit type…" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.UseExplicitType}"/>

@@ -131,6 +131,7 @@ public sealed partial class ShellViewModel
         ActiveDocument = document;
         switch (action)
         {
+            case EditorAction.SafeDelete: await SafeDeleteCommand.ExecuteAsync(null); break;
             case EditorAction.CopyWebLink: await CopyWebLinkCommand.ExecuteAsync(null); break;
             case EditorAction.OpenWebLink: await OpenWebLinkCommand.ExecuteAsync(null); break;
             case EditorAction.CopyPathWithLine: CopyPathWithLine(); break;

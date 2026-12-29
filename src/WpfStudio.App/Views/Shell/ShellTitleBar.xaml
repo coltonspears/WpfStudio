@@ -289,6 +289,7 @@
           <MenuItem Header="Recent locations…" c:Ui.Icon="Clock" Command="{Binding ShowRecentLocationsCommand}" InputGestureText="Ctrl+Shift+," />
           <Separator />
           <MenuItem Header="Rename symbol…" Command="{Binding RenameSymbolCommand}" InputGestureText="F2" />
+          <MenuItem Header="Safe delete…" Command="{Binding SafeDeleteCommand}" InputGestureText="Alt+Delete" ToolTip="Delete the type or member at the caret when nothing in C# or XAML uses it, and list the uses otherwise" />
           <MenuItem Header="Change signature…" Command="{Binding ChangeSignatureCommand}" InputGestureText="Ctrl+F6" ToolTip="Reorder, rename, remove or add the parameters of the member at the caret, and fix every call" />
           <MenuItem Header="Introduce parameter…" Command="{Binding BodyRefactoringCommand}" CommandParameter="IntroduceParameter" ToolTip="Make the selected expression a parameter that every call passes" />
           <MenuItem Header="Use expression body" Command="{Binding BodyRefactoringCommand}" CommandParameter="ExpressionBody" />
