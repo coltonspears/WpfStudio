@@ -55,7 +55,7 @@
   </StackPanel>
   <TextBlock DockPanel.Dock="Bottom" Text="{Binding Status}" TextWrapping="Wrap" Margin="12,4" Foreground="{DynamicResource MutedBrush}" Visibility="{Binding Status, Converter={StaticResource Presence}}"/>
   <Grid>
-   <Grid.ColumnDefinitions><ColumnDefinition Width="310" MinWidth="180"/><ColumnDefinition Width="5"/><ColumnDefinition Width="*" MinWidth="300"/></Grid.ColumnDefinitions>
+   <Grid.ColumnDefinitions><ColumnDefinition Width="3*" MinWidth="160"/><ColumnDefinition Width="5"/><ColumnDefinition Width="7*" MinWidth="240"/></Grid.ColumnDefinitions>
    <TreeView ItemsSource="{Binding Tree}" b:Interaction.TrackSelection="True" b:Interaction.SelectionSource="{Binding SelectedNode}" b:Interaction.FollowSelection="True" BorderThickness="0">
     <TreeView.ItemContainerStyle><Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}"><Setter Property="IsExpanded" Value="True"/><Setter Property="IsSelected" Value="{Binding IsSelected,Mode=TwoWay}"/></Style></TreeView.ItemContainerStyle>
    </TreeView>
@@ -108,7 +108,7 @@
     <TabItem Header="Properties">
      <DockPanel>
       <Grid>
-       <Grid.ColumnDefinitions><ColumnDefinition Width="*" MinWidth="200"/><ColumnDefinition Width="360"/></Grid.ColumnDefinitions>
+       <Grid.ColumnDefinitions><ColumnDefinition Width="3*" MinWidth="140"/><ColumnDefinition Width="2*" MinWidth="200" MaxWidth="360"/></Grid.ColumnDefinitions>
        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
        <StackPanel Margin="8">
        <TextBlock FontWeight="SemiBold" Margin="0,0,0,5"><Run Text="Temporary value"/><Run Text=" · "/><Run Text="{Binding SelectedProperty.Name,Mode=OneWay}"/></TextBlock>

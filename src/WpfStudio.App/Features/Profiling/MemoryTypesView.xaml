@@ -20,18 +20,19 @@
   </ResourceDictionary>
  </UserControl.Resources>
  <Grid>
-  <Grid.ColumnDefinitions><ColumnDefinition Width="380" MinWidth="260"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*" MinWidth="300"/></Grid.ColumnDefinitions>
+  <Grid.ColumnDefinitions><ColumnDefinition Width="2*" MinWidth="230"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="3*" MinWidth="240"/></Grid.ColumnDefinitions>
 
   <!-- Type list -->
   <Grid>
    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
    <TextBox Margin="10,10,10,6" Text="{Binding TypeFilter, UpdateSourceTrigger=PropertyChanged, Delay=150}" c:Ui.Placeholder="Filter types, namespaces or assemblies"
     ToolTip="Up to 5,000 matching types are shown" AutomationProperties.Name="Filter memory types"/>
-   <DockPanel Grid.Row="1" Margin="10,0,10,6" LastChildFill="False">
-    <ComboBox ItemsSource="{Binding TypeSortOptions}" SelectedItem="{Binding TypeSort}" Width="146" Margin="0,0,6,0" AutomationProperties.Name="Memory type sort" ToolTip="Sort"/>
-    <ComboBox ItemsSource="{Binding TypeGroupings}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding TypeGrouping}" Width="110" AutomationProperties.Name="Memory type grouping" ToolTip="Group"/>
-    <CheckBox DockPanel.Dock="Right" Content="My code" c:Ui.Icon="Filter" Style="{StaticResource ToolbarToggle}" IsChecked="{Binding OnlyApplicationTypes}" ToolTip="Hide runtime, BCL and WPF framework types"/>
-   </DockPanel>
+   <c:ToolbarRow Grid.Row="1" Margin="10,0,10,6">
+    <ComboBox ItemsSource="{Binding TypeSortOptions}" SelectedItem="{Binding TypeSort}" c:ToolbarRow.Fills="True" MinWidth="70" MaxWidth="146" Margin="0,0,6,0" AutomationProperties.Name="Memory type sort" ToolTip="Sort"/>
+    <ComboBox ItemsSource="{Binding TypeGroupings}" DisplayMemberPath="Label" SelectedValuePath="Value" SelectedValue="{Binding TypeGrouping}" c:ToolbarRow.Fills="True" MinWidth="70" MaxWidth="110" Margin="0,0,6,0" AutomationProperties.Name="Memory type grouping" ToolTip="Group"/>
+    <Border c:ToolbarRow.Fills="True"/>
+    <CheckBox c:ToolbarRow.GivesWay="1" Content="My code" c:Ui.Icon="Filter" Style="{StaticResource ToolbarToggle}" IsChecked="{Binding OnlyApplicationTypes}" ToolTip="Hide runtime, BCL and WPF framework types"/>
+   </c:ToolbarRow>
    <Grid Grid.Row="2" Margin="14,2,22,4" TextElement.FontSize="10.5" TextElement.Foreground="{DynamicResource MutedBrush}">
     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="58"/><ColumnDefinition Width="78"/><ColumnDefinition Width="72"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
     <TextBlock Text="TYPE" FontWeight="SemiBold"/>

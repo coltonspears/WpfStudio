@@ -21,7 +21,7 @@
      <TextBlock Text="{Binding Status}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0"/>
     </DockPanel>
     <Grid>
-     <Grid.ColumnDefinitions><ColumnDefinition Width="*" MinWidth="240"/><ColumnDefinition Width="12"/><ColumnDefinition Width="340"/></Grid.ColumnDefinitions>
+     <Grid.ColumnDefinitions><ColumnDefinition Width="3*" MinWidth="160"/><ColumnDefinition Width="12"/><ColumnDefinition Width="2*" MinWidth="180" MaxWidth="340"/></Grid.ColumnDefinitions>
      <TreeView ItemsSource="{Binding Rows}" BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}"
                VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" AutomationProperties.Name="Captured values">
       <TreeView.ItemContainerStyle>
