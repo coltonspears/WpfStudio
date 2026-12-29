@@ -50,7 +50,11 @@ internal sealed class SemanticColorizer : DocumentColorizingTransformer
         "TypeParameter" => "SyntaxTypeParameter",
         "Method" => "SyntaxMethod",
         "Parameter" => "SyntaxParameter",
-        "Escape" => "SyntaxNumber",
+        "Escape" or "Number" => "SyntaxNumber",
+        "Comment" => "SyntaxComment",
+        "Keyword" or "RegexGroup" => "SyntaxKeyword",
+        "RegexClass" => "SyntaxType",
+        "JsonName" => "SyntaxAttribute", // as in a .json file
         _ => "SyntaxMember"
     };
 }

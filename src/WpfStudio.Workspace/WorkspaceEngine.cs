@@ -138,7 +138,7 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
             timings.Mark("SDK");
             var properties = new Dictionary<string, string> { ["Configuration"] = request.Configuration };
             if (!string.IsNullOrWhiteSpace(request.TargetFramework)) properties["TargetFramework"] = request.TargetFramework;
-            workspace = MSBuildWorkspace.Create(properties);
+            workspace = MSBuildWorkspace.Create(properties, RoslynHost.Services);
             workspace.RegisterWorkspaceFailedHandler(args => issues.Enqueue(new WorkspaceIssue(args.Diagnostic.Message, args.Diagnostic.Kind == WorkspaceDiagnosticKind.Failure ? "Error" : "Warning")));
             if (layout.SolutionPath is not { } solutionPath)
                 loaded = (await workspace.OpenProjectAsync(path, cancellationToken: cancellationToken).ConfigureAwait(false)).Solution;
