@@ -4,7 +4,7 @@
  xmlns:local="clr-namespace:WpfStudio.Runtime.Debugging">
  <UserControl.Resources>
   <BooleanToVisibilityConverter x:Key="DebuggerShownWhenTrue"/>
-  <!-- Locals, watches and Immediate results. Double-click a value or press F2 to change it; Enter applies, Escape cancels. -->
+  <!-- Immediate results. Double-click a value or press F2 to change it; Enter applies, Escape cancels. -->
   <HierarchicalDataTemplate DataType="{x:Type local:DebugVariableViewModel}" ItemsSource="{Binding Children}">
    <StackPanel Orientation="Horizontal"><TextBlock Text="{Binding Name}" FontWeight="SemiBold" Margin="0,0,10,0"/>
     <Grid>
@@ -67,7 +67,14 @@
    </TextBlock>
   </StackPanel>
   <TabControl SelectedIndex="{Binding SelectedTab}">
-   <TabItem Header="Stack &amp; locals"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" MinWidth="120"/><ColumnDefinition Width="5"/><ColumnDefinition Width="2*" MinWidth="120"/></Grid.ColumnDefinitions>
+   <TabItem Header="Stack &amp; locals"><Grid>
+    <TextBlock Text="Start debugging, or attach to a program that is running. Whenever it stops, its threads, its call stack and the values in it are shown here."
+               Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="460" Margin="12" HorizontalAlignment="Center" VerticalAlignment="Center">
+     <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding Threads.Count}" Value="0"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></TextBlock.Style>
+    </TextBlock>
+    <Grid>
+    <Grid.Style><Style TargetType="Grid"><Style.Triggers><DataTrigger Binding="{Binding Threads.Count}" Value="0"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></Grid.Style>
+    <Grid.ColumnDefinitions><ColumnDefinition Width="*" MinWidth="120"/><ColumnDefinition Width="5"/><ColumnDefinition Width="2*" MinWidth="120"/></Grid.ColumnDefinitions>
     <DockPanel>
      <ComboBox DockPanel.Dock="Top" ItemsSource="{Binding Threads}" SelectedItem="{Binding SelectedThread}" AutomationProperties.Name="Thread" ToolTip="The thread whose call stack is shown. Stepping and continuing act on it.">
       <ComboBox.ItemTemplate><DataTemplate DataType="{x:Type local:DebugThread}"><StackPanel Orientation="Horizontal"><TextBlock Text="{Binding Name}"/><TextBlock Text="{Binding Id}" Foreground="{DynamicResource SubtleBrush}" Margin="8,0,0,0"/></StackPanel></DataTemplate></ComboBox.ItemTemplate>
@@ -79,8 +86,26 @@
      </ListBox>
     </DockPanel>
     <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="Transparent" AutomationProperties.Name="Resize the call stack and the locals"/>
-    <TreeView Grid.Column="2" ItemsSource="{Binding Locals}" KeyDown="VariablesKeyDown" AutomationProperties.Name="Locals"/></Grid></TabItem>
-   <TabItem Header="Watches"><DockPanel><StackPanel DockPanel.Dock="Top" Orientation="Horizontal"><TextBox Text="{Binding WatchExpression, UpdateSourceTrigger=PropertyChanged}" Width="250"/><Button Content="Add" Command="{Binding AddWatchCommand}"/><Button Content="Clear" Command="{Binding ClearWatchesCommand}"/></StackPanel><TreeView ItemsSource="{Binding Watches}" KeyDown="VariablesKeyDown" AutomationProperties.Name="Watches"/></DockPanel></TabItem>
+    <local:DebugValueList Grid.Column="2" ItemsSource="{Binding Locals}" AutomationProperties.Name="Locals"/>
+    </Grid></Grid></TabItem>
+   <TabItem Header="Watches"><DockPanel>
+    <DockPanel DockPanel.Dock="Top" Margin="0,4,0,4">
+     <Button DockPanel.Dock="Right" Content="Clear" Command="{Binding ClearWatchesCommand}" ToolTip="Take every expression off the list" AutomationProperties.Name="Clear watches"/>
+     <Button DockPanel.Dock="Right" Content="Add" Command="{Binding AddWatchCommand}" ToolTip="Watch the expression (Enter)" AutomationProperties.Name="Add watch"/>
+     <TextBox Text="{Binding WatchExpression, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,6,0" AutomationProperties.Name="Expression to watch" ToolTip="An expression to evaluate whenever the program stops">
+      <TextBox.InputBindings><KeyBinding Key="Enter" Command="{Binding AddWatchCommand}"/></TextBox.InputBindings>
+     </TextBox>
+    </DockPanel>
+    <Grid>
+     <TextBlock Text="Expressions added here, or with Add watch in the editor, are evaluated whenever the program stops."
+                Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="460" Margin="12" HorizontalAlignment="Center" VerticalAlignment="Center">
+      <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding Watches.Count}" Value="0"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></TextBlock.Style>
+     </TextBlock>
+     <local:DebugValueList ItemsSource="{Binding Watches}" HoldsWatches="True" AutomationProperties.Name="Watches">
+      <local:DebugValueList.Style><Style TargetType="local:DebugValueList"><Style.Triggers><DataTrigger Binding="{Binding Watches.Count}" Value="0"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></local:DebugValueList.Style>
+     </local:DebugValueList>
+    </Grid>
+   </DockPanel></TabItem>
    <TabItem Header="Breakpoints"><DockPanel>
     <TextBlock DockPanel.Dock="Top" Text="Click the editor gutter or press F9. Hollow circles are pending or unbound; solid circles are bound. A dot marks a condition; a diamond marks a tracepoint, which writes its message to Output and continues. Double-click a breakpoint to edit its condition, hit count and log message." TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="3,5"/>
     <DockPanel DockPanel.Dock="Top" Margin="0,4,0,4" IsEnabled="{Binding CanUseFunctionBreakpoints}" ToolTip="{Binding FunctionBreakpointToolTip}" ToolTipService.ShowOnDisabled="True">

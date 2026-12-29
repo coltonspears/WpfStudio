@@ -156,6 +156,44 @@ public sealed partial class ShellSmokeTests
         shell.Debugger.SelectedFrame = new DebugFrame(1, "Review", document.State.Path, line + 2);
     }
 
+    /// <summary>Fills the debugger's lists as a program does that was stepped once.</summary>
+    private static void ShowValues(ShellViewModel shell, int tab)
+    {
+        var debugger = shell.Debugger;
+        shell.ShowToolCommand.Execute("Debugger");
+        debugger.SelectedTab = tab;
+        if (debugger.Threads.Count > 0) return;
+        debugger.Threads.Add(new DebugThread(7, "Main Thread"));
+        debugger.Frames.Add(new DebugFrame(1, "Shop.Orders.OrderService.Place(Order order, bool notify)", @"C:\src\Shop\OrderService.cs", 42));
+        debugger.Frames.Add(new DebugFrame(2, "Shop.Program.Main(string[] args)", @"C:\src\Shop\Program.cs", 12));
+        debugger.SelectedThread = debugger.Threads[0];
+        debugger.SelectedFrame = debugger.Frames[0];
+        foreach (var (rows, extra) in new[] { (debugger.Locals, "notify"), (debugger.Watches, "order.Lines.Count") })
+        {
+            DebugValueRows.Show(rows, Values(1, extra));
+            rows[1].IsExpanded = true;
+            DebugValueRows.Show(rows, Values(2, extra));
+        }
+    }
+
+    private static DebugVariableViewModel[] Values(int stop, string last)
+    {
+        DebugVariableViewModel Value(string name, string value, string type, params Func<DebugVariableViewModel>[] members) =>
+            new(name, value, type, members.Length, _ => Task.FromResult<IReadOnlyList<DebugVariableViewModel>>([.. members.Select(member => member())]))
+            {
+                ReadAt = stop,
+                Assign = _ => Task.FromResult("")
+            };
+        return
+        [
+            Value("this", "{Shop.Orders.OrderService}", "Shop.Orders.OrderService", () => Value("_clock", "{System.TimeProvider}", "System.TimeProvider")),
+            Value("order", "{Shop.Orders.Order}", "Shop.Orders.Order", () => Value("Customer", "\"Contoso Ltd., 4567 Main Street, a name and an address that are longer than the column they are in\"", "string"),
+                () => Value("Total", stop == 1 ? "0" : "129.90", "decimal"), () => Value("Lines", "Count = 3", "System.Collections.Generic.List<Shop.Orders.OrderLine>", () => Value("[0]", "{Shop.Orders.OrderLine}", "Shop.Orders.OrderLine"))),
+            Value("attempts", stop.ToString(CultureInfo.InvariantCulture), "int"),
+            Value(last, "true", "bool"),
+        ];
+    }
+
     private static async Task ShowIntermediateLanguageAsync(ShellViewModel shell, double place)
     {
         if (shell.Documents.FirstOrDefault(tab => tab.IsCSharp) is not { } file) return;
@@ -292,6 +330,17 @@ public sealed partial class ShellSmokeTests
             shell.DebugInlineReader = null;
             shell.PinnedReader = null;
         }, () => shell.ActiveDocument?.DebugInlineNotes is { Count: > 0 });
+        yield return new("Values of a stop", () => ShowValues(shell, 0), () =>
+        {
+        });
+        yield return new("Watches of a stop", () => ShowValues(shell, 1), () =>
+        {
+            shell.Debugger.Threads.Clear();
+            shell.Debugger.Frames.Clear();
+            shell.Debugger.Locals.Clear();
+            shell.Debugger.Watches.Clear();
+            shell.Debugger.SelectedTab = 0;
+        });
         yield return new("Full screen", () => shell.IsFullScreen = true, () => shell.IsFullScreen = false);
         yield return new("Tool panes away", () => shell.ToggleToolPanesCommand.Execute(null), () => shell.ToggleToolPanesCommand.Execute(null));
         yield return new("Find in selection", () =>

@@ -52,6 +52,7 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
         Messenger.Register<ShellViewModel, ShowToolMessage>(this, static (shell, message) => shell.ShowToolCommand.Execute(message.ToolId));
         Messenger.Register<ShellViewModel, DocumentSavedMessage>(this, static (shell, message) => { if (message.Document.Extension == ".xaml") shell._xamlResources.Invalidate(); });
         Messenger.Register<ShellViewModel, DebuggerSourceMessage>(this, static (shell, message) => shell.GuardAsync(() => shell.NavigateAsync(message.Path, message.Line, 1, true)).Forget(shell.ReportBackgroundFault));
+        Messenger.Register<ShellViewModel, DebuggerCopyMessage>(this, static (shell, message) => shell.Status = shell._clipboard.TrySetText(message.Text) ? "Copied" : "The clipboard is in use by another program");
         Messenger.Register<ShellViewModel, DebuggerStateMessage>(this, static (shell, message) =>
         {
             shell.LiveInspection.SetDebuggerState(message.IsStopped);

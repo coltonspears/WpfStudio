@@ -7,7 +7,7 @@ namespace WpfStudio.Runtime.Tests;
 
 /// <summary>The view model against the scripted adapter process, so the paused-state flow is covered where netcoredbg is not installed.</summary>
 [Collection(AdapterRun.Collection)]
-public sealed class DebuggerFlowTests
+public sealed partial class DebuggerFlowTests
 {
     private readonly WeakReferenceMessenger _messenger = new();
     private const string Source = @"C:\src\Program.cs";

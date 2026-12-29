@@ -95,7 +95,11 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
     public partial bool IsActive { get; set; }
     public bool CanDetach => IsActive && session.CanDetach;
     [ObservableProperty] public partial bool IsStopped { get; set; }
-    partial void OnIsStoppedChanged(bool value) => messenger.Send(new DebuggerStateMessage(value));
+    partial void OnIsStoppedChanged(bool value)
+    {
+        messenger.Send(new DebuggerStateMessage(value));
+        if (!value) HideLocalsOfRunningProgramAsync().Forget();
+    }
     [ObservableProperty] public partial int SelectedTab { get; set; }
     partial void OnSelectedThreadChanged(DebugThread? value) { if (value is not null && IsStopped) { threadId = value.Id; _ = GuardAsync(RefreshFramesAsync); } }
     partial void OnSelectedFrameChanged(DebugFrame? value) { if (value is not null && IsStopped) _ = GuardAsync(() => RefreshFrameAsync(value)); }
@@ -275,7 +279,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
             }
             EnterStopped(stopped);
         }
-        else if (message.Name == "continued") { IsStopped = false; Status = "Running"; stopVersion++; Locals.Clear(); }
+        else if (message.Name == "continued") { IsStopped = false; Status = "Running"; stopVersion++; }
         else if (message.Name is "terminated" or "exited") { EndSession(); _ = GuardAsync(async () => await session.DisposeAsync()); }
         else if (message.Name == "breakpoint" && DapMessages.ChangedBreakpoint(message.Body) is { SourcePath: not null } changed)
         {
@@ -394,21 +398,32 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
         if (version != stopVersion || !IsStopped) return;
         SelectedFrame = null; Frames.Clear();
         foreach (var frame in frames) Frames.Add(frame);
+        ForgetReturnedCalls();
         SelectedFrame = Frames.FirstOrDefault();
     }
     private async Task RefreshFrameAsync(DebugFrame frame)
     {
         if (!string.IsNullOrWhiteSpace(frame.Path) && frame.Line > 0) messenger.Send(new DebuggerSourceMessage(frame.Path, frame.Line));
         var version = stopVersion;
-        var scopes = await client.GetScopesAsync(frame.Id);
-        if (version != stopVersion || SelectedFrame?.Id != frame.Id || !IsStopped) return;
-        Locals.Clear();
-        foreach (var scope in scopes)
+        var place = PlaceOf(frame);
+        bool Current() => version == stopVersion && SelectedFrame?.Id == frame.Id && IsStopped;
+        var values = new List<DebugVariableViewModel>();
+        try
         {
-            var variables = await LoadVariablesAsync(scope.VariablesReference);
-            if (version != stopVersion || SelectedFrame?.Id != frame.Id) return;
-            foreach (var item in variables) Locals.Add(item);
+            foreach (var scope in await client.GetScopesAsync(frame.Id))
+            {
+                if (!Current()) return;
+                values.AddRange(await LoadVariablesAsync(scope.VariablesReference));
+            }
         }
+        catch
+        {
+            // What is shown is another frame's, or was so at another stop.
+            if (Current()) KeepLocals();
+            throw;
+        }
+        if (!Current()) return;
+        ShowLocals(place, values);
         await RefreshWatchesAsync(frame.Id);
     }
     private Task<IReadOnlyList<DebugVariableViewModel>> LoadVariablesAsync(int reference) => LoadVariablesPageAsync(reference, 0, stopVersion);
@@ -430,7 +445,8 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
     private async Task RefreshWatchesAsync(int frameId)
     {
         var version = stopVersion;
-        var refresh = ResetWatchRows();
+        var refresh = ++watchRefresh;
+        var shown = 0;
         bool Current() => refresh == watchRefresh && version == stopVersion && IsStopped && SelectedFrame?.Id == frameId;
         foreach (var expression in store.WatchExpressions.ToArray())
         {
@@ -438,14 +454,19 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
             {
                 var value = await client.EvaluateAsync(expression, frameId, "watch");
                 if (!Current()) return;
-                Watches.Add(Expression(expression, value.Result, value.Type, value.VariablesReference, frameId));
+                DebugValueRows.Put(Watches, shown++, Expression(expression, value.Result, value.Type, value.VariablesReference, frameId));
             }
-            catch (Exception ex) { if (!Current()) return; Watches.Add(new DebugVariableViewModel(expression, ex.Message, null, 0)); }
+            catch (Exception ex)
+            {
+                if (!Current()) return;
+                DebugValueRows.Put(Watches, shown++, new DebugVariableViewModel(expression, ex.Message, null, 0));
+            }
         }
+        if (Current()) DebugValueRows.Trim(Watches, shown);
     }
-    /// <summary>Empties the rows and supersedes any refresh still awaiting the adapter, whose answers would land on top of the newer rows.</summary>
+    /// <summary>Empties the watches and supersedes any refresh still awaiting the adapter, whose answers would land on top of the newer rows.</summary>
     private int ResetWatchRows() { Watches.Clear(); return ++watchRefresh; }
-    private void EndSession() { sessionEnds++; runToCursor.Finish(); changesWhileApplying.Clear(); IsActive = false; IsStopped = false; Status = "Session ended"; store.MarkPending(); stopVersion++; SelectedThread = null; SelectedFrame = null; Threads.Clear(); Frames.Clear(); Locals.Clear(); }
+    private void EndSession() { sessionEnds++; runToCursor.Finish(); changesWhileApplying.Clear(); IsActive = false; IsStopped = false; Status = "Session ended"; store.MarkPending(); stopVersion++; SelectedThread = null; SelectedFrame = null; Threads.Clear(); Frames.Clear(); ForgetLocals(); }
     // The session is torn down as well: left active after its adapter crashed or sent an unreadable frame, it would refuse
     // every later launch with "Stop the active debugging session first", and could leave the program frozen at a breakpoint.
     private void OnError(string value) => dispatcher.Post(() => { Error = value; EndSession(); session.DisposeAsync().AsTask().Forget(); });
