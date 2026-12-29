@@ -103,6 +103,80 @@ public sealed class SymbolUsesTests : IAsyncLifetime
                 static void Use() { 1.«Same»(); "a".«Sa|me»(); «Same»<object>(null); }
             }
             """),
+        ("the ways out of a method, without those of a function in it", """
+            class A
+            {
+                int Run(int a)
+                {
+                    if (a < 0) «throw» new System.Exception();
+                    System.Func<int> other = () => { return 2; };
+                    if (a > 0) «ret|urn» 1;
+                    «return» other();
+                }
+            }
+            """),
+        ("an async method with its awaits", """
+            class A
+            {
+                «async» System.Threading.Tasks.Task Run()
+                {
+                    «aw|ait» System.Threading.Tasks.Task.Yield();
+                    System.Func<System.Threading.Tasks.Task> other = async () => await System.Threading.Tasks.Task.Delay(1);
+                    «await» other();
+                }
+            }
+            """),
+        ("a loop with what leaves it", """
+            class A
+            {
+                void Run(int[] items)
+                {
+                    «for|each» (var item in items)
+                    {
+                        if (item == 1) «continue»;
+                        while (true) break;
+                        switch (item)
+                        {
+                            case 2: break;
+                            case 3: «continue»;
+                        }
+                        «break»;
+                    }
+                }
+            }
+            """),
+        ("the branches of an if", """
+            class A
+            {
+                int Run(int a)
+                {
+                    «if» (a == 1) { if (a == 2) return 0; else return 3; }
+                    «else» «i|f» (a == 2) return 2;
+                    «else» return 3;
+                }
+            }
+            """),
+        ("a switch from one of its breaks", """
+            class A
+            {
+                void Run(int a)
+                {
+                    «switch» (a)
+                    {
+                        «case» 1: «break|»;
+                        «default»: «break»;
+                    }
+                }
+            }
+            """),
+        ("the directives of one condition", """
+            «#if» DEBUG
+            #region Inner
+            #endregion
+            «#el|se»
+            «#endif»
+            class A { }
+            """),
         ("both variables of a deconstruction", """
             class A
             {
@@ -135,6 +209,8 @@ public sealed class SymbolUsesTests : IAsyncLifetime
 
     [Theory]
     [InlineData("class A { v|oid Run() { } }")]
+    [InlineData("class A { int Run() { ret|urn 1; } }")]
+    [InlineData("class A { void Run(int a) { switch (a) { case 1: a = def|ault; break; } } }")]
     [InlineData("class A { void Run() { va|r a = 1; } }")]
     [InlineData("class A { void Run() { }  |  }")]
     [InlineData("class A { Missi|ng Run() => null; }")]

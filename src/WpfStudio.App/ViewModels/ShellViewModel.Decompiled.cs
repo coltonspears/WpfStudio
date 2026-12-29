@@ -1,3 +1,4 @@
+using CommunityToolkit.Mvvm.Input;
 using WpfStudio.Contracts;
 using WpfStudio.Workspace.Decompilation;
 
@@ -27,6 +28,23 @@ public sealed partial class ShellViewModel
         else Status = result.Status ?? reason ?? "No source definition found";
     }
 
+    /// <summary>Goes to the type of the variable or member at the caret, in the solution or decompiled.</summary>
+    [RelayCommand]
+    private Task GoToTypeDefinitionAsync() => GuardAsync(async () =>
+    {
+        if (ActiveDocument is not { IsCSharp: true } document || IsDecompiledSource(document))
+        {
+            Status = "Place the caret on a variable or a member in a C# file to go to its type";
+            return;
+        }
+        await document.SyncAsync(_lifetime.Token);
+        int caret = document.State.CaretOffset;
+        var result = await DecompiledDefinitionAsync(document, caret, ofType: true);
+        if (!ReferenceEquals(document, ActiveDocument) || document.State.CaretOffset != caret || result is null) return;
+        if (result.Locations.Count > 0) await ShowDefinitionsAsync(result.Locations, result.Status);
+        else Status = result.Status ?? "The type has no source";
+    });
+
     /// <summary>As <see cref="GoToDecompiledAsync"/>, when nothing in the solution implements the member: its decompiled code is the implementation.</summary>
     private async Task GoToDecompiledImplementationAsync(EditorViewModel document, int caret)
     {
@@ -52,13 +70,16 @@ public sealed partial class ShellViewModel
     /// Asks the worker first without decompiling, which answers at once for a file already decompiled, and then, with a status that
     /// names the type, decompiles it. Null when a newer request replaced this one.
     /// </summary>
-    private async Task<DecompiledSourceResult?> DecompiledDefinitionAsync(EditorViewModel document, int caret)
+    private async Task<DecompiledSourceResult?> DecompiledDefinitionAsync(EditorViewModel document, int caret, bool ofType = false)
     {
         if (!_workspace.IsConnected) return new([], "Decompiled sources need the language worker. Open a solution or restart the language service.");
         _decompiling?.Cancel();
         var cancellation = _decompiling = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
         var state = document.State;
-        var request = new DecompiledSourceRequest(state.Path, caret, state.Version, Decompile: false);
+        var request = new DecompiledSourceRequest(state.Path, caret, state.Version, Decompile: false)
+        {
+            OfType = ofType
+        };
         try
         {
             var result = await _workspace.GetDecompiledSourceAsync(request, cancellation.Token);

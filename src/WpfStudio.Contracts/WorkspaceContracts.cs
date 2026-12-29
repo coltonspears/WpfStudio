@@ -297,7 +297,10 @@ public interface IWorkspaceRpc
     Task<QuickInfoResult?> GetCompletionDetailsAsync(CompletionEditRequest request, CancellationToken cancellationToken);
     Task<SignatureHelpResult> GetSignatureHelpAsync(DocumentPositionRequest request, CancellationToken cancellationToken);
     Task<QuickInfoResult?> GetQuickInfoAsync(DocumentPositionRequest request, CancellationToken cancellationToken);
-    /// <summary>The uses of the symbol at a position in that file alone, quick enough to follow the caret. Null where no symbol is named.</summary>
+    /// <summary>
+    /// The uses of the symbol at a position in that file alone, quick enough to follow the caret, or the keywords that belong together
+    /// with the one there. Null where there is neither.
+    /// </summary>
     Task<SymbolUsesResult?> GetSymbolUsesAsync(DocumentPositionRequest request, CancellationToken cancellationToken) => Task.FromResult<SymbolUsesResult?>(null);
     Task<IReadOnlyList<SourceLocation>> GetDefinitionAsync(DocumentPositionRequest request, CancellationToken cancellationToken);
     /// <summary>As <see cref="GetDefinitionAsync"/>, and says why when there is nowhere to go.</summary>

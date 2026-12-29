@@ -1,6 +1,7 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="clr-namespace:WpfStudio.App.ViewModels" xmlns:c="clr-namespace:WpfStudio.App.Controls">
  <ContextMenu x:Key="EditorContextMenu" x:Shared="False" DataContext="{Binding PlacementTarget.ViewModel, RelativeSource={RelativeSource Self}}">
   <MenuItem Header="Go to definition" c:Ui.Icon="Target" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.Definition}" InputGestureText="F12"/>
+  <MenuItem Header="Go to type definition" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.TypeDefinition}" IsEnabled="{Binding IsCSharp}"/>
   <MenuItem Header="Go to implementation" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.Implementation}" InputGestureText="Ctrl+F12" IsEnabled="{Binding IsCSharp}"/>
   <MenuItem Header="Find references" c:Ui.Icon="Search" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.References}" InputGestureText="Shift+F12"/>
   <MenuItem Header="Find callers" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.Callers}" InputGestureText="Ctrl+Alt+H" IsEnabled="{Binding IsCSharp}"/>

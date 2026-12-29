@@ -61,6 +61,7 @@ public static class ShortcutCatalog
         ["Breakpoints.DeleteAllCommand"] = ("Debug", "Delete all breakpoints"),
         ["GoToDefinitionCommand"] = ("Code", "Go to definition"),
         ["GoToImplementationCommand"] = ("Code", "Go to implementation"),
+        ["GoToTypeDefinitionCommand"] = ("Code", "Go to type definition"),
         ["GoToTestCommand"] = ("Tests", "Go to test or tested type"),
         ["PeekDefinitionCommand"] = ("Code", "Peek definition"),
         ["FindReferencesCommand"] = ("Code", "Find references"),

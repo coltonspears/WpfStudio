@@ -132,6 +132,7 @@ public sealed partial class ShellViewModel
         switch (action)
         {
             case EditorAction.Definition: await GoToDefinitionCommand.ExecuteAsync(null); break;
+            case EditorAction.TypeDefinition: await GoToTypeDefinitionCommand.ExecuteAsync(null); break;
             case EditorAction.OpenDesigner: await OpenDesignerCommand.ExecuteAsync(null); break;
             case EditorAction.Implementation: await GoToImplementationCommand.ExecuteAsync(null); break;
             case EditorAction.References: await FindReferencesCommand.ExecuteAsync(null); break;

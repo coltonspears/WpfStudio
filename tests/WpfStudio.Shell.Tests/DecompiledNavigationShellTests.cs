@@ -34,6 +34,12 @@ public sealed class DecompiledNavigationShellTests : IDisposable
         Assert.Equal(0, (await new BuildService().RunAsync(new BuildRequest(project, BuildOperation.Restore))).ExitCode);
         await test.Workspace.LoadAsync(new LoadWorkspaceRequest(project));
         await test.Shell.OpenDocumentAsync(use);
+        // The type of a variable, from its use, is decompiled as well.
+        test.Shell.ActiveDocument!.State.CaretOffset = UseText.IndexOf("item > 0", StringComparison.Ordinal) + 1;
+        await test.Shell.GoToTypeDefinitionCommand.ExecuteAsync(null);
+        Assert.EndsWith("Int32 [decompiled].cs", test.Shell.ActiveDocument!.State.Path, StringComparison.Ordinal);
+        await test.Shell.NavigateBackCommand.ExecuteAsync(null);
+
         test.Shell.ActiveDocument!.State.CaretOffset = UseText.IndexOf("Where", StringComparison.Ordinal) + 2;
 
         await test.Shell.GoToDefinitionCommand.ExecuteAsync(null);

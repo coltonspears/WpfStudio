@@ -7,7 +7,7 @@ namespace WpfStudio.Workspace;
 
 /// <summary>
 /// Where the symbol at the caret is used in its own file. Only the words that are spelled like it are looked up, so this stays quick
-/// in a large file and needs no search of the solution.
+/// in a large file and needs no search of the solution. At a keyword, those that belong together with it are given instead.
 /// </summary>
 public sealed partial class WorkspaceEngine
 {
@@ -21,7 +21,8 @@ public sealed partial class WorkspaceEngine
         var text = await document.GetTextAsync(cancellationToken).ConfigureAwait(false);
         ValidatePosition(request.Position, text.Length);
         if (await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false) is not { } root) return null;
-        if (NameAt(root, request.Position) is not { } name) return null;
+        if (NameAt(root, request.Position) is not { } name)
+            return KeywordGroups.Around(root, request.Position) is { Count: > 1 } keywords ? new(request.Version, [.. keywords.Select(span => new SymbolUse(span.Start, span.Length, IsWrite: false))]) : null;
         if (await document.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false) is not { } model) return null;
         if (Named(model, name, cancellationToken) is not { } symbol) return null;
 

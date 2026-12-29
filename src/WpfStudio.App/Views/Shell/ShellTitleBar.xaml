@@ -255,6 +255,7 @@
         </MenuItem>
         <MenuItem Header="_Code">
           <MenuItem Header="Go to definition" c:Ui.Icon="Target" Command="{Binding GoToDefinitionCommand}" InputGestureText="F12" />
+          <MenuItem Header="Go to type definition" Command="{Binding GoToTypeDefinitionCommand}" ToolTip="The type of the variable or member at the caret; of a list or a task, what is in it" />
           <MenuItem Header="Go to implementation" Command="{Binding GoToImplementationCommand}" InputGestureText="Ctrl+F12" />
           <MenuItem Header="Go to test or tested type" Command="{Binding GoToTestCommand}" ToolTip="From a class to its tests and back; a class without tests can have one made" />
           <MenuItem Header="Peek definition" Command="{Binding PeekDefinitionCommand}" InputGestureText="Alt+F12" />

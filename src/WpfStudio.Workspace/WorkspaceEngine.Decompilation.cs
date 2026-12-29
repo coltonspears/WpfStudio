@@ -29,6 +29,12 @@ public sealed partial class WorkspaceEngine
         await EnsurePageProjectionAsync(cancellationToken).ConfigureAwait(false);
         var document = await GetNavigationDocumentAsync(path, request.Version, cancellationToken).ConfigureAwait(false);
         var found = await SymbolFinder.FindSymbolAtPositionAsync(document, request.Position, cancellationToken).ConfigureAwait(false);
+        if (request.OfType)
+        {
+            found = found is null ? null : TypeBehind(found);
+            if (found is null) return new([], "Place the caret on a variable, a member or a type to go to its type.");
+            if (found is ITypeSymbol { SpecialType: SpecialType.System_Void }) return new([], "This method returns nothing, so there is no type to go to.");
+        }
         if (found is null or IErrorTypeSymbol) return new([], "Place the caret on a type or member to go to its definition.");
         if (DecompilationTarget(found) is not { } symbol)
             return new([], $"{found.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat)} is not a type or member, so there is nothing to decompile.");
@@ -84,6 +90,39 @@ public sealed partial class WorkspaceEngine
 
     private static string? Note(DecompiledFile file) => file.Index.BodiesAvailable ? null
         : $"Only a reference assembly of {file.Index.AssemblyName} was found, so the decompiled code has no method bodies.";
+
+    /// <summary>
+    /// The type of a variable or member as its reader means it: of an array, a list or a task, the one inside when that is the
+    /// solution's own. Null for what has no type.
+    /// </summary>
+    private static ITypeSymbol? TypeBehind(ISymbol symbol)
+    {
+        var type = symbol switch
+        {
+            ILocalSymbol local => local.Type,
+            IParameterSymbol parameter => parameter.Type,
+            IFieldSymbol field => field.Type,
+            IPropertySymbol property => property.Type,
+            IEventSymbol @event => @event.Type,
+            IDiscardSymbol discard => discard.Type,
+            IMethodSymbol { MethodKind: MethodKind.Constructor or MethodKind.StaticConstructor or MethodKind.Destructor } constructor => constructor.ContainingType,
+            IMethodSymbol method => method.ReturnType,
+            IAliasSymbol { Target: ITypeSymbol target } => target,
+            ITypeSymbol itself => itself,
+            _ => null,
+        };
+        return type is null ? null : Inside(type) ?? type;
+
+        static ITypeSymbol? Inside(ITypeSymbol type) => type switch
+        {
+            IArrayTypeSymbol array => Inside(array.ElementType) ?? array.ElementType,
+            ITypeParameterSymbol parameter => parameter.ConstraintTypes.Select(Inside).FirstOrDefault(found => found is not null),
+            INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable => Inside(nullable.TypeArguments[0]) ?? nullable.TypeArguments[0],
+            INamedTypeSymbol { IsAnonymousType: false, IsTupleType: false } named when named.Locations.Any(location => location.IsInSource) => named,
+            INamedTypeSymbol named => named.TypeArguments.Select(Inside).FirstOrDefault(found => found is not null),
+            _ => null,
+        };
+    }
 
     /// <summary>The definition a symbol stands for, as declared: not an instance of a generic, an extension call's reduced form or an accessor.</summary>
     internal static ISymbol? DecompilationTarget(ISymbol symbol)
