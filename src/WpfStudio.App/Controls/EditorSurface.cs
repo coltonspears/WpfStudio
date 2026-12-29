@@ -74,6 +74,7 @@ public sealed partial class EditorSurface : TextEditor
         _folding = new EditorFolding(this);
         GitBlameLineView.Install(this);
         DebugInlineView.Install(this);
+        Problems = new ProblemLineNotes(this);
         _hover = new EditorHover(this);
         _typing = new EditorTyping(this);
         _signature = new EditorSignatureHelp(this);
@@ -121,6 +122,8 @@ public sealed partial class EditorSurface : TextEditor
     internal EditorViewModel? AttachedModel => _attached;
     internal BracketColorizer Brackets { get; }
     internal SpellingRenderer Spelling { get; }
+    /// <summary>The problems of the file where they are in the text now.</summary>
+    internal ProblemLineNotes Problems { get; }
     /// <summary>The box that asks for a symbol's new name over the name itself.</summary>
     internal RenameBox Renaming { get; }
     internal EditorLineSuggestion LineSuggestion => _lineSuggestion;
@@ -166,6 +169,7 @@ public sealed partial class EditorSurface : TextEditor
         _folding.Install();
         Brackets.Update();
         Spelling.Update();
+        Problems.Set(ViewModel.Diagnostics);
         _annotations.UpdateChangeMargin(); _annotations.ReserveCodeLens();
         Uses.Reset();
         _guides.Refresh();
@@ -206,6 +210,7 @@ public sealed partial class EditorSurface : TextEditor
         _semantic.Clear(); _hints.Clear(); _annotations.ClearCodeLens();
         Brackets.Clear();
         Spelling.Clear();
+        Problems.Set([]);
         _attached = null;
     }
     private void StateChanged(object? sender, PropertyChangedEventArgs args)
@@ -228,7 +233,9 @@ public sealed partial class EditorSurface : TextEditor
     private void DiagnosticsChanged(object? sender, NotifyCollectionChangedEventArgs args)
     {
         _hover.Cancel();
+        if (_attached is { } vm) Problems.Set(vm.Diagnostics);
         TextArea.TextView.InvalidateLayer(KnownLayer.Selection);
+        TextArea.TextView.InvalidateLayer(KnownLayer.Background);
         RaiseMarkersChanged();
     }
     /// <summary>What the bar beside the scroll bar shows has changed.</summary>
@@ -342,6 +349,7 @@ public sealed partial class EditorSurface : TextEditor
         _semantic.Shift(e.Offset, e.RemovalLength, e.InsertionLength);
         Brackets.Shift(e.Offset, e.RemovalLength, e.InsertionLength);
         Spelling.Shift(e.Offset, e.RemovalLength, e.InsertionLength);
+        Problems.Shift(e.Offset, e.RemovalLength, e.InsertionLength);
         _hints.Shift(e.Offset, e.RemovalLength, e.InsertionLength);
         _annotations.ShiftCodeLens(e.Offset, e.RemovalLength, e.InsertionLength);
         _folding.ScheduleUpdate();

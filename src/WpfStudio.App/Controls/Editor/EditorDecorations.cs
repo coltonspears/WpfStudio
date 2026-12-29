@@ -105,9 +105,10 @@ internal sealed class DiagnosticRenderer(EditorSurface owner) : IBackgroundRende
         if (textView.VisualLines.Count == 0) return;
         // A file can have hundreds of problems, of which only those on screen are drawn.
         int first = textView.VisualLines[0].FirstDocumentLine.Offset, last = textView.VisualLines[^1].LastDocumentLine.EndOffset;
-        foreach (var diagnostic in vm.Diagnostics.Where(d => d.Start >= 0 && d.Start < owner.Document.TextLength && d.Start <= last && d.Start + Math.Max(1, d.Length) >= first))
+        foreach (var (start, diagnostic) in owner.Problems.Between(first, last))
         {
-            var segment = new TextSegment { StartOffset = diagnostic.Start, Length = Math.Min(Math.Max(1, diagnostic.Length), owner.Document.TextLength - diagnostic.Start) };
+            if (start >= owner.Document.TextLength) continue;
+            var segment = new TextSegment { StartOffset = start, Length = Math.Min(Math.Max(1, diagnostic.Length), owner.Document.TextLength - start) };
             var pen = diagnostic.Severity switch
             {
                 "Error" => EditorSurface.ThemedPen(owner.TryFindResource("DangerBrush") as Brush ?? Brushes.IndianRed, 1.1, ref _errorPen),

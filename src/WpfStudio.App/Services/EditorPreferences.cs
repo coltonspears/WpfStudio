@@ -78,6 +78,8 @@ public sealed partial class EditorPreferences : ObservableObject
     [ObservableProperty]
     public partial bool AddUsingsOnPaste { get; set; } = true;
     [ObservableProperty]
+    public partial bool ShowProblemsInLines { get; set; }
+    [ObservableProperty]
     public partial bool CheckSpelling { get; set; }
     [ObservableProperty] public partial bool ShowIndentationGuides { get; set; } = true;
     [ObservableProperty]
@@ -124,6 +126,7 @@ public sealed partial class EditorPreferences : ObservableObject
         FormatWhileTyping = settings.FormatWhileTyping;
         AddUsingsOnPaste = settings.AddUsingsOnPaste;
         CheckSpelling = settings.CheckSpelling;
+        ShowProblemsInLines = settings.ShowProblemsInLines;
         HighlightUses = settings.HighlightUses;
         HighlightMatchingBrackets = settings.HighlightMatchingBrackets; ColourBracketPairs = settings.ColourBracketPairs; ShowIndentationGuides = settings.ShowIndentationGuides;
         HighlightOccurrences = settings.HighlightOccurrences; ControlClickNavigation = settings.ControlClickNavigation;
@@ -148,6 +151,7 @@ public sealed partial class EditorPreferences : ObservableObject
         FillDocumentationComments = FillDocumentationComments,
         HighlightUses = HighlightUses,
         FormatWhileTyping = FormatWhileTyping,
+        ShowProblemsInLines = ShowProblemsInLines,
         HighlightMatchingBrackets = HighlightMatchingBrackets, ColourBracketPairs = ColourBracketPairs, PreviewOnClick = PreviewOnClick, AddUsingsOnPaste = AddUsingsOnPaste, CheckSpelling = CheckSpelling, ShowIndentationGuides = ShowIndentationGuides, HighlightOccurrences = HighlightOccurrences,
         ControlClickNavigation = ControlClickNavigation, CompleteWhileTyping = CompleteWhileTyping,
         ShowNavigationBar = ShowNavigationBar,

@@ -318,6 +318,10 @@
                 <StackPanel><TextBlock Text="Highlight the selected word elsewhere" Style="{StaticResource RowName}" /><TextBlock Text="Select a word, by double-clicking it for instance, and its other occurrences on screen are marked." Style="{StaticResource RowNote}" /></StackPanel>
               </CheckBox>
               <Border Style="{StaticResource Divider}" />
+              <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding Editor.ShowProblemsInLines}">
+                <StackPanel><TextBlock Text="Show problems after their lines" Style="{StaticResource RowName}" /><TextBlock Text="The message of an error or warning stands behind the code it is about, so you can read it without pointing at the underline." Style="{StaticResource RowNote}" /></StackPanel>
+              </CheckBox>
+              <Border Style="{StaticResource Divider}" />
               <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding Editor.ShowMarkerBar}">
                 <StackPanel><TextBlock Text="Marker bar beside the scroll bar" Style="{StaticResource RowName}" /><TextBlock Text="The whole file at a glance: its problems, the lines changed since the last commit and the selected word. Click a mark to go there." Style="{StaticResource RowNote}" /></StackPanel>
               </CheckBox>

@@ -41,6 +41,8 @@ public sealed record EditorSettings
     public bool FormatWhileTyping { get; init; } = true;
     /// <summary>C# pasted from another file of the solution brings the usings it needs.</summary>
     public bool AddUsingsOnPaste { get; init; } = true;
+    /// <summary>The message of an error or warning stands after the end of its line.</summary>
+    public bool ShowProblemsInLines { get; init; }
     /// <summary>Words of comments, Markdown and the texts of XAML that no dictionary knows are underlined.</summary>
     public bool CheckSpelling { get; init; }
     /// <summary>Three slashes above a C# declaration become a documentation comment with its parameters.</summary>

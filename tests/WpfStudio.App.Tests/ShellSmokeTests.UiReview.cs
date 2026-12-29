@@ -360,8 +360,13 @@ public sealed partial class ShellSmokeTests
             shell.Editor.PreviewOnClick = true;
             PreviewFromTheTreeAsync(window, shell).Forget(_ => { });
         }, () => shell.Editor.PreviewOnClick = false);
-        yield return new("Problems in the code", () => ShowProblemsAsync(shell).Forget(_ => { }), () =>
+        yield return new("Problems in the code", () =>
         {
+            shell.Editor.ShowProblemsInLines = true;
+            ShowProblemsAsync(shell).Forget(_ => { });
+        }, () =>
+        {
+            shell.Editor.ShowProblemsInLines = false;
             // Deleted while it is open, it would leave a notice above every later picture.
             shell.CloseActiveCommand.Execute(null);
             File.Delete(ProblemsFile);
