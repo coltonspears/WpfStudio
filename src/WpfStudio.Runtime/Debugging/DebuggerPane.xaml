@@ -27,8 +27,13 @@
  </UserControl.Resources>
  <DockPanel Margin="10,4,10,8" Background="{DynamicResource SurfaceBrush}">
   <StackPanel DockPanel.Dock="Top">
-   <WrapPanel><Button Content="Continue" Command="{Binding ContinueCommand}" IsEnabled="{Binding IsStopped}"/><Button Content="Pause" Command="{Binding PauseCommand}" IsEnabled="{Binding IsActive}"/><Button Content="Step over" Command="{Binding StepOverCommand}" IsEnabled="{Binding IsStopped}"/><Button Content="Step into" Command="{Binding StepIntoCommand}" IsEnabled="{Binding IsStopped}"/><Button Content="Step out" Command="{Binding StepOutCommand}" IsEnabled="{Binding IsStopped}"/><Button Content="Stop" Command="{Binding StopCommand}" IsEnabled="{Binding IsActive}"/><Button Content="Detach" Command="{Binding DetachCommand}" IsEnabled="{Binding CanDetach}" ToolTip="Detach is available for attached processes. The bundled debugger cannot detach applications it launched." ToolTipService.ShowOnDisabled="True"/></WrapPanel>
-   <Expander Header="Attach to a process / debugging options" Margin="0,3,0,3" IsExpanded="{Binding IsAttachExpanded}"><StackPanel Margin="0,6,0,6">
+   <DockPanel>
+    <ToggleButton DockPanel.Dock="Right" Content="Attach and options" IsChecked="{Binding IsAttachExpanded}" Style="{DynamicResource ToolbarToggle}" VerticalAlignment="Top" Margin="8,3,0,0"
+                  AutomationProperties.Name="Attach and debugging options" ToolTip="Attach to a running process, and choose how the debugger steps and stops"/>
+    <WrapPanel DockPanel.Dock="Left"><Button Content="Continue" Command="{Binding ContinueCommand}" IsEnabled="{Binding IsStopped}"/><Button Content="Pause" Command="{Binding PauseCommand}" IsEnabled="{Binding IsActive}"/><Button Content="Step over" Command="{Binding StepOverCommand}" IsEnabled="{Binding IsStopped}"/><Button Content="Step into" Command="{Binding StepIntoCommand}" IsEnabled="{Binding IsStopped}"/><Button Content="Step out" Command="{Binding StepOutCommand}" IsEnabled="{Binding IsStopped}"/><Button Content="Stop" Command="{Binding StopCommand}" IsEnabled="{Binding IsActive}"/><Button Content="Detach" Command="{Binding DetachCommand}" IsEnabled="{Binding CanDetach}" ToolTip="Detach is available for attached processes. The bundled debugger cannot detach applications it launched." ToolTipService.ShowOnDisabled="True"/></WrapPanel>
+    <TextBlock Text="{Binding Status}" ToolTip="{Binding Status}" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" Margin="10,0,0,0" TextTrimming="CharacterEllipsis"/>
+   </DockPanel>
+   <StackPanel Margin="0,8,0,8" Visibility="{Binding IsAttachExpanded, Converter={StaticResource DebuggerShownWhenTrue}}">
     <WrapPanel>
      <TextBlock Text="Process" VerticalAlignment="Center"/>
      <ComboBox ItemsSource="{Binding Processes}" SelectedItem="{Binding SelectedProcess}" Width="280" Margin="6,0" IsTextSearchEnabled="True" TextSearch.TextPath="Name"
@@ -43,7 +48,7 @@
      <CheckBox Content="Step over properties and operators" IsChecked="{Binding StepFiltering}" Margin="0,0,12,0" VerticalAlignment="Center"/>
      <CheckBox Content="Stop at entry" IsChecked="{Binding StopAtEntry}" VerticalAlignment="Center" ToolTip="Pause on the program's first line"/>
     </WrapPanel>
-   </StackPanel></Expander>
+   </StackPanel>
    <Border Padding="10,8" Margin="0,4,0,6" CornerRadius="4" Background="{DynamicResource WarningSoftBrush}">
     <Border.Style><Style TargetType="Border"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers>
      <DataTrigger Binding="{Binding IsAdapterMissing}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
@@ -57,10 +62,12 @@
      </StackPanel>
     </DockPanel>
    </Border>
-   <TextBlock Text="{Binding Status}" Foreground="{DynamicResource MutedBrush}" Margin="2,0,0,4"/><TextBlock Text="{Binding Error}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" Margin="0,4"/>
+   <TextBlock Text="{Binding Error}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" Margin="2,4">
+    <TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><DataTrigger Binding="{Binding Error}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></TextBlock.Style>
+   </TextBlock>
   </StackPanel>
   <TabControl SelectedIndex="{Binding SelectedTab}">
-   <TabItem Header="Stack &amp; locals"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
+   <TabItem Header="Stack &amp; locals"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*" MinWidth="120"/><ColumnDefinition Width="5"/><ColumnDefinition Width="2*" MinWidth="120"/></Grid.ColumnDefinitions>
     <DockPanel>
      <ComboBox DockPanel.Dock="Top" ItemsSource="{Binding Threads}" SelectedItem="{Binding SelectedThread}" AutomationProperties.Name="Thread" ToolTip="The thread whose call stack is shown. Stepping and continuing act on it.">
       <ComboBox.ItemTemplate><DataTemplate DataType="{x:Type local:DebugThread}"><StackPanel Orientation="Horizontal"><TextBlock Text="{Binding Name}"/><TextBlock Text="{Binding Id}" Foreground="{DynamicResource SubtleBrush}" Margin="8,0,0,0"/></StackPanel></DataTemplate></ComboBox.ItemTemplate>
@@ -71,7 +78,8 @@
        </TextBlock></StackPanel></DataTemplate></ListBox.ItemTemplate>
      </ListBox>
     </DockPanel>
-    <TreeView Grid.Column="1" ItemsSource="{Binding Locals}" KeyDown="VariablesKeyDown" AutomationProperties.Name="Locals"/></Grid></TabItem>
+    <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="Transparent" AutomationProperties.Name="Resize the call stack and the locals"/>
+    <TreeView Grid.Column="2" ItemsSource="{Binding Locals}" KeyDown="VariablesKeyDown" AutomationProperties.Name="Locals"/></Grid></TabItem>
    <TabItem Header="Watches"><DockPanel><StackPanel DockPanel.Dock="Top" Orientation="Horizontal"><TextBox Text="{Binding WatchExpression, UpdateSourceTrigger=PropertyChanged}" Width="250"/><Button Content="Add" Command="{Binding AddWatchCommand}"/><Button Content="Clear" Command="{Binding ClearWatchesCommand}"/></StackPanel><TreeView ItemsSource="{Binding Watches}" KeyDown="VariablesKeyDown" AutomationProperties.Name="Watches"/></DockPanel></TabItem>
    <TabItem Header="Breakpoints"><DockPanel>
     <TextBlock DockPanel.Dock="Top" Text="Click the editor gutter or press F9. Hollow circles are pending or unbound; solid circles are bound. A dot marks a condition; a diamond marks a tracepoint, which writes its message to Output and continues. Double-click a breakpoint to edit its condition, hit count and log message." TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="3,5"/>

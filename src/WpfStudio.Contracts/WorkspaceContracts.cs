@@ -96,6 +96,8 @@ public static class XamlRefactoringKinds
 }
 public sealed record DocumentPositionRequest(string Path, int Position, long Version);
 public sealed record DocumentRequest(string Path, long Version);
+/// <summary>Formats the part of one synchronized C# document that <paramref name="Range"/> covers.</summary>
+public sealed record FormatRangeRequest(string Path, long Version, SourceRange Range);
 public sealed record WorkspaceDiagnostic(string Id, string Message, string Severity, string? Path, int Line, int Column, int Start, int Length,
     string? ProjectPath = null, string? ProjectName = null, string? HelpLink = null);
 /// <summary>
@@ -312,6 +314,9 @@ public interface IWorkspaceRpc
     Task<IReadOnlyList<SymbolSearchResult>> SearchSymbolsAsync(SymbolSearchRequest request, CancellationToken cancellationToken);
     Task<SymbolReferenceResult> FindSymbolReferencesAsync(SymbolReferenceRequest request, CancellationToken cancellationToken);
     Task<WorkspaceEditResult> FormatDocumentAsync(DocumentRequest request, CancellationToken cancellationToken);
+    /// <summary>As <see cref="FormatDocumentAsync"/> for the statements and members a range touches.</summary>
+    Task<WorkspaceEditResult> FormatRangeAsync(FormatRangeRequest request, CancellationToken cancellationToken)
+        => Task.FromResult(new WorkspaceEditResult([], ["This language worker cannot format a selection. Restart the workspace."]));
     Task<WorkspaceEditResult> FormatXamlAsync(XamlFormattingRequest request, CancellationToken cancellationToken);
     /// <summary>Formats, sorts and removes usings, and applies configured code style to one C# document; computes the edits only.</summary>
     Task<WorkspaceEditResult> CleanupDocumentAsync(CodeCleanupRequest request, CancellationToken cancellationToken)

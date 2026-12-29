@@ -524,6 +524,22 @@ public sealed class LanguageFeatureWorkerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task FormattingARangeChangesNothingOutsideIt()
+    {
+        await using var engine = new WorkspaceClient();
+        await engine.LoadAsync(new LoadWorkspaceRequest(Project));
+        const string text = "namespace N;\npublic class C\n{\n    int  a=1;\n    int  b=2;\n    int  c=3;\n}\n";
+        await engine.UpdateDocumentAsync(new(Source, text, 1, Analyze: false));
+        const string line = "    int  b=2;";
+
+        var result = await engine.FormatRangeAsync(new(Source, 1, new(text.IndexOf(line, StringComparison.Ordinal), line.Length)));
+
+        var formatted = Assert.Single(result.Documents).Edits.OrderByDescending(edit => edit.Start)
+            .Aggregate(text, (current, edit) => current.Remove(edit.Start, edit.Length).Insert(edit.Start, edit.NewText));
+        Assert.Equal(text.Replace(line, "    int b = 2;"), formatted);
+    }
+
+    [Fact]
     public async Task TypeHierarchyAndGoToBaseCrossTheWorker()
     {
         await using var engine = new WorkspaceClient();

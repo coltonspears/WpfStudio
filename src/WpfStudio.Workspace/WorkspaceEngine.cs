@@ -803,14 +803,22 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
         return (await FindSymbolReferencesAsync(new(request.Path, request.Position, request.Version), cancellationToken).ConfigureAwait(false)).Locations;
     }
 
-    public async Task<WorkspaceEditResult> FormatDocumentAsync(DocumentRequest request, CancellationToken cancellationToken)
+    public Task<WorkspaceEditResult> FormatDocumentAsync(DocumentRequest request, CancellationToken cancellationToken) =>
+        FormatAsync(request.Path, request.Version, range: null, cancellationToken);
+
+    public Task<WorkspaceEditResult> FormatRangeAsync(FormatRangeRequest request, CancellationToken cancellationToken) =>
+        FormatAsync(request.Path, request.Version, request.Range, cancellationToken);
+
+    private async Task<WorkspaceEditResult> FormatAsync(string path, long version, SourceRange? range, CancellationToken cancellationToken)
     {
         await EnsurePageProjectionAsync(cancellationToken).ConfigureAwait(false);
-        var document = GetDocument(request.Path, request.Version);
-        var formatted = await Formatter.FormatAsync(document, cancellationToken: cancellationToken).ConfigureAwait(false);
-        var changes = await formatted.GetTextChangesAsync(document, cancellationToken).ConfigureAwait(false);
+        var document = GetDocument(path, version);
         var before = await document.GetTextAsync(cancellationToken).ConfigureAwait(false);
-        return new WorkspaceEditResult([new DocumentEdits(document.FilePath!, request.Version, changes.Select(ToEdit).ToArray(), TextHash(before.ToString()))], []);
+        var formatted = range is null
+            ? await Formatter.FormatAsync(document, cancellationToken: cancellationToken).ConfigureAwait(false)
+            : await Formatter.FormatAsync(document, CSharpCodeCleanup.Clamp(range, before.Length), cancellationToken: cancellationToken).ConfigureAwait(false);
+        var changes = await formatted.GetTextChangesAsync(document, cancellationToken).ConfigureAwait(false);
+        return new WorkspaceEditResult([new DocumentEdits(document.FilePath!, version, changes.Select(ToEdit).ToArray(), TextHash(before.ToString()))], []);
     }
 
     public async Task<WorkspaceEditResult> RenameAsync(RenameRequest request, CancellationToken cancellationToken)

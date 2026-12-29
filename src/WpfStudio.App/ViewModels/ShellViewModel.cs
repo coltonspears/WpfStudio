@@ -393,7 +393,7 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         WpfExplorer.SetIssues(CurrentWpfIndexDiagnostics().Concat(XamlAnalysis.CurrentProjectDiagnostics()).Concat(CurrentEditorDiagnostics(xamlOnly: true)).Distinct());
     }
     [RelayCommand] private Task FindReferencesAsync() => GuardAsync(FindLanguageSymbolReferencesAsync);
-    [RelayCommand] private Task FormatAsync() => GuardAsync(FormatActiveDocumentAsync);
+    [RelayCommand] private Task FormatAsync() => GuardAsync(() => FormatActiveDocumentAsync());
     [RelayCommand] private Task RenameSymbolAsync() => GuardAsync(RenameLanguageSymbolAsync);
     [RelayCommand] private Task UndoWorkspaceEditAsync() => GuardAsync(async () =>
     {

@@ -31,14 +31,17 @@
     <CheckBox Content="Highlight selection" IsChecked="{Binding HighlightSelection}" IsEnabled="{Binding CanHighlight}" Margin="0,2,14,6" VerticalAlignment="Center"/>
     <CheckBox Content="Verify source on build" IsChecked="{Binding VerifySourceOnBuild}" Margin="0,2,14,6" VerticalAlignment="Center" ToolTip="Keeps workspace XAML files stable during the inspected rebuild. Turn off for custom builds that rewrite those files; runtime inspection still works, but Show XAML will be unavailable."/>
    </WrapPanel>
-   <TextBlock Text="{Binding SessionDescription}" Margin="0,5,0,0" FontWeight="SemiBold"/>
-   <TextBlock Text="{Binding Freshness}" Foreground="{DynamicResource MutedBrush}" FontSize="11" Visibility="{Binding Freshness, Converter={StaticResource Presence}}"/>
-   <TextBlock Text="{Binding PickStatus}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"/>
-   <DockPanel Margin="0,6,0,0">
-    <Button DockPanel.Dock="Left" Content="Show XAML" Command="{Binding ShowSourceCommand}" Margin="0,0,8,0" VerticalAlignment="Top" AutomationProperties.Name="Show runtime XAML"/>
-    <Button DockPanel.Dock="Left" Content="Capture as preview data…" Command="{Binding CaptureAsPreviewDataCommand}" Margin="0,0,8,0" VerticalAlignment="Top" AutomationProperties.Name="Capture as preview data"
-            ToolTip="Read what the selected element is bound to in the running application, review it, and save it as its view's design-time data"/>
-    <TextBlock Text="{Binding SourceDescription}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" FontSize="11"/>
+   <DockPanel Margin="0,2,0,0">
+    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+     <Button Content="Show XAML" Command="{Binding ShowSourceCommand}" Margin="8,0,0,0" AutomationProperties.Name="Show runtime XAML"/>
+     <Button Content="Capture as preview data…" Command="{Binding CaptureAsPreviewDataCommand}" Margin="6,0,0,0" AutomationProperties.Name="Capture as preview data"
+             ToolTip="Read what the selected element is bound to in the running application, review it, and save it as its view's design-time data"/>
+    </StackPanel>
+    <StackPanel VerticalAlignment="Center">
+     <TextBlock TextTrimming="CharacterEllipsis" b:TrimmedText.HasToolTip="True"><Run Text="{Binding SessionDescription, Mode=OneWay}" FontWeight="SemiBold"/><Run Text="  "/><Run Text="{Binding Freshness, Mode=OneWay}" Foreground="{DynamicResource MutedBrush}" FontSize="11"/></TextBlock>
+     <TextBlock Text="{Binding PickStatus}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Visibility="{Binding PickStatus, Converter={StaticResource Presence}}"/>
+     <TextBlock Text="{Binding SourceDescription}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" FontSize="11" Visibility="{Binding SourceDescription, Converter={StaticResource Presence}}"/>
+    </StackPanel>
    </DockPanel>
    <!-- XAML Hot Reload: what the last edit did, with the restart one click away when a change needs it. -->
    <DockPanel Margin="0,6,0,0" Visibility="{Binding HasHotReloadStatus, Converter={StaticResource HotReloadVisibility}}">
@@ -50,7 +53,7 @@
     </Border>
    </DockPanel>
   </StackPanel>
-  <TextBlock DockPanel.Dock="Bottom" Text="{Binding Status}" TextWrapping="Wrap" Margin="12,6" Foreground="{DynamicResource MutedBrush}"/>
+  <TextBlock DockPanel.Dock="Bottom" Text="{Binding Status}" TextWrapping="Wrap" Margin="12,4" Foreground="{DynamicResource MutedBrush}" Visibility="{Binding Status, Converter={StaticResource Presence}}"/>
   <Grid>
    <Grid.ColumnDefinitions><ColumnDefinition Width="310" MinWidth="180"/><ColumnDefinition Width="5"/><ColumnDefinition Width="*" MinWidth="300"/></Grid.ColumnDefinitions>
    <TreeView ItemsSource="{Binding Tree}" b:Interaction.TrackSelection="True" b:Interaction.SelectionSource="{Binding SelectedNode}" b:Interaction.FollowSelection="True" BorderThickness="0">
@@ -60,11 +63,11 @@
    <TabControl Grid.Column="2" SelectedIndex="{Binding SelectedTabIndex}">
     <TabItem Header="Binding issues">
      <DockPanel>
-      <StackPanel DockPanel.Dock="Top" Margin="8">
+      <DockPanel DockPanel.Dock="Top" Margin="8,6">
+       <CheckBox DockPanel.Dock="Right" Content="Include recovered, removed, and ended history" IsChecked="{Binding ShowIssueHistory}" VerticalAlignment="Top" Margin="12,0,0,0"
+                 ToolTip="Recovery requires a later successful observation of the same binding. Episodes count observed failures separated by a verified recovery; refreshes do not increase the count."/>
        <TextBlock Text="{Binding IssueSummary}" TextWrapping="Wrap" FontWeight="SemiBold"/>
-       <TextBlock Text="Recovery requires a later successful observation of the same binding. Episodes count observed failures separated by a verified recovery; refreshes do not increase the count." TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,4"/>
-       <CheckBox Content="Include recovered, removed, and ended history" IsChecked="{Binding ShowIssueHistory}"/>
-      </StackPanel>
+      </DockPanel>
       <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
        <ItemsControl ItemsSource="{Binding IssueGroups}">
         <ItemsControl.ItemTemplate><DataTemplate>

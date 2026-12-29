@@ -180,6 +180,7 @@ public sealed partial class ShellViewModel
         yield return Command("Code", "Introduce parameter…", BodyRefactoringCommand, WpfStudio.Contracts.BodyRefactoringKinds.IntroduceParameter, detail: "Make the selected expression a parameter that every call passes");
         yield return Command("Code", "Invert if", BodyRefactoringCommand, WpfStudio.Contracts.BodyRefactoringKinds.InvertIf, detail: "Negate the condition of the if at the caret and swap its branches");
         yield return Command("Code", "Format document", FormatCommand, icon: "Braces");
+        yield return Command("Code", "Format selection", FormatSelectionCommand, shortcut: "Ctrl+K, Ctrl+F", icon: "Braces");
         yield return Command("Code", "Move type to its own file", MoveTypeToFileCommand, detail: "The type at the caret goes to a file named after it, through the change review");
         yield return Command("Code", "Rename file to match type", RenameFileToTypeCommand, detail: "Names the file after the one type it declares, through the change review");
         yield return Command("Code", "Sync namespaces with folders…", SyncNamespacesCommand, icon: "Folder", detail: "Root namespace of the project + folder path, with every use in C# and XAML");

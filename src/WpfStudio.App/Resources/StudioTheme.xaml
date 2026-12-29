@@ -753,6 +753,19 @@
   <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
   <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True"/>
   <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling"/>
+  <!-- WPF's own template paints a disabled list white. The completion list looks for a scroll viewer right inside the border. -->
+  <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBox">
+   <Border x:Name="Frame" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Padding="1" SnapsToDevicePixels="True">
+    <ScrollViewer x:Name="Scroller" Padding="{TemplateBinding Padding}" Focusable="False"><ItemsPresenter SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"/></ScrollViewer>
+   </Border>
+   <ControlTemplate.Triggers>
+    <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Scroller" Property="Opacity" Value="0.5"/></Trigger>
+    <MultiTrigger>
+     <MultiTrigger.Conditions><Condition Property="IsGrouping" Value="True"/><Condition Property="VirtualizingPanel.IsVirtualizingWhenGrouping" Value="False"/></MultiTrigger.Conditions>
+     <Setter Property="ScrollViewer.CanContentScroll" Value="False"/>
+    </MultiTrigger>
+   </ControlTemplate.Triggers>
+  </ControlTemplate></Setter.Value></Setter>
  </Style>
  <Style TargetType="ListBoxItem">
   <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
@@ -802,6 +815,17 @@
   <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True"/>
   <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling"/>
   <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
+  <!-- As for a list: WPF's own template paints a disabled tree light grey. -->
+  <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TreeView">
+   <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" SnapsToDevicePixels="True">
+    <ScrollViewer x:Name="_tv_scrollviewer_" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}" Focusable="False" CanContentScroll="False" SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"
+                  HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}" VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}"><ItemsPresenter/></ScrollViewer>
+   </Border>
+   <ControlTemplate.Triggers>
+    <Trigger Property="IsEnabled" Value="False"><Setter TargetName="_tv_scrollviewer_" Property="Opacity" Value="0.5"/></Trigger>
+    <Trigger Property="VirtualizingPanel.IsVirtualizing" Value="True"><Setter TargetName="_tv_scrollviewer_" Property="CanContentScroll" Value="True"/></Trigger>
+   </ControlTemplate.Triggers>
+  </ControlTemplate></Setter.Value></Setter>
  </Style>
  <Style TargetType="TreeViewItem">
   <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
