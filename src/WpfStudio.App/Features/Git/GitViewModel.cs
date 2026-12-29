@@ -95,7 +95,11 @@ public sealed partial class GitViewModel : ObservableObject, IDisposable, IGitOp
     /// <summary>The branch popup; the actions in it close it as they start.</summary>
     [ObservableProperty] public partial bool IsBranchPickerOpen { get; set; }
 
-    partial void OnIsBusyChanged(bool value) => NotifyCommands();
+    partial void OnIsBusyChanged(bool value)
+    {
+        if (value) IsCommitMenuOpen = false;
+        NotifyCommands();
+    }
     partial void OnRepositoryRootChanged(string? value) => NotifyCommands();
     partial void OnSelectedTabChanged(int value) => EnsureSelection();
 

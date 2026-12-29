@@ -140,6 +140,20 @@ public sealed partial class ShellSmokeTests
                 shell.Problems.Refresh();
             }, () => shell.Problems.Grouping = ProblemsViewModel.Groupings[0]);
         }
+        yield return new("API request", () =>
+        {
+            shell.ShowToolCommand.Execute(Workbenches.ApiClient);
+            shell.Features.ApiClient.NewRequestCommand.Execute(null);
+        }, () => { });
+        foreach (var tab in new[] { "Changes", "History", "Stashes", "Branches", "Compare" }.Index())
+        {
+            yield return new("Git " + tab.Item, () =>
+            {
+                shell.ShowToolCommand.Execute(Workbenches.Git);
+                shell.Features.Git.SelectedTab = tab.Index;
+                shell.Features.Git.IsCommitMenuOpen = tab.Index == 0;
+            }, () => shell.Features.Git.IsCommitMenuOpen = false);
+        }
         yield return Step("Clone", shell.CloneRepositoryCommand);
         yield return Step("Command palette", shell.CommandPaletteCommand);
         yield return Step("Go to file", shell.QuickOpenCommand);

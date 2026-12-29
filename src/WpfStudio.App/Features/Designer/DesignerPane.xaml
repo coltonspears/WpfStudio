@@ -264,8 +264,12 @@
      </ScrollViewer>
 
      <!-- Empty state -->
-     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="440" Margin="24"
-                 Visibility="{Binding HasCanvasContent, Converter={StaticResource Presence}, ConverterParameter=Invert}">
+     <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="440" Margin="24">
+      <!-- The banner above already says why nothing is drawn. -->
+      <StackPanel.Style><Style TargetType="StackPanel"><Style.Triggers>
+       <DataTrigger Binding="{Binding HasCanvasContent}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+       <DataTrigger Binding="{Binding HasRenderError}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+      </Style.Triggers></Style></StackPanel.Style>
       <c:Glyph Kind="Artboard" Width="36" Height="36" StrokeWeight="1" Foreground="{DynamicResource SubtleBrush}" Margin="0,0,0,12"/>
       <TextBlock Text="{Binding EmptyCanvasTitle}" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center"/>
       <TextBlock Text="{Binding EmptyCanvasText}" TextWrapping="Wrap" TextAlignment="Center" Foreground="{DynamicResource MutedBrush}" Margin="0,6,0,0"/>
@@ -355,7 +359,8 @@
                 AutomationProperties.Name="Search properties"/>
       </DockPanel>
       <!-- Selected property editor -->
-      <Border DockPanel.Dock="Bottom" Padding="8,6,8,6" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" IsEnabled="{Binding IsCurrent}">
+      <Border DockPanel.Dock="Bottom" Padding="8,6,8,6" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" IsEnabled="{Binding IsCurrent}"
+              Visibility="{Binding SelectedProperty, Converter={StaticResource Presence}}">
        <StackPanel>
         <DockPanel>
          <TextBlock Text="{Binding SelectedProperty.Name}" FontWeight="SemiBold" Margin="0,0,8,0"/>

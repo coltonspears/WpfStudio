@@ -19,7 +19,7 @@
  </UserControl.Resources>
 
  <Grid>
-  <Grid.ColumnDefinitions><ColumnDefinition Width="360" MinWidth="260"/><ColumnDefinition Width="5"/><ColumnDefinition Width="*" MinWidth="420"/></Grid.ColumnDefinitions>
+  <Grid.ColumnDefinitions><ColumnDefinition Width="28*" MinWidth="220"/><ColumnDefinition Width="5"/><ColumnDefinition Width="72*" MinWidth="320"/></Grid.ColumnDefinitions>
 
   <DockPanel Margin="10,10,8,8">
    <DockPanel DockPanel.Dock="Top">

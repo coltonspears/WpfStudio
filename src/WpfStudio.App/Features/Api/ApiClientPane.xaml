@@ -5,7 +5,7 @@
              xmlns:b="clr-namespace:WpfStudio.App.Behaviors"
              xmlns:api="clr-namespace:WpfStudio.App.Features.Api"
              xmlns:editor="http://icsharpcode.net/sharpdevelop/avalonedit"
-             MinWidth="720" MinHeight="420">
+             MinWidth="480">
   <!-- The API client: collections and history on the left, request tabs on the right, and overlays for saving, environments, collection settings and C# models. DataContext is ApiClientViewModel. -->
   <UserControl.Resources>
     <ResourceDictionary>
@@ -26,28 +26,26 @@
             <KeyBinding Key="S" Modifiers="Control+Shift" Command="{Binding SaveAsCommand}" />
           </DockPanel.InputBindings>
           <!-- Name, where it is saved, and what can be done with it. -->
-          <DockPanel DockPanel.Dock="Top" Margin="16,12,12,6">
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-              <Button Style="{StaticResource ToolbarButton}" c:Ui.Icon="Target" Content="Go to code" Command="{Binding GoToCodeCommand}" ToolTip="{Binding CodeToolTip}" Visibility="{Binding HasCode, Converter={StaticResource BooleanToVisibility}}" />
-              <Button Content="Save" c:Ui.Icon="Save" Command="{Binding SaveCommand}" ToolTip="Save to its collection (Ctrl+S)" />
-              <Button Style="{StaticResource ToolbarButton}" Content="Save as…" Command="{Binding SaveAsCommand}" ToolTip="Save a copy to a collection or folder (Ctrl+Shift+S)" />
-              <Button Style="{StaticResource ToolbarButton}" c:Ui.Icon="Braces" Content="Generate C#" Command="{Binding GenerateModelsCommand}" ToolTip="Generate C# models from the response, the body or the request's OpenAPI schemas" />
-              <Border Width="1" Margin="6,4" Background="{DynamicResource BorderBrush}" />
-              <ComboBox Style="{StaticResource ToolbarCombo}" ItemsSource="{Binding SnippetTargets}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding CopyTarget}" Width="150"
-                        AutomationProperties.Name="Copy as" ToolTip="The language Copy as writes the request in" Visibility="{Binding HasGrpcBody, Converter={StaticResource Hidden}}" />
-              <TextBlock Text="grpcurl" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="6,0" ToolTip="A gRPC request is copied as a grpcurl command"
-                         Visibility="{Binding HasGrpcBody, Converter={StaticResource BooleanToVisibility}}" />
-              <ToggleButton Style="{StaticResource ToolbarToggle}" c:Ui.Icon="Eye" IsChecked="{Binding CopyWithCredentials}" AutomationProperties.Name="Include credentials"
-                            ToolTip="Include credentials and secret variables in what is copied. Off: they are left as placeholders such as &lt;token&gt; and {{name}}." />
-              <Button Style="{StaticResource IconButton}" c:Ui.Icon="Copy" Command="{Binding CopyAsCommand}" ToolTip="Copy as the chosen language, with variables filled in" />
-            </StackPanel>
-            <StackPanel>
+          <c:ToolbarRow DockPanel.Dock="Top" Margin="16,8,12,6">
+            <StackPanel c:ToolbarRow.Fills="True" MinWidth="110" VerticalAlignment="Center">
               <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource TitleBox}" AutomationProperties.Name="Request name" />
-              <TextBlock Style="{StaticResource Caption}" Margin="4,1,0,0">
+              <TextBlock Style="{StaticResource Caption}" Margin="4,1,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis">
                 <Run Text="{Binding CollectionName, Mode=OneWay}" /><Run Text="{Binding Location, Mode=OneWay, StringFormat='  ·  {0}'}" />
               </TextBlock>
             </StackPanel>
-          </DockPanel>
+            <Button c:ToolbarRow.GivesWay="1" Style="{StaticResource ToolbarButton}" c:Ui.Icon="Target" Content="Go to code" Command="{Binding GoToCodeCommand}" ToolTip="{Binding CodeToolTip}" Visibility="{Binding HasCode, Converter={StaticResource BooleanToVisibility}}" />
+            <Button c:ToolbarRow.GivesWay="4" VerticalAlignment="Center" Content="Save" c:Ui.Icon="Save" Command="{Binding SaveCommand}" ToolTip="Save to its collection (Ctrl+S)" />
+            <Button c:ToolbarRow.GivesWay="3" Style="{StaticResource ToolbarButton}" c:Ui.Icon="NewFile" Content="Save as…" Command="{Binding SaveAsCommand}" ToolTip="Save a copy to a collection or folder (Ctrl+Shift+S)" />
+            <Button c:ToolbarRow.GivesWay="2" Style="{StaticResource ToolbarButton}" c:Ui.Icon="Braces" Content="Generate C#" Command="{Binding GenerateModelsCommand}" ToolTip="Generate C# models from the response, the body or the request's OpenAPI schemas" />
+            <Border Width="1" Margin="6,4" Background="{DynamicResource BorderBrush}" />
+            <ComboBox c:ToolbarRow.GivesWay="5" c:ToolbarRow.Hides="True" VerticalAlignment="Center" Style="{StaticResource ToolbarCombo}" ItemsSource="{Binding SnippetTargets}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding CopyTarget}" Width="150"
+                      AutomationProperties.Name="Copy as" ToolTip="The language Copy as writes the request in" Visibility="{Binding HasGrpcBody, Converter={StaticResource Hidden}}" />
+            <TextBlock c:ToolbarRow.GivesWay="5" c:ToolbarRow.Hides="True" Text="grpcurl" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="6,0" ToolTip="A gRPC request is copied as a grpcurl command"
+                       Visibility="{Binding HasGrpcBody, Converter={StaticResource BooleanToVisibility}}" />
+            <ToggleButton Style="{StaticResource ToolbarToggle}" c:Ui.Icon="Eye" IsChecked="{Binding CopyWithCredentials}" AutomationProperties.Name="Include credentials"
+                          ToolTip="Include credentials and secret variables in what is copied. Off: they are left as placeholders such as &lt;token&gt; and {{name}}." />
+            <Button Style="{StaticResource IconButton}" c:Ui.Icon="Copy" Command="{Binding CopyAsCommand}" ToolTip="Copy as the chosen language, with variables filled in" />
+          </c:ToolbarRow>
 
           <!-- Method, address and Send. -->
           <Border DockPanel.Dock="Top" Margin="16,2,12,8" CornerRadius="7" BorderThickness="1" BorderBrush="{DynamicResource StrongBorderBrush}" Background="{DynamicResource EditorBrush}">
@@ -76,7 +74,7 @@
 
           <!-- Request sections. -->
           <Border DockPanel.Dock="Top" Margin="16,0,12,0" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6" HorizontalAlignment="Left">
-            <StackPanel Orientation="Horizontal">
+            <WrapPanel>
               <RadioButton Style="{StaticResource SectionTab}" IsChecked="{Binding Section, Converter={StaticResource Choice}, ConverterParameter=Params}" Tag="{Binding Query.CountLabel}" Content="Params" />
               <RadioButton Style="{StaticResource SectionTab}" IsChecked="{Binding Section, Converter={StaticResource Choice}, ConverterParameter=Headers}" Tag="{Binding Headers.CountLabel}" Content="Headers" />
               <RadioButton Style="{StaticResource SectionTab}" IsChecked="{Binding Section, Converter={StaticResource Choice}, ConverterParameter=Body}" Tag="{Binding BodyLabel}" Content="Body" />
@@ -85,7 +83,7 @@
               <RadioButton Style="{StaticResource SectionTab}" IsChecked="{Binding Section, Converter={StaticResource Choice}, ConverterParameter=Proxy}" Content="Proxy" />
               <RadioButton Style="{StaticResource SectionTab}" IsChecked="{Binding Section, Converter={StaticResource Choice}, ConverterParameter=Settings}" Content="Settings" />
               <RadioButton Style="{StaticResource SectionTab}" IsChecked="{Binding Section, Converter={StaticResource Choice}, ConverterParameter=Docs}" Content="Docs" />
-            </StackPanel>
+            </WrapPanel>
           </Border>
 
           <Grid Margin="16,8,12,10">
@@ -296,32 +294,31 @@
 
   <Grid Background="{DynamicResource SurfaceBrush}">
     <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="290" MinWidth="200" MaxWidth="520" />
+      <ColumnDefinition Width="24*" MinWidth="216" MaxWidth="520" />
       <ColumnDefinition Width="5" />
-      <ColumnDefinition Width="*" />
+      <ColumnDefinition Width="76*" MinWidth="260" />
     </Grid.ColumnDefinitions>
 
     <!-- ============================================================ Sidebar -->
     <DockPanel Background="{DynamicResource WindowBrush}">
-      <DockPanel DockPanel.Dock="Top" Margin="14,12,8,6">
-        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+      <c:ToolbarRow DockPanel.Dock="Top" Margin="14,8,8,4">
+        <c:Glyph Kind="Request" Width="16" Height="16" Foreground="{DynamicResource AccentBrush}" Margin="0,0,8,0" />
+        <TextBlock Text="API client" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" c:ToolbarRow.Fills="True" c:ToolbarRow.Hides="True" />
+        <StackPanel Orientation="Horizontal">
           <Button Style="{StaticResource IconButton}" c:Ui.Icon="Plus" Command="{Binding NewRequestCommand}" ToolTip="New request" />
           <Button Style="{StaticResource IconButton}" c:Ui.Icon="Folder" Command="{Binding NewCollectionCommand}" ToolTip="New collection" />
           <Button Style="{StaticResource IconButton}" c:Ui.Icon="ArrowDown" Command="{Binding ImportFileCommand}" ToolTip="Import an OpenAPI or Swagger file (JSON or YAML), a Postman collection or environment, an .http file, or an exported collection" />
           <Button Style="{StaticResource IconButton}" c:Ui.Icon="Link" Command="{Binding ImportUrlCommand}" ToolTip="Import an OpenAPI document from a URL" />
           <Button Style="{StaticResource IconButton}" c:Ui.Icon="Terminal" Command="{Binding ImportCurlCommand}" ToolTip="Open a curl command as a new request: the one on the clipboard, or one you paste. It is read, never run." />
         </StackPanel>
-        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-          <c:Glyph Kind="Request" Width="16" Height="16" Foreground="{DynamicResource AccentBrush}" Margin="0,0,8,0" />
-          <TextBlock Text="API client" FontWeight="SemiBold" FontSize="13" />
-        </StackPanel>
-      </DockPanel>
+      </c:ToolbarRow>
       <Border DockPanel.Dock="Top" Margin="12,0,12,8" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6">
-        <UniformGrid Columns="3">
-          <RadioButton Style="{StaticResource Segment}" Content="Collections" IsChecked="{Binding SidebarView, Converter={StaticResource Choice}, ConverterParameter=Collections}" />
-          <RadioButton Style="{StaticResource Segment}" Content="History" IsChecked="{Binding SidebarView, Converter={StaticResource Choice}, ConverterParameter=History}" />
-          <RadioButton Style="{StaticResource Segment}" Content="In code" IsChecked="{Binding SidebarView, Converter={StaticResource Choice}, ConverterParameter=Code}" ToolTip="HTTP calls and endpoints found in the solution's code" />
-        </UniformGrid>
+        <Grid>
+          <Grid.ColumnDefinitions><ColumnDefinition Width="1.35*" /><ColumnDefinition Width="*" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+          <RadioButton Style="{StaticResource Segment}" Padding="4,0" Content="Collections" IsChecked="{Binding SidebarView, Converter={StaticResource Choice}, ConverterParameter=Collections}" />
+          <RadioButton Grid.Column="1" Style="{StaticResource Segment}" Padding="4,0" Content="History" IsChecked="{Binding SidebarView, Converter={StaticResource Choice}, ConverterParameter=History}" />
+          <RadioButton Grid.Column="2" Style="{StaticResource Segment}" Padding="4,0" Content="In code" IsChecked="{Binding SidebarView, Converter={StaticResource Choice}, ConverterParameter=Code}" ToolTip="HTTP calls and endpoints found in the solution's code" />
+        </Grid>
       </Border>
 
       <!-- Collections -->
@@ -406,7 +403,7 @@
             <c:Glyph Kind="Globe" Width="14" Height="14" Foreground="{DynamicResource MutedBrush}" Margin="8,0,6,0" VerticalAlignment="Center" />
             <TextBlock Text="{Binding ProxySummary}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,14,0" MaxWidth="320" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
           </StackPanel>
-          <ComboBox ItemsSource="{Binding Environments}" SelectedItem="{Binding ActiveEnvironment}" DisplayMemberPath="Name" MinWidth="130" MaxWidth="180" AutomationProperties.Name="Environment" ToolTip="The environment whose variables fill in {{placeholders}}" VerticalAlignment="Center" />
+          <ComboBox ItemsSource="{Binding Environments}" SelectedItem="{Binding ActiveEnvironment}" DisplayMemberPath="Name" MinWidth="110" MaxWidth="180" AutomationProperties.Name="Environment" ToolTip="The environment whose variables fill in {{placeholders}}" VerticalAlignment="Center" />
           <Button Style="{StaticResource IconButton}" c:Ui.Icon="Settings" Command="{Binding ManageEnvironmentsCommand}" ToolTip="Edit environments" />
         </c:ToolbarRow>
       </Border>
@@ -420,7 +417,7 @@
       <Grid>
         <ContentControl Content="{Binding SelectedTab}" ContentTemplate="{StaticResource RequestEditor}" Focusable="False" Visibility="{Binding HasTabs, Converter={StaticResource BooleanToVisibility}}" />
         <!-- Nothing open yet. -->
-        <Border Style="{StaticResource Card}" Width="460" VerticalAlignment="Center" HorizontalAlignment="Center" Padding="24,20" Visibility="{Binding HasTabs, Converter={StaticResource Hidden}}">
+        <Border Style="{StaticResource Card}" MaxWidth="460" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="12,8" Padding="24,20" Visibility="{Binding HasTabs, Converter={StaticResource Hidden}}">
           <StackPanel>
             <c:Glyph Kind="Request" Width="30" Height="30" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Left" />
             <TextBlock Text="Send a request" FontSize="18" FontWeight="SemiBold" Margin="0,10,0,4" />

@@ -31,7 +31,7 @@
  </UserControl.Resources>
 
  <Grid>
-  <Grid.ColumnDefinitions><ColumnDefinition Width="360" MinWidth="260"/><ColumnDefinition Width="5"/><ColumnDefinition Width="*" MinWidth="420"/></Grid.ColumnDefinitions>
+  <Grid.ColumnDefinitions><ColumnDefinition Width="28*" MinWidth="220"/><ColumnDefinition Width="5"/><ColumnDefinition Width="72*" MinWidth="320"/></Grid.ColumnDefinitions>
 
   <!-- The lists. -->
   <DockPanel DataContext="{Binding PullRequests}" Margin="10,10,8,8">
@@ -227,7 +227,7 @@
        </StackPanel>
       </TabItem.Header>
       <Grid>
-       <Grid.ColumnDefinitions><ColumnDefinition Width="280" MinWidth="180"/><ColumnDefinition Width="5"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+       <Grid.ColumnDefinitions><ColumnDefinition Width="30*" MinWidth="150"/><ColumnDefinition Width="5"/><ColumnDefinition Width="70*" MinWidth="200"/></Grid.ColumnDefinitions>
        <ListBox ItemsSource="{Binding Files}" SelectedItem="{Binding SelectedFile}" ItemTemplate="{StaticResource FileTemplate}" Margin="8" AutomationProperties.Name="Changed files"
                 b:Interaction.ActivateCommand="{Binding OpenFileCommand}" ToolTip="Double-click to open your working copy of the file"/>
        <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="Transparent" ResizeBehavior="PreviousAndNext"/>
