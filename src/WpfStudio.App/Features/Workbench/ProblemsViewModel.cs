@@ -83,6 +83,32 @@ public sealed partial class ProblemsViewModel : ObservableObject
         OnPropertyChanged(nameof(ErrorCount)); OnPropertyChanged(nameof(WarningCount)); OnPropertyChanged(nameof(MessageCount));
         OnPropertyChanged(nameof(IsFilterActive)); OnPropertyChanged(nameof(FilterSummary));
     }
+    /// <summary>
+    /// The error after or before a place, with its number and how many there are: through every file in the order of their paths,
+    /// and round again at the end. The pane's filters do not count here. Null when no error names a file.
+    /// </summary>
+    public (WorkspaceDiagnostic Error, int Number, int Count)? ErrorBeside(string? path, int line, int column, bool forward)
+    {
+        var errors = _all
+            .Where(diagnostic => diagnostic.Path is not null && diagnostic.Severity.Equals("Error", IgnoreCase))
+            .OrderBy(diagnostic => diagnostic.Path, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(diagnostic => diagnostic.Line)
+            .ThenBy(diagnostic => diagnostic.Column)
+            .ToList();
+        if (errors.Count == 0) return null;
+        int Compare(WorkspaceDiagnostic diagnostic) =>
+            (StringComparer.OrdinalIgnoreCase.Compare(diagnostic.Path, path), diagnostic.Line.CompareTo(line), diagnostic.Column.CompareTo(column)) switch
+            {
+                (not 0 and var byPath, _, _) => byPath,
+                (_, not 0 and var byLine, _) => byLine,
+                (_, _, var byColumn) => byColumn,
+            };
+        int at = forward
+            ? errors.FindIndex(diagnostic => Compare(diagnostic) > 0)
+            : errors.FindLastIndex(diagnostic => Compare(diagnostic) < 0);
+        if (at < 0) at = forward ? 0 : errors.Count - 1;
+        return (errors[at], at + 1, errors.Count);
+    }
     private bool SeverityShown(string severity) =>
         severity.Equals("Error", IgnoreCase) ? ShowErrors : severity.Equals("Warning", IgnoreCase) ? ShowWarnings : ShowMessages;
     /// <summary>A term matches the code, message, file name or project; <c>-term</c> excludes rows that match it.</summary>

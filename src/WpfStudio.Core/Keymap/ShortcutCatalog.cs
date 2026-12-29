@@ -75,6 +75,8 @@ public static class ShortcutCatalog
         ["RefactorCommand:OrganizeUsings"] = ("Code", "Remove and sort usings"),
         ["NextIssueCommand"] = ("Code", "Next problem in file"),
         ["PreviousIssueCommand"] = ("Code", "Previous problem in file"),
+        ["NextErrorCommand"] = ("Code", "Next error in workspace"),
+        ["PreviousErrorCommand"] = ("Code", "Previous error in workspace"),
         ["NavigateBackCommand"] = ("Navigate", "Navigate back"),
         ["NavigateForwardCommand"] = ("Navigate", "Navigate forward"),
         ["ShowRecentFilesCommand"] = ("Navigate", "Recent files…"),

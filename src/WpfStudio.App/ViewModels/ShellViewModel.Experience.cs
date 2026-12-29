@@ -171,6 +171,8 @@ public sealed partial class ShellViewModel
         yield return Command("Code", "Service registrations…", DiRegistrations.OpenCommand, icon: "Plug", detail: "Dependency-injection registrations, what asks for them, and missing or captive services");
         yield return Command("Code", "Next problem in file", NextIssueCommand, shortcut: "Alt+PgDn", icon: "Warning");
         yield return Command("Code", "Previous problem in file", PreviousIssueCommand, shortcut: "Alt+PgUp", icon: "Warning");
+        yield return Command("Code", "Next error in workspace", NextErrorCommand, shortcut: "Alt+F8", icon: "Error", detail: "Goes through the errors of every file");
+        yield return Command("Code", "Previous error in workspace", PreviousErrorCommand, shortcut: "Shift+Alt+F8", icon: "Error");
         yield return Command("Code", "Next member", NextMemberCommand, shortcut: "Ctrl+Alt+PgDn", icon: "ArrowDown", detail: "The next type, member or named element of this file");
         yield return Command("Code", "Previous member", PreviousMemberCommand, shortcut: "Ctrl+Alt+PgUp", icon: "ArrowUp");
         yield return Command("Code", "Next change since the last commit", NextChangeCommand, shortcut: "Ctrl+Shift+Alt+PgDn", icon: "Git");

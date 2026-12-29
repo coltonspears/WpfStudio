@@ -38,6 +38,28 @@ public sealed class ShellRecentTests
 
         test.Shell.NextIssueCommand.Execute(null);
         Assert.Equal("No problems in Second.txt", test.Shell.Status);
+        await test.Shell.NextErrorCommand.ExecuteAsync(null);
+        Assert.Equal("No errors in the workspace", test.Shell.Status);
+    }
+
+    [Fact]
+    public async Task TheNextErrorOpensTheFileItIsInAndMarksItsRow()
+    {
+        await using var test = new ShellTestContext();
+        string first = await test.CreateFileAsync("First.txt", "one\ntwo\n"), second = await test.CreateFileAsync("Second.txt", "three\nfour\n");
+        await test.Shell.OpenDocumentAsync(second);
+        await test.Shell.OpenDocumentAsync(first);
+        test.Shell.Diagnostics.Add(new("A1", "First of them", "Error", first, 1, 1, 0, 1));
+        test.Shell.Diagnostics.Add(new("B2", "Second of them", "Error", second, 2, 3, 0, 1));
+        test.Shell.Problems.Refresh();
+        test.Shell.ActiveDocument!.Navigate(0);
+
+        await test.Shell.NextErrorCommand.ExecuteAsync(null);
+
+        var reached = test.Shell.ActiveDocument.State;
+        Assert.Equal((second, 2, 3), (reached.Path, reached.CaretLine, reached.CaretColumn));
+        Assert.Equal("Error 2 of 2: Second of them", test.Shell.Status);
+        Assert.Equal("B2", test.Shell.Problems.Selected?.Id);
     }
 
     [Fact]

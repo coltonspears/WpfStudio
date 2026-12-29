@@ -264,6 +264,8 @@
           <Separator />
           <MenuItem Header="Next problem in file" c:Ui.Icon="Warning" Command="{Binding NextIssueCommand}" InputGestureText="Alt+PgDn" />
           <MenuItem Header="Previous problem in file" Command="{Binding PreviousIssueCommand}" InputGestureText="Alt+PgUp" />
+          <MenuItem Header="Next error in workspace" c:Ui.Icon="Error" Command="{Binding NextErrorCommand}" InputGestureText="Alt+F8" ToolTip="Goes through the errors of every file" />
+          <MenuItem Header="Previous error in workspace" Command="{Binding PreviousErrorCommand}" InputGestureText="Shift+Alt+F8" ToolTip="Goes back through the errors of every file" />
           <MenuItem Header="Next member" c:Ui.Icon="ArrowDown" Command="{Binding NextMemberCommand}" InputGestureText="Ctrl+Alt+PgDn" />
           <MenuItem Header="Previous member" c:Ui.Icon="ArrowUp" Command="{Binding PreviousMemberCommand}" InputGestureText="Ctrl+Alt+PgUp" />
           <MenuItem Header="Next change" c:Ui.Icon="Git" Command="{Binding NextChangeCommand}" InputGestureText="Ctrl+Shift+Alt+PgDn" ToolTip="The next lines that differ from the last commit" />
