@@ -54,6 +54,25 @@ public sealed class PastedUsingsTests : IDisposable
             // One step back leaves the code without them.
             editor.Undo();
             Assert.Equal(To.Replace("    \n", "    " + Line + "\n"), editor.Text);
+
+            // Several lines are given the indentation of their place first.
+            const string Lines = "    StringBuilder _text = new();\n    StringBuilder _more = new();";
+            editor.ViewModel = source;
+            editor.Text = From.Replace("    StringBuilder _text = new();", Lines, StringComparison.Ordinal);
+            WpfTest.Settle();
+            editor.Select(editor.Text.IndexOf(Lines, StringComparison.Ordinal), Lines.Length);
+            var several = new DataObject(DataFormats.UnicodeText, Lines);
+            editor.TextArea.RaiseEvent(new DataObjectCopyingEventArgs(several, isDragDrop: false));
+            editor.ViewModel = target;
+            editor.Text = To;
+            WpfTest.Settle();
+            editor.CaretOffset = To.IndexOf("    \n", StringComparison.Ordinal) + 4;
+            var paste = new DataObjectPastingEventArgs(several, isDragDrop: false, DataFormats.UnicodeText);
+            editor.TextArea.RaiseEvent(paste);
+            var indented = Assert.IsType<string>(paste.DataObject.GetData(DataFormats.UnicodeText));
+            Assert.NotEqual(Lines, indented);
+            editor.Document.Insert(editor.CaretOffset, indented);
+            await EditorTest.UntilAsync(() => editor.Text.StartsWith("using", StringComparison.Ordinal));
         }
         finally
         {

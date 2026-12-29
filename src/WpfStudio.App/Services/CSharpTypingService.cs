@@ -137,36 +137,63 @@ internal static class CSharpTypingService
     /// </summary>
     private static XamlTypingEdit? SplitString(string text, int lineStart, int lineEnd, int caret, int start, string unit, string newLine)
     {
-        if (start < lineStart) return null;
+        // The scan takes a string in the braces of another for the end of that one.
+        if (start < lineStart || CSharpDeclarations.LiteralAround(text, lineStart, caret) is not { } literal) return null;
+        (start, int end) = literal;
         bool interpolated = text[start] == '$';
         int quote = interpolated ? start + 1 : start;
         if (caret <= quote || text[quote] != '"' || text.AsSpan(quote).StartsWith("\"\"\"")) return null;
-        int end = SkipString(text, start);
-        // Half a string has no other half, and a member of the whole one, such as "a b".Length, would become a member of its second half.
-        if (end > lineEnd || text[end - 1] != '"' || end - 1 < caret || end < text.Length && text[end] is '.' or '[' or '?' or '!') return null;
-        int holes = 0;
-        for (int i = quote + 1; i < caret; i++)
+        // Half a string has no other half.
+        if (end > lineEnd || text[end - 1] != '"' || end - 1 < caret || BelongsToWhole(text, end)) return null;
+        for (int i = quote + 1; i < caret;)
         {
             char c = text[i];
-            if (c == '\\')
-            {
-                // The caret is between the backslash and what it escapes.
-                if (++i >= caret) return null;
-            }
-            else if (interpolated && c is '{' or '}')
-            {
-                bool doubled = holes == 0 && i + 1 < text.Length && text[i + 1] == c;
-                if (doubled && ++i >= caret) return null;
-                if (!doubled) holes += c == '{' ? 1 : -1;
-            }
+            if (c == '\\') i = EscapeEnd(text, i);
+            else if (!interpolated || c is not ('{' or '}')) i++;
+            else if (text[i + 1] == c) i += 2;
+            else i = c == '{' ? CSharpDeclarations.HoleEnd(text, i + 1) : i + 1;
+            // The caret is in an escape or in an expression.
+            if (i > caret) return null;
         }
-        if (holes != 0) return null;
         var line = text[lineStart..caret];
         // The first line break of an expression indents it; a line that is already a string of a longer one keeps its place.
         var indent = LeadingWhitespace(line) + (lineStart + LeadingWhitespace(line).Length == start ? "" : unit);
         var opening = interpolated ? "$\"" : "\"";
         var inserted = "\" +" + newLine + indent + opening;
         return new(new(caret, 0, inserted), caret + inserted.Length);
+    }
+
+    /// <summary>
+    /// Whether what follows a string applies to all of it, as <c>.Length</c> does, also on the next line: after a <c>+</c> it would
+    /// apply to the second half alone. So would a <c>u8</c>, and a <c>switch</c>.
+    /// </summary>
+    private static bool BelongsToWhole(string text, int end)
+    {
+        if (end < text.Length && text[end] is 'u' or 'U') return true;
+        var rest = text.AsSpan(Math.Min(CSharpDeclarations.NextCode(text, end), text.Length));
+        if (rest.IsEmpty) return false;
+        char next = rest.Length > 1 ? rest[1] : '\0';
+        return rest[0] switch
+        {
+            '.' or '[' => true,
+            '?' => next is '.' or '[',
+            '!' => next != '=',
+            _ => rest.StartsWith("switch", StringComparison.Ordinal) && !(rest.Length > 6 && (char.IsLetterOrDigit(rest[6]) || rest[6] == '_'))
+        };
+    }
+
+    /// <summary>The offset after an escape such as <c>\n</c> or <c>\u00e9</c>.</summary>
+    private static int EscapeEnd(string text, int backslash)
+    {
+        int end = backslash + 2;
+        int digits = end > text.Length ? 0 : text[backslash + 1] switch
+        {
+            'u' or 'x' => 4,
+            'U' => 8,
+            _ => 0
+        };
+        while (digits-- > 0 && end < text.Length && char.IsAsciiHexDigit(text[end])) end++;
+        return end;
     }
 
     /// <summary>

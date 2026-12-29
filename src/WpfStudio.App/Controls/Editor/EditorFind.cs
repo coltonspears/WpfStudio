@@ -141,7 +141,14 @@ public sealed class EditorFind : IBackgroundRenderer
             _area.TextView.BackgroundRenderers.Remove(this);
         }
         _area.TextView.InvalidateLayer(Layer);
-        UpdateMethod?.Invoke(_panel, null);
+        try
+        {
+            UpdateMethod?.Invoke(_panel, null);
+        }
+        catch (TargetInvocationException exception) when (exception.InnerException is SearchPatternException)
+        {
+            // What was typed last is no regular expression. The panel says so once it searches by itself.
+        }
     }
 
     private void OptionsChanged()

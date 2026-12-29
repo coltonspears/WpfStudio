@@ -336,6 +336,11 @@ public sealed class EditorEditingTests
         Assert.Equal(0, invalid.Replaced);
         Assert.StartsWith("The search pattern is not valid", invalid.Status);
         Assert.Equal("decimal costTotal = Cost(costs, $cost);\ndecimal discountTotal = cost;", Text(editor));
+        // Nor does it keep the search from being kept to a selection.
+        editor.Select(0, 10);
+        EditorFind.SetInSelection(panel, true);
+        Assert.True(EditorFind.GetInSelection(panel));
+        EditorFind.SetInSelection(panel, false);
         panel.UseRegex = false;
         panel.SearchPattern = "";
         Assert.Equal("Type what to find first", EditorReplace.Next(panel, editor.TextArea).Status);

@@ -36,6 +36,19 @@ public static partial class CSharpDeclarations
         return found;
     }
 
+    /// <summary>
+    /// Where the string or character on a line starts and ends that holds an offset, prefix and quotes included, or null. What is
+    /// written in braces in an interpolated string belongs to it, other strings among them.
+    /// </summary>
+    /// <param name="lineStart">Where the line starts, which must not be in a string.</param>
+    public static (int Start, int End)? LiteralAround(string text, int lineStart, int offset) => new Scanner(text).LiteralAround(lineStart, offset);
+
+    /// <summary>Where an expression in an interpolated string ends, with its brace. It starts after the opening one.</summary>
+    public static int HoleEnd(string text, int start) => new Scanner(text).SkipHole(start);
+
+    /// <summary>The next offset that is neither white space nor in a comment.</summary>
+    public static int NextCode(string text, int offset) => new Scanner(text).SkipTrivia(offset);
+
     private enum Header { Other, Counted, CountedType, ExtensionBlock, Namespace }
 
     /// <summary>
@@ -285,7 +298,7 @@ public static partial class CSharpDeclarations
             return end < 0 ? _text.Length : end;
         }
 
-        private readonly int SkipTrivia(int index)
+        public readonly int SkipTrivia(int index)
         {
             while (index < _text.Length)
             {
@@ -347,6 +360,22 @@ public static partial class CSharpDeclarations
             return At(index) is '"' or '\'';
         }
 
+        public readonly (int Start, int End)? LiteralAround(int index, int offset)
+        {
+            while (index < offset)
+            {
+                if (IsLiteralStart(index))
+                {
+                    int end = SkipLiteral(index);
+                    if (end > offset) return (index, end);
+                    index = end;
+                }
+                else if (_text[index] == '/' && At(index + 1) is '/' or '*') index = SkipTrivia(index);
+                else index++;
+            }
+            return null;
+        }
+
         private readonly int SkipLiteral(int index)
         {
             int dollars = 0;
@@ -389,7 +418,7 @@ public static partial class CSharpDeclarations
         }
 
         /// <summary>Past the expression in an interpolated string and the brace that closes it.</summary>
-        private readonly int SkipHole(int index)
+        public readonly int SkipHole(int index)
         {
             for (int depth = 1; index < _text.Length;)
             {

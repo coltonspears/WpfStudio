@@ -145,7 +145,7 @@ internal sealed class EditorCompletion(EditorSurface owner, EditorTyping typing,
         if (vm.IsCSharp && (result.Start == 0 || owner.Document.GetCharAt(result.Start - 1) != '.'))
             foreach (var snippet in SnippetCatalog.For(".cs").Where(snippet => snippet.Shortcut.Length > 0)) list.CompletionData.Add(new SnippetCompletion(owner, snippet));
         // After a dot, what the expression before it can be wrapped in follows its members.
-        foreach (var template in templates) list.CompletionData.Add(new PostfixCompletion(owner, template, result.Postfix!.Start));
+        foreach (var template in templates) list.CompletionData.Add(new PostfixCompletion(owner, template, result.Start - result.Postfix!.Start));
     }
 
     /// <summary>Replaces the entries of an open list whose first reply was cut short, now that more of the name is typed.</summary>
@@ -302,7 +302,8 @@ internal sealed class EditorCompletion(EditorSurface owner, EditorTyping typing,
             owner.InsertSnippet(snippet, completionSegment.Offset, completionSegment.Length);
         }
     }
-    private sealed class PostfixCompletion(EditorSurface owner, PostfixTemplate template, int start) : CompletionRow(owner, template.Name, template.Example, [], "snippet")
+    /// <param name="before">How far before the name being typed the expression starts. Both move when something is put in above them.</param>
+    private sealed class PostfixCompletion(EditorSurface owner, PostfixTemplate template, int before) : CompletionRow(owner, template.Name, template.Example, [], "snippet")
     {
         public override object Details => "Becomes " + template.Example + " (Tab)";
         // A member with the same name is what was meant more often.
@@ -311,6 +312,7 @@ internal sealed class EditorCompletion(EditorSurface owner, EditorTyping typing,
         {
             // Only Tab, Enter or a click rewrites the expression. A character that ends a name, as in "x.not(", is just typed.
             if (insertionRequestEventArgs is TextCompositionEventArgs) return;
+            var start = completionSegment.Offset - before;
             owner.InsertSnippet(new CodeSnippet(template.Name, template.Example, ".cs", template.Body), start, completionSegment.EndOffset - start);
         }
     }

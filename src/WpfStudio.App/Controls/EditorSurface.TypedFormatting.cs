@@ -18,6 +18,8 @@ public partial class EditorSurface
         int end = CaretOffset;
         var edits = await vm.FormatTypedAsync(end);
         if (edits.Count == 0 || !ReferenceEquals(vm, _attached) || IsReadOnly || !typed.BelongsToSameDocumentAs(Document.Version)) return;
+        // An edit elsewhere would end typing at several carets in the middle of a word.
+        if (Editor.MultiCaretLayer.Of(this).Count > 1) return;
         // Typing on after it is fine. An edit before it, such as undoing it, is not: the changes were made for other text.
         if (typed.GetChangesTo(Document.Version).Any(change => change.Offset < end)) return;
         using (Document.RunUpdate())

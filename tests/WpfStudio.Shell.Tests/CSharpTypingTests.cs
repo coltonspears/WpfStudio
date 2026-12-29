@@ -275,6 +275,10 @@ public sealed class CSharpTypingTests
     {
         Assert.Equal("    var s = \"one \" +\n        \"|two\";", Type("    var s = \"one |two\";", "\n"));
         Assert.Equal("    var s = $\"{a} {{ \" +\n        $\"|{b}\";", Type("    var s = $\"{a} {{ |{b}\";", "\n"));
+        // A string inside the braces of another does not end it.
+        Assert.Equal("var s = $\"{d[\"k\"]} and\" +\n    $\"| {y}\";", Type("var s = $\"{d[\"k\"]} and| {y}\";", "\n"));
+        Assert.Equal("var s = \"caf\\u00e9\" +\n    \"|s\" + x;", Type("var s = \"caf\\u00e9|s\" + x;", "\n"));
+        Assert.Equal("var b = \"one\" +\n    \"| two\" != x;", Type("var b = \"one| two\" != x;", "\n"));
         // A line that is already part of the longer string keeps its indentation.
         Assert.Equal("        \"two \" +\n        \"|three\";", Type("        \"two |three\";", "\n"));
     }
@@ -286,6 +290,14 @@ public sealed class CSharpTypingTests
     [InlineData("var s = $\"one {na|me}\";")]
     [InlineData("var s = $\"one {|{\";")]
     [InlineData("var s = \"one |two\".Length;")]
+    [InlineData("var s = \"one| two\"\n    .Replace(\"o\", \"0\");")]
+    [InlineData("var s = \"one| two\" // note\n    .Trim();")]
+    [InlineData("var s = \"one| two\" switch { _ => 1 };")]
+    [InlineData("var s = \"one| two\"u8;")]
+    [InlineData("var s = \"caf\\u00|e9\";")]
+    [InlineData("var s = \"\\x4|1\";")]
+    [InlineData("var s = $\"{d[\"k\"]|}\";")]
+    [InlineData("var s = $\"{d[\"k|ey\"]}\";")]
     [InlineData("var s = \"one |two")]
     public void EnterLeavesOtherStringsToTheEditor(string marked) => Assert.Null(Type(marked, "\n"));
 }

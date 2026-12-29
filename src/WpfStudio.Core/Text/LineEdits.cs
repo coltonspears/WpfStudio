@@ -23,9 +23,9 @@ public static class LineEdits
 
     /// <summary>
     /// The lines as one, with a space where each break was. There is none beside brackets and before what follows a value, such as a
-    /// comma or a member's dot. A line comment that goes on over the lines keeps its first marker only.
+    /// comma or, in code, a member's dot. A line comment that goes on over the lines keeps its first marker only.
     /// </summary>
-    /// <param name="commentMarker">What starts a line comment in this language, or null.</param>
+    /// <param name="commentMarker">What starts a line comment in this language, or null for text that is not code.</param>
     /// <returns>The line, and where in it the last break was.</returns>
     public static (string Text, int LastJoin) Join(IReadOnlyList<string> lines, string? commentMarker = null)
     {
@@ -36,13 +36,15 @@ public static class LineEdits
         foreach (var line in lines.Skip(1))
         {
             var next = line.Trim();
-            if (comment && next.StartsWith(commentMarker!, StringComparison.Ordinal)) next = next[commentMarker!.Length..].TrimStart('/', ' ', '\t');
+            // A third slash is part of the marker; one after a space starts a path.
+            if (comment && next.StartsWith(commentMarker!, StringComparison.Ordinal)) next = next[commentMarker!.Length..].TrimStart('/').TrimStart(' ', '\t');
             join = text.Length;
             if (next.Length == 0) continue;
-            text += string.IsNullOrWhiteSpace(text) || !comment && Touch(text[^1], next[0]) ? next : " " + next;
+            text += string.IsNullOrWhiteSpace(text) || !comment && Touch(text[^1], next[0], isCode: commentMarker is not null) ? next : " " + next;
         }
         return (text, join);
     }
 
-    private static bool Touch(char before, char after) => before is '(' or '[' or '.' || after is ')' or ']' or ',' or ';' or '.';
+    // Only in code is a dot between a value and its member. Elsewhere it ends a sentence.
+    private static bool Touch(char before, char after, bool isCode) => before is '(' or '[' || after is ')' or ']' or ',' or ';' || isCode && (before == '.' || after == '.');
 }

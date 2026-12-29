@@ -22,7 +22,11 @@ public sealed class LineEditsTests
     [InlineData(new[] { "one", "", "two" }, "one two")]
     [InlineData(new[] { "    // This goes on", "    // over two lines." }, "    // This goes on over two lines.")]
     [InlineData(new[] { "    /// Text", "    /// (more)" }, "    /// Text (more)")]
+    [InlineData(new[] { "// see", "// /etc/hosts" }, "// see /etc/hosts")]
     public void JoinsLines(string[] lines, string expected) => Assert.Equal(expected, LineEdits.Join(lines, "//").Text);
+
+    [Fact]
+    public void ADotEndsASentenceInText() => Assert.Equal("One sentence. Another about .NET.", LineEdits.Join(["One sentence.", "Another about", ".NET."]).Text);
 
     [Fact]
     public void SaysWhereTheLastBreakWas()

@@ -14,6 +14,12 @@ public sealed class UsingDirectivesTests
     // A using in a method is a statement, and one for a type is not one for its namespace.
     [InlineData("class A { void M() { using Zeta; } }\n", "Zeta", "using Zeta;\n\nclass A { void M() { using Zeta; } }\n")]
     [InlineData("using static System.Math;\n\nclass A { }\n", "System", "using System;\n\nusing static System.Math;\n\nclass A { }\n")]
+    // Not into an #if, nor above what must come first.
+    [InlineData("using System;\n#if NET\nusing Windows.Foundation;\n#endif\nclass A { }\n", "System.IO", "using System;\nusing System.IO;\n#if NET\nusing Windows.Foundation;\n#endif\nclass A { }\n")]
+    [InlineData("#if NET\nusing System.IO;\n#endif\nusing Zeta;\n", "System.IO", "#if NET\nusing System.IO;\n#endif\nusing System.IO;\nusing Zeta;\n")]
+    [InlineData("#if NET\nusing Zeta;\n#endif\nclass A { }\n", "System.IO", "using System.IO;\n\n#if NET\nusing Zeta;\n#endif\nclass A { }\n")]
+    [InlineData("// A licence.\n\n#define X\n\nclass A { }\n", "System.IO", "// A licence.\n\n#define X\n\nusing System.IO;\n\nclass A { }\n")]
+    [InlineData("// A licence.\n\n// About A.\nclass A { }\n", "System.IO", "// A licence.\n\nusing System.IO;\n\n// About A.\nclass A { }\n")]
     public void AUsingGoesWhereItsNeighboursAre(string before, string space, string after)
     {
         var insertion = UsingDirectives.Insertion(before, space, "\n");

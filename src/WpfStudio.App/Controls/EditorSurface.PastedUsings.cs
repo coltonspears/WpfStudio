@@ -78,6 +78,12 @@ public partial class EditorSurface
         var missing = await vm.MissingUsingsAsync(place.Offset, needed);
         // Typing on meanwhile is fine: the directives go above, into the text as it is now.
         if (missing.Count == 0 || !ReferenceEquals(vm, _attached) || IsReadOnly) return;
+        // An edit elsewhere ends typing at several carets, in the middle of a word perhaps, so it waits for that to be over.
+        while (MultiCaretLayer.Of(this).Count > 1)
+        {
+            await Task.Delay(500);
+            if (!ReferenceEquals(vm, _attached)) return;
+        }
         var newLine = TextUtilities.GetNewLineFromDocument(Document, 1);
         using (Document.RunUpdate())
             foreach (var space in missing)

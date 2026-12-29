@@ -12,7 +12,9 @@ public static partial class UsingDirectives
     public static (int Offset, string Text)? Insertion(string text, string space, string newLine)
     {
         int code = FirstDeclaration().Match(text) is { Success: true } declaration ? declaration.Index : text.Length;
-        var directives = Directive().Matches(text).Where(match => match.Index < code).ToArray();
+        // Those in an #if are only there for some builds.
+        var conditions = Condition().Matches(text).Where(match => match.Index < code).ToArray();
+        var directives = Directive().Matches(text).Where(match => match.Index < code && !IsConditional(match.Index)).ToArray();
         if (directives.Any(match => match.Groups["name"].Value == space)) return null;
         // A global using, a using static and an alias are kept in groups of their own.
         var plain = directives.Where(match => !match.Groups["global"].Success).ToArray();
@@ -23,8 +25,10 @@ public static partial class UsingDirectives
             return next is not null ? (next.Index, line) : (LineAfter(text, plain[^1].Index), line);
         }
         if (directives.Length > 0) return (LineAfter(text, directives[^1].Index), line);
-        int top = OpeningComment().Match(text).Length;
-        return (top, line + newLine);
+        var opening = Opening().Match(text);
+        return (string.IsNullOrWhiteSpace(opening.Value) ? 0 : opening.Length, line + newLine);
+
+        bool IsConditional(int offset) => conditions.TakeWhile(match => match.Index < offset).Sum(match => match.Groups["start"].Success ? 1 : -1) > 0;
     }
 
     private static int Compare(string one, string other)
@@ -47,7 +51,10 @@ public static partial class UsingDirectives
     [GeneratedRegex(@"\b(class|struct|record|interface|enum|delegate)\s+[A-Za-z_@]")]
     private static partial Regex FirstDeclaration();
 
-    // Comment lines and the blank ones after them.
-    [GeneratedRegex(@"\A(//(?!/)[^\n]*\n)+(\s*\n)*")]
-    private static partial Regex OpeningComment();
+    [GeneratedRegex(@"^[ \t]*\#[ \t]*((?<start>if)|endif)\b", RegexOptions.Multiline)]
+    private static partial Regex Condition();
+
+    // Comment lines, what the file defines, which must come first, and the blank lines after them.
+    [GeneratedRegex(@"\A(//(?!/)[^\n]*\n)*((//(?!/)[^\n]*\n|[ \t\r]*\n)*[ \t]*\#[ \t]*(define|undef)\b[^\n]*\n)*([ \t\r]*\n)*")]
+    private static partial Regex Opening();
 }
