@@ -117,12 +117,13 @@ public sealed partial class ShellViewModel
     private IEnumerable<PaletteEntry> CommandEntries()
     {
         yield return Command("File", "Open solution or project…", OpenWorkspaceCommand, shortcut: "Ctrl+Shift+O", icon: "FolderOpen");
-        yield return Command("File", "Clone repository…", CloneRepositoryCommand, icon: "Branch", detail: "From GitHub, Azure DevOps or any Git server, then open its solution");
+        yield return Command("File", "Clone repository…", CloneRepositoryCommand, icon: "Git", detail: "From GitHub, Azure DevOps or any Git server, then open its solution");
         foreach (var entry in SolutionSwitcherCommands()) yield return entry;
         yield return Command("File", "Open file…", OpenFileCommand, shortcut: "Ctrl+O", icon: "File");
         if (HasSample) yield return Command("File", "Open the CounterApp sample", OpenSampleCommand, icon: "Sample");
         yield return Command("File", "Save", SaveCommand, shortcut: "Ctrl+S", icon: "Save");
         yield return Command("File", "Save all", SaveAllCommand, shortcut: "Ctrl+Shift+S");
+        yield return Command("File", "Save without formatting", SaveAsIsCommand, shortcut: "Ctrl+K, Ctrl+Shift+S", icon: "Save", detail: "Leaves out format on save, clean-up and the whitespace rules this once");
         yield return Command("File", "Reload document from disk", ReloadDocumentCommand);
         yield return Command("File", "Compare with file…", CompareWithFileCommand, icon: "Diff", detail: "The active file against an open tab or any file on disk");
         yield return Command("File", "Compare with clipboard", CompareWithClipboardCommand, icon: "Diff", detail: "The clipboard's text against the active file");
@@ -152,6 +153,8 @@ public sealed partial class ShellViewModel
         yield return Command("Code", "Service registrations…", DiRegistrations.OpenCommand, icon: "Plug", detail: "Dependency-injection registrations, what asks for them, and missing or captive services");
         yield return Command("Code", "Next problem in file", NextIssueCommand, shortcut: "Alt+PgDn", icon: "Warning");
         yield return Command("Code", "Previous problem in file", PreviousIssueCommand, shortcut: "Alt+PgUp", icon: "Warning");
+        yield return Command("Code", "Next member", NextMemberCommand, shortcut: "Ctrl+Alt+Down", icon: "ArrowDown", detail: "The next type, member or named element of this file");
+        yield return Command("Code", "Previous member", PreviousMemberCommand, shortcut: "Ctrl+Alt+Up", icon: "ArrowUp");
         yield return Command("Code", "Suppress the selected problem in source", SuppressInSourceCommand, icon: "Warning", detail: "#pragma warning lines around the problem selected in Problems");
         yield return Command("Code", "Suppress the selected problem in the suppression file", SuppressInSuppressionFileCommand, icon: "Warning", detail: "A SuppressMessage attribute in the project's GlobalSuppressions.cs");
         foreach (var severity in WpfStudio.Core.EditorConfig.EditorConfigSeverityWriter.Severities)
@@ -266,6 +269,8 @@ public sealed partial class ShellViewModel
         yield return Command("Debug", "Add watch", Breakpoints.AddWatchCommand, icon: "Eye", detail: "Watch the expression at the caret or the selection");
         yield return Command("Debug", "Break at function…", BreakAtFunctionCommand, icon: "Bug", detail: "Break whenever a method with a given name is called");
         yield return Command("Debug", "Delete all breakpoints", Breakpoints.DeleteAllCommand, shortcut: "Ctrl+Shift+F9", icon: "Trash", detail: "Every breakpoint of this workspace, after asking");
+        yield return Command("Debug", "Enable all breakpoints", Debugger.EnableAllBreakpointsCommand, icon: "Bug");
+        yield return Command("Debug", "Disable all breakpoints", Debugger.DisableAllBreakpointsCommand, icon: "Bug", detail: "They stay, with their conditions, but stop nothing");
         yield return Command("Debug", "Show breakpoints", Breakpoints.ShowCommand, icon: "Bug", detail: "Conditions, enabled state and binding status");
         yield return Command("Debug", "Threads and stacks…", ShowDebugThreadsCommand, icon: "Bug", detail: "Every thread of the paused program, its stack and what it is waiting for");
         yield return Command("Debug", "App logs…", OpenAppLogsCommand, icon: "Output", detail: "The log files your app writes, as entries to filter, search and follow");
@@ -352,6 +357,8 @@ public sealed partial class ShellViewModel
         yield return Command("View", "Zoom in", Editor.ZoomInCommand, shortcut: "Ctrl+Mouse wheel", icon: "ZoomIn", detail: "A larger editor font");
         yield return Command("View", "Zoom out", Editor.ZoomOutCommand, icon: "ZoomOut", detail: "A smaller editor font");
         yield return Command("View", "Reset zoom", Editor.ResetZoomCommand, icon: "ActualSize", detail: "The default editor font size");
+        yield return Command("View", "Full screen", ToggleFullScreenCommand, shortcut: "Shift+Alt+Enter", icon: "Expand", detail: "The window over the whole screen, taskbar included; again to go back");
+        yield return Command("View", "Hide or show the tool panes", ToggleToolPanesCommand, shortcut: "Ctrl+Shift+F12", icon: "Sidebar", detail: "Leaves the whole window to the editor; again to bring the same panes back");
         yield return Command("View", StickyScroll.IsEnabled ? "Hide sticky scroll" : "Show sticky scroll", StickyScroll.ToggleCommand, icon: "Pin", detail: "Pin the headers of the classes, members and XAML elements you are scrolling through");
         yield return Command("Tools", "Reload workspace", ReloadWorkspaceCommand, icon: "Refresh");
         foreach (var entry in ProjectViewCommands()) yield return entry;

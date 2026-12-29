@@ -16,6 +16,8 @@
         xmlns:a11y="clr-namespace:WpfStudio.App.Features.Accessibility"
         xmlns:pp="clr-namespace:WpfStudio.App.Features.ProjectProperties"
         xmlns:resources="clr-namespace:WpfStudio.App.Features.Resources"
+        xmlns:services="clr-namespace:WpfStudio.App.Services"
+        services:FullScreen.IsOn="{Binding IsFullScreen}"
         Title="{Binding WindowTitle}" Icon="/WpfStudio;component/Resources/WpfStudio.ico"
         Width="1480" Height="940" MinWidth="1000" MinHeight="680" WindowStartupLocation="CenterScreen"
         b:KeyChords.ControlKControlE="{Binding CleanupActiveDocumentCommand}"
@@ -76,6 +78,10 @@
     <KeyBinding Key="F8" Modifiers="Shift" Command="{Binding PreviousBookmarkCommand}" />
     <KeyBinding Key="H" Modifiers="Control+Alt" Command="{Binding FindCallersCommand}" />
     <KeyBinding Key="F12" Modifiers="Control+Alt" Command="{Binding ShowTypeHierarchyCommand}" />
+    <KeyBinding Key="F12" Modifiers="Control+Shift" Command="{Binding ToggleToolPanesCommand}" />
+    <KeyBinding Key="Return" Modifiers="Alt+Shift" Command="{Binding ToggleFullScreenCommand}" />
+    <KeyBinding Key="Down" Modifiers="Control+Alt" Command="{Binding NextMemberCommand}" />
+    <KeyBinding Key="Up" Modifiers="Control+Alt" Command="{Binding PreviousMemberCommand}" />
     <KeyBinding Key="Home" Modifiers="Alt" Command="{Binding GoToBaseCommand}" />
     <KeyBinding Key="Oem5" Modifiers="Alt" Command="{Binding ShowFileStructureCommand}" />
     <KeyBinding Key="M" Modifiers="Alt" Command="{Binding OpenMemberListCommand}" />

@@ -65,7 +65,7 @@
         <StackPanel>
           <TextBlock Text="START" Style="{StaticResource SectionLabel}" Margin="10,0,0,10" />
           <Button Style="{StaticResource StartAction}" c:Ui.Icon="FolderOpen" Content="Open solution or project" ToolTip="Load a .sln, .slnx or .csproj with language services" Tag="Ctrl+Shift+O" Command="{Binding OpenWorkspaceCommand}" />
-          <Button Style="{StaticResource StartAction}" c:Ui.Icon="Branch" Content="Clone a repository" ToolTip="Copy a repository from GitHub, Azure DevOps or any Git server and open its solution" Command="{Binding CloneRepositoryCommand}" />
+          <Button Style="{StaticResource StartAction}" c:Ui.Icon="Git" Content="Clone a repository" ToolTip="Copy a repository from GitHub, Azure DevOps or any Git server and open its solution" Command="{Binding CloneRepositoryCommand}" />
           <Button Style="{StaticResource StartAction}" c:Ui.Icon="File" Content="Open file" ToolTip="Edit a single file without a workspace" Tag="Ctrl+O" Command="{Binding OpenFileCommand}" />
           <Button Style="{StaticResource StartAction}" c:Ui.Icon="Sample" Content="Explore the sample app" ToolTip="CounterApp — WPF with CommunityToolkit.Mvvm, ready to debug" Command="{Binding OpenSampleCommand}" Visibility="{Binding HasSample, Converter={StaticResource BooleanToVisibility}}" />
           <Button Style="{StaticResource StartAction}" c:Ui.Icon="NewFile" Content="New WPF item" ToolTip="View + view model, user control, dictionary or converter" Tag="Ctrl+Shift+N" Command="{Binding NewWpfItemCommand}" IsEnabled="{Binding HasWorkspace}" />

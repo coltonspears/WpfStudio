@@ -87,7 +87,7 @@
           <Separator />
           <MenuItem Header="Open solution or project…" c:Ui.Icon="FolderOpen" Command="{Binding OpenWorkspaceCommand}" InputGestureText="Ctrl+Shift+O" />
           <MenuItem Header="Open file…" c:Ui.Icon="File" Command="{Binding OpenFileCommand}" InputGestureText="Ctrl+O" />
-          <MenuItem Header="Clone repository…" c:Ui.Icon="Branch" Command="{Binding CloneRepositoryCommand}" ToolTip="Copy a repository from GitHub, Azure DevOps or any Git server and open its solution" />
+          <MenuItem Header="Clone repository…" c:Ui.Icon="Git" Command="{Binding CloneRepositoryCommand}" ToolTip="Copy a repository from GitHub, Azure DevOps or any Git server and open its solution" />
           <MenuItem Header="Switch solution…" c:Ui.Icon="Swap" Command="{Binding Solutions.ShowCommand}" InputGestureText="Ctrl+Alt+O" ToolTip="Recent solutions and the others in this repository" />
           <MenuItem Header="Open recent" c:Ui.Icon="Clock" ItemsSource="{Binding RecentWorkspaces}">
             <MenuItem.Style>
@@ -110,6 +110,7 @@
           <Separator />
           <MenuItem Header="Save" c:Ui.Icon="Save" Command="{Binding SaveCommand}" InputGestureText="Ctrl+S" />
           <MenuItem Header="Save all" Command="{Binding SaveAllCommand}" InputGestureText="Ctrl+Shift+S" />
+          <MenuItem Header="Save without formatting" Command="{Binding SaveAsIsCommand}" InputGestureText="Ctrl+K, Ctrl+Shift+S" ToolTip="Leaves out format on save, clean-up and the whitespace rules this once" />
           <MenuItem Header="Reload from disk" Command="{Binding ReloadDocumentCommand}" />
           <MenuItem Header="Compare with" c:Ui.Icon="Diff">
             <MenuItem Header="File…" Command="{Binding CompareWithFileCommand}" ToolTip="The active file against an open tab or any file on disk" />
@@ -227,6 +228,10 @@
           <MenuItem Header="Zoom out" c:Ui.Icon="ZoomOut" Command="{Binding Editor.ZoomOutCommand}" InputGestureText="Ctrl+Wheel" />
           <MenuItem Header="Reset zoom" c:Ui.Icon="ActualSize" Command="{Binding Editor.ResetZoomCommand}" />
           <MenuItem Header="Text editor settings…" c:Ui.Icon="Settings" Command="{Binding OpenSettingsCommand}" CommandParameter="Editor" />
+          <Separator />
+          <MenuItem Header="Full screen" c:Ui.Icon="Expand" IsCheckable="False" IsChecked="{Binding IsFullScreen, Mode=OneWay}" Command="{Binding ToggleFullScreenCommand}" InputGestureText="Shift+Alt+Enter" ToolTip="The window over the whole screen, taskbar included" />
+          <MenuItem Header="Hide or show the tool panes" c:Ui.Icon="Sidebar" Command="{Binding ToggleToolPanesCommand}" InputGestureText="Ctrl+Shift+F12" ToolTip="Leaves the whole window to the editor; again to bring the same panes back" />
+          <Separator />
           <MenuItem Header="Collapse all regions" c:Ui.Icon="Collapse" Command="{Binding CollapseAllCommand}" />
           <MenuItem Header="Expand all regions" c:Ui.Icon="Expand" Command="{Binding ExpandAllCommand}" />
           <Separator />
@@ -255,6 +260,8 @@
           <Separator />
           <MenuItem Header="Next problem in file" c:Ui.Icon="Warning" Command="{Binding NextIssueCommand}" InputGestureText="Alt+PgDn" />
           <MenuItem Header="Previous problem in file" Command="{Binding PreviousIssueCommand}" InputGestureText="Alt+PgUp" />
+          <MenuItem Header="Next member" c:Ui.Icon="ArrowDown" Command="{Binding NextMemberCommand}" InputGestureText="Ctrl+Alt+Down" />
+          <MenuItem Header="Previous member" c:Ui.Icon="ArrowUp" Command="{Binding PreviousMemberCommand}" InputGestureText="Ctrl+Alt+Up" />
           <MenuItem Header="Open copied stack trace" Command="{Binding OpenStackTraceCommand}" ToolTip="Finds the source lines of a stack trace on the clipboard" />
           <Separator />
           <MenuItem Header="Navigate back" c:Ui.Icon="ArrowLeft" Command="{Binding NavigateBackCommand}" InputGestureText="Ctrl+-" />
@@ -391,6 +398,8 @@
           <MenuItem Header="Restart debugging" c:Ui.Icon="Restart" Command="{Binding RestartDebuggingCommand}" InputGestureText="Ctrl+Shift+F5" ToolTip="Stop, build and start the program again (Ctrl+Shift+F5)" />
           <MenuItem Header="Break at function…" Command="{Binding BreakAtFunctionCommand}" ToolTip="Break whenever a method with a given name is called" />
           <MenuItem Header="Delete all breakpoints" c:Ui.Icon="Trash" Command="{Binding Breakpoints.DeleteAllCommand}" InputGestureText="Ctrl+Shift+F9" ToolTip="Delete every breakpoint of this workspace, after asking (Ctrl+Shift+F9)" />
+          <MenuItem Header="Enable all breakpoints" Command="{Binding Debugger.EnableAllBreakpointsCommand}" />
+          <MenuItem Header="Disable all breakpoints" Command="{Binding Debugger.DisableAllBreakpointsCommand}" ToolTip="They stay, with their conditions, but stop nothing" />
           <Separator />
           <MenuItem Header="Just My Code" IsCheckable="True" IsChecked="{Binding Debugger.JustMyCode}" ToolTip="Stop and step in your solution's code only, not in framework or package code. Applies when WpfStudio starts the program; an attached process keeps the debugger's default, which is on." />
           <MenuItem Header="Step over properties and operators" IsCheckable="True" IsChecked="{Binding Debugger.StepFiltering}" ToolTip="Step over property getters and operators instead of into them. Applies when WpfStudio starts the program; an attached process keeps the debugger's default, which is on." />

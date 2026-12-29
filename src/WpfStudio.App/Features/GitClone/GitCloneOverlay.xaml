@@ -13,7 +13,7 @@
       <StackPanel>
         <DockPanel Margin="0,0,0,16">
           <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Close" Command="{Binding CloseCommand}" ToolTip="Close (Esc)" AutomationProperties.Name="Close" />
-          <c:Glyph DockPanel.Dock="Left" Kind="Branch" Width="18" Height="18" Margin="0,0,10,0" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
+          <c:Glyph DockPanel.Dock="Left" Kind="Git" Width="18" Height="18" Margin="0,0,10,0" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
           <TextBlock Text="Clone a repository" FontSize="20" FontWeight="SemiBold" TextOptions.TextFormattingMode="Ideal" VerticalAlignment="Center" />
         </DockPanel>
 
@@ -77,7 +77,7 @@
         <TextBlock Text="{Binding Error}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" MaxHeight="160" Margin="0,12,0,0" Visibility="{Binding Error, Converter={StaticResource Presence}}" />
 
         <DockPanel Margin="0,18,0,0" LastChildFill="True">
-          <Button DockPanel.Dock="Right" Style="{StaticResource AccentButton}" c:Ui.Icon="Branch" Content="Clone" Command="{Binding CloneCommand}" Margin="8,0,0,0" Visibility="{Binding IsFormShown, Converter={StaticResource BooleanToVisibility}}" />
+          <Button DockPanel.Dock="Right" Style="{StaticResource AccentButton}" c:Ui.Icon="Git" Content="Clone" Command="{Binding CloneCommand}" Margin="8,0,0,0" Visibility="{Binding IsFormShown, Converter={StaticResource BooleanToVisibility}}" />
           <Button DockPanel.Dock="Right" Content="Cancel" Command="{Binding StopCommand}" ToolTip="Stop, and remove what was cloned so far" Visibility="{Binding IsRunning, Converter={StaticResource BooleanToVisibility}}" />
           <Button DockPanel.Dock="Right" Content="Show in File Explorer" c:Ui.Icon="FolderOpen" Command="{Binding ShowFolderCommand}" Visibility="{Binding IsDone, Converter={StaticResource BooleanToVisibility}}" />
           <TextBlock Text="{Binding Problem}" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" TextWrapping="Wrap" />

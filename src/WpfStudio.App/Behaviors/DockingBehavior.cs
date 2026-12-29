@@ -57,6 +57,7 @@ public static class DockingBehavior
             shell.ToolRequested += ShowTool;
             shell.WorkbenchCloseRequested += CloseWorkbench;
             shell.LayoutSaveRequested += Save;
+            shell.ToolPanesToggleRequested += ToggleToolPanes;
             shell.LayoutRestoreRequested += Restore;
             shell.LayoutResetRequested += Reset;
             shell.WindowLayouts.Attach(this);
@@ -224,6 +225,39 @@ public static class DockingBehavior
             }
             tool.IsSelected = true; tool.IsActive = true;
         }
+        // One pane of each group that ToggleToolPanes put away, and the layout from before, which is what gets saved meanwhile.
+        private readonly List<LayoutAnchorable> putAway = [];
+        private string? beforePutAway;
+
+        /// <summary>Puts every docked tool pane away to the edges of the window, or brings back those that this put away.</summary>
+        private void ToggleToolPanes()
+        {
+            var back = putAway.Where(pane => pane.IsAutoHidden).ToArray();
+            ForgetPutAway();
+            if (back.Length > 0)
+            {
+                foreach (var pane in back) pane.ToggleAutoHide();
+                return;
+            }
+            var groups = manager.Layout.Descendents().OfType<LayoutAnchorablePane>().Where(group => group.IsVisible && group.Children.Any(pane => pane.CanAutoHide)).ToArray();
+            if (groups.Length == 0) return;
+            beforePutAway = ((IWindowLayoutSurface)this).CaptureLayout();
+            foreach (var group in groups)
+            {
+                // The front pane of a group takes the others with it.
+                var front = group.SelectedContent as LayoutAnchorable ?? group.Children[0];
+                putAway.Add(front);
+                front.ToggleAutoHide();
+            }
+            if (shell.ActiveTab is { } tab) manager.ActiveContent = tab;
+        }
+
+        private void ForgetPutAway()
+        {
+            putAway.Clear();
+            beforePutAway = null;
+        }
+
         /// <summary>Makes a pane at least this high, but leaves the documents above it close to half of a small window.</summary>
         private void GiveHeight(LayoutAnchorablePane pane, double height)
         {
@@ -239,6 +273,7 @@ public static class DockingBehavior
                 var temporary = LayoutPath + ".tmp";
                 // While a layout rule shows its layout, the arrangement to start with next time is the one from before it.
                 if (shell.WindowLayouts.EditingLayout(this) is { } editing) File.WriteAllText(temporary, editing);
+                else if (beforePutAway is not null && putAway.Any(pane => pane.IsAutoHidden)) File.WriteAllText(temporary, beforePutAway);
                 else new XmlLayoutSerializer(manager).Serialize(temporary);
                 File.Move(temporary, LayoutPath, true);
             }
@@ -283,6 +318,7 @@ public static class DockingBehavior
         private void RestoreFrom(Stream stream)
         {
             restoring = true;
+            ForgetPutAway();
             try
             {
                 var placed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -315,7 +351,7 @@ public static class DockingBehavior
             shell.PropertyChanged -= PropertyChanged; shell.Documents.CollectionChanged -= DocumentsChanged;
             shell.Images.PropertyChanged -= ActiveImageChanged; shell.Images.Items.CollectionChanged -= DocumentsChanged;
             shell.WindowLayouts.Detach(this);
-            shell.ToolRequested -= ShowTool; shell.WorkbenchCloseRequested -= CloseWorkbench; shell.LayoutSaveRequested -= Save; shell.LayoutRestoreRequested -= Restore; shell.LayoutResetRequested -= Reset; shell.Messenger.UnregisterAll(this);
+            shell.ToolRequested -= ShowTool; shell.WorkbenchCloseRequested -= CloseWorkbench; shell.LayoutSaveRequested -= Save; shell.ToolPanesToggleRequested -= ToggleToolPanes; shell.LayoutRestoreRequested -= Restore; shell.LayoutResetRequested -= Reset; shell.Messenger.UnregisterAll(this);
         }
     }
 }

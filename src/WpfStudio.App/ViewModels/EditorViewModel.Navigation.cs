@@ -176,6 +176,17 @@ public sealed partial class EditorViewModel
         }
     }
 
+    /// <summary>Puts the caret on the name of the next or previous type, member or named element. False when there is none.</summary>
+    public async Task<bool> GoToMemberAsync(bool forward)
+    {
+        if (await OutlineAsync() is not { } outline) return false;
+        var line = State.CaretLine;
+        var target = forward ? outline.Where(entry => entry.Line > line).MinBy(entry => entry.Line) : outline.Where(entry => entry.Line < line).MaxBy(entry => entry.Line);
+        if (target is null) return false;
+        NavigationChosen?.Invoke(State.Path, target.Line, target.Column);
+        return true;
+    }
+
     /// <summary>Selects an element's start tag, when the text still has one there.</summary>
     public void SelectElement(XamlPathElement element)
     {

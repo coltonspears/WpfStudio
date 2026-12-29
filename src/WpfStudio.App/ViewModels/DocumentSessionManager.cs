@@ -261,7 +261,8 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
         document.Dispose(); host.Documents.Remove(document); host.XamlAnalysis.UntrackDocument(document.State);
     }
 
-    public async Task<bool> SaveDocumentAsync(EditorViewModel doc)
+    /// <param name="asIs">Leaves out formatting, clean-up and the whitespace rules.</param>
+    public async Task<bool> SaveDocumentAsync(EditorViewModel doc, bool asIs = false)
     {
         if (doc.IsReadOnly) { host.Status = "Generated source snapshots are read-only"; return !doc.State.IsDirty; }
         // Preparing may switch the encoding to the .editorconfig charset; it only sticks once the file is written in it.
@@ -269,7 +270,7 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
         var written = false;
         try
         {
-            var note = await host.PrepareSaveAsync(doc);
+            var note = asIs ? "" : await host.PrepareSaveAsync(doc);
             await host.Store.SaveAsync(doc.State);
             written = true;
             host.Messenger.Send(new DocumentSavedMessage(doc.State));

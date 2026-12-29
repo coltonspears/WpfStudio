@@ -110,6 +110,9 @@ public sealed partial class ShellSmokeTests
     private static IEnumerable<ReviewStep> ReviewOverlays(MainWindow window, ShellViewModel shell)
     {
         ReviewStep Step(string name, ICommand open, object? parameter = null) => new(name, () => { if (open.CanExecute(parameter)) open.Execute(parameter); }, () => EscapeOverlays(window));
+        yield return new("Full screen", () => shell.IsFullScreen = true, () => shell.IsFullScreen = false);
+        yield return new("Tool panes away", () => shell.ToggleToolPanesCommand.Execute(null), () => shell.ToggleToolPanesCommand.Execute(null));
+        yield return Step("Clone", shell.CloneRepositoryCommand);
         yield return Step("Command palette", shell.CommandPaletteCommand);
         yield return Step("Go to file", shell.QuickOpenCommand);
         yield return Step("Go to symbol", shell.GoToSymbolCommand);

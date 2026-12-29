@@ -1,4 +1,5 @@
 using System.IO;
+using System.Xml.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
@@ -85,6 +86,19 @@ public sealed partial class ShellSmokeTests
 
         shell.ResetLayoutCommand.Execute(null); await Idle();
         await AssertUnchangedAsync("resetting the layout");
+
+        string[] Docked() => [.. manager.Layout.Descendents().OfType<LayoutAnchorable>().Where(pane => pane is { IsVisible: true, IsAutoHidden: false }).Select(pane => pane.ContentId)];
+        var docked = Docked();
+        shell.SaveLayoutCommand.Execute(null);
+        saved = File.ReadAllText(layoutPath);
+        shell.ToggleToolPanesCommand.Execute(null); await Idle();
+        Assert.Empty(Docked());
+        // What is saved meanwhile is the arrangement to come back to.
+        shell.SaveLayoutCommand.Execute(null);
+        Assert.Equal(XDocument.Parse(saved).Descendants("LayoutAnchorSide").Descendants().Count(), XDocument.Load(layoutPath).Descendants("LayoutAnchorSide").Descendants().Count());
+        shell.ToggleToolPanesCommand.Execute(null); await Idle();
+        Assert.Equal(docked, Docked());
+        await AssertUnchangedAsync("putting the tool panes away and back");
         await shell.Terminal.CloseSessionCommand.ExecuteAsync(null);
     }
 

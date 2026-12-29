@@ -69,7 +69,8 @@ public sealed class TitleBarController
 
     private void ToggleMaximize()
     {
-        if (_window.WindowState == WindowState.Maximized) SystemCommands.RestoreWindow(_window);
+        if (FullScreen.GetIsOn(_window)) _window.SetCurrentValue(FullScreen.IsOnProperty, false);
+        else if (_window.WindowState == WindowState.Maximized) SystemCommands.RestoreWindow(_window);
         else SystemCommands.MaximizeWindow(_window);
     }
 
@@ -95,7 +96,8 @@ public sealed class TitleBarController
             return new Thickness(frame.Left, frame.Left, frame.Right, frame.Bottom);
         }
         var dpi = VisualTreeHelper.GetDpi(_window);
-        var work = info.Work;
+        // In full screen the window has no frame past the screen, and the taskbar is behind it.
+        var work = FullScreen.GetIsOn(_window) ? info.Monitor : info.Work;
         return new Thickness(
             Math.Max(0, work.Left - window.Left) / dpi.DpiScaleX,
             Math.Max(0, work.Top - window.Top) / dpi.DpiScaleY,

@@ -105,6 +105,7 @@ public sealed class Glyph : FrameworkElement
         ["NewFile"] = new(Parse("M8.75,14.25 H4.75 C4.2,14.25 3.75,13.8 3.75,13.25 V2.75 C3.75,2.2 4.2,1.75 4.75,1.75 H9.25 L12.25,4.75 V8.25 M9.25,1.75 V4.75 H12.25 M12,10 V14.5 M9.75,12.25 H14.25"), null),
         ["Swap"] = new(Parse("M2.75,5.5 H12.75 M10.25,3 L12.75,5.5 L10.25,8 M13.25,10.5 H3.25 M5.75,8 L3.25,10.5 L5.75,13"), null),
         ["Refresh"] = new(Parse("M13,8 A5,5 0 1 1 11.3,4.2 M11.6,1.9 V4.6 H8.9"), null),
+        ["Undo"] = new(Parse("M5.5,2.75 L2.5,5.75 L5.5,8.75 M2.5,5.75 H9.75 A3.75,3.75 0 0 1 9.75,13.25 H6"), null),
         ["ChevronDown"] = new(Parse("M4.5,6.25 L8,9.75 L11.5,6.25"), null),
         ["ChevronRight"] = new(Parse("M6.25,4.5 L9.75,8 L6.25,11.5"), null),
         ["ChevronUp"] = new(Parse("M4.5,9.75 L8,6.25 L11.5,9.75"), null),

@@ -287,7 +287,7 @@
     <StackPanel>
      <TextBlock Text="{Binding Status}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource MutedBrush}" FontSize="11"/>
      <TextBlock Text="{Binding Error}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding HasError, Converter={StaticResource BooleanToVisibility}}"/>
-     <Button Content="Create a repository here" c:Ui.Icon="Branch" Command="{Binding CreateRepositoryCommand}" HorizontalAlignment="Left" Margin="0,8,0,2" Visibility="{Binding OffersRepository, Converter={StaticResource BooleanToVisibility}}"
+     <Button Content="Create a repository here" c:Ui.Icon="Git" Command="{Binding CreateRepositoryCommand}" HorizontalAlignment="Left" Margin="0,8,0,2" Visibility="{Binding OffersRepository, Converter={StaticResource BooleanToVisibility}}"
              ToolTip="{Binding InitializableFolder, StringFormat=Runs git init in {0} and adds a .gitignore for .NET if there is none. Nothing is committed.}"/>
     </StackPanel>
    </DockPanel>

@@ -71,6 +71,39 @@ public sealed class FormatOnSaveShellTests
     }
 
     [Fact]
+    public async Task SavingWithoutFormattingWritesTheTextAsItIs()
+    {
+        await using var test = new ShellTestContext();
+        string text = X("<Grid>\n<Button />  \n</Grid>\n");
+        string path = await test.CreateFileAsync("View.xaml", text);
+        await test.Shell.OpenDocumentAsync(path);
+        test.Shell.Editor.Formatting.FormatOnSave = FormatOnSaveMode.WholeFile;
+        test.Shell.ActiveDocument!.State.Content = text + "\n";
+
+        await test.Shell.SaveAsIsCommand.ExecuteAsync(null);
+
+        Assert.Equal(text + "\n", await File.ReadAllTextAsync(path));
+        Assert.False(test.Shell.ActiveDocument.State.IsDirty);
+    }
+
+    [Fact]
+    public async Task NextAndPreviousMemberStepThroughTheNamedElements()
+    {
+        await using var test = new ShellTestContext();
+        string path = await test.CreateFileAsync("View.xaml", X("<Grid>\n  <Button Name=\"One\" />\n  <Border />\n  <Button Name=\"Two\" />\n</Grid>\n"));
+        await test.Shell.OpenDocumentAsync(path);
+        var lines = new List<int>();
+        test.Shell.ActiveDocument!.NavigationChosen += (_, line, _) => lines.Add(line);
+
+        // The shell follows each step with the caret.
+        await test.Shell.ActiveDocument.GoToMemberAsync(forward: true);
+        await test.Shell.ActiveDocument.GoToMemberAsync(forward: true);
+        await test.Shell.ActiveDocument.GoToMemberAsync(forward: false);
+        Assert.False(await test.Shell.ActiveDocument.GoToMemberAsync(forward: false));
+        Assert.Equal([2, 4, 2], lines);
+    }
+
+    [Fact]
     public async Task AnEditorConfigDecidesIndentationLineEndingsAndTheFinalLineBreak()
     {
         await using var test = new ShellTestContext();
