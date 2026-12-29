@@ -263,7 +263,12 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
         // Queue the worker close before awaiting index refresh. A reopened
         // editor must synchronize after this old buffer has been retired.
         if (document.IsCSharp || document.IsXaml)
-            try { await host.WorkspaceClient.CloseDocumentAsync(document.State.Path); } catch (Exception ex) { host.AppendOutput("Language document close: " + ex.Message); }
+            try
+            {
+                // The project's scan answers for a page once no editor does. A change announces itself, and is scanned for anyway.
+                if (!await host.WorkspaceClient.CloseDocumentAsync(document.State.Path) && document.IsXaml) host.XamlAnalysis.RequestKeepingResults();
+            }
+            catch (Exception ex) { host.AppendOutput("Language document close: " + ex.Message); }
         if (indexIsBehind) await host.RefreshWpfAsync();
         else host.RefreshEditorDiagnostics();
         return true;

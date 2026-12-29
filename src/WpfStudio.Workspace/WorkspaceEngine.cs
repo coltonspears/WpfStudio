@@ -456,10 +456,10 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
             document = solution.GetDocument(ids[0])!;
         }
         if (request.Analyze)
-            return await AnalyzeDocumentAsync(new(path, request.Version), cancellationToken).ConfigureAwait(false) with { DeclarationsChanged = declarationsChanged };
+            return await AnalyzeDocumentAsync(new(path, request.Version), cancellationToken).ConfigureAwait(false) with { DeclarationsChanged = declarationsChanged, TextChanged = textChanged };
         // Text the worker already had is in place once it is recorded. Waiting for the pages here would hold up the edits of every other
         // tab, which wait their turn behind this request, for a projection that it has no part in.
-        if (!textChanged) return new DocumentUpdateResult(true, request.Version, [], declarationsChanged);
+        if (!textChanged) return new DocumentUpdateResult(true, request.Version, [], DeclarationsChanged: false, TextChanged: false);
         await EnsurePagesForAsync(document.Project, cancellationToken).ConfigureAwait(false);
         lock (_gate)
             return CurrentDocument(document.Id, path, request.Version) is null ? new(false, _documents.Version(path), []) : new(true, request.Version, [], declarationsChanged);
@@ -639,12 +639,13 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
         return uses.Where(pair => pair.Value != 0).Select(pair => pair.Key);
     }
 
-    public async Task CloseDocumentAsync(string path, CancellationToken cancellationToken)
+    public async Task<bool> CloseDocumentAsync(string path, CancellationToken cancellationToken)
     {
         path = Path.GetFullPath(path);
         if (path.EndsWith(".xaml", StringComparison.OrdinalIgnoreCase))
-        { await CloseXamlProjectionDocumentAsync(path, cancellationToken).ConfigureAwait(false); return; }
-        if (IsGenerated(path)) return;
+            return await CloseXamlProjectionDocumentAsync(path, cancellationToken).ConfigureAwait(false);
+        if (IsGenerated(path)) return false;
+        bool changed = false;
         long? version;
         string? synchronizedText;
         lock (_gate)
@@ -656,7 +657,7 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
         lock (_gate)
         {
             // A new edit/reopen can arrive while disk I/O is pending. It owns the buffer.
-            if (_documents.OpenVersion(path) != version || _documents.Text(path) != synchronizedText) return;
+            if (_documents.OpenVersion(path) != version || _documents.Text(path) != synchronizedText) return true;
             if (_pages.Authored is { } solution)
             {
                 // A tab closed with the text it was saved with, which is most of them, leaves the solution as it is. Replacing the text
@@ -674,6 +675,7 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
                 }
                 if (!unchanged)
                 {
+                    changed = true;
                     SetAuthoredSolution(solution);
                     ProjectsChanged(solution, solution.GetDocumentIdsWithFilePath(path).Select(id => id.ProjectId), declarations: true);
                 }
@@ -684,6 +686,7 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
             _completions.Clear(); OpenCompletions = null; _codeActions.Clear();
         }
         await EnsurePageProjectionAsync(cancellationToken).ConfigureAwait(false);
+        return changed;
     }
 
     public async Task<CompletionResult> GetCompletionsAsync(DocumentPositionRequest request, CancellationToken cancellationToken)

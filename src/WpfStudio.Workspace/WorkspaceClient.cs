@@ -16,6 +16,8 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
     private readonly CancellationTokenSource _shutdown = new();
     private readonly Dictionary<string, UpdateDocumentRequest> _buffers = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _acceptedDocumentTexts = new(StringComparer.OrdinalIgnoreCase);
+    // Documents whose last text the worker may have taken without answering. What it says of the next one compares with that text.
+    private readonly HashSet<string> _unansweredDocuments = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, XamlNameProjectionPlan> _nameProjections = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _bufferGate = new();
     private readonly PerfMonitor _perf;
@@ -241,7 +243,8 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
         if (analyze && result.Accepted && result.Version == request.Version)
         {
             bool declarationsChanged = result.DeclarationsChanged;
-            result = await AnalyzeDocumentAsync(worker, new(request.Path, request.Version), lifetime.Token).ConfigureAwait(false) with { DeclarationsChanged = declarationsChanged };
+            bool textChanged = result.TextChanged;
+            result = await AnalyzeDocumentAsync(worker, new(request.Path, request.Version), lifetime.Token).ConfigureAwait(false) with { DeclarationsChanged = declarationsChanged, TextChanged = textChanged };
         }
         if (result.Accepted && request.Analyze) DiagnosticsReceived?.Invoke(this, new WorkspaceDiagnosticEvent(request.Path, result.Version, result.Diagnostics));
         return result;
@@ -269,8 +272,9 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         bool changed = RememberBuffer(request);
         bool semanticChange = changed && !IsXaml(request.Path);
-        // With no acknowledged text there is no telling what the worker compared this edit with.
-        bool uncertain = !HasAcceptedDocument(request.Path);
+        // After a request without an answer there is no telling what the worker compared this edit with. The first text of a document it
+        // compares with the file it loaded, which is what everything shown so far was worked out from.
+        bool uncertain = IsUnanswered(request.Path);
         var proxy = Proxy;
         cancellationToken.ThrowIfCancellationRequested();
         DocumentUpdateResult result;
@@ -286,7 +290,7 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
             // its fields were projected when it was accepted. Analyses and XAML scans resend unchanged text and are cancelled
             // whenever they are superseded. Forgetting it made the next update announce a model or field change no edit
             // had made, and every C# editor then dropped its diagnostics and analyzed again.
-            if (!IsAcceptedText(request)) ForgetAcceptedDocument(request.Path);
+            if (!IsAcceptedText(request)) MarkUnanswered(request.Path);
             if (semanticChange) SemanticStateChanged?.Invoke(this, EventArgs.Empty);
             throw;
         }
@@ -298,9 +302,12 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
         // Replay buffers remember the latest requested text even if a worker
         // fails. Notification identity must instead follow accepted text, so a
         // successful retry after cancellation still refreshes unchanged C#.
-        if (result.Accepted && result.Version == request.Version && RememberAcceptedDocument(request))
+        if (result.Accepted && result.Version == request.Version && RememberAcceptedDocument(request) && (result.TextChanged || uncertain))
         {
-            if (IsXaml(request.Path)) NotifyNameProjectionChanged();
+            if (IsXaml(request.Path))
+            {
+                if (declarationsChanged) NotifyNameProjectionChanged();
+            }
             else if (IsCSharp(request.Path))
                 (declarationsChanged ? CSharpModelChanged : CSharpBodyChanged)?.Invoke(this, Path.GetFullPath(request.Path));
         }
@@ -327,6 +334,7 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
         {
             bool changed = !_acceptedDocumentTexts.TryGetValue(path, out var previous) || previous != request.Text;
             _acceptedDocumentTexts[path] = request.Text;
+            _unansweredDocuments.Remove(path);
             return changed;
         }
     }
@@ -336,9 +344,15 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
         lock (_bufferGate) return _buffers.ContainsKey(path);
     }
 
-    private bool HasAcceptedDocument(string path)
+    private bool IsUnanswered(string path)
     {
-        lock (_bufferGate) return _acceptedDocumentTexts.ContainsKey(Path.GetFullPath(path));
+        lock (_bufferGate) return _unansweredDocuments.Contains(Path.GetFullPath(path));
+    }
+
+    private void MarkUnanswered(string path)
+    {
+        ForgetAcceptedDocument(path);
+        lock (_bufferGate) _unansweredDocuments.Add(Path.GetFullPath(path));
     }
 
     private bool IsAcceptedText(UpdateDocumentRequest request)
@@ -351,10 +365,11 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
         lock (_bufferGate) _acceptedDocumentTexts.Remove(Path.GetFullPath(path));
     }
 
-    public async Task CloseDocumentAsync(string path, CancellationToken cancellationToken = default)
+    /// <summary>Forgets the unsaved text of a document, and says whether that changed anything for other files. Only then the other editors are told.</summary>
+    public async Task<bool> CloseDocumentAsync(string path, CancellationToken cancellationToken = default)
     {
         // The load under way holds the lock until the model is there. It knows nothing of a document opened meanwhile, so closing one need not wait for it.
-        if (IsLoading && !HasBuffer(path)) return;
+        if (IsLoading && !HasBuffer(path)) return false;
         using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _shutdown.Token);
         await EnterLifecycleAsync(lifetime.Token).ConfigureAwait(false);
         try
@@ -362,17 +377,23 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
             ObjectDisposedException.ThrowIf(_disposed, this);
             // Forget discarded text even if the worker is gone or crashes while processing close.
             lock (_bufferGate) _buffers.Remove(path);
+            bool changed = true;
             if (IsConnected)
             {
+                bool uncertain = IsUnanswered(path);
                 var proxy = Proxy;
                 lifetime.Token.ThrowIfCancellationRequested();
-                try { await _perf.TimeAsync(PerfAreas.WorkerCall, nameof(CloseDocumentAsync), PerfMonitor.Now, proxy.CloseDocumentAsync(path, lifetime.Token)).WaitAsync(lifetime.Token).ConfigureAwait(false); }
-                catch { ForgetAcceptedDocument(path); throw; }
+                try { changed = await _perf.TimeAsync(PerfAreas.WorkerCall, nameof(CloseDocumentAsync), PerfMonitor.Now, proxy.CloseDocumentAsync(path, lifetime.Token)).WaitAsync(lifetime.Token).ConfigureAwait(false); }
+                catch { MarkUnanswered(path); throw; }
+                changed |= uncertain;
             }
             ForgetAcceptedDocument(path);
+            lock (_bufferGate) _unansweredDocuments.Remove(Path.GetFullPath(path));
+            if (!changed) return false;
             SemanticStateChanged?.Invoke(this, EventArgs.Empty);
             if (IsXaml(path)) NotifyNameProjectionChanged();
             else if (IsCSharp(path)) CSharpModelChanged?.Invoke(this, Path.GetFullPath(path));
+            return true;
         }
         finally { _lifecycle.Release(); }
     }
@@ -699,7 +720,7 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
         _proxy = null;
         _diagnostics = null;
         _rpc?.Dispose(); _rpc = null;
-        lock (_bufferGate) _acceptedDocumentTexts.Clear();
+        lock (_bufferGate) { _acceptedDocumentTexts.Clear(); _unansweredDocuments.Clear(); }
         if (worker is not null)
         {
             SemanticStateChanged?.Invoke(this, EventArgs.Empty);

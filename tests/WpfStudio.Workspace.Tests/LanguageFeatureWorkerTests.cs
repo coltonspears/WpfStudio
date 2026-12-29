@@ -162,6 +162,32 @@ public sealed class LanguageFeatureWorkerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task OpeningAndClosingAFileAsItIsSavedTellsNobody()
+    {
+        await using var engine = new WorkspaceClient();
+        await engine.LoadAsync(new LoadWorkspaceRequest(Project));
+        int announced = 0;
+        engine.SemanticStateChanged += (_, _) => Interlocked.Increment(ref announced);
+        engine.CSharpModelChanged += (_, _) => Interlocked.Increment(ref announced);
+        engine.CSharpBodyChanged += (_, _) => Interlocked.Increment(ref announced);
+        engine.NameProjectionChanged += (_, _) => Interlocked.Increment(ref announced);
+        var saved = await File.ReadAllTextAsync(Source);
+
+        var opened = await engine.UpdateDocumentAsync(new(Source, saved, 1));
+        Assert.True(opened.Accepted);
+        Assert.False(opened.DeclarationsChanged || opened.TextChanged);
+        Assert.False(await engine.CloseDocumentAsync(Source));
+        Assert.Equal(0, Volatile.Read(ref announced));
+
+        // Unsaved text with another declaration, as after a crash, is news to the others, and so is its going away.
+        var recovered = await engine.UpdateDocumentAsync(new(Source, saved + "\npublic class Recovered { }\n", 2));
+        Assert.True(recovered.DeclarationsChanged && recovered.TextChanged);
+        Assert.Equal(2, Volatile.Read(ref announced));
+        Assert.True(await engine.CloseDocumentAsync(Source));
+        Assert.Equal(4, Volatile.Read(ref announced));
+    }
+
+    [Fact]
     public async Task ReferenceCountsAreOnlySearchedForAgainWhenAnEditTouchesTheirNames()
     {
         string other = Path.Combine(_directory, "Other.cs");

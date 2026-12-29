@@ -30,8 +30,12 @@ public sealed record ProjectDependency(string Kind, string Name, string? Version
 public sealed record WorkspaceFile(string Path, string Name, string Kind, bool IsGenerated = false, string? DocumentId = null, string? LogicalPath = null);
 public sealed record WorkspaceIssue(string Message, string Severity = "Warning");
 public sealed record UpdateDocumentRequest(string Path, string Text, long Version, bool Analyze = true);
-/// <summary><paramref name="DeclarationsChanged"/> is false when the edit only touched method bodies, comments and the like, which nothing outside the file depends on.</summary>
-public sealed record DocumentUpdateResult(bool Accepted, long Version, IReadOnlyList<WorkspaceDiagnostic> Diagnostics, bool DeclarationsChanged = true);
+/// <summary>
+/// <paramref name="DeclarationsChanged"/> is false when the edit only touched method bodies, comments and the like, or in a page
+/// nothing its code can see: nothing outside the file depends on it. <paramref name="TextChanged"/> is false when the worker had
+/// this very text already, as when an unchanged file is opened.
+/// </summary>
+public sealed record DocumentUpdateResult(bool Accepted, long Version, IReadOnlyList<WorkspaceDiagnostic> Diagnostics, bool DeclarationsChanged = true, bool TextChanged = true);
 // XAML remains a source buffer, not a C# Roslyn document. These requests keep the
 // language engine independent of its editor and transport.
 public sealed record XamlDocumentRequest(string Path, string Text, long Version, string? ProjectPath = null,
@@ -270,7 +274,8 @@ public interface IWorkspaceRpc
     /// <summary>Computes the refactoring named by the request's kind with the user's choices. It changes no file.</summary>
     Task<XamlRefactoringResult> ApplyXamlRefactoringAsync(XamlRefactoringRequest request, CancellationToken cancellationToken)
         => Task.FromResult(new XamlRefactoringResult(null, "This language worker cannot refactor XAML. Restart the workspace."));
-    Task CloseDocumentAsync(string path, CancellationToken cancellationToken);
+    /// <summary>Goes back to the file as it is saved, and says whether that changed anything for other files.</summary>
+    Task<bool> CloseDocumentAsync(string path, CancellationToken cancellationToken);
     /// <summary>Finds types and members nothing in the solution's C# or XAML uses. Changes nothing.</summary>
     Task<UnusedCodeReport> FindUnusedCodeAsync(UnusedCodeRequest request, CancellationToken cancellationToken)
         => Task.FromResult(new UnusedCodeReport(false, [], 0, 0, 0, [], Status: "This language worker cannot find unused code. Restart the language service."));

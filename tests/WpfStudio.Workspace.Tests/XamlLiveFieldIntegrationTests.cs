@@ -234,6 +234,27 @@ public sealed class XamlLiveFieldIntegrationTests
     }
 
     [Fact]
+    public async Task OnlyAPageEditThatItsCodeCanSeeIsAnnouncedToTheCode()
+    {
+        await using var fixture = await Fixture.CreateAsync("net10.0-windows");
+        await fixture.SynchronizeAsync(Markup, Code, 1);
+        await fixture.AssertHealthyAsync(Code, 1, ["Input"], ["Added"]);
+        int announced = 0;
+        fixture.Client.NameProjectionChanged += (_, _) => Interlocked.Increment(ref announced);
+
+        var padded = Markup.Replace("<StackPanel>", "<StackPanel Margin=\"4\">", StringComparison.Ordinal);
+        var update = await fixture.Client.UpdateDocumentAsync(new(fixture.XamlPath, padded, 2, Analyze: false));
+        Assert.True(update is { Accepted: true, TextChanged: true, DeclarationsChanged: false });
+        Assert.Equal(0, Volatile.Read(ref announced));
+
+        var named = padded.Replace("<StackPanel ", "<StackPanel x:Name=\"Added\" ", StringComparison.Ordinal);
+        update = await fixture.Client.UpdateDocumentAsync(new(fixture.XamlPath, named, 3, Analyze: false));
+        Assert.True(update.DeclarationsChanged);
+        Assert.Equal(1, Volatile.Read(ref announced));
+        await fixture.AssertHealthyAsync(Code, 1, ["Input", "Added"], []);
+    }
+
+    [Fact]
     public async Task OpeningCompilerOutputDoesNotRegisterAnAuthoredBufferOrBreakCurrentFields()
     {
         await using var fixture = await Fixture.CreateAsync();
