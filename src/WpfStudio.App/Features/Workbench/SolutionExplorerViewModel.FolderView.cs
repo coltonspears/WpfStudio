@@ -17,7 +17,9 @@ public sealed partial class SolutionExplorerViewModel
     private (HashSet<string> Expanded, HashSet<string> ClosedFolders, string? Selected)? _otherView;
     // Every file below the folder, listed for the filter; null until one is typed, and after a change.
     private IReadOnlyList<string>? _folderFiles;
-    private bool _listingFolder;
+    // Counts what makes a list out of date, and which one is on its way.
+    private int _folderChanges;
+    private (string Folder, int Changes)? _listing;
     private FolderWatch? _folderWatch;
 
     [ObservableProperty]
@@ -100,23 +102,36 @@ public sealed partial class SolutionExplorerViewModel
     // A large folder takes a moment to list, which typing does not wait for.
     private async Task ListFolderAsync(string folder)
     {
-        if (_listingFolder) return;
-        _listingFolder = true;
+        (string Folder, int Changes) asked = (folder, _folderChanges);
+        if (_listing == asked) return;
+        _listing = asked;
+        string[] files;
         try
         {
-            _folderFiles = await Task.Run(() => ListFiles(folder).ToArray());
+            files = await Task.Run(() => ListFiles(folder).ToArray());
         }
         finally
         {
-            _listingFolder = false;
+            if (_listing == asked) _listing = null;
         }
-        if (ShowsFolder && IsFiltered && _host.WorkspacePath is { } workspace && FolderFor(workspace) == folder) Rebuild(keepState: false);
+        // Another solution may have been opened meanwhile.
+        if (!ShowsFolder || _host.WorkspacePath is not { } workspace || FolderFor(workspace) != folder) return;
+        _folderFiles = files;
+        if (IsFiltered) Rebuild(keepState: false);
+        // Good enough to show, not to keep.
+        if (asked.Changes != _folderChanges) _folderFiles = null;
+    }
+
+    private void ForgetFolderFiles()
+    {
+        _folderChanges++;
+        _folderFiles = null;
     }
 
     /// <summary>Reads the folders again that are open in the tree and whose contents changed, all of them for null.</summary>
     internal void ReadFoldersAgain(IReadOnlyCollection<string>? folders)
     {
-        _folderFiles = null;
+        ForgetFolderFiles();
         if (!ShowsFolder || IsFiltered) return;
         var changed = folders?.ToHashSet(StringComparer.OrdinalIgnoreCase);
         var tree = DiskTree();
@@ -167,6 +182,6 @@ public sealed partial class SolutionExplorerViewModel
     {
         _folderWatch?.Dispose();
         _folderWatch = null;
-        _folderFiles = null;
+        ForgetFolderFiles();
     }
 }

@@ -276,4 +276,70 @@ public sealed class ProjectItemEditTests
         Assert.DoesNotContain("Remove", excluded, StringComparison.Ordinal);
         Assert.Contains("<Compile Include=\"Models\\Customer.cs\" />", new ProjectFileEditor(ProjectPath, excluded).IncludeItems([At("Models", "Customer.cs")], [], everyFile: true)!.After, StringComparison.Ordinal);
     }
+
+    private static string Group(params string[] items) => $"  <ItemGroup>\n{string.Concat(items.Select(item => $"    {item}\n"))}  </ItemGroup>\n";
+
+    [Fact]
+    public void AnItemKeepsWhatItTakesInWhenNothingIsLeftOutOfItAnyMore()
+    {
+        var assets = Sdk(Group("""<Content Include="Assets\**" Exclude="Assets\Source\**" />"""));
+        Assert.Equal(Sdk(Group("""<Content Include="Assets\**" />""")), Editor(assets).RemoveItems([At("Assets", "Source")])!.After);
+
+        // Back in through the pattern, and not listed besides.
+        var code = Sdk(Group("""<Compile Include="**\*.cs" Exclude="Foo.cs" />"""));
+        Assert.Equal(Sdk(Group("""<Compile Include="**\*.cs" />""")), Editor(code).IncludeItems([At("Foo.cs")], [], everyFile: true)!.After);
+    }
+
+    [Fact]
+    public void WhatIsLeftOutStaysSoWhenItsFolderIsRenamedOrMoved()
+    {
+        var before = Sdk(Group("""<Compile Remove="Old\**" />""", """<Page Remove="Old/Views/**/*.xaml" />""", """<Compile Remove="Older\**" />"""));
+        Assert.Equal(Sdk(Group("""<Compile Remove="Archive\**" />""", """<Page Remove="Archive\Views\**\*.xaml" />""", """<Compile Remove="Older\**" />""")),
+            Editor(before).RenameItems(At("Old"), At("Archive"))!.After);
+        Assert.Contains("""<Page Remove="Old\Windows\**\*.xaml" />""", Editor(before).RenameItems(At("Old", "Views"), At("Old", "Windows"))!.After, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void APackageNamedLikeAFolderIsNotPartOfIt()
+    {
+        var packages = Group("""<PackageReference Include="AutoMapper" Version="14.0.0" />""", """<Reference Include="AutoMapper" />""", """<Using Include="AutoMapper" />""");
+        var project = Group("""<ProjectReference Include="AutoMapper\Tests\Tests.csproj" />""");
+        var excluded = Editor(Sdk(packages + project)).ExcludeItems([], [At("AutoMapper")], everyFile: false)!.After;
+        Assert.Contains(packages, excluded, StringComparison.Ordinal);
+        Assert.Contains(project, excluded, StringComparison.Ordinal);
+        Assert.Null(Editor(Sdk(packages)).RemoveItems([At("AutoMapper")]));
+        Assert.Null(Editor(Sdk(packages)).RenameItems(At("AutoMapper"), At("Mapping")));
+    }
+
+    [Fact]
+    public void AFileOrFolderThatAPatternTakesInIsTakenOutAfterIt()
+    {
+        var images = Group("""<Resource Include="Images\*.png" />""");
+        var excluded = Editor(Sdk(images)).ExcludeItems([At("Images", "logo.png")], [], everyFile: false)!.After;
+        Assert.Contains(Group("""<Resource Include="Images\*.png" />""", """<Resource Remove="Images\logo.png" />"""), excluded, StringComparison.Ordinal);
+        Assert.Equal(Sdk(images), Editor(excluded).IncludeItems([At("Images", "logo.png")], [], everyFile: false)!.After);
+
+        var assets = Group("""<Resource Include="Assets\**\*.png" />""");
+        Assert.Contains(Group("""<Resource Include="Assets\**\*.png" />""", """<Resource Remove="Assets\Old\**" />"""),
+            Editor(Sdk(assets)).ExcludeItems([], [At("Assets", "Old")], everyFile: false)!.After, StringComparison.Ordinal);
+        Assert.DoesNotContain("<Resource", Editor(Sdk(assets)).ExcludeItems([], [At("Assets")], everyFile: false)!.After, StringComparison.Ordinal);
+        // A pattern that does not look into folders has nothing to do with one.
+        Assert.DoesNotContain("<Resource Remove", Editor(Sdk(images)).ExcludeItems([], [At("Images", "Old")], everyFile: false)!.After, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AFolderIsIncludedWhateverLeftItOut()
+    {
+        string[] files = [At("Old", "A.cs"), At("Old", "Deep", "B.cs")];
+        Assert.Equal(Sdk(""), Editor(Sdk(Group("""<Compile Remove="Old/**/*.cs" />"""))).IncludeItems(files, [At("Old")], everyFile: false)!.After);
+
+        // One inside a folder that stays out, and one of a project that lists its files.
+        var deep = Editor(Sdk(Group("""<Compile Remove="Old\**" />"""))).IncludeItems([files[1]], [At("Old", "Deep")], everyFile: false)!;
+        Assert.Contains("""<Compile Include="Old\Deep\B.cs" />""", deep.After, StringComparison.Ordinal);
+        Assert.Contains("""<Compile Remove="Old\**" />""", deep.After, StringComparison.Ordinal);
+        var listed = Editor().IncludeItems(files, [At("Old")], everyFile: true)!;
+        Assert.Contains("""<Compile Include="Old\A.cs" />""", listed.After, StringComparison.Ordinal);
+        Assert.Contains("""<Compile Include="Old\Deep\B.cs" />""", listed.After, StringComparison.Ordinal);
+        Assert.Contains("Old", listed.Summary, StringComparison.Ordinal);
+    }
 }

@@ -50,7 +50,10 @@ public sealed partial class ExplorerNode
     /// <summary>Shown greyed: a project that is not loaded, what is not part of a project, or a folder that builds and tools fill.</summary>
     public bool IsFaint => IsUnloaded || IsLeftOut || IsMadeByTools;
 
-    public bool IsMadeByTools => Kind == ExplorerNodeKind.Folder && MadeByTools.Contains(Name);
+    public bool IsMadeByTools => Kind == ExplorerNodeKind.Folder && IsForTools(Name);
+
+    /// <summary>Whether builds and tools fill folders of this name.</summary>
+    internal static bool IsForTools(string folderName) => MadeByTools.Contains(folderName) || folderName.Equals(".git", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>A folder, which is read when it is first opened.</summary>
     internal static ExplorerNode ForFolder(string folder, string? parentProject, DiskTree tree)

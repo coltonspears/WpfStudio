@@ -111,6 +111,13 @@ public sealed class GitCloneViewModelTests : IDisposable
         var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => service.CloneAsync(new(origin, missing, "no-such-branch", false, false), _ => { }));
         Assert.Contains("no-such-branch", failure.Message, StringComparison.Ordinal);
         Assert.False(Directory.Exists(missing));
+
+        // One that was stopped half way, in a folder that was there before.
+        File.SetAttributes(Path.Combine(target, "App.sln"), FileAttributes.ReadOnly);
+        GitService.RemoveClone(target, keepFolder: true);
+        Assert.Empty(Directory.EnumerateFileSystemEntries(target));
+        GitService.RemoveClone(target, keepFolder: false);
+        Assert.False(Directory.Exists(target));
     }
 
     public void Dispose()

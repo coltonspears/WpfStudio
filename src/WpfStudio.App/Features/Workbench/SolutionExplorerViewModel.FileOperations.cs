@@ -160,6 +160,7 @@ public sealed partial class SolutionExplorerViewModel
         if (SelectedNode is { IsLinkedItem: true } linked) { RequireOwnItems([(linked.Path, linked.ProjectPath)], "renamed"); return; }
         if (SelectedNode is not { IsProjectItem: true } node) { _host.ReportStatus("Select a file or folder to rename"); return; }
         RequireOwnItems([(node.Path, node.ProjectPath)], "renamed");
+        RequireMovable([node.Path]);
         var isFolder = node.Kind == ExplorerNodeKind.Folder;
         var project = ProjectOf(node);
         var oldName = node.Name;
@@ -260,7 +261,7 @@ public sealed partial class SolutionExplorerViewModel
         foreach (var path in plan.Paths)
         {
             boundary.Require(path);
-            if (boundary.IsRoot(path)) throw new InvalidOperationException($"{Path.GetFileName(path)} is a project or solution folder. Remove the project from the solution instead.");
+            if (boundary.FixedProblem(path) is { } isFixed) throw new InvalidOperationException($"{isFixed} Remove the project from the solution instead.");
         }
         var modified = _host.OpenDocumentPaths.Where(open => plan.Paths.Any(path => open.Equals(path, StringComparison.OrdinalIgnoreCase) || FileMoves.IsUnder(open, path)) && host.IsDocumentModified(open)).ToArray();
         var warning = modified.Length == 0 ? "" : modified.Length == 1 ? $"\n\n{Path.GetFileName(modified[0])} has unsaved changes, which will be lost." : $"\n\n{modified.Length} open files have unsaved changes, which will be lost.";
@@ -390,6 +391,7 @@ public sealed partial class SolutionExplorerViewModel
     /// <summary>Plans a move or copy into a folder, asks about names that are taken there, and carries it out. False when nothing was done.</summary>
     private async Task<bool> TransferAsync(IReadOnlyList<string> sources, WorkspaceProject project, string directory, bool copy, string verb)
     {
+        if (!copy) RequireMovable(sources);
         var plan = FileMoves.Transfer(sources, directory, copy, FileProbe.Disk);
         if (plan.Problem is { } problem) throw new InvalidOperationException(problem);
         if (plan.Clashes.Count > 0)
@@ -551,14 +553,21 @@ public sealed partial class SolutionExplorerViewModel
         }
     }
 
+    /// <summary>Throws when a path is a project's folder or holds one, before anything is asked about the change.</summary>
+    private void RequireMovable(IEnumerable<string> paths)
+    {
+        var boundary = Boundary();
+        if (paths.Select(boundary.FixedProblem).OfType<string>().FirstOrDefault() is { } problem) throw new InvalidOperationException($"{problem} Rename or move it outside WpfStudio.");
+    }
+
     private WorkspaceProject? ProjectOf(ExplorerNode node) => _projects.FirstOrDefault(project => project.ProjectPath == node.ProjectPath);
 
     /// <summary>The project whose folder holds <paramref name="path"/>, the innermost where projects nest.</summary>
     private WorkspaceProject? OwnerOf(string path) => _projects.Where(project => FileMoves.IsUnder(path, Path.GetDirectoryName(project.ProjectPath)!))
         .OrderByDescending(project => project.ProjectPath.Length).FirstOrDefault();
 
-    /// <summary>The folders file commands may change: the solution's and each project's.</summary>
-    private WorkspaceBoundary Boundary() => new([.. _projects.Select(project => Path.GetDirectoryName(project.ProjectPath)),
+    /// <summary>The folders file commands may change: the solution's and each project's, loaded or not.</summary>
+    private WorkspaceBoundary Boundary() => new([.. _projects.Select(project => project.ProjectPath).Concat(SolutionProjects).Select(Path.GetDirectoryName),
         _host.WorkspacePath is { } workspace && DotNetCommands.IsSolution(workspace) ? Path.GetDirectoryName(workspace) : null]);
 
     private string Relative(string path) => _host.WorkspacePath is { } workspace ? Path.GetRelativePath(Path.GetDirectoryName(workspace)!, path) : path;

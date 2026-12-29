@@ -44,6 +44,23 @@ public sealed partial class SolutionExplorerViewModel
         await ChangeMembershipAsync(leaveOut: false, (editor, project, files, folders, context) => editor.IncludeItems(files, folders, !project.IsSdkStyle, context));
     });
 
+    /// <summary>The files in a folder that can belong to its project: not those of tools, nor of another project in it.</summary>
+    private IEnumerable<string> FilesBelow(string folder)
+    {
+        var options = new EnumerationOptions
+        {
+            AttributesToSkip = FileAttributes.Hidden | FileAttributes.System | FileAttributes.ReparsePoint,
+            IgnoreInaccessible = true
+        };
+        var boundary = Boundary();
+        return Below(folder);
+
+        IEnumerable<string> Below(string current) => Directory.EnumerateFiles(current, "*", options)
+            .Concat(Directory.EnumerateDirectories(current, "*", options)
+                .Where(inner => !ExplorerNode.IsForTools(Path.GetFileName(inner)) && !boundary.IsRoot(inner))
+                .SelectMany(Below));
+    }
+
     private async Task ChangeMembershipAsync(bool leaveOut,
         Func<ProjectFileEditor, WorkspaceProject, IReadOnlyList<string>, IReadOnlyList<string>, ScaffoldProjectContext?, FileChange?> edit)
     {
@@ -58,6 +75,8 @@ public sealed partial class SolutionExplorerViewModel
             // A window's code-behind goes with it.
             var files = group.Where(node => node.Kind == ExplorerNodeKind.File)
                 .SelectMany(node => FileMoves.Companions(node.Path, FileProbe.Disk).Prepend(node.Path))
+                // A project that lists its files gets those of a folder one by one.
+                .Concat(leaveOut ? [] : await Task.Run(() => folders.SelectMany(FilesBelow).ToArray()))
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToArray();
             var editor = new ProjectFileEditor(project.ProjectPath, await host.ReadProjectFileAsync(project.ProjectPath));
@@ -80,6 +99,7 @@ public sealed partial class SolutionExplorerViewModel
         ForgetSeveral();
         foreach (var node in nodes)
         {
+            if (leaveOut) Patch.Forget(node.Path);
             if (ShowsFolder) Mark(node);
             else TakeAway(Nodes, node);
         }

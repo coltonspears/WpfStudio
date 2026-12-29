@@ -18,7 +18,10 @@ public static class ExplorerDragDrop
     public static readonly DependencyProperty DropCommandProperty = DependencyProperty.RegisterAttached("DropCommand", typeof(ICommand), typeof(ExplorerDragDrop), new PropertyMetadata(null, DropCommandChanged));
     public static void SetDropCommand(DependencyObject target, ICommand? value) => target.SetValue(DropCommandProperty, value);
     public static ICommand? GetDropCommand(DependencyObject target) => (ICommand?)target.GetValue(DropCommandProperty);
-    private static readonly DependencyProperty DragStartProperty = DependencyProperty.RegisterAttached("DragStart", typeof(Point?), typeof(ExplorerDragDrop));
+    private static readonly DependencyProperty PressProperty = DependencyProperty.RegisterAttached("Press", typeof(Press), typeof(ExplorerDragDrop));
+
+    /// <summary>Where the button went down and on what: by the time a drag starts, the pointer can be over the next row.</summary>
+    private sealed record Press(Point At, ExplorerNode Node);
 
     private static void DropCommandChanged(DependencyObject owner, DependencyPropertyChangedEventArgs args)
     {
@@ -33,16 +36,16 @@ public static class ExplorerDragDrop
     }
 
     private static void OnMouseDown(object sender, MouseButtonEventArgs args) =>
-        ((TreeView)sender).SetValue(DragStartProperty, NodeAt(args.OriginalSource) is { IsProjectItem: true } ? args.GetPosition((TreeView)sender) : null);
+        ((TreeView)sender).SetValue(PressProperty, NodeAt(args.OriginalSource) is { IsProjectItem: true } node ? new Press(args.GetPosition((TreeView)sender), node) : null);
 
     private static void OnMouseMove(object sender, MouseEventArgs args)
     {
         var tree = (TreeView)sender;
-        if (args.LeftButton != MouseButtonState.Pressed || tree.GetValue(DragStartProperty) is not Point start) return;
-        var moved = args.GetPosition(tree) - start;
+        if (args.LeftButton != MouseButtonState.Pressed || tree.GetValue(PressProperty) is not Press press) return;
+        var moved = args.GetPosition(tree) - press.At;
         if (Math.Abs(moved.X) < SystemParameters.MinimumHorizontalDragDistance && Math.Abs(moved.Y) < SystemParameters.MinimumVerticalDragDistance) return;
-        tree.SetValue(DragStartProperty, null);
-        if (NodeAt(args.OriginalSource) is not { IsProjectItem: true } node) return;
+        tree.SetValue(PressProperty, null);
+        var node = press.Node;
         ExplorerMarks.ForgetPress(tree);
         // An array of its own: the selection can change while the drag goes on.
         ExplorerNode[] dragged = [.. ExplorerMarks.GetExplorer(tree)?.DraggedWith(node) ?? [node]];
@@ -68,6 +71,8 @@ public static class ExplorerDragDrop
         if (Target(args) is { } folder && FileDrop.PathsIn(args.Data) is { Count: > 0 } files)
         {
             var tree = (TreeView)sender;
+            // Said to where the files come from, which may delete what it is told was moved.
+            args.Effects = DragDropEffects.Copy;
             var added = new ExplorerDrop([], folder, Copy: true) { Files = files };
             // Windows waits for the drop to end, and a question about a name that is taken must not hold it up.
             _ = tree.Dispatcher.BeginInvoke(() =>

@@ -36,13 +36,17 @@ public static class FileDrop
     private static void Over(object sender, DragEventArgs args)
     {
         if (!args.Data.GetDataPresent(DataFormats.FileDrop) || TakesFiles(args.OriginalSource)) return;
-        args.Effects = args.AllowedEffects.HasFlag(DragDropEffects.Copy) ? DragDropEffects.Copy : args.AllowedEffects & DragDropEffects.Link;
+        args.Effects = EffectOf(args);
         args.Handled = true;
     }
+
+    private static DragDropEffects EffectOf(DragEventArgs args) => args.AllowedEffects.HasFlag(DragDropEffects.Copy) ? DragDropEffects.Copy : args.AllowedEffects & DragDropEffects.Link;
 
     private static void Drop(object sender, DragEventArgs args)
     {
         if (TakesFiles(args.OriginalSource) || PathsIn(args.Data) is not { Count: > 0 } paths) return;
+        // Never a move, after which the files' own program may delete them.
+        args.Effects = EffectOf(args);
         args.Handled = true;
         // Windows waits for the drop to end, so nothing that takes time may happen in it.
         var window = (Window)sender;

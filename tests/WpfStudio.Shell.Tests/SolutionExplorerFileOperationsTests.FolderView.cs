@@ -114,4 +114,87 @@ public sealed partial class SolutionExplorerFileOperationsTests
         Assert.Equal(SdkProject, File.ReadAllText(At("Shop", "Shop.csproj")));
         Assert.False(main.IsFaint || main.Children.Any(child => child.IsFaint));
     }
+
+    [Fact]
+    public async Task AFolderThatHoldsAProjectStaysWhereItIs()
+    {
+        var (explorer, host) = Open(true, SdkProject, "Order.cs", "Models/Price.cs");
+        explorer.SolutionProjects = [At("Shop", "Shop.csproj"), Write(SdkProject, "Shop", "tests", "Shop.Tests", "Shop.Tests.csproj")];
+        explorer.ShowsFolder = true;
+        ExplorerNode.ExpandAll(explorer.Nodes);
+        var tests = NodeAt(explorer, "tests");
+        var models = NodeAt(explorer, "Models");
+        explorer.SelectAlone(tests);
+
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => explorer.RenameCommand.ExecuteAsync(null));
+        Assert.StartsWith("tests holds the project folder Shop.Tests.", failure.Message, StringComparison.Ordinal);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => explorer.DeleteCommand.ExecuteAsync(null));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => explorer.DropCommand.ExecuteAsync(new ExplorerDrop([tests], models, Copy: false)));
+        Assert.True(Directory.Exists(At("Shop", "tests", "Shop.Tests")));
+        Assert.Empty(host.Recycled);
+    }
+
+    [Fact]
+    public async Task AFileAddedJustNowStaysAwayOnceExcluded()
+    {
+        var (explorer, _) = Open(true, SdkProject, "Order.cs");
+        Select(explorer, At("Shop", "Order.cs"));
+        await explorer.AddItemCommand.ExecuteAsync("Class");
+        var form = Assert.IsType<ExplorerNameForm>(explorer.Form);
+        form.Name = "Price";
+        await form.AcceptCommand.ExecuteAsync(null);
+        explorer.SelectAlone(NodeAt(explorer, "Price.cs"));
+        await explorer.ExcludeFromProjectCommand.ExecuteAsync(null);
+        explorer.Rebuild(keepState: true);
+        ExplorerNode.ExpandAll(explorer.Nodes);
+        Assert.Null(Find(explorer.Nodes, At("Shop", "Price.cs")));
+        Assert.NotNull(Find(explorer.Nodes, At("Shop", "Order.cs")));
+    }
+
+    [Fact]
+    public async Task AFolderOfAProjectThatListsItsFilesIsIncludedFileByFile()
+    {
+        var (explorer, host) = Open(false, LegacyProject, "Models/Order.cs");
+        Write("", "Shop", "Old", "Deep", "Price.cs");
+        Write("", "Shop", "Old", "obj", "Made.cs");
+        explorer.ShowsFolder = true;
+        ExplorerNode.ExpandAll(explorer.Nodes);
+        explorer.SelectAlone(NodeAt(explorer, "Old"));
+        await explorer.IncludeInProjectCommand.ExecuteAsync(null);
+        var text = File.ReadAllText(At("Shop", "Shop.csproj"));
+        Assert.Contains("<Compile Include=\"Old\\Deep\\Price.cs\" />", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Made.cs", text, StringComparison.Ordinal);
+        Assert.Equal("Included Old in the project", host.Changed[^1]);
+    }
+
+    [Fact]
+    public async Task AListThatIsOutOfDateWhenItArrivesIsNotKept()
+    {
+        var (explorer, host) = Open(true, SdkProject, "Order.cs");
+        using var go = new SemaphoreSlim(0);
+        var asked = 0;
+        explorer.ListFiles = folder =>
+        {
+            Interlocked.Increment(ref asked);
+            go.Wait();
+            return [Path.Combine(folder, "order.md")];
+        };
+        explorer.ShowsFolder = true;
+        explorer.Filter = "order";
+        await UntilAsync(() => Volatile.Read(ref asked) == 1);
+        // Something changes while the first is read: its answer is shown, and the next letter asks again.
+        explorer.ReadFoldersAgain(null);
+        go.Release();
+        await UntilAsync(() => Find(explorer.Nodes, At("order.md")) is not null);
+        explorer.Filter = "order.";
+        await UntilAsync(() => Volatile.Read(ref asked) == 2);
+        // Another folder is opened before that one arrives.
+        var other = Directory.CreateDirectory(At("other")).FullName;
+        host.WorkspacePath = Write("", "other", "Other.sln");
+        explorer.StopWatchingFolder();
+        explorer.Rebuild(keepState: false);
+        go.Release(2);
+        await UntilAsync(() => Find(explorer.Nodes, Path.Combine(other, "order.md")) is not null);
+        Assert.Null(Find(explorer.Nodes, At("order.md")));
+    }
 }

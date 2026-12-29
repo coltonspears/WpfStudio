@@ -65,7 +65,7 @@ public sealed partial class ProjectFileEditor
             foreach (var attribute in item.Attributes().Where(attribute => PathAttributes.Contains(attribute.Name.LocalName)).ToArray())
             {
                 var parts = Parts(attribute.Value).ToArray();
-                var renamed = parts.Select(part => Moved(part, oldPath, newPath) ?? part).ToArray();
+                var renamed = parts.Select(part => IsPath(item, part) ? Moved(part, oldPath, newPath) ?? part : part).ToArray();
                 if (!parts.SequenceEqual(renamed)) { attribute.Value = string.Join(';', renamed); changed = true; }
                 else if (parts.Any(part => IsPattern(part) && part.Contains("$(", StringComparison.Ordinal) && part.Contains(Path.GetFileName(oldPath), StringComparison.OrdinalIgnoreCase)))
                     _notes.Add($"{item.Name.LocalName} {attribute.Name.LocalName}=\"{attribute.Value}\" in {Path.GetFileName(_projectPath)} may still name {Path.GetFileName(oldPath)}. Check it.");
@@ -90,18 +90,30 @@ public sealed partial class ProjectFileEditor
     }
 
     /// <summary>Takes the paths, and everything under them, out of the items' given attributes. True when any named one.</summary>
-    private bool TakeOut(IReadOnlyCollection<string> paths, IReadOnlyCollection<string> attributes)
+    /// <param name="references">False leaves references to other projects, which are not part of the folder they are in.</param>
+    private bool TakeOut(IReadOnlyCollection<string> paths, IReadOnlyCollection<string> attributes, bool references = true)
     {
         var changed = false;
         foreach (var item in Items().ToArray())
         {
+            if (!references && item.Name.LocalName == "ProjectReference") continue;
             foreach (var attribute in item.Attributes().Where(attribute => attributes.Contains(attribute.Name.LocalName)).ToArray())
             {
                 var parts = Parts(attribute.Value).ToArray();
-                var kept = parts.Where(part => !paths.Any(path => Names(part, path) || IsUnder(part, path) || part.Equals(Everything(path), StringComparison.OrdinalIgnoreCase))).ToArray();
+                var kept = parts.Where(part => !IsPath(item, part) || !paths.Any(path => Names(part, path) || IsUnder(part, path) || StaysIn(part, path))).ToArray();
                 if (kept.Length == parts.Length) continue;
                 changed = true;
-                if (kept.Length > 0) { attribute.Value = string.Join(';', kept); continue; }
+                if (kept.Length > 0)
+                {
+                    attribute.Value = string.Join(';', kept);
+                    continue;
+                }
+                // An item that leaves nothing out any more still takes in what it did.
+                if (attribute.Name.LocalName == "Exclude")
+                {
+                    attribute.Remove();
+                    continue;
+                }
                 var group = item.Parent!;
                 RemoveWithIndent(item);
                 if (!group.HasElements) RemoveWithIndent(group);
@@ -146,6 +158,37 @@ public sealed partial class ProjectFileEditor
     /// <summary>A wildcard, property, item or metadata reference: something only MSBuild can turn into paths.</summary>
     private static bool IsPattern(string part) => part.IndexOfAny(['*', '?']) >= 0 || part.Contains("$(", StringComparison.Ordinal) || part.Contains("@(", StringComparison.Ordinal) || part.Contains("%(", StringComparison.Ordinal);
 
+    /// <summary>Items that name a package, a namespace or the like, which can be spelled as a folder is.</summary>
+    private static readonly HashSet<string> NamedItems = new(StringComparer.Ordinal)
+    {
+        "PackageReference", "PackageVersion", "GlobalPackageReference", "PackageDownload", "FrameworkReference", "COMReference", "Using", "InternalsVisibleTo",
+        "AssemblyAttribute", "AssemblyMetadata", "ProjectCapability", "SupportedPlatform", "TrimmerRootAssembly", "BootstrapperPackage", "Service"
+    };
+
+    private static bool IsPath(XElement item, string part) => item.Name.LocalName switch
+    {
+        // An assembly's name, unless it is written as a file.
+        "Reference" => part.AsSpan().ContainsAny('\\', '/'),
+        var type => !NamedItems.Contains(type)
+    };
+
+    /// <summary>
+    /// A pattern with wildcards cut in two: the folder it searches, in full, and what it looks for there. Null for a literal path
+    /// and for a pattern made of properties.
+    /// </summary>
+    private (string Folder, string Wanted)? Pattern(string part)
+    {
+        if (part.AsSpan().ContainsAny("$@%") || part.AsSpan().IndexOfAny('*', '?') < 0) return null;
+        var segments = part.Replace('/', '\\').Split('\\');
+        var literal = segments.TakeWhile(segment => segment.AsSpan().IndexOfAny('*', '?') < 0).ToArray();
+        return Resolve(literal.Length == 0 ? "." : string.Join('\\', literal) + "\\") is { } folder
+            ? (Path.TrimEndingDirectorySeparator(folder), string.Join('\\', segments[literal.Length..])) : null;
+    }
+
+    /// <summary>Whether a pattern looks for files in a folder only, as <c>Views\**</c> does in Views.</summary>
+    private bool StaysIn(string part, string folder) => Pattern(part) is { } pattern
+        && (pattern.Folder.Equals(Path.TrimEndingDirectorySeparator(folder), StringComparison.OrdinalIgnoreCase) || IsUnder(pattern.Folder, folder));
+
     /// <summary>The full path a literal item names, or null for a pattern and for text that is no path.</summary>
     private string? Resolve(string part)
     {
@@ -163,6 +206,11 @@ public sealed partial class ProjectFileEditor
     private string? Moved(string part, string oldPath, string newPath)
     {
         if (Names(part, oldPath)) return Relative(newPath);
+        if (StaysIn(part, oldPath))
+        {
+            var (folder, rest) = Pattern(part)!.Value;
+            return Relative(Path.Combine(newPath, Path.GetRelativePath(oldPath, folder), rest));
+        }
         return IsUnder(part, oldPath) ? Relative(Path.Combine(newPath, Path.GetRelativePath(oldPath, Resolve(part)!))) : null;
     }
 

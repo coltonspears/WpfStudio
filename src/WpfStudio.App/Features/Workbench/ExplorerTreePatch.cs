@@ -50,6 +50,13 @@ internal sealed class ExplorerTreePatch
         Apply();
     }
 
+    /// <summary>A file or folder that is still there and no longer belongs in the tree, with everything in it.</summary>
+    public void Forget(string path)
+    {
+        path = Path.GetFullPath(path);
+        _added.RemoveAll(added => Same(added.Path, path) || IsUnder(added.Path, path));
+    }
+
     /// <summary>Selects the node of <paramref name="path"/> in <paramref name="projectPath"/>, expanding the folders above it; false when it is not in the tree.</summary>
     public bool Select(string path, string? projectPath) => SelectPath(path, projectPath).Count > 0;
 

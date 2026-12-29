@@ -12,7 +12,7 @@ public sealed record GitCloneRequest(string Address, string Target, string? Bran
 
 public sealed partial class GitService
 {
-    /// <summary>Clones a repository. When that fails or is cancelled, the folder it made is removed again.</summary>
+    /// <summary>Clones a repository. When that fails or is cancelled, what it made is removed again.</summary>
     /// <param name="line">Receives each line of progress, on any thread.</param>
     public async Task CloneAsync(GitCloneRequest request, Action<string> line, CancellationToken cancellationToken = default)
     {
@@ -35,7 +35,7 @@ public sealed partial class GitService
         catch
         {
             // Git tidies up after itself, but not when it is stopped.
-            if (!existed) await Task.Run(() => RemoveClone(target), CancellationToken.None);
+            await Task.Run(() => RemoveClone(target, keepFolder: existed), CancellationToken.None);
             throw;
         }
     }
@@ -73,14 +73,21 @@ public sealed partial class GitService
         """;
 
     /// <summary>Git marks its objects read-only, which Windows does not delete.</summary>
-    private static void RemoveClone(string target)
+    /// <param name="keepFolder">True for a folder that was there before, and empty.</param>
+    internal static void RemoveClone(string target, bool keepFolder)
     {
         try
         {
             if (!Directory.Exists(target)) return;
             var everything = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint };
             foreach (var file in Directory.EnumerateFiles(target, "*", everything)) File.SetAttributes(file, FileAttributes.Normal);
-            Directory.Delete(target, recursive: true);
+            if (!keepFolder)
+            {
+                Directory.Delete(target, recursive: true);
+                return;
+            }
+            foreach (var file in Directory.EnumerateFiles(target)) File.Delete(file);
+            foreach (var folder in Directory.EnumerateDirectories(target)) Directory.Delete(folder, recursive: true);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

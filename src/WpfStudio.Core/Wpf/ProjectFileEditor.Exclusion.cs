@@ -17,7 +17,13 @@ public sealed partial class ProjectFileEditor
     {
         var fileList = files.Select(Path.GetFullPath).ToArray();
         var folderList = folders.Select(Path.GetFullPath).ToArray();
-        var changed = TakeOut([.. fileList, .. folderList], ["Include", "Update"]);
+        var changed = TakeOut([.. fileList, .. folderList], ["Include", "Update"], references: false);
+        // What a pattern of the project's own still takes in is taken out after it.
+        foreach (var item in Items().Where(item => item.Attribute("Include") is not null).ToArray())
+        {
+            foreach (var file in fileList.Where(file => TakesIn(item, file))) changed |= LeaveAfter(item, Relative(file));
+            foreach (var folder in folderList.Where(folder => ReachesInto(item, folder))) changed |= LeaveAfter(item, Everything(folder));
+        }
         if (!everyFile)
         {
             foreach (var file in fileList) changed |= Leave(DefaultType(file), Relative(file));
@@ -34,32 +40,50 @@ public sealed partial class ProjectFileEditor
             Append(group, new XElement(Root.Name.Namespace + type, new XAttribute("Remove", path)), ChildIndent(group));
             return true;
         }
+
+        bool LeaveAfter(XElement item, string path)
+        {
+            var type = item.Name.LocalName;
+            if (Items().SkipWhile(other => other != item).Any(other => other.Name.LocalName == type && other.Attribute("Remove") is { } remove && Parts(remove.Value).Contains(path, StringComparer.OrdinalIgnoreCase))) return false;
+            item.AddAfterSelf(new XText(IndentOf(item)), new XElement(Root.Name.Namespace + type, new XAttribute("Remove", path)));
+            return true;
+        }
     }
+
+    /// <summary>Whether an item's pattern takes in a file.</summary>
+    private bool TakesIn(XElement item, string file) => item.Attribute("Include") is { } include && Parts(include.Value).Any(part => IsPath(item, part) && Covers(part, file))
+        && !(item.Attribute("Exclude") is { } exclude && Parts(exclude.Value).Any(part => Names(part, file) || Covers(part, file)));
+
+    /// <summary>Whether an item's pattern looks for files in a folder among others.</summary>
+    private bool ReachesInto(XElement item, string folder) => Parts(item.Attribute("Include")!.Value)
+        .Any(part => IsPath(item, part) && Pattern(part) is { } pattern && IsUnder(folder, pattern.Folder) && pattern.Wanted.AsSpan().IndexOf('\\') >= 0);
 
     /// <summary>
     /// Takes files and folders into the project again: what left them out goes, and a file that is still not found is listed.
     /// Null when the project file has nothing to do with it, as when a property or an imported file leaves them out.
     /// </summary>
+    /// <param name="files">The files, those in the folders among them.</param>
     public FileChange? IncludeItems(IEnumerable<string> files, IEnumerable<string> folders, bool everyFile, ScaffoldProjectContext? context = null)
     {
         var fileList = files.Select(Path.GetFullPath).ToArray();
         var folderList = folders.Select(Path.GetFullPath).ToArray();
-        var changed = TakeOut([.. fileList, .. folderList], ["Remove", "Exclude"]);
+        var changed = TakeOut([.. fileList, .. folderList], ["Remove", "Exclude"], references: false);
         foreach (var file in fileList)
         {
             var type = everyFile ? ItemTypeFor(file) : DefaultType(file);
-            if (everyFile || !IsFoundByDefault(type, context))
+            if (!Items().Any(item => item.Name.LocalName == type && item.Attribute("Remove") is { } remove && Parts(remove.Value).Any(part => Covers(part, file))))
             {
-                changed |= AddItems([file], everyFile, context) is not null;
+                var isFound = !everyFile && IsFoundByDefault(type, context) || Items().Any(item => TakesIn(item, file));
+                changed |= !isFound && AddItems([file], everyFile, context) is not null;
                 continue;
             }
-            if (!Items().Any(item => item.Name.LocalName == type && item.Attribute("Remove") is { } remove && Parts(remove.Value).Any(part => Covers(part, file)))) continue;
             // After the pattern that leaves it out, which stays for the others.
             var group = NewItemGroup();
             Append(group, new XElement(Root.Name.Namespace + type, new XAttribute("Include", Relative(file))), ChildIndent(group));
             changed = true;
         }
-        return changed ? Change($"Include {Named([.. fileList, .. folderList])} in the project") : null;
+        var chosen = folderList.Concat(fileList.Where(file => !folderList.Any(folder => IsUnder(file, folder)))).ToArray();
+        return changed ? Change($"Include {Named(chosen)} in the project") : null;
     }
 
     private static string Named(IReadOnlyList<string> paths) => paths.Count == 1 ? Path.GetFileName(paths[0]) : $"{paths.Count} items";

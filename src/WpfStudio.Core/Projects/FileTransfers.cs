@@ -21,7 +21,7 @@ public static class FileTransfers
             // A copy may read from anywhere, as Add existing file does; only what it writes must lie in the workspace.
             if (!copy) boundary.Require(move.Source);
             boundary.Require(move.Destination);
-            if (!copy && boundary.IsRoot(move.Source)) throw new InvalidOperationException($"{Path.GetFileName(move.Source)} is a project or solution folder. Rename or move it outside WpfStudio.");
+            if (!copy && boundary.FixedProblem(move.Source) is { } isFixed) throw new InvalidOperationException($"{isFixed} Rename or move it outside WpfStudio.");
         }
         var done = new List<FileMove>();
         try
