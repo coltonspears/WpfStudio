@@ -1,0 +1,206 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Text;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
+using AvalonDock;
+using WpfStudio.App.Features.Workbench;
+using WpfStudio.App.ViewModels;
+
+namespace WpfStudio.App.Tests;
+
+/// <summary>
+/// Walks through the shell's overlays, settings pages and panes instead of checking it, when WPFSTUDIO_TEST_UI_REVIEW names a
+/// solution or project to open. For each it writes how long the UI thread was held by opening it, a picture, and every text that
+/// does not fit where it is shown, to artifacts/ui-review. WPFSTUDIO_TEST_UI_REVIEW_SIZE sets the window's size (1480x940) and
+/// WPFSTUDIO_TEST_UI_REVIEW_ONLY picks steps by a part of their name. With WPFSTUDIO_TEST_UI_REVIEW_PAUSE_SECONDS it waits first, and
+/// writes its process id to process.txt for a profiler.
+/// </summary>
+public sealed partial class ShellSmokeTests
+{
+    private sealed record ReviewStep(string Name, Action Open, Action Close);
+
+    /// <param name="Reason">"trimmed" ends in an ellipsis, "cut" is wider or taller than what shows it.</param>
+    private sealed record UnfitText(string Text, string Reason, double Missing, bool HasToolTip, string Place);
+
+    private async Task ReviewUiAsync(string root, MainWindow window, DockingManager manager, ShellViewModel shell, string workspace)
+    {
+        var size = (Environment.GetEnvironmentVariable("WPFSTUDIO_TEST_UI_REVIEW_SIZE") ?? "1480x940").Split('x');
+        window.Width = double.Parse(size[0], CultureInfo.InvariantCulture);
+        window.Height = double.Parse(size[1], CultureInfo.InvariantCulture);
+        var folder = Path.Combine(root, "artifacts", "ui-review", string.Join('x', size));
+        Directory.CreateDirectory(folder);
+        var wanted = (Environment.GetEnvironmentVariable("WPFSTUDIO_TEST_UI_REVIEW_ONLY") ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        var report = new StringBuilder();
+        await Idle();
+        // Time for a profiler to attach to this process before anything is opened.
+        if (int.TryParse(Environment.GetEnvironmentVariable("WPFSTUDIO_TEST_UI_REVIEW_PAUSE_SECONDS"), out var pause))
+        {
+            await File.WriteAllTextAsync(Path.Combine(folder, "process.txt"), Environment.ProcessId.ToString(CultureInfo.InvariantCulture));
+            await Task.Delay(TimeSpan.FromSeconds(pause));
+        }
+
+        async Task RunAsync(ReviewStep step, string suffix = "")
+        {
+            if (wanted.Length > 0 && !wanted.Any(part => step.Name.Contains(part, StringComparison.OrdinalIgnoreCase))) return;
+            await SettleReviewAsync();
+            var allocated = GC.GetTotalAllocatedBytes();
+            var clock = Stopwatch.StartNew();
+            step.Open();
+            var command = clock.Elapsed;
+            // The delay a key press would meet: Loaded is the lowest priority that runs before waiting input.
+            await Dispatcher.Yield(DispatcherPriority.Loaded);
+            var first = clock.Elapsed;
+            await Idle();
+            var idle = clock.Elapsed;
+            var megabytes = (GC.GetTotalAllocatedBytes() - allocated) / 1048576.0;
+            await SettleReviewAsync();
+            var name = step.Name + suffix;
+            Screenshot((FrameworkElement)window.Content, Path.Combine(folder, FileName(name) + ".png"));
+            var unfit = suffix.Length > 0 ? [] : UnfitTexts((FrameworkElement)window.Content).ToArray();
+            var line = $"{name,-44} command {command.TotalMilliseconds,6:N0} ms · responsive {first.TotalMilliseconds,6:N0} ms · idle {idle.TotalMilliseconds,6:N0} ms · {megabytes,6:N1} MB";
+            output.WriteLine(line);
+            report.AppendLine(line);
+            foreach (var text in unfit) report.AppendLine($"    {text.Reason,-7} {text.Missing,4:N0} px {(text.HasToolTip ? "tip" : "   ")} \"{text.Text}\"  in {text.Place}");
+            step.Close();
+            await Idle();
+            await File.WriteAllTextAsync(Path.Combine(folder, "report.txt"), report.ToString());
+        }
+
+        static string FileName(string name) => string.Concat(name.Select(c => char.IsLetterOrDigit(c) ? char.ToLowerInvariant(c) : '-'));
+
+        // Before anything is open: what a first look at About and the settings costs.
+        await RunAsync(new("Start page", () => { }, () => { }));
+        await RunAsync(new("About", () => shell.ShowAboutCommand.Execute(null), () => shell.CloseAboutCommand.Execute(null)));
+        await RunAsync(new("About", () => shell.ShowAboutCommand.Execute(null), () => shell.CloseAboutCommand.Execute(null)), " again");
+        await RunAsync(new("What's new", () => shell.ShowWhatsNewCommand.Execute(null), () => shell.CloseAboutCommand.Execute(null)));
+        await RunAsync(new("What's new", () => shell.ShowWhatsNewCommand.Execute(null), () => shell.CloseAboutCommand.Execute(null)), " again");
+        string[] pages = [ShellViewModel.AppearancePage, ShellViewModel.EditorPage, ShellViewModel.IntelligencePage, ShellViewModel.FilesPage, ShellViewModel.DebuggingPage,
+            ShellViewModel.SymbolsPage, ShellViewModel.NetworkPage, ShellViewModel.AgentsPage, ShellViewModel.McpServerPage, ShellViewModel.McpAccessPage, ShellViewModel.McpToolsPage,
+            ShellViewModel.McpActivityPage, ShellViewModel.ExperimentalPage, ShellViewModel.ShortcutsPage];
+        foreach (var page in pages) await RunAsync(new("Settings " + page, () => shell.OpenSettingsCommand.Execute(page), () => shell.CloseSettingsCommand.Execute(null)));
+        await RunAsync(new("Settings " + pages[0], () => shell.OpenSettingsCommand.Execute(pages[0]), () => shell.CloseSettingsCommand.Execute(null)), " again");
+        await RunAsync(new("Settings " + pages[^1], () => shell.OpenSettingsCommand.Execute(pages[^1]), () => shell.CloseSettingsCommand.Execute(null)), " again");
+
+        // "none" stops before a solution is opened.
+        if (workspace == "none") return;
+        await LoadSettledWorkspaceAsync(shell, workspace);
+        foreach (var file in (Environment.GetEnvironmentVariable("WPFSTUDIO_TEST_UI_REVIEW_FILES") ?? "").Split('|', StringSplitOptions.RemoveEmptyEntries)) await shell.OpenDocumentAsync(file);
+        await SettleReviewAsync(3000);
+
+        await RunAsync(new("Workspace", () => { }, () => { }));
+        foreach (var id in Workbenches.All)
+        {
+            await RunAsync(new("Pane " + id, () => shell.ShowToolCommand.Execute(id), () => { }));
+            await RunAsync(new("Pane " + id, () => shell.ShowToolCommand.Execute(id), () => { }), " again");
+        }
+        foreach (var step in ReviewOverlays(window, shell)) await RunAsync(step);
+        output.WriteLine(Path.Combine(folder, "report.txt"));
+    }
+
+    private static IEnumerable<ReviewStep> ReviewOverlays(MainWindow window, ShellViewModel shell)
+    {
+        ReviewStep Step(string name, ICommand open, object? parameter = null) => new(name, () => { if (open.CanExecute(parameter)) open.Execute(parameter); }, () => EscapeOverlays(window));
+        yield return Step("Command palette", shell.CommandPaletteCommand);
+        yield return Step("Go to file", shell.QuickOpenCommand);
+        yield return Step("Go to symbol", shell.GoToSymbolCommand);
+        yield return Step("Recent files", shell.ShowRecentFilesCommand);
+        yield return Step("New item", shell.NewWpfItemCommand);
+        yield return Step("Paste from history", shell.PasteFromHistoryCommand);
+        yield return Step("Structural search", shell.OpenStructuralSearchCommand);
+        yield return Step("Service registrations", shell.DiRegistrations.OpenCommand);
+        yield return Step("Code metrics", shell.ShowCodeMetricsCommand);
+        yield return Step("Unused code", shell.FindUnusedCodeCommand);
+        yield return Step("Project dependencies", shell.OpenProjectDependenciesCommand);
+        yield return Step("Project properties", shell.OpenProjectPropertiesCommand);
+        yield return Step("User secrets", shell.ManageUserSecretsCommand);
+        yield return Step("Publish", shell.OpenPublishCommand);
+        yield return Step("Regex workbench", shell.OpenRegexWorkbenchCommand);
+        yield return Step("Rebase plan", shell.OpenRebasePlanCommand);
+        yield return Step("Import SVG", shell.ImportSvgCommand);
+        yield return Step("API load run", shell.OpenApiLoadRunCommand);
+        yield return Step("Local history", shell.LocalHistoryForWorkspaceCommand);
+        yield return Step("Manage layouts", shell.WindowLayouts.ManageCommand);
+        yield return Step("Scratchpads", shell.Scratchpad.OpenListCommand);
+        yield return Step("Projects to load", shell.ChooseProjectsToLoadCommand);
+        yield return Step("Accessibility", shell.Accessibility.RunReportCommand);
+    }
+
+    /// <summary>What Escape does in whichever overlay is open.</summary>
+    private static void EscapeOverlays(MainWindow window)
+    {
+        foreach (var overlay in ((Grid)window.FindName("Root")).Children.OfType<FrameworkElement>().Where(child => child.IsVisible && Panel.GetZIndex(child) >= 20).ToArray())
+        {
+            if (Descendants<FrameworkElement>(overlay).Prepend(overlay).SelectMany(element => element.InputBindings.OfType<KeyBinding>()).FirstOrDefault(binding => binding.Key == Key.Escape) is { } escape)
+                escape.Command?.Execute(escape.CommandParameter);
+        }
+    }
+
+    private static async Task SettleReviewAsync(int milliseconds = 350)
+    {
+        await Task.Delay(milliseconds);
+        await Idle();
+    }
+
+    /// <summary>Every text on screen that its place is too small for: trimmed by the text block itself, or cut by something around it.</summary>
+    private static IEnumerable<UnfitText> UnfitTexts(FrameworkElement root)
+    {
+        foreach (var block in Descendants<TextBlock>(root))
+        {
+            if (!block.IsVisible || block.ActualWidth <= 0 || string.IsNullOrWhiteSpace(block.Text)) continue;
+            var needed = NaturalWidth(block);
+            var tip = false;
+            for (DependencyObject? up = block; up is not null && !tip; up = VisualTreeHelper.GetParent(up)) tip = up is FrameworkElement { ToolTip: not null };
+            var shown = VisibleWidth(block, root);
+            // Scrolled out of view, or in a tab that is not the front one.
+            if (shown <= 0) continue;
+            if (block.TextTrimming != TextTrimming.None && block.TextWrapping == TextWrapping.NoWrap && needed > block.ActualWidth + 1)
+                yield return new(Short(block.Text), "trimmed", needed - block.ActualWidth, tip, Place(block));
+            else if (block.TextWrapping == TextWrapping.NoWrap && needed > shown + 1)
+                yield return new(Short(block.Text), "cut", needed - shown, tip, Place(block));
+        }
+    }
+
+    private static string Short(string text) => text.ReplaceLineEndings(" ") is { Length: > 80 } all ? all[..80] + "…" : text.ReplaceLineEndings(" ");
+
+    private static double NaturalWidth(TextBlock block)
+    {
+        var text = new FormattedText(block.Text, CultureInfo.CurrentCulture, block.FlowDirection, new Typeface(block.FontFamily, block.FontStyle, block.FontWeight, block.FontStretch), block.FontSize, Brushes.Black, null,
+            TextOptions.GetTextFormattingMode(block), VisualTreeHelper.GetDpi(block).PixelsPerDip);
+        return text.WidthIncludingTrailingWhitespace + block.Padding.Left + block.Padding.Right;
+    }
+
+    private static double VisibleWidth(FrameworkElement element, FrameworkElement root)
+    {
+        var bounds = new Rect(0, 0, Math.Max(element.ActualWidth, 1), Math.Max(element.ActualHeight, 1));
+        Visual current = element;
+        while (current is not null)
+        {
+            if (VisualTreeHelper.GetClip(current) is { } clip) bounds.Intersect(clip.Bounds);
+            if (bounds.IsEmpty) return 0;
+            if (current is UIElement { ClipToBounds: true } clipping) bounds.Intersect(new Rect(clipping.RenderSize));
+            if (bounds.IsEmpty) return 0;
+            if (ReferenceEquals(current, root) || VisualTreeHelper.GetParent(current) is not Visual parent) break;
+            bounds = current.TransformToAncestor(parent).TransformBounds(bounds);
+            // A scroll viewer shows more when scrolled; that is not text without room.
+            if (current is ScrollContentPresenter) return Math.Min(bounds.Width, element.ActualWidth);
+            current = parent;
+        }
+        return bounds.Width;
+    }
+
+    private static string Place(FrameworkElement element)
+    {
+        var parts = new List<string>();
+        for (DependencyObject? up = VisualTreeHelper.GetParent(element); up is not null && parts.Count < 4; up = VisualTreeHelper.GetParent(up))
+        {
+            if (up is UserControl or ButtonBase or ListBoxItem or TreeViewItem or DataGridCell or ComboBox or TabItem or DataGridColumnHeader or MenuItem) parts.Add(up.GetType().Name);
+        }
+        return string.Join(" < ", parts);
+    }
+}

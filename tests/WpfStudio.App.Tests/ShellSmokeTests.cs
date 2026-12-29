@@ -135,6 +135,11 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
                 await RecordGuideAsync(root, data, window, shell, dialogs, guideScenes);
                 return;
             }
+            if (Environment.GetEnvironmentVariable("WPFSTUDIO_TEST_UI_REVIEW") is { Length: > 0 } reviewed)
+            {
+                await ReviewUiAsync(root, window, manager, shell, reviewed);
+                return;
+            }
             if (Environment.GetEnvironmentVariable("WPFSTUDIO_TEST_CODELENS_ONLY") == "1")
             {
                 await VerifyLensRowsKeepTheirPlaceAsync(root, window, shell);
