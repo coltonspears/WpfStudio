@@ -63,6 +63,7 @@ public static class ShortcutCatalog
         ["GoToImplementationCommand"] = ("Code", "Go to implementation"),
         ["CopyWebLinkCommand"] = ("Edit", "Copy link to the selected lines"),
         ["OpenWebLinkCommand"] = ("Edit", "Open the selected lines in the browser"),
+        ["ShowLineHistoryCommand"] = ("Edit", "History of the selected lines"),
         ["CopyPathWithLineCommand"] = ("Edit", "Copy path with line"),
         ["CopyQualifiedNameCommand"] = ("Edit", "Copy name in full"),
         ["SafeDeleteCommand"] = ("Code", "Safe delete"),

@@ -14,10 +14,16 @@ public sealed record GitLineLink(string Url, int FirstLine, int LastLine)
     /// <param name="lastLine">The last line in <paramref name="text"/>.</param>
     public static GitLineLink Create(GitRemote remote, string commit, string relativePath, string committed, string text, int firstLine, int lastLine)
     {
+        var (first, last) = CommittedLines(committed, text, firstLine, lastLine);
+        return new(remote.FileUrl(commit, relativePath, first, lastLine: last), first, last);
+    }
+
+    /// <summary>Where lines of a text were in the committed version of it.</summary>
+    public static (int First, int Last) CommittedLines(string committed, string text, int firstLine, int lastLine)
+    {
         // The working copy may have other line endings than the commit.
         var places = LineAnchors.Follow(text.ReplaceLineEndings("\n"), committed.ReplaceLineEndings("\n"), [firstLine, lastLine]);
         int first = Math.Max(1, places[0]);
-        int last = Math.Max(first, places[1]);
-        return new(remote.FileUrl(commit, relativePath, first, lastLine: last), first, last);
+        return (first, Math.Max(first, places[1]));
     }
 }

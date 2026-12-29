@@ -143,6 +143,11 @@
      <MenuItem Header="Discard changes…" c:Ui.Icon="Restart" Command="{Binding DiscardFileCommand}" CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
      <MenuItem Header="History for this file" c:Ui.Icon="Timeline" Command="{Binding ShowFileHistoryCommand}" CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
      <MenuItem Header="Compare with…" c:Ui.Icon="Diff" Command="{Binding CompareFileCommand}" CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+     <MenuItem Header="Ignore">
+      <MenuItem Header="This file" Command="{Binding IgnoreFileCommand}" CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" ToolTip="Adds it to .gitignore, so that Git leaves it out. Only for new files: Git goes on following one it already has."/>
+      <MenuItem Header="Its folder" Command="{Binding IgnoreFolderCommand}" CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" ToolTip="Adds the folder with everything in it to .gitignore"/>
+      <MenuItem Header="Every file of its type" Command="{Binding IgnoreExtensionCommand}" CommandParameter="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource AncestorType=ContextMenu}}" ToolTip="Adds its extension to .gitignore, such as *.log"/>
+     </MenuItem>
      <Separator/>
      <MenuItem Header="Copy path" c:Ui.Icon="Copy" Command="{x:Static b:Interaction.CopyCommand}" CommandParameter="{Binding PlacementTarget.DataContext.Path, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
     </ContextMenu>

@@ -225,6 +225,7 @@
           <MenuItem Header="SQL Server" c:Ui.Icon="Database" Command="{Binding ShowToolCommand}" CommandParameter="Database" />
           <Separator />
           <MenuItem Header="Inline hints" IsCheckable="True" IsChecked="{Binding ShowInlayHints}" ToolTip="Parameter names for literal arguments and types of var declarations in C#" />
+          <MenuItem Header="Problems after their lines" IsCheckable="True" IsChecked="{Binding Editor.ShowProblemsInLines}" ToolTip="The message of an error or warning behind the code it is about" />
           <MenuItem Header="Inline values while debugging" IsCheckable="True" IsChecked="{Binding InlineDebugValues.ShowValues}" ToolTip="While the debugger is stopped, each variable's value after the lines of the stopped method that use it" />
           <MenuItem Header="Reference counts (CodeLens)" IsCheckable="True" IsChecked="{Binding ShowCodeLens}" ToolTip="C# references and XAML bindings or handlers, above each C# type and member" />
           <MenuItem Header="Blame for every line" IsCheckable="True" IsChecked="{Binding BlameLines.ShowEveryLine}" ToolTip="Author and date beside each run of lines from one commit, shaded by age, in any file in Git" />
@@ -433,6 +434,7 @@
           <MenuItem Header="Project dependencies…" c:Ui.Icon="Nodes" Command="{Binding OpenProjectDependenciesCommand}" />
           <MenuItem xmlns:gr="clr-namespace:WpfStudio.App.Features.GitRecover" Header="Recover lost work…" c:Ui.Icon="Git" Command="{Binding OpenGitRecoverCommand}" gr:GitRecoverOverlayHost.Model="{Binding GitRecover}" ToolTip="The reflog: commits lost to a reset, amend, rebase or deleted branch, dropped stashes, and Undo for the last Git action" />
           <MenuItem Header="Git changes…" c:Ui.Icon="Git" Command="{Binding OpenGitCommand}" />
+          <MenuItem Header="History of the selected lines" c:Ui.Icon="Timeline" Command="{Binding ShowLineHistoryCommand}" ToolTip="Every commit that changed them, wherever they stood in the file then" />
           <MenuItem Header="Rebase commits…" c:Ui.Icon="Commit" Command="{Binding OpenRebasePlanCommand}" />
           <MenuItem Header="_DevOps" c:Ui.Icon="PullRequest">
             <MenuItem Header="Pull requests…" c:Ui.Icon="PullRequest" Command="{Binding OpenDevOpsTabCommand}" CommandParameter="0" />

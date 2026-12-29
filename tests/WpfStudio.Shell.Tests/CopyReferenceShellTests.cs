@@ -36,8 +36,15 @@ public sealed class CopyReferenceShellTests
         test.Shell.CopyPathWithLineCommand.Execute(null);
         Assert.EndsWith("Order.cs:5-6", test.Desktop.Copied[^1], StringComparison.Ordinal);
 
-        // Git writes its objects read-only, which the test's folder could not be deleted with.
-        foreach (var file in Directory.EnumerateFiles(Path.Combine(test.Root, ".git"), "*", SearchOption.AllDirectories)) File.SetAttributes(file, FileAttributes.Normal);
+        // The same lines' own commits, and none that changed only other lines of the file. What is only in the editor is not saved.
+        await File.WriteAllTextAsync(path, "class Order\n{\n    int total;\n    int count;\n}\n// End\n");
+        Git(test.Root, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false", "commit", "-q", "-a", "-m", "Mark the end");
+        test.Shell.Workspace = new(Path.Combine(test.Root, "Shop.sln"), "Test", [], []);
+        await test.Shell.ShowLineHistoryCommand.ExecuteAsync(null);
+        var git = test.Shell.Features.Git;
+        await git.WhenLoadedAsync();
+        Assert.Equal("src/Order.cs:3-4", git.CommitHistory.HistoryFilter);
+        Assert.Equal(["Add orders"], git.CommitHistory.VisibleHistory.Select(entry => entry.Subject));
     }
 
     [Fact]

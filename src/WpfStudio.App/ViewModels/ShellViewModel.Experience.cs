@@ -368,6 +368,7 @@ public sealed partial class ShellViewModel
         }
         yield return Command("Tools", "Rebase commits", OpenRebasePlanCommand, icon: "Commit", detail: "Reorder, reword, squash or drop the branch's commits, previewed before anything is rewritten");
         yield return Command("Tools", "Git changes", OpenGitCommand, icon: "Git", detail: "Stage, commit, branches and history");
+        yield return Command("Tools", "History of the selected lines", ShowLineHistoryCommand, icon: "Timeline", detail: "Every commit that changed them, wherever they stood in the file then");
         foreach (var entry in BranchStatusCommands()) yield return entry;
         foreach (var entry in BlameLineCommands()) yield return entry;
         var devOps = Features.DevOps;

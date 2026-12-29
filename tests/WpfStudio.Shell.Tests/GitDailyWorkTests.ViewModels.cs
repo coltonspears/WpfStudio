@@ -367,6 +367,29 @@ public sealed partial class GitDailyWorkTests
     }
 
     [Fact]
+    public async Task ANewFileIsLeftOutWithARuleInGitIgnore()
+    {
+        using var f = await Fixture.CreateAsync();
+        await f.InitialCommitAsync();
+        await File.WriteAllTextAsync(f.File("file.cs"), "changed\n");
+        await File.WriteAllTextAsync(f.File("trace.log"), "1\n");
+        await File.WriteAllTextAsync(f.File("other.log"), "2\n");
+        using var model = new GitViewModel(f.Service, new NoDesktop());
+        await model.SetWorkspaceAsync(f.Root);
+
+        // Git goes on following what it already has, and a file at the root has no folder to leave out.
+        Assert.False(model.IgnoreFileCommand.CanExecute(model.Unstaged.Single(change => change.Path == "file.cs")));
+        var log = model.Unstaged.Single(change => change.Path == "trace.log");
+        Assert.False(model.IgnoreFolderCommand.CanExecute(log));
+
+        await model.IgnoreExtensionCommand.ExecuteAsync(log);
+
+        Assert.Equal("*.log\n", await File.ReadAllTextAsync(f.File(".gitignore")));
+        Assert.Equal([".gitignore", "file.cs"], model.Unstaged.Select(change => change.Path).Order(StringComparer.Ordinal));
+        await model.WhenLoadedAsync();
+    }
+
+    [Fact]
     public async Task PullModeIsRememberedAndCompareListsDifferences()
     {
         using var f = await Fixture.CreateAsync();

@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace WpfStudio.Core.Git;
 
 /// <summary>How Pull brings in the upstream's commits.</summary>
@@ -7,7 +9,7 @@ public enum GitPullMode { FastForwardOnly, Merge, Rebase }
 public enum GitResetMode { Soft, Mixed, Hard }
 
 /// <summary>What a history search looks in. <see cref="Loaded"/> filters the commits already loaded without asking Git.</summary>
-public enum GitHistorySearchKind { Loaded, Message, Author, Path, Text }
+public enum GitHistorySearchKind { Loaded, Message, Author, Path, Lines, Text }
 
 /// <summary>The arguments of the Git commands the Git pane runs for daily work, built and checked without running Git.</summary>
 public static class GitWorkflow
@@ -66,13 +68,32 @@ public static class GitWorkflow
             GitHistorySearchKind.Author => ["--regexp-ignore-case", "--fixed-strings", "--author=" + text, "--"],
             // --follow keeps a file's history across renames; it takes exactly one path.
             GitHistorySearchKind.Path => ["--follow", "--", text.Replace('\\', '/')],
+            GitHistorySearchKind.Lines => HistoryLines(text) is var (path, first, last)
+                // Git shows each change of the lines by itself; the commits are enough here.
+                ? ["--no-patch", $"-L{first},{last}:{path}"]
+                : throw new InvalidOperationException("Write the lines behind the file's path, such as src/App.xaml.cs:12-20."),
             _ => ["-S" + text, "--"]
         };
+    }
+
+    /// <summary>A file's path and the lines behind it, as in <c>src/App.xaml.cs:12-20</c>; null when that is not what the text says.</summary>
+    public static (string Path, int First, int Last)? HistoryLines(string text)
+    {
+        text = text.Trim();
+        int colon = text.LastIndexOf(':');
+        if (colon <= 0) return null;
+        var lines = text.AsSpan(colon + 1);
+        int dash = lines.IndexOf('-');
+        if (!int.TryParse(dash < 0 ? lines : lines[..dash], NumberStyles.None, CultureInfo.InvariantCulture, out int first) || first < 1) return null;
+        int last = first;
+        if (dash >= 0 && (!int.TryParse(lines[(dash + 1)..], NumberStyles.None, CultureInfo.InvariantCulture, out last) || last < first)) return null;
+        return (text[..colon].Replace('\\', '/'), first, last);
     }
 
     public static string HistorySearchText(GitHistorySearchKind kind) => kind switch
     {
         GitHistorySearchKind.Message => "Message", GitHistorySearchKind.Author => "Author", GitHistorySearchKind.Path => "File path",
+        GitHistorySearchKind.Lines => "Lines of a file",
         GitHistorySearchKind.Text => "Added or removed text", _ => "Loaded commits"
     };
 

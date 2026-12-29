@@ -458,7 +458,7 @@ public sealed partial class GitViewModel : ObservableObject, IDisposable, IGitOp
 
     private void NotifyCommands()
     {
-        foreach (var command in new IRelayCommand[] { RefreshCommand, StageFileCommand, StageAllCommand, UnstageFileCommand,
+        foreach (var command in new IRelayCommand[] { RefreshCommand, IgnoreFileCommand, IgnoreFolderCommand, IgnoreExtensionCommand, StageFileCommand, StageAllCommand, UnstageFileCommand,
             UnstageAllCommand, CommitCommand, FetchCommand, PullCommand, PushCommand, SwitchBranchCommand, CreateBranchCommand,
             ViewWorkingDiffCommand, ViewStagedDiffCommand, OpenFileCommand })
             command.NotifyCanExecuteChanged();

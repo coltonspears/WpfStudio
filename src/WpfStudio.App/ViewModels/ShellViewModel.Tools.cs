@@ -134,6 +134,7 @@ public sealed partial class ShellViewModel
             case EditorAction.SafeDelete: await SafeDeleteCommand.ExecuteAsync(null); break;
             case EditorAction.CopyWebLink: await CopyWebLinkCommand.ExecuteAsync(null); break;
             case EditorAction.OpenWebLink: await OpenWebLinkCommand.ExecuteAsync(null); break;
+            case EditorAction.LineHistory: await ShowLineHistoryCommand.ExecuteAsync(null); break;
             case EditorAction.CopyPathWithLine: CopyPathWithLine(); break;
             case EditorAction.CopyQualifiedName: await CopyQualifiedNameCommand.ExecuteAsync(null); break;
             case EditorAction.Definition: await GoToDefinitionCommand.ExecuteAsync(null); break;

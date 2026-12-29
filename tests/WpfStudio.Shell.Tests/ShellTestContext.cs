@@ -91,6 +91,12 @@ internal sealed class ShellTestContext : IAsyncDisposable
         if (!string.Equals(Path.GetDirectoryName(root), temporaryDirectory, StringComparison.OrdinalIgnoreCase)
             || !Path.GetFileName(root).StartsWith("WpfStudio-ShellTests-", StringComparison.Ordinal))
             throw new InvalidOperationException("Refusing to clean a path outside this test's temporary directory.");
+        // Git writes its objects read-only, and a folder with such a file in it cannot be deleted.
+        var git = Path.Combine(root, ".git");
+        if (Directory.Exists(git))
+        {
+            foreach (var file in Directory.EnumerateFiles(git, "*", SearchOption.AllDirectories)) File.SetAttributes(file, FileAttributes.Normal);
+        }
         // A disposed shell has waited for the processes that run in a project's
         // folder: the language worker and the launch-choice listing. Allow other
         // transient Windows handles, such as a scanner's, to close; persistent I/O

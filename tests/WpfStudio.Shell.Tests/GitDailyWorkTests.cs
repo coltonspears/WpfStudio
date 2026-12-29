@@ -302,6 +302,10 @@ public sealed partial class GitDailyWorkTests
         Assert.Equal(["Rename it", "Add the [special] file"], (await f.Service.SearchHistoryAsync(f.Root, GitHistorySearchKind.Path, "new name.txt", 200)).Select(c => c.Subject));
         Assert.Equal(["Add the [special] file"], (await f.Service.SearchHistoryAsync(f.Root, GitHistorySearchKind.Text, "needle", 200)).Select(c => c.Subject));
 
+        // The first line came with the first of them; renaming the file changed no line.
+        Assert.Equal(["Add the [special] file"], (await f.Service.SearchHistoryAsync(f.Root, GitHistorySearchKind.Lines, "new name.txt:1-2", 200)).Select(c => c.Subject));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => f.Service.SearchHistoryAsync(f.Root, GitHistorySearchKind.Lines, "new name.txt", 200));
+
         await File.WriteAllTextAsync(f.File("new name.txt"), "needle changed\n" + string.Concat(Enumerable.Range(1, 20).Select(i => $"line {i}\n")));
         var (commit, files) = await f.Service.CompareWithWorkingTreeAsync(f.Root, "main~2", null);
         Assert.Equal((await f.RunAsync("rev-parse", "main~2")).Trim(), commit);
