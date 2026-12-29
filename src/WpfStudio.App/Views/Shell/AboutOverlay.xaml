@@ -126,21 +126,7 @@
                 <DockPanel>
                   <TextBox DockPanel.Dock="Top" Margin="0,0,0,14" c:Ui.Placeholder="Search what's new" AutomationProperties.Name="Search what's new" Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged}" />
                   <TextBlock DockPanel.Dock="Top" Text="Nothing in the release notes has that in it." Style="{StaticResource Caption}" Visibility="{Binding HasNotes, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
-                  <ItemsControl ItemsSource="{Binding Notes}" ItemTemplate="{StaticResource ReleaseNote}" Focusable="False" AutomationProperties.Name="Release notes"
-                                VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel">
-                    <ItemsControl.Template>
-                      <ControlTemplate TargetType="ItemsControl">
-                        <ScrollViewer CanContentScroll="True" VerticalScrollBarVisibility="Auto" Focusable="False">
-                          <ItemsPresenter />
-                        </ScrollViewer>
-                      </ControlTemplate>
-                    </ItemsControl.Template>
-                    <ItemsControl.ItemsPanel>
-                      <ItemsPanelTemplate>
-                        <VirtualizingStackPanel />
-                      </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                  </ItemsControl>
+                  <ItemsControl ItemsSource="{Binding Notes}" ItemTemplate="{StaticResource ReleaseNote}" Style="{StaticResource ScrollingItems}" AutomationProperties.Name="Release notes" />
                 </DockPanel>
               </DataTemplate>
             </c:DeferredContent.ContentTemplate>

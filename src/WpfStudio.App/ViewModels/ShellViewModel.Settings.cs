@@ -28,9 +28,15 @@ public sealed partial class ShellViewModel
     /// <summary>The folders searched for assemblies a project's own output and references do not provide; the XAML designer searches them.</summary>
     public SymbolPreferences Symbols { get; }
     [ObservableProperty] public partial string SettingsPage { get; set; } = AppearancePage;
-    partial void OnSettingsPageChanged(string value) => RefreshShownSymbolDirectories();
-    /// <summary>The page marks the folders that are gone as of the moment it is shown: a drive may have been plugged in since.</summary>
-    private void RefreshShownSymbolDirectories() { if (IsSettingsOpen && SettingsPage == SymbolsPage) Symbols.RefreshAsync().Forget(ReportBackgroundFault); }
+    partial void OnSettingsPageChanged(string value) => RefreshShownSettingsPage();
+    /// <summary>Two pages read something when they come into view.</summary>
+    private void RefreshShownSettingsPage()
+    {
+        if (!IsSettingsOpen) return;
+        // Marks the folders that are gone as of now: a drive may have been plugged in since the page was last shown.
+        if (SettingsPage == SymbolsPage) Symbols.RefreshAsync().Forget(ReportBackgroundFault);
+        if (SettingsPage == McpToolsPage) Agents.ListToolsAsync().Forget(ReportBackgroundFault);
+    }
     [ObservableProperty] public partial bool ShowQuickInfo { get; set; } = true;
     partial void OnShowQuickInfoChanged(bool value) { foreach (var document in Documents) document.ShowQuickInfo = value; ScheduleSettingsSave(); }
     partial void OnShowInlayHintsChanged(bool oldValue, bool newValue) => ScheduleSettingsSave();

@@ -635,7 +635,7 @@
       <ContentControl Content="{Binding Agents}" Focusable="False" IsTabStop="False" views:SettingsSearch.Page="{x:Static vm:ShellViewModel.McpToolsPage}" views:SettingsSearch.Topics="{x:Static vm:ShellViewModel.McpToolTopics}" Visibility="{Binding SettingsPage, Converter={StaticResource EqualsVisibility}, ConverterParameter={x:Static vm:ShellViewModel.McpToolsPage}, FallbackValue=Collapsed}">
         <ContentControl.ContentTemplate>
           <DataTemplate>
-            <ScrollViewer VerticalScrollBarVisibility="Auto"><agents:McpToolSettings /></ScrollViewer>
+            <agents:McpToolSettings />
           </DataTemplate>
         </ContentControl.ContentTemplate>
       </ContentControl>

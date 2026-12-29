@@ -21,6 +21,7 @@ namespace WpfStudio.App.Features.XamlAnalysis;
 public sealed partial class ProjectXamlAnalysisCoordinator : ObservableObject, IDisposable
 {
     private const string NoWorkspaceStatus = "Open a workspace to analyze project XAML.";
+    private static readonly TimeSpan SourceChangeSpacing = TimeSpan.FromMilliseconds(100);
     private readonly IProjectXamlAnalysisHost _host;
     private readonly DocumentStore _store;
     private readonly WorkspaceClient _workspace;
@@ -125,6 +126,10 @@ public sealed partial class ProjectXamlAnalysisCoordinator : ObservableObject, I
         var files = workspace.Projects.SelectMany(project => project.Files)
             .Where(file => !file.IsGenerated && Path.GetExtension(file.Path).ToLowerInvariant() is ".cs" or ".xaml")
             .Select(file => file.Path).Concat(workspace.Projects.Select(project => project.ProjectPath)).Append(workspace.Path);
+        var changes = new BurstBatcher<KnownSourceChange>(_dispatcher.Post, batch =>
+        {
+            if (!_disposed && ReferenceEquals(workspace, _host.Workspace)) ApplySourceChanges(batch);
+        }, SourceChangeSpacing);
         _sourceWatcher = _watchSources(files, change =>
         {
             // Invalidate before dispatching: a completed scan must not race a
@@ -137,23 +142,7 @@ public sealed partial class ProjectXamlAnalysisCoordinator : ObservableObject, I
             Interlocked.Increment(ref _sourceEpoch);
             if (change.RequiresReload || change.Path is null || Path.GetExtension(change.Path).Equals(".xaml", StringComparison.OrdinalIgnoreCase))
                 _host.InvalidateXamlResources();
-            _dispatcher.Post(() =>
-            {
-                if (_disposed || !ReferenceEquals(workspace, _host.Workspace)) return;
-                if (change.Path is null) _indexDiagnosticsInvalid = true; else _invalidIndexPaths.Add(change.Path);
-                if (change.RequiresReload)
-                {
-                    ProjectReloadRequired = true;
-                    if (change.Path is { } cause && Path.GetExtension(cause).ToLowerInvariant() is ".cs" or ".xaml") _reloadCauses.Add(cause);
-                }
-                if (change.Path is null || Path.GetExtension(change.Path).Equals(".cs", StringComparison.OrdinalIgnoreCase)) ProjectTypesPending = true;
-                if (change.Path is { } changedPath && Path.GetExtension(changedPath).Equals(".cs", StringComparison.OrdinalIgnoreCase)) _dirtyModelPaths.Add(changedPath);
-                if (ProjectReloadRequired || ProjectTypesPending) _host.XamlContextsChanged();
-                if (change.RequiresReload) _host.ProjectFilesChanged();
-                // An open document's own save: its diagnostics are already checked against its text, so the rest can stay listed.
-                if (!change.RequiresReload && change.Path is { } saved && _store.Find(saved) is not null) RequestKeepingResults();
-                else Request();
-            });
+            changes.Add(change);
         }, reconcile: () => _dispatcher.Post(() =>
         {
             if (!_disposed && ReferenceEquals(workspace, _host.Workspace) && !IsRunning) _ = _scheduler.Schedule();
@@ -162,6 +151,28 @@ public sealed partial class ProjectXamlAnalysisCoordinator : ObservableObject, I
             _logger.LogError(exception, "Source change notification failed");
             _dispatcher.Post(() => { if (!_disposed) _host.AppendOutput("Source watcher: " + exception.Message); });
         });
+    }
+
+    private void ApplySourceChanges(IReadOnlyList<KnownSourceChange> changes)
+    {
+        foreach (var change in changes)
+        {
+            var extension = Path.GetExtension(change.Path)?.ToLowerInvariant();
+            if (change.Path is null) _indexDiagnosticsInvalid = true;
+            else _invalidIndexPaths.Add(change.Path);
+            if (change.RequiresReload)
+            {
+                ProjectReloadRequired = true;
+                if (change.Path is not null && extension is ".cs" or ".xaml") _reloadCauses.Add(change.Path!);
+            }
+            if (change.Path is null || extension == ".cs") ProjectTypesPending = true;
+            if (change.Path is not null && extension == ".cs") _dirtyModelPaths.Add(change.Path);
+        }
+        if (ProjectReloadRequired || ProjectTypesPending) _host.XamlContextsChanged();
+        if (changes.Any(change => change.RequiresReload)) _host.ProjectFilesChanged();
+        // Open documents' own saves: their diagnostics are already checked against their text, so the rest can stay listed.
+        if (changes.All(change => !change.RequiresReload && change.Path is { } saved && _store.Find(saved) is not null)) RequestKeepingResults();
+        else Request();
     }
 
     // Read on the watcher's thread while the dispatcher may be adding to it.

@@ -27,7 +27,11 @@ public sealed partial class ShellViewModel
     private EditorViewModel? _lastEditor;
     public StudioFeatures Features { get; }
     [ObservableProperty] public partial bool IsSettingsOpen { get; set; }
-    partial void OnIsSettingsOpenChanged(bool value) { UpdateDesignerOverlay(); RefreshShownSymbolDirectories(); }
+    partial void OnIsSettingsOpenChanged(bool value)
+    {
+        UpdateDesignerOverlay();
+        RefreshShownSettingsPage();
+    }
     partial void OnActiveDocumentChanged(EditorViewModel? value)
     {
         value?.RefreshCountsIfBehind();

@@ -102,6 +102,19 @@
   </Border>
  </DataTemplate>
  <ItemsPanelTemplate x:Key="HorizontalItems"><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+ <!-- A long list that is only read: it scrolls itself and builds only the rows in view. Give it a bounded height, so not inside another ScrollViewer. -->
+ <Style x:Key="ScrollingItems" TargetType="ItemsControl">
+  <Setter Property="Focusable" Value="False"/>
+  <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True"/>
+  <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling"/>
+  <Setter Property="VirtualizingPanel.ScrollUnit" Value="Pixel"/>
+  <Setter Property="ItemsPanel"><Setter.Value><ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate></Setter.Value></Setter>
+  <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ItemsControl">
+   <ScrollViewer CanContentScroll="True" VerticalScrollBarVisibility="Auto" Focusable="False">
+    <ItemsPresenter/>
+   </ScrollViewer>
+  </ControlTemplate></Setter.Value></Setter>
+ </Style>
  <Style x:Key="KeyCaps" TargetType="ItemsControl">
   <Setter Property="ItemTemplate" Value="{StaticResource KeyCapTemplate}"/>
   <Setter Property="ItemsPanel" Value="{StaticResource HorizontalItems}"/>
