@@ -92,15 +92,26 @@ public sealed class FormatOnSaveShellTests
         await using var test = new ShellTestContext();
         string path = await test.CreateFileAsync("View.xaml", X("<Grid>\n  <Button Name=\"One\" />\n  <Border />\n  <Button Name=\"Two\" />\n</Grid>\n"));
         await test.Shell.OpenDocumentAsync(path);
-        var lines = new List<int>();
-        test.Shell.ActiveDocument!.NavigationChosen += (_, line, _) => lines.Add(line);
+        var editor = test.Shell.ActiveDocument!;
 
-        // The shell follows each step with the caret.
-        await test.Shell.ActiveDocument.GoToMemberAsync(forward: true);
-        await test.Shell.ActiveDocument.GoToMemberAsync(forward: true);
-        await test.Shell.ActiveDocument.GoToMemberAsync(forward: false);
-        Assert.False(await test.Shell.ActiveDocument.GoToMemberAsync(forward: false));
-        Assert.Equal([2, 4, 2], lines);
+        await StepAsync(forward: true, line: 2);
+        await StepAsync(forward: true, line: 4);
+        Assert.False(await editor.GoToMemberAsync(forward: true));
+        await StepAsync(forward: false, line: 2);
+        // The root element.
+        await StepAsync(forward: false, line: 1);
+        Assert.False(await editor.GoToMemberAsync(forward: false));
+
+        // The shell follows each step with the caret, a moment later.
+        async Task StepAsync(bool forward, int line)
+        {
+            Assert.True(await editor.GoToMemberAsync(forward));
+            var waited = System.Diagnostics.Stopwatch.StartNew();
+            while (CaretLine() != line && waited.Elapsed < TimeSpan.FromSeconds(30)) await Task.Delay(10);
+            Assert.Equal(line, CaretLine());
+        }
+
+        int CaretLine() => editor.State.Content[..editor.State.CaretOffset].Count(letter => letter == '\n') + 1;
     }
 
     [Fact]

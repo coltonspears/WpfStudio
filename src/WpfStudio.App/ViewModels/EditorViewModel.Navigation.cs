@@ -180,7 +180,8 @@ public sealed partial class EditorViewModel
     public async Task<bool> GoToMemberAsync(bool forward)
     {
         if (await OutlineAsync() is not { } outline) return false;
-        var line = State.CaretLine;
+        // The caret's line is reported by the editor on screen; the offset is there at once after a jump.
+        var line = State.Content.AsSpan(0, Math.Min(State.CaretOffset, State.Content.Length)).Count('\n') + 1;
         var target = forward ? outline.Where(entry => entry.Line > line).MinBy(entry => entry.Line) : outline.Where(entry => entry.Line < line).MaxBy(entry => entry.Line);
         if (target is null) return false;
         NavigationChosen?.Invoke(State.Path, target.Line, target.Column);
