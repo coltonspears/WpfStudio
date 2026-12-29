@@ -13,7 +13,7 @@
 
  <!-- ================================================================
       Graphite design tokens. Values here are the dark defaults;
-      ThemeService recolours the same brush instances at runtime.
+      ThemeService puts a dictionary with the chosen theme's over them.
       ================================================================ -->
  <SolidColorBrush x:Key="WindowBrush" Color="#131417"/>
  <SolidColorBrush x:Key="SurfaceBrush" Color="#18191D"/>
