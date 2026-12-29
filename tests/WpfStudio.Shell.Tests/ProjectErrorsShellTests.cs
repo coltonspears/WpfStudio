@@ -41,7 +41,8 @@ public sealed class ProjectErrorsShellTests
         Assert.Equal(caller, opened.State.Path);
         Assert.Equal(Caller.IndexOf("Save", StringComparison.Ordinal), opened.State.CaretOffset);
         await UntilAsync(() => opened.HasAnalyzed);
-        Assert.Single(Errors());
+        // Its own analysis does not know the project, but the list still says it.
+        Assert.Equal("Library", Assert.Single(Errors()).ProjectName);
         Assert.Contains(opened.Diagnostics, diagnostic => diagnostic.Id == "CS1061");
         await shell.CloseDocumentAsync(opened);
         Assert.Single(Errors());

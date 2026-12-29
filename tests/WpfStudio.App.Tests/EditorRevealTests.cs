@@ -39,4 +39,14 @@ public sealed class EditorRevealTests
         Assert.InRange(PlaceOf(editor, 400), 0.5, 0.97);
         return Task.CompletedTask;
     }));
+
+    [Fact]
+    public Task AScrollRightAfterTheJumpIsLeftAlone() => WpfTest.RunAsync(() => EditorTest.InEditorAsync("reveal.txt", Text, editor =>
+    {
+        editor.ViewModel!.Navigate(editor.Document.GetLineByNumber(200).Offset);
+        editor.ScrollToVerticalOffset(0);
+        WpfTest.Settle();
+        Assert.Equal(0, editor.TextArea.TextView.VerticalOffset);
+        return Task.CompletedTask;
+    }));
 }

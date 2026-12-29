@@ -23,7 +23,7 @@ public sealed partial class IconNameTests
         Assert.Empty(missing);
     }
 
-    private static string FindRoot()
+    internal static string FindRoot()
     {
         for (var folder = new DirectoryInfo(AppContext.BaseDirectory); folder is not null; folder = folder.Parent)
         {
