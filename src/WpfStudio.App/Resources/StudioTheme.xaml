@@ -1090,6 +1090,8 @@
       <c:Glyph Kind="Search" Width="13" Height="13" HorizontalAlignment="Left" Margin="8,0,0,0" Foreground="{DynamicResource SubtleBrush}" IsHitTestVisible="False"/>
       <Popup Name="PART_dropdownPopup" StaysOpen="False"/>
      </Grid>
+     <TextBlock Text="{Binding Path=(ed:EditorFind.Summary), RelativeSource={RelativeSource TemplatedParent}}" MinWidth="58" Margin="8,0,2,0" FontSize="11" FontFamily="{StaticResource UiFont}"
+                VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}" AutomationProperties.LiveSetting="Polite" ToolTip="The match that is selected, and how many there are"/>
      <ToggleButton Style="{StaticResource IconButton}" Width="26" Height="26" Margin="4,0,0,0" IsChecked="{Binding MatchCase, RelativeSource={RelativeSource TemplatedParent}}" ToolTip="{Binding Localization.MatchCaseText, RelativeSource={RelativeSource TemplatedParent}}">
       <TextBlock Text="Aa" FontSize="11.5" FontWeight="SemiBold"/>
      </ToggleButton>
@@ -1098,6 +1100,10 @@
      </ToggleButton>
      <ToggleButton Style="{StaticResource IconButton}" Width="26" Height="26" IsChecked="{Binding UseRegex, RelativeSource={RelativeSource TemplatedParent}}" ToolTip="{Binding Localization.UseRegexText, RelativeSource={RelativeSource TemplatedParent}}">
       <TextBlock Text=".*" FontSize="12" FontWeight="SemiBold" FontFamily="{StaticResource CodeFont}"/>
+     </ToggleButton>
+     <ToggleButton x:Name="SelectionToggle" Style="{StaticResource IconButton}" Width="26" Height="26" Visibility="Collapsed" IsChecked="{Binding Path=(ed:EditorFind.InSelection), RelativeSource={RelativeSource TemplatedParent}}"
+                   ToolTip="Find and replace only in the selected text" AutomationProperties.Name="Find in selection">
+      <c:Glyph Kind="List" Width="14" Height="14"/>
      </ToggleButton>
      <Border Width="1" Margin="4,5" Background="{DynamicResource BorderBrush}"/>
      <Button Style="{StaticResource IconButton}" Width="26" Height="26" Command="search:SearchCommands.FindPrevious" ToolTip="{Binding Localization.FindPreviousText, RelativeSource={RelativeSource TemplatedParent}}">
@@ -1122,6 +1128,7 @@
     </StackPanel>
    </Border>
    <ControlTemplate.Triggers>
+    <Trigger Property="ed:EditorFind.HasSelectionSwitch" Value="True"><Setter TargetName="SelectionToggle" Property="Visibility" Value="Visible"/></Trigger>
     <Trigger Property="ed:EditorReplace.IsAvailable" Value="True"><Setter TargetName="ReplaceToggle" Property="Visibility" Value="Visible"/></Trigger>
     <Trigger Property="ed:EditorReplace.IsVisible" Value="True">
      <Setter TargetName="ReplaceRow" Property="Visibility" Value="Visible"/>

@@ -18,7 +18,13 @@ public sealed class EditorEditingTests
     /// <summary>The editor's text with | where the caret is.</summary>
     private static string Marked(EditorSurface editor) => editor.Text.Insert(editor.CaretOffset, "|").Replace("\r\n", "\n");
 
-    private static Task WithEditorAsync(string name, string source, Action<EditorSurface, EditorViewModel, EditorPreferences> test) => OnDispatcherAsync(async () =>
+    private static Task WithEditorAsync(string name, string source, Action<EditorSurface, EditorViewModel, EditorPreferences> test) => WithEditorAsync(name, source, (editor, model, preferences) =>
+    {
+        test(editor, model, preferences);
+        return Task.CompletedTask;
+    });
+
+    private static Task WithEditorAsync(string name, string source, Func<EditorSurface, EditorViewModel, EditorPreferences, Task> test) => OnDispatcherAsync(async () =>
     {
         await using var workspace = new WorkspaceClient();
         var state = new DocumentState(Path.Combine(Path.GetTempPath(), name), source.Replace("|", ""));
@@ -26,7 +32,7 @@ public sealed class EditorEditingTests
         using var model = new EditorViewModel(state, workspace, new XamlCompletionService(), new InlineDispatcher(), _ => { }) { Preferences = preferences };
         var editor = new EditorSurface { ViewModel = model };
         if (source.Contains('|')) editor.CaretOffset = source.IndexOf('|');
-        test(editor, model, preferences);
+        await test(editor, model, preferences);
     });
 
     [Fact]
@@ -244,6 +250,37 @@ public sealed class EditorEditingTests
         Assert.Equal((1, "Replaced the last occurrence"), (last.Replaced, last.Status));
         Assert.Equal("int total = Count + total;\nreturn total;", Text(editor));
         Assert.Equal(0, EditorReplace.Next(panel, editor.TextArea).Replaced);
+    });
+
+    [Fact]
+    public Task TheFindPanelCountsMatchesAndKeepsToASelection() => WithEditorAsync("Find.cs", "|int a = b;\nint c = b;\nint d = b;\nint e = b;", async (editor, _, _) =>
+    {
+        var panel = editor.FindPanel;
+        Assert.True(EditorFind.GetHasSelectionSwitch(panel));
+        panel.Open();
+        panel.SearchPattern = "b";
+        await UntilAsync(() => EditorFind.GetSummary(panel) == "1 of 4");
+        panel.FindNext();
+        await UntilAsync(() => EditorFind.GetSummary(panel) == "2 of 4");
+        editor.Select(0, 3);
+        await UntilAsync(() => EditorFind.GetSummary(panel) == "4");
+        panel.SearchPattern = "nothing";
+        await UntilAsync(() => EditorFind.GetSummary(panel) == "No matches");
+
+        // Several lines are where to look, not what to look for.
+        panel.SearchPattern = "b";
+        int second = editor.Document.GetLineByNumber(2).Offset, third = editor.Document.GetLineByNumber(3).EndOffset;
+        editor.Select(second, third - second);
+        System.Windows.Input.ApplicationCommands.Find.Execute(null, editor.TextArea);
+        Assert.True(EditorFind.GetInSelection(panel));
+        await UntilAsync(() => EditorFind.GetSummary(panel) == "1 of 2");
+        EditorReplace.SetText(panel, "bb");
+        Assert.Equal(2, EditorReplace.All(panel, editor.TextArea).Replaced);
+        Assert.Equal("int a = b;\nint c = bb;\nint d = bb;\nint e = b;", Text(editor));
+
+        EditorFind.SetInSelection(panel, false);
+        await UntilAsync(() => EditorFind.GetSummary(panel).EndsWith('6'));
+        panel.Close();
     });
 
     [Fact]

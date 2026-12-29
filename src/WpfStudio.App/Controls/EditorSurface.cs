@@ -59,10 +59,8 @@ public sealed partial class EditorSurface : TextEditor
         TextArea.SelectionCornerRadius = 2;
         foreach (var rule in TextArea.LeftMargins.OfType<System.Windows.Shapes.Line>().ToArray()) rule.Visibility = Visibility.Collapsed;
         foreach (var numbers in TextArea.LeftMargins.OfType<LineNumberMargin>()) numbers.Margin = new Thickness(6, 0, 14, 0);
-        _search = SearchPanel.Install(TextArea);
-        // The panel's own marker is a light green that hides the text it marks on a dark surface.
-        if (TryFindResource("FindMatchBrush") is Brush findMatch) _search.MarkerBrush = findMatch;
-        EditorReplace.Attach(_search, TextArea, () => !IsReadOnly, status => { if (status.Length > 0 && ViewModel is { } vm) vm.LanguageStatus = status; });
+        _search = EditorFind.Install(TextArea, Report);
+        EditorReplace.Attach(_search, TextArea, () => !IsReadOnly, Report);
         _margin = new DebugMargin(this); TextArea.LeftMargins.Insert(0, _margin);
         CoverageMargin.Install(this);
         LightBulbMargin.Install(this);
@@ -110,6 +108,11 @@ public sealed partial class EditorSurface : TextEditor
         ContextMenuOpening += (_, _) => { if (ViewModel is { } vm) vm.RefreshQuickFixesAsync(CaretOffset).Forget(vm.ReportFault); };
         InitializeStickyScroll();
     }
+    private void Report(string status)
+    {
+        if (status.Length > 0 && ViewModel is { } vm) vm.LanguageStatus = status;
+    }
+
     public EditorViewModel? ViewModel { get => (EditorViewModel?)GetValue(ViewModelProperty); set => SetValue(ViewModelProperty, value); }
     /// <summary>The model this control is attached to. It differs from <see cref="ViewModel"/> while a change of tab is under way.</summary>
     internal EditorViewModel? AttachedModel => _attached;

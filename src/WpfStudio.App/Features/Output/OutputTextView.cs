@@ -34,8 +34,7 @@ public sealed class OutputTextView : TextEditor
         TextArea.TextView.LineTransformers.Add(new SeverityColorizer(this));
         TextArea.TextView.MouseHover += (_, args) => TextArea.TextView.ToolTip = LocationAt(args) is { } location ? $"Double-click to open {location.Path}:{location.Line}" : null;
         TextArea.TextView.MouseHoverStopped += (_, _) => TextArea.TextView.ToolTip = null;
-        _search = SearchPanel.Install(TextArea);
-        if (TryFindResource("FindMatchBrush") is Brush findMatch) _search.MarkerBrush = findMatch;
+        _search = Controls.Editor.EditorFind.Install(TextArea);
         CommandBindings.Add(new CommandBinding(ApplicationCommands.Find, (_, _) => Find()));
     }
 
