@@ -53,6 +53,19 @@ public sealed partial class ShellViewModel
     [RelayCommand]
     private Task PreviousMemberAsync() => GoToMemberAsync(forward: false);
 
+    [RelayCommand]
+    private void NextChange() => GoToChange(forward: true);
+
+    [RelayCommand]
+    private void PreviousChange() => GoToChange(forward: false);
+
+    private void GoToChange(bool forward)
+    {
+        if (ActiveDocument is not { } document) return;
+        if (document.GitBase is null) Status = "This file is not in a Git repository, or its last commit has not been read yet";
+        else if (!document.GoToChange(forward)) Status = document.LineChanges.Count == 0 ? "Nothing in this file has changed since the last commit" : forward ? "There is no change below" : "There is no change above";
+    }
+
     private Task GoToMemberAsync(bool forward) => GuardAsync(async () =>
     {
         if (ActiveDocument is not { } document) return;

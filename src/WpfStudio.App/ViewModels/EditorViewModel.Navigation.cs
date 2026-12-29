@@ -176,12 +176,27 @@ public sealed partial class EditorViewModel
         }
     }
 
+    // The caret's line is reported by the editor on screen; the offset is there at once after a jump.
+    private int LineOfCaret => State.Content.AsSpan(0, Math.Min(State.CaretOffset, State.Content.Length)).Count('\n') + 1;
+
+    /// <summary>Puts the caret on the first line of the next or previous block that differs from the last commit. False when there is none.</summary>
+    public bool GoToChange(bool forward)
+    {
+        var line = LineOfCaret;
+        var target = forward ? LineChanges.FirstOrDefault(change => change.StartLine > line) : LineChanges.LastOrDefault(change => change.StartLine < line);
+        if (target is null) return false;
+        var lines = State.Content.AsSpan().Count('\n') + 1;
+        // Lines deleted at the end of the file are marked after its last one.
+        if (Math.Min(target.StartLine, lines) == line) return false;
+        NavigationChosen?.Invoke(State.Path, Math.Min(target.StartLine, lines), 1);
+        return true;
+    }
+
     /// <summary>Puts the caret on the name of the next or previous type, member or named element. False when there is none.</summary>
     public async Task<bool> GoToMemberAsync(bool forward)
     {
         if (await OutlineAsync() is not { } outline) return false;
-        // The caret's line is reported by the editor on screen; the offset is there at once after a jump.
-        var line = State.Content.AsSpan(0, Math.Min(State.CaretOffset, State.Content.Length)).Count('\n') + 1;
+        var line = LineOfCaret;
         var target = forward ? outline.Where(entry => entry.Line > line).MinBy(entry => entry.Line) : outline.Where(entry => entry.Line < line).MaxBy(entry => entry.Line);
         if (target is null) return false;
         NavigationChosen?.Invoke(State.Path, target.Line, target.Column);

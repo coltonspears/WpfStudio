@@ -12,6 +12,30 @@ public static class ReleaseNoteCatalog
 
     private static IReadOnlyList<ReleaseNote> Written { get; } =
     [
+        new("2026-12-29", "Menus and settings open at once",
+        [
+            "About, What's new, Settings and the other windows inside WpfStudio open without holding up the program. The first About took several seconds, because every one of them was made ready with it.",
+            "After an edit only the files that changed are read again for the WPF index, and the other XAML tabs are left alone while a page is edited.",
+        ]),
+        new("2026-12-29", "Find your way through a file",
+        [
+            "The find panel says which match you are at and how many there are. Select several lines and press Ctrl+F or Ctrl+H to find and replace in those lines only.",
+            "Ctrl+Alt+PgDn and Ctrl+Alt+PgUp step through the members of a file, and with Shift through what changed since the last commit.",
+            "Edit > Paste as makes C# classes from an XML sample, as it does from JSON. Lines can be sorted, joined and rid of repeats.",
+        ]),
+        new("2026-12-29", "Drop files anywhere",
+        [
+            "Files dropped on the window open in tabs, and a solution, a project or a folder with one opens as the workspace. The command line takes the same.",
+            "Files dropped on a folder in Solution Explorer are copied into it. Copy and Paste there work with File Explorer, in both directions.",
+            "File > Clone repository fetches a Git repository and opens the solution in it.",
+        ]),
+        new("2026-12-29", "More room for code",
+        [
+            "Alt+Shift+Enter shows WpfStudio full screen, and Ctrl+Shift+F12 puts the tool panes away and brings them back.",
+            "Toolbars drop their labels when a pane is narrow instead of cutting them off, and a pane that needed more height gives it back afterwards.",
+            "Problems can be grouped by file, project or code, and Output has a log of its own for each kind of operation.",
+            "The taskbar button shows that a build is running and that it failed, and its menu lists your recent solutions.",
+        ]),
         new("2026-12-22", "Show how a control is used",
         [
             "WPF > Open view in its own window shows a view, or a control of its project, live beside your code. Resize it, use it, copy or save its picture, or record yourself using it.",

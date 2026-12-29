@@ -107,6 +107,8 @@ public static class ShortcutCatalog
         ["ToggleToolPanesCommand"] = ("View", "Hide or show the tool panes"),
         ["NextMemberCommand"] = ("Code", "Next member"),
         ["PreviousMemberCommand"] = ("Code", "Previous member"),
+        ["NextChangeCommand"] = ("Code", "Next change since the last commit"),
+        ["PreviousChangeCommand"] = ("Code", "Previous change since the last commit"),
         ["ShowToolCommand:Terminal"] = ("View", "Terminal"),
         ["ShowToolCommand:Problems"] = ("View", "Problems"),
         ["OpenSettingsCommand"] = ("Tools", "Settings"),

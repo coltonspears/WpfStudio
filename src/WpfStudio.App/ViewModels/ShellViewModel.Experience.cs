@@ -153,8 +153,10 @@ public sealed partial class ShellViewModel
         yield return Command("Code", "Service registrations…", DiRegistrations.OpenCommand, icon: "Plug", detail: "Dependency-injection registrations, what asks for them, and missing or captive services");
         yield return Command("Code", "Next problem in file", NextIssueCommand, shortcut: "Alt+PgDn", icon: "Warning");
         yield return Command("Code", "Previous problem in file", PreviousIssueCommand, shortcut: "Alt+PgUp", icon: "Warning");
-        yield return Command("Code", "Next member", NextMemberCommand, shortcut: "Ctrl+Alt+Down", icon: "ArrowDown", detail: "The next type, member or named element of this file");
-        yield return Command("Code", "Previous member", PreviousMemberCommand, shortcut: "Ctrl+Alt+Up", icon: "ArrowUp");
+        yield return Command("Code", "Next member", NextMemberCommand, shortcut: "Ctrl+Alt+PgDn", icon: "ArrowDown", detail: "The next type, member or named element of this file");
+        yield return Command("Code", "Previous member", PreviousMemberCommand, shortcut: "Ctrl+Alt+PgUp", icon: "ArrowUp");
+        yield return Command("Code", "Next change since the last commit", NextChangeCommand, shortcut: "Ctrl+Shift+Alt+PgDn", icon: "Git");
+        yield return Command("Code", "Previous change since the last commit", PreviousChangeCommand, shortcut: "Ctrl+Shift+Alt+PgUp", icon: "Git");
         yield return Command("Code", "Suppress the selected problem in source", SuppressInSourceCommand, icon: "Warning", detail: "#pragma warning lines around the problem selected in Problems");
         yield return Command("Code", "Suppress the selected problem in the suppression file", SuppressInSuppressionFileCommand, icon: "Warning", detail: "A SuppressMessage attribute in the project's GlobalSuppressions.cs");
         foreach (var severity in WpfStudio.Core.EditorConfig.EditorConfigSeverityWriter.Severities)

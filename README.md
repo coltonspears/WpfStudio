@@ -403,6 +403,8 @@ Closing a modified SQL script prompts to save, discard, or cancel. Saving an ope
 | Recent locations | Ctrl+Shift+, |
 | Reopen closed tab | Alt+Shift+T |
 | Next / previous problem in the file | Alt+PgDn / Alt+PgUp |
+| Next / previous member of the file | Ctrl+Alt+PgDn / Ctrl+Alt+PgUp |
+| Next / previous change since the last commit | Ctrl+Shift+Alt+PgDn / Ctrl+Shift+Alt+PgUp |
 | Command palette | Ctrl+Shift+P |
 | Open solution or project | Ctrl+Shift+O |
 | Switch solution | Ctrl+Alt+O |
@@ -429,7 +431,7 @@ Closing a modified SQL script prompts to save, discard, or cancel. Saving an ope
 | Expand / wrap with a XAML abbreviation | Alt+Shift+E / Alt+Shift+W |
 | Completion in an editor | Ctrl+Space |
 | Signature of the call at the caret | Ctrl+Shift+Space |
-| Find / replace in the file | Ctrl+F / Ctrl+H |
+| Find / replace in the file, or in the lines you selected | Ctrl+F / Ctrl+H |
 | Go to definition | F12 or Ctrl+Click |
 | Go to implementation | Ctrl+F12 |
 | Go to line | Ctrl+G |
@@ -459,6 +461,9 @@ Closing a modified SQL script prompts to save, discard, or cancel. Saving an ope
 | Execute SQL when focus is in SQL pane | F5 |
 | Show terminal | Ctrl+` |
 | Settings | Ctrl+, |
+| Full screen | Alt+Shift+Enter |
+| Hide or show the tool panes | Ctrl+Shift+F12 |
+| Save without formatting | Ctrl+K, Ctrl+Shift+S |
 | Comment / uncomment the selected lines | Ctrl+K, Ctrl+C / Ctrl+K, Ctrl+U |
 | Format document (also Ctrl+Shift+F) | Ctrl+K, Ctrl+D |
 | Rename symbol (also F2) | Ctrl+R, Ctrl+R |

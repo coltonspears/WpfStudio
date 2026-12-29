@@ -82,8 +82,10 @@
     <KeyBinding Key="F12" Modifiers="Control+Alt" Command="{Binding ShowTypeHierarchyCommand}" />
     <KeyBinding Key="F12" Modifiers="Control+Shift" Command="{Binding ToggleToolPanesCommand}" />
     <KeyBinding Key="Return" Modifiers="Alt+Shift" Command="{Binding ToggleFullScreenCommand}" />
-    <KeyBinding Key="Down" Modifiers="Control+Alt" Command="{Binding NextMemberCommand}" />
-    <KeyBinding Key="Up" Modifiers="Control+Alt" Command="{Binding PreviousMemberCommand}" />
+    <KeyBinding Key="PageDown" Modifiers="Control+Alt" Command="{Binding NextMemberCommand}" />
+    <KeyBinding Key="PageUp" Modifiers="Control+Alt" Command="{Binding PreviousMemberCommand}" />
+    <KeyBinding Key="PageDown" Modifiers="Control+Alt+Shift" Command="{Binding NextChangeCommand}" />
+    <KeyBinding Key="PageUp" Modifiers="Control+Alt+Shift" Command="{Binding PreviousChangeCommand}" />
     <KeyBinding Key="Home" Modifiers="Alt" Command="{Binding GoToBaseCommand}" />
     <KeyBinding Key="Oem5" Modifiers="Alt" Command="{Binding ShowFileStructureCommand}" />
     <KeyBinding Key="M" Modifiers="Alt" Command="{Binding OpenMemberListCommand}" />

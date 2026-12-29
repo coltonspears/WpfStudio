@@ -7,6 +7,7 @@ using WpfStudio.Contracts;
 using WpfStudio.Core.Documents;
 using WpfStudio.Core.Text;
 using WpfStudio.Workspace;
+using WpfStudio.Core.Git;
 
 namespace WpfStudio.Shell.Tests;
 
@@ -281,6 +282,26 @@ public sealed class EditorEditingTests
         EditorFind.SetInSelection(panel, false);
         await UntilAsync(() => EditorFind.GetSummary(panel).EndsWith('6'));
         panel.Close();
+    });
+
+    [Fact]
+    public Task ChangesSinceTheLastCommitAreSteppedThrough() => WithEditorAsync("Changes.cs", "|1\n2\n3\n4\n5", (_, model, _) =>
+    {
+        LineChange[] changes = [new(LineChangeKind.Added, 2, 2, ""), new(LineChangeKind.Deleted, 6, 0, "6")];
+        typeof(EditorViewModel).GetProperty(nameof(EditorViewModel.LineChanges))!.SetValue(model, changes);
+        var visited = new List<int>();
+        model.NavigationChosen += (_, line, _) =>
+        {
+            visited.Add(line);
+            model.State.CaretOffset = 2 * (line - 1);
+        };
+        Assert.True(model.GoToChange(forward: true));
+        // The line that was after the last one is shown at the last one.
+        Assert.True(model.GoToChange(forward: true));
+        Assert.False(model.GoToChange(forward: true));
+        Assert.True(model.GoToChange(forward: false));
+        Assert.False(model.GoToChange(forward: false));
+        Assert.Equal([2, 5, 2], visited);
     });
 
     [Fact]

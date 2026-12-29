@@ -47,12 +47,12 @@ public sealed partial class ShellViewModel : IClipboardHistoryHost
         if (!PasteAsConversion.IsOffered(kind, language)) return PasteAsConversion.NotOfferedMessage(kind);
         if (_clipboard.TryGetText() is not { Length: > 0 } text) return "The clipboard holds no text. Copy something and try again.";
         (string? Code, IReadOnlyList<string> Usings, string? Refusal) classes = (null, [], null);
-        if (kind == PasteAsKind.JsonClasses)
+        if (kind is PasteAsKind.JsonClasses or PasteAsKind.XmlClasses)
         {
             // Inferring types from a large sample takes a while: off the UI thread, and the paste only lands where it was asked for.
             var version = editor.State.Version;
             var place = (editor.SelectionStart, editor.SelectionLength, editor.State.CaretOffset);
-            classes = await Task.Run(() => PasteAsJsonClasses.Generate(text));
+            classes = await Task.Run(() => kind == PasteAsKind.JsonClasses ? PasteAsJsonClasses.Generate(text) : PasteAsXmlClasses.Generate(text));
             if (classes.Code is null) return classes.Refusal;
             if (!ReferenceEquals(ActiveDocument, editor) || editor.State.Version != version) return "The file changed while the classes were generated. Paste them again.";
             if ((editor.SelectionStart, editor.SelectionLength, editor.State.CaretOffset) != place) return "The caret moved while the classes were generated. Paste them again.";
@@ -65,7 +65,7 @@ public sealed partial class ShellViewModel : IClipboardHistoryHost
         string inserted;
         switch (kind)
         {
-            case PasteAsKind.JsonClasses:
+            case PasteAsKind.JsonClasses or PasteAsKind.XmlClasses:
                 inserted = PasteAsInsertion.IndentFollowingLines(classes.Code!, indentation, newline);
                 usings = PasteAsInsertion.Usings(document, classes.Usings);
                 break;
@@ -83,7 +83,8 @@ public sealed partial class ShellViewModel : IClipboardHistoryHost
         ClipboardHistoryPaste.Apply(editor, plan);
         Status = kind switch
         {
-            PasteAsKind.JsonClasses => usings is null ? "Pasted C# classes for the JSON" : "Pasted C# classes for the JSON, and the usings they need",
+            PasteAsKind.JsonClasses or PasteAsKind.XmlClasses =>
+                $"Pasted C# classes for the {(kind == PasteAsKind.JsonClasses ? "JSON" : "XML")}" + (usings is null ? "" : ", and the usings they need"),
             PasteAsKind.Path => "Pasted the path",
             PasteAsKind.Comment => "Pasted as comments",
             _ => "Pasted as " + PasteAsConversion.Label(kind),
@@ -99,6 +100,7 @@ public sealed partial class ShellViewModel : IClipboardHistoryHost
         yield return Command("Edit", "Paste as C# verbatim string", PasteAsCommand, nameof(PasteAsKind.VerbatimString), detail: "An @\"…\" string with quotes doubled");
         yield return Command("Edit", "Paste as C# raw string", PasteAsCommand, nameof(PasteAsKind.RawString), detail: "A \"\"\"…\"\"\" string indented to the caret's line");
         yield return Command("Edit", "Paste JSON as C# classes", PasteAsCommand, nameof(PasteAsKind.JsonClasses), icon: "Braces", detail: "Classes for the JSON sample on the clipboard");
+        yield return Command("Edit", "Paste XML as C# classes", PasteAsCommand, nameof(PasteAsKind.XmlClasses), icon: "Braces", detail: "Classes with which XmlSerializer reads the XML sample on the clipboard");
         yield return Command("Edit", "Paste as XML-escaped text", PasteAsCommand, nameof(PasteAsKind.XmlEscaped), icon: "Markup", detail: "For XAML attribute values and element content");
         yield return Command("Edit", "Paste as comment", PasteAsCommand, nameof(PasteAsKind.Comment), detail: "Line comments in C#, one comment block in XAML and XML");
         yield return Command("Edit", "Paste path as a C# string or a pack URI", PasteAsCommand, nameof(PasteAsKind.Path), icon: "Link", detail: "A file path of the solution, as C# or XAML names it");
