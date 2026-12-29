@@ -51,6 +51,10 @@ public sealed record QuickInfoRun(string Tag, string Text);
 public sealed record QuickInfoSection(string Kind, IReadOnlyList<QuickInfoRun> Runs);
 /// <summary>What hovering a C# symbol shows: its signature, documentation and related notes. <paramref name="Tags"/> name its kind and accessibility.</summary>
 public sealed record QuickInfoResult(long Version, int Start, int Length, IReadOnlyList<string> Tags, IReadOnlyList<QuickInfoSection> Sections);
+/// <summary>One place where a symbol is named. <paramref name="IsWrite"/> is true where it is given a value or declared with one.</summary>
+public sealed record SymbolUse(int Start, int Length, bool IsWrite);
+/// <summary>Where the symbol at a position is named in its own file, in the order of the text; its declaration is among them.</summary>
+public sealed record SymbolUsesResult(long Version, IReadOnlyList<SymbolUse> Uses);
 public sealed record XamlCodeAction(string Title, DocumentEdits Edit, IReadOnlyList<DocumentEdits>? AdditionalEdits = null);
 /// <summary>
 /// Where a XAML refactoring is asked for: the document, the caret in <see cref="XamlCompletionRequest.Position"/>, and the selection.
@@ -293,6 +297,8 @@ public interface IWorkspaceRpc
     Task<QuickInfoResult?> GetCompletionDetailsAsync(CompletionEditRequest request, CancellationToken cancellationToken);
     Task<SignatureHelpResult> GetSignatureHelpAsync(DocumentPositionRequest request, CancellationToken cancellationToken);
     Task<QuickInfoResult?> GetQuickInfoAsync(DocumentPositionRequest request, CancellationToken cancellationToken);
+    /// <summary>The uses of the symbol at a position in that file alone, quick enough to follow the caret. Null where no symbol is named.</summary>
+    Task<SymbolUsesResult?> GetSymbolUsesAsync(DocumentPositionRequest request, CancellationToken cancellationToken) => Task.FromResult<SymbolUsesResult?>(null);
     Task<IReadOnlyList<SourceLocation>> GetDefinitionAsync(DocumentPositionRequest request, CancellationToken cancellationToken);
     /// <summary>As <see cref="GetDefinitionAsync"/>, and says why when there is nowhere to go.</summary>
     Task<DefinitionResult> FindDefinitionAsync(DocumentPositionRequest request, CancellationToken cancellationToken);

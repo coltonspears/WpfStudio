@@ -53,10 +53,6 @@ public sealed partial class EditorSurface : TextEditor
         // Theme-aware editor chrome: current line, selection and a quiet gutter without the dotted rule.
         TextArea.TextView.SetResourceReference(ICSharpCode.AvalonEdit.Rendering.TextView.CurrentLineBackgroundProperty, "EditorLineBrush");
         TextArea.TextView.CurrentLineBorder = new Pen(Brushes.Transparent, 0);
-        TextArea.SetResourceReference(TextArea.SelectionBrushProperty, "EditorSelectionBrush");
-        TextArea.SelectionBorder = null;
-        TextArea.SelectionForeground = null;
-        TextArea.SelectionCornerRadius = 2;
         foreach (var rule in TextArea.LeftMargins.OfType<System.Windows.Shapes.Line>().ToArray()) rule.Visibility = Visibility.Collapsed;
         foreach (var numbers in TextArea.LeftMargins.OfType<LineNumberMargin>()) numbers.Margin = new Thickness(6, 0, 14, 0);
         _search = EditorFind.Install(TextArea, Report);
@@ -97,6 +93,7 @@ public sealed partial class EditorSurface : TextEditor
         CommandManager.AddPreviewExecutedHandler(TextArea, _completion.OnPreviewExecuted);
         InitializeEditing();
         MultiCaretLayer.Install(this);
+        SelectionRenderer.Install(this);
         PreviewMouseDown += (_, _) => { _completion.CancelPending(); _hover.Cancel(); };
         LostKeyboardFocus += (_, _) => { _completion.CancelPending(); _lineSuggestion.Cancel(); _signature.Close(); };
         PreviewKeyDown += OnPreviewKeyDown;
@@ -170,6 +167,7 @@ public sealed partial class EditorSurface : TextEditor
         Brackets.Update();
         Spelling.Update();
         _annotations.UpdateChangeMargin(); _annotations.ReserveCodeLens();
+        Uses.Reset();
         _guides.Refresh();
         _syncing = false; ShowCaret(focus: Leads);
         _bookmarkMargin.Refresh();

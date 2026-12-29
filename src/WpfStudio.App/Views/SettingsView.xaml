@@ -310,6 +310,10 @@
                 <StackPanel><TextBlock Text="Colour brackets by nesting" Style="{StaticResource RowName}" /><TextBlock Text="Each pair of brackets takes one of three colours by how deep it is nested, so the end of a block is easy to tell from the one around it." Style="{StaticResource RowNote}" /></StackPanel>
               </CheckBox>
               <Border Style="{StaticResource Divider}" />
+              <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding Editor.HighlightUses}">
+                <StackPanel><TextBlock Text="Highlight uses of the name at the caret" Style="{StaticResource RowName}" /><TextBlock Text="In C#: every place in the file that names the same thing, in another colour where it is given a value. Ctrl+Shift+Down and Ctrl+Shift+Up go from one to the next." Style="{StaticResource RowNote}" /></StackPanel>
+              </CheckBox>
+              <Border Style="{StaticResource Divider}" />
               <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding Editor.HighlightOccurrences}">
                 <StackPanel><TextBlock Text="Highlight the selected word elsewhere" Style="{StaticResource RowName}" /><TextBlock Text="Select a word, by double-clicking it for instance, and its other occurrences on screen are marked." Style="{StaticResource RowNote}" /></StackPanel>
               </CheckBox>

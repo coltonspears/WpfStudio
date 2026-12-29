@@ -103,6 +103,8 @@
     <KeyBinding Key="S" Modifiers="Alt+Shift" Command="{Binding SurroundWithCommand}" />
     <KeyBinding Key="Oem6" Modifiers="Control" Command="{Binding EditTextCommand}" CommandParameter="MatchingBracket" />
     <KeyBinding Key="Oem6" Modifiers="Control+Shift" Command="{Binding EditTextCommand}" CommandParameter="SelectToMatchingBracket" />
+    <KeyBinding Key="Down" Modifiers="Control+Shift" Command="{Binding EditTextCommand}" CommandParameter="NextUse" />
+    <KeyBinding Key="Up" Modifiers="Control+Shift" Command="{Binding EditTextCommand}" CommandParameter="PreviousUse" />
     <KeyBinding Key="U" Modifiers="Control" Command="{Binding EditTextCommand}" CommandParameter="Lowercase" />
     <KeyBinding Key="U" Modifiers="Control+Shift" Command="{Binding EditTextCommand}" CommandParameter="Uppercase" />
     <KeyBinding Key="F2" Command="{Binding RenameSymbolCommand}" />

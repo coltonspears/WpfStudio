@@ -253,6 +253,30 @@ public sealed partial class ShellSmokeTests
         foreach (var (time, member) in new[] { ("", 0.3), (" again", 0.6) })
             yield return new("Show IL" + time, () => _ = ShowIntermediateLanguageAsync(shell, member), () => shell.CloseActiveCommand.Execute(null),
                 () => shell.ActiveDocument?.FileName.EndsWith(".il", StringComparison.Ordinal) == true);
+        yield return new("Uses of a name", () =>
+        {
+            if (shell.Documents.FirstOrDefault(document => document.IsCSharp) is not { } document) return;
+            shell.ActiveDocument = document;
+            // A field that is written somewhere, so that both kinds of mark are in the picture.
+            var written = System.Text.RegularExpressions.Regex.Match(document.State.Content, @"(?<=^\s+)_\w+(?= = (true|false);)", System.Text.RegularExpressions.RegexOptions.Multiline);
+            if (written.Success) document.Navigate(written.Index);
+        }, () => { }, () => Descendants<EditorSurface>(window).Any(editor => editor.IsVisible && editor.Uses.Shown.Count > 1));
+        yield return new("Declarations", () =>
+        {
+            if (shell.Documents.FirstOrDefault(document => document.IsCSharp) is not { } document || Descendants<EditorSurface>(window).FirstOrDefault(editor => editor.IsVisible) is not { } editor) return;
+            // One with hints of its own, and a selection and matches on lines that have references above them.
+            int hinted = document.State.Content.IndexOf("Changed(bool value) { foreach (var ", StringComparison.Ordinal);
+            if (hinted < 0) return;
+            document.Navigate(hinted);
+            var line = editor.Document.GetLineByOffset(hinted);
+            editor.Select(hinted, "Changed".Length);
+            editor.ShowReplace();
+            editor.FindPanel.SearchPattern = "document";
+            editor.Select(line.Offset + 13, 20);
+        }, () =>
+        {
+            foreach (var editor in Descendants<EditorSurface>(window)) editor.FindPanel.Close();
+        });
         yield return new("Paused in the code", () => PauseInTheCodeAsync(shell).Forget(_ => { }), () =>
         {
             shell.Debugger.IsStopped = false;

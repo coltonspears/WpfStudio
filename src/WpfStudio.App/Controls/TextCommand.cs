@@ -11,4 +11,6 @@ public enum TextCommand
     Lowercase,
     MatchingBracket,
     SelectToMatchingBracket,
+    NextUse,
+    PreviousUse,
 }

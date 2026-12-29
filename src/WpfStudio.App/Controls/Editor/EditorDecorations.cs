@@ -85,12 +85,8 @@ internal sealed class InlayHintGenerator(EditorSurface owner) : VisualLineElemen
         chip.SetResourceReference(Border.BackgroundProperty, "InlayHintBackgroundBrush");
         // Align the hint's text baseline with the line's baseline instead of its bottom edge.
         TextBlock.SetBaselineOffset(chip, padding.Top + size * owner.FontFamily.Baseline);
-        return new HintElement(chip);
+        return new BaselineNote(chip);
     }
-}
-internal sealed class HintElement(UIElement element) : InlineObjectElement(0, element)
-{
-    public override int GetNextCaretPosition(int visualColumn, System.Windows.Documents.LogicalDirection direction, CaretPositioningMode mode) => -1;
 }
 internal sealed class DiagnosticRenderer(EditorSurface owner) : IBackgroundRenderer
 {
@@ -104,7 +100,7 @@ internal sealed class DiagnosticRenderer(EditorSurface owner) : IBackgroundRende
         if (vm.ExecutionLine > 0 && vm.ExecutionLine <= owner.Document.LineCount)
         {
             var line = owner.Document.GetLineByNumber(vm.ExecutionLine);
-            foreach (var rect in BackgroundGeometryBuilder.GetRectsForSegment(textView, line)) context.DrawRectangle(ExecutionLine, null, rect);
+            foreach (var rect in TextRows.Of(textView, line)) context.DrawRectangle(ExecutionLine, null, rect);
         }
         if (textView.VisualLines.Count == 0) return;
         // A file can have hundreds of problems, of which only those on screen are drawn.

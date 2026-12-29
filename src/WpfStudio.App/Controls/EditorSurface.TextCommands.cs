@@ -7,7 +7,7 @@ using WpfStudio.Workspace.Xaml;
 
 namespace WpfStudio.App.Controls;
 
-/// <summary>The commands of Edit > Lines and case, and going to the bracket or tag that belongs to the one at the caret.</summary>
+/// <summary>The commands of Edit > Lines and case, and going to the bracket, tag or use that belongs to the one at the caret.</summary>
 public sealed partial class EditorSurface
 {
     /// <summary>False when there is nothing here for the command to act on.</summary>
@@ -21,6 +21,8 @@ public sealed partial class EditorSurface
         TextCommand.Lowercase => ChangeCase(text => text.ToLowerInvariant()),
         TextCommand.MatchingBracket => GoToMatch(select: false),
         TextCommand.SelectToMatchingBracket => GoToMatch(select: true),
+        TextCommand.NextUse => Uses.Go(forward: true),
+        TextCommand.PreviousUse => Uses.Go(forward: false),
         _ => false,
     };
 

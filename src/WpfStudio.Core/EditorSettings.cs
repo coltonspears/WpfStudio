@@ -47,6 +47,8 @@ public sealed record EditorSettings
     /// <summary>Each pair of brackets has a colour by how deep it is nested.</summary>
     public bool ColourBracketPairs { get; init; } = true;
     public bool ShowIndentationGuides { get; init; } = true;
+    /// <summary>With the caret in a C# name, its uses in the file are marked.</summary>
+    public bool HighlightUses { get; init; } = true;
     /// <summary>Other occurrences of the selected word are marked.</summary>
     public bool HighlightOccurrences { get; init; } = true;
     /// <summary>Ctrl+Click on a name goes to its definition.</summary>

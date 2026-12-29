@@ -58,11 +58,17 @@ public sealed class EditorFind : IBackgroundRenderer
     public static SearchPanel Install(TextArea area, Action<string>? report = null)
     {
         var panel = SearchPanel.Install(area);
-        // The panel's own marker is a light green that hides the text it marks on a dark surface.
-        if (Application.Current?.TryFindResource("FindMatchBrush") is Brush findMatch) panel.MarkerBrush = findMatch;
-        if (RendererField is null || ResultsProperty is null) return panel;
+        if (RendererField is null || ResultsProperty is null)
+        {
+            // The panel's own marker is a light green that hides the text it marks on a dark surface.
+            if (Application.Current?.TryFindResource("FindMatchBrush") is Brush findMatch) panel.MarkerBrush = findMatch;
+            return panel;
+        }
 
         var find = new EditorFind(panel, area, report ?? (_ => { }));
+        // The matches are drawn here: in the theme's colour of the moment, and as high as their text.
+        panel.MarkerBrush = null;
+        area.TextView.BackgroundRenderers.Add(new MatchRenderer(find));
         panel.SetValue(InstanceProperty, find);
         SetHasSelectionSwitch(panel, report is not null && StrategyField is not null && UpdateMethod is not null);
         panel.SearchOptionsChanged += (_, _) => find.OptionsChanged();
@@ -174,6 +180,29 @@ public sealed class EditorFind : IBackgroundRenderer
     {
         if (_scope is null || !textView.VisualLinesValid || textView.TryFindResource("HoverBrush") is not Brush tint) return;
         foreach (var rectangle in BackgroundGeometryBuilder.GetRectsForSegment(textView, _scope, extendToFullWidthAtLineEnd: true)) drawingContext.DrawRectangle(tint, null, rectangle);
+    }
+
+    private sealed class MatchRenderer(EditorFind find) : IBackgroundRenderer
+    {
+        public KnownLayer Layer => KnownLayer.Selection;
+
+        public void Draw(TextView textView, DrawingContext drawingContext)
+        {
+            if (find._panel.IsClosed || !textView.VisualLinesValid || textView.VisualLines.Count == 0 || textView.TryFindResource("FindMatchBrush") is not Brush fill) return;
+            int first = textView.VisualLines[0].FirstDocumentLine.Offset, last = textView.VisualLines[^1].LastDocumentLine.EndOffset;
+            foreach (var match in find.Matches())
+            {
+                if (match.Offset > last) break;
+                if (match.EndOffset < first) continue;
+                var shape = new BackgroundGeometryBuilder
+                {
+                    AlignToWholePixels = true,
+                    CornerRadius = 3
+                };
+                TextRows.AddSelected(shape, textView, match);
+                if (shape.CreateGeometry() is { } geometry) drawingContext.DrawGeometry(fill, null, geometry);
+            }
+        }
     }
 
     /// <summary>Finds as another does, but only what lies in a part of the text. That part follows the text as it is edited.</summary>

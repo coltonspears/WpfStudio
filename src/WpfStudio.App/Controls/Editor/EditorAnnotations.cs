@@ -494,11 +494,7 @@ internal sealed class EditorAnnotations
             Canvas.SetTop(row, Math.Max(0, (rowHeight - view.DefaultLineHeight) / 2 + 1));
             host.Children.Add(row);
             TextBlock.SetBaselineOffset(host, host.Height);
-            return new LensElement(host);
+            return new BaselineNote(host);
         }
-    }
-    private sealed class LensElement(UIElement element) : InlineObjectElement(0, element)
-    {
-        public override int GetNextCaretPosition(int visualColumn, System.Windows.Documents.LogicalDirection direction, CaretPositioningMode mode) => -1;
     }
 }

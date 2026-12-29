@@ -93,6 +93,8 @@ public static class ShortcutCatalog
         ["InsertSnippetCommand"] = ("Edit", "Insert snippet…"),
         ["EditTextCommand:MatchingBracket"] = ("Edit", "Go to the matching bracket or tag"),
         ["EditTextCommand:SelectToMatchingBracket"] = ("Edit", "Select to the matching bracket or tag"),
+        ["EditTextCommand:NextUse"] = ("Edit", "Next use of the name at the caret"),
+        ["EditTextCommand:PreviousUse"] = ("Edit", "Previous use of the name at the caret"),
         ["EditTextCommand:JoinLines"] = ("Edit", "Join lines"),
         ["EditTextCommand:SortLines"] = ("Edit", "Sort the selected lines"),
         ["EditTextCommand:SortLinesDescending"] = ("Edit", "Sort the selected lines, Z to A"),

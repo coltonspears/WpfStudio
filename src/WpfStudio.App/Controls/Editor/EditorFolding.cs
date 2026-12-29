@@ -356,5 +356,5 @@ internal sealed class EditorFolding
         }
     }
 
-    private sealed class FoldedBlockElement(int documentLength, UIElement element) : InlineObjectElement(documentLength, element);
+    private sealed class FoldedBlockElement(int documentLength, UIElement element) : BaselineElement(documentLength, element);
 }

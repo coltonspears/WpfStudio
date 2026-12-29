@@ -78,6 +78,9 @@ public sealed partial class EditorPreferences : ObservableObject
     [ObservableProperty]
     public partial bool CheckSpelling { get; set; }
     [ObservableProperty] public partial bool ShowIndentationGuides { get; set; } = true;
+    [ObservableProperty]
+    public partial bool HighlightUses { get; set; } = true;
+
     [ObservableProperty] public partial bool HighlightOccurrences { get; set; } = true;
     [ObservableProperty] public partial bool ControlClickNavigation { get; set; } = true;
     [ObservableProperty] public partial bool CompleteWhileTyping { get; set; } = true;
@@ -118,6 +121,7 @@ public sealed partial class EditorPreferences : ObservableObject
         PreviewOnClick = settings.PreviewOnClick;
         AddUsingsOnPaste = settings.AddUsingsOnPaste;
         CheckSpelling = settings.CheckSpelling;
+        HighlightUses = settings.HighlightUses;
         HighlightMatchingBrackets = settings.HighlightMatchingBrackets; ColourBracketPairs = settings.ColourBracketPairs; ShowIndentationGuides = settings.ShowIndentationGuides;
         HighlightOccurrences = settings.HighlightOccurrences; ControlClickNavigation = settings.ControlClickNavigation;
         CompleteWhileTyping = settings.CompleteWhileTyping; PostfixTemplates = settings.PostfixTemplates; ShowMarkerBar = settings.ShowMarkerBar;
@@ -139,6 +143,7 @@ public sealed partial class EditorPreferences : ObservableObject
         TrimTrailingWhitespace = TrimTrailingWhitespace, EnsureFinalNewline = EnsureFinalNewline, Formatting = Formatting.ToSettings(), AutoSave = AutoSave, AutoSaveDelaySeconds = AutoSaveDelaySeconds,
         AutoCloseBrackets = AutoCloseBrackets, SmartBackspace = SmartBackspace, IndentPastedLines = IndentPastedLines,
         FillDocumentationComments = FillDocumentationComments,
+        HighlightUses = HighlightUses,
         HighlightMatchingBrackets = HighlightMatchingBrackets, ColourBracketPairs = ColourBracketPairs, PreviewOnClick = PreviewOnClick, AddUsingsOnPaste = AddUsingsOnPaste, CheckSpelling = CheckSpelling, ShowIndentationGuides = ShowIndentationGuides, HighlightOccurrences = HighlightOccurrences,
         ControlClickNavigation = ControlClickNavigation, CompleteWhileTyping = CompleteWhileTyping,
         ShowNavigationBar = ShowNavigationBar,

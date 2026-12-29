@@ -648,6 +648,15 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
         var result = await _workspace.GetQuickInfoAsync(new(State.Path, Math.Clamp(offset, 0, State.Content.Length), version), token);
         return result is not null && result.Version == version && version == State.Version ? result : null;
     }
+    /// <summary>Where the C# symbol at an offset is used in this file; nothing when no symbol is named there, or the text has changed meanwhile.</summary>
+    public async Task<IReadOnlyList<SymbolUse>> SymbolUsesAsync(int offset, CancellationToken token = default)
+    {
+        if (!IsCSharp || IsReadOnly || _disposed || !_workspace.IsConnected) return [];
+        await SyncAsync(token);
+        var version = State.Version;
+        var result = await _workspace.GetSymbolUsesAsync(new(State.Path, Math.Clamp(offset, 0, State.Content.Length), version), token);
+        return result is not null && result.Version == version && version == State.Version ? result.Uses : [];
+    }
     public async Task<XamlHoverInfo?> HoverAsync(int offset, CancellationToken token = default)
     {
         if (!IsXaml || _disposed || !_workspace.IsConnected || _xamlContextUnavailable is not null) return null;

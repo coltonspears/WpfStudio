@@ -430,21 +430,21 @@ internal sealed class MultiCaretLayer : IBackgroundRenderer
             if (Math.Max(_extras[middle].Anchor.Offset, _extras[middle].Caret.Offset) < first) low = middle + 1; else high = middle;
         }
         var area = _owner.TextArea;
-        var selections = new BackgroundGeometryBuilder { AlignToWholePixels = true, CornerRadius = area.SelectionCornerRadius };
+        var selections = new BackgroundGeometryBuilder { AlignToWholePixels = true, CornerRadius = SelectionRenderer.CornerRadius };
         var carets = new List<Rect>();
         for (int i = low; i < _extras.Count; i++)
         {
             int anchor = _extras[i].Anchor.Offset, caret = _extras[i].Caret.Offset;
             int start = Math.Min(anchor, caret), end = Math.Max(anchor, caret);
             if (start > last) break;
-            if (end > start) selections.AddSegment(textView, new TextSegment { StartOffset = start, EndOffset = end });
+            if (end > start) TextRows.AddSelected(selections, textView, new TextSegment { StartOffset = start, EndOffset = end });
             if (caret < first || caret > last) continue;
             var position = new TextViewPosition(document.GetLocation(caret));
-            var top = textView.GetVisualPosition(position, VisualYPosition.LineTop) - textView.ScrollOffset;
-            var bottom = textView.GetVisualPosition(position, VisualYPosition.LineBottom) - textView.ScrollOffset;
+            var top = textView.GetVisualPosition(position, VisualYPosition.TextTop) - textView.ScrollOffset;
+            var bottom = textView.GetVisualPosition(position, VisualYPosition.TextBottom) - textView.ScrollOffset;
             carets.Add(new Rect(Math.Round(top.X), top.Y, SystemParameters.CaretWidth, Math.Max(1, bottom.Y - top.Y)));
         }
-        if (selections.CreateGeometry() is { } geometry) drawingContext.DrawGeometry(area.SelectionBrush, null, geometry);
+        if (selections.CreateGeometry() is { } geometry) drawingContext.DrawGeometry(_owner.TryFindResource("EditorSelectionBrush") as Brush, null, geometry);
         var brush = area.Caret.CaretBrush ?? (Brush)textView.GetValue(TextBlock.ForegroundProperty);
         foreach (var rect in carets) drawingContext.DrawRectangle(brush, null, rect);
     }

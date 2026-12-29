@@ -20,8 +20,12 @@ public sealed partial class EditorSurface
     private EditorTyping _typing = null!;
     private EditorGuides _guides = null!;
 
+    /// <summary>Where the name at the caret is used in this file.</summary>
+    internal SymbolUseMarks Uses { get; private set; } = null!;
+
     private void InitializeEditing()
     {
+        Uses = new SymbolUseMarks(this);
         _guides = new EditorGuides(this);
         // After the completion handler, which holds commands back while an accepted completion is still being applied.
         CommandManager.AddPreviewExecutedHandler(TextArea, OnEditingCommand);

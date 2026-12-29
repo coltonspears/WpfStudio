@@ -58,5 +58,12 @@ public sealed class EditorTextCommandTests
     [InlineData("the last|", TextCommand.JoinLines)]
     [InlineData("a | b", TextCommand.Uppercase)]
     [InlineData("no brackets|", TextCommand.MatchingBracket)]
+    [InlineData("|", TextCommand.NextUse)]
     public Task SaysWhenThereIsNothingToActOn(string source, TextCommand command) => RunAsync("None.cs", source, command, source, runs: false);
+
+    [Theory]
+    [InlineData("na|me names name", TextCommand.NextUse, "name names |name")]
+    [InlineData("name names name|", TextCommand.NextUse, "|name names name")]
+    [InlineData("na|me names name", TextCommand.PreviousUse, "name names |name")]
+    public Task GoesToTheSameWordInAFileWithoutSymbols(string source, TextCommand command, string expected) => RunAsync("Words.json", source, command, expected);
 }

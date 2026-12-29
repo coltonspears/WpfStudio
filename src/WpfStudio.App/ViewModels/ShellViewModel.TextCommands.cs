@@ -54,6 +54,7 @@ public sealed partial class ShellViewModel
         TextCommand.MatchingBracket or TextCommand.SelectToMatchingBracket => "There is no bracket or tag around the caret",
         TextCommand.Uppercase or TextCommand.Lowercase => "Select text, or put the caret in a word, to change its case",
         TextCommand.JoinLines => "There is no line below to join",
+        TextCommand.NextUse or TextCommand.PreviousUse => "The caret is at no name that is used elsewhere in this file",
         _ => "Select the lines first",
     };
 
@@ -65,6 +66,8 @@ public sealed partial class ShellViewModel
         yield return Command("View", "White space", ToggleEditorOptionCommand, nameof(EditorPreferences.ShowWhitespace), "Ctrl+R, Ctrl+W", detail: Editor.ShowWhitespace ? "On" : "Off");
         yield return Entry(TextCommand.MatchingBracket, "Go to the matching bracket or tag", "Between the brackets of a pair, or the tags of an element; from inside a block, to where it opens", "Ctrl+]");
         yield return Entry(TextCommand.SelectToMatchingBracket, "Select to the matching bracket or tag", "", "Ctrl+Shift+]");
+        yield return Entry(TextCommand.NextUse, "Next use of the name at the caret", "In this file; in C# only what is the same symbol", "Ctrl+Shift+Down");
+        yield return Entry(TextCommand.PreviousUse, "Previous use of the name at the caret", "In this file; in C# only what is the same symbol", "Ctrl+Shift+Up");
         yield return Entry(TextCommand.JoinLines, "Join lines", "The selected lines become one, or the caret's line takes in the next", "Shift+Alt+L, Shift+Alt+J");
         yield return Entry(TextCommand.SortLines, "Sort the selected lines", "A to Z", "Shift+Alt+L, Shift+Alt+S");
         yield return Entry(TextCommand.SortLinesDescending, "Sort the selected lines, Z to A", "");

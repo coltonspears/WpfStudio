@@ -49,6 +49,7 @@ public sealed partial class EditorSurface
         }
         Brackets.ApplyPreferences();
         Spelling.ApplyPreferences();
+        Uses.Reset();
         _guides.Refresh(); // Bracket, occurrence and indentation guides each have a setting.
     }
 

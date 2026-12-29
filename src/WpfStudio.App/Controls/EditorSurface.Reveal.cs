@@ -11,7 +11,7 @@ public sealed partial class EditorSurface
     /// Shows the caret with the code around it: in the middle when its line was out of view or at the very edge, and without
     /// scrolling when it was well in view.
     /// </summary>
-    private void RevealCaret()
+    internal void RevealCaret()
     {
         CentreCaretUnlessInView();
         TextArea.Caret.BringCaretToView();

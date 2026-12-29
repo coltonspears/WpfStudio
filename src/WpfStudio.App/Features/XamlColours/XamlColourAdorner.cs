@@ -266,13 +266,8 @@ internal sealed class XamlColourAdorner
             int index = adorner.IndexAtOrAfter(offset);
             if (index >= swatches.Count || swatches[index].Start != offset || offset == _emittedAt) return null;
             _emittedAt = offset;
-            return new SwatchElement(adorner.CreateSwatch(swatches[index]));
+            return new BaselineNote(adorner.CreateSwatch(swatches[index]));
         }
-    }
-
-    private sealed class SwatchElement(UIElement element) : InlineObjectElement(0, element)
-    {
-        public override int GetNextCaretPosition(int visualColumn, System.Windows.Documents.LogicalDirection direction, CaretPositioningMode mode) => -1;
     }
 
     // ------------------------------------------------------------------ The picker

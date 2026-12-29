@@ -69,6 +69,8 @@ public sealed record Palette
         ("BracketLevel2Brush",    "#C58FDB", "#8A3D9E"),
         ("BracketLevel3Brush",    "#6FB2E8", "#1E6894"),
         ("OccurrenceBrush",       "#31343F", "#E4E6EE"),
+        // Where the name at the caret is given a value.
+        ("OccurrenceWriteBrush",  "#4A313E", "#F6DCE5"),
         // What Find in file matched: warmer than the selection and the occurrences, and dim enough for the text to read.
         ("FindMatchBrush",        "#5C4A1A", "#FBE2A0"),
         ("IndentGuideBrush",      "#2A2C33", "#E6E7EC"),
