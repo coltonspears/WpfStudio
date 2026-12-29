@@ -37,8 +37,24 @@ public sealed record EditorSettings
     public bool SmartBackspace { get; init; } = true;
     /// <summary>Pasted lines of C# and XAML are moved to the indentation of the line they are pasted on.</summary>
     public bool IndentPastedLines { get; init; } = true;
+    /// <summary>A C# statement is formatted as its semicolon is typed, and a block as its closing brace is.</summary>
+    public bool FormatWhileTyping { get; init; } = true;
+    /// <summary>Changing the name in one tag of a XAML element changes it in the other.</summary>
+    public bool LinkXamlTags { get; init; } = true;
+    /// <summary>C# pasted from another file of the solution brings the usings it needs.</summary>
+    public bool AddUsingsOnPaste { get; init; } = true;
+    /// <summary>The message of an error or warning stands after the end of its line.</summary>
+    public bool ShowProblemsInLines { get; init; }
+    /// <summary>Words of comments, Markdown and the texts of XAML that no dictionary knows are underlined.</summary>
+    public bool CheckSpelling { get; init; }
+    /// <summary>Three slashes above a C# declaration become a documentation comment with its parameters.</summary>
+    public bool FillDocumentationComments { get; init; } = true;
     public bool HighlightMatchingBrackets { get; init; } = true;
+    /// <summary>Each pair of brackets has a colour by how deep it is nested.</summary>
+    public bool ColourBracketPairs { get; init; } = true;
     public bool ShowIndentationGuides { get; init; } = true;
+    /// <summary>With the caret in a C# name, its uses in the file are marked.</summary>
+    public bool HighlightUses { get; init; } = true;
     /// <summary>Other occurrences of the selected word are marked.</summary>
     public bool HighlightOccurrences { get; init; } = true;
     /// <summary>Ctrl+Click on a name goes to its definition.</summary>
@@ -51,6 +67,8 @@ public sealed record EditorSettings
     public bool ShowMarkerBar { get; init; } = true;
     /// <summary>A bar above C# and XAML editors lists the file's types and members, or the caret's element path.</summary>
     public bool ShowNavigationBar { get; init; } = true;
+    /// <summary>A click on a file in Solution Explorer shows it in a preview tab, which the next one takes over.</summary>
+    public bool PreviewOnClick { get; init; }
     /// <summary>A change to project files on disk refreshes the project model without asking.</summary>
     public bool AutoRefreshProject { get; init; } = true;
     /// <summary>What a Markdown file opens in: the choice last made for one.</summary>

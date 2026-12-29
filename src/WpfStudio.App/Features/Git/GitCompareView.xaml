@@ -4,7 +4,7 @@
  xmlns:git="clr-namespace:WpfStudio.Core.Git;assembly=WpfStudio.Core">
  <!-- DataContext: GitViewModel.Compare. -->
  <Grid>
-  <Grid.ColumnDefinitions><ColumnDefinition Width="340" MinWidth="240"/><ColumnDefinition Width="5"/><ColumnDefinition Width="*" MinWidth="320"/></Grid.ColumnDefinitions>
+  <Grid.ColumnDefinitions><ColumnDefinition Width="27*" MinWidth="220"/><ColumnDefinition Width="5"/><ColumnDefinition Width="73*" MinWidth="260"/></Grid.ColumnDefinitions>
   <DockPanel Margin="10,10,8,8">
    <TextBlock DockPanel.Dock="Top" Text="COMPARE THE WORKING TREE WITH" Style="{StaticResource SectionLabel}" Margin="0,0,0,6"/>
    <DockPanel DockPanel.Dock="Top">

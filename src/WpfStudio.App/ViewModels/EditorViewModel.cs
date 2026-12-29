@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using WpfStudio.App.Controls.Editor;
 using WpfStudio.CodeAssist;
 using WpfStudio.Contracts;
 using WpfStudio.Contracts.Diagnostics;
@@ -16,7 +17,9 @@ using XamlOutline = WpfStudio.Workspace.Xaml.XamlOutline;
 
 namespace WpfStudio.App.ViewModels;
 
-public enum EditorAction { Definition, Implementation, References, RunTest, DebugTest, Rename, Format, OrganizeUsings, UseVar, UseExplicitType, ToggleBreakpoint, BreakpointSettings, BreakpointCondition, BreakpointHitCount, BreakpointLogMessage, AddWatch, DisableBreakpoint, ShowBreakpoints, SwitchRelated, InsertProperty, InsertCommand, InsertSnippet, SendToAgent, OpenDesigner, Callers, RunToCursor }
+/// <summary>The new name for a symbol, and whether to show every change before making it.</summary>
+public sealed record RenameAnswer(string Name, bool Review);
+public enum EditorAction { SafeDelete, CopyWebLink, OpenWebLink, CopyPathWithLine, CopyQualifiedName, LineHistory, Definition, TypeDefinition, Implementation, References, RunTest, DebugTest, Rename, Format, OrganizeUsings, UseVar, UseExplicitType, ToggleBreakpoint, BreakpointSettings, BreakpointCondition, BreakpointHitCount, BreakpointLogMessage, AddWatch, PinValue, DisableBreakpoint, ShowBreakpoints, SwitchRelated, InsertProperty, InsertCommand, InsertSnippet, SendToAgent, OpenDesigner, Callers, RunToCursor }
 public sealed record BreakpointMarker(int Line, bool Enabled, bool Bound, string Condition, string Status, string HitCondition = "", string LogMessage = "")
 {
     public bool IsTracepoint => LogMessage.Length > 0;
@@ -134,15 +137,36 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
     public int SelectionStart { get; private set; }
     public int SelectionLength { get; private set; }
     public string SelectedText => State.Content.Substring(Math.Clamp(SelectionStart, 0, State.Content.Length), Math.Clamp(SelectionLength, 0, State.Content.Length - Math.Clamp(SelectionStart, 0, State.Content.Length)));
-    public void UpdateSelection(int start, int length)
+
+    /// <summary>How much is selected, as the status bar says it beside the caret's place; empty when nothing is.</summary>
+    [ObservableProperty]
+    public partial string SelectionSize { get; private set; } = "";
+
+    /// <param name="inBox">For a selected box, the characters inside it; the range reaches from its first to its last corner.</param>
+    public void UpdateSelection(int start, int length, int? inBox = null)
     {
         if (SelectionStart != start || SelectionLength != length)
         {
             Interlocked.Increment(ref _selectionRevision);
             ClearQuickFixes();
         }
-        SelectionStart = start; SelectionLength = length; ContextChanged?.Invoke();
+        SelectionStart = start; SelectionLength = length;
+        SelectionSize = SizeOfSelection(inBox);
+        ContextChanged?.Invoke();
     }
+
+    /// <summary>A line break counts as one character, and a selection that ends with one does not reach into the next line.</summary>
+    private string SizeOfSelection(int? inBox)
+    {
+        string text = State.Content;
+        int start = Math.Clamp(SelectionStart, 0, text.Length);
+        var selected = text.AsSpan(start, Math.Clamp(SelectionLength, 0, text.Length - start));
+        if (selected.IsEmpty) return "";
+        int lines = selected.Count('\n') + (selected[^1] == '\n' && inBox is null ? 0 : 1);
+        int characters = inBox ?? selected.Length - selected.Count("\r\n");
+        return lines == 1 ? $"({characters:N0} selected)" : $"({lines:N0} lines, {characters:N0} selected)";
+    }
+
     internal long QuickFixContextRevision => Volatile.Read(ref _quickFixContextRevision);
     internal long SelectionRevision => Volatile.Read(ref _selectionRevision);
     public event Action<int>? BreakpointRequested;
@@ -254,9 +278,9 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
         ReferenceCounts?.Remember(State.Path, State.Content, result.Entries);
         CodeLensChanged?.Invoke();
     }
-    /// <summary>Asks the editor to collapse (true) or expand (false) every folding.</summary>
-    public event Action<bool>? FoldingRequested;
-    public void SetAllFolded(bool folded) => FoldingRequested?.Invoke(folded);
+    /// <summary>Asks the editor to fold what is given, and to open the rest.</summary>
+    public event Action<FoldScope>? FoldingRequested;
+    public void Fold(FoldScope scope) => FoldingRequested?.Invoke(scope);
     [ObservableProperty] public partial string LanguageStatus { get; set; } = "";
     private const string LoadingStatus = "Loading language services…";
     private void NavigateToLine(int line)
@@ -269,14 +293,36 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
     }
     public void Navigate(int offset) { Preview?.RevealSource(); RestoreCaret(offset); }
     /// <summary>Puts the caret back where it was. Unlike <see cref="Navigate"/> it leaves a preview shown instead of the text as it is: nobody asked to see the place.</summary>
-    public void RestoreCaret(int offset) { State.CaretOffset = Math.Clamp(offset, 0, State.Content.Length); NavigationRequested?.Invoke(); }
+    public void RestoreCaret(int offset)
+    {
+        PlaceCaret(Math.Clamp(offset, 0, State.Content.Length));
+        NavigationRequested?.Invoke();
+    }
+    /// <summary>
+    /// Sets the caret with its line and column. The editor reports them too, but the one of a tab that has just been opened only
+    /// attaches a moment later, and until then the status bar, F9 and the rest would go by the line the caret was in before.
+    /// </summary>
+    private void PlaceCaret(int offset)
+    {
+        var before = State.Content.AsSpan(0, offset);
+        int line = 1, start = 0;
+        // The line breaks AvalonEdit counts: CR LF, LF or CR.
+        for (int at; (at = before[start..].IndexOfAny('\r', '\n')) >= 0; line++)
+        {
+            int next = start + at + 1;
+            if (before[next - 1] == '\r' && next < State.Content.Length && State.Content[next] == '\n') next++;
+            if (next > offset) break;
+            start = next;
+        }
+        ReportCaret(line, offset - start + 1, offset);
+    }
     public void RestoreSelection(int caret, int start, int length)
     {
         Preview?.RevealSource();
         start = Math.Clamp(start, 0, State.Content.Length);
         length = Math.Clamp(length, 0, State.Content.Length - start);
         caret = Math.Clamp(caret, 0, State.Content.Length);
-        State.CaretOffset = caret;
+        PlaceCaret(caret);
         UpdateSelection(start, length);
         SelectionRequested?.Invoke(new(caret, start, length));
     }
@@ -294,9 +340,21 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
     /// </summary>
     public Func<WpfStudio.Core.Text.CodeSnippet, string?, bool>? MemberSnippetInserter { get; set; }
     public bool InsertMember(WpfStudio.Core.Text.CodeSnippet snippet, string? requiredUsing = null) => !IsReadOnly && MemberSnippetInserter?.Invoke(snippet, requiredUsing) == true;
+    /// <summary>
+    /// Set by the attached editor: asks for a new name over the one at an offset, and answers null when it is to stay. Without an
+    /// editor on screen the shell asks in a dialog.
+    /// </summary>
+    public Func<int, string, Task<RenameAnswer?>>? NamePrompter { get; set; }
     /// <summary>Asks the attached editor to select the next larger piece of syntax (true) or go back to the one before it (false).</summary>
     public event Action<bool>? SelectionResizeRequested;
     public void ResizeSelection(bool extend) => SelectionResizeRequested?.Invoke(extend);
+    /// <summary>Set by the attached editor: runs a command of Edit > Lines and case. False when it had nothing to act on.</summary>
+    public Func<WpfStudio.App.Controls.TextCommand, bool>? TextCommandRunner { get; set; }
+    /// <summary>The view of this file that was used last, of the two a split tab has.</summary>
+    internal WpfStudio.App.Controls.EditorSurface? LeadingEditor { get; set; }
+    /// <summary>Where a second view of the file is shown in its tab.</summary>
+    [ObservableProperty]
+    public partial WpfStudio.App.Controls.SecondView SecondView { get; set; }
     /// <summary>The pieces of code or markup around a selection. Empty for other text, and while the worker cannot answer: words, brackets and lines still are there to select.</summary>
     internal async Task<IReadOnlyList<TextRange>> SelectionRangesAsync(int start, int length, CancellationToken token = default)
     {
@@ -305,6 +363,32 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
         if (!IsCSharp || !_workspace.IsConnected) return [];
         try { return (await _workspace.GetSelectionRangesAsync(new(State.Path, text, start, length), token)).Select(range => new TextRange(range.Start, range.Length)).ToArray(); }
         catch (Exception) when (!token.IsCancellationRequested) { return []; }
+    }
+    /// <summary>The namespaces that a piece of this file's C# needs usings for elsewhere. None while the worker cannot tell.</summary>
+    internal async Task<IReadOnlyList<string>> UsedNamespacesAsync(int start, int length, CancellationToken token = default)
+    {
+        if (!IsCSharp || !_workspace.IsConnected) return [];
+        try
+        {
+            return await _workspace.GetUsedNamespacesAsync(new(State.Path, State.Content, start, length), token);
+        }
+        catch (Exception) when (!token.IsCancellationRequested)
+        {
+            return [];
+        }
+    }
+    /// <summary>Those of the namespaces that the code at an offset of this file has no using for.</summary>
+    internal async Task<IReadOnlyList<string>> MissingUsingsAsync(int offset, IReadOnlyList<string> namespaces, CancellationToken token = default)
+    {
+        if (!IsCSharp || !_workspace.IsConnected) return [];
+        try
+        {
+            return await _workspace.GetMissingUsingsAsync(new(State.Path, State.Content, offset, namespaces), token);
+        }
+        catch (Exception) when (!token.IsCancellationRequested)
+        {
+            return [];
+        }
     }
     /// <summary>The types and members, or the named elements and resources, this file declares; null when its language has none or the worker is needed and away.</summary>
     internal async Task<IReadOnlyList<OutlineEntry>?> OutlineAsync(CancellationToken token = default) =>
@@ -390,6 +474,8 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
     {
         if (_disposed) return Task.CompletedTask;
         if (countsChanged) _codeLensDue = true;
+        // Not after an edit: the navigation bar waits for a pause in typing by itself.
+        if (!debounce) CatchUpNavigation();
         if (State.Extension == ".xaml")
         {
             _analysisWork.Cancel();
@@ -506,7 +592,7 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
             }
             token.ThrowIfCancellationRequested();
             if (!IsCurrentAnalysis(version, semanticRevision, resources.Generation, token)) return new(version, offset, 0, []);
-            return _xaml.Complete(State.Path, text, offset, version);
+            return await Task.Run(() => _xaml.Complete(State.Path, text, offset, version), token);
         }
         if (State.Extension != ".cs" || !_workspace.IsConnected) return new(State.Version, offset, 0, []);
         await SyncAsync(token);
@@ -549,6 +635,13 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
     public Func<string, CancellationToken, Task<WpfStudio.Runtime.Debugging.DebugVariableViewModel?>>? DataTipValueEvaluator { get; set; }
     /// <summary>Adds an expression to the debugger's watches, from a data tip; set by the shell.</summary>
     public Func<string, Task>? DataTipWatch { get; set; }
+
+    /// <summary>Keeps an expression's value shown on a 1-based line, or takes it off, from a data tip; set by the shell. Answers whether it is kept now.</summary>
+    public Func<string, int, Task<bool>>? DataTipPin { get; set; }
+
+    /// <summary>Whether an expression's value is kept on a 1-based line; set by the shell.</summary>
+    public Func<string, int, bool>? IsValuePinned { get; set; }
+
     public async Task<WpfStudio.Runtime.Debugging.DebugVariableViewModel?> DataTipValueAsync(int offset, CancellationToken token = default)
     {
         if (DataTipValueEvaluator is not { } evaluate || DebugExpressionAt(offset) is not { } expression) return null;
@@ -578,6 +671,38 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
         var version = State.Version;
         var result = await _workspace.GetQuickInfoAsync(new(State.Path, Math.Clamp(offset, 0, State.Content.Length), version), token);
         return result is not null && result.Version == version && version == State.Version ? result : null;
+    }
+    /// <summary>
+    /// What to change to format the statement or block that the character before an offset has completed. Text typed after it meanwhile
+    /// changes nothing about that, so a question that it has overtaken is asked again.
+    /// </summary>
+    public async Task<IReadOnlyList<TextEdit>> FormatTypedAsync(int offset, CancellationToken token = default)
+    {
+        if (!IsCSharp || IsReadOnly || _disposed || !_workspace.IsConnected) return [];
+        for (int attempt = 0; attempt < 5; attempt++)
+        {
+            var version = State.Version;
+            try
+            {
+                await SyncAsync(token);
+                return await _workspace.FormatTypedAsync(new(State.Path, offset, version), token);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                // A file outside the loaded projects stays as it was typed.
+                if (version == State.Version || _disposed) return [];
+            }
+        }
+        return [];
+    }
+    /// <summary>Where the C# symbol at an offset is used in this file; nothing when no symbol is named there, or the text has changed meanwhile.</summary>
+    public async Task<IReadOnlyList<SymbolUse>> SymbolUsesAsync(int offset, CancellationToken token = default)
+    {
+        if (!IsCSharp || IsReadOnly || _disposed || !_workspace.IsConnected) return [];
+        await SyncAsync(token);
+        var version = State.Version;
+        var result = await _workspace.GetSymbolUsesAsync(new(State.Path, Math.Clamp(offset, 0, State.Content.Length), version), token);
+        return result is not null && result.Version == version && version == State.Version ? result.Uses : [];
     }
     public async Task<XamlHoverInfo?> HoverAsync(int offset, CancellationToken token = default)
     {

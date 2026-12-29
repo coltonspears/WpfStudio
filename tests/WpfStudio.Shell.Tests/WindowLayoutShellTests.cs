@@ -37,16 +37,6 @@ public sealed class WindowLayoutShellTests
     private static string WithDocuments(string layout, params string[] paths) =>
         layout.Replace("<LayoutDocument Title=\"Start\" ContentId=\"Welcome\" />", string.Concat(paths.Select(path => $"<LayoutDocument Title=\"{Path.GetFileName(path)}\" ContentId=\"{path}\" />")), StringComparison.Ordinal);
 
-    private static async Task UntilAsync(Func<bool> condition, string what)
-    {
-        var deadline = DateTime.UtcNow.AddSeconds(30);
-        while (!condition())
-        {
-            if (DateTime.UtcNow > deadline) throw new TimeoutException("Still waiting for " + what);
-            await Task.Delay(10);
-        }
-    }
-
     [Fact]
     public Task SavingAsAndApplyingALayoutBringsItsPanesBackAndKeepsTheOpenTabs() => ShellTestContext.OnUiThreadAsync(async context =>
     {

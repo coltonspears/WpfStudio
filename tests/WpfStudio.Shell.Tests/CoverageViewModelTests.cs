@@ -72,7 +72,7 @@ public sealed class CoverageViewModelTests
         Assert.Same(file, editor.Coverage);
 
         // It is kept for next time, outside the repository.
-        await WaitForAsync(() => File.Exists(Path.Combine(new CoverageStore(Path.Combine(test.Root, "state")).FolderFor(project), "coverage.json")));
+        await UntilAsync(() => File.Exists(Path.Combine(new CoverageStore(Path.Combine(test.Root, "state")).FolderFor(project), "coverage.json")));
 
         // A plain run leaves coverage alone; Clear removes it everywhere.
         await shell.TestCommand.ExecuteAsync(null);
@@ -82,10 +82,4 @@ public sealed class CoverageViewModelTests
         Assert.Null(editor.Coverage);
         Assert.False(File.Exists(Path.Combine(new CoverageStore(Path.Combine(test.Root, "state")).FolderFor(project), "coverage.json")));
     });
-
-    private static async Task WaitForAsync(Func<bool> condition)
-    {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
-        while (!condition()) await Task.Delay(20, timeout.Token);
-    }
 }

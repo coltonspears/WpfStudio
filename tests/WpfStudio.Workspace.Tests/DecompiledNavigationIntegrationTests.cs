@@ -41,6 +41,49 @@ public sealed class DecompiledNavigationIntegrationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task TheTypeOfAVariableIsFoundInTheSolutionOrDecompiled()
+    {
+        const string code = """
+            using System.Collections.Generic;
+            using System.Threading.Tasks;
+            class Order { }
+            class Shop
+            {
+                Order? last;
+                List<Order> Orders => [];
+                Task<Order[]> LoadAsync() => null!;
+                void Clear() { }
+                void Run(Dictionary<string, Order> byName, IEnumerable<int> numbers)
+                {
+                    var first = Orders[0];
+                    var loading = LoadAsync();
+                    foreach (var pair in byName) { }
+                    Clear();
+                }
+            }
+            """;
+        await using var engine = new WorkspaceClient();
+        await engine.LoadAsync(new LoadWorkspaceRequest(Project));
+        Assert.True((await engine.UpdateDocumentAsync(new(Use, code, 1, Analyze: false))).Accepted);
+        Task<DecompiledSourceResult> TypeAt(string text) =>
+            engine.GetDecompiledSourceAsync(new(Use, code.IndexOf(text, StringComparison.Ordinal) + 1, 1, Decompile: false) { OfType = true });
+
+        // Of a list, an array or a task it is what is inside, as long as that is written here.
+        foreach (var name in new[] { "last;", "Orders =>", "LoadAsync() =>", "byName,", "first =", "loading =", "pair in" })
+        {
+            var result = await TypeAt(name);
+            Assert.True(result.Locations is [{ Line: 3 }], $"{name}: {result.Status} {string.Join(", ", result.Locations)}");
+        }
+
+        var numbers = await TypeAt("numbers)");
+        Assert.True(numbers.Pending, numbers.Status);
+        Assert.Equal("System.Collections.Generic.IEnumerable", numbers.TypeName);
+        var nothing = await TypeAt("Clear() {");
+        Assert.Empty(nothing.Locations);
+        Assert.Equal("This method returns nothing, so there is no type to go to.", nothing.Status);
+    }
+
+    [Fact]
     public async Task EnumerableWhereOpensTheDecompiledImplementationAndContinuesFromIt()
     {
         await using var engine = new WorkspaceClient();
@@ -72,6 +115,13 @@ public sealed class DecompiledNavigationIntegrationTests : IAsyncLifetime
         Assert.Contains(Path.DirectorySeparatorChar + "shared" + Path.DirectorySeparatorChar, header, StringComparison.Ordinal);
         // A reference assembly decompiles to bodies of "throw null".
         Assert.DoesNotContain("throw null", text, StringComparison.Ordinal);
+
+        // Its IL is read from the same assembly.
+        var disassembled = await engine.GetIntermediateLanguageAsync(new(location.Path, location.Start + 2, 1));
+        Assert.True(disassembled.Path is not null, disassembled.Status);
+        var instructions = await File.ReadAllTextAsync(disassembled.Path);
+        Assert.StartsWith("// System.Linq.Enumerable.Where", instructions, StringComparison.Ordinal);
+        Assert.Contains("cil managed", instructions, StringComparison.Ordinal);
 
         // Again: the cached file, with no need to decompile.
         var again = await engine.GetDecompiledSourceAsync(new(Use, where, 1, Decompile: false));

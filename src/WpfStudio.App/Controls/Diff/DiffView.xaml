@@ -4,7 +4,7 @@
  <UserControl.Resources>
   <Style x:Key="SegmentLeft" TargetType="RadioButton">
    <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
-   <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+   <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
     <Border x:Name="Chrome" Background="Transparent" CornerRadius="5" Padding="7,0" Height="24" Margin="1">
      <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -39,6 +39,8 @@
      <TextBlock x:Name="ChangeText" Foreground="{DynamicResource MutedBrush}" FontSize="11" VerticalAlignment="Center" Margin="4,0,8,0"/>
      <ToggleButton x:Name="WholeFileToggle" IsChecked="{Binding ShowWholeFile, ElementName=Root}" Style="{StaticResource ToolbarToggle}" c:Ui.Icon="Expand" Content="Whole file"
                    ToolTip="Show the whole file instead of changes with 3 lines of context" AutomationProperties.Name="Show whole file"/>
+     <ToggleButton x:Name="WhitespaceToggle" IsChecked="{Binding IgnoreWhitespace, ElementName=Root}" Style="{StaticResource ToolbarToggle}" c:Ui.Icon="WhiteSpace" Margin="4,0,0,0"
+                   ToolTip="Ignore changes in white space: indentation, spaces at the end of lines and between words" AutomationProperties.Name="Ignore changes in white space"/>
      <Border Background="{DynamicResource EditorBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="6" Margin="6,0,0,0">
       <StackPanel Orientation="Horizontal">
        <RadioButton x:Name="SideBySideOption" Content="Split" c:Ui.Icon="SplitView" Style="{StaticResource SegmentLeft}" ToolTip="Side by side" AutomationProperties.Name="Side by side diff"

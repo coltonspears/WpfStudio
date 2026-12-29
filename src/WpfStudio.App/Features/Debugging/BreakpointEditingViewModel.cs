@@ -59,7 +59,11 @@ public sealed partial class BreakpointEditingViewModel : ObservableObject, IDisp
         foreach (var added in _debugger.Breakpoints.Where(b => !_observed.Contains(b))) { added.PropertyChanged += BreakpointChanged; _observed.Add(added); }
         RefreshMarkers();
     }
-    private void BreakpointChanged(object? sender, PropertyChangedEventArgs e) => RefreshMarkers();
+    private void BreakpointChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        // An edit can move many at once; whoever moves them refreshes the markers once.
+        if (e.PropertyName is not (nameof(BreakpointViewModel.Line) or nameof(BreakpointViewModel.Path))) RefreshMarkers();
+    }
 
     /// <summary>Rebuilds every open editor's breakpoint margin from the debugger's list; call after opening a document.</summary>
     public void RefreshMarkers()
@@ -116,6 +120,26 @@ public sealed partial class BreakpointEditingViewModel : ObservableObject, IDisp
         await _debugger.AddWatchAsync(expression);
         _debugger.SelectedTab = WatchesTab; _messenger.Send(new ShowToolMessage(Workbenches.Debugger));
     });
+
+    /// <summary>Keeps the value of the expression at the caret on its line while paused, or takes it off again.</summary>
+    [RelayCommand]
+    private Task PinValueAsync() => _host.GuardAsync(async () =>
+    {
+        if (_host.ActiveDocument is not { IsCSharp: true } document || document.DebugExpressionAt(document.State.CaretOffset) is not { } expression)
+        {
+            _host.ReportStatus("Place the caret on a variable or member, or select an expression, to pin its value to the line");
+            return;
+        }
+        await TogglePinAsync(document.State.Path, document.State.CaretLine, expression);
+    });
+
+    /// <summary>Keeps an expression's value on a line, or takes it off, and says so. True when it is kept now.</summary>
+    public async Task<bool> TogglePinAsync(string path, int line, string expression)
+    {
+        bool pinned = await _debugger.TogglePinAsync(path, line, expression);
+        _host.ReportStatus(pinned ? $"{expression} stays on line {line}: its value shows there whenever the debugger stops in this member" : $"{expression} is no longer pinned to line {line}");
+        return pinned;
+    }
 
     [RelayCommand] private Task DisableAsync() => _host.GuardAsync(async () =>
     {

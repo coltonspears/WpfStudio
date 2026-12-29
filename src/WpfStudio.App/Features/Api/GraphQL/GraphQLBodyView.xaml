@@ -102,7 +102,7 @@
       </Border>
     </Grid>
 
-    <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Stretch" Background="Transparent" />
+    <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch" Background="Transparent" />
 
     <Border Grid.Column="2" Style="{StaticResource EditorFrame}" Background="{DynamicResource SurfaceBrush}">
       <DockPanel>

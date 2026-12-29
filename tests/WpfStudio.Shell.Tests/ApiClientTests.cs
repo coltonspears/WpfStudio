@@ -148,12 +148,12 @@ public sealed class ApiClientTests : IAsyncLifetime
         tab.GenerateModelsCommand.Execute(null);
 
         var generator = client.CodeGenerator;
-        await WaitForAsync(() => generator.IsOpen && generator.Preview.Contains("class CreatePetRequest", StringComparison.Ordinal));
+        await UntilAsync(() => generator.IsOpen && generator.Preview.Contains("class CreatePetRequest", StringComparison.Ordinal));
         Assert.Equal(CodeSource.Sample, generator.Source);
         Assert.Contains("[JsonPropertyName(\"name\")]", generator.Preview, StringComparison.Ordinal);
 
         generator.Framework = JsonFramework.NewtonsoftJson;
-        await WaitForAsync(() => generator.Preview.Contains("[JsonProperty(\"name\")]", StringComparison.Ordinal));
+        await UntilAsync(() => generator.Preview.Contains("[JsonProperty(\"name\")]", StringComparison.Ordinal));
         generator.Layout = FileLayout.FilePerType;
         generator.OutputDirectory = Path.Combine(_root, "Models");
         generator.FileName = "Pets.cs";
@@ -178,19 +178,19 @@ public sealed class ApiClientTests : IAsyncLifetime
         tab.Body = """{ "id": 1 }""";
         tab.GenerateModelsCommand.Execute(null);
         var generator = client.CodeGenerator;
-        await WaitForAsync(() => generator.IsOpen);
+        await UntilAsync(() => generator.IsOpen);
 
         // The program's project first: its namespace is the one the generator starts with.
         Assert.Equal(["Shop.App.Models", "Shop.Core.Models"], generator.NamespaceChoices.Items);
         Assert.Equal("Shop.App.Models", generator.NamespaceChoices.Text);
         generator.NamespaceChoices.Text = "Shop.Contracts";
         Assert.Equal("Shop.Contracts", generator.Namespace);
-        await WaitForAsync(() => generator.Preview.Contains("namespace Shop.Contracts", StringComparison.Ordinal));
+        await UntilAsync(() => generator.Preview.Contains("namespace Shop.Contracts", StringComparison.Ordinal));
 
         // A namespace typed before is kept when the generator opens again, beside the same list.
         await generator.CloseCommand.ExecuteAsync(null);
         tab.GenerateModelsCommand.Execute(null);
-        await WaitForAsync(() => generator.IsOpen);
+        await UntilAsync(() => generator.IsOpen);
         Assert.Equal("Shop.Contracts", generator.NamespaceChoices.Text);
         Assert.Equal(["Shop.App.Models", "Shop.Core.Models"], generator.NamespaceChoices.Items);
     }
@@ -468,15 +468,6 @@ public sealed class ApiClientTests : IAsyncLifetime
             try { await _loop; }
             catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException or SocketException or IOException) { }
             _stop.Dispose();
-        }
-    }
-
-    private static async Task WaitForAsync(Func<bool> condition)
-    {
-        for (var waited = 0; !condition(); waited += 25)
-        {
-            if (waited > 10_000) throw new TimeoutException("The condition did not become true.");
-            await Task.Delay(25);
         }
     }
 

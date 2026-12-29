@@ -19,25 +19,31 @@ namespace WpfStudio.App.Controls.Editor;
 /// Git change margin, and in C# a row above each type and member with its reference counts and Git history. The
 /// row is part of the declaration's first line, so nothing clickable sits beside the code itself.
 /// <para>
-/// The rows are there from the first time a file is drawn. Until the language worker says what they read, they hold faint bars
-/// where the text will be, above the declarations <see cref="CSharpDeclarations"/> finds, so the code stays where it is.
+/// The rows are there from the first time a file is drawn, above the declarations <see cref="CSharpDeclarations"/> finds, so the
+/// code stays where it is. Until the language worker has counted and Git has answered, faint bars are where their text will be.
 /// </para>
 /// </summary>
 internal sealed class EditorAnnotations
 {
     private readonly EditorSurface _owner;
     private readonly GitChangeMargin _changeMargin;
-    /// <summary>A declaration's lens; its offsets follow edits until the next counts arrive.</summary>
-    private sealed class TrackedLens(int position, int start, int end, CodeLensEntry entry)
+    /// <summary>A declaration with a row above it; its offsets follow edits.</summary>
+    private class TrackedRow(int start, int end)
     {
-        public int Position = position, Start = start, End = end;
-        public CodeLensEntry Entry { get; } = entry;
+        public int Start { get; set; } = start;
+        public int End { get; set; } = end;
         /// <summary>What the row last said about Git history, kept while blame catches up with the text.</summary>
         public BlameHistory? History { get; set; }
     }
+    /// <summary>A declaration's lens, there until the next counts arrive.</summary>
+    private sealed class TrackedLens(int position, int start, int end, CodeLensEntry entry) : TrackedRow(start, end)
+    {
+        public int Position { get; set; } = position;
+        public CodeLensEntry Entry { get; } = entry;
+    }
     private List<TrackedLens> _lenses = [];
-    /// <summary>Where declarations start, while lenses are still to come for them. One that has its lens already shows that.</summary>
-    private List<int> _reserved = [];
+    /// <summary>The declarations in the text, while lenses are still to come for them. One that has its lens already shows that.</summary>
+    private List<TrackedRow> _reserved = [];
     // An edit replaced text where a declaration with a row starts. One may start there still, as when public became internal.
     private bool _startOverwritten;
     // A row was drawn without text, and what Git says may change it.
@@ -82,7 +88,7 @@ internal sealed class EditorAnnotations
 
     private void FindReserved()
     {
-        _reserved = [.. CSharpDeclarations.Find(_owner.Text, CodeLensResult.MaximumDeclarations)];
+        _reserved = [.. CSharpDeclarations.FindSpans(_owner.Text, CodeLensResult.MaximumDeclarations).Select(found => new TrackedRow(found.Start, found.End))];
         _startOverwritten = false;
     }
     private void DropReserved() { _reserved = []; _startOverwritten = false; }
@@ -99,8 +105,11 @@ internal sealed class EditorAnnotations
             {
                 var first = _owner.Document.GetLineByNumber(Math.Clamp(entry.StartLine > 0 ? entry.StartLine : entry.Line, 1, _owner.Document.LineCount));
                 var last = _owner.Document.GetLineByNumber(Math.Clamp(Math.Max(entry.EndLine, first.LineNumber), 1, _owner.Document.LineCount));
-                _lenses.Add(new(entry.Position, TextUtilities.GetLeadingWhitespace(_owner.Document, first).EndOffset, last.EndOffset, entry)
-                { History = previous.FirstOrDefault(lens => lens.Position == entry.Position)?.History });
+                int start = TextUtilities.GetLeadingWhitespace(_owner.Document, first).EndOffset;
+                _lenses.Add(new(entry.Position, start, last.EndOffset, entry)
+                {
+                    History = (previous.Find(lens => lens.Position == entry.Position) ?? _reserved.Find(row => row.Start == start))?.History
+                });
             }
         }
         if (_owner.ViewModel is not { AwaitsCodeLens: true }) DropReserved();
@@ -115,9 +124,12 @@ internal sealed class EditorAnnotations
     {
         if (_reserved.Count > 0)
         {
-            var moved = _reserved.Select(start => DecorationOffsets.MapPoint(start, offset, removed, inserted)).OfType<int>().ToList();
-            _startOverwritten |= moved.Count < _reserved.Count;
-            _reserved = moved;
+            _startOverwritten |= _reserved.RemoveAll(row => DecorationOffsets.MapPoint(row.Start, offset, removed, inserted) is null) > 0;
+            foreach (var row in _reserved)
+            {
+                row.Start = DecorationOffsets.MapPoint(row.Start, offset, removed, inserted) ?? row.Start;
+                row.End = DecorationOffsets.MapPoint(row.End, offset, removed, inserted) ?? Math.Max(row.Start, offset + inserted);
+            }
         }
         if (_lenses.Count == 0) return;
         var kept = new List<TrackedLens>(_lenses.Count);
@@ -215,46 +227,61 @@ internal sealed class EditorAnnotations
                 OnClick(debug, () => vm.RequestTest(entry, debug: true));
                 row.Children.Add(run); row.Children.Add(Annotation("  ")); row.Children.Add(debug);
             }
-        if (vm.ShowInlineBlame)
+        if (HistoryLink(vm, lenses[0], lenses[0].Entry.Name) is { } history)
         {
-            var lens = lenses[0];
-            var first = _owner.Document.GetLineByOffset(Math.Min(lens.Start, _owner.Document.TextLength)).LineNumber;
-            var last = _owner.Document.GetLineByOffset(Math.Clamp(lens.End, 0, _owner.Document.TextLength)).LineNumber;
-            // Blame waits for a pause in typing. Until it catches up, the row keeps what it said.
-            if (vm.BlameVersion == vm.State.Version && _owner.Text == vm.State.Content) lens.History = GitBlame.Summarize(vm.Blame, first, last);
-            if (lens.History is { } history && (history.Changes.Count > 0 || history.UncommittedLines > 0))
-            {
-                Separator();
-                var block = LensLink(history.Describe(DateTimeOffset.Now));
-                block.ToolTip = "Show who changed " + lens.Entry.Name + " and when";
-                OnClick(block, () => ShowHistory(block, lens.Entry.Name, first, last, history));
-                row.Children.Add(block);
-            }
+            Separator();
+            row.Children.Add(history);
         }
         if (row.Children.Count > 0) return row;
-        return vm.AwaitsBlame || vm.BlameFailed ? CreateReservedRow() : null;
+        return vm.AwaitsBlame || vm.BlameFailed ? CreateReservedRow(lenses[0]) : null;
     }
 
-    /// <summary>A row whose text is still to come: bars about as long as it will be, or only the space when getting it failed.</summary>
-    private StackPanel CreateReservedRow()
+    /// <summary>Who changed a declaration last, which opens the commits behind it. Null when Git has said nothing about it.</summary>
+    private TextBlock? HistoryLink(EditorViewModel vm, TrackedRow row, string? name)
+    {
+        if (!vm.ShowInlineBlame) return null;
+        int first = _owner.Document.GetLineByOffset(Math.Min(row.Start, _owner.Document.TextLength)).LineNumber;
+        int last = _owner.Document.GetLineByOffset(Math.Clamp(row.End, 0, _owner.Document.TextLength)).LineNumber;
+        // Blame waits for a pause in typing. Until it catches up, the row keeps what it said.
+        if (vm.BlameVersion == vm.State.Version && _owner.Text == vm.State.Content) row.History = GitBlame.Summarize(vm.Blame, first, last);
+        if (row.History is not { } history || history.Changes.Count == 0 && history.UncommittedLines == 0) return null;
+        var block = LensLink(history.Describe(DateTimeOffset.Now));
+        block.ToolTip = $"Show who changed {name ?? "this declaration"} and when";
+        OnClick(block, () => ShowHistory(block, name ?? "This declaration", first, last, history));
+        return block;
+    }
+
+    /// <summary>
+    /// A row whose text is still to come: bars about as long as it will be, or only the space when getting it failed. Git usually
+    /// answers long before the projects are loaded, so its part is there first.
+    /// </summary>
+    private StackPanel CreateReservedRow(TrackedRow declaration)
     {
         _rowAwaitsBlame = true;
         var view = _owner.TextArea.TextView;
         var scale = Math.Max(8, _owner.FontSize - 2) / _owner.FontSize;
         var row = new StackPanel { Orientation = Orientation.Horizontal, Height = view.DefaultLineHeight * scale };
-        if (_owner.ViewModel is not { CodeLensFailed: false } vm) return row;
+        if (_owner.ViewModel is not { } vm) return row;
         void Bar(int characters)
         {
             var bar = new Border
             {
-                Width = characters * view.WideSpaceWidth * scale, Height = Math.Round(_owner.FontSize * 0.55), CornerRadius = new CornerRadius(3),
-                Margin = new Thickness(0, 0, 3 * view.WideSpaceWidth * scale, 0), VerticalAlignment = VerticalAlignment.Center, Opacity = 0.22
+                Width = characters * view.WideSpaceWidth * scale,
+                Height = Math.Round(_owner.FontSize * 0.55),
+                CornerRadius = new CornerRadius(3),
+                VerticalAlignment = VerticalAlignment.Center,
+                Opacity = 0.22
             };
             bar.SetResourceReference(Border.BackgroundProperty, "InlayHintBrush");
             row.Children.Add(bar);
         }
-        if (vm.ShowCodeLens) Bar("0 references".Length);
-        if (vm.ShowInlineBlame && (vm.AwaitsBlame || vm.Blame.Count > 0)) Bar("Ada Lovelace, 3 days ago".Length);
+        var history = HistoryLink(vm, declaration, name: null);
+        bool awaitsHistory = history is null && vm.AwaitsBlame;
+        if (vm.ShowCodeLens && !vm.CodeLensFailed) Bar("0 references".Length);
+        // The history stands where it will once the counts are there, when those have one digit.
+        if (row.Children.Count > 0 && (history is not null || awaitsHistory)) row.Children.Add(Annotation("  |  "));
+        if (history is not null) row.Children.Add(history);
+        else if (awaitsHistory && !vm.CodeLensFailed) Bar("Ada Lovelace, 3 days ago".Length);
         return row;
     }
 
@@ -469,13 +496,13 @@ internal sealed class EditorAnnotations
         private List<TrackedLens> LensesOn(DocumentLine line) =>
             annotations._lenses.Where(lens => lens.Start >= line.Offset && lens.Start <= line.EndOffset).ToList();
 
-        private bool IsReserved(DocumentLine line) => annotations._reserved.Exists(start => start >= line.Offset && start <= line.EndOffset);
+        private TrackedRow? ReservedOn(DocumentLine line) => annotations._reserved.Find(row => row.Start >= line.Offset && row.Start <= line.EndOffset);
 
         public override int GetFirstInterestedOffset(int startOffset)
         {
             if (!annotations.ShowsLensRows || annotations._lenses.Count == 0 && annotations._reserved.Count == 0) return -1;
             var line = CurrentContext.VisualLine.FirstDocumentLine;
-            if (LensesOn(line).Count == 0 && !IsReserved(line)) return -1;
+            if (LensesOn(line).Count == 0 && ReservedOn(line) is null) return -1;
             var anchor = TextUtilities.GetLeadingWhitespace(CurrentContext.Document, line).EndOffset;
             return anchor >= startOffset && anchor != _emittedAt ? anchor : -1;
         }
@@ -485,7 +512,9 @@ internal sealed class EditorAnnotations
             var line = CurrentContext.VisualLine.FirstDocumentLine;
             if (offset == _emittedAt) return null;
             var lenses = LensesOn(line);
-            var row = lenses.Count > 0 ? annotations.CreateLensRow(lenses) : IsReserved(line) ? annotations.CreateReservedRow() : null;
+            var row = lenses.Count > 0 ? annotations.CreateLensRow(lenses)
+                : ReservedOn(line) is { } reserved ? annotations.CreateReservedRow(reserved)
+                : null;
             if (row is null) return null;
             _emittedAt = offset;
             var view = owner.TextArea.TextView;
@@ -494,11 +523,7 @@ internal sealed class EditorAnnotations
             Canvas.SetTop(row, Math.Max(0, (rowHeight - view.DefaultLineHeight) / 2 + 1));
             host.Children.Add(row);
             TextBlock.SetBaselineOffset(host, host.Height);
-            return new LensElement(host);
+            return new BaselineNote(host);
         }
-    }
-    private sealed class LensElement(UIElement element) : InlineObjectElement(0, element)
-    {
-        public override int GetNextCaretPosition(int visualColumn, System.Windows.Documents.LogicalDirection direction, CaretPositioningMode mode) => -1;
     }
 }

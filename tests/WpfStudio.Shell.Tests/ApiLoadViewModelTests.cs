@@ -86,14 +86,14 @@ public sealed class ApiLoadViewModelTests : IAsyncLifetime
         load.SelectedPause = load.PauseChoices[1];
 
         var run = load.StartCommand.ExecuteAsync(null);
-        await WaitForAsync(() => server.Requests >= 2);
+        await UntilAsync(() => server.Requests >= 2);
 
         Assert.True(load.IsRunning);
         Assert.False(load.CanEdit);
         Assert.False(load.StartCommand.CanExecute(null));
         Assert.True(load.StopCommand.CanExecute(null));
         Assert.False(load.CopySummaryCommand.CanExecute(null));
-        await WaitForAsync(() => load.Display?.Snapshot.Totals.Completed > 0);
+        await UntilAsync(() => load.Display?.Snapshot.Totals.Completed > 0);
 
         load.StopCommand.Execute(null);
         await run.WaitAsync(TimeSpan.FromSeconds(10));
@@ -163,7 +163,7 @@ public sealed class ApiLoadViewModelTests : IAsyncLifetime
         load.SelectedPause = load.PauseChoices[1];
 
         var run = load.StartCommand.ExecuteAsync(null);
-        await WaitForAsync(() => server.Requests >= 1);
+        await UntilAsync(() => server.Requests >= 1);
         load.CloseCommand.Execute(null);
         await run.WaitAsync(TimeSpan.FromSeconds(10));
 
@@ -225,15 +225,6 @@ public sealed class ApiLoadViewModelTests : IAsyncLifetime
             try { await _loop; }
             catch (Exception exception) when (exception is OperationCanceledException or ObjectDisposedException or SocketException or IOException) { }
             _stop.Dispose();
-        }
-    }
-
-    private static async Task WaitForAsync(Func<bool> condition)
-    {
-        for (var waited = 0; !condition(); waited += 25)
-        {
-            if (waited > 10_000) throw new TimeoutException("The condition did not become true.");
-            await Task.Delay(25);
         }
     }
 

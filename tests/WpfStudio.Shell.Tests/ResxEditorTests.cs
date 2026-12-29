@@ -77,7 +77,7 @@ public sealed class ResxEditorTests
         Assert.True(await table.SetValueAsync("Greeting", "", "Welcome"));
         await test.Shell.SaveCommand.ExecuteAsync(null);
 
-        await WaitUntilAsync(() => Reads(designer, "Looks up a localized string similar to Welcome."), "the regenerated class");
+        await UntilAsync(() => Reads(designer, "Looks up a localized string similar to Welcome."), "the regenerated class");
         var expected = ResxClassGenerator.Generate(ResxFile.Parse(await File.ReadAllTextAsync(resx)).Entries, Options);
         Assert.Equal(expected, ReadWhileReplaced(designer));
     });
@@ -92,7 +92,7 @@ public sealed class ResxEditorTests
 
         Assert.True(await table.SetValueAsync("Greeting", "", "Welcome"));
         await test.Shell.SaveCommand.ExecuteAsync(null);
-        await WaitUntilAsync(() => test.Shell.IsPreviewOpen, "the change review");
+        await UntilAsync(() => test.Shell.IsPreviewOpen, "the change review");
         Assert.Equal(designer, Assert.Single(test.Shell.ChangeReview.Changes).Path);
         test.Shell.ChangeReview.CancelCommand.Execute(null);
 
@@ -113,11 +113,11 @@ public sealed class ResxEditorTests
 
         var move = test.Shell.MoveToResourceCommand.ExecuteAsync(null);
         var form = test.Shell.ResxEditing.MoveToResource;
-        await WaitUntilAsync(() => form.IsOpen, "the form");
+        await UntilAsync(() => form.IsOpen, "the form");
         Assert.Equal(resx, form.Target!.ResxPath);
         Assert.Equal("SpringSale", form.Key);
         form.AcceptCommand.Execute(null);
-        await WaitUntilAsync(() => test.Shell.IsPreviewOpen, "the change review");
+        await UntilAsync(() => test.Shell.IsPreviewOpen, "the change review");
         Assert.Equal([resx, designer, source], test.Shell.ChangeReview.Changes.Select(change => change.Path));
         test.Shell.ChangeReview.AcceptCommand.Execute(null);
         await move.WaitAsync(TimeSpan.FromSeconds(10));
@@ -163,11 +163,5 @@ public sealed class ResxEditorTests
     {
         using var reader = new StreamReader(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete));
         return reader.ReadToEnd();
-    }
-
-    private static async Task WaitUntilAsync(Func<bool> condition, string what)
-    {
-        for (int i = 0; i < 500 && !condition(); i++) await Task.Delay(10);
-        Assert.True(condition(), "Timed out waiting for " + what + ".");
     }
 }

@@ -101,6 +101,18 @@ public sealed partial class ShellViewModel : ICompareHost
     [RelayCommand]
     private Task CompareTwoFilesAsync() => GuardAsync(PickTwoFilesAndCompareAsync);
 
+    /// <summary>The two files selected in Solution Explorer, the one chosen first on the left.</summary>
+    [RelayCommand]
+    private Task CompareSelectedFilesAsync() => GuardAsync(async () =>
+    {
+        if (SelectedExplorerFiles is not [var first, var second])
+        {
+            Status = "Select two files in Solution Explorer to compare them";
+            return;
+        }
+        await OpenComparisonAsync(CompareSide.File(first), CompareSide.File(second));
+    });
+
     private async Task PickTwoFilesAndCompareAsync()
     {
         var start = ActiveDocument is { } active ? Path.GetDirectoryName(active.State.Path) : WorkspaceRoot is { Length: > 0 } root ? root : null;

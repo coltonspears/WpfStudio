@@ -5,7 +5,11 @@ namespace WpfStudio.Contracts;
 /// workspace or a decompiled file itself. With <paramref name="Decompile"/> false the worker answers only what it has without
 /// decompiling: a file already cached, or source somewhere in the solution; otherwise it says what it would decompile.
 /// </summary>
-public sealed record DecompiledSourceRequest(string Path, int Position, long Version, bool Decompile = true);
+public sealed record DecompiledSourceRequest(string Path, int Position, long Version, bool Decompile = true)
+{
+    /// <summary>Asks for the type of what is at the position, as of a variable, and not for the thing itself.</summary>
+    public bool OfType { get; init; }
+}
 
 /// <summary>
 /// Where to go: a declaration in a decompiled, read-only file, or in source when the symbol has some. With no locations,

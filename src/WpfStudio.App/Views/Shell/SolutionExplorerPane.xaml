@@ -9,91 +9,109 @@
              xmlns:nesting="clr-namespace:WpfStudio.Core.Projects.FileNesting;assembly=WpfStudio.Core">
   <UserControl.Resources>
     <HierarchicalDataTemplate DataType="{x:Type vm:ExplorerNode}" ItemsSource="{Binding Children}">
-      <StackPanel Orientation="Horizontal" ToolTip="{Binding ToolTip}">
-        <StackPanel.Style>
-          <Style TargetType="StackPanel">
+      <DockPanel HorizontalAlignment="Left" ToolTip="{Binding ToolTip}">
+        <DockPanel.Style>
+          <Style TargetType="DockPanel">
             <Style.Triggers>
-              <!-- A project of the solution that is not loaded: greyed, beside the "not loaded" detail. -->
-              <DataTrigger Binding="{Binding IsUnloaded}" Value="True">
+              <!-- A project of the solution that is not loaded: greyed, beside the "not loaded" detail. Also what builds leave behind. -->
+              <DataTrigger Binding="{Binding IsFaint}" Value="True">
                 <Setter Property="Opacity" Value="0.55" />
               </DataTrigger>
             </Style.Triggers>
           </Style>
-        </StackPanel.Style>
+        </DockPanel.Style>
         <controls:StudioIcon Kind="{Binding IconKind}" Width="16" Height="16" Margin="0,0,7,0" VerticalAlignment="Center" />
-        <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
-        <controls:Glyph Kind="Pin" Width="11" Height="11" Margin="6,0,0,0" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" ToolTip="Pinned to the top"
+        <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" Foreground="{DynamicResource SubtleBrush}" FontSize="11" Margin="6,0,0,0" VerticalAlignment="Center" Visibility="{Binding Detail, Converter={StaticResource Presence}}" />
+        <controls:Glyph DockPanel.Dock="Right" Kind="Pin" Width="11" Height="11" Margin="6,0,0,0" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" ToolTip="Pinned to the top"
                         Visibility="{Binding IsPinned, Converter={StaticResource BooleanToVisibility}}" />
-        <TextBlock Text="{Binding Detail}" Foreground="{DynamicResource SubtleBrush}" FontSize="11" Margin="6,0,0,0" VerticalAlignment="Center" Visibility="{Binding Detail, Converter={StaticResource Presence}}" />
-      </StackPanel>
+        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+      </DockPanel>
     </HierarchicalDataTemplate>
+    <!-- In place of the tree's own menu while several files or folders are selected. -->
+    <ContextMenu x:Key="SeveralMenu" DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+      <MenuItem Header="{Binding Explorer.SeveralLabel}" IsEnabled="False" />
+      <Separator />
+      <MenuItem Header="Open" c:Ui.Icon="File" Command="{Binding Explorer.OpenSeveralCommand}" InputGestureText="Enter" />
+      <MenuItem Header="Compare with each other" c:Ui.Icon="Diff" Command="{Binding CompareSelectedFilesCommand}" Visibility="{Binding Explorer.HasTwoFiles, Converter={StaticResource BooleanToVisibility}}" />
+      <MenuItem Header="Add to file group…" c:Ui.Icon="Pin" Command="{Binding FileGroups.AddSelectedCommand}" />
+      <Separator />
+      <MenuItem Header="Cut" Command="{Binding Explorer.CutItemCommand}" InputGestureText="Ctrl+X" />
+      <MenuItem Header="Copy" c:Ui.Icon="Copy" Command="{Binding Explorer.CopyItemCommand}" InputGestureText="Ctrl+C" />
+      <MenuItem Header="Delete" c:Ui.Icon="Trash" Command="{Binding Explorer.DeleteCommand}" InputGestureText="Del" />
+      <MenuItem Header="Exclude from project" Command="{Binding Explorer.ExcludeFromProjectCommand}" ToolTip="The file stays on disk. The folder view shows it greyed" Visibility="{Binding Explorer.CanExclude, Converter={StaticResource BooleanToVisibility}}" />
+      <MenuItem Header="Include in project" c:Ui.Icon="Plus" Command="{Binding Explorer.IncludeInProjectCommand}" Visibility="{Binding Explorer.CanInclude, Converter={StaticResource BooleanToVisibility}}" />
+      <Separator />
+      <MenuItem Header="Copy full paths" c:Ui.Icon="Link" Command="{Binding Explorer.CopySelectedPathCommand}" />
+      <MenuItem Header="Copy relative paths" Command="{Binding Explorer.CopyRelativePathCommand}" />
+    </ContextMenu>
   </UserControl.Resources>
   <DockPanel Background="{DynamicResource SurfaceBrush}">
-    <DockPanel DockPanel.Dock="Top" Margin="12,0,6,4" Height="28">
-      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-        <Button Style="{StaticResource QuietButton}" Content="Load all" Command="{Binding LoadAllProjectsCommand}" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center"
-                ToolTip="Load every project of the solution" Visibility="{Binding IsPartiallyLoaded, Converter={StaticResource BooleanToVisibility}}" />
-        <ToggleButton Style="{StaticResource ToolbarToggle}" c:Ui.Icon="Pin" IsChecked="{Binding Explorer.ShowOnlyPinned}" ToolTip="Show only pinned projects" AutomationProperties.Name="Show only pinned projects" Height="26"
-                      Visibility="{Binding Explorer.HasPinnedProjects, Converter={StaticResource BooleanToVisibility}}" />
-        <!-- Not clickable while the list is open: the click that closes the list would otherwise open it again. -->
-        <ToggleButton x:Name="ProjectListButton" Style="{StaticResource ToolbarToggle}" c:Ui.Icon="Filter" IsChecked="{Binding Explorer.IsProjectListOpen}" ToolTip="Choose which projects are shown, and pin the ones you use most"
-                      AutomationProperties.Name="Choose the projects shown" Height="26" IsHitTestVisible="{Binding IsOpen, ElementName=ProjectListPopup, Converter={StaticResource Not}}"
-                      Visibility="{Binding Explorer.CanChooseShownProjects, Converter={StaticResource BooleanToVisibility}}" />
-        <Popup x:Name="ProjectListPopup" PlacementTarget="{Binding ElementName=ProjectListButton}" Placement="Bottom" VerticalOffset="4" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade"
-               IsOpen="{Binding Explorer.IsProjectListOpen}" Opened="FocusProjectFilter">
-          <Border Background="{DynamicResource RaisedBrush}" BorderBrush="{DynamicResource StrongBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="8,0,16,16" Width="340" Effect="{StaticResource PopupShadow}">
-            <DockPanel>
-              <DockPanel.InputBindings>
-                <KeyBinding Key="Escape" Command="{Binding Explorer.CloseProjectListCommand}" />
-              </DockPanel.InputBindings>
-              <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-                <Button DockPanel.Dock="Right" Style="{StaticResource QuietButton}" Content="Show all" Command="{Binding Explorer.ShowAllProjectsCommand}" IsEnabled="{Binding Explorer.IsProjectViewNarrowed}" />
-                <TextBlock Text="PROJECTS SHOWN" Style="{StaticResource SectionLabel}" Margin="0" VerticalAlignment="Center" />
-              </DockPanel>
-              <TextBox x:Name="ProjectFilter" DockPanel.Dock="Top" Text="{Binding Explorer.ProjectListFilter, UpdateSourceTrigger=PropertyChanged}" c:Ui.Placeholder="Filter by project name or folder" AutomationProperties.Name="Filter projects" Margin="0,0,0,8" />
-              <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Caption}" Margin="0,10,0,0" Text="Hidden projects stay loaded, built and searched. The choice is kept for this solution on this computer." />
-              <Grid>
-                <ListBox ItemsSource="{Binding Explorer.ProjectRows}" MaxHeight="340" MinHeight="60" Margin="-4,0" Padding="0" AutomationProperties.Name="Projects shown in Solution Explorer"
-                         VirtualizingPanel.IsVirtualizing="True" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
-                  <ListBox.ItemContainerStyle>
-                    <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
-                      <Setter Property="Padding" Value="8,2" />
-                      <Setter Property="Margin" Value="4,0" />
-                      <Setter Property="Focusable" Value="False" />
-                      <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
-                    </Style>
-                  </ListBox.ItemContainerStyle>
-                  <ListBox.ItemTemplate>
-                    <DataTemplate DataType="{x:Type workbench:ProjectViewRow}">
-                      <DockPanel>
-                        <ToggleButton DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Pin" IsChecked="{Binding IsPinned}" ToolTip="{Binding PinToolTip}" AutomationProperties.Name="{Binding PinToolTip}" Width="24" Height="24" />
-                        <CheckBox IsChecked="{Binding IsShown}" VerticalAlignment="Center" ToolTip="{Binding Path}" AutomationProperties.Name="{Binding Name}">
-                          <StackPanel Orientation="Horizontal">
-                            <c:StudioIcon Kind="Project" Width="14" Height="14" Margin="0,0,7,0" VerticalAlignment="Center" />
-                            <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
-                            <TextBlock Text="{Binding Folder}" Style="{StaticResource Caption}" TextWrapping="NoWrap" Margin="8,0,0,0" VerticalAlignment="Center" />
-                          </StackPanel>
-                        </CheckBox>
-                      </DockPanel>
-                    </DataTemplate>
-                  </ListBox.ItemTemplate>
-                </ListBox>
-                <TextBlock Text="No project's name or folder contains that text" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"
-                           Visibility="{Binding Explorer.HasNoProjectRows, Converter={StaticResource BooleanToVisibility}}" />
-              </Grid>
+    <c:ToolbarRow DockPanel.Dock="Top" Margin="12,0,6,4" Height="28">
+      <TextBlock c:ToolbarRow.Fills="True" c:ToolbarRow.Hides="True" Text="{Binding ProjectsSummary}" ToolTip="{Binding WorkspaceSummary}" Foreground="{DynamicResource SubtleBrush}" FontSize="11" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+      <Button Style="{StaticResource QuietButton}" Content="Load all" Command="{Binding LoadAllProjectsCommand}" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center"
+              ToolTip="Load every project of the solution" Visibility="{Binding IsPartiallyLoaded, Converter={StaticResource BooleanToVisibility}}" />
+      <ToggleButton Style="{StaticResource ToolbarToggle}" c:Ui.Icon="Pin" IsChecked="{Binding Explorer.ShowOnlyPinned}" ToolTip="Show only pinned projects" AutomationProperties.Name="Show only pinned projects" Height="26"
+                    Visibility="{Binding Explorer.HasPinnedProjects, Converter={StaticResource BooleanToVisibility}}" />
+      <!-- Not clickable while the list is open: the click that closes the list would otherwise open it again. -->
+      <ToggleButton x:Name="ProjectListButton" Style="{StaticResource ToolbarToggle}" c:Ui.Icon="Filter" IsChecked="{Binding Explorer.IsProjectListOpen}" ToolTip="Choose which projects are shown, and pin the ones you use most"
+                    AutomationProperties.Name="Choose the projects shown" Height="26" IsHitTestVisible="{Binding IsOpen, ElementName=ProjectListPopup, Converter={StaticResource Not}}"
+                    Visibility="{Binding Explorer.CanChooseShownProjects, Converter={StaticResource BooleanToVisibility}}" />
+      <Popup x:Name="ProjectListPopup" PlacementTarget="{Binding ElementName=ProjectListButton}" Placement="Bottom" VerticalOffset="4" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade"
+             IsOpen="{Binding Explorer.IsProjectListOpen}" Opened="FocusProjectFilter">
+        <Border Background="{DynamicResource RaisedBrush}" BorderBrush="{DynamicResource StrongBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="8,0,16,16" Width="340" Effect="{StaticResource PopupShadow}">
+          <DockPanel>
+            <DockPanel.InputBindings>
+              <KeyBinding Key="Escape" Command="{Binding Explorer.CloseProjectListCommand}" />
+            </DockPanel.InputBindings>
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+              <Button DockPanel.Dock="Right" Style="{StaticResource QuietButton}" Content="Show all" Command="{Binding Explorer.ShowAllProjectsCommand}" IsEnabled="{Binding Explorer.IsProjectViewNarrowed}" />
+              <TextBlock Text="PROJECTS SHOWN" Style="{StaticResource SectionLabel}" Margin="0" VerticalAlignment="Center" />
             </DockPanel>
-          </Border>
-        </Popup>
-        <ToggleButton Style="{StaticResource ToolbarToggle}" c:Ui.Icon="Tree" IsChecked="{Binding Explorer.NestRelatedFiles}" ToolTip="Nest related files, such as code-behind under its XAML. Right-click the tree and choose File nesting for more" Height="26" />
-        <Button Style="{StaticResource IconButton}" c:Ui.Icon="NewFile" Command="{Binding NewWpfItemCommand}" ToolTip="New WPF item (Ctrl+Shift+N)" Width="26" Height="26" />
-        <Button Style="{StaticResource IconButton}" c:Ui.Icon="Refresh" Command="{Binding ReloadWorkspaceCommand}" ToolTip="Reload workspace" Width="26" Height="26" />
-        <Button Style="{StaticResource IconButton}" c:Ui.Icon="FolderOpen" Command="{Binding OpenWorkspaceCommand}" ToolTip="Open solution or project (Ctrl+Shift+O)" Width="26" Height="26" />
-      </StackPanel>
-      <TextBlock Text="{Binding WorkspaceSummary}" Foreground="{DynamicResource SubtleBrush}" FontSize="11" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-    </DockPanel>
+            <TextBox x:Name="ProjectFilter" DockPanel.Dock="Top" Text="{Binding Explorer.ProjectListFilter, UpdateSourceTrigger=PropertyChanged}" c:Ui.Placeholder="Filter by project name or folder" AutomationProperties.Name="Filter projects" Margin="0,0,0,8" />
+            <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Caption}" Margin="0,10,0,0" Text="Hidden projects stay loaded, built and searched. The choice is kept for this solution on this computer." />
+            <Grid>
+              <ListBox ItemsSource="{Binding Explorer.ProjectRows}" MaxHeight="340" MinHeight="60" Margin="-4,0" Padding="0" AutomationProperties.Name="Projects shown in Solution Explorer"
+                       VirtualizingPanel.IsVirtualizing="True" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <ListBox.ItemContainerStyle>
+                  <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                    <Setter Property="Padding" Value="8,2" />
+                    <Setter Property="Margin" Value="4,0" />
+                    <Setter Property="Focusable" Value="False" />
+                    <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+                  </Style>
+                </ListBox.ItemContainerStyle>
+                <ListBox.ItemTemplate>
+                  <DataTemplate DataType="{x:Type workbench:ProjectViewRow}">
+                    <DockPanel>
+                      <ToggleButton DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Pin" IsChecked="{Binding IsPinned}" ToolTip="{Binding PinToolTip}" AutomationProperties.Name="{Binding PinToolTip}" Width="24" Height="24" />
+                      <CheckBox IsChecked="{Binding IsShown}" VerticalAlignment="Center" ToolTip="{Binding Path}" AutomationProperties.Name="{Binding Name}">
+                        <StackPanel Orientation="Horizontal">
+                          <c:StudioIcon Kind="Project" Width="14" Height="14" Margin="0,0,7,0" VerticalAlignment="Center" />
+                          <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                          <TextBlock Text="{Binding Folder}" Style="{StaticResource Caption}" TextWrapping="NoWrap" Margin="8,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                      </CheckBox>
+                    </DockPanel>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+              <TextBlock Text="No project's name or folder contains that text" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                         Visibility="{Binding Explorer.HasNoProjectRows, Converter={StaticResource BooleanToVisibility}}" />
+            </Grid>
+          </DockPanel>
+        </Border>
+      </Popup>
+      <ToggleButton Style="{StaticResource ToolbarToggle}" c:Ui.Icon="Folder" IsChecked="{Binding Explorer.ShowsFolder}" ToolTip="Show the folder on disk in place of the projects, with the files that are in none" AutomationProperties.Name="Show the folder on disk" Height="26" />
+      <ToggleButton Style="{StaticResource ToolbarToggle}" c:Ui.Icon="Tree" IsChecked="{Binding Explorer.NestRelatedFiles}" ToolTip="Nest related files, such as code-behind under its XAML. Right-click the tree and choose File nesting for more" Height="26" />
+      <ToggleButton Style="{StaticResource ToolbarToggle}" c:Ui.Icon="Target" IsChecked="{Binding Explorer.TracksActiveFile}" ToolTip="Follow the active file: select it here whenever another editor comes to the front" AutomationProperties.Name="Follow the active file" Height="26" />
+      <Button Style="{StaticResource IconButton}" c:Ui.Icon="Collapse" Command="{Binding Explorer.CollapseAllCommand}" ToolTip="Collapse all projects and folders" AutomationProperties.Name="Collapse all" Width="26" Height="26" />
+      <Button Style="{StaticResource IconButton}" c:Ui.Icon="NewFile" Command="{Binding NewWpfItemCommand}" ToolTip="New WPF item (Ctrl+Shift+N)" Width="26" Height="26" />
+      <Button c:ToolbarRow.GivesWay="2" c:ToolbarRow.Hides="True" Style="{StaticResource IconButton}" c:Ui.Icon="Refresh" Command="{Binding ReloadWorkspaceCommand}" ToolTip="Reload workspace" Width="26" Height="26" />
+      <Button c:ToolbarRow.GivesWay="1" c:ToolbarRow.Hides="True" Style="{StaticResource IconButton}" c:Ui.Icon="FolderOpen" Command="{Binding OpenWorkspaceCommand}" ToolTip="Open solution or project (Ctrl+Shift+O)" Width="26" Height="26" />
+    </c:ToolbarRow>
     <DockPanel DockPanel.Dock="Top" Margin="10,0,8,6" Visibility="{Binding HasWorkspace, Converter={StaticResource BooleanToVisibility}}">
       <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Close" Command="{Binding Explorer.ClearFilterCommand}" ToolTip="Clear filter (Esc)" Width="24" Height="24" Visibility="{Binding Explorer.IsFiltered, Converter={StaticResource BooleanToVisibility}}" />
-      <TextBox Text="{Binding Explorer.Filter, UpdateSourceTrigger=PropertyChanged, Delay=200}" c:Ui.Placeholder="Filter files and dependencies" ToolTip="Show files whose name contains this text; include / to match folders">
+      <TextBox AutomationProperties.Name="Filter files and dependencies" Text="{Binding Explorer.Filter, UpdateSourceTrigger=PropertyChanged, Delay=200}" c:Ui.Placeholder="Filter files and dependencies" ToolTip="Show files whose name contains this text; include / to match folders">
         <TextBox.InputBindings>
           <KeyBinding Key="Escape" Command="{Binding Explorer.ClearFilterCommand}" />
         </TextBox.InputBindings>
@@ -109,7 +127,7 @@
     </Border>
     <Grid>
       <TextBlock Text="{Binding Explorer.NoMatchesText}" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center" Margin="0,24,0,0" Visibility="{Binding Explorer.ShowNoMatches, Converter={StaticResource BooleanToVisibility}}" />
-      <TreeView x:Name="ExplorerTree" b:Interaction.SelectOnRightClick="True" ItemsSource="{Binding Explorer.Nodes}" b:Interaction.ActivateCommand="{Binding OpenNodeCommand}" b:Interaction.TrackSelection="True" b:Interaction.SelectionSource="{Binding Explorer.SelectedNode, Mode=TwoWay}">
+      <TreeView x:Name="ExplorerTree" ContextMenuOpening="PrepareMenu" b:ExplorerMarks.Explorer="{Binding Explorer}" b:Interaction.SelectOnRightClick="True" ItemsSource="{Binding Explorer.Nodes}" b:Interaction.ActivateCommand="{Binding OpenNodeCommand}" b:TreeClicks.Command="{Binding PreviewNodeCommand}" b:Interaction.TrackSelection="True" b:Interaction.SelectionSource="{Binding Explorer.SelectedNode, Mode=TwoWay}">
         <TreeView.ContextMenu>
           <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
             <MenuItem Header="Build" c:Ui.Icon="Build" Command="{Binding BuildSelectedCommand}" Visibility="{Binding Explorer.SelectedNode.CanBuild, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
@@ -151,6 +169,8 @@
             <MenuItem Header="Add project reference…" c:Ui.Icon="Link" Command="{Binding Explorer.AddProjectReferenceCommand}" Visibility="{Binding Explorer.SelectedNode.CanReferenceProjects, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
             <MenuItem Header="Remove from solution" Command="{Binding Explorer.RemoveProjectFromSolutionCommand}" Visibility="{Binding Explorer.CanRemoveSelectedProject, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
             <MenuItem Header="Remove from project" Command="{Binding Explorer.RemoveLinkFromProjectCommand}" Visibility="{Binding Explorer.SelectedNode.IsLinkedItem, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
+            <MenuItem Header="Exclude from project" Command="{Binding Explorer.ExcludeFromProjectCommand}" ToolTip="The file stays on disk. The folder view shows it greyed" Visibility="{Binding Explorer.CanExclude, Converter={StaticResource BooleanToVisibility}}" />
+            <MenuItem Header="Include in project" c:Ui.Icon="Plus" Command="{Binding Explorer.IncludeInProjectCommand}" Visibility="{Binding Explorer.CanInclude, Converter={StaticResource BooleanToVisibility}}" />
             <MenuItem Header="Rename" Command="{Binding Explorer.RenameCommand}" InputGestureText="F2" Visibility="{Binding Explorer.SelectedNode.IsProjectItem, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
             <MenuItem Header="Delete" c:Ui.Icon="Trash" Command="{Binding Explorer.DeleteCommand}" InputGestureText="Del" Visibility="{Binding Explorer.SelectedNode.IsProjectItem, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
             <MenuItem Header="Cut" Command="{Binding Explorer.CutItemCommand}" InputGestureText="Ctrl+X" Visibility="{Binding Explorer.SelectedNode.IsProjectItem, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
@@ -160,7 +180,7 @@
             <MenuItem Header="Open in terminal" c:Ui.Icon="Terminal" Command="{Binding Explorer.OpenInTerminalCommand}" Visibility="{Binding Explorer.SelectedNode.HasLocation, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
             <MenuItem Header="Copy relative path" c:Ui.Icon="Link" Command="{Binding Explorer.CopyRelativePathCommand}" Visibility="{Binding Explorer.SelectedNode.HasLocation, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
             <Separator />
-            <MenuItem Header="Set as startup project" c:Ui.Icon="Target" Command="{Binding Explorer.SetStartupProjectCommand}" Visibility="{Binding Explorer.SelectedNode.IsSolutionFolder, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
+            <MenuItem Header="Set as startup project" c:Ui.Icon="Target" Command="{Binding Explorer.SetStartupProjectCommand}" Visibility="{Binding Explorer.SelectedNode.ProjectPath, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
             <MenuItem Header="Unload project" Command="{Binding UnloadProjectCommand}" ToolTip="Stop loading this project; it stays listed so you can load it again" Visibility="{Binding Explorer.SelectedNode.IsLoadedProject, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
             <MenuItem Header="Load project" c:Ui.Icon="Refresh" Command="{Binding LoadProjectCommand}" ToolTip="Load this project and the projects it references" Visibility="{Binding Explorer.SelectedNode.IsUnloaded, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
             <MenuItem Header="Choose projects to load…" Command="{Binding ChooseProjectsToLoadCommand}" Visibility="{Binding Explorer.SelectedNode.IsSolution, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
@@ -185,9 +205,11 @@
           <Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
             <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
             <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
+            <Setter Property="b:ExplorerMarks.IsMarked" Value="{Binding IsMarked}" />
           </Style>
         </TreeView.ItemContainerStyle>
         <TreeView.InputBindings>
+          <KeyBinding Key="Return" Command="{Binding Explorer.OpenSeveralCommand}" />
           <KeyBinding Key="F2" Command="{Binding Explorer.RenameCommand}" />
           <KeyBinding Key="Delete" Command="{Binding Explorer.DeleteCommand}" />
           <KeyBinding Key="X" Modifiers="Control" Command="{Binding Explorer.CutItemCommand}" />

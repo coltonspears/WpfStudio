@@ -1,5 +1,6 @@
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Host.Mef;
 using Microsoft.CodeAnalysis.Text;
 
 namespace WpfStudio.Workspace.Tests;
@@ -10,6 +11,9 @@ internal sealed class RoslynFixture : IDisposable
     private static readonly IReadOnlyList<MetadataReference> PlatformReferences = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
         .Split(Path.PathSeparator).Select(path => MetadataReference.CreateFromFile(path)).ToArray();
 
+    /// <summary>Composed as the language worker composes it, less the part that loads projects, which these tests do without.</summary>
+    private static readonly MefHostServices Host = RoslynHost.Compose(MefHostServices.DefaultAssemblies);
+
     private RoslynFixture(AdhocWorkspace workspace, Document document, int position) { Workspace = workspace; Document = document; Position = position; }
     public AdhocWorkspace Workspace { get; }
     public Document Document { get; }
@@ -18,7 +22,7 @@ internal sealed class RoslynFixture : IDisposable
 
     public static RoslynFixture Create(params string[] sources)
     {
-        var workspace = new AdhocWorkspace();
+        var workspace = new AdhocWorkspace(Host);
         var project = workspace.AddProject(ProjectInfo.Create(ProjectId.CreateNewId(), VersionStamp.Create(), "Fixture", "Fixture", LanguageNames.CSharp,
             parseOptions: new CSharpParseOptions(LanguageVersion.Preview),
             compilationOptions: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable),

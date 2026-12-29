@@ -89,9 +89,16 @@ public static partial class RelatedFileLocator
         return directory;
     }
 
-    /// <summary>A breadcrumb for the tab header: at most the last three folders, prefixed with an ellipsis when deeper.</summary>
+    private static readonly string GeneratedFolder = Path.Combine("WpfStudio", "GeneratedSources") + Path.DirectorySeparatorChar;
+
+    /// <summary>
+    /// A breadcrumb for the tab header: at most the last three folders, prefixed with an ellipsis when deeper. The folders of a file
+    /// the IDE wrote itself are hashes and module ids, so it says what the file is instead, and which assembly was decompiled.
+    /// </summary>
     public static string LocationFor(string path, string workspaceRoot)
     {
+        if (path.IndexOf(GeneratedFolder, StringComparison.OrdinalIgnoreCase) is >= 0 and var generated)
+            return path[(generated + GeneratedFolder.Length)..].Split(Path.DirectorySeparatorChar) is ["decompiled", var assembly, _, ..] ? $"Decompiled  ›  {assembly}" : "Generated";
         var parts = RelativeDirectory(path, workspaceRoot).Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries);
         if (parts.Length > 4) parts = ["…", .. parts[^3..]];
         return string.Join("  ›  ", parts);

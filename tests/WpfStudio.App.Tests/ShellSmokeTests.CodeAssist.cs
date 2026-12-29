@@ -9,6 +9,7 @@ using AvalonDock;
 using AvalonDock.Layout;
 using ICSharpCode.AvalonEdit.CodeCompletion;
 using WpfStudio.App.Controls;
+using WpfStudio.App.Controls.Editor;
 using WpfStudio.App.ViewModels;
 using WpfStudio.App.Views;
 using WpfStudio.Core;
@@ -103,7 +104,7 @@ public sealed partial class ShellSmokeTests
             Assert.Equal("★ Clear", entries[0].Content);
             Assert.Equal(5, entries.Count(entry => entry.Content is string text && text.StartsWith('★')));
             Assert.Same(entries[0], popup.CompletionList.SelectedItem);
-            Assert.Contains("code-assist-members 2.0.0", entries[0].Description?.ToString(), StringComparison.Ordinal);
+            Assert.Contains("code-assist-members 2.0.0", Assert.IsAssignableFrom<CompletionRow>(entries[0]).Details?.ToString(), StringComparison.Ordinal);
             await Idle();
             Screenshot((FrameworkElement)popup.Content, Path.Combine(shots, "code-assist-popup.png"));
             Screenshot((FrameworkElement)window.Content, Path.Combine(shots, "code-assist-editor.png"));

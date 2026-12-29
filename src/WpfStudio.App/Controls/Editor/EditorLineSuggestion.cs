@@ -99,6 +99,6 @@ internal sealed class EditorLineSuggestion(EditorSurface owner, Func<bool> compl
         var text = new TextBlock { Text = suggestion, FontFamily = owner.FontFamily, FontSize = owner.FontSize, FontStyle = FontStyles.Italic, IsHitTestVisible = false };
         text.SetResourceReference(TextBlock.ForegroundProperty, "InlayHintBrush");
         TextBlock.SetBaselineOffset(text, owner.FontSize * owner.FontFamily.Baseline);
-        return new HintElement(text);
+        return new BaselineNote(text);
     }
 }

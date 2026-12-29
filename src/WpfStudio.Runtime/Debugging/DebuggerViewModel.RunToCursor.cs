@@ -11,6 +11,9 @@ public sealed partial class DebuggerViewModel
 {
     private readonly RunToCursor runToCursor = new();
 
+    // Where Run to cursor was heading when the program stopped, until the stack says where that is.
+    private RunToCursorTarget? endedRun;
+
     /// <summary>The line Run to cursor is heading for; null when it is not running to one.</summary>
     public RunToCursorTarget? RunToCursorTarget => runToCursor.Target;
 
@@ -23,7 +26,7 @@ public sealed partial class DebuggerViewModel
     {
         if (line < 1) return true;
         path = Path.GetFullPath(path);
-        var replaced = runToCursor.Start(path, line);
+        var replaced = runToCursor.Start(path, ProgramLineOf(path, line));
         var target = runToCursor.Target;
         if (!IsActive) return false;
         await GuardAsync(async () =>
@@ -42,7 +45,7 @@ public sealed partial class DebuggerViewModel
 
     private SourceBreakpoint[] StartingBreakpoints()
     {
-        var models = store.ToModels();
+        var models = store.ToRequests();
         return runToCursor.Target is { } target && RunToCursorBreakpointIn(target.Path, store.EnabledIn(target.Path)) is { } temporary ? [.. models, temporary] : models;
     }
 
@@ -51,7 +54,7 @@ public sealed partial class DebuggerViewModel
 
     /// <summary>The breakpoint to add to a file's own for Run to cursor; null when the file is not its target, or a breakpoint without a condition already stops on that line.</summary>
     private SourceBreakpoint? RunToCursorBreakpointIn(string path, IReadOnlyList<BreakpointViewModel> enabled) =>
-        runToCursor.Target is { } target && runToCursor.NeedsOwnBreakpoint(path, enabled.Where(item => item.Condition.Length == 0).Select(item => item.Line))
+        runToCursor.Target is { } target && runToCursor.NeedsOwnBreakpoint(path, enabled.Where(item => item.Condition.Length == 0).Select(item => item.ProgramLine))
             ? new SourceBreakpoint(target.Path, target.Line) : null;
 
     /// <summary>Records where the adapter put the target's breakpoint, or the user's breakpoint standing in for it.</summary>
@@ -59,15 +62,27 @@ public sealed partial class DebuggerViewModel
     {
         if (runToCursor.Target is not { } target || !target.IsIn(path)) return;
         if (own is not null) runToCursor.Bound(own.Id, own.Line, own.Verified);
-        else if (enabled.FirstOrDefault(item => item.Line == target.Line && item.Condition.Length == 0) is { } standIn)
-            runToCursor.Bound(standIn.AdapterId, standIn.BoundLine ?? 0, standIn.Status == "Bound");
+        else if (enabled.FirstOrDefault(item => item.ProgramLine == target.Line && item.Condition.Length == 0) is { } standIn)
+            runToCursor.Bound(standIn.AdapterId, standIn.BoundProgramLine ?? 0, standIn.Status == "Bound");
     }
 
     /// <summary>Any stop that is shown ends Run to cursor: at its line it arrived, anywhere else it gave way, as in Visual Studio.</summary>
     private void EndRunToCursor(DapStopped stopped)
     {
+        endedRun = null;
         if (runToCursor.Finish() is not { } finished) return;
-        if (finished.AdapterId is { } id && stopped.HitBreakpointIds.Contains(id)) Status = $"Paused · reached line {finished.Line}";
+        if (finished.AdapterId is { } id && stopped.HitBreakpointIds.Contains(id)) ShowReached(finished);
+        // netcoredbg does not say which breakpoint it stopped at.
+        else if (stopped.Reason == "breakpoint" && stopped.HitBreakpointIds.Count == 0) endedRun = finished;
         _ = GuardAsync(() => ApplyFileBreakpointsAsync(finished.Path));
     }
+
+    /// <summary>Says that Run to cursor arrived, once the stack of the stop shows it.</summary>
+    private void EndRunAt(DebugFrame? top)
+    {
+        if (endedRun is { } ended && ended.IsAt(top?.Path, top?.Line ?? 0)) ShowReached(ended);
+        endedRun = null;
+    }
+
+    private void ShowReached(RunToCursorTarget target) => Status = $"Paused · reached line {TextLineOf(target.Path, target.Line)}";
 }

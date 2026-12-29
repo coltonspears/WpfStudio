@@ -474,6 +474,7 @@ public sealed partial class GitService
         var filter = GitWorkflow.HistorySearch(kind, text);
         if (filter.Length == 0) return [];
         if (kind == GitHistorySearchKind.Path) ValidatePaths(root, [filter[^1]]);
+        if (kind == GitHistorySearchKind.Lines) ValidatePaths(root, [GitWorkflow.HistoryLines(text)!.Value.Path]);
         var log = await RunAsync(root, ["log", $"-{Math.Max(1, limit)}", "--no-show-signature", "--decorate=full", HistoryFormat, .. filter], cancellationToken, readOnly: true);
         return GitOutput.ParseHistory(log.Output);
     }

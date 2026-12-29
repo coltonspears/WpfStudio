@@ -79,14 +79,14 @@ public sealed class TestRunSetupViewModelTests
         Assert.Equal(["None", "Browse…"], setup.SettingsChoices.Select(choice => choice.Label));
 
         setup.SelectedSettings = setup.SettingsChoices[^1];
-        await WaitForAsync(() => setup.SelectedSettings?.Kind == TestRunSetupChoiceKind.File);
+        await UntilAsync(() => setup.SelectedSettings?.Kind == TestRunSetupChoiceKind.File);
         Assert.Equal(host.Picked, setup.Applied.SettingsFile);
         Assert.Equal(["None", "ci.runsettings", "Browse…"], setup.SettingsChoices.Select(choice => choice.Label));
 
         host.Picked = null;
         var chosen = setup.SelectedSettings;
         setup.SelectedSettings = setup.SettingsChoices[^1];
-        await WaitForAsync(() => setup.SelectedSettings?.Kind != TestRunSetupChoiceKind.Browse);
+        await UntilAsync(() => setup.SelectedSettings?.Kind != TestRunSetupChoiceKind.Browse);
         Assert.Same(chosen, setup.SelectedSettings);
 
         setup.SelectedSettings = setup.SettingsChoices[0];
@@ -141,11 +141,5 @@ public sealed class TestRunSetupViewModelTests
 
         setup.CloseCommand.Execute(null);
         Assert.True(host.IsClosed);
-    }
-
-    private static async Task WaitForAsync(Func<bool> condition)
-    {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-        while (!condition()) await Task.Delay(10, timeout.Token);
     }
 }

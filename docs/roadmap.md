@@ -103,11 +103,9 @@ The Build menu acts on the solution, and right-clicking a solution or project no
 *Follow-ups:* run the tests of a partly loaded solution without the language service through its loaded projects only (today that case tests the whole solution); show a project that only a filter leaves out differently from one the user unloaded.
 
 ### Formatting
-Code > Format document (Ctrl+Shift+F) formats C# through Roslyn and XAML through the XAML formatter. Missing pieces, cheapest first:
-1. **Format on save**, as an editor setting next to *trim trailing whitespace*.
-2. **Format selection**: Roslyn's `Formatter.FormatAsync(document, span)`.
-3. **Format on paste and on `;`/`}`**: Roslyn has `Formatter` with spans too. Keep the typing service for indentation and let Roslyn do spacing.
-4. Make sure the worker loads `.editorconfig` as analyzer config documents, so formatting follows the repository's style.
+Code > Format document (Ctrl+Shift+F) formats C# through Roslyn and XAML through the XAML formatter. Format on save, Format selection (Ctrl+K, Ctrl+F) and formatting C# on `;` and `}` follow the repository's `.editorconfig`. Missing:
+- **Format on paste**: pasted lines take the indentation of the place they go to and are otherwise left as they were.
+- **XAML on `>`**: only C# is formatted while typing.
 
 ### Custom design-time DataContexts
 The designer draws a view with [design-time data](xaml-preview-scenarios.md#design-time-data): `d:DataContext` with `d:DesignInstance` (sample values generated from the type without running its constructor, or the constructed instance with `IsDesignTimeCreatable`), `CreateList`, `d:DesignData` files, `d:SampleData`, and any markup extension in a `d:` attribute. A view that declares no DataContext gets sample values from the view model its name pairs it with. Preview scenarios let a project define several named DataContexts (`wpfstudio.preview.json` plus a factory method) and switch between them, and **Interact** mode covers live interaction.

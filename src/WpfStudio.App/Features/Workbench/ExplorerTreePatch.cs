@@ -50,23 +50,49 @@ internal sealed class ExplorerTreePatch
         Apply();
     }
 
-    /// <summary>Selects the node of <paramref name="path"/> in <paramref name="projectPath"/>, expanding the folders above it; false when it is not in the tree.</summary>
-    public bool Select(string path, string? projectPath)
+    /// <summary>A file or folder that is still there and no longer belongs in the tree, with everything in it.</summary>
+    public void Forget(string path)
     {
-        foreach (var root in _roots)
-            if (Find(root, Path.GetFullPath(path), projectPath) is { } node) { node.IsSelected = true; return true; }
-        return false;
+        path = Path.GetFullPath(path);
+        _added.RemoveAll(added => Same(added.Path, path) || IsUnder(added.Path, path));
     }
 
-    private static ExplorerNode? Find(ExplorerNode node, string path, string? projectPath)
+    /// <summary>Selects the node of <paramref name="path"/> in <paramref name="projectPath"/>, expanding the folders above it; false when it is not in the tree.</summary>
+    public bool Select(string path, string? projectPath) => SelectPath(path, projectPath).Count > 0;
+
+    /// <summary>As <see cref="Select"/>, and returns the nodes from the root down to the selected one; none when it is not in the tree.</summary>
+    public IReadOnlyList<ExplorerNode> SelectPath(string path, string? projectPath)
     {
-        if ((node.Kind is ExplorerNodeKind.File or ExplorerNodeKind.Folder) && Same(node.Path, path) && (projectPath is null || node.ProjectPath == projectPath)) return node;
+        var full = Path.GetFullPath(path);
+        foreach (var root in _roots)
+        {
+            var steps = new List<ExplorerNode>();
+            if (Find(root, full, projectPath, steps) is not { } node) continue;
+            node.IsSelected = true;
+            return steps;
+        }
+        return [];
+    }
+
+    /// <param name="steps">Receives the nodes from this one down to the one that is found.</param>
+    private static ExplorerNode? Find(ExplorerNode node, string path, string? projectPath, List<ExplorerNode>? steps = null)
+    {
+        if ((node.Kind is ExplorerNodeKind.File or ExplorerNodeKind.Folder) && Same(node.Path, path) && (projectPath is null || node.ProjectPath == projectPath))
+        {
+            steps?.Add(node);
+            return node;
+        }
         if (node.Kind is ExplorerNodeKind.Dependencies or ExplorerNodeKind.DependencyGroup or ExplorerNodeKind.Dependency) return null;
         if (node.Kind == ExplorerNodeKind.Project && projectPath is not null && node.ProjectPath != projectPath) return null;
         if (node.Directory is { } directory && node.Kind != ExplorerNodeKind.Solution && !IsUnder(path, directory)) return null;
         if (!node.HasLoadedChildren) node.IsExpanded = true;
         foreach (var child in node.Children.ToArray())
-            if (Find(child, path, projectPath) is { } found) { node.IsExpanded = true; return found; }
+            if (Find(child, path, projectPath, steps) is { } found)
+            {
+                node.IsExpanded = true;
+                steps?.Insert(0, node);
+                return found;
+            }
         return null;
     }
 

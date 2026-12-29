@@ -62,7 +62,7 @@ public sealed partial class McpSettingsViewModel : ObservableObject, IDisposable
     private readonly IDesktopService _desktop;
     private readonly IUiDispatcher _dispatcher;
     private bool _loading, _disposed;
-    private IReadOnlyList<McpProviderItem>? _providers;
+    private McpConfiguration? _listed;
 
     public McpSettingsViewModel(McpServerController controller, IClipboardService clipboard, IUserDialogService dialogs, IDesktopService desktop, IUiDispatcher dispatcher)
     {
@@ -90,11 +90,18 @@ public sealed partial class McpSettingsViewModel : ObservableObject, IDisposable
     public bool HasError => Error.Length > 0;
     [ObservableProperty] public partial string Notice { get; set; } = "";
     [ObservableProperty] public partial string Endpoint { get; set; } = "";
-    /// <summary>Made when the page first asks for it: listing a provider's tools builds each one, with the schema of its arguments.</summary>
-    public IReadOnlyList<McpProviderItem> Providers => _providers ??= [.. _controller.Providers.Select(provider => ProviderItem(provider, _controller.Configuration)).OrderBy(provider => provider.Title, StringComparer.CurrentCultureIgnoreCase)];
+    /// <summary>Every tool set, by title. Empty until <see cref="ListToolsAsync"/> has listed them.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShownProviders))]
+    [NotifyPropertyChangedFor(nameof(ToolRows))]
+    [NotifyPropertyChangedFor(nameof(ToolCountText))]
+    [NotifyPropertyChangedFor(nameof(HasNoMatch))]
+    public partial IReadOnlyList<McpProviderItem> Providers { get; private set; } = [];
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShownProviders))]
+    [NotifyPropertyChangedFor(nameof(ToolRows))]
+    [NotifyPropertyChangedFor(nameof(HasNoMatch))]
     public partial string ToolFilter { get; set; } = "";
 
     /// <summary>The tool sets with a tool that has every word of the filter; a set whose own title or summary has them shows all its tools.</summary>
@@ -112,10 +119,17 @@ public sealed partial class McpSettingsViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>The shown tool sets as the rows of one list, each set's heading before its tools, so that the page builds only the rows in view.</summary>
+    public IReadOnlyList<object> ToolRows => [.. ShownProviders.SelectMany(provider => provider.Tools.Prepend<object>(provider))];
+
+    /// <summary>The filter leaves nothing, as opposed to the tools not being listed yet.</summary>
+    public bool HasNoMatch => Providers.Count > 0 && ShownProviders.Count == 0;
+
     public string ToolCountText
     {
         get
         {
+            if (Providers.Count == 0) return "Listing the tools…";
             var tools = Providers.SelectMany(provider => provider.Tools).ToList();
             var allowed = tools.Count(tool => tool.IsAllowed);
             return allowed == tools.Count ? $"An agent is offered all {tools.Count} tools." : $"With the permissions you have given, an agent is offered {allowed} of {tools.Count} tools.";
@@ -217,12 +231,27 @@ public sealed partial class McpSettingsViewModel : ObservableObject, IDisposable
         Notice = _controller.TokenWasReplaced ? "The saved token could not be unlocked by this Windows account, so a new one was made. Give it to each client." : "";
         StatusText = IsRunning ? "Running" : IsEnabled ? "Not running" : "Off";
         StatusDetail = IsRunning ? $"Listening on this computer only · {_controller.ToolNames.Count} tools" : IsEnabled ? "The server could not start." : "Nothing is listening. No agent can reach WpfStudio.";
-        _providers = null;
-        OnPropertyChanged(nameof(Providers));
-        OnPropertyChanged(nameof(ShownProviders));
-        OnPropertyChanged(nameof(ToolCountText));
+        // Once the Tools page has been shown, it follows the permissions.
+        if (_listed is not null) ListToolsAsync().Forget();
         if (Activity.Count == 0) foreach (var entry in _controller.Activity.Recent.Reverse().Take(ShownActivity)) Activity.Add(Item(entry));
         OnPropertyChanged(nameof(HasActivity)); OnPropertyChanged(nameof(TokenText)); OnPropertyChanged(nameof(Setup)); OnPropertyChanged(nameof(SetupPreview));
+    }
+
+    /// <summary>
+    /// Lists the tools for the Tools page, called when it is shown. Listing builds every tool with the schema of its arguments,
+    /// which takes about half a second the first time, so it happens off the UI thread; the list shown before stays until then.
+    /// </summary>
+    public async Task ListToolsAsync()
+    {
+        var configuration = _controller.Configuration;
+        if (_disposed || _listed == configuration) return;
+        _listed = configuration;
+        var providers = await Task.Run(() => _controller.Providers
+            .Select(provider => ProviderItem(provider, configuration))
+            .OrderBy(provider => provider.Title, StringComparer.CurrentCultureIgnoreCase)
+            .ToArray());
+        // The permissions changed while these were listed: the listing that change started is the one to show.
+        if (!_disposed && _listed == configuration) Providers = providers;
     }
 
     private static McpProviderItem ProviderItem(IMcpToolProvider provider, McpConfiguration configuration)

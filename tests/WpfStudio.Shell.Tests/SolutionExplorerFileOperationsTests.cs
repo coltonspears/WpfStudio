@@ -13,6 +13,7 @@ namespace WpfStudio.Shell.Tests;
 public sealed partial class SolutionExplorerFileOperationsTests : IDisposable
 {
     private readonly string _root = Directory.CreateTempSubdirectory("WpfStudio-Explorer-").FullName;
+    private readonly ObservableCollection<WorkspaceProject> _projects = [];
     private string At(params string[] parts) => Path.Combine([_root, .. parts]);
 
     public void Dispose() => Directory.Delete(_root, recursive: true);
@@ -32,8 +33,9 @@ public sealed partial class SolutionExplorerFileOperationsTests : IDisposable
         foreach (var file in files) Write(file.EndsWith(".cs", StringComparison.Ordinal) ? $"namespace Shop.Models;\n\npublic class {Path.GetFileNameWithoutExtension(file).Split('.')[0]} {{ }}\n" : "<UserControl />", ["Shop", .. file.Split('/')]);
         var project = new WorkspaceProject("shop", "Shop", projectPath, "net10.0", null, true,
             files.Select(file => new WorkspaceFile(At(["Shop", .. file.Split('/')]), Path.GetFileName(file), "Compile")).ToArray(), IsSdkStyle: sdkStyle);
+        _projects.Add(project);
         var host = new FileHost { WorkspacePath = Write("", "Shop.sln") };
-        var explorer = new SolutionExplorerViewModel(host, [project], new FakeDesktop(), new FakeDesktop())
+        var explorer = new SolutionExplorerViewModel(host, _projects, host.Desktop, host.Desktop)
         {
             EvaluateProject = (_, _) => Task.FromResult<ScaffoldProjectContext?>(new("Shop", false, false, false, true, true, true) { LanguageVersion = "14.0", TargetFramework = "net10.0" })
         };
@@ -288,6 +290,32 @@ public sealed partial class SolutionExplorerFileOperationsTests : IDisposable
     }
 
     [Fact]
+    public async Task FilesFromWindowsAreCopiedInByDropAndPaste()
+    {
+        var (explorer, host) = Open(true, SdkProject, "Models/Order.cs");
+        var outside = Directory.CreateDirectory(At("Downloads")).FullName;
+        string first = Path.Combine(outside, "First.cs"), second = Path.Combine(outside, "Second.cs");
+        File.WriteAllText(first, "class First;");
+        File.WriteAllText(second, "class Second;");
+        var models = Find(explorer.Nodes, At("Shop", "Models"))!;
+
+        await explorer.DropCommand.ExecuteAsync(new ExplorerDrop([], models, Copy: true) { Files = [first] });
+        Assert.True(File.Exists(At("Shop", "Models", "First.cs")));
+        Assert.True(File.Exists(first));
+
+        Select(explorer, At("Shop", "Models", "Order.cs"));
+        explorer.CopyItemCommand.Execute(null);
+        Assert.Equal([At("Shop", "Models", "Order.cs")], host.Desktop.Files);
+
+        // Copied in File Explorer since, so this is what Paste means.
+        host.Desktop.Files = [second];
+        Select(explorer, At("Shop", "Models"));
+        await explorer.PasteCommand.ExecuteAsync(null);
+        Assert.True(File.Exists(At("Shop", "Models", "Second.cs")));
+        Assert.False(File.Exists(At("Shop", "Models", "Order - Copy.cs")));
+    }
+
+    [Fact]
     public async Task ALegacyProjectListsANewClassAfterReviewAndNothingStaysWhenTheReviewIsDeclined()
     {
         var (explorer, host) = Open(false, LegacyProject, "Models/Order.cs");
@@ -427,6 +455,7 @@ public sealed partial class SolutionExplorerFileOperationsTests : IDisposable
     /// <summary>The shell's side of the file commands, recorded instead of carried out where it needs the real shell.</summary>
     private sealed class FileHost : ISolutionExplorerFileHost
     {
+        public FakeDesktop Desktop { get; } = new();
         public string? WorkspacePath { get; set; }
         public string Status { get; private set; } = "";
         public FakeDialogs Dialogs { get; } = new();

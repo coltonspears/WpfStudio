@@ -51,7 +51,9 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
     {
         Messenger.Register<ShellViewModel, ShowToolMessage>(this, static (shell, message) => shell.ShowToolCommand.Execute(message.ToolId));
         Messenger.Register<ShellViewModel, DocumentSavedMessage>(this, static (shell, message) => { if (message.Document.Extension == ".xaml") shell._xamlResources.Invalidate(); });
-        Messenger.Register<ShellViewModel, DebuggerSourceMessage>(this, static (shell, message) => shell.GuardAsync(() => shell.NavigateAsync(message.Path, message.Line, 1, true)).Forget(shell.ReportBackgroundFault));
+        Messenger.Register<ShellViewModel, DebuggerSourceMessage>(this, static (shell, message) => shell.GuardAsync(() => shell.NavigateAsync(message.Path, message.Line, 1, execution: message.IsStop)).Forget(shell.ReportBackgroundFault));
+        Messenger.Register<ShellViewModel, DebuggerCopyMessage>(this, static (shell, message) => shell.Status = shell._clipboard.TrySetText(message.Text) ? "Copied" : "The clipboard is in use by another program");
+        Messenger.Register<ShellViewModel, ThemeChangedMessage>(this, static (shell, _) => shell._terminalLookChanged?.Invoke());
         Messenger.Register<ShellViewModel, DebuggerStateMessage>(this, static (shell, message) =>
         {
             shell.LiveInspection.SetDebuggerState(message.IsStopped);
@@ -78,6 +80,8 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
     IReadOnlyDictionary<string, string> IWorkbenchHost.OpenDocumentTexts() => Documents.ToDictionary(d => d.State.Path, d => d.State.Content, StringComparer.OrdinalIgnoreCase);
     (string Path, int Line)? IWorkbenchHost.ActiveLocation => ActiveDocument is { } active ? (active.State.Path, active.State.CaretLine) : Images.Active is { } image ? (image.FilePath, 1) : null;
     string? IWorkbenchHost.SelectedExplorerFile => Explorer.SelectedNode is { Kind: ExplorerNodeKind.File, Path.Length: > 0 } node ? node.Path : null;
+    IReadOnlyList<string> IWorkbenchHost.SelectedExplorerFiles => SelectedExplorerFiles;
+    private IReadOnlyList<string> SelectedExplorerFiles => [.. Explorer.SelectedNodes.Where(node => node.Kind == ExplorerNodeKind.File && node.Path.Length > 0).Select(node => node.Path)];
     IUserDialogService IWorkbenchHost.Dialogs => _dialogs;
     CancellationToken IWorkbenchHost.Lifetime => _lifetime.Token;
     Task IWorkbenchHost.GuardAsync(Func<Task> action) => GuardAsync(action);
@@ -136,7 +140,7 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
     void IProjectXamlAnalysisHost.DiagnosticsChanged() => RefreshEditorDiagnostics();
     void IProjectXamlAnalysisHost.XamlContextsChanged() => RefreshXamlContexts();
     void IProjectXamlAnalysisHost.InvalidateXamlResources() => _xamlResources.Invalidate();
-    void IProjectXamlAnalysisHost.OpenXamlDocumentsChanged() => _xamlResources.SetOpenDocuments(Documents.Select(editor => editor.State));
+    void IProjectXamlAnalysisHost.OpenXamlDocumentsChanged(DocumentState? edited) => _xamlResources.SetOpenDocuments(Documents.Select(editor => editor.State), edited);
     void IProjectXamlAnalysisHost.ForgetIndexedState() { BuildAndLaunch.ClearBuildDiagnostics(); WpfExplorer.SetIndex(null); _xaml.Index = null; }
     void IProjectXamlAnalysisHost.SemanticStateChanged() => Interlocked.Increment(ref _symbolSemanticRevision);
     void IProjectXamlAnalysisHost.AppendOutput(string line) => AppendOutput(line);
@@ -241,7 +245,11 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
     CancellationToken IWorkspaceLifecycleHost.Lifetime => _lifetime.Token;
     WorkspaceClient IWorkspaceLifecycleHost.WorkspaceClient => _workspace;
     Task<bool> IWorkspaceLifecycleHost.CloseAllDocumentsForWorkspaceAsync() => DocumentSessions.CloseAllDocumentsForWorkspaceAsync();
-    void IWorkspaceLifecycleHost.ClearHistory() => _history.Clear();
+    void IWorkspaceLifecycleHost.ClearHistory()
+    {
+        _history.Clear();
+        ForgetEarlierResults();
+    }
     void IWorkspaceLifecycleHost.ShowWorkspaceStatus(WorkspaceSnapshot snapshot, bool refreshingModel) => ShowWorkspaceStatus(snapshot, refreshingModel);
     void IWorkspaceLifecycleHost.RefreshEditorDiagnostics() => RefreshEditorDiagnostics();
     Task IWorkspaceLifecycleHost.RefreshWpfAsync() => RefreshWpfAsync();
@@ -285,6 +293,7 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
     IUiDispatcher IBuildAndLaunchHost.Dispatcher => _dispatcher;
     IUserDialogService IBuildAndLaunchHost.Dialogs => _dialogs;
     Task IBuildAndLaunchHost.GuardAsync(Func<Task> action) => GuardAsync(action);
+    void IBuildAndLaunchHost.BeginOutput(params string[] sources) => OutputLogs.Begin(sources);
     void IBuildAndLaunchHost.RequestTool(string name) => ToolRequested?.Invoke(name);
     void IBuildAndLaunchHost.RefreshEditorDiagnostics() => RefreshEditorDiagnostics();
     Task IBuildAndLaunchHost.RefreshProjectModelAfterBuildAsync() => RefreshProjectModelAsync(status: null);

@@ -13,13 +13,6 @@ public sealed class ProxyEnvironmentShellTests
 {
     private const string Proxy = "http://proxy.corp.example.com:3128";
 
-    private static async Task WaitAsync(Func<bool> condition)
-    {
-        var deadline = DateTime.UtcNow.AddMinutes(1);
-        while (!condition() && DateTime.UtcNow < deadline) await Task.Delay(25);
-        Assert.True(condition());
-    }
-
     [Fact]
     public void TheTickIsSavedAndRestoredAndOffPassesNothing()
     {
@@ -81,7 +74,7 @@ public sealed class ProxyEnvironmentShellTests
         agents.NewAgentName = "Proxy agent"; agents.NewAgentCommand = program;
         agents.AddAgentCommand.Execute(null);
         var item = agents.Agents.Last();
-        await WaitAsync(() => item.IsDetected);
+        await UntilAsync(() => item.IsDetected);
         agents.DefaultAgent = item;
 
         await agents.NewSessionCommand.ExecuteAsync(null);

@@ -1,4 +1,3 @@
-using System.Windows.Threading;
 using WpfStudio.App.Controls;
 using WpfStudio.App.Services;
 using WpfStudio.App.ViewModels;
@@ -55,24 +54,4 @@ public sealed class EditorSnippetTests
         model.InsertSnippet(SnippetCatalog.Find("stack", ".xaml")!);
         Assert.Contains("<StackPanel Orientation=\"Vertical\">\n        <TextBlock />\n    </StackPanel>", state.Content.Replace("\r\n", "\n"));
     });
-
-    private static Task OnDispatcherAsync(Func<Task> action)
-    {
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var thread = new Thread(() =>
-        {
-            Dispatcher dispatcher = Dispatcher.CurrentDispatcher;
-            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(dispatcher));
-            dispatcher.BeginInvoke(async () =>
-            {
-                try { await action(); completion.SetResult(); }
-                catch (Exception exception) { completion.SetException(exception); }
-                finally { dispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
-            });
-            Dispatcher.Run();
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        return completion.Task;
-    }
 }

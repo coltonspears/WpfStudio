@@ -57,8 +57,7 @@
                 <CheckBox Content="Only deleted files" IsChecked="{Binding OnlyDeleted}" Margin="0,6,0,0" ToolTip="Files that no longer exist on disk, each with its last kept version" />
               </StackPanel>
               <TextBlock DockPanel.Dock="Top" Text="VERSIONS" Style="{StaticResource SectionLabel}" Margin="14,10,0,4" />
-              <!-- Busy sweep. The bar is created only while busy: ActivityBar starts its animation
-                   on Loaded, which fails for a bar that is collapsed before its template is built. -->
+              <!-- Busy sweep. The bar is created only while busy. -->
               <ContentControl DockPanel.Dock="Top" Margin="12,0,12,4" Height="2" Content="" Focusable="False" IsTabStop="False" IsHitTestVisible="False">
                 <ContentControl.Style><Style TargetType="ContentControl"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers>
                   <DataTrigger Binding="{Binding IsLoading}" Value="True">

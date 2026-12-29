@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Windows.Threading;
 using WpfStudio.Api.Contract;
 using WpfStudio.Api.History;
 using WpfStudio.Api.Models;
@@ -354,25 +353,6 @@ public sealed class ApiContractViewModelTests : IAsyncLifetime
     }
 
     /// <summary>On a dispatcher thread, as in the app, so the last report of the check's progress comes before its end and not after it.</summary>
-    private static Task OnDispatcherAsync(Func<Task> action)
-    {
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var thread = new Thread(() =>
-        {
-            var dispatcher = Dispatcher.CurrentDispatcher;
-            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(dispatcher));
-            dispatcher.BeginInvoke(async () =>
-            {
-                try { await action(); completion.SetResult(); }
-                catch (Exception exception) { completion.SetException(exception); }
-                finally { dispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
-            });
-            Dispatcher.Run();
-        }) { IsBackground = true };
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        return completion.Task.WaitAsync(TimeSpan.FromMinutes(2));
-    }
 
     public async Task InitializeAsync()
     {

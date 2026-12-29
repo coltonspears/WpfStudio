@@ -13,13 +13,17 @@ namespace WpfStudio.App.Controls.Editor;
 
 /// <param name="DataTipValue">The debugger's value as a row that opens like a watch; shown in place of <paramref name="DataTip"/>.</param>
 /// <param name="AddWatch">Adds the data tip's expression to the watches.</param>
+/// <param name="Pin">Keeps the data tip's value on its line.</param>
 internal sealed record HoverParts(QuickInfoResult? QuickInfo, string? DataTip, string? Xaml, IReadOnlyList<WorkspaceDiagnostic> Diagnostics,
-    DebugVariableViewModel? DataTipValue = null, Func<string, Task>? AddWatch = null)
+    DebugVariableViewModel? DataTipValue = null, Func<string, Task>? AddWatch = null, HoverPin? Pin = null)
 {
     /// <summary>The shape of XAML path markup under the pointer.</summary>
     public WpfStudio.App.Features.XamlColours.XamlGeometryShape? Geometry { get; init; }
     public bool IsEmpty => QuickInfo is null && DataTipValue is null && string.IsNullOrWhiteSpace(DataTip) && string.IsNullOrWhiteSpace(Xaml) && Diagnostics.Count == 0 && Geometry is null;
 }
+
+/// <summary>Whether the hovered expression is pinned to its line, and what changes that, answering whether it is pinned then.</summary>
+internal sealed record HoverPin(bool IsPinned, Func<Task<bool>> ToggleAsync);
 
 /// <summary>
 /// The hover card: Quick Info for the symbol under the pointer (its classified signature, kind, documentation and
@@ -37,7 +41,7 @@ internal sealed class HoverCard(TextEditor editor)
         {
             Separate();
             card.Children.Add(Caption("Value while paused"));
-            card.Children.Add(DataTip(value, parts.AddWatch));
+            card.Children.Add(DataTip(value, parts.AddWatch, parts.Pin));
         }
         else if (!string.IsNullOrWhiteSpace(parts.DataTip))
         {
@@ -181,7 +185,7 @@ internal sealed class HoverCard(TextEditor editor)
     /// The value as a tree that opens like a watch, with buttons to watch the expression and copy the value. The rows are
     /// the debugger's own, so an open member stays open when the card is rebuilt as slower parts arrive.
     /// </summary>
-    private StackPanel DataTip(DebugVariableViewModel value, Func<string, Task>? addWatch)
+    private StackPanel DataTip(DebugVariableViewModel value, Func<string, Task>? addWatch, HoverPin? pin)
     {
         var rowTemplate = new HierarchicalDataTemplate(typeof(DebugVariableViewModel)) { ItemsSource = new Binding(nameof(DebugVariableViewModel.Children)) };
         var row = new FrameworkElementFactory(typeof(StackPanel));
@@ -200,6 +204,7 @@ internal sealed class HoverCard(TextEditor editor)
         AutomationProperties.SetName(tree, "Value of " + value.Name);
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
         if (addWatch is not null) actions.Children.Add(ActionButton("Add to watch", "Watch this expression in the Debugger pane", () => addWatch(value.Name)));
+        if (pin is not null) actions.Children.Add(PinButton(pin));
         actions.Children.Add(ActionButton("Copy value", "Copy the value as shown", () => { ClipboardService.Shared.TrySetText(value.Value); return Task.CompletedTask; }));
         var panel = new StackPanel();
         panel.Children.Add(tree);
@@ -214,6 +219,21 @@ internal sealed class HoverCard(TextEditor editor)
             text.SetValue(FrameworkElement.MarginProperty, margin);
             text.SetResourceReference(TextBlock.ForegroundProperty, brush);
             return text;
+        }
+    }
+
+    private static Button PinButton(HoverPin pin)
+    {
+        Button button = null!;
+        button = ActionButton("", "Show this value on its line whenever the debugger stops there", async () => Show(await pin.ToggleAsync()));
+        Show(pin.IsPinned);
+        return button;
+
+        void Show(bool pinned)
+        {
+            var text = pinned ? "Unpin from line" : "Pin to line";
+            button.Content = text;
+            AutomationProperties.SetName(button, text);
         }
     }
 

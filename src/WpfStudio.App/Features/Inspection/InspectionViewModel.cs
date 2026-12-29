@@ -43,11 +43,13 @@ public sealed partial class InspectionViewModel(IUiDispatcher dispatcher) : Obse
     [ObservableProperty] public partial string SessionDescription { get; set; } = "No running application connected";
     [ObservableProperty] public partial string DataContextDescription { get; set; } = "";
     [ObservableProperty] public partial bool IsConnected { get; set; }
+    /// <summary>An application is connected, or one that was launched is waited for: there is something to disconnect.</summary>
+    [ObservableProperty] public partial bool HasSession { get; private set; }
     [ObservableProperty] public partial bool IsPaused { get; set; }
     [ObservableProperty] public partial bool AutoRefresh { get; set; } = true;
     [ObservableProperty] public partial bool ShowLogicalTree { get; set; }
     public string Freshness => IsPaused ? "Debugger paused · last snapshot; inspection resumes when execution continues"
-        : !IsConnected ? "Disconnected · displayed observations are from the last snapshot" : "Running application · live observations and temporary property edits";
+        : !IsConnected ? Tree.Count == 0 ? "" : "Disconnected · displayed observations are from the last snapshot" : "Running application · live observations and temporary property edits";
 
     public async Task AttachAsync(IInspectionSession session, bool debugging = false, CancellationToken cancellationToken = default)
     {
@@ -63,6 +65,7 @@ public sealed partial class InspectionViewModel(IUiDispatcher dispatcher) : Obse
         Properties.Clear(); Bindings.Clear(); Traces.Clear(); SelectedNode = null;
         ResetDevTools();
         SessionDescription = "Waiting for the launched application…";
+        HasSession = true;
         _stateChanged = () => dispatcher.Post(() => { if (generation == _generation && ReferenceEquals(_session, session)) UpdateState(); });
         session.StateChanged += _stateChanged;
         UpdateState();
@@ -279,6 +282,7 @@ public sealed partial class InspectionViewModel(IUiDispatcher dispatcher) : Obse
         IsPropertyOperationRunning = false;
         _poll?.Cancel(); _poll?.Dispose(); _poll = null;
         var session = _session; _session = null;
+        HasSession = false;
         LayoutDetails.Clear("Inspector disconnected. Connect and refresh to observe current layout.");
         EndDevToolsSession();
         ResetHotReload();

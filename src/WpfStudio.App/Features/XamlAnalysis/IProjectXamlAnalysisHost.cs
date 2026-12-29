@@ -1,5 +1,6 @@
 using WpfStudio.App.ViewModels;
 using WpfStudio.Contracts;
+using WpfStudio.Core.Documents;
 
 namespace WpfStudio.App.Features.XamlAnalysis;
 
@@ -21,7 +22,8 @@ public interface IProjectXamlAnalysisHost
     /// <summary>XAML resources may have changed on disk or in the project.</summary>
     void InvalidateXamlResources();
     /// <summary>The set or text of open XAML documents changed, so resource overlays must follow.</summary>
-    void OpenXamlDocumentsChanged();
+    /// <param name="edited">The document whose text changed; null when one was opened or closed.</param>
+    void OpenXamlDocumentsChanged(DocumentState? edited = null);
     /// <summary>Another workspace was opened: index-derived state (WPF index, build diagnostics) belongs to the old one.</summary>
     void ForgetIndexedState();
     /// <summary>The language worker's semantic state changed; symbol-based operations must re-verify their context.</summary>

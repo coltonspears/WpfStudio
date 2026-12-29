@@ -48,7 +48,7 @@ public sealed class AffectedTestsViewModelTests
         Assert.Equal(0, (await new BuildService().RunAsync(new(project, BuildOperation.Restore))).ExitCode);
         await shell.LoadWorkspaceAsync(project);
         tests.IsShown = true;
-        await WaitForAsync(() => tests.Projects.Count > 0);
+        await UntilAsync(() => tests.Projects.Count > 0);
         Assert.Equal("Category: Slow", Row("Waits").TraitText);
         Assert.Equal([TestsViewModel.AnyTrait, "Category: Slow"], tests.TraitChoices);
 
@@ -91,10 +91,4 @@ public sealed class AffectedTestsViewModelTests
 
         TestNode Row(string name) => tests.Projects.SelectMany(row => row.Methods()).Single(row => row.Name == name);
     });
-
-    private static async Task WaitForAsync(Func<bool> condition)
-    {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
-        while (!condition()) await Task.Delay(20, timeout.Token);
-    }
 }

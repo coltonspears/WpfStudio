@@ -73,7 +73,7 @@
       </Border>
     </DockPanel>
 
-    <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Stretch" Background="Transparent" />
+    <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch" Background="Transparent" />
 
     <!-- Where the descriptors come from. -->
     <Border Grid.Column="2" Style="{StaticResource EditorFrame}" Background="{DynamicResource SurfaceBrush}">

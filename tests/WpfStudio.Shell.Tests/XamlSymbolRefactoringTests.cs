@@ -311,6 +311,38 @@ public sealed class XamlSymbolRefactoringTests
     }
 
     [Fact]
+    public async Task ARenameThatStaysInTheFileIsMadeWithoutAReviewUnlessItIsAskedFor()
+    {
+        const string Local = "class Sum { int Of(int first) { int total = first; return total; } }";
+        await using var test = new ShellTestContext();
+        string project = await test.CreateFileAsync("Fixture.csproj", "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>");
+        string code = await test.CreateFileAsync("Sum.cs", Local);
+        Assert.Equal(0, (await new BuildService().RunAsync(new(project, BuildOperation.Restore))).ExitCode);
+        test.Shell.Workspace = await test.Workspace.LoadAsync(new(project));
+        await test.Shell.OpenDocumentAsync(code);
+        var editor = test.Shell.ActiveDocument!;
+        await editor.SyncAsync();
+        editor.State.CaretOffset = Local.LastIndexOf("total", StringComparison.Ordinal) + 2;
+        (int Start, string Name) asked = default;
+        editor.NamePrompter = (start, name) => { asked = (start, name); return Task.FromResult<RenameAnswer?>(new("sum", Review: false)); };
+
+        // A review nobody answers would wait for ever.
+        await test.Shell.RenameSymbolCommand.ExecuteAsync(null).WaitAsync(TimeSpan.FromMinutes(1));
+        Assert.Equal((Local.LastIndexOf("total", StringComparison.Ordinal), "total"), asked);
+        Assert.False(test.Shell.IsPreviewOpen);
+        Assert.Equal(Local.Replace("total", "sum"), editor.State.Content);
+        Assert.Empty(test.Dialogs.Errors);
+
+        editor.State.CaretOffset = editor.State.Content.LastIndexOf("sum", StringComparison.Ordinal);
+        editor.NamePrompter = (_, _) => Task.FromResult<RenameAnswer?>(new("whole", Review: true));
+        Task operation = test.Shell.RenameSymbolCommand.ExecuteAsync(null);
+        await PreviewReadyAsync(test, operation);
+        test.Shell.ChangeReview.CancelCommand.Execute(null);
+        await operation;
+        Assert.DoesNotContain("whole", editor.State.Content);
+    }
+
+    [Fact]
     public async Task WorkerReferencesIncludeUnsavedXamlAndCSharpAndSemanticChangesInvalidateCSharpRenameReview()
     {
         await using var test = new ShellTestContext();

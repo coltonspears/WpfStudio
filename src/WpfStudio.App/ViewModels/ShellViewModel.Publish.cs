@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.IO;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
+using WpfStudio.App.Features.Output;
 using WpfStudio.App.Features.Publish;
 using WpfStudio.App.Features.Workbench;
 using WpfStudio.App.Services;
@@ -101,10 +102,11 @@ public sealed partial class ShellViewModel : IPublishHost
         {
             if (!await DocumentSessions.SaveAllDocumentsAsync()) return null;
             if (!await request.BeforeRunAsync(lease.Token)) return null;
-            ToolRequested?.Invoke(Workbenches.Output); Output = "";
-            AppendOutput(request.CommandLine);
+            ToolRequested?.Invoke(Workbenches.Output);
+            OutputLogs.Begin(OutputSources.Publish);
+            AppendOutput(request.CommandLine, OutputSources.Publish);
             Status = request.Label + "…";
-            using var progress = BuildAndLaunch.CreateBuildProgress();
+            using var progress = BuildAndLaunch.CreateBuildProgress(OutputSources.Publish);
             BuildResult result;
             try { result = await PublishRunner.PublishAsync(request.ProjectPath, request.Arguments, progress, lease.Token); }
             finally { progress.Flush(); }

@@ -64,7 +64,13 @@ public sealed record Palette
         // Quiet editor guides: the bracket pair at the caret, other uses of the selected word, and indentation levels.
         ("BracketMatchBrush",     "#3A4072", "#D2D6F8"),
         ("BracketMatchBorderBrush","#5E66BE", "#9BA2E6"),
+        // Pairs of brackets by how deep they are nested; the fourth level starts again with the first.
+        ("BracketLevel1Brush",    "#D9BE6B", "#8A6400"),
+        ("BracketLevel2Brush",    "#C58FDB", "#8A3D9E"),
+        ("BracketLevel3Brush",    "#6FB2E8", "#1E6894"),
         ("OccurrenceBrush",       "#31343F", "#E4E6EE"),
+        // Where the name at the caret is given a value.
+        ("OccurrenceWriteBrush",  "#4A313E", "#F6DCE5"),
         // What Find in file matched: warmer than the selection and the occurrences, and dim enough for the text to read.
         ("FindMatchBrush",        "#5C4A1A", "#FBE2A0"),
         ("IndentGuideBrush",      "#2A2C33", "#E6E7EC"),

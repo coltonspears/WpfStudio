@@ -1,3 +1,4 @@
+using WpfStudio.App.Features.Output;
 using WpfStudio.App.Features.Scratchpad;
 using WpfStudio.App.Features.Workbench;
 using WpfStudio.Contracts;
@@ -37,7 +38,7 @@ public sealed partial class ShellViewModel : IScratchpadHost
     Task<bool> IScratchpadHost.SaveDocumentAsync(EditorViewModel editor) => SaveDocumentAsync(editor);
     Task IScratchpadHost.NavigateAsync(string path, int line, int column) => NavigateAsync(path, line, column);
     Task<bool> IScratchpadHost.ConfirmAsync(string title, string message) => _dialogs.ConfirmAsync(title, message);
-    void IScratchpadHost.AppendOutput(string text) => AppendOutput(text);
+    void IScratchpadHost.AppendOutput(string text) => AppendOutput(text, OutputSources.Scratchpad);
     void IScratchpadHost.ShowOutput() => ToolRequested?.Invoke(Workbenches.Output);
     void IScratchpadHost.ShowStatus(string status) => Status = status;
 

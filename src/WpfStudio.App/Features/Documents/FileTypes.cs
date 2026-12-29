@@ -47,9 +47,11 @@ public static class FileTypes
         [".csx"] = new("C# script", "C#", "CSharp", "C#", "//"),
         [".xaml"] = new("XAML", "XAML", "Xaml", "XML", FileType.MarkupComment),
         [".sql"] = new("SQL", "SQL", "Sql", "TSQL", "--"),
+        // Written by Show IL. The editor library does not know it either.
+        [".il"] = new("IL", "IL", Highlighting: OwnHighlighting.IntermediateLanguage, Comment: "//"),
 
-        // Solutions and projects. A .sln is neither XML nor a language the editor library knows; SolutionHighlighting describes it.
-        [".sln"] = new("Solution file", "Solution", "Project", SolutionHighlighting.Name, "#"),
+        // Solutions and projects. A .sln is neither XML nor a language the editor library knows; OwnHighlighting describes it.
+        [".sln"] = new("Solution file", "Solution", "Project", OwnHighlighting.Solution, "#"),
         [".slnx"] = Xml with { Label = "Solution file", Icon = "Project" },
         [".slnf"] = Json with { Label = "Solution filter", Icon = "Project" },
         [".csproj"] = Project, [".vbproj"] = Project, [".fsproj"] = Project, [".vcxproj"] = Project, [".sqlproj"] = Project, [".wapproj"] = Project, [".shproj"] = Project, [".proj"] = Project,

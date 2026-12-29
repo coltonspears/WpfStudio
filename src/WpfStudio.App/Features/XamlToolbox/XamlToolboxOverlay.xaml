@@ -12,7 +12,7 @@
     </CollectionViewSource>
   </UserControl.Resources>
   <Grid Background="{DynamicResource OverlayBrush}">
-    <Border Style="{StaticResource OverlayCard}" Width="900" MaxHeight="600" VerticalAlignment="Top" Margin="0,72,0,0" Padding="0">
+    <Border Style="{StaticResource OverlayCard}" MaxWidth="900" MaxHeight="600" VerticalAlignment="Top" Margin="0,72,0,0" Padding="0">
       <DockPanel>
         <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="16,6,12,6">
           <DockPanel>

@@ -87,6 +87,7 @@
           <Separator />
           <MenuItem Header="Open solution or project…" c:Ui.Icon="FolderOpen" Command="{Binding OpenWorkspaceCommand}" InputGestureText="Ctrl+Shift+O" />
           <MenuItem Header="Open file…" c:Ui.Icon="File" Command="{Binding OpenFileCommand}" InputGestureText="Ctrl+O" />
+          <MenuItem Header="Clone repository…" c:Ui.Icon="Git" Command="{Binding CloneRepositoryCommand}" ToolTip="Copy a repository from GitHub, Azure DevOps or any Git server and open its solution" />
           <MenuItem Header="Switch solution…" c:Ui.Icon="Swap" Command="{Binding Solutions.ShowCommand}" InputGestureText="Ctrl+Alt+O" ToolTip="Recent solutions and the others in this repository" />
           <MenuItem Header="Open recent" c:Ui.Icon="Clock" ItemsSource="{Binding RecentWorkspaces}">
             <MenuItem.Style>
@@ -109,6 +110,7 @@
           <Separator />
           <MenuItem Header="Save" c:Ui.Icon="Save" Command="{Binding SaveCommand}" InputGestureText="Ctrl+S" />
           <MenuItem Header="Save all" Command="{Binding SaveAllCommand}" InputGestureText="Ctrl+Shift+S" />
+          <MenuItem Header="Save without formatting" Command="{Binding SaveAsIsCommand}" InputGestureText="Ctrl+K, Ctrl+Shift+S" ToolTip="Leaves out format on save, clean-up and the whitespace rules this once" />
           <MenuItem Header="Reload from disk" Command="{Binding ReloadDocumentCommand}" />
           <MenuItem Header="Compare with" c:Ui.Icon="Diff">
             <MenuItem Header="File…" Command="{Binding CompareWithFileCommand}" ToolTip="The active file against an open tab or any file on disk" />
@@ -133,6 +135,12 @@
           <Separator />
           <MenuItem Header="Cut" Command="ApplicationCommands.Cut" InputGestureText="Ctrl+X" />
           <MenuItem Header="Copy" Command="ApplicationCommands.Copy" InputGestureText="Ctrl+C" />
+          <MenuItem Header="Copy as">
+            <MenuItem Header="Link to these lines" c:Ui.Icon="Link" Command="{Binding CopyWebLinkCommand}" ToolTip="The selected lines, or the caret's, on GitHub, Azure DevOps, GitLab or Bitbucket, as of the last commit"/>
+            <MenuItem Header="Path with line" Command="{Binding CopyPathWithLineCommand}" ToolTip="Relative to the solution's folder, such as src\App.xaml.cs:12"/>
+            <MenuItem Header="Name in full" Command="{Binding CopyQualifiedNameCommand}" IsEnabled="{Binding ActiveDocument.IsCSharp, FallbackValue=False}" ToolTip="The type or member at the caret with its namespace"/>
+          </MenuItem>
+          <MenuItem Header="Open lines in the browser" Command="{Binding OpenWebLinkCommand}" ToolTip="Their page on GitHub, Azure DevOps, GitLab or Bitbucket, as of the last commit"/>
           <MenuItem Header="Paste" Command="ApplicationCommands.Paste" InputGestureText="Ctrl+V" />
           <MenuItem Header="Paste from history…" c:Ui.Icon="Copy" Command="{Binding PasteFromHistoryCommand}" InputGestureText="Ctrl+Shift+V" ToolTip="Paste one of the last 30 copies made in the editors" />
           <MenuItem Header="Paste as">
@@ -140,6 +148,7 @@
             <MenuItem Header="C# verbatim string" Command="{Binding PasteAsCommand}" CommandParameter="VerbatimString" IsEnabled="{Binding ActiveDocument.OffersPasteAsCSharp, FallbackValue=False}" ToolTip="The clipboard's text as an @&quot;…&quot; string, with quotes doubled" />
             <MenuItem Header="C# raw string" Command="{Binding PasteAsCommand}" CommandParameter="RawString" IsEnabled="{Binding ActiveDocument.OffersPasteAsCSharp, FallbackValue=False}" ToolTip="The clipboard's text as a &quot;&quot;&quot;…&quot;&quot;&quot; string, indented to the caret's line" />
             <MenuItem Header="JSON as C# classes" c:Ui.Icon="Braces" Command="{Binding PasteAsCommand}" CommandParameter="JsonClasses" IsEnabled="{Binding ActiveDocument.OffersPasteAsCSharp, FallbackValue=False}" ToolTip="Classes for the JSON sample on the clipboard, with the usings they need added at the top" />
+            <MenuItem Header="XML as C# classes" c:Ui.Icon="Braces" Command="{Binding PasteAsCommand}" CommandParameter="XmlClasses" IsEnabled="{Binding ActiveDocument.OffersPasteAsCSharp, FallbackValue=False}" ToolTip="Classes with which XmlSerializer reads the XML sample on the clipboard, with the usings they need added at the top" />
             <MenuItem Header="XML-escaped text" c:Ui.Icon="Markup" Command="{Binding PasteAsCommand}" CommandParameter="XmlEscaped" IsEnabled="{Binding ActiveDocument.OffersPasteAsXml, FallbackValue=False}" ToolTip="The clipboard's text with &amp;, &lt;, &gt; and quotes escaped, for XAML attributes and content" />
             <MenuItem Header="Comment" Command="{Binding PasteAsCommand}" CommandParameter="Comment" IsEnabled="{Binding ActiveDocument.OffersPasteAsComment, FallbackValue=False}" ToolTip="The clipboard's text as comments in the file's language" />
             <MenuItem Header="Path as a C# string or a pack URI" c:Ui.Icon="Link" Command="{Binding PasteAsCommand}" CommandParameter="Path" IsEnabled="{Binding ActiveDocument.OffersPasteAsPath, FallbackValue=False}" ToolTip="A file path of the solution on the clipboard, relative in C#, as the URI WPF loads it by in XAML" />
@@ -155,11 +164,20 @@
             <MenuItem Header="Add a caret on the line below" Command="{Binding AddCaretBelowCommand}" InputGestureText="Ctrl+Alt+Down" />
             <MenuItem Header="Back to one caret" Command="{Binding SingleCaretCommand}" InputGestureText="Esc" />
           </MenuItem>
+          <MenuItem Header="Lines and case">
+            <MenuItem Header="Join lines" Command="{Binding EditTextCommand}" CommandParameter="JoinLines" InputGestureText="Shift+Alt+L, Shift+Alt+J" ToolTip="The selected lines become one, or the caret's line takes in the next" />
+            <MenuItem Header="Sort lines A to Z" Command="{Binding EditTextCommand}" CommandParameter="SortLines" InputGestureText="Shift+Alt+L, Shift+Alt+S" ToolTip="The selected lines" />
+            <MenuItem Header="Sort lines Z to A" Command="{Binding EditTextCommand}" CommandParameter="SortLinesDescending" ToolTip="The selected lines" />
+            <MenuItem Header="Remove repeated lines" Command="{Binding EditTextCommand}" CommandParameter="RemoveDuplicateLines" ToolTip="Of the selected lines, the first of each stays" />
+            <Separator />
+            <MenuItem Header="Make uppercase" Command="{Binding EditTextCommand}" CommandParameter="Uppercase" InputGestureText="Ctrl+Shift+U" ToolTip="The selection, or the word at the caret" />
+            <MenuItem Header="Make lowercase" Command="{Binding EditTextCommand}" CommandParameter="Lowercase" InputGestureText="Ctrl+U" ToolTip="The selection, or the word at the caret" />
+          </MenuItem>
           <Separator />
           <MenuItem Header="Find in file…" c:Ui.Icon="Search" Command="ApplicationCommands.Find" InputGestureText="Ctrl+F" />
           <MenuItem Header="Find in workspace…" Command="{Binding FindInWorkspaceCommand}" />
           <Separator />
-          <MenuItem Header="Insert snippet…" c:Ui.Icon="Braces" Command="{Binding InsertSnippetCommand}" />
+          <MenuItem Header="Insert snippet…" c:Ui.Icon="Braces" Command="{Binding InsertSnippetCommand}" InputGestureText="Ctrl+K, Ctrl+X" />
           <MenuItem Header="Surround with…" Command="{Binding SurroundWithCommand}" InputGestureText="Alt+Shift+S" ToolTip="Wrap the selected lines in if, try, using, a loop or #region, or XAML elements in a Border, Grid or panel" />
           <MenuItem Header="Code cleanup" Command="{Binding CleanupActiveDocumentCommand}" InputGestureText="Ctrl+K, Ctrl+E" ToolTip="Runs the code cleanup profile from Settings, Files and saving, on this document" />
           <MenuItem Header="Code cleanup of">
@@ -171,13 +189,16 @@
           <MenuItem Header="Undo last workspace edit" Command="{Binding UndoWorkspaceEditCommand}" />
           <Separator />
           <MenuItem Header="Go to line…" c:Ui.Icon="ArrowRight" Command="{Binding GoToLineCommand}" InputGestureText="Ctrl+G" />
+          <MenuItem Header="Go to matching bracket" Command="{Binding EditTextCommand}" CommandParameter="MatchingBracket" InputGestureText="Ctrl+]" ToolTip="Between the brackets of a pair, or the tags of an element; from inside a block, to where it opens" />
+          <MenuItem Header="Next use in this file" Command="{Binding EditTextCommand}" CommandParameter="NextUse" InputGestureText="Ctrl+Shift+Down" ToolTip="Of the name at the caret; in C# only what is the same symbol" />
+          <MenuItem Header="Previous use in this file" Command="{Binding EditTextCommand}" CommandParameter="PreviousUse" InputGestureText="Ctrl+Shift+Up" ToolTip="Of the name at the caret; in C# only what is the same symbol" />
           <MenuItem Header="Replace in files…" c:Ui.Icon="Swap" Command="{Binding ReplaceInFilesCommand}" InputGestureText="Ctrl+Shift+H" />
           <MenuItem Header="Structural search and replace…" c:Ui.Icon="Braces" Command="{Binding OpenStructuralSearchCommand}" />
           <Separator />
           <MenuItem Header="Toggle bookmark" c:Ui.Icon="Pin" Command="{Binding ToggleBookmarkCommand}" InputGestureText="Ctrl+F2" />
           <MenuItem Header="Next bookmark" Command="{Binding NextBookmarkCommand}" InputGestureText="F8" />
           <MenuItem Header="Previous bookmark" Command="{Binding PreviousBookmarkCommand}" InputGestureText="Shift+F8" />
-          <MenuItem Header="Show bookmarks" Command="{Binding ShowBookmarksCommand}" />
+          <MenuItem Header="Show bookmarks" Command="{Binding ShowBookmarksCommand}" InputGestureText="Ctrl+K, Ctrl+W" />
           <MenuItem Header="Clear all bookmarks" Command="{Binding ClearBookmarksCommand}" />
         </MenuItem>
         <MenuItem Header="_View">
@@ -194,7 +215,7 @@
           <MenuItem Header="Agents" c:Ui.Icon="Chat" Command="{Binding OpenAgentsCommand}" />
           <Separator />
           <MenuItem Header="Output" c:Ui.Icon="Output" Command="{Binding ShowToolCommand}" CommandParameter="Output" />
-          <MenuItem Header="Problems" c:Ui.Icon="Warning" Command="{Binding ShowToolCommand}" CommandParameter="Problems" />
+          <MenuItem Header="Problems" c:Ui.Icon="Warning" Command="{Binding ShowToolCommand}" CommandParameter="Problems" InputGestureText="Ctrl+\, E" />
           <MenuItem Header="Task List" c:Ui.Icon="Check" Command="{Binding ShowToolCommand}" CommandParameter="TaskList" />
           <MenuItem Header="Tasks" c:Ui.Icon="Play" Command="{Binding ShowToolCommand}" CommandParameter="Tasks" />
           <MenuItem Header="Tests" c:Ui.Icon="Flask" Command="{Binding ShowToolCommand}" CommandParameter="Tests" />
@@ -203,21 +224,35 @@
           <MenuItem Header="Debugger" c:Ui.Icon="Bug" Command="{Binding ShowToolCommand}" CommandParameter="Debugger" />
           <MenuItem Header="SQL Server" c:Ui.Icon="Database" Command="{Binding ShowToolCommand}" CommandParameter="Database" />
           <Separator />
-          <MenuItem Header="Inline hints" IsCheckable="True" IsChecked="{Binding ShowInlayHints}" ToolTip="Parameter names for literal arguments and types of var declarations in C#" />
-          <MenuItem Header="Inline values while debugging" IsCheckable="True" IsChecked="{Binding InlineDebugValues.ShowValues}" ToolTip="While the debugger is stopped, each variable's value after the lines of the stopped method that use it" />
-          <MenuItem Header="Reference counts (CodeLens)" IsCheckable="True" IsChecked="{Binding ShowCodeLens}" ToolTip="C# references and XAML bindings or handlers, above each C# type and member" />
-          <MenuItem Header="Blame for every line" IsCheckable="True" IsChecked="{Binding BlameLines.ShowEveryLine}" ToolTip="Author and date beside each run of lines from one commit, shaded by age, in any file in Git" />
-          <MenuItem Header="Current line's author" IsCheckable="True" IsChecked="{Binding BlameLines.ShowCurrentLine}" ToolTip="Who last changed the caret's line, when and why, after the line's end; point at it for the commit" />
-          <MenuItem Header="Git history above members" IsCheckable="True" IsChecked="{Binding ShowInlineBlame}" ToolTip="Who last changed each C# type and member; click it for the commits behind it" />
-          <MenuItem Header="Quick Info on hover" IsCheckable="True" IsChecked="{Binding ShowQuickInfo}" ToolTip="Signature, documentation and kind of the C# symbol under the pointer" />
-          <MenuItem Header="Sticky scroll" IsCheckable="True" IsChecked="{Binding StickyScroll.IsEnabled}" ToolTip="Pin the header lines of the C# blocks and XAML elements around the top of the editor while you scroll" />
-          <Separator />
-          <MenuItem Header="Zoom in" c:Ui.Icon="ZoomIn" Command="{Binding Editor.ZoomInCommand}" InputGestureText="Ctrl+Wheel" />
-          <MenuItem Header="Zoom out" c:Ui.Icon="ZoomOut" Command="{Binding Editor.ZoomOutCommand}" InputGestureText="Ctrl+Wheel" />
-          <MenuItem Header="Reset zoom" c:Ui.Icon="ActualSize" Command="{Binding Editor.ResetZoomCommand}" />
+          <MenuItem Header="Show in the editor">
+            <MenuItem Header="Inline hints" IsCheckable="True" IsChecked="{Binding ShowInlayHints}" ToolTip="Parameter names for literal arguments and types of var declarations in C#" />
+            <MenuItem Header="Reference counts (CodeLens)" IsCheckable="True" IsChecked="{Binding ShowCodeLens}" ToolTip="C# references and XAML bindings or handlers, above each C# type and member" />
+            <MenuItem Header="Quick Info on hover" IsCheckable="True" IsChecked="{Binding ShowQuickInfo}" ToolTip="Signature, documentation and kind of the C# symbol under the pointer" />
+            <MenuItem Header="Problems after their lines" IsCheckable="True" IsChecked="{Binding Editor.ShowProblemsInLines}" ToolTip="The message of an error or warning behind the code it is about" />
+            <MenuItem Header="Inline values while debugging" IsCheckable="True" IsChecked="{Binding InlineDebugValues.ShowValues}" ToolTip="While the debugger is stopped, each variable's value after the lines of the stopped method that use it" />
+            <MenuItem Header="Sticky scroll" IsCheckable="True" IsChecked="{Binding StickyScroll.IsEnabled}" ToolTip="Pin the header lines of the C# blocks and XAML elements around the top of the editor while you scroll" />
+            <Separator />
+            <MenuItem Header="Current line's author" IsCheckable="True" IsChecked="{Binding BlameLines.ShowCurrentLine}" ToolTip="Who last changed the caret's line, when and why, after the line's end; point at it for the commit" />
+            <MenuItem Header="Blame for every line" IsCheckable="True" IsChecked="{Binding BlameLines.ShowEveryLine}" ToolTip="Author and date beside each run of lines from one commit, shaded by age, in any file in Git" />
+            <MenuItem Header="Git history above members" IsCheckable="True" IsChecked="{Binding ShowInlineBlame}" ToolTip="Who last changed each C# type and member; click it for the commits behind it" />
+            <Separator />
+            <MenuItem Header="Word wrap" IsCheckable="True" IsChecked="{Binding Editor.WordWrap}" InputGestureText="Ctrl+E, Ctrl+W" />
+            <MenuItem Header="White space" IsCheckable="True" IsChecked="{Binding Editor.ShowWhitespace}" InputGestureText="Ctrl+R, Ctrl+W" />
+          </MenuItem>
+          <MenuItem Header="Zoom" c:Ui.Icon="ZoomIn">
+            <MenuItem Header="Zoom in" c:Ui.Icon="ZoomIn" Command="{Binding Editor.ZoomInCommand}" InputGestureText="Ctrl+Wheel" />
+            <MenuItem Header="Zoom out" c:Ui.Icon="ZoomOut" Command="{Binding Editor.ZoomOutCommand}" InputGestureText="Ctrl+Wheel" />
+            <MenuItem Header="Reset zoom" c:Ui.Icon="ActualSize" Command="{Binding Editor.ResetZoomCommand}" />
+          </MenuItem>
           <MenuItem Header="Text editor settings…" c:Ui.Icon="Settings" Command="{Binding OpenSettingsCommand}" CommandParameter="Editor" />
-          <MenuItem Header="Collapse all regions" c:Ui.Icon="Collapse" Command="{Binding CollapseAllCommand}" />
-          <MenuItem Header="Expand all regions" c:Ui.Icon="Expand" Command="{Binding ExpandAllCommand}" />
+          <Separator />
+          <MenuItem Header="Full screen" c:Ui.Icon="Expand" IsCheckable="False" IsChecked="{Binding IsFullScreen, Mode=OneWay}" Command="{Binding ToggleFullScreenCommand}" InputGestureText="Shift+Alt+Enter" ToolTip="The window over the whole screen, taskbar included" />
+          <MenuItem Header="Enlarge or restore the tool pane" Command="{Binding TogglePaneRoomCommand}" InputGestureText="Ctrl+Shift+'" ToolTip="Gives the pane in use most of the window; again to give it back" />
+          <MenuItem Header="Hide or show the tool panes" c:Ui.Icon="Sidebar" Command="{Binding ToggleToolPanesCommand}" InputGestureText="Ctrl+Shift+F12" ToolTip="Leaves the whole window to the editor; again to bring the same panes back" />
+          <Separator />
+          <MenuItem Header="Collapse to definitions" c:Ui.Icon="Collapse" Command="{Binding CollapseToDefinitionsCommand}" InputGestureText="Ctrl+M, Ctrl+O" ToolTip="Folds the bodies of members, for an overview of what the file declares" />
+          <MenuItem Header="Collapse all regions" Command="{Binding CollapseAllCommand}" InputGestureText="Ctrl+M, Ctrl+A" />
+          <MenuItem Header="Expand all regions" c:Ui.Icon="Expand" Command="{Binding ExpandAllCommand}" InputGestureText="Ctrl+M, Ctrl+L" />
           <Separator />
           <MenuItem Header="Theme">
             <MenuItem Header="Dark" IsCheckable="False" IsChecked="{Binding IsDarkTheme, Mode=OneWay}" Command="{Binding SetThemeCommand}" CommandParameter="Dark" />
@@ -233,8 +268,11 @@
         </MenuItem>
         <MenuItem Header="_Code">
           <MenuItem Header="Go to definition" c:Ui.Icon="Target" Command="{Binding GoToDefinitionCommand}" InputGestureText="F12" />
+          <MenuItem Header="Go to type definition" Command="{Binding GoToTypeDefinitionCommand}" ToolTip="The type of the variable or member at the caret; of a list or a task, what is in it" />
           <MenuItem Header="Go to implementation" Command="{Binding GoToImplementationCommand}" InputGestureText="Ctrl+F12" />
+          <MenuItem Header="Go to test or tested type" Command="{Binding GoToTestCommand}" ToolTip="From a class to its tests and back; a class without tests can have one made" />
           <MenuItem Header="Peek definition" Command="{Binding PeekDefinitionCommand}" InputGestureText="Alt+F12" />
+          <MenuItem Header="Show IL" Command="{Binding ShowIntermediateLanguageCommand}" ToolTip="What the compiler makes of the member at the caret" />
           <MenuItem Header="Find references" Command="{Binding FindReferencesCommand}" InputGestureText="Shift+F12" />
           <MenuItem Header="Go to symbol…" c:Ui.Icon="Braces" Command="{Binding GoToSymbolCommand}" InputGestureText="Ctrl+T" />
           <MenuItem Header="Service registrations…" c:Ui.Icon="Plug" Command="{Binding DiRegistrations.OpenCommand}" />
@@ -242,8 +280,17 @@
           <MenuItem Header="Members of this type…" Command="{Binding OpenMemberListCommand}" InputGestureText="Alt+M" />
           <MenuItem Header="Code metrics…" c:Ui.Icon="Gauge" Command="{Binding ShowCodeMetricsCommand}" ToolTip="Maintainability, complexity and coupling per type and member, and the complex code that changes most" />
           <Separator />
-          <MenuItem Header="Next problem in file" c:Ui.Icon="Warning" Command="{Binding NextIssueCommand}" InputGestureText="Alt+PgDn" />
-          <MenuItem Header="Previous problem in file" Command="{Binding PreviousIssueCommand}" InputGestureText="Alt+PgUp" />
+          <MenuItem Header="Next and previous" c:Ui.Icon="ArrowDown">
+            <MenuItem Header="Next problem in file" c:Ui.Icon="Warning" Command="{Binding NextIssueCommand}" InputGestureText="Alt+PgDn" />
+            <MenuItem Header="Previous problem in file" Command="{Binding PreviousIssueCommand}" InputGestureText="Alt+PgUp" />
+            <MenuItem Header="Next error in workspace" c:Ui.Icon="Error" Command="{Binding NextErrorCommand}" InputGestureText="Alt+F8" ToolTip="Goes through the errors of every file" />
+            <MenuItem Header="Previous error in workspace" Command="{Binding PreviousErrorCommand}" InputGestureText="Shift+Alt+F8" ToolTip="Goes back through the errors of every file" />
+            <Separator />
+            <MenuItem Header="Next member" c:Ui.Icon="ArrowDown" Command="{Binding NextMemberCommand}" InputGestureText="Ctrl+Alt+PgDn" />
+            <MenuItem Header="Previous member" c:Ui.Icon="ArrowUp" Command="{Binding PreviousMemberCommand}" InputGestureText="Ctrl+Alt+PgUp" />
+            <MenuItem Header="Next change" c:Ui.Icon="Git" Command="{Binding NextChangeCommand}" InputGestureText="Ctrl+Shift+Alt+PgDn" ToolTip="The next lines that differ from the last commit" />
+            <MenuItem Header="Previous change" Command="{Binding PreviousChangeCommand}" InputGestureText="Ctrl+Shift+Alt+PgUp" ToolTip="The lines before that differ from the last commit" />
+          </MenuItem>
           <MenuItem Header="Open copied stack trace" Command="{Binding OpenStackTraceCommand}" ToolTip="Finds the source lines of a stack trace on the clipboard" />
           <Separator />
           <MenuItem Header="Navigate back" c:Ui.Icon="ArrowLeft" Command="{Binding NavigateBackCommand}" InputGestureText="Ctrl+-" />
@@ -252,26 +299,34 @@
           <MenuItem Header="Recent locations…" c:Ui.Icon="Clock" Command="{Binding ShowRecentLocationsCommand}" InputGestureText="Ctrl+Shift+," />
           <Separator />
           <MenuItem Header="Rename symbol…" Command="{Binding RenameSymbolCommand}" InputGestureText="F2" />
+          <MenuItem Header="Safe delete…" Command="{Binding SafeDeleteCommand}" InputGestureText="Alt+Delete" ToolTip="Delete the type or member at the caret when nothing in C# or XAML uses it, and list the uses otherwise" />
           <MenuItem Header="Change signature…" Command="{Binding ChangeSignatureCommand}" InputGestureText="Ctrl+F6" ToolTip="Reorder, rename, remove or add the parameters of the member at the caret, and fix every call" />
-          <MenuItem Header="Introduce parameter…" Command="{Binding BodyRefactoringCommand}" CommandParameter="IntroduceParameter" ToolTip="Make the selected expression a parameter that every call passes" />
-          <MenuItem Header="Use expression body" Command="{Binding BodyRefactoringCommand}" CommandParameter="ExpressionBody" />
-          <MenuItem Header="Use block body" Command="{Binding BodyRefactoringCommand}" CommandParameter="BlockBody" />
-          <MenuItem Header="Invert if" Command="{Binding BodyRefactoringCommand}" CommandParameter="InvertIf" />
-          <MenuItem Header="Organize usings…" Command="{Binding RefactorCommand}" CommandParameter="OrganizeUsings" />
-          <MenuItem Header="Move type to its own file" Command="{Binding MoveTypeToFileCommand}" ToolTip="Move the type at the caret to a file named after it" />
-          <MenuItem Header="Rename file to match type" Command="{Binding RenameFileToTypeCommand}" ToolTip="Name the file after the one type it declares" />
-          <MenuItem Header="Sync namespaces with folders…" Command="{Binding SyncNamespacesCommand}" ToolTip="Make each namespace the project's root namespace plus the folder path, and follow every use" />
-          <MenuItem Header="Use var…" Command="{Binding RefactorCommand}" CommandParameter="UseVar" />
-          <MenuItem Header="Use explicit type…" Command="{Binding RefactorCommand}" CommandParameter="UseExplicitType" />
-          <MenuItem Header="Generate constructor…" Command="{Binding GenerateMembersCommand}" CommandParameter="Constructor" />
-          <MenuItem Header="Generate Equals and GetHashCode…" Command="{Binding GenerateMembersCommand}" CommandParameter="Equality" />
-          <MenuItem Header="Generate overrides…" Command="{Binding GenerateMembersCommand}" CommandParameter="Overrides" />
-          <MenuItem Header="Extract interface…" Command="{Binding GenerateMembersCommand}" CommandParameter="ExtractInterface" />
-          <MenuItem Header="Pull members up…" Command="{Binding GenerateMembersCommand}" CommandParameter="PullUp" />
-          <MenuItem Header="Move string to resource…" Command="{Binding MoveToResourceCommand}" ToolTip="Move the string at the caret to a .resx and use the generated property" />
+          <MenuItem Header="Refactor" c:Ui.Icon="Braces">
+            <MenuItem Header="Introduce parameter…" Command="{Binding BodyRefactoringCommand}" CommandParameter="IntroduceParameter" ToolTip="Make the selected expression a parameter that every call passes" />
+            <MenuItem Header="Extract interface…" Command="{Binding GenerateMembersCommand}" CommandParameter="ExtractInterface" />
+            <MenuItem Header="Pull members up…" Command="{Binding GenerateMembersCommand}" CommandParameter="PullUp" />
+            <MenuItem Header="Move string to resource…" Command="{Binding MoveToResourceCommand}" ToolTip="Move the string at the caret to a .resx and use the generated property" />
+            <Separator />
+            <MenuItem Header="Move type to its own file" Command="{Binding MoveTypeToFileCommand}" ToolTip="Move the type at the caret to a file named after it" />
+            <MenuItem Header="Rename file to match type" Command="{Binding RenameFileToTypeCommand}" ToolTip="Name the file after the one type it declares" />
+            <MenuItem Header="Sync namespaces with folders…" Command="{Binding SyncNamespacesCommand}" ToolTip="Make each namespace the project's root namespace plus the folder path, and follow every use" />
+            <Separator />
+            <MenuItem Header="Organize usings…" Command="{Binding RefactorCommand}" CommandParameter="OrganizeUsings" InputGestureText="Ctrl+R, Ctrl+G" />
+            <MenuItem Header="Use var…" Command="{Binding RefactorCommand}" CommandParameter="UseVar" />
+            <MenuItem Header="Use explicit type…" Command="{Binding RefactorCommand}" CommandParameter="UseExplicitType" />
+            <MenuItem Header="Use expression body" Command="{Binding BodyRefactoringCommand}" CommandParameter="ExpressionBody" />
+            <MenuItem Header="Use block body" Command="{Binding BodyRefactoringCommand}" CommandParameter="BlockBody" />
+            <MenuItem Header="Invert if" Command="{Binding BodyRefactoringCommand}" CommandParameter="InvertIf" />
+          </MenuItem>
+          <MenuItem Header="Generate">
+            <MenuItem Header="Generate constructor…" Command="{Binding GenerateMembersCommand}" CommandParameter="Constructor" />
+            <MenuItem Header="Generate Equals and GetHashCode…" Command="{Binding GenerateMembersCommand}" CommandParameter="Equality" />
+            <MenuItem Header="Generate overrides…" Command="{Binding GenerateMembersCommand}" CommandParameter="Overrides" />
+          </MenuItem>
           <MenuItem Header="Find XAML text to move to resources…" c:Ui.Icon="Globe" Command="{Binding FindXamlTextForResourcesCommand}" ToolTip="List the text a person reads in a XAML file or project and move the chosen texts to a .resx in one reviewed change" />
           <Separator />
           <MenuItem Header="Format document" c:Ui.Icon="Braces" Command="{Binding FormatCommand}" InputGestureText="Ctrl+Shift+F" />
+          <MenuItem Header="Format selection" Command="{Binding FormatSelectionCommand}" InputGestureText="Ctrl+K, Ctrl+F" ToolTip="Formats the lines the selection touches, or the caret's line" />
           <MenuItem Header="Add .editorconfig…" Command="{Binding AddEditorConfigCommand}" ToolTip="Writes one in the solution's folder from the editor settings and how the files are laid out" />
           <MenuItem Header="Find unused code…" c:Ui.Icon="Search" Command="{Binding FindUnusedCodeCommand}" ToolTip="Types and members nothing in the solution's C# or XAML uses, with a reviewed removal" />
           <Separator />
@@ -280,7 +335,7 @@
           <MenuItem Header="Type hierarchy" Command="{Binding ShowTypeHierarchyCommand}" InputGestureText="Ctrl+Alt+F12" ToolTip="Base types, interfaces and derived types of the type at the caret, or of a XAML element's type, shown in Search" />
           <MenuItem Header="Go to base" Command="{Binding GoToBaseCommand}" InputGestureText="Alt+Home" ToolTip="The member the one at the caret overrides or implements, or the type's base type" />
         </MenuItem>
-        <MenuItem Header="_WPF">
+        <MenuItem Header="W_PF">
           <MenuItem Header="New WPF item…" c:Ui.Icon="NewFile" Command="{Binding NewWpfItemCommand}" InputGestureText="Ctrl+Shift+N" />
           <MenuItem Header="Expand XAML abbreviation" c:Ui.Icon="Braces" Command="{Binding ExpandXamlAbbreviationCommand}" InputGestureText="Alt+Shift+E" ToolTip="Replace the abbreviation before the caret, such as sp&gt;btn*2, with the markup it describes" />
           <MenuItem Header="Wrap with XAML abbreviation…" Command="{Binding WrapWithXamlAbbreviationCommand}" InputGestureText="Alt+Shift+W" ToolTip="Put the selected elements, or the element at the caret, inside the markup of an abbreviation" />
@@ -330,7 +385,7 @@
           <Separator />
           <MenuItem Header="Run all tests" c:Ui.Icon="Flask" Command="{Binding TestCommand}" />
           <MenuItem Header="Run test at caret" Command="{Binding RunTestAtCaretCommand}" InputGestureText="Ctrl+Shift+T" />
-          <MenuItem Header="Debug test at caret" c:Ui.Icon="Bug" Command="{Binding DebugTestAtCaretCommand}" />
+          <MenuItem Header="Debug test at caret" c:Ui.Icon="Bug" Command="{Binding DebugTestAtCaretCommand}" InputGestureText="Ctrl+R, Ctrl+T" />
           <MenuItem Header="Run failed tests" Command="{Binding Tests.RunFailedCommand}" />
           <MenuItem Header="Run selected tests until they fail…" c:Ui.Icon="Continue" Command="{Binding RunTestsUntilFailureCommand}" ToolTip="The tests selected in the Tests pane, or its playlist, again and again until a run fails; the Tests pane sets how many times at most" />
           <MenuItem Header="Run affected tests" c:Ui.Icon="Diff" Command="{Binding Tests.RunAffectedCommand}" InputGestureText="Ctrl+Alt+T" ToolTip="Only the tests your changes since the last test run can affect" />
@@ -372,6 +427,8 @@
           <MenuItem Header="Breakpoint hit count…" Command="{Binding Breakpoints.HitCountCommand}" />
           <MenuItem Header="Tracepoint log message…" Command="{Binding Breakpoints.LogMessageCommand}" />
           <MenuItem Header="Add watch" Command="{Binding Breakpoints.AddWatchCommand}" />
+          <MenuItem Header="Pin value to line" c:Ui.Icon="Pin" Command="{Binding Breakpoints.PinValueCommand}" ToolTip="Keep the value of the expression at the caret on its line whenever the debugger stops there. Choose it again to take it off." />
+          <MenuItem Header="Remove all pinned values" Command="{Binding Debugger.ClearPinnedCommand}" />
           <MenuItem Header="Show breakpoints" Command="{Binding Breakpoints.ShowCommand}" />
           <MenuItem Header="Threads and stacks…" Command="{Binding ShowDebugThreadsCommand}" ToolTip="Every thread of the paused program, its stack and what it is waiting for" />
           <MenuItem Header="App logs…" c:Ui.Icon="Output" Command="{Binding OpenAppLogsCommand}" ToolTip="The log files your app writes, as entries to filter, search and follow" xmlns:logs="clr-namespace:WpfStudio.App.Features.AppLogs" logs:AppLogsOverlayHost.Model="{Binding AppLogs}" />
@@ -380,6 +437,8 @@
           <MenuItem Header="Restart debugging" c:Ui.Icon="Restart" Command="{Binding RestartDebuggingCommand}" InputGestureText="Ctrl+Shift+F5" ToolTip="Stop, build and start the program again (Ctrl+Shift+F5)" />
           <MenuItem Header="Break at function…" Command="{Binding BreakAtFunctionCommand}" ToolTip="Break whenever a method with a given name is called" />
           <MenuItem Header="Delete all breakpoints" c:Ui.Icon="Trash" Command="{Binding Breakpoints.DeleteAllCommand}" InputGestureText="Ctrl+Shift+F9" ToolTip="Delete every breakpoint of this workspace, after asking (Ctrl+Shift+F9)" />
+          <MenuItem Header="Enable all breakpoints" Command="{Binding Debugger.EnableAllBreakpointsCommand}" />
+          <MenuItem Header="Disable all breakpoints" Command="{Binding Debugger.DisableAllBreakpointsCommand}" ToolTip="They stay, with their conditions, but stop nothing" />
           <Separator />
           <MenuItem Header="Just My Code" IsCheckable="True" IsChecked="{Binding Debugger.JustMyCode}" ToolTip="Stop and step in your solution's code only, not in framework or package code. Applies when WpfStudio starts the program; an attached process keeps the debugger's default, which is on." />
           <MenuItem Header="Step over properties and operators" IsCheckable="True" IsChecked="{Binding Debugger.StepFiltering}" ToolTip="Step over property getters and operators instead of into them. Applies when WpfStudio starts the program; an attached process keeps the debugger's default, which is on." />
@@ -390,6 +449,7 @@
           <MenuItem Header="Project dependencies…" c:Ui.Icon="Nodes" Command="{Binding OpenProjectDependenciesCommand}" />
           <MenuItem xmlns:gr="clr-namespace:WpfStudio.App.Features.GitRecover" Header="Recover lost work…" c:Ui.Icon="Git" Command="{Binding OpenGitRecoverCommand}" gr:GitRecoverOverlayHost.Model="{Binding GitRecover}" ToolTip="The reflog: commits lost to a reset, amend, rebase or deleted branch, dropped stashes, and Undo for the last Git action" />
           <MenuItem Header="Git changes…" c:Ui.Icon="Git" Command="{Binding OpenGitCommand}" />
+          <MenuItem Header="History of the selected lines" c:Ui.Icon="Timeline" Command="{Binding ShowLineHistoryCommand}" ToolTip="Every commit that changed them, wherever they stood in the file then" />
           <MenuItem Header="Rebase commits…" c:Ui.Icon="Commit" Command="{Binding OpenRebasePlanCommand}" />
           <MenuItem Header="_DevOps" c:Ui.Icon="PullRequest">
             <MenuItem Header="Pull requests…" c:Ui.Icon="PullRequest" Command="{Binding OpenDevOpsTabCommand}" CommandParameter="0" />
@@ -450,6 +510,8 @@
           <MenuItem Header="Restart language service" c:Ui.Icon="Restart" Command="{Binding RestartWorkspaceCommand}" />
           <Separator />
           <MenuItem Header="Settings…" c:Ui.Icon="Settings" Command="{Binding OpenSettingsCommand}" InputGestureText="Ctrl+," />
+          <MenuItem Header="Import settings…" Command="{Binding ImportSettingsCommand}" ToolTip="Take over the settings that another computer or colleague exported" />
+          <MenuItem Header="Export settings…" Command="{Binding ExportSettingsCommand}" ToolTip="Write your settings to a file, for another computer or a colleague" />
         </MenuItem>
         <MenuItem Header="_Window">
           <MenuItem Header="Close all tabs" c:Ui.Icon="Close" Command="{Binding CloseAllDocumentsCommand}" IsEnabled="{Binding HasDocuments}" />
@@ -458,6 +520,11 @@
           <MenuItem Header="Close tabs to the right" Command="{Binding CloseDocumentsToRightCommand}" IsEnabled="{Binding HasDocuments}" />
           <MenuItem Header="Reopen closed tab" Command="{Binding ReopenClosedTabCommand}" InputGestureText="Alt+Shift+T" />
           <MenuItem Header="Reopen last session's tabs" Command="{Binding Session.ReopenLastSessionCommand}" ToolTip="The tabs this solution had open when you last worked in it, on this Git branch" />
+          <Separator />
+          <MenuItem Header="Second view of the file below" c:Ui.Icon="SplitView" Command="{Binding SplitEditorCommand}" CommandParameter="{x:Static c:SecondView.Below}" IsEnabled="{Binding HasDocuments}"
+                    ToolTip="Two places of the active file in its tab, one above the other. The same command goes back to one." />
+          <MenuItem Header="Second view of the file beside" Command="{Binding SplitEditorCommand}" CommandParameter="{x:Static c:SecondView.Beside}" IsEnabled="{Binding HasDocuments}"
+                    ToolTip="Two places of the active file in its tab, side by side. The same command goes back to one." />
           <Separator />
           <MenuItem Header="Pin open tabs as a file group…" c:Ui.Icon="Pin" Command="{Binding FileGroups.AddOpenTabsCommand}" IsEnabled="{Binding HasDocuments}" />
           <MenuItem Header="Add file to a file group…" Command="{Binding FileGroups.AddActiveCommand}" IsEnabled="{Binding HasDocuments}" />
@@ -478,7 +545,7 @@
       </Menu>
     </StackPanel>
 
-    <Button Grid.Column="1" Style="{StaticResource CommandCenterButton}" Command="{Binding QuickOpenCommand}" HorizontalAlignment="Center" MinWidth="220" MaxWidth="460" Width="440" Margin="16,0" ToolTip="Go to file (Ctrl+P) · Commands (Ctrl+Shift+P)">
+    <Button Grid.Column="1" Style="{StaticResource CommandCenterButton}" Command="{Binding QuickOpenCommand}" MaxWidth="440" Margin="16,0" ToolTip="Go to file (Ctrl+P) · Commands (Ctrl+Shift+P)">
       <DockPanel>
         <ItemsControl DockPanel.Dock="Right" Style="{StaticResource KeyCaps}" ItemsSource="{Binding Source='Ctrl+P', Converter={StaticResource ToKeyCaps}}" />
         <c:Glyph Kind="Search" Width="14" Height="14" Margin="0,0,8,0" VerticalAlignment="Center" />
@@ -498,7 +565,7 @@
         </Button.Style>
       </Button>
       <Button Style="{StaticResource IconButton}" c:Ui.Icon="Settings" WindowChrome.IsHitTestVisibleInChrome="True" Command="{Binding OpenSettingsCommand}" ToolTip="Settings (Ctrl+,)" VerticalAlignment="Center" Margin="1,0,10,0" />
-      <Button x:Name="MinimizeButton" Style="{StaticResource CaptionButton}" Content="&#xE921;" Command="{x:Static SystemCommands.MinimizeWindowCommand}" ToolTip="Minimize" />
+      <Button AutomationProperties.Name="Minimize" x:Name="MinimizeButton" Style="{StaticResource CaptionButton}" Content="&#xE921;" Command="{x:Static SystemCommands.MinimizeWindowCommand}" ToolTip="Minimize" />
       <Button x:Name="MaximizeButton" Command="{x:Static SystemCommands.MaximizeWindowCommand}" ToolTip="Maximize">
         <Button.Style>
           <Style TargetType="Button" BasedOn="{StaticResource CaptionButton}">
@@ -509,7 +576,7 @@
           </Style>
         </Button.Style>
       </Button>
-      <Button x:Name="CloseButton" Style="{StaticResource CaptionCloseButton}" Content="&#xE8BB;" Command="{x:Static SystemCommands.CloseWindowCommand}" ToolTip="Close" />
+      <Button AutomationProperties.Name="Close" x:Name="CloseButton" Style="{StaticResource CaptionCloseButton}" Content="&#xE8BB;" Command="{x:Static SystemCommands.CloseWindowCommand}" ToolTip="Close" />
     </StackPanel>
   </Grid>
 </UserControl>

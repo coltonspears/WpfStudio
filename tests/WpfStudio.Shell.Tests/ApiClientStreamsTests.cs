@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
-using System.Windows.Threading;
 using WpfStudio.Api.Storage;
 using WpfStudio.App.Features.Api;
 using WpfStudio.Core.Net;
@@ -116,7 +115,7 @@ public sealed class ApiClientStreamsTests : IAsyncLifetime
         var (client, tab) = await EventTabAsync(server);
 
         var sending = tab.SendCommand.ExecuteAsync(null);
-        await WaitForAsync(() => tab.Stream.Entries.Count == 1);
+        await UntilAsync(() => tab.Stream.Entries.Count == 1);
         Assert.True(tab.Stream.IsLive);
         tab.Stream.StopCommand.Execute(null);
         await sending.WaitAsync(TimeSpan.FromSeconds(30));
@@ -137,35 +136,6 @@ public sealed class ApiClientStreamsTests : IAsyncLifetime
         var tab = client.SelectedTab!;
         tab.UrlText = server.Address + "/events";
         return (client, tab);
-    }
-
-    private static async Task WaitForAsync(Func<bool> condition)
-    {
-        for (var waited = 0; !condition(); waited += 25)
-        {
-            if (waited > 10_000) throw new TimeoutException("The condition did not become true.");
-            await Task.Delay(25);
-        }
-    }
-
-    private static Task OnDispatcherAsync(Func<Task> action)
-    {
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var thread = new Thread(() =>
-        {
-            var dispatcher = Dispatcher.CurrentDispatcher;
-            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(dispatcher));
-            dispatcher.BeginInvoke(async () =>
-            {
-                try { await action(); completion.SetResult(); }
-                catch (Exception exception) { completion.SetException(exception); }
-                finally { dispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
-            });
-            Dispatcher.Run();
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        return completion.Task;
     }
 
     /// <summary>Answers one request with the text given, then closes the connection, or keeps it open until disposed.</summary>

@@ -47,6 +47,10 @@ public sealed partial class EditorSurface
             if (preferences.ShowFolding && !_folding.IsInstalled) _folding.Install();
             else if (!preferences.ShowFolding && _folding.IsInstalled) _folding.Uninstall(vm.State);
         }
+        Brackets.ApplyPreferences();
+        Spelling.ApplyPreferences();
+        TextArea.TextView.InvalidateLayer(ICSharpCode.AvalonEdit.Rendering.KnownLayer.Background); // The messages of problems.
+        Uses.Reset();
         _guides.Refresh(); // Bracket, occurrence and indentation guides each have a setting.
     }
 

@@ -1,3 +1,6 @@
+using System.Text;
+using WpfStudio.Core.Text;
+
 namespace WpfStudio.App.Services;
 
 /// <summary>
@@ -12,6 +15,12 @@ namespace WpfStudio.App.Services;
 /// With pairing on, an opening bracket or quote also types its closing one, typing that closing one moves past it, an
 /// opener typed over a selection wraps it, and Backspace between an empty pair removes both.
 /// </para>
+/// <para>
+/// Enter in the middle of a string makes two strings joined by a <c>+</c>.
+/// </para>
+/// <para>
+/// A semicolon typed inside a call that only has its closing brackets left goes after them, where the statement ends.
+/// </para>
 /// Returns null to leave the keystroke to the editor's default handling.
 /// </summary>
 internal static class CSharpTypingService
@@ -24,7 +33,7 @@ internal static class CSharpTypingService
     {
         if (text.Length > MaximumCharacters || caret < 0 || caret > text.Length || selectionLength != 0) return null;
         bool enter = input is "\n" or "\r" or "\r\n";
-        if (!enter && input is not ("{" or "}" or "(" or ")" or "[" or "]" or "\"" or "'")) return null;
+        if (!enter && input is not ("{" or "}" or "(" or ")" or "[" or "]" or "\"" or "'" or ";")) return null;
         var scan = Scan(text, caret);
         int lineStart = LineStart(text, caret), lineEnd = LineEnd(text, caret);
         var before = text[lineStart..caret];
@@ -36,6 +45,7 @@ internal static class CSharpTypingService
             {
                 Context.Code => Enter(text, lineStart, caret, before, after, LeadingWhitespace(before), indentation, newLine, scan),
                 Context.Comment => ContinueDocumentation(lineStart, caret, before, newLine),
+                Context.String => SplitString(text, lineStart, lineEnd, caret, scan.LiteralStart, indentation, newLine),
                 _ => null
             };
         if (input is "\"" or "'") return closePairs ? Quote(text, caret, input[0], scan, previous, next) : null;
@@ -48,6 +58,7 @@ internal static class CSharpTypingService
             "[" => closePairs ? Open(caret, '[', ']', next) : null,
             ")" => closePairs ? Close(text, lineStart, lineEnd, caret, '(', ')', next) : null,
             "]" => closePairs ? Close(text, lineStart, lineEnd, caret, '[', ']', next) : null,
+            ";" => closePairs ? FinishStatement(text, caret, after, scan) : null,
             _ => null
         };
     }
@@ -120,6 +131,117 @@ internal static class CSharpTypingService
         return new(new(caret, 0, prefix), caret + prefix.Length);
     }
 
+    /// <summary>
+    /// Enter inside <c>"one two"</c> or <c>$"one {two}"</c> closes the string, adds a <c>+</c> and goes on with a new one on the
+    /// next line. A verbatim or raw string takes the line break as it is, and so does a string whose rest would be lost.
+    /// </summary>
+    private static XamlTypingEdit? SplitString(string text, int lineStart, int lineEnd, int caret, int start, string unit, string newLine)
+    {
+        // The scan takes a string in the braces of another for the end of that one.
+        if (start < lineStart || CSharpDeclarations.LiteralAround(text, lineStart, caret) is not { } literal) return null;
+        (start, int end) = literal;
+        bool interpolated = text[start] == '$';
+        int quote = interpolated ? start + 1 : start;
+        if (caret <= quote || text[quote] != '"' || text.AsSpan(quote).StartsWith("\"\"\"")) return null;
+        // Half a string has no other half.
+        if (end > lineEnd || text[end - 1] != '"' || end - 1 < caret || BelongsToWhole(text, end)) return null;
+        for (int i = quote + 1; i < caret;)
+        {
+            char c = text[i];
+            if (c == '\\') i = EscapeEnd(text, i);
+            else if (!interpolated || c is not ('{' or '}')) i++;
+            else if (text[i + 1] == c) i += 2;
+            else i = c == '{' ? CSharpDeclarations.HoleEnd(text, i + 1) : i + 1;
+            // The caret is in an escape or in an expression.
+            if (i > caret) return null;
+        }
+        var line = text[lineStart..caret];
+        // The first line break of an expression indents it; a line that is already a string of a longer one keeps its place.
+        var indent = LeadingWhitespace(line) + (lineStart + LeadingWhitespace(line).Length == start ? "" : unit);
+        var opening = interpolated ? "$\"" : "\"";
+        var inserted = "\" +" + newLine + indent + opening;
+        return new(new(caret, 0, inserted), caret + inserted.Length);
+    }
+
+    /// <summary>
+    /// Whether what follows a string applies to all of it, as <c>.Length</c> does, also on the next line: after a <c>+</c> it would
+    /// apply to the second half alone. So would a <c>u8</c>, and a <c>switch</c>.
+    /// </summary>
+    private static bool BelongsToWhole(string text, int end)
+    {
+        if (end < text.Length && text[end] is 'u' or 'U') return true;
+        var rest = text.AsSpan(Math.Min(CSharpDeclarations.NextCode(text, end), text.Length));
+        if (rest.IsEmpty) return false;
+        char next = rest.Length > 1 ? rest[1] : '\0';
+        return rest[0] switch
+        {
+            '.' or '[' => true,
+            '?' => next is '.' or '[',
+            '!' => next != '=',
+            _ => rest.StartsWith("switch", StringComparison.Ordinal) && !(rest.Length > 6 && (char.IsLetterOrDigit(rest[6]) || rest[6] == '_'))
+        };
+    }
+
+    /// <summary>The offset after an escape such as <c>\n</c> or <c>\u00e9</c>.</summary>
+    private static int EscapeEnd(string text, int backslash)
+    {
+        int end = backslash + 2;
+        int digits = end > text.Length ? 0 : text[backslash + 1] switch
+        {
+            'u' or 'x' => 4,
+            'U' => 8,
+            _ => 0
+        };
+        while (digits-- > 0 && end < text.Length && char.IsAsciiHexDigit(text[end])) end++;
+        return end;
+    }
+
+    /// <summary>
+    /// The third slash typed on a line of its own above a declaration writes a documentation comment to fill in. Null where no
+    /// declaration follows, or where it has a comment already.
+    /// <para>
+    /// It looks like the file's own comments: the summary goes on one line where the nearest one does, and a file that
+    /// describes no parameters gets no empty tags for them.
+    /// </para>
+    /// </summary>
+    public static XamlTypingEdit? Document(string text, int caret, string newLine = "\r\n")
+    {
+        if (text.Length > MaximumCharacters || caret < 2 || caret > text.Length) return null;
+        int lineStart = LineStart(text, caret), lineEnd = LineEnd(text, caret);
+        var indent = LeadingWhitespace(text[lineStart..caret]);
+        if (text[(lineStart + indent.Length)..caret] != "//" || !string.IsNullOrWhiteSpace(text[caret..lineEnd])) return null;
+        if (IsDocumentation(PreviousNonBlankLine(text, lineStart)) || IsDocumentation(NextNonBlankLine(text, lineEnd))) return null;
+        if (CSharpDeclarations.SignatureAfter(text, lineEnd) is not { } signature) return null;
+        var prefix = newLine + indent + "/// ";
+        var (oneLine, tags) = DocumentationStyle(text, caret);
+        var opening = oneLine ? "/ <summary>" : "/ <summary>" + prefix;
+        var comment = new StringBuilder(opening).Append(oneLine ? "</summary>" : prefix + "</summary>");
+        if (tags)
+        {
+            foreach (var name in signature.TypeParameters) comment.Append(prefix).Append("<typeparam name=\"").Append(name).Append("\"></typeparam>");
+            foreach (var name in signature.Parameters) comment.Append(prefix).Append("<param name=\"").Append(name).Append("\"></param>");
+            if (signature.Returns) comment.Append(prefix).Append("<returns></returns>");
+        }
+        return new(new(caret, lineEnd - caret, comment.ToString()), caret + opening.Length);
+    }
+
+    private const int CommentsThatShowAStyle = 3;
+
+    private static (bool OneLine, bool Tags) DocumentationStyle(string text, int caret)
+    {
+        const string Opening = "/// <summary>";
+        int nearest = text.LastIndexOf(Opening, caret, StringComparison.Ordinal);
+        if (nearest < 0) nearest = text.IndexOf(Opening, caret, StringComparison.Ordinal);
+        if (nearest < 0) return (false, true);
+        bool oneLine = text.AsSpan(nearest, LineEnd(text, nearest) - nearest).Contains("</summary>", StringComparison.Ordinal);
+        int summaries = 0;
+        for (int i = 0; summaries < CommentsThatShowAStyle && (i = text.IndexOf(Opening, i, StringComparison.Ordinal)) >= 0; i += Opening.Length) summaries++;
+        bool tags = summaries < CommentsThatShowAStyle || text.Contains("/// <param ", StringComparison.Ordinal) || text.Contains("/// <returns>", StringComparison.Ordinal);
+        return (oneLine, tags);
+    }
+
+    private static bool IsDocumentation(string? line) => line is not null && line.AsSpan().TrimStart().StartsWith("///");
+
     private static XamlTypingEdit? Open(int caret, char open, char close, char next) =>
         next == '\0' || char.IsWhiteSpace(next) || next is ')' or ']' or '}' or ';' or ','
             ? new(new(caret, 0, new string([open, close])), caret + 1) : null;
@@ -138,6 +260,60 @@ internal static class CSharpTypingService
             else if (text[i] == close) closes++;
         }
         return closes >= opens ? new(new(caret, 0, ""), caret + 1) : null;
+    }
+
+    /// <summary><c>Run(Read(x|))</c> becomes <c>Run(Read(x));|</c>. A semicolon that is there already is moved past.</summary>
+    private static XamlTypingEdit? FinishStatement(string text, int caret, string after, ScanResult scan)
+    {
+        var closers = 0;
+        var end = 0;
+        for (var i = 0; i < after.Length && after[i] is ')' or ']' or ' '; i++)
+        {
+            if (after[i] == ' ') continue;
+            closers++;
+            end = i + 1;
+        }
+        // With one missing, or one too many, the statement is not finished yet.
+        if (closers == 0 || closers != scan.OpenBrackets) return null;
+        var rest = after[end..].TrimEnd();
+        if (rest is not ("" or ";") || IsInHeader(text, scan.StatementStart, caret)) return null;
+        return rest.Length > 0 ? new(new(caret, 0, ""), caret + end + 1) : new(new(caret + end, 0, ";"), caret + end + 1);
+    }
+
+    /// <summary>
+    /// Whether an offset lies between the parentheses after <c>for</c>, <c>if</c> and the like, where a semicolon separates parts
+    /// or belongs nowhere, and not in the statement that follows them.
+    /// </summary>
+    private static bool IsInHeader(string text, int statement, int offset)
+    {
+        while (statement >= 0 && statement < offset)
+        {
+            var word = statement;
+            while (word < offset && char.IsLetter(text[word])) word++;
+            var keyword = text[statement..word];
+            while (word < offset && char.IsWhiteSpace(text[word])) word++;
+            if (keyword is "else" or "await") { statement = word; continue; }
+            if (keyword is not ("for" or "foreach" or "if" or "while" or "using" or "lock" or "fixed" or "switch" or "catch") || word >= offset || text[word] != '(') return false;
+            var depth = 0;
+            while (word < offset)
+            {
+                if (text[word] is '"' or '@' or '$' && SkipsString(text, word)) { word = SkipString(text, word); continue; }
+                if (text[word] == '\'') { word = Math.Max(word + 1, text.IndexOf('\'', Math.Min(word + 2, text.Length)) + 1); continue; }
+                if (text[word] == '(') depth++;
+                else if (text[word] == ')' && --depth == 0) break;
+                word++;
+            }
+            if (word >= offset) return true;
+            statement = word + 1;
+            while (statement < offset && char.IsWhiteSpace(text[statement])) statement++;
+        }
+        return false;
+
+        static bool SkipsString(string text, int at)
+        {
+            while (at < text.Length && text[at] is '@' or '$') at++;
+            return at < text.Length && text[at] == '"';
+        }
     }
 
     private static XamlTypingEdit? Quote(string text, int caret, char quote, ScanResult scan, char previous, char next)
@@ -209,6 +385,8 @@ internal static class CSharpTypingService
         public bool InCode => Context == Context.Code;
         /// <summary>Where the string or character literal the scan ended in began, prefix included.</summary>
         public int LiteralStart { get; init; } = -1;
+        /// <summary>How many <c>(</c> and <c>[</c> are open, not counting those outside the block the scan ended in.</summary>
+        public int OpenBrackets { get; init; }
     }
 
     /// <summary>Unclosed <c>{</c> offsets before <paramref name="end"/> and the statement in progress there, skipping strings, characters and comments.</summary>
@@ -275,7 +453,7 @@ internal static class CSharpTypingService
             }
             i++;
         }
-        return new(Context.Code, open, statement, statement < 0 ? completed : -1);
+        return new(Context.Code, open, statement, statement < 0 ? completed : -1) { OpenBrackets = brackets };
     }
 
     /// <summary>
@@ -319,6 +497,19 @@ internal static class CSharpTypingService
         }
         return null;
     }
+
+    private static string? NextNonBlankLine(string text, int lineEnd)
+    {
+        for (int start = lineEnd; start < text.Length;)
+        {
+            while (start < text.Length && text[start] is '\r' or '\n') start++;
+            int end = LineEnd(text, start);
+            if (!string.IsNullOrWhiteSpace(text[start..end])) return text[start..end];
+            start = end;
+        }
+        return null;
+    }
+
     private static int LineStart(string text, int offset) { while (offset > 0 && text[offset - 1] is not ('\n' or '\r')) offset--; return offset; }
     private static int LineEnd(string text, int offset) { while (offset < text.Length && text[offset] is not ('\n' or '\r')) offset++; return offset; }
     private static string LeadingWhitespace(string line) { int i = 0; while (i < line.Length && line[i] is ' ' or '\t') i++; return line[..i]; }

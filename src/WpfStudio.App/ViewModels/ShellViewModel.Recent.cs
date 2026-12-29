@@ -17,6 +17,7 @@ public sealed partial class ShellViewModel
         if (newValue is null) return;
         newValue.State.ContentChanged += RecordEdit;
         RememberRecent(newValue.State.Path);
+        Explorer.Track(newValue.State.Path);
     }
 
     private void RememberRecent(string file)
@@ -55,5 +56,24 @@ public sealed partial class ShellViewModel
         if (ActiveDocument is not { } document) { Status = "Open a file to go through its problems"; return; }
         RecordNavigationOrigin();
         if (!document.GoToIssue(forward)) Status = "No problems in " + document.FileName;
+    }
+    [RelayCommand(AllowConcurrentExecutions = false)]
+    private Task NextErrorAsync() => GoToErrorAsync(forward: true);
+    [RelayCommand(AllowConcurrentExecutions = false)]
+    private Task PreviousErrorAsync() => GoToErrorAsync(forward: false);
+    /// <summary>Goes through the errors of the whole workspace, whichever file they are in, and marks the one reached in Problems.</summary>
+    private async Task GoToErrorAsync(bool forward)
+    {
+        var place = ActiveDocument?.State;
+        if (Problems.ErrorBeside(place?.Path, place?.CaretLine ?? 0, place?.CaretColumn ?? 0, forward) is not var (error, number, count))
+        {
+            Status = "No errors in the workspace";
+            return;
+        }
+        await NavigateDiagnosticAsync(error);
+        if (Problems.Visible.Contains(error)) Problems.Selected = error;
+        // Where the navigation could not go there, what it said about it stays.
+        if (ActiveDocument?.State is { } reached && reached.CaretLine == error.Line && reached.Path.Equals(error.Path, StringComparison.OrdinalIgnoreCase))
+            Status = $"Error {number} of {count}: {error.Message}";
     }
 }

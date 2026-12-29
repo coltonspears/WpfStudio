@@ -57,6 +57,8 @@ public sealed partial class ExplorerNode : ObservableObject
     public ObservableCollection<ExplorerNode> Children { get; } = [];
     [ObservableProperty] public partial bool IsExpanded { get; set; }
     [ObservableProperty] public partial bool IsSelected { get; set; }
+    /// <summary>One of several that are selected at once.</summary>
+    [ObservableProperty] public partial bool IsMarked { get; set; }
     partial void OnIsExpandedChanged(bool value)
     {
         if (!value || _load == null) return;
@@ -88,11 +90,12 @@ public sealed partial class ExplorerNode : ObservableObject
     public static ExplorerNode ForProject(WorkspaceProject project, FileNestingMode nesting)
     {
         var files = project.Files.Where(f => !f.IsGenerated).Select(f => f.Path).Append(project.ProjectPath).ToArray();
-        return new(project.Name, project.ProjectPath, ExplorerNodeKind.Project, () =>
+        var (name, framework) = ProjectNames.Shown(project);
+        return new(name, project.ProjectPath, ExplorerNodeKind.Project, () =>
         {
             var children = FromFiles(System.IO.Path.GetDirectoryName(project.ProjectPath)!, files, project.ProjectPath, nesting, LinksOf(project, nesting));
             return project.Dependencies is { Count: > 0 } dependencies ? children.Prepend(ForDependencies(project, dependencies)) : children;
-        }, project.ProjectPath);
+        }, project.ProjectPath, detail: framework);
     }
 
     /// <summary>
@@ -115,11 +118,13 @@ public sealed partial class ExplorerNode : ObservableObject
         if (files.Length == 0 && dependencies.Length == 0) return null;
         var links = LinksOf(project, nesting);
         var shown = WithNestingParents(files, all, nesting, links);
-        return new(project.Name, project.ProjectPath, ExplorerNodeKind.Project, () =>
+        var (name, framework) = ProjectNames.Shown(project);
+        var matches = files.Length == 1 ? "1 match" : $"{files.Length} matches";
+        return new(name, project.ProjectPath, ExplorerNodeKind.Project, () =>
         {
             var children = FromFiles(root, shown, project.ProjectPath, nesting, links);
             return dependencies.Length > 0 ? children.Prepend(ForDependencies(project, dependencies)) : children;
-        }, project.ProjectPath, detail: files.Length == 1 ? "1 match" : $"{files.Length} matches");
+        }, project.ProjectPath, detail: framework is null ? matches : $"{framework} · {matches}");
     }
 
     /// <summary>Expands every node that has children, loading them, so a filtered tree shows all its matches.</summary>
@@ -190,17 +195,20 @@ public sealed partial class ExplorerNode : ObservableObject
     /// The folders and files below <paramref name="root"/>: folders first, each built when first expanded, then files with
     /// related files nested under the file they belong to. <paramref name="links"/> are the project file's DependentUpon links.
     /// </summary>
-    public static IEnumerable<ExplorerNode> FromFiles(string root, IEnumerable<string> paths, string? projectPath, FileNestingMode nesting, FileNestingLinks? links = null)
+    public static IEnumerable<ExplorerNode> FromFiles(string root, IEnumerable<string> paths, string? projectPath, FileNestingMode nesting, FileNestingLinks? links = null) =>
+        FromFiles(root, paths, _ => projectPath, nesting, links);
+
+    private static IEnumerable<ExplorerNode> FromFiles(string root, IEnumerable<string> paths, Func<string, string?> projectOf, FileNestingMode nesting, FileNestingLinks? links = null)
     {
         var files = paths.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         var groups = files.GroupBy(path => { var relative = System.IO.Path.GetRelativePath(root, path); var split = relative.IndexOf(System.IO.Path.DirectorySeparatorChar); return split < 0 ? "" : relative[..split]; }).ToArray();
         foreach (var group in groups.Where(g => g.Key != "").OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase))
         {
             var subRoot = System.IO.Path.Combine(root, group.Key); var subFiles = group.ToArray();
-            yield return new ExplorerNode(group.Key, subRoot, true, () => FromFiles(subRoot, subFiles, projectPath, nesting, links), projectPath);
+            yield return new ExplorerNode(group.Key, subRoot, true, () => FromFiles(subRoot, subFiles, projectOf, nesting, links), projectOf(subFiles[0]));
         }
         var level = groups.Where(g => g.Key == "").SelectMany(g => g).OrderBy(System.IO.Path.GetFileName, StringComparer.OrdinalIgnoreCase)
-            .Select(path => new ExplorerNode(System.IO.Path.GetFileName(path), path, false, projectPath: projectPath)).ToArray();
+            .Select(path => new ExplorerNode(System.IO.Path.GetFileName(path), path, false, projectPath: projectOf(path))).ToArray();
         foreach (var node in Nest(level, nesting, links?.InFolder(System.IO.Path.GetFullPath(root)))) yield return node;
     }
 

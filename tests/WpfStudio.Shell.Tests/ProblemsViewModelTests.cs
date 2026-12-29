@@ -42,6 +42,33 @@ public sealed class ProblemsViewModelTests
         Assert.False(problems.IsFilterActive);
     }
 
+    [Theory]
+    [InlineData(null, 0, 0, true, "a", 1)]
+    [InlineData(@"C:\Shop\Invoice.cs", 2, 5, true, "b", 2)]
+    [InlineData(@"C:\Shop\Invoice.cs", 2, 6, true, "b", 2)]
+    [InlineData(@"C:\Shop\invoice.cs", 9, 1, true, "c", 3)]
+    [InlineData(@"C:\Shop\Order.cs", 7, 1, true, "a", 1)]
+    [InlineData(@"C:\Shop\Order.cs", 7, 1, false, "b", 2)]
+    [InlineData(@"C:\Shop\Invoice.cs", 2, 5, false, "c", 3)]
+    [InlineData(@"C:\Shop\Menu.cs", 1, 1, true, "c", 3)]
+    [InlineData(@"C:\Shop\Menu.cs", 1, 1, false, "b", 2)]
+    public void TheErrorBesideAPlaceGoesThroughEveryFileAndRoundAgain(string? path, int line, int column, bool forward, string expected, int number)
+    {
+        static WorkspaceDiagnostic At(string id, string severity, string? file, int line, int column) => new(id, id, severity, file, line, column, 0, 1);
+        var problems = new ProblemsViewModel(new Host(),
+        [
+            At("c", "Error", @"C:\Shop\Order.cs", 7, 1),
+            At("warning", "Warning", @"C:\Shop\Invoice.cs", 3, 1),
+            At("b", "Error", @"C:\Shop\Invoice.cs", 4, 1),
+            At("nowhere", "Error", null, 0, 0),
+            At("a", "Error", @"C:\Shop\Invoice.cs", 2, 5),
+        ]) { ShowErrors = false };
+
+        var found = Assert.NotNull(problems.ErrorBeside(path, line, column, forward));
+
+        Assert.Equal((expected, number, 3), (found.Error.Id, found.Number, found.Count));
+    }
+
     [Fact]
     public void ASelectionThatLeavesTheVisibleRowsIsCleared()
     {

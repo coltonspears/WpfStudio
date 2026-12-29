@@ -1,5 +1,4 @@
 using System.Windows;
-using System.Windows.Threading;
 using WpfStudio.App.Controls;
 using WpfStudio.App.Controls.Editor;
 using WpfStudio.App.Services;
@@ -144,24 +143,4 @@ public sealed class EditorNavigationAidTests
         Assert.Equal(before, editor.Text);
         return Task.CompletedTask;
     });
-
-    private static Task OnDispatcherAsync(Func<Task> action)
-    {
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var thread = new Thread(() =>
-        {
-            var dispatcher = Dispatcher.CurrentDispatcher;
-            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(dispatcher));
-            dispatcher.BeginInvoke(async () =>
-            {
-                try { await action(); completion.SetResult(); }
-                catch (Exception exception) { completion.SetException(exception); }
-                finally { dispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
-            });
-            Dispatcher.Run();
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        return completion.Task;
-    }
 }

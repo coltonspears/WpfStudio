@@ -1,5 +1,4 @@
 using System.Windows.Documents;
-using System.Windows.Threading;
 using WpfStudio.App.Controls;
 using WpfStudio.App.Controls.Editor;
 using WpfStudio.App.Services;
@@ -8,6 +7,7 @@ using WpfStudio.Contracts;
 using WpfStudio.Core.Documents;
 using WpfStudio.Core.Text;
 using WpfStudio.Workspace;
+using WpfStudio.Core.Git;
 
 namespace WpfStudio.Shell.Tests;
 
@@ -19,7 +19,13 @@ public sealed class EditorEditingTests
     /// <summary>The editor's text with | where the caret is.</summary>
     private static string Marked(EditorSurface editor) => editor.Text.Insert(editor.CaretOffset, "|").Replace("\r\n", "\n");
 
-    private static Task WithEditorAsync(string name, string source, Action<EditorSurface, EditorViewModel, EditorPreferences> test) => OnDispatcherAsync(async () =>
+    private static Task WithEditorAsync(string name, string source, Action<EditorSurface, EditorViewModel, EditorPreferences> test) => WithEditorAsync(name, source, (editor, model, preferences) =>
+    {
+        test(editor, model, preferences);
+        return Task.CompletedTask;
+    });
+
+    private static Task WithEditorAsync(string name, string source, Func<EditorSurface, EditorViewModel, EditorPreferences, Task> test) => OnDispatcherAsync(async () =>
     {
         await using var workspace = new WorkspaceClient();
         var state = new DocumentState(Path.Combine(Path.GetTempPath(), name), source.Replace("|", ""));
@@ -27,7 +33,7 @@ public sealed class EditorEditingTests
         using var model = new EditorViewModel(state, workspace, new XamlCompletionService(), new InlineDispatcher(), _ => { }) { Preferences = preferences };
         var editor = new EditorSurface { ViewModel = model };
         if (source.Contains('|')) editor.CaretOffset = source.IndexOf('|');
-        test(editor, model, preferences);
+        await test(editor, model, preferences);
     });
 
     [Fact]
@@ -248,6 +254,57 @@ public sealed class EditorEditingTests
     });
 
     [Fact]
+    public Task TheFindPanelCountsMatchesAndKeepsToASelection() => WithEditorAsync("Find.cs", "|int a = b;\nint c = b;\nint d = b;\nint e = b;", async (editor, _, _) =>
+    {
+        var panel = editor.FindPanel;
+        Assert.True(EditorFind.GetHasSelectionSwitch(panel));
+        panel.Open();
+        panel.SearchPattern = "b";
+        await UntilAsync(() => EditorFind.GetSummary(panel) == "1 of 4");
+        panel.FindNext();
+        await UntilAsync(() => EditorFind.GetSummary(panel) == "2 of 4");
+        editor.Select(0, 3);
+        await UntilAsync(() => EditorFind.GetSummary(panel) == "4");
+        panel.SearchPattern = "nothing";
+        await UntilAsync(() => EditorFind.GetSummary(panel) == "No matches");
+
+        // Several lines are where to look, not what to look for.
+        panel.SearchPattern = "b";
+        int second = editor.Document.GetLineByNumber(2).Offset, third = editor.Document.GetLineByNumber(3).EndOffset;
+        editor.Select(second, third - second);
+        System.Windows.Input.ApplicationCommands.Find.Execute(null, editor.TextArea);
+        Assert.True(EditorFind.GetInSelection(panel));
+        await UntilAsync(() => EditorFind.GetSummary(panel) == "1 of 2");
+        EditorReplace.SetText(panel, "bb");
+        Assert.Equal(2, EditorReplace.All(panel, editor.TextArea).Replaced);
+        Assert.Equal("int a = b;\nint c = bb;\nint d = bb;\nint e = b;", Text(editor));
+
+        EditorFind.SetInSelection(panel, false);
+        await UntilAsync(() => EditorFind.GetSummary(panel).EndsWith('6'));
+        panel.Close();
+    });
+
+    [Fact]
+    public Task ChangesSinceTheLastCommitAreSteppedThrough() => WithEditorAsync("Changes.cs", "|1\n2\n3\n4\n5", (_, model, _) =>
+    {
+        LineChange[] changes = [new(LineChangeKind.Added, 2, 2, ""), new(LineChangeKind.Deleted, 6, 0, "6")];
+        typeof(EditorViewModel).GetProperty(nameof(EditorViewModel.LineChanges))!.SetValue(model, changes);
+        var visited = new List<int>();
+        model.NavigationChosen += (_, line, _) =>
+        {
+            visited.Add(line);
+            model.State.CaretOffset = 2 * (line - 1);
+        };
+        Assert.True(model.GoToChange(forward: true));
+        // The line that was after the last one is shown at the last one.
+        Assert.True(model.GoToChange(forward: true));
+        Assert.False(model.GoToChange(forward: true));
+        Assert.True(model.GoToChange(forward: false));
+        Assert.False(model.GoToChange(forward: false));
+        Assert.Equal([2, 5, 2], visited);
+    });
+
+    [Fact]
     public Task ReplaceAllIsOneUndoAndFollowsTheFindPanelsSwitches() => WithEditorAsync("ReplaceAll.cs", "|var cost = Cost(costs, $cost);\nvar discount = cost;", (editor, _, _) =>
     {
         var panel = editor.FindPanel;
@@ -279,6 +336,11 @@ public sealed class EditorEditingTests
         Assert.Equal(0, invalid.Replaced);
         Assert.StartsWith("The search pattern is not valid", invalid.Status);
         Assert.Equal("decimal costTotal = Cost(costs, $cost);\ndecimal discountTotal = cost;", Text(editor));
+        // Nor does it keep the search from being kept to a selection.
+        editor.Select(0, 10);
+        EditorFind.SetInSelection(panel, true);
+        Assert.True(EditorFind.GetInSelection(panel));
+        EditorFind.SetInSelection(panel, false);
         panel.UseRegex = false;
         panel.SearchPattern = "";
         Assert.Equal("Type what to find first", EditorReplace.Next(panel, editor.TextArea).Status);
@@ -369,24 +431,4 @@ public sealed class EditorEditingTests
         Assert.Equal(0, EditorReplace.Next(panel, editor.TextArea).Replaced);
         Assert.Equal("_|count", Marked(editor));
     });
-
-    private static Task OnDispatcherAsync(Func<Task> action)
-    {
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var thread = new Thread(() =>
-        {
-            Dispatcher dispatcher = Dispatcher.CurrentDispatcher;
-            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(dispatcher));
-            dispatcher.BeginInvoke(async () =>
-            {
-                try { await action(); completion.SetResult(); }
-                catch (Exception exception) { completion.SetException(exception); }
-                finally { dispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
-            });
-            Dispatcher.Run();
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        return completion.Task;
-    }
 }

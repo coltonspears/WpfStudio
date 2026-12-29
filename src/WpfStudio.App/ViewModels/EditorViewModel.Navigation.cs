@@ -78,6 +78,12 @@ public sealed partial class EditorViewModel
             ScheduleNavigation(IsXaml || _outlineVersion == State.Version ? CaretPause : TypingPause);
     }
 
+    /// <summary>Asks for the types of a file that was drawn before there was a worker to list them, as one reopened with its solution is.</summary>
+    private void CatchUpNavigation()
+    {
+        if (IsCSharp && _navigationViews > 0 && _outlineVersion != State.Version && _workspace.IsConnected) ScheduleNavigation(TimeSpan.Zero);
+    }
+
     private void ScheduleNavigation(TimeSpan delay)
     {
         if (_disposed) return;
@@ -176,6 +182,33 @@ public sealed partial class EditorViewModel
         }
     }
 
+    // The caret's line is reported by the editor on screen; the offset is there at once after a jump.
+    private int LineOfCaret => State.Content.AsSpan(0, Math.Min(State.CaretOffset, State.Content.Length)).Count('\n') + 1;
+
+    /// <summary>Puts the caret on the first line of the next or previous block that differs from the last commit. False when there is none.</summary>
+    public bool GoToChange(bool forward)
+    {
+        var line = LineOfCaret;
+        var target = forward ? LineChanges.FirstOrDefault(change => change.StartLine > line) : LineChanges.LastOrDefault(change => change.StartLine < line);
+        if (target is null) return false;
+        var lines = State.Content.AsSpan().Count('\n') + 1;
+        // Lines deleted at the end of the file are marked after its last one.
+        if (Math.Min(target.StartLine, lines) == line) return false;
+        NavigationChosen?.Invoke(State.Path, Math.Min(target.StartLine, lines), 1);
+        return true;
+    }
+
+    /// <summary>Puts the caret on the name of the next or previous type, member or named element. False when there is none.</summary>
+    public async Task<bool> GoToMemberAsync(bool forward)
+    {
+        if (await OutlineAsync() is not { } outline) return false;
+        var line = LineOfCaret;
+        var target = forward ? outline.Where(entry => entry.Line > line).MinBy(entry => entry.Line) : outline.Where(entry => entry.Line < line).MaxBy(entry => entry.Line);
+        if (target is null) return false;
+        NavigationChosen?.Invoke(State.Path, target.Line, target.Column);
+        return true;
+    }
+
     /// <summary>Selects an element's start tag, when the text still has one there.</summary>
     public void SelectElement(XamlPathElement element)
     {
@@ -199,6 +232,8 @@ public sealed partial class EditorViewModel
     // ------------------------------------------------------------------ Tab state
     /// <summary>A pinned tab sits before the others, shows a pin, and stays when tabs are closed in bulk.</summary>
     [ObservableProperty] public partial bool IsPinned { get; set; }
+    [ObservableProperty] public partial bool IsPreview { get; set; }
+    partial void OnIsPinnedChanged(bool value) => IsPreview &= !value;
     /// <summary>How far the editor showing this document was last scrolled, as its view reports it; kept for "Reopen closed tab".</summary>
     public double ScrollOffset { get; set; }
     /// <summary>A scroll position for the next view that shows this document to restore, once; set when a closed tab is reopened.</summary>

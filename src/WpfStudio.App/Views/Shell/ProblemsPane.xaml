@@ -2,25 +2,54 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="clr-namespace:WpfStudio.App.Controls"
-             xmlns:b="clr-namespace:WpfStudio.App.Behaviors">
+             xmlns:b="clr-namespace:WpfStudio.App.Behaviors"
+             xmlns:w="clr-namespace:WpfStudio.App.Features.Workbench">
   <Grid Background="{DynamicResource SurfaceBrush}">
     <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
-    <DockPanel Margin="10,3,8,3">
-      <Button DockPanel.Dock="Right" Style="{StaticResource QuietButton}" Content="Check XAML" Command="{Binding XamlAnalysis.RefreshCommand}" ToolTip="Refresh XAML diagnostics across the loaded projects, including closed files." />
-      <ComboBox DockPanel.Dock="Right" ItemsSource="{Binding Problems.Scopes}" SelectedItem="{Binding Problems.Scope}" Width="110" Margin="6,0" ToolTip="Which files' problems to list" />
-      <ToggleButton DockPanel.Dock="Right" Style="{StaticResource ToolbarToggle}" c:Ui.Icon="Info" Content="{Binding Problems.MessageCount}" IsChecked="{Binding Problems.ShowMessages}" ToolTip="Show messages" Height="26" />
-      <ToggleButton DockPanel.Dock="Right" Style="{StaticResource ToolbarToggle}" c:Ui.Icon="Warning" Content="{Binding Problems.WarningCount}" IsChecked="{Binding Problems.ShowWarnings}" ToolTip="Show warnings" Height="26" />
-      <ToggleButton DockPanel.Dock="Right" Style="{StaticResource ToolbarToggle}" c:Ui.Icon="Error" Content="{Binding Problems.ErrorCount}" IsChecked="{Binding Problems.ShowErrors}" ToolTip="Show errors" Height="26" />
-      <TextBox DockPanel.Dock="Left" Width="220" Text="{Binding Problems.Filter, UpdateSourceTrigger=PropertyChanged, Delay=150}" c:Ui.Placeholder="Filter problems" ToolTip="Match code, message, file or project. Separate terms with spaces; prefix a term with - to exclude it.">
+    <c:ToolbarRow Margin="10,3,8,3">
+      <TextBox AutomationProperties.Name="Filter problems" c:ToolbarRow.Fills="True" MinWidth="130" MaxWidth="260" Text="{Binding Problems.Filter, UpdateSourceTrigger=PropertyChanged, Delay=150}" c:Ui.Placeholder="Filter problems" ToolTip="Match code, message, file or project. Separate terms with spaces; prefix a term with - to exclude it.">
         <TextBox.InputBindings>
           <KeyBinding Key="Escape" Command="{Binding Problems.ClearFilterCommand}" />
         </TextBox.InputBindings>
       </TextBox>
-      <Button DockPanel.Dock="Left" Style="{StaticResource QuietButton}" Content="{Binding Problems.FilterSummary}" Command="{Binding Problems.ClearFilterCommand}" ToolTip="Clear every Problems filter" Margin="6,0" Visibility="{Binding Problems.FilterSummary, Converter={StaticResource Presence}}" />
-      <TextBlock DockPanel.Dock="Left" Text="{Binding ProjectErrors.Status}" Foreground="{DynamicResource SubtleBrush}" FontSize="11" VerticalAlignment="Center" Margin="6,0,0,0" Visibility="{Binding ProjectErrors.Status, Converter={StaticResource Presence}}" ToolTip="Errors are also looked for in files that are not open, in the projects your edits reach." />
-      <TextBlock Text="{Binding XamlAnalysis.Status}" Foreground="{DynamicResource SubtleBrush}" FontSize="11" VerticalAlignment="Center" Margin="6,0,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding XamlAnalysis.Status}" />
-    </DockPanel>
-    <DataGrid Grid.Row="1" ItemsSource="{Binding Problems.Visible}" SelectedItem="{Binding Problems.Selected}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" b:Interaction.ActivateCommand="{Binding NavigateDiagnosticCommand}" b:Interaction.SelectOnRightClick="True">
+      <Button Style="{StaticResource QuietButton}" Content="{Binding Problems.FilterSummary}" Command="{Binding Problems.ClearFilterCommand}" ToolTip="Clear every Problems filter" Margin="6,0" Visibility="{Binding Problems.FilterSummary, Converter={StaticResource Presence}}" />
+      <TextBlock c:ToolbarRow.GivesWay="1" c:ToolbarRow.Hides="True" Text="{Binding ProjectErrors.Status}" Foreground="{DynamicResource SubtleBrush}" FontSize="11" VerticalAlignment="Center" Margin="6,0,0,0" Visibility="{Binding ProjectErrors.Status, Converter={StaticResource Presence}}" ToolTip="Errors are also looked for in files that are not open, in the projects your edits reach." />
+      <TextBlock c:ToolbarRow.Fills="True" Text="{Binding XamlAnalysis.Status}" Foreground="{DynamicResource SubtleBrush}" FontSize="11" VerticalAlignment="Center" Margin="6,0,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding XamlAnalysis.Status}" />
+      <ToggleButton Style="{StaticResource ToolbarToggle}" c:Ui.Icon="Error" Content="{Binding Problems.ErrorCount}" IsChecked="{Binding Problems.ShowErrors}" ToolTip="Show errors" Height="26" />
+      <ToggleButton Style="{StaticResource ToolbarToggle}" c:Ui.Icon="Warning" Content="{Binding Problems.WarningCount}" IsChecked="{Binding Problems.ShowWarnings}" ToolTip="Show warnings" Height="26" />
+      <ToggleButton Style="{StaticResource ToolbarToggle}" c:Ui.Icon="Info" Content="{Binding Problems.MessageCount}" IsChecked="{Binding Problems.ShowMessages}" ToolTip="Show messages" Height="26" />
+      <ComboBox AutomationProperties.Name="Which files" ItemsSource="{Binding Problems.Scopes}" SelectedItem="{Binding Problems.Scope}" Width="110" Margin="6,0" VerticalAlignment="Center" ToolTip="Which files' problems to list" />
+      <ComboBox c:ToolbarRow.GivesWay="3" c:ToolbarRow.Hides="True" ItemsSource="{Binding Source={x:Static w:ProblemsViewModel.Groupings}}" SelectedItem="{Binding Problems.Grouping}" DisplayMemberPath="Label"
+                Width="112" Margin="0,0,6,0" VerticalAlignment="Center" ToolTip="What the problems are listed under" AutomationProperties.Name="Group problems by" />
+      <Button c:ToolbarRow.GivesWay="2" Style="{StaticResource QuietButton}" c:Ui.Icon="Refresh" Content="Check XAML" Command="{Binding XamlAnalysis.RefreshCommand}" ToolTip="Refresh XAML diagnostics across the loaded projects, including closed files." />
+    </c:ToolbarRow>
+    <DataGrid Grid.Row="1" ItemsSource="{Binding Problems.Visible}" SelectedItem="{Binding Problems.Selected}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" b:Interaction.ActivateCommand="{Binding NavigateDiagnosticCommand}" b:Interaction.SelectOnRightClick="True"
+              b:Interaction.GroupBy="{Binding Problems.Grouping.Property}" VirtualizingPanel.IsVirtualizingWhenGrouping="True" EnableColumnVirtualization="False">
+      <DataGrid.GroupStyle>
+        <GroupStyle>
+          <GroupStyle.ContainerStyle>
+            <Style TargetType="GroupItem">
+              <Setter Property="Template">
+                <Setter.Value>
+                  <ControlTemplate TargetType="GroupItem">
+                    <Expander IsExpanded="True" b:GroupFolding.Name="{Binding Name}" Style="{StaticResource GroupExpander}">
+                      <Expander.Header>
+                        <StackPanel Orientation="Horizontal" ToolTip="{Binding Name}">
+                          <TextBlock Text="{Binding Name, Converter={StaticResource GroupTitle}}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                          <Border Style="{StaticResource Badge}" Background="{DynamicResource RaisedBrush}" Margin="8,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding ItemCount}" FontSize="10.5" Foreground="{DynamicResource MutedBrush}" />
+                          </Border>
+                        </StackPanel>
+                      </Expander.Header>
+                      <ItemsPresenter />
+                    </Expander>
+                  </ControlTemplate>
+                </Setter.Value>
+              </Setter>
+            </Style>
+          </GroupStyle.ContainerStyle>
+        </GroupStyle>
+      </DataGrid.GroupStyle>
       <DataGrid.ContextMenu>
         <ContextMenu>
           <MenuItem Header="Ask the agent to fix this" c:Ui.Icon="Chat" Command="{Binding AskAgentAboutProblemsCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}"
@@ -53,8 +82,15 @@
         </DataGridTemplateColumn>
         <DataGridTextColumn Header="Code" Binding="{Binding Id}" Width="112" />
         <DataGridTextColumn Header="Message" Binding="{Binding Message}" Width="*" />
-        <DataGridTextColumn Header="Project" Binding="{Binding ProjectName}" Width="130" />
-        <DataGridTextColumn Header="File" Binding="{Binding Path}" Width="240" />
+        <DataGridTextColumn Header="Project" Binding="{Binding ProjectName}" Width="170" />
+        <DataGridTextColumn Header="File" Binding="{Binding Path, Converter={StaticResource FileNameOf}}" SortMemberPath="Path" Width="190">
+          <DataGridTextColumn.ElementStyle>
+            <Style TargetType="TextBlock">
+              <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+              <Setter Property="ToolTip" Value="{Binding Path}" />
+            </Style>
+          </DataGridTextColumn.ElementStyle>
+        </DataGridTextColumn>
         <DataGridTextColumn Header="Line" Binding="{Binding Line}" Width="56" />
       </DataGrid.Columns>
     </DataGrid>

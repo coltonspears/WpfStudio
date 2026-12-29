@@ -7,6 +7,7 @@ using WpfStudio.App.Services;
 using WpfStudio.Contracts;
 using WpfStudio.Core.IO;
 using WpfStudio.Core;
+using WpfStudio.Core.Projects;
 using WpfStudio.Core.Text;
 
 namespace WpfStudio.App.Features.Workbench;
@@ -144,6 +145,20 @@ public sealed partial class BookmarksViewModel : ObservableObject, IDisposable
         Touched(path);
     }
 
+    /// <summary>Files were renamed or moved: their bookmarks go with them.</summary>
+    public void FollowMoves(IReadOnlyList<FileMove> moves)
+    {
+        var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var entry in Items.ToArray())
+        {
+            if (FileMoves.Follow(entry.Path, moves) is not { } target) continue;
+            Items.Remove(entry);
+            Insert(new BookmarkEntry(target, entry.Line, entry.Label) { LineText = entry.LineText });
+            paths.Add(target);
+        }
+        foreach (var path in paths) Touched(path);
+    }
+
     [RelayCommand] private Task NavigateAsync(BookmarkEntry? entry) => entry is null ? Task.CompletedTask : _host.GuardAsync(() => GoToAsync(entry));
 
     /// <summary>Goes to a bookmark; one whose file is gone is dropped instead.</summary>
@@ -206,6 +221,8 @@ public sealed partial class BookmarksViewModel : ObservableObject, IDisposable
         SaveSoon();
     }
 
+    private (string Workspace, IReadOnlyList<BookmarkItem> Items)? _unsaved;
+
     /// <summary>Saves a moment after the last change, so typing in a bookmarked file does not write on every keystroke.</summary>
     private void SaveSoon()
     {
@@ -213,15 +230,25 @@ public sealed partial class BookmarksViewModel : ObservableObject, IDisposable
         _pendingSave?.Cancel(); _pendingSave?.Dispose();
         var pending = _pendingSave = CancellationTokenSource.CreateLinkedTokenSource(_host.Lifetime);
         var items = Items.Select(item => item.ToItem()).ToArray();
-        SaveAfterAsync(workspace, items, pending.Token).Forget(Report);
+        _unsaved = (workspace, items);
+        SaveAfterAsync(TimeSpan.FromMilliseconds(600), pending.Token).Forget(Report);
     }
 
-    private async Task SaveAfterAsync(string workspace, IReadOnlyList<BookmarkItem> items, CancellationToken token)
+    /// <summary>Saves at once what would be saved in a moment, because the window closes.</summary>
+    public Task SaveNowAsync()
+    {
+        _pendingSave?.Cancel();
+        return SaveAfterAsync(TimeSpan.Zero, CancellationToken.None);
+    }
+
+    private async Task SaveAfterAsync(TimeSpan delay, CancellationToken token)
     {
         try
         {
-            await Task.Delay(TimeSpan.FromMilliseconds(600), token);
-            await _store.SaveAsync(workspace, items, token);
+            if (delay > TimeSpan.Zero) await Task.Delay(delay, token);
+            if (_unsaved is not { } unsaved) return;
+            _unsaved = null;
+            await _store.SaveAsync(unsaved.Workspace, unsaved.Items, token);
         }
         catch (OperationCanceledException) { }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { _host.ReportStatus("Bookmarks could not be saved: " + exception.Message); }

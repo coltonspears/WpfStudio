@@ -27,7 +27,11 @@ public sealed partial class ShellViewModel
     private EditorViewModel? _lastEditor;
     public StudioFeatures Features { get; }
     [ObservableProperty] public partial bool IsSettingsOpen { get; set; }
-    partial void OnIsSettingsOpenChanged(bool value) { UpdateDesignerOverlay(); RefreshShownSymbolDirectories(); }
+    partial void OnIsSettingsOpenChanged(bool value)
+    {
+        UpdateDesignerOverlay();
+        RefreshShownSettingsPage();
+    }
     partial void OnActiveDocumentChanged(EditorViewModel? value)
     {
         value?.RefreshCountsIfBehind();
@@ -127,7 +131,14 @@ public sealed partial class ShellViewModel
         ActiveDocument = document;
         switch (action)
         {
+            case EditorAction.SafeDelete: await SafeDeleteCommand.ExecuteAsync(null); break;
+            case EditorAction.CopyWebLink: await CopyWebLinkCommand.ExecuteAsync(null); break;
+            case EditorAction.OpenWebLink: await OpenWebLinkCommand.ExecuteAsync(null); break;
+            case EditorAction.LineHistory: await ShowLineHistoryCommand.ExecuteAsync(null); break;
+            case EditorAction.CopyPathWithLine: CopyPathWithLine(); break;
+            case EditorAction.CopyQualifiedName: await CopyQualifiedNameCommand.ExecuteAsync(null); break;
             case EditorAction.Definition: await GoToDefinitionCommand.ExecuteAsync(null); break;
+            case EditorAction.TypeDefinition: await GoToTypeDefinitionCommand.ExecuteAsync(null); break;
             case EditorAction.OpenDesigner: await OpenDesignerCommand.ExecuteAsync(null); break;
             case EditorAction.Implementation: await GoToImplementationCommand.ExecuteAsync(null); break;
             case EditorAction.References: await FindReferencesCommand.ExecuteAsync(null); break;
@@ -143,6 +154,7 @@ public sealed partial class ShellViewModel
             case EditorAction.BreakpointHitCount: Breakpoints.HitCountCommand.Execute(null); break;
             case EditorAction.BreakpointLogMessage: Breakpoints.LogMessageCommand.Execute(null); break;
             case EditorAction.AddWatch: await Breakpoints.AddWatchCommand.ExecuteAsync(null); break;
+            case EditorAction.PinValue: await Breakpoints.PinValueCommand.ExecuteAsync(null); break;
             case EditorAction.DisableBreakpoint: await Breakpoints.DisableCommand.ExecuteAsync(null); break;
             case EditorAction.ShowBreakpoints: Breakpoints.ShowCommand.Execute(null); break;
             case EditorAction.RunToCursor: await RunToCursorCommand.ExecuteAsync(null); break;

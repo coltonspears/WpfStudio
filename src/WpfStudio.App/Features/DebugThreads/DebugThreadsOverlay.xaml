@@ -147,7 +147,7 @@
                       </ListBox>
                     </Grid>
                   </DockPanel>
-                  <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="{DynamicResource BorderBrush}" />
+                  <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" />
                   <!-- The selected thread's whole stack, top first. -->
                   <DockPanel Grid.Column="2">
                     <TextBlock DockPanel.Dock="Top" Text="STACK" Style="{StaticResource SectionLabel}" Margin="10,0,0,4" />

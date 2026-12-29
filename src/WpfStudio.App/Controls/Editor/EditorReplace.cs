@@ -145,7 +145,7 @@ public static class EditorReplace
     {
         problem = "";
         if (string.IsNullOrEmpty(panel.SearchPattern)) { problem = "Type what to find first"; return null; }
-        try { return SearchStrategyFactory.Create(panel.SearchPattern, !panel.MatchCase, panel.WholeWords, panel.UseRegex ? SearchMode.RegEx : SearchMode.Normal); }
+        try { return EditorFind.Within(panel, SearchStrategyFactory.Create(panel.SearchPattern, !panel.MatchCase, panel.WholeWords, panel.UseRegex ? SearchMode.RegEx : SearchMode.Normal)); }
         catch (SearchPatternException exception) { problem = "The search pattern is not valid: " + exception.Message; return null; }
     }
 

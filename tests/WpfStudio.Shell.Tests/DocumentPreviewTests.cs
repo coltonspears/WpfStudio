@@ -264,12 +264,6 @@ public sealed class DocumentPreviewTests
 
     private static IEnumerable<string> Anchors(DocumentPreviewViewModel preview) => preview.Markdown!.Blocks.OfType<MarkdownHeading>().Select(heading => heading.Anchor);
 
-    private static async Task UntilAsync(Func<bool> condition)
-    {
-        for (var attempt = 0; attempt < 500 && !condition(); attempt++) await Task.Delay(20);
-        Assert.True(condition());
-    }
-
     private static Task RunStaAsync(Action test)
     {
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

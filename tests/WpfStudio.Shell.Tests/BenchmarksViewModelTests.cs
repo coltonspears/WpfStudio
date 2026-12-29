@@ -52,13 +52,6 @@ public sealed class BenchmarksViewModelTests : IDisposable
     private static BenchmarkNode Method(BenchmarksViewModel overlay, string name) =>
         overlay.Projects.SelectMany(project => project.Children).SelectMany(type => type.Children).Single(node => node.Name == name);
 
-    private static async Task UntilAsync(Func<bool> condition)
-    {
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(30);
-        while (!condition() && DateTime.UtcNow < deadline) await Task.Delay(20);
-        Assert.True(condition());
-    }
-
     [Fact]
     public async Task OpeningShowsTheProjectsClassesAndMethodsOfTheCatalog()
     {

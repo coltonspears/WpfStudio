@@ -1,4 +1,5 @@
 using System.IO;
+using System.Xml.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
@@ -85,6 +86,37 @@ public sealed partial class ShellSmokeTests
 
         shell.ResetLayoutCommand.Execute(null); await Idle();
         await AssertUnchangedAsync("resetting the layout");
+
+        string[] Docked() => [.. manager.Layout.Descendents().OfType<LayoutAnchorable>().Where(pane => pane is { IsVisible: true, IsAutoHidden: false }).Select(pane => pane.ContentId)];
+        var docked = Docked();
+        shell.SaveLayoutCommand.Execute(null);
+        saved = File.ReadAllText(layoutPath);
+        shell.ToggleToolPanesCommand.Execute(null); await Idle();
+        Assert.Empty(Docked());
+        // What is saved meanwhile is the arrangement to come back to.
+        shell.SaveLayoutCommand.Execute(null);
+        Assert.Equal(XDocument.Parse(saved).Descendants("LayoutAnchorSide").Descendants().Count(), XDocument.Load(layoutPath).Descendants("LayoutAnchorSide").Descendants().Count());
+        Assert.Equal(Arrangement(XDocument.Parse(saved)), Arrangement(XDocument.Load(layoutPath)));
+        Assert.Empty(Docked());
+        // And what is moved meanwhile belongs to it.
+        var moved = manager.Layout.Descendents().OfType<LayoutAnchorable>().First(pane => pane.ContentId == "Output");
+        moved.ToggleAutoHide(); await Idle();
+        var group = (LayoutAnchorablePane)moved.Parent;
+        int place = group.IndexOfChild(moved);
+        group.MoveChild(place, 1 - Math.Min(place, 1)); await Idle();
+        var brought = Docked();
+        shell.SaveLayoutCommand.Execute(null);
+        var arranged = Arrangement(XDocument.Load(layoutPath));
+        Assert.NotEqual(Arrangement(XDocument.Parse(saved)), arranged);
+        Assert.Equal(Arrangement(XDocument.Parse(saved)).Order(), arranged.Order());
+        Assert.Equal(brought, Docked());
+        group.MoveChild(group.IndexOfChild(moved), place); await Idle();
+        shell.ToggleToolPanesCommand.Execute(null); await Idle();
+        Assert.Equal(docked, Docked());
+
+        // The docked panes in their order, with the ones in front marked.
+        static string[] Arrangement(XDocument layout) => [.. layout.Descendants("LayoutAnchorable").Where(pane => pane.Parent!.Name.LocalName == "LayoutAnchorablePane").Select(pane => $"{pane.Attribute("ContentId")?.Value} {pane.Attribute("IsSelected")?.Value}")];
+        await AssertUnchangedAsync("putting the tool panes away and back");
         await shell.Terminal.CloseSessionCommand.ExecuteAsync(null);
     }
 
@@ -231,5 +263,13 @@ public sealed partial class ShellSmokeTests
         await UntilAsync(() => view.Diff is { OldLineCount: 1 });
         await Task.Delay(500);
         Assert.Equal(1, view.Diff!.OldLineCount);
+
+        // Indentation alone stops being a change when white space is ignored, and is one again afterwards.
+        view.After = "  old";
+        await UntilAsync(() => view.Diff is { IsIdentical: false } diff && diff.Rows[0].NewText == "  old");
+        view.IgnoreWhitespace = true;
+        await UntilAsync(() => view.Diff is { IsIdentical: true });
+        view.IgnoreWhitespace = false;
+        await UntilAsync(() => view.Diff is { IsIdentical: false });
     }
 }

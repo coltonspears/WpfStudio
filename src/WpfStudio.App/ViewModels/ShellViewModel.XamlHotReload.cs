@@ -3,6 +3,7 @@ using System.Diagnostics;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using WpfStudio.App.Features.Inspection;
+using WpfStudio.App.Features.Output;
 using WpfStudio.App.Services;
 using WpfStudio.Contracts;
 using WpfStudio.Core.Documents;
@@ -42,7 +43,7 @@ public sealed partial class ShellViewModel : IXamlHotReloadHost
     DocumentState? IXamlHotReloadHost.FindOpenDocument(string path) =>
         Documents.FirstOrDefault(editor => string.Equals(editor.State.Path, path, StringComparison.OrdinalIgnoreCase))?.State;
 
-    void IXamlHotReloadHost.AppendHotReloadOutput(string line) => AppendOutput(line);
+    void IXamlHotReloadHost.AppendHotReloadOutput(string line) => AppendOutput(line, OutputSources.HotReload);
 
     Task IXamlHotReloadHost.RestartWithInspectionAsync(bool debug, int? processId) => GuardAsync(async () =>
     {

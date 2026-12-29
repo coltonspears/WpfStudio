@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Windows.Threading;
 using WpfStudio.App.Features.DevOps;
 using WpfStudio.App.Features.Git;
 using WpfStudio.Core.DevOps;
@@ -355,26 +354,6 @@ public sealed partial class DevOpsWorkbenchTests
     });
 
     // ------------------------------------------------------------------ Harness
-
-    private static Task OnDispatcherAsync(Func<Task> test)
-    {
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var thread = new Thread(() =>
-        {
-            var dispatcher = Dispatcher.CurrentDispatcher;
-            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(dispatcher));
-            dispatcher.BeginInvoke(async () =>
-            {
-                try { await test(); completion.SetResult(); }
-                catch (Exception ex) { completion.SetException(ex); }
-                finally { dispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
-            });
-            Dispatcher.Run();
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        return completion.Task.WaitAsync(TimeSpan.FromMinutes(2));
-    }
 
     private sealed class Context : IAsyncDisposable
     {

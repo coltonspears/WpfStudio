@@ -7,7 +7,6 @@ using System.Text.Json;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
-using Microsoft.CodeAnalysis.Host.Mef;
 using WpfStudio.Contracts;
 using WpfStudio.Core.IO;
 
@@ -267,7 +266,7 @@ internal static class SolutionCache
     /// <summary>Rebuilds the saved solution in a plain workspace. Projects and files deleted since the save are left out.</summary>
     public static (Microsoft.CodeAnalysis.Workspace Workspace, Solution Solution) Create(Entry entry)
     {
-        var workspace = new AdhocWorkspace(MSBuildMefHostServices.DefaultServices, "WpfStudio cached workspace");
+        var workspace = new AdhocWorkspace(RoslynHost.Services, "WpfStudio cached workspace");
         // Shared instances let every project reuse one copy of each reference's metadata and symbols.
         var metadata = new Dictionary<(string, string, bool), MetadataReference>();
         var analyzers = new Dictionary<string, AnalyzerReference>(StringComparer.OrdinalIgnoreCase);

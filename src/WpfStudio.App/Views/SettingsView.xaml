@@ -306,8 +306,20 @@
                 <StackPanel><TextBlock Text="Highlight matching brackets" Style="{StaticResource RowName}" /><TextBlock Text="With the caret beside a bracket, brace or parenthesis, marks it and its partner." Style="{StaticResource RowNote}" /></StackPanel>
               </CheckBox>
               <Border Style="{StaticResource Divider}" />
+              <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding Editor.ColourBracketPairs}">
+                <StackPanel><TextBlock Text="Colour brackets by nesting" Style="{StaticResource RowName}" /><TextBlock Text="Each pair of brackets takes one of three colours by how deep it is nested, so the end of a block is easy to tell from the one around it." Style="{StaticResource RowNote}" /></StackPanel>
+              </CheckBox>
+              <Border Style="{StaticResource Divider}" />
+              <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding Editor.HighlightUses}">
+                <StackPanel><TextBlock Text="Highlight uses of the name at the caret" Style="{StaticResource RowName}" /><TextBlock Text="In C#: every place in the file that names the same thing, in another colour where it is given a value. At a keyword such as return, await, if or break: those that belong together with it. Ctrl+Shift+Down and Ctrl+Shift+Up go from one to the next." Style="{StaticResource RowNote}" /></StackPanel>
+              </CheckBox>
+              <Border Style="{StaticResource Divider}" />
               <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding Editor.HighlightOccurrences}">
                 <StackPanel><TextBlock Text="Highlight the selected word elsewhere" Style="{StaticResource RowName}" /><TextBlock Text="Select a word, by double-clicking it for instance, and its other occurrences on screen are marked." Style="{StaticResource RowNote}" /></StackPanel>
+              </CheckBox>
+              <Border Style="{StaticResource Divider}" />
+              <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding Editor.ShowProblemsInLines}">
+                <StackPanel><TextBlock Text="Show problems after their lines" Style="{StaticResource RowName}" /><TextBlock Text="The message of an error or warning stands behind the code it is about, so you can read it without pointing at the underline." Style="{StaticResource RowNote}" /></StackPanel>
               </CheckBox>
               <Border Style="{StaticResource Divider}" />
               <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding Editor.ShowMarkerBar}">
@@ -329,8 +341,28 @@
                 <StackPanel><TextBlock Text="Indentation-aware Backspace and Delete" Style="{StaticResource RowName}" /><TextBlock Text="Backspace on a line of nothing but spaces or tabs removes the line and returns to the end of the line above. In the indentation of a line with text it removes a whole level. Delete at the end of a line joins the next one without its indentation." Style="{StaticResource RowNote}" /></StackPanel>
               </CheckBox>
               <Border Style="{StaticResource Divider}" />
+              <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding Editor.FormatWhileTyping}">
+                <StackPanel><TextBlock Text="Format C# while typing" Style="{StaticResource RowName}" /><TextBlock Text="A statement is formatted as its semicolon is typed, and a block as its closing brace is, as .editorconfig says. Ctrl+Z brings back what you typed." Style="{StaticResource RowNote}" /></StackPanel>
+              </CheckBox>
+              <Border Style="{StaticResource Divider}" />
+              <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding Editor.LinkXamlTags}">
+                <StackPanel><TextBlock Text="Change both tags of a XAML element" Style="{StaticResource RowName}" /><TextBlock Text="Changing the name in a start tag changes it in the end tag, and the other way round." Style="{StaticResource RowNote}" /></StackPanel>
+              </CheckBox>
+              <Border Style="{StaticResource Divider}" />
               <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding Editor.IndentPastedLines}">
                 <StackPanel><TextBlock Text="Indent pasted lines" Style="{StaticResource RowName}" /><TextBlock Text="Several lines of C# or XAML pasted at the start of a line are moved to that line's indentation, keeping their shape. A paste into the middle of a line is left as copied." Style="{StaticResource RowNote}" /></StackPanel>
+              </CheckBox>
+              <Border Style="{StaticResource Divider}" />
+              <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding Editor.AddUsingsOnPaste}">
+                <StackPanel><TextBlock Text="Add missing usings to pasted C#" Style="{StaticResource RowName}" /><TextBlock Text="Code copied from another file of the solution brings the using directives it needs. Ctrl+Z takes them out again and leaves the code." Style="{StaticResource RowNote}" /></StackPanel>
+              </CheckBox>
+              <Border Style="{StaticResource Divider}" />
+              <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding Editor.CheckSpelling}">
+                <StackPanel><TextBlock Text="Check spelling" Style="{StaticResource RowName}" /><TextBlock Text="Underlines words of C# comments, Markdown and the texts of XAML that Windows' dictionaries do not know. Ctrl+. on one offers corrections, or adds it to your own list." Style="{StaticResource RowNote}" /></StackPanel>
+              </CheckBox>
+              <Border Style="{StaticResource Divider}" />
+              <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding Editor.FillDocumentationComments}">
+                <StackPanel><TextBlock Text="Fill in documentation comments" Style="{StaticResource RowName}" /><TextBlock Text="In C#, typing /// above a type or member writes the summary and a tag for each parameter, in the style of the file's other comments. Ctrl+Z leaves only the slashes." Style="{StaticResource RowNote}" /></StackPanel>
               </CheckBox>
               <Border Style="{StaticResource Divider}" />
               <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding Editor.PostfixTemplates}">
@@ -402,6 +434,10 @@
               <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding Editor.ControlClickNavigation}">
                 <StackPanel><TextBlock Text="Ctrl+Click goes to the definition" Style="{StaticResource RowName}" /><TextBlock Text="Hold Ctrl over a name in C# or XAML to underline it, and click to go where it is declared. When this is off, Ctrl+Click selects the word." Style="{StaticResource RowNote}" /></StackPanel>
               </CheckBox>
+              <Border Style="{StaticResource Divider}" />
+              <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding Editor.PreviewOnClick}">
+                <StackPanel><TextBlock Text="A click in Solution Explorer previews the file" Style="{StaticResource RowName}" /><TextBlock Text="The file opens in a tab with an italic title, and the next file you click takes that tab. Editing or double-clicking the file, or pinning the tab, keeps it." Style="{StaticResource RowNote}" /></StackPanel>
+              </CheckBox>
             </StackPanel>
           </Border>
         </StackPanel>
@@ -465,6 +501,19 @@
                 </StackPanel>
               </CheckBox>
             </StackPanel>
+          </Border>
+          <TextBlock Text="ANOTHER COMPUTER" Style="{StaticResource GroupLabel}" />
+          <Border Style="{StaticResource Group}">
+            <DockPanel>
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                <Button Content="Import…" Command="{Binding ImportSettingsCommand}" Margin="0,0,8,0" />
+                <Button Content="Export…" Command="{Binding ExportSettingsCommand}" />
+              </StackPanel>
+              <StackPanel>
+                <TextBlock Text="Settings in a file" Style="{StaticResource RowName}" />
+                <TextBlock Text="Take your settings along, or give them to a colleague. Your solutions, folders and proxy stay out of the file. Keyboard shortcuts have a file of their own on their page." Style="{StaticResource RowNote}" />
+              </StackPanel>
+            </DockPanel>
           </Border>
         </StackPanel>
       </ScrollViewer>
@@ -635,7 +684,7 @@
       <ContentControl Content="{Binding Agents}" Focusable="False" IsTabStop="False" views:SettingsSearch.Page="{x:Static vm:ShellViewModel.McpToolsPage}" views:SettingsSearch.Topics="{x:Static vm:ShellViewModel.McpToolTopics}" Visibility="{Binding SettingsPage, Converter={StaticResource EqualsVisibility}, ConverterParameter={x:Static vm:ShellViewModel.McpToolsPage}, FallbackValue=Collapsed}">
         <ContentControl.ContentTemplate>
           <DataTemplate>
-            <ScrollViewer VerticalScrollBarVisibility="Auto"><agents:McpToolSettings /></ScrollViewer>
+            <agents:McpToolSettings />
           </DataTemplate>
         </ContentControl.ContentTemplate>
       </ContentControl>

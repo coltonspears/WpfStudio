@@ -113,7 +113,7 @@
                   </Style.Triggers>
                 </Style>
               </Border.Style>
-              <Image x:Name="Picture" Source="{Binding Image}" Width="{Binding DisplayWidth}" Height="{Binding DisplayHeight}" Stretch="Fill">
+              <Image AutomationProperties.Name="Picture" x:Name="Picture" Source="{Binding Image}" Width="{Binding DisplayWidth}" Height="{Binding DisplayHeight}" Stretch="Fill">
                 <Image.Style>
                   <Style TargetType="Image">
                     <Setter Property="RenderOptions.BitmapScalingMode" Value="HighQuality" />

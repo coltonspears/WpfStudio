@@ -30,8 +30,12 @@ public sealed record ProjectDependency(string Kind, string Name, string? Version
 public sealed record WorkspaceFile(string Path, string Name, string Kind, bool IsGenerated = false, string? DocumentId = null, string? LogicalPath = null);
 public sealed record WorkspaceIssue(string Message, string Severity = "Warning");
 public sealed record UpdateDocumentRequest(string Path, string Text, long Version, bool Analyze = true);
-/// <summary><paramref name="DeclarationsChanged"/> is false when the edit only touched method bodies, comments and the like, which nothing outside the file depends on.</summary>
-public sealed record DocumentUpdateResult(bool Accepted, long Version, IReadOnlyList<WorkspaceDiagnostic> Diagnostics, bool DeclarationsChanged = true);
+/// <summary>
+/// <paramref name="DeclarationsChanged"/> is false when the edit only touched method bodies, comments and the like, or in a page
+/// nothing its code can see: nothing outside the file depends on it. <paramref name="TextChanged"/> is false when the worker had
+/// this very text already, as when an unchanged file is opened.
+/// </summary>
+public sealed record DocumentUpdateResult(bool Accepted, long Version, IReadOnlyList<WorkspaceDiagnostic> Diagnostics, bool DeclarationsChanged = true, bool TextChanged = true);
 // XAML remains a source buffer, not a C# Roslyn document. These requests keep the
 // language engine independent of its editor and transport.
 public sealed record XamlDocumentRequest(string Path, string Text, long Version, string? ProjectPath = null,
@@ -47,6 +51,10 @@ public sealed record QuickInfoRun(string Tag, string Text);
 public sealed record QuickInfoSection(string Kind, IReadOnlyList<QuickInfoRun> Runs);
 /// <summary>What hovering a C# symbol shows: its signature, documentation and related notes. <paramref name="Tags"/> name its kind and accessibility.</summary>
 public sealed record QuickInfoResult(long Version, int Start, int Length, IReadOnlyList<string> Tags, IReadOnlyList<QuickInfoSection> Sections);
+/// <summary>One place where a symbol is named. <paramref name="IsWrite"/> is true where it is given a value or declared with one.</summary>
+public sealed record SymbolUse(int Start, int Length, bool IsWrite);
+/// <summary>Where the symbol at a position is named in its own file, in the order of the text; its declaration is among them.</summary>
+public sealed record SymbolUsesResult(long Version, IReadOnlyList<SymbolUse> Uses);
 public sealed record XamlCodeAction(string Title, DocumentEdits Edit, IReadOnlyList<DocumentEdits>? AdditionalEdits = null);
 /// <summary>
 /// Where a XAML refactoring is asked for: the document, the caret in <see cref="XamlCompletionRequest.Position"/>, and the selection.
@@ -96,6 +104,8 @@ public static class XamlRefactoringKinds
 }
 public sealed record DocumentPositionRequest(string Path, int Position, long Version);
 public sealed record DocumentRequest(string Path, long Version);
+/// <summary>Formats the part of one synchronized C# document that <paramref name="Range"/> covers.</summary>
+public sealed record FormatRangeRequest(string Path, long Version, SourceRange Range);
 public sealed record WorkspaceDiagnostic(string Id, string Message, string Severity, string? Path, int Line, int Column, int Start, int Length,
     string? ProjectPath = null, string? ProjectName = null, string? HelpLink = null);
 /// <summary>
@@ -110,6 +120,8 @@ public sealed record CompletionEntry(string Id, string DisplayText, string Inser
 public sealed record CompletionResult(long Version, int Start, int Length, IReadOnlyList<CompletionEntry> Items, bool Incomplete = false, PostfixTemplates? Postfix = null);
 /// <summary>A question about the syntax of C# text as it is in the editor. It needs no synchronized buffer, nor a file that belongs to a project.</summary>
 public sealed record SyntaxRequest(string Path, string Text, int Start = 0, int Length = 0);
+/// <summary>Which of the namespaces the code at a position cannot use yet. The text is the file's as it is in the editor.</summary>
+public sealed record MissingUsingsRequest(string Path, string Text, int Position, IReadOnlyList<string> Namespaces);
 public sealed record SourceRange(int Start, int Length);
 /// <summary>
 /// A declaration in one file: <paramref name="Name"/> with its parameters, <paramref name="Type"/> what it returns or holds. <paramref name="Start"/>
@@ -266,7 +278,8 @@ public interface IWorkspaceRpc
     /// <summary>Computes the refactoring named by the request's kind with the user's choices. It changes no file.</summary>
     Task<XamlRefactoringResult> ApplyXamlRefactoringAsync(XamlRefactoringRequest request, CancellationToken cancellationToken)
         => Task.FromResult(new XamlRefactoringResult(null, "This language worker cannot refactor XAML. Restart the workspace."));
-    Task CloseDocumentAsync(string path, CancellationToken cancellationToken);
+    /// <summary>Goes back to the file as it is saved, and says whether that changed anything for other files.</summary>
+    Task<bool> CloseDocumentAsync(string path, CancellationToken cancellationToken);
     /// <summary>Finds types and members nothing in the solution's C# or XAML uses. Changes nothing.</summary>
     Task<UnusedCodeReport> FindUnusedCodeAsync(UnusedCodeRequest request, CancellationToken cancellationToken)
         => Task.FromResult(new UnusedCodeReport(false, [], 0, 0, 0, [], Status: "This language worker cannot find unused code. Restart the language service."));
@@ -284,12 +297,24 @@ public interface IWorkspaceRpc
     Task<QuickInfoResult?> GetCompletionDetailsAsync(CompletionEditRequest request, CancellationToken cancellationToken);
     Task<SignatureHelpResult> GetSignatureHelpAsync(DocumentPositionRequest request, CancellationToken cancellationToken);
     Task<QuickInfoResult?> GetQuickInfoAsync(DocumentPositionRequest request, CancellationToken cancellationToken);
+    /// <summary>
+    /// The uses of the symbol at a position in that file alone, quick enough to follow the caret, or the keywords that belong together
+    /// with the one there. Null where there is neither.
+    /// </summary>
+    Task<SymbolUsesResult?> GetSymbolUsesAsync(DocumentPositionRequest request, CancellationToken cancellationToken) => Task.FromResult<SymbolUsesResult?>(null);
+    /// <summary>The edits that format the statement or block which a ';' or '}' typed right before the position has completed; none after it.</summary>
+    Task<IReadOnlyList<TextEdit>> FormatTypedAsync(DocumentPositionRequest request, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<TextEdit>>([]);
+    /// <summary>The name of the symbol at a position with its namespace and type, as <c>System.Linq.Enumerable.Where</c>; null where none is named.</summary>
+    Task<string?> GetQualifiedNameAsync(DocumentPositionRequest request, CancellationToken cancellationToken) => Task.FromResult<string?>(null);
     Task<IReadOnlyList<SourceLocation>> GetDefinitionAsync(DocumentPositionRequest request, CancellationToken cancellationToken);
     /// <summary>As <see cref="GetDefinitionAsync"/>, and says why when there is nowhere to go.</summary>
     Task<DefinitionResult> FindDefinitionAsync(DocumentPositionRequest request, CancellationToken cancellationToken);
     /// <summary>Go to definition for a symbol declared in an assembly: its type decompiled into a cached read-only file. Cancellable.</summary>
     Task<DecompiledSourceResult> GetDecompiledSourceAsync(DecompiledSourceRequest request, CancellationToken cancellationToken)
         => Task.FromResult(new DecompiledSourceResult([], "This language worker cannot decompile. Restart the language service."));
+    /// <summary>The IL of the member at a position, in a read-only file: the project compiled as it stands in the editors, or the assembly a decompiled file is from.</summary>
+    Task<IntermediateLanguageResult> GetIntermediateLanguageAsync(IntermediateLanguageRequest request, CancellationToken cancellationToken)
+        => Task.FromResult(new IntermediateLanguageResult(null, "This language worker cannot show IL. Restart the language service."));
     /// <summary>The members of the type declared at the position that are declared in other files: other parts of it, and its source base types.</summary>
     Task<TypeMembersResult> GetTypeMembersAsync(DocumentPositionRequest request, CancellationToken cancellationToken)
         => Task.FromResult(new TypeMembersResult(request.Version, []));
@@ -312,6 +337,9 @@ public interface IWorkspaceRpc
     Task<IReadOnlyList<SymbolSearchResult>> SearchSymbolsAsync(SymbolSearchRequest request, CancellationToken cancellationToken);
     Task<SymbolReferenceResult> FindSymbolReferencesAsync(SymbolReferenceRequest request, CancellationToken cancellationToken);
     Task<WorkspaceEditResult> FormatDocumentAsync(DocumentRequest request, CancellationToken cancellationToken);
+    /// <summary>As <see cref="FormatDocumentAsync"/> for the statements and members a range touches.</summary>
+    Task<WorkspaceEditResult> FormatRangeAsync(FormatRangeRequest request, CancellationToken cancellationToken)
+        => Task.FromResult(new WorkspaceEditResult([], ["This language worker cannot format a selection. Restart the workspace."]));
     Task<WorkspaceEditResult> FormatXamlAsync(XamlFormattingRequest request, CancellationToken cancellationToken);
     /// <summary>Formats, sorts and removes usings, and applies configured code style to one C# document; computes the edits only.</summary>
     Task<WorkspaceEditResult> CleanupDocumentAsync(CodeCleanupRequest request, CancellationToken cancellationToken)
@@ -340,6 +368,15 @@ public interface IWorkspaceRpc
     Task<EditorDecorationsResult> GetEditorDecorationsAsync(DocumentRequest request, CancellationToken cancellationToken);
     /// <summary>The pieces of syntax around a selection, smallest first; what "extend selection" grows to.</summary>
     Task<IReadOnlyList<SourceRange>> GetSelectionRangesAsync(SyntaxRequest request, CancellationToken cancellationToken);
+    /// <summary>
+    /// The namespaces that the C# code of a range takes its types and extension methods from by their short names, for a paste elsewhere.
+    /// The text is what the file held as the code was copied: cutting it has changed the file since.
+    /// </summary>
+    Task<IReadOnlyList<string>> GetUsedNamespacesAsync(SyntaxRequest request, CancellationToken cancellationToken)
+        => Task.FromResult<IReadOnlyList<string>>([]);
+    /// <summary>Those of the namespaces that the target knows and has no using for.</summary>
+    Task<IReadOnlyList<string>> GetMissingUsingsAsync(MissingUsingsRequest request, CancellationToken cancellationToken)
+        => Task.FromResult<IReadOnlyList<string>>([]);
     /// <summary>The types and members a C# text declares, in order.</summary>
     Task<IReadOnlyList<OutlineEntry>> GetOutlineAsync(SyntaxRequest request, CancellationToken cancellationToken);
     /// <summary>Code metrics of one project's C# code, per type and member, generated code left out. Only ever asked for by the user.</summary>

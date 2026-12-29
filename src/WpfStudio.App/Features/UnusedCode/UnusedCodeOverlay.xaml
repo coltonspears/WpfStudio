@@ -9,7 +9,7 @@
     <Grid.InputBindings>
       <KeyBinding Key="Escape" Command="{Binding CloseCommand}" />
     </Grid.InputBindings>
-    <Border Style="{StaticResource OverlayCard}" Width="880" Margin="0,32" Padding="28,24" AutomationProperties.Name="Find unused code">
+    <Border Style="{StaticResource OverlayCard}" MaxWidth="880" Margin="0,32" Padding="28,24" AutomationProperties.Name="Find unused code">
       <DockPanel>
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
           <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Close" Command="{Binding CloseCommand}" ToolTip="Close (Esc). The results stay until the next search." AutomationProperties.Name="Close" />

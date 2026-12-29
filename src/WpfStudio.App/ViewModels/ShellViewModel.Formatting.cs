@@ -1,7 +1,8 @@
 using System.IO;
-using WpfStudio.Contracts;
-
+using CommunityToolkit.Mvvm.Input;
 using WpfStudio.App.Features.XamlAnalysis;
+using WpfStudio.Contracts;
+using WpfStudio.Core.Formatting;
 
 namespace WpfStudio.App.ViewModels;
 
@@ -28,7 +29,11 @@ public sealed partial class ShellViewModel
                 && sourceEpoch == XamlAnalysis.SourceEpoch);
     }
 
-    private async Task FormatActiveDocumentAsync()
+    /// <summary>Formats the lines the selection touches, or the caret's line, and leaves the rest of the file as it is.</summary>
+    [RelayCommand]
+    private Task FormatSelectionAsync() => GuardAsync(() => FormatActiveDocumentAsync(selectionOnly: true));
+
+    private async Task FormatActiveDocumentAsync(bool selectionOnly = false)
     {
         if (ActiveDocument is not { } editor) return;
         if (editor.IsReadOnly) { Status = "This document is read-only."; return; }
@@ -41,8 +46,11 @@ public sealed partial class ShellViewModel
             await editor.SyncAsync(_lifetime.Token);
             await _dispatcher.InvokeAsync(() => { }, _lifetime.Token);
             if (!current()) throw new InvalidOperationException("The document or selection changed. Request formatting again.");
-            var request = new DocumentRequest(editor.State.Path, editor.State.Version);
-            await FormatEditorAsync(editor, token => _workspace.FormatDocumentAsync(request, token), usesSemanticContext: true);
+            var (path, version) = (editor.State.Path, editor.State.Version);
+            var range = ChangedLineFormatting.Spans(editor.State.Content, [SelectedLines(editor)]).FirstOrDefault();
+            await FormatEditorAsync(editor, token => selectionOnly
+                ? _workspace.FormatRangeAsync(new(path, version, new(range.Start, range.End - range.Start)), token)
+                : _workspace.FormatDocumentAsync(new(path, version), token), usesSemanticContext: true, selectionOnly);
             return;
         }
         var inputsCurrent = CaptureFormattingContext(editor, usesSemanticContext: false);
@@ -75,21 +83,40 @@ public sealed partial class ShellViewModel
             fallbackReason = "Project content metadata unavailable; content spacing preserved.";
         }
         var xamlRequest = new XamlFormattingRequest(editor.State.Path, editor.State.Content, editor.State.Version, editor.XamlProjectPath, options);
+        // The whole page is laid out either way, since a line's indentation follows from what it is in. Of a selection only its own lines change.
+        var lines = selectionOnly ? ChangedLineFormatting.Spans(editor.State.Content, [SelectedLines(editor)]) : null;
         if (useProjectTypes)
-            await FormatEditorAsync(editor, token => _workspace.FormatXamlAsync(xamlRequest, token), usesSemanticContext: true);
+            await FormatEditorAsync(editor, async token => Within(lines, await _workspace.FormatXamlAsync(xamlRequest, token)), usesSemanticContext: true, selectionOnly);
         else
             await FormatEditorAsync(editor, token => Task.Run(() =>
             {
                 var result = _xamlFormatter.Format(xamlRequest.Text, options: xamlRequest.Options, token: token);
-                return new WorkspaceEditResult(result.Accepted
+                return Within(lines, new WorkspaceEditResult(result.Accepted
                     ? [new DocumentEdits(xamlRequest.Path, xamlRequest.Version, result.Edits, ProjectXamlAnalysisCoordinator.TextHash(xamlRequest.Text))] : [],
                     fallbackReason is null ? result.Warnings : result.Accepted
-                        ? [fallbackReason, .. result.Warnings] : [.. result.Warnings, fallbackReason]);
-            }, token));
+                        ? [fallbackReason, .. result.Warnings] : [.. result.Warnings, fallbackReason]));
+            }, token), selectionOnly: selectionOnly);
     }
 
+    /// <summary>The lines the selection touches, or the caret's. A selection that ends at the start of a line does not touch it.</summary>
+    internal static (int First, int Last) SelectedLines(EditorViewModel editor)
+    {
+        var text = editor.State.Content;
+        bool selects = editor.SelectionLength > 0;
+        int start = Math.Clamp(selects ? editor.SelectionStart : editor.State.CaretOffset, 0, text.Length);
+        int end = Math.Clamp(start + (selects ? editor.SelectionLength : 0), start, text.Length);
+        int first = 1 + text.AsSpan(0, start).Count('\n');
+        int last = first + text.AsSpan(start, end - start).Count('\n');
+        return (first, last > first && text[end - 1] == '\n' ? last - 1 : last);
+    }
+
+    private static WorkspaceEditResult Within(IReadOnlyList<TextSpan>? lines, WorkspaceEditResult result) => lines is null ? result : result with
+    {
+        Documents = [.. result.Documents.Select(document => document with { Edits = ChangedLineFormatting.Within(document.Edits, lines) })]
+    };
+
     internal async Task FormatEditorAsync(EditorViewModel editor, Func<CancellationToken, Task<WorkspaceEditResult>> formatter,
-        bool usesSemanticContext = false)
+        bool usesSemanticContext = false, bool selectionOnly = false)
     {
         var current = CaptureFormattingContext(editor, usesSemanticContext);
         var state = editor.State;
@@ -125,9 +152,9 @@ public sealed partial class ShellViewModel
         if (changes.Any(change => change.Before != change.After))
         {
             editor.RestoreSelection(mappedCaret, mappedStart, Math.Max(0, mappedEnd - mappedStart));
-            Status = "Document formatted. Changes are in the editor buffer.";
+            Status = selectionOnly ? "Selected lines formatted." : "Document formatted. Changes are in the editor buffer.";
         }
-        else Status = "Document is already formatted.";
+        else Status = selectionOnly ? "The selected lines are already formatted." : "Document is already formatted.";
         if (warnings.Length != 0) Status += " " + warnings;
         foreach (var warning in result.Warnings) AppendOutput("Formatting: " + warning);
     }

@@ -95,7 +95,11 @@ public sealed partial class GitViewModel : ObservableObject, IDisposable, IGitOp
     /// <summary>The branch popup; the actions in it close it as they start.</summary>
     [ObservableProperty] public partial bool IsBranchPickerOpen { get; set; }
 
-    partial void OnIsBusyChanged(bool value) => NotifyCommands();
+    partial void OnIsBusyChanged(bool value)
+    {
+        if (value) IsCommitMenuOpen = false;
+        NotifyCommands();
+    }
     partial void OnRepositoryRootChanged(string? value) => NotifyCommands();
     partial void OnSelectedTabChanged(int value) => EnsureSelection();
 
@@ -127,6 +131,7 @@ public sealed partial class GitViewModel : ObservableObject, IDisposable, IGitOp
             if (version != _workspaceVersion) return;
             _workspacePath = workspacePath;
             RepositoryRoot = null;
+            InitializableFolder = null;
             Branch = "Loading repository…";
             Tracking = "";
             Upstream = null;
@@ -381,6 +386,7 @@ public sealed partial class GitViewModel : ObservableObject, IDisposable, IGitOp
         if (version != _workspaceVersion) return;
         var rootChanged = !string.Equals(RepositoryRoot, snapshot.Root, StringComparison.OrdinalIgnoreCase);
         RepositoryRoot = snapshot.Root;
+        InitializableFolder = snapshot.Initializable;
         Branch = snapshot.Branch;
         Tracking = snapshot.Tracking;
         Upstream = snapshot.Upstream;
@@ -452,7 +458,7 @@ public sealed partial class GitViewModel : ObservableObject, IDisposable, IGitOp
 
     private void NotifyCommands()
     {
-        foreach (var command in new IRelayCommand[] { RefreshCommand, StageFileCommand, StageAllCommand, UnstageFileCommand,
+        foreach (var command in new IRelayCommand[] { RefreshCommand, IgnoreFileCommand, IgnoreFolderCommand, IgnoreExtensionCommand, StageFileCommand, StageAllCommand, UnstageFileCommand,
             UnstageAllCommand, CommitCommand, FetchCommand, PullCommand, PushCommand, SwitchBranchCommand, CreateBranchCommand,
             ViewWorkingDiffCommand, ViewStagedDiffCommand, OpenFileCommand })
             command.NotifyCanExecuteChanged();

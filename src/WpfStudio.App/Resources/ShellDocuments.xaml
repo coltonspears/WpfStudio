@@ -45,70 +45,92 @@
       <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{DynamicResource TextBrush}" /></Trigger>
     </Style.Triggers>
   </Style>
+  <!-- A word that explains what follows it, dropped when the row is short of room. -->
+  <Style x:Key="RoomyCaption" TargetType="TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource SubtleBrush}" />
+    <Setter Property="Margin" Value="0,0,6,0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Style.Triggers>
+      <Trigger Property="controls:Ui.Compact" Value="True">
+        <Setter Property="Visibility" Value="Collapsed" />
+      </Trigger>
+    </Style.Triggers>
+  </Style>
   <DataTemplate DataType="{x:Type vm:EditorViewModel}">
     <DockPanel Background="{DynamicResource EditorBrush}">
       <DockPanel.InputBindings><KeyBinding Key="V" Modifiers="Control+Shift" Command="{Binding Preview.ToggleCommand}" /></DockPanel.InputBindings>
       <Border DockPanel.Dock="Top" Height="30" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="14,0,8,0">
-        <DockPanel>
-          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-            <TextBlock Text="Project" Foreground="{DynamicResource SubtleBrush}" FontSize="11" VerticalAlignment="Center" Margin="0,0,5,0" Visibility="{Binding HasXamlProjects, Converter={StaticResource BooleanToVisibility}}" />
-            <ComboBox ItemsSource="{Binding XamlProjects}" SelectedItem="{Binding XamlProject}" DisplayMemberPath="Name"
-                      Width="160" Height="24" FontSize="11" Padding="6,0" Margin="0,0,6,0"
-                      Visibility="{Binding HasXamlProjects, Converter={StaticResource BooleanToVisibility}}"
-                      AutomationProperties.Name="XAML project context" ToolTip="Choose the project whose types are used for XAML completion, diagnostics and navigation." />
-            <ItemsControl ItemsSource="{Binding RelatedFiles}" ItemsPanel="{StaticResource HorizontalItems}" Focusable="False">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate>
-                  <Button Style="{StaticResource ContextChip}" Command="{Binding DataContext.OpenRelatedCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" ToolTip="{Binding Path}">
-                    <StackPanel Orientation="Horizontal">
-                      <TextBlock Text="{Binding Role}" Foreground="{DynamicResource SubtleBrush}" Margin="0,0,6,0" VerticalAlignment="Center" />
-                      <c:StudioIcon Kind="{Binding IconKind}" Width="14" Height="14" Margin="0,0,5,0" VerticalAlignment="Center" />
-                      <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
-                    </StackPanel>
-                  </Button>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <Border Width="1" Margin="6,7" Background="{DynamicResource BorderBrush}" Visibility="{Binding IsViewModel, Converter={StaticResource BooleanToVisibility}}" />
-            <Button Style="{StaticResource ContextChip}" c:Ui.Icon="Plus" Content="Property" ToolTip="Insert an [ObservableProperty]" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.InsertProperty}" Visibility="{Binding IsViewModel, Converter={StaticResource BooleanToVisibility}}" />
-            <Button Style="{StaticResource ContextChip}" c:Ui.Icon="Plus" Content="Command" ToolTip="Insert a [RelayCommand]" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.InsertCommand}" Visibility="{Binding IsViewModel, Converter={StaticResource BooleanToVisibility}}" />
-            <Button Style="{StaticResource ContextChip}" Content="Preview" ToolTip="Open XAML Designer" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.OpenDesigner}" Visibility="{Binding IsXaml, Converter={StaticResource BooleanToVisibility}}" />
-            <StackPanel Orientation="Horizontal" DataContext="{Binding Preview}" Visibility="{Binding Converter={StaticResource Presence}}" ToolTip="Ctrl+Shift+V switches between the text and the preview">
-              <RadioButton Style="{StaticResource ViewChoice}" Content="Source" IsChecked="{Binding Choice, Converter={StaticResource PreviewChoice}, ConverterParameter=Source}" />
-              <RadioButton Style="{StaticResource ViewChoice}" Content="Split" IsChecked="{Binding Choice, Converter={StaticResource PreviewChoice}, ConverterParameter=Split}" />
-              <RadioButton Style="{StaticResource ViewChoice}" Content="Preview" IsChecked="{Binding Choice, Converter={StaticResource PreviewChoice}, ConverterParameter=Preview}" />
-            </StackPanel>
-            <CheckBox Content="Split" IsChecked="{Binding Split.IsSplit}" Style="{StaticResource ToolbarToggle}" c:Ui.Icon="SplitView" Height="22" FontSize="11.5" Padding="5,0,7,0" Margin="2,0"
-                      Visibility="{Binding Split.CanSplit, Converter={StaticResource BooleanToVisibility}, FallbackValue=Collapsed}"
-                      AutomationProperties.Name="Split XAML and preview" ToolTip="Show the live preview beside the XAML in this tab (Shift+F7)" />
-            <Button Style="{StaticResource ContextChip}" Content="{Binding ResxViewSwitchLabel}" ToolTip="{Binding ResxViewSwitchHint}" Command="{Binding SwitchResxViewCommand}" Visibility="{Binding IsResx, Converter={StaticResource BooleanToVisibility}}" AutomationProperties.Name="Switch between the table and the XML" />
-          </StackPanel>
-          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-            <TextBlock Text="{Binding Location}" Foreground="{DynamicResource SubtleBrush}" FontSize="11.5" VerticalAlignment="Center" />
-            <TextBlock Text="  ›  " Foreground="{DynamicResource SubtleBrush}" FontSize="11.5" VerticalAlignment="Center" Visibility="{Binding Location, Converter={StaticResource Presence}}" />
-            <c:StudioIcon Kind="{Binding IconKind}" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center" />
-            <TextBlock Text="{Binding FileName}" Foreground="{DynamicResource MutedBrush}" FontSize="11.5" VerticalAlignment="Center" />
-            <Border Style="{StaticResource Badge}" Margin="8,0,0,0" Background="{DynamicResource RaisedBrush}">
+        <c:ToolbarRow>
+          <!-- The end of the path gives way first, then the kind; the file's name always shows. -->
+          <DockPanel c:ToolbarRow.Fills="True" c:ToolbarRow.GivesWay="1" MinWidth="110" HorizontalAlignment="Left" VerticalAlignment="Center" ToolTip="{Binding State.Path}">
+            <Border DockPanel.Dock="Right" Margin="8,0,0,0" Background="{DynamicResource RaisedBrush}">
+              <Border.Style>
+                <Style TargetType="Border" BasedOn="{StaticResource Badge}">
+                  <Style.Triggers>
+                    <Trigger Property="c:Ui.Compact" Value="True">
+                      <Setter Property="Visibility" Value="Collapsed" />
+                    </Trigger>
+                  </Style.Triggers>
+                </Style>
+              </Border.Style>
               <TextBlock Text="{Binding KindLabel}" FontSize="10.5" Foreground="{DynamicResource MutedBrush}" />
             </Border>
+            <TextBlock DockPanel.Dock="Right" Text="{Binding FileName}" Foreground="{DynamicResource MutedBrush}" FontSize="11.5" VerticalAlignment="Center" />
+            <c:StudioIcon DockPanel.Dock="Right" Kind="{Binding IconKind}" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center" />
+            <TextBlock DockPanel.Dock="Right" Text="  ›  " Foreground="{DynamicResource SubtleBrush}" FontSize="11.5" VerticalAlignment="Center" Visibility="{Binding Location, Converter={StaticResource Presence}}" />
+            <TextBlock Text="{Binding Location}" Foreground="{DynamicResource SubtleBrush}" FontSize="11.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+          </DockPanel>
+          <FrameworkElement c:ToolbarRow.Fills="True" />
+          <TextBlock Text="Project" Foreground="{DynamicResource SubtleBrush}" FontSize="11" VerticalAlignment="Center" Margin="0,0,5,0" c:ToolbarRow.GivesWay="1" c:ToolbarRow.Hides="True" Visibility="{Binding CanChooseXamlProject, Converter={StaticResource BooleanToVisibility}}" />
+          <ComboBox ItemsSource="{Binding XamlProjects}" SelectedItem="{Binding XamlProject}" DisplayMemberPath="Name"
+                    c:ToolbarRow.Fills="True" MinWidth="110" MaxWidth="180" Height="24" FontSize="11" VerticalAlignment="Center" Padding="6,0" Margin="0,0,6,0"
+                    Visibility="{Binding CanChooseXamlProject, Converter={StaticResource BooleanToVisibility}}"
+                    AutomationProperties.Name="XAML project context" ToolTip="Choose the project whose types are used for XAML completion, diagnostics and navigation." />
+          <ItemsControl c:ToolbarRow.GivesWay="2" VerticalAlignment="Center" ItemsSource="{Binding RelatedFiles}" ItemsPanel="{StaticResource HorizontalItems}" Focusable="False">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Button Style="{StaticResource ContextChip}" Command="{Binding DataContext.OpenRelatedCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}" ToolTip="{Binding Path}">
+                  <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="{Binding Role}" Style="{StaticResource RoomyCaption}" />
+                    <c:StudioIcon Kind="{Binding IconKind}" Width="14" Height="14" Margin="0,0,5,0" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Border Width="1" Margin="6,7" Background="{DynamicResource BorderBrush}" Visibility="{Binding IsViewModel, Converter={StaticResource BooleanToVisibility}}" />
+          <Button Style="{StaticResource ContextChip}" c:ToolbarRow.GivesWay="4" c:Ui.Icon="Plus" Content="Property" ToolTip="Insert an [ObservableProperty]" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.InsertProperty}" Visibility="{Binding IsViewModel, Converter={StaticResource BooleanToVisibility}}" />
+          <Button Style="{StaticResource ContextChip}" c:ToolbarRow.GivesWay="4" c:Ui.Icon="Plus" Content="Command" ToolTip="Insert a [RelayCommand]" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.InsertCommand}" Visibility="{Binding IsViewModel, Converter={StaticResource BooleanToVisibility}}" />
+          <Button Style="{StaticResource ContextChip}" c:ToolbarRow.GivesWay="3" c:Ui.Icon="Eye" Content="Preview" ToolTip="Open XAML Designer" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.OpenDesigner}" Visibility="{Binding IsXaml, Converter={StaticResource BooleanToVisibility}}" />
+          <StackPanel Orientation="Horizontal" DataContext="{Binding Preview}" Visibility="{Binding Converter={StaticResource Presence}}" ToolTip="Ctrl+Shift+V switches between the text and the preview">
+            <RadioButton Style="{StaticResource ViewChoice}" Content="Source" IsChecked="{Binding Choice, Converter={StaticResource PreviewChoice}, ConverterParameter=Source}" />
+            <RadioButton Style="{StaticResource ViewChoice}" Content="Split" IsChecked="{Binding Choice, Converter={StaticResource PreviewChoice}, ConverterParameter=Split}" />
+            <RadioButton Style="{StaticResource ViewChoice}" Content="Preview" IsChecked="{Binding Choice, Converter={StaticResource PreviewChoice}, ConverterParameter=Preview}" />
           </StackPanel>
-        </DockPanel>
+          <CheckBox c:ToolbarRow.GivesWay="3" Content="Split" IsChecked="{Binding Split.IsSplit}" Style="{StaticResource ToolbarToggle}" c:Ui.Icon="SplitView" Height="22" FontSize="11.5" Padding="5,0,7,0" Margin="2,0"
+                    Visibility="{Binding Split.CanSplit, Converter={StaticResource BooleanToVisibility}, FallbackValue=Collapsed}"
+                    AutomationProperties.Name="Split XAML and preview" ToolTip="Show the live preview beside the XAML in this tab (Shift+F7)" />
+          <Button Style="{StaticResource ContextChip}" Content="{Binding ResxViewSwitchLabel}" ToolTip="{Binding ResxViewSwitchHint}" Command="{Binding SwitchResxViewCommand}" Visibility="{Binding IsResx, Converter={StaticResource BooleanToVisibility}}" AutomationProperties.Name="Switch between the table and the XML" />
+        </c:ToolbarRow>
       </Border>
       <!-- Above the editor, and above both panes of a split XAML tab, so the editor and the preview start at the same height. -->
-      <controls:EditorNavigationBar DockPanel.Dock="Top" Editor="{Binding ElementName=Surface}" />
+      <controls:EditorNavigationBar DockPanel.Dock="Top" Editor="{Binding ActiveEditor, ElementName=Views}" />
       <documents:SourcePreviewPanel Mode="{Binding Preview.Mode, FallbackValue=Source}">
         <!-- A XAML tab can show its live preview beside the markup; the editor stays the same element when the split opens or closes. -->
         <designer:XamlSplitHost Split="{Binding Split}">
-          <DockPanel>
-            <controls:EditorMarkerBar DockPanel.Dock="Right" Editor="{Binding ElementName=Surface}" AutomationProperties.Name="Problems, changes and occurrences in this file" />
-            <Grid>
-              <controls:EditorSurface x:Name="Surface" ContextMenu="{StaticResource EditorContextMenu}" ViewModel="{Binding}" Background="{DynamicResource EditorBrush}" Foreground="{DynamicResource TextBrush}" LineNumbersForeground="{DynamicResource GutterTextBrush}" FontFamily="Cascadia Code, Cascadia Mono, Consolas" FontSize="13" />
-              <!-- A .resx shows its table over the XML text; both edit the same document. -->
-              <ContentControl Content="{Binding ResxTable}" Focusable="False" Visibility="{Binding ShowsResxTable, Converter={StaticResource BooleanToVisibility}}">
-                <ContentControl.ContentTemplate><DataTemplate><resources:ResxTableView /></DataTemplate></ContentControl.ContentTemplate>
-              </ContentControl>
-            </Grid>
-          </DockPanel>
+          <controls:EditorSplitView x:Name="Views" Editor="{Binding ElementName=Surface}" SecondView="{Binding SecondView}">
+            <DockPanel>
+              <controls:EditorMarkerBar DockPanel.Dock="Right" Editor="{Binding ElementName=Surface}" AutomationProperties.Name="Problems, changes and occurrences in this file" />
+              <Grid>
+                <controls:EditorSurface x:Name="Surface" ContextMenu="{StaticResource EditorContextMenu}" ViewModel="{Binding}" Background="{DynamicResource EditorBrush}" Foreground="{DynamicResource TextBrush}" LineNumbersForeground="{DynamicResource GutterTextBrush}" FontFamily="Cascadia Code, Cascadia Mono, Consolas" FontSize="13" />
+                <!-- A .resx shows its table over the XML text; both edit the same document. -->
+                <ContentControl Content="{Binding ResxTable}" Focusable="False" Visibility="{Binding ShowsResxTable, Converter={StaticResource BooleanToVisibility}}">
+                  <ContentControl.ContentTemplate><DataTemplate><resources:ResxTableView /></DataTemplate></ContentControl.ContentTemplate>
+                </ContentControl>
+              </Grid>
+            </DockPanel>
+          </controls:EditorSplitView>
         </designer:XamlSplitHost>
         <GridSplitter Width="5" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" ResizeBehavior="PreviousAndNext" AutomationProperties.Name="Resize the preview" />
         <ContentControl Content="{Binding Preview}" Focusable="False">

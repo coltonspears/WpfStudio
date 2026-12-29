@@ -39,14 +39,24 @@ public sealed class CompareShellTests
         return path;
     }
 
-    private static async Task WaitForAsync(Func<bool> condition, string what)
+    [Fact]
+    public async Task TwoFilesSelectedInSolutionExplorerAreComparedWithEachOther()
     {
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(30);
-        while (!condition())
-        {
-            if (DateTime.UtcNow > deadline) throw new TimeoutException("Waited too long for " + what);
-            await Task.Delay(20);
-        }
+        var shown = new List<CompareSessionViewModel>();
+        await using var test = Create(new ComparePicker(), shown);
+        string[] paths = [await WriteAsync(test, "Old.cs", "class Old;\n"), await WriteAsync(test, "New.cs", "class New;\n")];
+        test.Shell.Explorer.ShowFiles(test.Root, paths);
+        var files = test.Shell.Explorer.Nodes.Where(node => paths.Contains(node.Path)).ToDictionary(node => node.Name);
+        test.Shell.Explorer.SelectAlone(files["Old.cs"]);
+        await test.Shell.CompareSelectedFilesCommand.ExecuteAsync(null);
+        Assert.Empty(shown);
+
+        test.Shell.Explorer.Toggle(files["New.cs"]);
+        await test.Shell.CompareSelectedFilesCommand.ExecuteAsync(null);
+        Assert.Equal("Old.cs ↔ New.cs", Assert.Single(shown).Title);
+
+        await test.Shell.Explorer.OpenSeveralCommand.ExecuteAsync(null);
+        Assert.Equal(paths, test.Shell.Documents.Select(document => document.State.Path));
     }
 
     [Fact]
@@ -136,7 +146,7 @@ public sealed class CompareShellTests
         editor.State.Content = "class Model { int A; int B; int C; }\n";
         // Nothing is read on the keystroke itself.
         Assert.Equal(refreshes, session.Refreshes);
-        await WaitForAsync(() => session.After == "class Model { int A; int B; int C; }\n", "the comparison to follow the edit");
+        await UntilAsync(() => session.After == "class Model { int A; int B; int C; }\n", "the comparison to follow the edit");
         Assert.Equal("class Model { }\n", session.Before);
         // Both edits came before the pause, so they were read together.
         Assert.Equal(refreshes + 1, session.Refreshes);
@@ -144,7 +154,7 @@ public sealed class CompareShellTests
         // A tab that closes leaves the comparison on the file on disk.
         Assert.True(await test.Shell.CloseDocumentAsync(editor, discardChanges: true));
         Assert.Equal(CompareSideKind.File, session.Right.Kind);
-        await WaitForAsync(() => session.After == "class Model { }\n", "the closed tab's file");
+        await UntilAsync(() => session.After == "class Model { }\n", "the closed tab's file");
         Assert.Equal(CompareVerdictKind.Identical, session.Verdict);
         session.Dispose();
     });
@@ -175,7 +185,7 @@ public sealed class CompareShellTests
 
         // Turned off, each break is drawn, so the lines differ in the diff.
         session.IgnoreLineEndings = false;
-        await WaitForAsync(() => session.Before == "<Window/>␍␊\n", "line endings to be drawn");
+        await UntilAsync(() => session.Before == "<Window/>␍␊\n", "line endings to be drawn");
         Assert.Equal("<Window/>␊\n", session.After);
 
         await session.SwapCommand.ExecuteAsync(null);

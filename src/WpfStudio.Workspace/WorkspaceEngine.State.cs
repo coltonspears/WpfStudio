@@ -141,10 +141,14 @@ public sealed partial class WorkspaceEngine
         public Dictionary<string, (FileChangeStamp Stamp, string Text)> Stamps { get { Held(); return field; } } = new(StringComparer.OrdinalIgnoreCase);
         public Dictionary<string, string> NameStatuses { get { Held(); return field; } } = new(StringComparer.OrdinalIgnoreCase);
 
+        /// <summary>Goes up when the pages declare something else than before to the code around them.</summary>
+        public long Declared { get { Held(); return field; } private set { Held(); field = value; } }
+
         public void Invalidate() { Pending = true; Epoch++; }
 
         public void Published(XamlPageSemanticProjectionResult result, Solution authored)
         {
+            if (!ReferenceEquals(Result?.Solution, result.Solution)) Declared++;
             Result = result;
             ResultAuthored = authored;
             Pending = false;

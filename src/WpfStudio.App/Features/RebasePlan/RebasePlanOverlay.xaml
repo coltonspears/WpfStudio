@@ -12,7 +12,7 @@
       <KeyBinding Key="Up" Modifiers="Alt" Command="{Binding MoveUpCommand}" />
       <KeyBinding Key="Down" Modifiers="Alt" Command="{Binding MoveDownCommand}" />
     </Grid.InputBindings>
-    <Border Style="{StaticResource OverlayCard}" Width="1040" MaxHeight="760" Margin="24" VerticalAlignment="Center" Padding="28,24" AutomationProperties.Name="{Binding Title}">
+    <Border Style="{StaticResource OverlayCard}" MaxWidth="1040" MaxHeight="760" Margin="24" VerticalAlignment="Center" Padding="28,24" AutomationProperties.Name="{Binding Title}">
       <DockPanel>
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
           <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Close" Command="{Binding CloseCommand}" ToolTip="Close (Esc)" />
@@ -69,7 +69,7 @@
           <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="24" />
-            <ColumnDefinition Width="300" />
+            <ColumnDefinition Width="280" />
           </Grid.ColumnDefinitions>
 
           <DockPanel Grid.ColumnSpan="3" Margin="0,0,0,12">
@@ -122,13 +122,24 @@
                     <TextBlock Text="{Binding Details, Mode=OneWay}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" />
                     <TextBlock Text="{Binding PushedText, Mode=OneWay}" Foreground="{DynamicResource WarningBrush}" FontSize="11" Visibility="{Binding PushedText, Converter={StaticResource Presence}}" />
                   </StackPanel>
-                  <ComboBox Grid.Column="2" ItemsSource="{Binding Actions}" SelectedValuePath="Action" SelectedValue="{Binding Action}" DisplayMemberPath="Label"
-                            Width="250" VerticalAlignment="Top" AutomationProperties.Name="Action">
+                  <!-- The box says what happens, and the open list also what that means. -->
+                  <ComboBox Grid.Column="2" ItemsSource="{Binding Actions}" SelectedValuePath="Action" SelectedValue="{Binding Action}"
+                            Width="108" VerticalAlignment="Top" AutomationProperties.Name="Action">
                     <ComboBox.ItemContainerStyle>
                       <Style TargetType="ComboBoxItem" BasedOn="{StaticResource {x:Type ComboBoxItem}}">
                         <Setter Property="IsEnabled" Value="{Binding IsEnabled}" />
                         <Setter Property="ToolTip" Value="{Binding Reason}" />
                         <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+                        <Setter Property="ContentTemplate">
+                          <Setter.Value>
+                            <DataTemplate DataType="{x:Type rp:RebasePlanActionChoice}">
+                              <DockPanel>
+                                <TextBlock Text="{Binding Label, Mode=OneTime}" Width="62" />
+                                <TextBlock Text="{Binding Note, Mode=OneTime}" Foreground="{DynamicResource MutedBrush}" FontSize="12" VerticalAlignment="Center" />
+                              </DockPanel>
+                            </DataTemplate>
+                          </Setter.Value>
+                        </Setter>
                       </Style>
                     </ComboBox.ItemContainerStyle>
                   </ComboBox>

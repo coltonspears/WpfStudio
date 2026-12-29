@@ -55,7 +55,7 @@ public sealed class XamlLocaliseViewModelTests
         await test.Shell.OpenDocumentAsync(fixture.View);
         await test.Shell.FindXamlTextForResourcesCommand.ExecuteAsync(null);
         var model = test.Shell.XamlLocalise;
-        await WaitUntilAsync(() => model.HasResults && !model.IsScanning, "the scan");
+        await UntilAsync(() => model.HasResults && !model.IsScanning, "the scan");
         return model;
     }
 
@@ -172,12 +172,12 @@ public sealed class XamlLocaliseViewModelTests
         Assert.Equal("Tick the texts to move.", model.ApplyError);
 
         model.Filter = "order";
-        await WaitUntilAsync(() => model.VisibleRows.Count == 2, "the filter");
+        await UntilAsync(() => model.VisibleRows.Count == 2, "the filter");
         model.TickAllCommand.Execute(null);
         Assert.Equal(["Your orders", "Cancel the order"], model.Rows.Where(row => row.IsTicked).Select(row => row.Finding.Text));
 
         model.Filter = "";
-        await WaitUntilAsync(() => model.VisibleRows.Count == 6, "the filter");
+        await UntilAsync(() => model.VisibleRows.Count == 6, "the filter");
         model.TickAllCommand.Execute(null);
         Assert.False(Row(model, "Red apples").IsTicked);
         Assert.True(Row(model, "Ctrl+P").IsTicked);
@@ -195,7 +195,7 @@ public sealed class XamlLocaliseViewModelTests
         var before = view.Content;
 
         var apply = model.ApplyCommand.ExecuteAsync(null);
-        await WaitUntilAsync(() => test.Shell.IsPreviewOpen, "the change review");
+        await UntilAsync(() => test.Shell.IsPreviewOpen, "the change review");
         Assert.Equal([fixture.Resx, fixture.Designer, fixture.View], test.Shell.ChangeReview.Changes.Select(change => Path.GetFullPath(change.Path)));
         test.Shell.ChangeReview.CancelCommand.Execute(null);
         await apply.WaitAsync(TimeSpan.FromSeconds(10));
@@ -214,7 +214,7 @@ public sealed class XamlLocaliseViewModelTests
         var model = await ScanAsync(test, fixture);
 
         var apply = model.ApplyCommand.ExecuteAsync(null);
-        await WaitUntilAsync(() => test.Shell.IsPreviewOpen, "the change review");
+        await UntilAsync(() => test.Shell.IsPreviewOpen, "the change review");
         test.Shell.ChangeReview.AcceptCommand.Execute(null);
         await apply.WaitAsync(TimeSpan.FromSeconds(10));
 
@@ -249,7 +249,7 @@ public sealed class XamlLocaliseViewModelTests
         Assert.Contains(model.Rows, row => row.Finding.Text == "Your orders");
 
         await model.RescanCommand.ExecuteAsync(null);
-        await WaitUntilAsync(() => !model.IsScanning, "the scan");
+        await UntilAsync(() => !model.IsScanning, "the scan");
         Assert.False(model.IsOutOfDate);
         Assert.Contains(model.Rows, row => row.Finding.Text == "Your past orders");
         Assert.Equal("", model.ApplyError);
@@ -308,7 +308,7 @@ public sealed class XamlLocaliseViewModelTests
 
         // Moving again adds the entry the reference needs.
         var apply = model.ApplyCommand.ExecuteAsync(null);
-        await WaitUntilAsync(() => test.Shell.IsPreviewOpen, "the change review");
+        await UntilAsync(() => test.Shell.IsPreviewOpen, "the change review");
         var resx = test.Shell.ChangeReview.Changes.Single(change => Path.GetFullPath(change.Path) == fixture.Resx);
         Assert.Equal("Save all", ResxFile.Parse(resx.After).Find(Row(model, "Save all").Key)!.Value);
         test.Shell.ChangeReview.CancelCommand.Execute(null);
@@ -348,10 +348,4 @@ public sealed class XamlLocaliseViewModelTests
         Assert.Equal(fixture.View, Path.GetFullPath(editor.State.Path));
         Assert.Equal(editor.State.Content.IndexOf("Cancel the order", StringComparison.Ordinal), editor.State.CaretOffset);
     });
-
-    private static async Task WaitUntilAsync(Func<bool> condition, string what)
-    {
-        for (int i = 0; i < 500 && !condition(); i++) await Task.Delay(10);
-        Assert.True(condition(), "Timed out waiting for " + what + ".");
-    }
 }

@@ -111,7 +111,7 @@
     <Setter Property="ItemContainerStyle">
       <Setter.Value>
         <Style TargetType="ListBoxItem">
-          <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+          <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}" />
           <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
           <Setter Property="Template">
             <Setter.Value>
@@ -205,7 +205,7 @@
       <Grid.ColumnDefinitions><ColumnDefinition Width="240" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
       <TextBlock Text="{Binding Key}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Key}" Margin="0,0,12,0" />
       <StackPanel Grid.Column="1">
-        <TextBox Text="{Binding Value, Mode=OneWay}" Style="{StaticResource SelectableText}" FontFamily="{StaticResource CodeFont}" />
+        <TextBox AutomationProperties.Name="Value" Text="{Binding Value, Mode=OneWay}" Style="{StaticResource SelectableText}" FontFamily="{StaticResource CodeFont}" />
         <TextBlock Text="{Binding Description}" Style="{StaticResource Caption}" Visibility="{Binding Description, Converter={StaticResource Presence}}" />
       </StackPanel>
     </Grid>

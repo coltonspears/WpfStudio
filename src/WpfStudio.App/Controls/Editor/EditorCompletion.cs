@@ -14,8 +14,6 @@ namespace WpfStudio.App.Controls.Editor;
 /// <summary>The completion popup and signature help, and accepting an entry whose edit arrives asynchronously.</summary>
 internal sealed class EditorCompletion(EditorSurface owner, EditorTyping typing, EditorSignatureHelp signature)
 {
-    // Rests on an entry before asking the worker about it, so walking the list does not ask about every row on the way.
-    private static readonly TimeSpan DetailsDelay = TimeSpan.FromMilliseconds(60);
     private const double WindowHeight = 312;
     private readonly CompletionInputQueue<(EditorViewModel ViewModel, TextDocument Document)> _input = new(TimeSpan.FromSeconds(5));
     private CompletionWindow? _window;
@@ -34,6 +32,7 @@ internal sealed class EditorCompletion(EditorSurface owner, EditorTyping typing,
     private void Typed(string text)
     {
         if (_input.IsReplaying || _input.IsPending) return;
+        if (text is ";" or "}") owner.FormatTyped();
         // Once open, signature help follows the caret by itself, including out of the call.
         if (text is "(" or ",") signature.Trigger();
         if (_window != null || text.Length != 1 || owner.ViewModel is not { } vm) return;
@@ -109,6 +108,7 @@ internal sealed class EditorCompletion(EditorSurface owner, EditorTyping typing,
                 owner.TextArea.Caret.PositionChanged -= FollowTyping;
                 if (_window == window) { _window = null; CancelDetails(); }
             };
+            _ = new CompletionDetails(window);
             _window = window; window.Show();
             string typed = TypedInto(window);
             CompletionLabel.SetQuery(window, typed);
@@ -145,7 +145,7 @@ internal sealed class EditorCompletion(EditorSurface owner, EditorTyping typing,
         if (vm.IsCSharp && (result.Start == 0 || owner.Document.GetCharAt(result.Start - 1) != '.'))
             foreach (var snippet in SnippetCatalog.For(".cs").Where(snippet => snippet.Shortcut.Length > 0)) list.CompletionData.Add(new SnippetCompletion(owner, snippet));
         // After a dot, what the expression before it can be wrapped in follows its members.
-        foreach (var template in templates) list.CompletionData.Add(new PostfixCompletion(owner, template, result.Postfix!.Start));
+        foreach (var template in templates) list.CompletionData.Add(new PostfixCompletion(owner, template, result.Start - result.Postfix!.Start));
     }
 
     /// <summary>Replaces the entries of an open list whose first reply was cut short, now that more of the name is typed.</summary>
@@ -191,7 +191,6 @@ internal sealed class EditorCompletion(EditorSurface owner, EditorTyping typing,
         var token = _details.Token;
         try
         {
-            await Task.Delay(DetailsDelay, token);
             var info = await vm.CompletionDetailsAsync(entry, version, token);
             if (token.IsCancellationRequested || info is null) return;
             card.Show(info);
@@ -282,7 +281,7 @@ internal sealed class EditorCompletion(EditorSurface owner, EditorTyping typing,
         public bool IsRecommended => entry.Recommended;
         public override Visibility StarVisibility => entry.Recommended ? Visibility.Visible : Visibility.Collapsed;
         public override object Content => entry.Recommended ? "\u2605 " + entry.DisplayText : entry.DisplayText;
-        public override object Description
+        public override object Details
         {
             get
             {
@@ -296,22 +295,24 @@ internal sealed class EditorCompletion(EditorSurface owner, EditorTyping typing,
     }
     private sealed class SnippetCompletion(EditorSurface owner, CodeSnippet snippet) : CompletionRow(owner, snippet.Shortcut, "Snippet", [], "snippet")
     {
-        public override object Description => (snippet.OriginLabel.Length > 0 ? "Snippet (" + snippet.OriginLabel + "): " : "Snippet: ") + snippet.Title + " (Tab)";
+        public override object Details => (snippet.OriginLabel.Length > 0 ? "Snippet (" + snippet.OriginLabel + "): " : "Snippet: ") + snippet.Title + " (Tab)";
         public override void Complete(TextArea textArea, ISegment completionSegment, EventArgs insertionRequestEventArgs)
         {
             if (insertionRequestEventArgs is TextCompositionEventArgs typed) typed.Handled = true;
             owner.InsertSnippet(snippet, completionSegment.Offset, completionSegment.Length);
         }
     }
-    private sealed class PostfixCompletion(EditorSurface owner, PostfixTemplate template, int start) : CompletionRow(owner, template.Name, template.Example, [], "snippet")
+    /// <param name="before">How far before the name being typed the expression starts. Both move when something is put in above them.</param>
+    private sealed class PostfixCompletion(EditorSurface owner, PostfixTemplate template, int before) : CompletionRow(owner, template.Name, template.Example, [], "snippet")
     {
-        public override object Description => "Becomes " + template.Example + " (Tab)";
+        public override object Details => "Becomes " + template.Example + " (Tab)";
         // A member with the same name is what was meant more often.
         public override double Priority => -1;
         public override void Complete(TextArea textArea, ISegment completionSegment, EventArgs insertionRequestEventArgs)
         {
             // Only Tab, Enter or a click rewrites the expression. A character that ends a name, as in "x.not(", is just typed.
             if (insertionRequestEventArgs is TextCompositionEventArgs) return;
+            var start = completionSegment.Offset - before;
             owner.InsertSnippet(new CodeSnippet(template.Name, template.Example, ".cs", template.Body), start, completionSegment.EndOffset - start);
         }
     }

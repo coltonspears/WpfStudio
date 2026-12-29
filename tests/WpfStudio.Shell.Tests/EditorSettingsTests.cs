@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Media;
-using System.Windows.Threading;
 using WpfStudio.App.Controls;
 using WpfStudio.App.Services;
 using WpfStudio.App.ViewModels;
@@ -115,26 +114,6 @@ public sealed class EditorSettingsTests
         Assert.NotSame(first.Shell.Editor, second.Shell.Editor);
         await first.Shell.OpenDocumentAsync(await first.CreateFileAsync("Preferences.cs", "class C { }"));
         Assert.Same(first.Shell.Editor, first.Shell.ActiveDocument!.Preferences);
-    }
-
-    private static Task OnDispatcherAsync(Func<Task> action)
-    {
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var thread = new Thread(() =>
-        {
-            var dispatcher = Dispatcher.CurrentDispatcher;
-            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(dispatcher));
-            _ = dispatcher.BeginInvoke(async () =>
-            {
-                try { await action(); completion.SetResult(); }
-                catch (Exception exception) { completion.SetException(exception); }
-                finally { dispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
-            });
-            Dispatcher.Run();
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        return completion.Task;
     }
 
     [Fact]

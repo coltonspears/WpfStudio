@@ -73,6 +73,7 @@ public sealed partial class ShellViewModel
     private IEnumerable<PaletteEntry> NavigationBarCommands()
     {
         yield return Command("Code", "Peek definition", PeekDefinitionCommand, shortcut: "Alt+F12", icon: "Target", detail: "Read the definition in a card under the line, without leaving the file");
+        yield return Command("Code", "Show IL", ShowIntermediateLanguageCommand, icon: "Braces", detail: "What the compiler makes of the member at the caret, with the line each part comes from; works in decompiled code too");
         yield return Command("Code", "Members of this type…", OpenMemberListCommand, shortcut: "Alt+M", icon: "Braces", detail: "The navigation bar's member list, or the element's children in XAML");
         yield return Command("Code", "Recent locations…", ShowRecentLocationsCommand, shortcut: "Ctrl+Shift+,", icon: "Clock", detail: "Places edited or visited lately, with their code");
     }

@@ -449,6 +449,10 @@ public sealed class CodingAgentTests
     }
 
     [Fact]
+    public void WhatIsPastedKeepsItsLinesAndLosesItsKeys() =>
+        Assert.Equal("a\r\n\tb[201~c", TerminalPaste.Clean("a\r\n\tb\u001b[201~\u0003c\u009b"));
+
+    [Fact]
     public void BracketedPasteIsFollowedThroughOutputThatArrivesInPieces()
     {
         var tracker = new BracketedPasteTracker();

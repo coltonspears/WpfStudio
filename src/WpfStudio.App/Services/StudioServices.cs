@@ -242,6 +242,7 @@ public static class StudioServices
     public static IServiceCollection AddShell(this IServiceCollection services)
     {
         services.AddSingleton<FontCatalog>();
+        services.AddSingleton<SpellChecker>();
         services.AddSingleton<EditorPreferences>();
         services.AddSingleton<SymbolPreferences>();
         services.AddSingleton(sp => new WorkspaceStateStore<UserTaskItem>("tasks", DataDirectory(sp)));

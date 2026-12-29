@@ -38,7 +38,7 @@ public sealed partial class GitService
         if (discovery.ExitCode != 0)
         {
             if (discovery.Error.Contains("not a git repository", StringComparison.OrdinalIgnoreCase))
-                return GitSnapshot.Unavailable("This workspace is not in a Git repository. Initialize or clone a repository in the terminal, then refresh.");
+                return GitSnapshot.Unavailable("This workspace is not in a Git repository.") with { Initializable = directory };
             throw new InvalidOperationException(GitDiagnosticSanitizer.Redact(discovery.Error.Trim()));
         }
         var root = System.IO.Path.GetFullPath(discovery.Output.TrimEnd('\r', '\n'));
@@ -64,7 +64,7 @@ public sealed partial class GitService
         var hasHead = await hasHeadTask;
         GitCommit[] history = [];
         string? upstream = null;
-        var tracking = hasHead ? "No upstream configured" : "No commits yet";
+        var tracking = hasHead ? "No upstream" : "No commits yet";
         Task<GitResult>? countsTask = null;
         if (hasHead)
         {
@@ -550,7 +550,7 @@ public sealed partial class GitService
     /// <param name="readOnly">Adds --no-optional-locks so background reads never hold the index lock a user action needs.</param>
     private static async Task<GitResult> RunAsync(string directory, IEnumerable<string> arguments, CancellationToken cancellationToken,
         bool allowFailure = false, string? input = null, bool readOnly = false, bool signIn = false, bool noEditor = false,
-        bool fileContent = false, Encoding? inputEncoding = null, bool raw = false, bool literalPathspecs = true)
+        bool fileContent = false, Encoding? inputEncoding = null, bool raw = false, bool literalPathspecs = true, Action<string>? errorLine = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var start = new ProcessStartInfo("git")
@@ -578,7 +578,7 @@ public sealed partial class GitService
             start.Environment[trace] = "0";
         using var process = Process.Start(start) ?? throw new InvalidOperationException("Git could not start.");
         var outputTask = ReadBoundedAsync(process.StandardOutput);
-        var errorTask = ReadBoundedAsync(process.StandardError);
+        var errorTask = errorLine is null ? ReadBoundedAsync(process.StandardError) : ReadLinesAsync(process.StandardError, errorLine);
         try
         {
             try

@@ -5,27 +5,69 @@
   <!-- The solution lists: virtualized, one row per package, with room for a version dropdown. -->
   <Style x:Key="PackageRows" TargetType="ListBox" BasedOn="{StaticResource {x:Type ListBox}}"><Setter Property="VirtualizingPanel.IsVirtualizing" Value="True"/><Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling"/><Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/><Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="BorderThickness" Value="0"/><Setter Property="Foreground" Value="{DynamicResource TextBrush}"/></Style>
   <Style x:Key="SeverityBadge" TargetType="Border" BasedOn="{StaticResource Badge}"><Setter Property="Background" Value="{DynamicResource WarningSoftBrush}"/><Setter Property="TextElement.Foreground" Value="{DynamicResource WarningBrush}"/><Style.Triggers><DataTrigger Binding="{Binding IsSevere}" Value="True"><Setter Property="Background" Value="{DynamicResource DangerSoftBrush}"/><Setter Property="TextElement.Foreground" Value="{DynamicResource DangerBrush}"/></DataTrigger></Style.Triggers></Style>
+  <!-- What the Installed and Browse tabs choose from has its details beside it. The other tabs do without them and get the whole width. -->
+  <Style x:Key="TabsBesideDetails" TargetType="TabControl" BasedOn="{StaticResource {x:Type TabControl}}">
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TabControl">
+    <Grid KeyboardNavigation.TabNavigation="Local">
+     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition x:Name="DetailsColumn" Width="*" MaxWidth="460"/></Grid.ColumnDefinitions>
+     <Border Grid.ColumnSpan="2" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="0,0,0,1"><TabPanel IsItemsHost="True" KeyboardNavigation.TabIndex="1" Panel.ZIndex="1"/></Border>
+     <ContentPresenter x:Name="PART_SelectedContentHost" Grid.Row="1" ContentSource="SelectedContent" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="2"/>
+     <ContentPresenter x:Name="Details" Grid.Row="1" Grid.Column="1" Margin="14,0,0,0" Content="{TemplateBinding Tag}" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="3"/>
+    </Grid>
+    <ControlTemplate.Triggers>
+     <DataTrigger Binding="{Binding SelectedItem.Tag, RelativeSource={RelativeSource Self}}" Value="{x:Null}">
+      <Setter TargetName="Details" Property="Visibility" Value="Collapsed"/>
+      <Setter TargetName="PART_SelectedContentHost" Property="Grid.ColumnSpan" Value="2"/>
+     </DataTrigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
  </UserControl.Resources>
- <Grid Margin="16,14" Background="{DynamicResource SurfaceBrush}">
-  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-  <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-   <StackPanel><TextBlock Text="NuGet packages" FontSize="18" FontWeight="SemiBold" TextOptions.TextFormattingMode="Ideal"/><TextBlock Text="Dependencies for the selected project" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,12"/></StackPanel>
-   <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top"><Button Content="Refresh" c:Ui.Icon="Refresh" Command="{Binding RefreshCommand}" ToolTip="Read installed packages and configured sources"/><Button Content="Cancel" Command="{Binding CancelCommand}"/></StackPanel>
-  </Grid>
-  <Grid Grid.Row="1" Margin="0,0,0,8"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="14"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><StackPanel>
-   <TextBlock Text="SCOPE" Style="{StaticResource SectionLabel}" Margin="0"/>
-   <ComboBox ItemsSource="{Binding Projects}" SelectedItem="{Binding SelectedProject}" DisplayMemberPath="Name" IsEnabled="{Binding IsNotBusy}" ToolTip="The whole solution, for updates, vulnerabilities and consolidation, or one project, which the Installed and Browse tabs need" Margin="0,4,0,0" AutomationProperties.Name="Package target project"/>
-  </StackPanel><StackPanel Grid.Column="2">
-   <TextBlock Text="BROWSE SOURCE" Style="{StaticResource SectionLabel}" Margin="0"/>
-   <ComboBox ItemsSource="{Binding Sources}" SelectedItem="{Binding SelectedSource}" DisplayMemberPath="Name" IsEnabled="{Binding IsNotBusy}" ToolTip="{Binding SelectedSource.Address}" Margin="0,4,0,0" AutomationProperties.Name="NuGet package source"/>
-  </StackPanel></Grid>
-  <StackPanel Grid.Row="2" Margin="0,3,0,8">
+ <Grid Margin="14,10" Background="{DynamicResource SurfaceBrush}">
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+  <DockPanel Margin="0,0,0,8">
+   <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="10,0,0,0">
+    <Button Content="Refresh" c:Ui.Icon="Refresh" Command="{Binding RefreshCommand}" ToolTip="Read installed packages and configured sources"/>
+    <Button Content="Cancel" Command="{Binding CancelCommand}"/>
+   </StackPanel>
+   <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+    <TextBlock Text="Scope" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+    <ComboBox Grid.Column="1" ItemsSource="{Binding Projects}" SelectedItem="{Binding SelectedProject}" DisplayMemberPath="Name" IsEnabled="{Binding IsNotBusy}" ToolTip="The whole solution, for updates, vulnerabilities and consolidation, or one project, which the Installed and Browse tabs need" AutomationProperties.Name="Package target project"/>
+    <TextBlock Grid.Column="2" Text="Browse source" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" Margin="14,0,8,0"/>
+    <ComboBox Grid.Column="3" ItemsSource="{Binding Sources}" SelectedItem="{Binding SelectedSource}" DisplayMemberPath="Name" IsEnabled="{Binding IsNotBusy}" ToolTip="{Binding SelectedSource.Address}" AutomationProperties.Name="NuGet package source"/>
+   </Grid>
+  </DockPanel>
+  <StackPanel Grid.Row="1" Margin="0,0,0,4">
    <TextBlock Text="{Binding Status}" TextWrapping="Wrap" MaxHeight="34" TextTrimming="CharacterEllipsis" ToolTip="{Binding Status}"/>
    <TextBlock Text="{Binding Warning}" Style="{StaticResource OptionalText}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" MaxHeight="34" TextTrimming="CharacterEllipsis" ToolTip="{Binding Warning}" Margin="0,4,0,0"/>
   </StackPanel>
-  <Grid Grid.Row="3"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="14"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-  <TabControl>
-   <TabItem Header="Installed">
+  <!-- The tabs run over the details too, so all of them fit on one line. -->
+  <TabControl Grid.Row="2" Style="{StaticResource TabsBesideDetails}">
+   <TabControl.Tag>
+    <Border Margin="0,8,0,0" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Background="{DynamicResource EditorBrush}" CornerRadius="8" Padding="12,10">
+   <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,3,0"><StackPanel>
+    <TextBlock Text="Package details" FontWeight="SemiBold" FontSize="13" Margin="0,0,0,10"/>
+    <TextBlock Text="Package ID" Foreground="{DynamicResource MutedBrush}" FontSize="11" Margin="0,0,0,4"/>
+    <TextBox Text="{Binding PackageId, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding IsNotBusy}" ToolTip="Exact package ID; can also be entered manually for private or local feeds" AutomationProperties.Name="Package ID"/>
+    <TextBlock Text="{Binding PackageIdProblem}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" FontSize="11" Margin="0,4,0,0" Visibility="{Binding PackageIdProblem, Converter={StaticResource Presence}}"/>
+    <TextBlock Text="Version" Foreground="{DynamicResource MutedBrush}" FontSize="11" Margin="0,9,0,4"/>
+    <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><ComboBox ItemsSource="{Binding Versions}" Text="{Binding SelectedVersion, UpdateSourceTrigger=PropertyChanged}" IsEditable="True" IsEnabled="{Binding IsNotBusy}" Margin="0" AutomationProperties.Name="Package version"/><Button Grid.Column="1" Content="Load versions" Command="{Binding LoadVersionsCommand}" Margin="5,0,0,0" Padding="7,4"/></Grid>
+    <TextBlock Text="{Binding VersionProblem}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" FontSize="11" Margin="0,4,0,0" Visibility="{Binding VersionProblem, Converter={StaticResource Presence}}"/>
+    <TextBlock Text="{Binding VersionNote}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" FontSize="11" Margin="0,4,0,0" Visibility="{Binding VersionNote, Converter={StaticResource Presence}}"/>
+    <WrapPanel Margin="0,8,0,0"><Button x:Name="InstallPackageButton" Content="{Binding InstallLabel}" Command="{Binding InstallCommand}" Style="{DynamicResource AccentButton}" Margin="0,0,6,0"/><Button x:Name="RemovePackageButton" Content="Remove" Command="{Binding RemoveCommand}" Margin="0"/></WrapPanel>
+    <TextBlock Text="{Binding InstalledVersionLabel}" Style="{StaticResource OptionalText}" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap" FontSize="11" Margin="0,8,0,0"/>
+    <TextBlock Text="{Binding MappingNote}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" FontSize="11" Margin="0,6,0,0" Visibility="{Binding MappingNote, Converter={StaticResource Presence}}"/>
+    <TextBlock Text="{Binding Description}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,10,0,0"/>
+    <TextBlock Text="{Binding Authors}" Style="{StaticResource OptionalText}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" FontSize="11" Margin="0,5,0,0"/>
+    <TextBlock Text="{Binding DownloadLabel}" Style="{StaticResource OptionalText}" Foreground="{DynamicResource MutedBrush}" FontSize="11" Margin="0,3,0,0"/>
+    <Expander Header="Package output" Foreground="{DynamicResource TextBrush}" Margin="0,12,0,0"><TextBox Text="{Binding Output, Mode=OneWay}" IsReadOnly="True" TextWrapping="NoWrap" FontFamily="Cascadia Code, Consolas" FontSize="11" Height="120" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" AutomationProperties.Name="Package restore output"/></Expander>
+    <TextBlock Text="Install and restore use configured sources and package mappings. Modified documents are saved first." Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" FontSize="11" Margin="0,10,0,0"/>
+    <TextBlock Text="{Binding CentralVersionNotice}" Style="{StaticResource OptionalText}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" FontSize="11" Margin="0,7,0,0"/>
+   </StackPanel></ScrollViewer>
+  </Border>
+   </TabControl.Tag>
+   <TabItem Header="Installed" Tag="Details">
     <DockPanel>
      <WrapPanel DockPanel.Dock="Top" Margin="0,7,0,3">
       <CheckBox Content="Show transitive" IsChecked="{Binding ShowTransitive}" IsEnabled="{Binding IsNotBusy}" Foreground="{DynamicResource TextBrush}" Margin="0,0,14,0" ToolTip="Also list the packages the project gets through its references, and which references bring them in (from the last restore)"/>
@@ -118,7 +160,7 @@
      </ListBox>
     </DockPanel>
    </TabItem>
-   <TabItem Header="Browse">
+   <TabItem Header="Browse" Tag="Details">
     <DockPanel>
      <StackPanel DockPanel.Dock="Top" Margin="0,7,0,5">
       <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBox Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding IsNotBusy}" ToolTip="Search by package ID or description" AutomationProperties.Name="Search NuGet packages"><TextBox.InputBindings><KeyBinding Key="Return" Command="{Binding SearchCommand}"/></TextBox.InputBindings></TextBox><Button Grid.Column="1" Content="Search" Command="{Binding SearchCommand}" Margin="5,0,0,0"/></Grid>
@@ -142,28 +184,6 @@
    </TabItem>
    <TabItem Header="Sources"><ContentControl Content="{Binding Feeds}" IsEnabled="{Binding IsNotBusy}" Focusable="False"><ContentControl.ContentTemplate><DataTemplate xmlns:p="clr-namespace:WpfStudio.App.Features.Packages"><p:PackageFeedsView/></DataTemplate></ContentControl.ContentTemplate></ContentControl></TabItem>
   </TabControl>
-  <Border Grid.Column="2" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Background="{DynamicResource EditorBrush}" CornerRadius="8" Padding="14,12">
-   <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,3,0"><StackPanel>
-    <TextBlock Text="Package details" FontWeight="SemiBold" FontSize="13" Margin="0,0,0,10"/>
-    <TextBlock Text="Package ID" Foreground="{DynamicResource MutedBrush}" FontSize="11" Margin="0,0,0,4"/>
-    <TextBox Text="{Binding PackageId, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding IsNotBusy}" ToolTip="Exact package ID; can also be entered manually for private or local feeds" AutomationProperties.Name="Package ID"/>
-    <TextBlock Text="{Binding PackageIdProblem}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" FontSize="11" Margin="0,4,0,0" Visibility="{Binding PackageIdProblem, Converter={StaticResource Presence}}"/>
-    <TextBlock Text="Version" Foreground="{DynamicResource MutedBrush}" FontSize="11" Margin="0,9,0,4"/>
-    <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><ComboBox ItemsSource="{Binding Versions}" Text="{Binding SelectedVersion, UpdateSourceTrigger=PropertyChanged}" IsEditable="True" IsEnabled="{Binding IsNotBusy}" Margin="0" AutomationProperties.Name="Package version"/><Button Grid.Column="1" Content="Load versions" Command="{Binding LoadVersionsCommand}" Margin="5,0,0,0" Padding="7,4"/></Grid>
-    <TextBlock Text="{Binding VersionProblem}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" FontSize="11" Margin="0,4,0,0" Visibility="{Binding VersionProblem, Converter={StaticResource Presence}}"/>
-    <TextBlock Text="{Binding VersionNote}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" FontSize="11" Margin="0,4,0,0" Visibility="{Binding VersionNote, Converter={StaticResource Presence}}"/>
-    <WrapPanel Margin="0,8,0,0"><Button x:Name="InstallPackageButton" Content="{Binding InstallLabel}" Command="{Binding InstallCommand}" Style="{DynamicResource AccentButton}" Margin="0,0,6,0"/><Button x:Name="RemovePackageButton" Content="Remove" Command="{Binding RemoveCommand}" Margin="0"/></WrapPanel>
-    <TextBlock Text="{Binding InstalledVersionLabel}" Style="{StaticResource OptionalText}" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap" FontSize="11" Margin="0,8,0,0"/>
-    <TextBlock Text="{Binding MappingNote}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" FontSize="11" Margin="0,6,0,0" Visibility="{Binding MappingNote, Converter={StaticResource Presence}}"/>
-    <TextBlock Text="{Binding Description}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,10,0,0"/>
-    <TextBlock Text="{Binding Authors}" Style="{StaticResource OptionalText}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" FontSize="11" Margin="0,5,0,0"/>
-    <TextBlock Text="{Binding DownloadLabel}" Style="{StaticResource OptionalText}" Foreground="{DynamicResource MutedBrush}" FontSize="11" Margin="0,3,0,0"/>
-    <Expander Header="Package output" Foreground="{DynamicResource TextBrush}" Margin="0,12,0,0"><TextBox Text="{Binding Output, Mode=OneWay}" IsReadOnly="True" TextWrapping="NoWrap" FontFamily="Cascadia Code, Consolas" FontSize="11" Height="120" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" AutomationProperties.Name="Package restore output"/></Expander>
-    <TextBlock Text="Install and restore use configured sources and package mappings. Modified documents are saved first." Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" FontSize="11" Margin="0,10,0,0"/>
-    <TextBlock Text="{Binding CentralVersionNotice}" Style="{StaticResource OptionalText}" Foreground="{DynamicResource WarningBrush}" TextWrapping="Wrap" FontSize="11" Margin="0,7,0,0"/>
-   </StackPanel></ScrollViewer>
-  </Border>
-  </Grid>
-  <TextBlock Grid.Row="4" Text="{Binding ConfigurationSummary}" Foreground="{DynamicResource MutedBrush}" FontSize="10" TextTrimming="CharacterEllipsis" ToolTip="{Binding ConfigurationSummary}" Margin="0,7,0,0"/>
+  <TextBlock Grid.Row="3" Text="{Binding ConfigurationSummary}" Foreground="{DynamicResource MutedBrush}" FontSize="10" TextTrimming="CharacterEllipsis" ToolTip="{Binding ConfigurationSummary}" Margin="0,7,0,0"/>
  </Grid>
 </UserControl>

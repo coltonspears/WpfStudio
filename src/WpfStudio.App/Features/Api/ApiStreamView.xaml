@@ -135,7 +135,7 @@
                 <TextBlock Text="{Binding Preview}" FontFamily="{StaticResource CodeFont}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
                            Visibility="{Binding IsExpanded, Converter={StaticResource Hidden}}" />
               </DockPanel>
-              <TextBox Text="{Binding Pretty, Mode=OneWay}" Style="{StaticResource SelectableText}" FontFamily="{StaticResource CodeFont}" Margin="26,4,4,6"
+              <TextBox AutomationProperties.Name="Message" Text="{Binding Pretty, Mode=OneWay}" Style="{StaticResource SelectableText}" FontFamily="{StaticResource CodeFont}" Margin="26,4,4,6"
                        Visibility="{Binding IsExpanded, Converter={StaticResource BooleanToVisibility}}" />
             </DockPanel>
           </DataTemplate>

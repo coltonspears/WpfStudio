@@ -7,7 +7,7 @@ namespace WpfStudio.Runtime.Tests;
 
 /// <summary>The view model against the scripted adapter process, so the paused-state flow is covered where netcoredbg is not installed.</summary>
 [Collection(AdapterRun.Collection)]
-public sealed class DebuggerFlowTests
+public sealed partial class DebuggerFlowTests
 {
     private readonly WeakReferenceMessenger _messenger = new();
     private const string Source = @"C:\src\Program.cs";
@@ -51,6 +51,86 @@ public sealed class DebuggerFlowTests
         await Until(() => breakpoint.AdapterId == 100);
         Assert.Equal(13, breakpoint.BoundLine);
         Assert.Equal(Source, breakpoint.Path);
+    });
+
+    [Fact]
+    public Task ABreakpointMovedByAnEditIsStillAskedForWhereTheProgramHasIt() => WithAttachedModelAsync("debug-step", async model =>
+    {
+        var breakpoint = model.Breakpoints.Single();
+        await Until(() => breakpoint.BoundLine == 13);
+        var text = string.Join("\n", Enumerable.Range(1, 20));
+        Assert.True(model.FollowEdit(Source, text, "new\nlines\n" + text));
+        Assert.Equal((14, 15), (breakpoint.Line, breakpoint.BoundLine));
+
+        // Asked again, as after any change to the file's breakpoints, the adapter binds the same place.
+        breakpoint.BoundLine = null;
+        await model.ApplyBreakpointsCommand.ExecuteAsync(null);
+        await Until(() => breakpoint.BoundLine is not null);
+        Assert.Equal((14, 15, 13), (breakpoint.Line, breakpoint.BoundLine, breakpoint.BoundProgramLine));
+    });
+
+    [Fact]
+    public Task WhatIsAskedOfAnEditedFileIsAskedForWhereTheProgramHasIt() => WithAttachedModelAsync("debug-parity", async model =>
+    {
+        await Until(() => model.IsStopped && model.SelectedFrame is not null);
+        var shown = new List<(string Path, int Line)>();
+        _messenger.Register<DebuggerSourceMessage>(this, (_, source) => shown.Add((source.Path, source.Line)));
+        var text = string.Join("\n", Enumerable.Range(1, 40));
+        model.FollowEdit(Source, text, "new\nlines\n" + text);
+
+        // Line 22 of the text is line 20 of the program, which is where it stops, and what the editor shows is line 22 again.
+        Assert.True(await model.RunToCursorAsync(Source, 22));
+        await Until(() => model.Status == "Paused · reached line 22");
+        await Until(() => shown.Count > 0);
+        await Until(() => model.Output.Contains("{\"line\":20,\"condition\":\"\"}", StringComparison.Ordinal));
+        Assert.Equal((Source, model.Frames[0].Line + 2), shown[^1]);
+
+        await model.ToggleBreakpointAsync(Source, 32);
+        var added = model.Breakpoints.Single(item => item.Line == 32);
+        Assert.Equal(30, added.ProgramLine);
+        await Until(() => model.Output.Contains("{\"line\":30,\"condition\":\"\"}", StringComparison.Ordinal));
+
+        await model.StopCommand.ExecuteAsync(null);
+        await Until(() => !model.IsActive);
+        Assert.Equal((32, 20), (added.ProgramLine, model.TextLineOf(Source, 20)));
+    });
+
+    [Fact]
+    public Task AnEditWhileTheProgramIsBuiltIsNotInIt() => WithAttachedModelAsync("debug-step", async model =>
+    {
+        await model.StopCommand.ExecuteAsync(null);
+        await Until(() => !model.IsActive);
+        var breakpoint = model.Breakpoints.Single();
+        var text = string.Join("\n", Enumerable.Range(1, 20));
+        using (model.BeginProgram())
+        {
+            Assert.True(model.FollowEdit(Source, text, "new\nlines\n" + text));
+            Assert.Equal((14, 12), (breakpoint.Line, breakpoint.ProgramLine));
+            await model.AttachToAsync(Environment.ProcessId);
+            await Until(() => breakpoint.BoundLine is not null);
+            Assert.Equal((14, 13), (breakpoint.Line, breakpoint.BoundProgramLine));
+        }
+        Assert.Equal(12, breakpoint.ProgramLine);
+        await model.StopCommand.ExecuteAsync(null);
+        await Until(() => !model.IsActive);
+        Assert.Equal(14, breakpoint.ProgramLine);
+
+        // A build that fails leaves nothing behind.
+        using (model.BeginProgram()) model.FollowEdit(Source, text, "more\n" + text);
+        Assert.Equal((15, 15), (breakpoint.Line, breakpoint.ProgramLine));
+    });
+
+    [Fact]
+    public Task PinnedExpressionsAreEvaluatedInTheFrame() => WithAttachedModelAsync("debug-step", async model =>
+    {
+        await Until(() => model.SelectedFrame is not null);
+        Assert.False(model.ClearPinnedCommand.CanExecute(null));
+        Assert.True(await model.TogglePinAsync(Source, 12, " x "));
+        Assert.True(model.IsPinned(Source, 12, "x"));
+        var values = await model.ReadPinnedAsync(model.SelectedFrame!, ["x", "y", "x"]);
+        Assert.Equal([("x", "value of x"), ("y", "value of y")], values!.Select(value => (value.Key, value.Value)));
+        Assert.False(await model.TogglePinAsync(Source, 12, "x"));
+        Assert.Empty(model.PinnedIn(Source));
     });
 
     [Fact]

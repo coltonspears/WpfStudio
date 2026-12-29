@@ -146,12 +146,11 @@ public sealed partial class ShellSmokeTests
                 "A customer says order S O 1042 came to exactly 500, and got no discount. The practice app that made the invoice is still running. Choose Debug, then Attach to process, pick the app from the list, and choose Attach.");
             await GuideMenuPathAsync(recorder, "_Debug", "Attach to process…");
             await Idle();
-            var expander = Descendants<Expander>(pane).First(item => item.Header as string == "Attach to a process / debugging options");
-            var header = Descendants<ToggleButton>(expander).First();
+            var header = GuideRecorder.Named<ToggleButton>(pane, "Attach and debugging options");
             recorder.Focus(PaneTop(300));
             await recorder.Click(header, () =>
             {
-                expander.IsExpanded = true;
+                debugger.IsAttachExpanded = true;
                 GuidePumpUntil(() => !debugger.RefreshProcessesCommand.IsRunning, 60, () => "the process list");
                 // The list holds every process on this computer: only the practice app is kept, as a search for it would leave.
                 typeof(DebuggerViewModel).GetProperty(nameof(DebuggerViewModel.Processes))!.SetValue(debugger, new[] { new AttachableProcess(desk.Id, "OrderDesk") });
@@ -168,7 +167,7 @@ public sealed partial class ShellSmokeTests
                 GuidePumpUntil(() => debugger.IsActive && debugger.Status == "Running", 60, () => $"the debugger to attach: {debugger.Status} {debugger.Error}");
                 GuidePump(600);
             }, 1);
-            await recorder.Click(header, () => { expander.IsExpanded = false; GuidePump(400); }, 0.6);
+            await recorder.Click(header, () => { debugger.IsAttachExpanded = false; GuidePump(400); }, 0.6);
             await recorder.Hold(1);
 
             recorder.Beat("Click the margin beside a line to set a breakpoint there, or press F9.",

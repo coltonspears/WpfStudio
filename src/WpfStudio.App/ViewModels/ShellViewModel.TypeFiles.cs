@@ -13,7 +13,7 @@ using WpfStudio.Workspace;
 namespace WpfStudio.App.ViewModels;
 
 /// <summary>
-/// Code > Move type to its own file, Rename file to match type, and Sync namespaces with folders. Each is worked out by the language
+/// Code > Refactor > Move type to its own file, Rename file to match type, and Sync namespaces with folders. Each is worked out by the language
 /// worker and shown in the change review; nothing is written before the review is accepted.
 /// </summary>
 public sealed partial class ShellViewModel

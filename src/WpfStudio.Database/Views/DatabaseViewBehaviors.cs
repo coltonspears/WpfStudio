@@ -31,6 +31,38 @@ public static class DatabaseViewBehaviors
         if (args.NewValue is true) Loaded(sender, new RoutedEventArgs());
     }
 
+    /// <summary>From this width on there is room for the objects of the database beside the query.</summary>
+    private const double Wide = 720;
+    /// <summary>Under this height an editor and its results are both too low one above the other.</summary>
+    private const double Low = 460;
+
+    /// <summary>Has <see cref="IsWideProperty"/> and <see cref="IsBesideProperty"/> follow the size of the element.</summary>
+    public static readonly DependencyProperty FollowsSizeProperty = DependencyProperty.RegisterAttached("FollowsSize", typeof(bool), typeof(DatabaseViewBehaviors), new PropertyMetadata(false, OnFollowsSize));
+    public static bool GetFollowsSize(DependencyObject value) => (bool)value.GetValue(FollowsSizeProperty);
+    public static void SetFollowsSize(DependencyObject value, bool follows) => value.SetValue(FollowsSizeProperty, follows);
+
+    private static readonly DependencyPropertyKey IsWideKey = DependencyProperty.RegisterAttachedReadOnly("IsWide", typeof(bool), typeof(DatabaseViewBehaviors), new PropertyMetadata(false));
+    public static readonly DependencyProperty IsWideProperty = IsWideKey.DependencyProperty;
+    public static bool GetIsWide(DependencyObject value) => (bool)value.GetValue(IsWideProperty);
+
+    private static readonly DependencyPropertyKey IsBesideKey = DependencyProperty.RegisterAttachedReadOnly("IsBeside", typeof(bool), typeof(DatabaseViewBehaviors), new PropertyMetadata(false));
+    /// <summary>The element is wide and low, so what belongs together goes side by side.</summary>
+    public static readonly DependencyProperty IsBesideProperty = IsBesideKey.DependencyProperty;
+    public static bool GetIsBeside(DependencyObject value) => (bool)value.GetValue(IsBesideProperty);
+
+    private static void OnFollowsSize(DependencyObject value, DependencyPropertyChangedEventArgs args)
+    {
+        if (value is not FrameworkElement element) return;
+        element.SizeChanged -= FollowSize;
+        if (args.NewValue is true) element.SizeChanged += FollowSize;
+    }
+    private static void FollowSize(object sender, SizeChangedEventArgs args)
+    {
+        var element = (FrameworkElement)sender;
+        element.SetValue(IsWideKey, args.NewSize.Width >= Wide);
+        element.SetValue(IsBesideKey, args.NewSize.Width >= Wide && args.NewSize.Height < Low);
+    }
+
     /// <summary>Runs a command when a combo box's list opens, for lists that are read only when someone wants to choose from them.</summary>
     public static readonly DependencyProperty OpenedCommandProperty = DependencyProperty.RegisterAttached("OpenedCommand", typeof(ICommand), typeof(DatabaseViewBehaviors), new PropertyMetadata(null, OnOpenedCommand));
     public static ICommand? GetOpenedCommand(DependencyObject value) => (ICommand?)value.GetValue(OpenedCommandProperty);

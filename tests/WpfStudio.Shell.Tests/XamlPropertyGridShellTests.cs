@@ -46,16 +46,6 @@ public sealed class XamlPropertyGridShellTests
 
     private static XamlPropertyGridRowViewModel Row(ShellTestContext test, string name) => test.Shell.XamlPropertyGrid.Rows.Single(row => row.Name == name);
 
-    private static async Task WaitForAsync(Func<bool> condition, string what)
-    {
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(30);
-        while (!condition())
-        {
-            Assert.True(DateTime.UtcNow < deadline, "Timed out waiting for " + what);
-            await Task.Delay(20);
-        }
-    }
-
     [Fact]
     public async Task OpensOnTheCaretsElementWithSetPropertiesFirstAndTheCommandInThePalette()
     {
@@ -188,7 +178,7 @@ public sealed class XamlPropertyGridShellTests
         var font = Row(test, "FontFamily");
         Assert.Equal("Font", font.EditorTemplate);
         Assert.Equal(missing, font.FontChoices[0]);
-        await WaitForAsync(() => font.Fonts.Families.Count > 0 && font.FontNote.Length > 0, "the installed fonts");
+        await UntilAsync(() => font.Fonts.Families.Count > 0 && font.FontNote.Length > 0, "the installed fonts");
         Assert.Equal(missing, font.FontChoices[0]);
         Assert.Equal(font.Fonts.Families.Count + 1, font.FontChoices.Count);
         Assert.StartsWith(missing + " is not installed", font.FontNote, StringComparison.Ordinal);
@@ -199,13 +189,13 @@ public sealed class XamlPropertyGridShellTests
         font.SelectedFont = installed;
         Assert.Contains($"FontFamily=\"{installed}\"", editor.State.Content);
         Assert.Equal(1, steps());
-        await WaitForAsync(() => Row(test, "FontFamily").Value == installed, "the written family");
+        await UntilAsync(() => Row(test, "FontFamily").Value == installed, "the written family");
         Assert.Same(font.Fonts.Families, Row(test, "FontFamily").FontChoices);
         Assert.Equal("", Row(test, "FontFamily").FontNote);
 
         // A binding or resource is the attribute's own business: no note.
         Row(test, "FontFamily").EditText = "{StaticResource HeadingFont}";
-        await WaitForAsync(() => Row(test, "FontFamily").IsMarkup, "the resource reference");
+        await UntilAsync(() => Row(test, "FontFamily").IsMarkup, "the resource reference");
         Assert.Equal("", Row(test, "FontFamily").FontNote);
     }
 
@@ -290,7 +280,7 @@ public sealed class XamlPropertyGridShellTests
         Assert.Equal(changed, editor.State.Content);
         Assert.Equal(0, steps());
         Assert.Equal(XamlPropertyGridEdits.StaleMessage, grid.Message);
-        await WaitForAsync(() => grid.Element?.Start == changed.IndexOf("<Button", StringComparison.Ordinal) && grid.Rows.Any(row => row.Name == "Width" && row.Value == "90"), "the element to be read again");
+        await UntilAsync(() => grid.Element?.Start == changed.IndexOf("<Button", StringComparison.Ordinal) && grid.Rows.Any(row => row.Name == "Width" && row.Value == "90"), "the element to be read again");
 
         // The element read again takes the edit.
         Row(test, "IsDefault").CheckTrue = true;

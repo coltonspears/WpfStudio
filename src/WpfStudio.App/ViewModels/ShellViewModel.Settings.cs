@@ -28,9 +28,15 @@ public sealed partial class ShellViewModel
     /// <summary>The folders searched for assemblies a project's own output and references do not provide; the XAML designer searches them.</summary>
     public SymbolPreferences Symbols { get; }
     [ObservableProperty] public partial string SettingsPage { get; set; } = AppearancePage;
-    partial void OnSettingsPageChanged(string value) => RefreshShownSymbolDirectories();
-    /// <summary>The page marks the folders that are gone as of the moment it is shown: a drive may have been plugged in since.</summary>
-    private void RefreshShownSymbolDirectories() { if (IsSettingsOpen && SettingsPage == SymbolsPage) Symbols.RefreshAsync().Forget(ReportBackgroundFault); }
+    partial void OnSettingsPageChanged(string value) => RefreshShownSettingsPage();
+    /// <summary>Two pages read something when they come into view.</summary>
+    private void RefreshShownSettingsPage()
+    {
+        if (!IsSettingsOpen) return;
+        // Marks the folders that are gone as of now: a drive may have been plugged in since the page was last shown.
+        if (SettingsPage == SymbolsPage) Symbols.RefreshAsync().Forget(ReportBackgroundFault);
+        if (SettingsPage == McpToolsPage) Agents.ListToolsAsync().Forget(ReportBackgroundFault);
+    }
     [ObservableProperty] public partial bool ShowQuickInfo { get; set; } = true;
     partial void OnShowQuickInfoChanged(bool value) { foreach (var document in Documents) document.ShowQuickInfo = value; ScheduleSettingsSave(); }
     partial void OnShowInlayHintsChanged(bool oldValue, bool newValue) => ScheduleSettingsSave();
@@ -106,20 +112,22 @@ public sealed partial class ShellViewModel
     }
     private void DebuggerPreferenceChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
     {
-        if (args.PropertyName is nameof(Debugger.JustMyCode) or nameof(Debugger.StepFiltering) or nameof(Debugger.StopAtEntry)) ScheduleSettingsSave();
+        if (args.PropertyName is nameof(Debugger.JustMyCode) or nameof(Debugger.StepFiltering) or nameof(Debugger.StopAtEntry) or nameof(Debugger.ShowExternalCode)) ScheduleSettingsSave();
     }
     private void LoadDebuggingSettings(WpfStudio.Core.DebuggingSettings settings)
     {
         Debugger.JustMyCode = settings.JustMyCode;
         Debugger.StepFiltering = settings.StepFiltering;
         Debugger.StopAtEntry = settings.StopAtEntry;
+        Debugger.ShowExternalCode = settings.ShowExternalCode;
         LiveInspection.XamlHotReload = settings.XamlHotReload;
         BuildBeforeRun = Enum.IsDefined(settings.BuildBeforeRun) ? settings.BuildBeforeRun : default;
     }
-    private WpfStudio.Core.DebuggingSettings DebuggingSettings() => new() { JustMyCode = Debugger.JustMyCode, StepFiltering = Debugger.StepFiltering, StopAtEntry = Debugger.StopAtEntry, BuildBeforeRun = BuildBeforeRun, XamlHotReload = LiveInspection.XamlHotReload };
+    private WpfStudio.Core.DebuggingSettings DebuggingSettings() => new() { JustMyCode = Debugger.JustMyCode, StepFiltering = Debugger.StepFiltering, StopAtEntry = Debugger.StopAtEntry, ShowExternalCode = Debugger.ShowExternalCode, BuildBeforeRun = BuildBeforeRun, XamlHotReload = LiveInspection.XamlHotReload };
     private void EditorPreferenceChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
     {
         ScheduleSettingsSave();
+        if (args.PropertyName is nameof(EditorPreferences.FontFamily) or nameof(EditorPreferences.FontSize)) _terminalLookChanged?.Invoke();
         // Turned on while the project model is already out of date: there is no later change to wait for.
         if (args.PropertyName == nameof(EditorPreferences.AutoRefreshProject) && _initialized && XamlAnalysis.ProjectReloadRequired)
         {

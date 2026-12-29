@@ -122,25 +122,13 @@
             <TextBlock Grid.Row="3" Text="OPTIONS" Style="{StaticResource SectionLabel}" Margin="0,14,0,4" />
             <ItemsControl Grid.Row="4" ItemsSource="{Binding Options}" Focusable="False">
               <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate><UniformGrid Columns="3" /></ItemsPanelTemplate>
+                <ItemsPanelTemplate><WrapPanel ItemWidth="172" /></ItemsPanelTemplate>
               </ItemsControl.ItemsPanel>
               <ItemsControl.ItemTemplate>
                 <DataTemplate DataType="{x:Type local:RegexWorkbenchOptionChoice}">
-                  <StackPanel Margin="0,3,12,5" ToolTip="{Binding ToolTip}" ToolTipService.ShowOnDisabled="True">
-                    <CheckBox Content="{Binding Name}" IsChecked="{Binding IsChecked}" IsEnabled="{Binding IsEnabled}" AutomationProperties.HelpText="{Binding ToolTip}" />
-                    <TextBlock Text="{Binding ToolTip}" FontSize="11" TextWrapping="Wrap" Margin="22,1,0,0" MaxHeight="44" TextTrimming="CharacterEllipsis">
-                      <TextBlock.Style>
-                        <Style TargetType="TextBlock">
-                          <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
-                          <Style.Triggers>
-                            <DataTrigger Binding="{Binding IsEnabled}" Value="False">
-                              <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
-                            </DataTrigger>
-                          </Style.Triggers>
-                        </Style>
-                      </TextBlock.Style>
-                    </TextBlock>
-                  </StackPanel>
+                  <!-- What an option means, or why it cannot apply now, is under the pointer: the sample needs the room. -->
+                  <CheckBox Content="{Binding Name}" IsChecked="{Binding IsChecked}" IsEnabled="{Binding IsEnabled}" Margin="0,3,12,3" HorizontalAlignment="Left"
+                            ToolTip="{Binding ToolTip}" ToolTipService.ShowOnDisabled="True" AutomationProperties.HelpText="{Binding ToolTip}" />
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>

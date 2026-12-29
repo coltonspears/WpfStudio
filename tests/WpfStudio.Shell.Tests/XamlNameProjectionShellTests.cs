@@ -165,9 +165,4 @@ public sealed class XamlNameProjectionShellTests
         if (operation.IsCompleted) await operation;
         Assert.True(test.Shell.IsPreviewOpen, test.Shell.Status);
     }
-    private static async Task UntilAsync(Func<bool> predicate)
-    {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-        while (!predicate()) await Task.Delay(10, timeout.Token);
-    }
 }

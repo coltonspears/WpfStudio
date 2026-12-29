@@ -29,6 +29,8 @@ public sealed partial class EditorSurface : TextEditor
     public static readonly DependencyProperty ViewModelProperty = DependencyProperty.Register(nameof(ViewModel), typeof(EditorViewModel), typeof(EditorSurface), new PropertyMetadata(null, Changed));
     private EditorViewModel? _attached;
     private bool _syncing;
+    /// <summary>The text of the view model is being put in the editor, not typed.</summary>
+    internal bool IsSyncing => _syncing;
     private readonly DebugMargin _margin;
     private readonly BookmarkMargin _bookmarkMargin;
     private readonly DiagnosticRenderer _diagnostics;
@@ -51,24 +53,21 @@ public sealed partial class EditorSurface : TextEditor
         Options.EnableHyperlinks = false; Options.EnableEmailHyperlinks = false;
         Padding = new Thickness(0, 6, 8, 8);
         // Theme-aware editor chrome: current line, selection and a quiet gutter without the dotted rule.
-        TextArea.TextView.SetResourceReference(ICSharpCode.AvalonEdit.Rendering.TextView.CurrentLineBackgroundProperty, "EditorLineBrush");
-        TextArea.TextView.CurrentLineBorder = new Pen(Brushes.Transparent, 0);
-        TextArea.SetResourceReference(TextArea.SelectionBrushProperty, "EditorSelectionBrush");
-        TextArea.SelectionBorder = null;
-        TextArea.SelectionForeground = null;
-        TextArea.SelectionCornerRadius = 2;
+        _ = new CurrentLineRenderer(this);
         foreach (var rule in TextArea.LeftMargins.OfType<System.Windows.Shapes.Line>().ToArray()) rule.Visibility = Visibility.Collapsed;
         foreach (var numbers in TextArea.LeftMargins.OfType<LineNumberMargin>()) numbers.Margin = new Thickness(6, 0, 14, 0);
-        _search = SearchPanel.Install(TextArea);
-        // The panel's own marker is a light green that hides the text it marks on a dark surface.
-        if (TryFindResource("FindMatchBrush") is Brush findMatch) _search.MarkerBrush = findMatch;
-        EditorReplace.Attach(_search, TextArea, () => !IsReadOnly, status => { if (status.Length > 0 && ViewModel is { } vm) vm.LanguageStatus = status; });
+        _search = EditorFind.Install(TextArea, Report);
+        EditorReplace.Attach(_search, TextArea, () => !IsReadOnly, Report);
         _margin = new DebugMargin(this); TextArea.LeftMargins.Insert(0, _margin);
         CoverageMargin.Install(this);
         LightBulbMargin.Install(this);
         _bookmarkMargin = new BookmarkMargin(this); TextArea.LeftMargins.Insert(0, _bookmarkMargin);
         _diagnostics = new DiagnosticRenderer(this); TextArea.TextView.BackgroundRenderers.Add(_diagnostics);
         TextArea.TextView.LineTransformers.Add(_semantic);
+        Brackets = new BracketColorizer(this);
+        Spelling = new SpellingRenderer(this);
+        TextArea.TextView.LineTransformers.Add(Brackets);
+        TextArea.TextView.LineTransformers.Add(new TaskWordColorizer(this));
         _hints = new InlayHintGenerator(this); TextArea.TextView.ElementGenerators.Add(_hints);
         WpfStudio.App.Features.XamlColours.XamlColourAdorner.Install(this);
         _annotations = new EditorAnnotations(this);
@@ -76,15 +75,22 @@ public sealed partial class EditorSurface : TextEditor
         _folding = new EditorFolding(this);
         GitBlameLineView.Install(this);
         DebugInlineView.Install(this);
+        Problems = new ProblemLineNotes(this);
         _hover = new EditorHover(this);
         _typing = new EditorTyping(this);
         _signature = new EditorSignatureHelp(this);
+        Renaming = new RenameBox(this);
         _completion = new EditorCompletion(this, _typing, _signature);
         _lineSuggestion = new EditorLineSuggestion(this, () => _completion.IsWindowOpen || _completion.IsPending); TextArea.TextView.ElementGenerators.Add(_lineSuggestion);
+        _ = new LinkedTags(this);
         TextChanged += OnEditorTextChanged;
-        TextArea.Caret.PositionChanged += (_, _) => { _lineSuggestion.OnCaretMoved(); if (ViewModel is { } vm && !_syncing) vm.ReportCaret(TextArea.Caret.Line, TextArea.Caret.Column, CaretOffset); };
+        TextArea.Caret.PositionChanged += (_, _) => { _lineSuggestion.OnCaretMoved(); if (ViewModel is { } vm && !_syncing && Leads) vm.ReportCaret(TextArea.Caret.Line, TextArea.Caret.Column, CaretOffset); };
         TextArea.TextEntered += _completion.OnTextEntered;
-        TextArea.SelectionChanged += (_, _) => ViewModel?.UpdateSelection(SelectionStart, SelectionLength);
+        TextArea.SelectionChanged += (_, _) =>
+        {
+            if (Leads) ViewModel?.UpdateSelection(SelectionStart, SelectionLength, (TextArea.Selection as RectangleSelection)?.Length);
+        };
+        TextArea.GotKeyboardFocus += (_, _) => TakeLead();
         PreviewMouseRightButtonDown += (_, e) =>
         {
             if (SelectionLength == 0 && GetPositionFromPoint(e.GetPosition(this)) is { } position) CaretOffset = Document.GetOffset(position.Location);
@@ -93,6 +99,7 @@ public sealed partial class EditorSurface : TextEditor
         CommandManager.AddPreviewExecutedHandler(TextArea, _completion.OnPreviewExecuted);
         InitializeEditing();
         MultiCaretLayer.Install(this);
+        SelectionRenderer.Install(this);
         PreviewMouseDown += (_, _) => { _completion.CancelPending(); _hover.Cancel(); };
         LostKeyboardFocus += (_, _) => { _completion.CancelPending(); _lineSuggestion.Cancel(); _signature.Close(); };
         PreviewKeyDown += OnPreviewKeyDown;
@@ -110,9 +117,20 @@ public sealed partial class EditorSurface : TextEditor
         ContextMenuOpening += (_, _) => { if (ViewModel is { } vm) vm.RefreshQuickFixesAsync(CaretOffset).Forget(vm.ReportFault); };
         InitializeStickyScroll();
     }
+    private void Report(string status)
+    {
+        if (status.Length > 0 && ViewModel is { } vm) vm.LanguageStatus = status;
+    }
+
     public EditorViewModel? ViewModel { get => (EditorViewModel?)GetValue(ViewModelProperty); set => SetValue(ViewModelProperty, value); }
     /// <summary>The model this control is attached to. It differs from <see cref="ViewModel"/> while a change of tab is under way.</summary>
     internal EditorViewModel? AttachedModel => _attached;
+    internal BracketColorizer Brackets { get; }
+    internal SpellingRenderer Spelling { get; }
+    /// <summary>The problems of the file where they are in the text now.</summary>
+    internal ProblemLineNotes Problems { get; }
+    /// <summary>The box that asks for a symbol's new name over the name itself.</summary>
+    internal RenameBox Renaming { get; }
     internal EditorLineSuggestion LineSuggestion => _lineSuggestion;
     internal Task CommitCompletionAsync(Func<CancellationToken, Task<(long Version, TextEdit Edit)>> resolve, string? punctuation = null) => _completion.CommitAsync(resolve, punctuation);
     internal void CancelCompletion() { _completion.CancelPending(); _completion.CancelRequest(); _completion.CloseWindow(); }
@@ -144,19 +162,23 @@ public sealed partial class EditorSurface : TextEditor
         ViewModel.SnippetRequested += InsertRequestedSnippet;
         ViewModel.SelectionResizeRequested += ResizeSelection;
         ViewModel.DecorationsChanged += ApplyDecorations;
-        ViewModel.FoldingRequested += _folding.SetAllFolded;
+        ViewModel.FoldingRequested += _folding.Fold;
         ViewModel.GitChanged += _annotations.OnGitChanged; ViewModel.GitChanged += RaiseMarkersChanged;
         ViewModel.CodeLensChanged += _annotations.ApplyCodeLens;
-        ViewModel.ApplyReplacements = ApplyReplacements;
         AttachEditorConfig(ViewModel);
-        ViewModel.MemberSnippetInserter = InsertRequestedMember;
+        // The first view of a file leads from the start, a second one once it is used.
+        if (!IsSecondView || ViewModel.LeadingEditor is null) TakeLead();
         _trackedDocument = Document; Document.Changed += OnDocumentChanged;
         _hints.Enabled = ViewModel.ShowInlayHints;
         ApplyDecorations();
         _folding.Install();
+        Brackets.Update();
+        Spelling.Update();
+        Problems.Set(ViewModel.Diagnostics);
         _annotations.UpdateChangeMargin(); _annotations.ReserveCodeLens();
+        Uses.Reset();
         _guides.Refresh();
-        _syncing = false; Navigate();
+        _syncing = false; ShowCaret(focus: Leads);
         _bookmarkMargin.Refresh();
         RaiseMarkersChanged();
     }
@@ -164,6 +186,7 @@ public sealed partial class EditorSurface : TextEditor
     {
         _hover.Cancel();
         _signature.Close();
+        Renaming.Cancel();
         _annotations.ClosePopups();
         _lineSuggestion.Cancel();
         _completion.CancelPending();
@@ -176,17 +199,23 @@ public sealed partial class EditorSurface : TextEditor
             _attached.BreakpointMarkers.CollectionChanged -= BreakpointsChanged;
             _attached.SnippetRequested -= InsertRequestedSnippet;
             _attached.SelectionResizeRequested -= ResizeSelection;
+            if (_attached.TextCommandRunner == RunTextCommand) _attached.TextCommandRunner = null;
             _attached.DecorationsChanged -= ApplyDecorations;
-            _attached.FoldingRequested -= _folding.SetAllFolded;
+            _attached.FoldingRequested -= _folding.Fold;
             _attached.GitChanged -= _annotations.OnGitChanged; _attached.GitChanged -= RaiseMarkersChanged;
             _attached.CodeLensChanged -= _annotations.ApplyCodeLens;
             if (_attached.ApplyReplacements == ApplyReplacements) _attached.ApplyReplacements = null;
             DetachEditorConfig(_attached);
             if (_attached.MemberSnippetInserter == InsertRequestedMember) _attached.MemberSnippetInserter = null;
+            if (_attached.NamePrompter == Renaming.AskAsync) _attached.NamePrompter = null;
+            if (Leads) _attached.LeadingEditor = null;
             _folding.Uninstall(_attached.State);
         }
         if (_trackedDocument != null) { _trackedDocument.Changed -= OnDocumentChanged; _trackedDocument = null; }
         _semantic.Clear(); _hints.Clear(); _annotations.ClearCodeLens();
+        Brackets.Clear();
+        Spelling.Clear();
+        Problems.Set([]);
         _attached = null;
     }
     private void StateChanged(object? sender, PropertyChangedEventArgs args)
@@ -209,7 +238,9 @@ public sealed partial class EditorSurface : TextEditor
     private void DiagnosticsChanged(object? sender, NotifyCollectionChangedEventArgs args)
     {
         _hover.Cancel();
+        if (_attached is { } vm) Problems.Set(vm.Diagnostics);
         TextArea.TextView.InvalidateLayer(KnownLayer.Selection);
+        TextArea.TextView.InvalidateLayer(KnownLayer.Background);
         RaiseMarkersChanged();
     }
     /// <summary>What the bar beside the scroll bar shows has changed.</summary>
@@ -240,7 +271,7 @@ public sealed partial class EditorSurface : TextEditor
     }
     private void OnEditorTextChanged(object? sender, EventArgs args)
     {
-        if (_syncing || ViewModel == null) return;
+        if (_syncing || ViewModel == null || !Leads) return;
         // Everything that follows a text change synchronously: the model and all who listen to it. Its named parts are timed where they run.
         using var timed = ViewModel.Performance?.Measure(PerfAreas.Edit, "text changed: everything");
         _syncing = true; try { ViewModel.State.Content = Text; } finally { _syncing = false; }
@@ -256,12 +287,18 @@ public sealed partial class EditorSurface : TextEditor
     }
     private void Navigate()
     {
+        if (Leads) ShowCaret(focus: true);
+    }
+    private void ShowCaret(bool focus)
+    {
         if (ViewModel == null) return;
         CaretOffset = Math.Clamp(ViewModel.State.CaretOffset, 0, Document.TextLength);
-        TextArea.Caret.BringCaretToView(); Focus();
+        RevealCaret();
+        if (focus) Focus();
     }
     private void RestoreSelection(EditorSelection selection) => RunSynced(() =>
     {
+        if (!Leads) return;
         CaretOffset = selection.CaretOffset;
         int anchor = selection.CaretOffset == selection.Start ? selection.Start + selection.Length : selection.Start;
         TextArea.Selection = Selection.Create(TextArea, anchor, selection.CaretOffset);
@@ -277,7 +314,7 @@ public sealed partial class EditorSurface : TextEditor
         if (e.Key == Key.Space && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift)) { e.Handled = true; _signature.Trigger(); return; }
         if (e.Key == Key.Tab && Keyboard.Modifiers == ModifierKeys.None && (TryExpandSnippet() || (!_completion.IsWindowOpen && _lineSuggestion.TryAccept()))) e.Handled = true;
         else if (e.Key == Key.Space && Keyboard.Modifiers == ModifierKeys.Control) { e.Handled = true; _completion.Show(); }
-        else if (e.Key == Key.OemPeriod && Keyboard.Modifiers == ModifierKeys.Control && ViewModel is { } actions && (actions.IsCSharp || actions.IsXaml))
+        else if (e.Key == Key.OemPeriod && Keyboard.Modifiers == ModifierKeys.Control && ViewModel is { } actions && (actions.IsCSharp || actions.IsXaml || Spelling.At(CaretOffset) is not null))
         {
             e.Handled = true; ShowQuickActionsAsync(actions).Forget(actions.ReportFault);
         }
@@ -312,8 +349,12 @@ public sealed partial class EditorSurface : TextEditor
     }
     private void OnDocumentChanged(object? sender, DocumentChangeEventArgs e)
     {
+        Renaming.Cancel(); // The name it stands over may be another one now.
         _annotations.CloseChangePopup(); // Its line numbers describe the text before this edit.
         _semantic.Shift(e.Offset, e.RemovalLength, e.InsertionLength);
+        Brackets.Shift(e.Offset, e.RemovalLength, e.InsertionLength);
+        Spelling.Shift(e.Offset, e.RemovalLength, e.InsertionLength);
+        Problems.Shift(e.Offset, e.RemovalLength, e.InsertionLength);
         _hints.Shift(e.Offset, e.RemovalLength, e.InsertionLength);
         _annotations.ShiftCodeLens(e.Offset, e.RemovalLength, e.InsertionLength);
         _folding.ScheduleUpdate();

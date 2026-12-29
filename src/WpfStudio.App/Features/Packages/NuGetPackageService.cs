@@ -33,14 +33,8 @@ public sealed partial class NuGetPackageService : INuGetPackageService, IDisposa
         var configs = FindConfigurationFiles(directory);
         var central = FindAncestorFile(directory, "Directory.Packages.props");
         var warnings = new List<string>();
-        IReadOnlyList<PackageSource> sources;
-        try
-        {
-            var result = await _process.RunAsync(directory, PackageFeedCommand.List(), null, cancellationToken).ConfigureAwait(false);
-            sources = result.ExitCode == 0 ? ParseSources(result.Output) : [];
-            if (result.ExitCode != 0) warnings.Add("Could not evaluate NuGet sources: " + ShortError(result.Display));
-        }
-        catch (Exception ex) when (ex is IOException or System.ComponentModel.Win32Exception) { sources = []; warnings.Add(ex.Message); }
+        // The feeds are read beside the packages: each is a program of its own that takes its time to start.
+        var feeds = EvaluateSourcesAsync(directory, cancellationToken);
 
         IReadOnlyList<InstalledPackage> packages;
         if (ProjectDiscovery.FindPackagesConfig(projectPath) is { } packagesConfig)
@@ -66,6 +60,8 @@ public sealed partial class NuGetPackageService : INuGetPackageService, IDisposa
                 warnings.Add("Showing declared references because SDK evaluation failed. Conditions/imports may differ; restore the project to obtain resolved versions. " + ex.Message);
             }
         }
+        var (sources, problem) = await feeds.ConfigureAwait(false);
+        if (problem is not null) warnings.Insert(0, problem);
         return new(packages, sources, configs, central, warnings.Count == 0 ? null : string.Join("\n", warnings));
     }
 

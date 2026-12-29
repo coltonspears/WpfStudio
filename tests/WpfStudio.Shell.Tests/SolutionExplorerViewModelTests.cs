@@ -114,6 +114,9 @@ public sealed class SolutionExplorerViewModelTests
     {
         Assert.Equal("Shop  ›  Views", RelatedFileLocator.LocationFor(Path.Combine(Root, "Views", "CustomerView.xaml"), Root));
         Assert.Equal("Shop", RelatedFileLocator.LocationFor(Path.Combine(Root, "Program.cs"), Root));
+        var generated = Path.Combine(Path.GetTempPath(), "WpfStudio", "GeneratedSources");
+        Assert.Equal("Generated", RelatedFileLocator.LocationFor(Path.Combine(generated, "0A1B", "Basket.Count.il"), Root));
+        Assert.Equal("Decompiled  ›  System.Linq", RelatedFileLocator.LocationFor(Path.Combine(generated, "decompiled", "System.Linq", "10.0.0-1f", "System.Linq.Enumerable", "Enumerable [decompiled].cs"), Root));
         Assert.Equal("…  ›  c  ›  d  ›  e", RelatedFileLocator.LocationFor(Path.Combine(Root, "a", "b", "c", "d", "e", "Deep.cs"), Root));
         Assert.Equal(Path.Combine(Path.GetTempPath(), "Elsewhere").TrimEnd(Path.DirectorySeparatorChar), RelatedFileLocator.RelativeDirectory(Path.Combine(Path.GetTempPath(), "Elsewhere", "File.cs"), Root));
     }

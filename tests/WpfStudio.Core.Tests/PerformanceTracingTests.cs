@@ -179,6 +179,7 @@ public sealed class PerformanceTracingTests
         Assert.Equal("PerformanceTracingTests.ADelegateIsNamedAfterTheMethodAPersonWrote.Local", PerfNames.Of((Action)Local));
         Assert.Equal("PerformanceTracingTests.Ms", PerfNames.Of((Func<double, TimeSpan>)Ms));
         Assert.Equal("List.Clear", PerfNames.Of((Action)new List<int>().Clear));
+        Assert.Equal("List.Clear", PerfNames.Of(new ThreadStart(new Action(new List<int>().Clear))));
         Assert.Null(PerfNames.AsyncMethod(typeof(List<int>)));
         Assert.Null(PerfNames.AsyncMethod(typeof(string)));
 

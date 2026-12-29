@@ -62,12 +62,22 @@ public sealed partial class TextDiff
     public bool IsIdentical => _blocks.Length == 0;
 
     /// <param name="wordSpans">False leaves the changed ranges within modified lines out, for callers that only need which lines changed.</param>
-    public static TextDiff Compute(string? before, string? after, int maxEditDistance = 3000, CancellationToken cancellationToken = default, bool wordSpans = true)
+    /// <param name="ignoreWhitespace">
+    /// True treats lines as the same when they differ only in how far they are indented, in white space at their end, or in how
+    /// much of it stands between two words. Each side still shows its own text.
+    /// </param>
+    public static TextDiff Compute(string? before, string? after, int maxEditDistance = 3000, CancellationToken cancellationToken = default, bool wordSpans = true,
+        bool ignoreWhitespace = false)
     {
         var oldLines = SplitLines(before);
         var newLines = SplitLines(after);
         var ids = new Dictionary<string, int>(StringComparer.Ordinal);
-        int Id(string line) { if (!ids.TryGetValue(line, out var id)) ids[line] = id = ids.Count; return id; }
+        int Id(string line)
+        {
+            var key = ignoreWhitespace ? WhitespacePattern().Replace(line.Trim(), " ") : line;
+            if (!ids.TryGetValue(key, out var id)) ids[key] = id = ids.Count;
+            return id;
+        }
         var a = oldLines.Select(Id).ToArray();
         var b = newLines.Select(Id).ToArray();
         var ops = Myers.Diff(a, b, maxEditDistance, out bool exact, cancellationToken);
@@ -81,7 +91,7 @@ public sealed partial class TextDiff
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var (oldText, newText) = (oldLines[deleted[i]], newLines[inserted[i]]);
-                var (oldSpans, newSpans) = wordSpans ? WordSpans(oldText, newText) : ([], []);
+                var (oldSpans, newSpans) = wordSpans ? WordSpans(oldText, newText, ignoreWhitespace) : ([], []);
                 rows.Add(new(DiffRowKind.Modified, deleted[i] + 1, inserted[i] + 1, oldText, newText, oldSpans, newSpans));
             }
             for (int i = paired; i < deleted.Count; i++)
@@ -145,14 +155,20 @@ public sealed partial class TextDiff
     }
 
     /// <summary>Word-level changed ranges for a paired line; empty when the lines are too different to align usefully.</summary>
-    public static (IReadOnlyList<DiffSpan> Old, IReadOnlyList<DiffSpan> New) WordSpans(string oldText, string newText)
+    /// <param name="ignoreWhitespace">True leaves white space out of the ranges.</param>
+    public static (IReadOnlyList<DiffSpan> Old, IReadOnlyList<DiffSpan> New) WordSpans(string oldText, string newText, bool ignoreWhitespace = false)
     {
         if (oldText == newText) return ([], []);
         if (oldText.Length > WordDiffMaxLength || newText.Length > WordDiffMaxLength) return ([], []);
         var oldTokens = Tokens(oldText);
         var newTokens = Tokens(newText);
         var ids = new Dictionary<string, int>(StringComparer.Ordinal);
-        int Id(string token) { if (!ids.TryGetValue(token, out var id)) ids[token] = id = ids.Count; return id; }
+        int Id(string token)
+        {
+            var key = ignoreWhitespace && string.IsNullOrWhiteSpace(token) ? " " : token;
+            if (!ids.TryGetValue(key, out var id)) ids[key] = id = ids.Count;
+            return id;
+        }
         var ops = Myers.Diff(oldTokens.Select(t => Id(t.Text)).ToArray(), newTokens.Select(t => Id(t.Text)).ToArray(), 400, out _);
         var oldSpans = new List<DiffSpan>();
         var newSpans = new List<DiffSpan>();
@@ -166,7 +182,13 @@ public sealed partial class TextDiff
         // Whitespace-only differences still deserve a visible mark; otherwise require real overlap.
         double similarity = 2.0 * common / Math.Max(1, oldText.Length + newText.Length);
         if (similarity < WordDiffSimilarity) return ([], []);
-        return (oldSpans, newSpans);
+        return ignoreWhitespace ? (Trimmed(oldSpans, oldText), Trimmed(newSpans, newText)) : (oldSpans, newSpans);
+
+        static DiffSpan[] Trimmed(List<DiffSpan> spans, string text) => [.. spans.Select(span =>
+        {
+            var changed = text.AsSpan(span.Start, span.Length);
+            return new DiffSpan(span.Start + changed.Length - changed.TrimStart().Length, changed.Trim().Length);
+        }).Where(span => span.Length > 0)];
 
         static void Add(List<DiffSpan> spans, (string Text, int Start) token)
         {
@@ -185,6 +207,9 @@ public sealed partial class TextDiff
 
     [GeneratedRegex(@"\w+|\s+|[^\w\s]", RegexOptions.CultureInvariant)]
     private static partial Regex TokenPattern();
+
+    [GeneratedRegex(@"\s+", RegexOptions.CultureInvariant)]
+    private static partial Regex WhitespacePattern();
 }
 
 /// <summary>Myers' O((N+M)D) difference algorithm with common prefix/suffix trimming and a bounded search.</summary>

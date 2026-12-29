@@ -15,9 +15,10 @@ public sealed partial class EditorPreferences : ObservableObject
 {
     public const double MinimumFontSize = 8, MaximumFontSize = 32;
 
-    public EditorPreferences(FontCatalog fonts)
+    public EditorPreferences(FontCatalog fonts, SpellChecker? spelling = null)
     {
         Fonts = fonts;
+        Spelling = spelling;
         // The installed families fill in from a background thread the first time the settings page reads them.
         fonts.PropertyChanged += (_, args) =>
         {
@@ -28,6 +29,8 @@ public sealed partial class EditorPreferences : ObservableObject
 
     /// <summary>The families the settings page offers.</summary>
     public FontCatalog Fonts { get; }
+    /// <summary>What checks the words of a file while <see cref="CheckSpelling"/> is on.</summary>
+    public SpellChecker? Spelling { get; }
 
     /// <summary>The family the settings file held when it was read, which the list keeps even if it is no longer installed.</summary>
     private string _savedFontFamily = EditorSettings.DefaultFontFamily;
@@ -64,8 +67,28 @@ public sealed partial class EditorPreferences : ObservableObject
     [ObservableProperty] public partial bool AutoCloseBrackets { get; set; } = true;
     [ObservableProperty] public partial bool SmartBackspace { get; set; } = true;
     [ObservableProperty] public partial bool IndentPastedLines { get; set; } = true;
+    [ObservableProperty] public partial bool FillDocumentationComments { get; set; } = true;
     [ObservableProperty] public partial bool HighlightMatchingBrackets { get; set; } = true;
+    [ObservableProperty]
+    public partial bool ColourBracketPairs { get; set; } = true;
+    [ObservableProperty]
+    public partial bool PreviewOnClick { get; set; }
+    [ObservableProperty]
+    public partial bool FormatWhileTyping { get; set; } = true;
+
+    /// <summary>Changing the name in one tag of a XAML element changes it in the other.</summary>
+    [ObservableProperty]
+    public partial bool LinkXamlTags { get; set; } = true;
+    [ObservableProperty]
+    public partial bool AddUsingsOnPaste { get; set; } = true;
+    [ObservableProperty]
+    public partial bool ShowProblemsInLines { get; set; }
+    [ObservableProperty]
+    public partial bool CheckSpelling { get; set; }
     [ObservableProperty] public partial bool ShowIndentationGuides { get; set; } = true;
+    [ObservableProperty]
+    public partial bool HighlightUses { get; set; } = true;
+
     [ObservableProperty] public partial bool HighlightOccurrences { get; set; } = true;
     [ObservableProperty] public partial bool ControlClickNavigation { get; set; } = true;
     [ObservableProperty] public partial bool CompleteWhileTyping { get; set; } = true;
@@ -102,7 +125,15 @@ public sealed partial class EditorPreferences : ObservableObject
         Formatting.Load(settings.Formatting ?? new());
         AutoSave = settings.AutoSave; AutoSaveDelaySeconds = settings.AutoSaveDelaySeconds;
         AutoCloseBrackets = settings.AutoCloseBrackets; SmartBackspace = settings.SmartBackspace; IndentPastedLines = settings.IndentPastedLines;
-        HighlightMatchingBrackets = settings.HighlightMatchingBrackets; ShowIndentationGuides = settings.ShowIndentationGuides;
+        FillDocumentationComments = settings.FillDocumentationComments;
+        PreviewOnClick = settings.PreviewOnClick;
+        FormatWhileTyping = settings.FormatWhileTyping;
+        LinkXamlTags = settings.LinkXamlTags;
+        AddUsingsOnPaste = settings.AddUsingsOnPaste;
+        CheckSpelling = settings.CheckSpelling;
+        ShowProblemsInLines = settings.ShowProblemsInLines;
+        HighlightUses = settings.HighlightUses;
+        HighlightMatchingBrackets = settings.HighlightMatchingBrackets; ColourBracketPairs = settings.ColourBracketPairs; ShowIndentationGuides = settings.ShowIndentationGuides;
         HighlightOccurrences = settings.HighlightOccurrences; ControlClickNavigation = settings.ControlClickNavigation;
         CompleteWhileTyping = settings.CompleteWhileTyping; PostfixTemplates = settings.PostfixTemplates; ShowMarkerBar = settings.ShowMarkerBar;
         ShowNavigationBar = settings.ShowNavigationBar;
@@ -122,7 +153,12 @@ public sealed partial class EditorPreferences : ObservableObject
         CutCopyWholeLine = CutCopyWholeLine, EnableTextDragDrop = EnableTextDragDrop, HideCursorWhileTyping = HideCursorWhileTyping,
         TrimTrailingWhitespace = TrimTrailingWhitespace, EnsureFinalNewline = EnsureFinalNewline, Formatting = Formatting.ToSettings(), AutoSave = AutoSave, AutoSaveDelaySeconds = AutoSaveDelaySeconds,
         AutoCloseBrackets = AutoCloseBrackets, SmartBackspace = SmartBackspace, IndentPastedLines = IndentPastedLines,
-        HighlightMatchingBrackets = HighlightMatchingBrackets, ShowIndentationGuides = ShowIndentationGuides, HighlightOccurrences = HighlightOccurrences,
+        FillDocumentationComments = FillDocumentationComments,
+        HighlightUses = HighlightUses,
+        FormatWhileTyping = FormatWhileTyping,
+        LinkXamlTags = LinkXamlTags,
+        ShowProblemsInLines = ShowProblemsInLines,
+        HighlightMatchingBrackets = HighlightMatchingBrackets, ColourBracketPairs = ColourBracketPairs, PreviewOnClick = PreviewOnClick, AddUsingsOnPaste = AddUsingsOnPaste, CheckSpelling = CheckSpelling, ShowIndentationGuides = ShowIndentationGuides, HighlightOccurrences = HighlightOccurrences,
         ControlClickNavigation = ControlClickNavigation, CompleteWhileTyping = CompleteWhileTyping,
         ShowNavigationBar = ShowNavigationBar,
         PostfixTemplates = PostfixTemplates, ShowMarkerBar = ShowMarkerBar, AutoRefreshProject = AutoRefreshProject,

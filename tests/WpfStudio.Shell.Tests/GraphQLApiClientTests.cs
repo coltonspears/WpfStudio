@@ -87,7 +87,7 @@ public sealed class GraphQLApiClientTests : IAsyncLifetime
         await client.DisposeAsync();
         var again = await ClientAsync();
         var other = await GraphQLTabAsync(again, server.Address + "/graphql");
-        await WaitForAsync(() => other.GraphQL.HasSchema);
+        await UntilAsync(() => other.GraphQL.HasSchema);
         Assert.Single(server.Requests);
         Assert.Equal("Query", Assert.IsType<GraphQLExplorerViewModel>(other.GraphQL.Explorer).Roots[0].Label);
     }
@@ -109,18 +109,18 @@ public sealed class GraphQLApiClientTests : IAsyncLifetime
         Assert.True(tab.GraphQL.HasSchema, tab.GraphQL.SchemaStatus);
 
         client.ActiveEnvironment = staging;
-        await WaitForAsync(() => !tab.GraphQL.HasSchema);
+        await UntilAsync(() => !tab.GraphQL.HasSchema);
         Assert.Null(tab.GraphQL.Explorer);
         client.ActiveEnvironment = local;
-        await WaitForAsync(() => tab.GraphQL.HasSchema);
+        await UntilAsync(() => tab.GraphQL.HasSchema);
 
         // A secret base address shows masked in the preview, which then does not change; the switch is still seen.
         client.ActiveEnvironment = other;
-        await WaitForAsync(() => tab.GraphQL.HasSchema);
+        await UntilAsync(() => tab.GraphQL.HasSchema);
         client.ActiveEnvironment = secret;
-        await WaitForAsync(() => !tab.GraphQL.HasSchema);
+        await UntilAsync(() => !tab.GraphQL.HasSchema);
         client.ActiveEnvironment = other;
-        await WaitForAsync(() => tab.GraphQL.HasSchema);
+        await UntilAsync(() => tab.GraphQL.HasSchema);
         Assert.Single(server.Requests);
     }
 
@@ -297,7 +297,7 @@ public sealed class GraphQLApiClientTests : IAsyncLifetime
 
             explorer.Search = "NAME";
             Assert.True(explorer.IsSearching);
-            await WaitForAsync(() => explorer.Results.Count > 0);
+            await UntilAsync(() => explorer.Results.Count > 0);
             var result = Assert.Single(explorer.Results);
             Assert.Equal("Character.name", result.Label);
             explorer.Selected = result;
@@ -305,7 +305,7 @@ public sealed class GraphQLApiClientTests : IAsyncLifetime
             Assert.Contains("What everyone calls them.", explorer.Details, StringComparison.Ordinal);
 
             explorer.Search = "zzz";
-            await WaitForAsync(() => explorer.ResultNote.Length > 0);
+            await UntilAsync(() => explorer.ResultNote.Length > 0);
             Assert.Empty(explorer.Results);
 
             explorer.Search = "";
@@ -314,16 +314,6 @@ public sealed class GraphQLApiClientTests : IAsyncLifetime
             Assert.Contains("required", explorer.Details, StringComparison.Ordinal);
         }
         finally { GraphQLExplorerViewModel.SearchDelay = previous; }
-    }
-
-    private static async Task WaitForAsync(Func<bool> condition)
-    {
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
-        while (!condition())
-        {
-            if (DateTime.UtcNow > deadline) throw new TimeoutException("The condition did not become true.");
-            await Task.Delay(20);
-        }
     }
 
     public Task InitializeAsync() => Task.CompletedTask;

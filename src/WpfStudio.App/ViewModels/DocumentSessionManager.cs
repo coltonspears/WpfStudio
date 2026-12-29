@@ -88,8 +88,89 @@ internal interface IDocumentSessionHost
 internal sealed class DocumentSessionManager(IDocumentSessionHost host)
 {
     private Task? _recoveryLoop;
+    private int _previewRequest;
+    // Files on their way to a tab. One can be in it twice: a double-click asks for the preview, and then for the file.
+    private readonly List<string> _reading = [];
+
+    /// <summary>
+    /// Shows a file in the preview tab: a new tab, for which the preview tab there was closes. A file that has a tab comes to the front
+    /// as it is, and one the editor does not show stays closed.
+    /// </summary>
+    public async Task PreviewDocumentAsync(string path)
+    {
+        path = Path.GetFullPath(path);
+        var opening = FileTypes.For(path).Opening;
+        if (opening == FileOpening.Binary) return;
+        // Of several files clicked in a row, only the last one is still wanted once it has been read.
+        int request = ++_previewRequest;
+        if (TabOf(path) is { } open)
+        {
+            if (open is ImageDocumentViewModel shown) host.Images.Active = shown;
+            else host.ActiveDocument = (EditorViewModel)open;
+            return;
+        }
+        var replaced = Tabs().Where(tab => tab.IsPreview).ToArray();
+        if (opening == FileOpening.Image)
+        {
+            var loading = host.Images.OpenAsync(path);
+            if (host.Images.Find(path) is { } image) image.IsPreview = !image.IsPinned;
+            await loading;
+        }
+        else
+        {
+            bool isRead = host.Store.Find(path) is not null;
+            _reading.Add(path);
+            try
+            {
+                var document = await host.Store.OpenAsync(path);
+                if (TabOf(path) is not null) return;
+                if (request != _previewRequest)
+                {
+                    // Whoever else waits for the file gets this document.
+                    if (!isRead && _reading.Count(other => other.Equals(path, StringComparison.OrdinalIgnoreCase)) == 1) host.Store.Close(document);
+                    return;
+                }
+                AddDocument(document);
+            }
+            finally
+            {
+                _reading.Remove(path);
+            }
+            if (TabOf(path) is EditorViewModel { IsPinned: false } added) PreviewUntilEdited(added);
+        }
+        foreach (var tab in replaced.Where(tab => tab.IsPreview))
+        {
+            if (tab is ImageDocumentViewModel image) CloseImage(image);
+            else if (tab is EditorViewModel { State.IsDirty: false } editor && host.Documents.Contains(editor)) await CloseDocumentAsync(editor);
+        }
+    }
+
+    private IEnumerable<IDocumentTab> Tabs() => host.Documents.Concat<IDocumentTab>(host.Images.Items);
+
+    private IDocumentTab? TabOf(string path) => Tabs().FirstOrDefault(tab => tab.ContentId.Equals(path, StringComparison.OrdinalIgnoreCase));
+
+    private static void PreviewUntilEdited(EditorViewModel editor)
+    {
+        editor.IsPreview = true;
+        editor.State.ContentChanged += OnChanged;
+
+        void OnChanged(object? sender, EventArgs args)
+        {
+            // Another program changing the file is no reason to keep its tab.
+            if (!editor.State.IsDirty) return;
+            editor.State.ContentChanged -= OnChanged;
+            editor.IsPreview = false;
+        }
+    }
 
     public async Task OpenDocumentAsync(string path)
+    {
+        await OpenTabAsync(path);
+        // Opened on purpose, so it is no longer only a look at the file.
+        if (TabOf(Path.GetFullPath(path)) is { } tab) tab.IsPreview = false;
+    }
+
+    private async Task OpenTabAsync(string path)
     {
         switch (FileTypes.For(path).Opening)
         {
@@ -99,8 +180,16 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
                 if (!await host.QuickLookAsync(path)) host.Status = "Manage binary assets through WPF Explorer; this file is not editable source text";
                 return;
         }
-        var doc = host.Store.Find(path) ?? await host.Store.OpenAsync(path);
-        AddDocument(doc);
+        path = Path.GetFullPath(path);
+        _reading.Add(path);
+        try
+        {
+            AddDocument(host.Store.Find(path) ?? await host.Store.OpenAsync(path));
+        }
+        finally
+        {
+            _reading.Remove(path);
+        }
     }
 
     public void AddDocument(DocumentState state)
@@ -117,6 +206,8 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
             DataTipEvaluator = (expression, token) => host.Debugger.IsStopped ? host.Debugger.EvaluateDataTipAsync(expression, token) : Task.FromResult<string?>(null),
             DataTipValueEvaluator = (expression, token) => host.Debugger.IsStopped ? host.Debugger.EvaluateDataTipValueAsync(expression, token) : Task.FromResult<DebugVariableViewModel?>(null),
             DataTipWatch = expression => host.GuardAsync(async () => { await host.Debugger.AddWatchAsync(expression); host.Debugger.SelectedTab = 1; }),
+            DataTipPin = (expression, line) => host.Breakpoints.TogglePinAsync(state.Path, line, expression),
+            IsValuePinned = (expression, line) => host.Debugger.IsPinned(state.Path, line, expression),
             XamlCodeActionApplier = host.ApplyXamlCodeActionAsync,
             XamlRefactoringApplier = (editor, item) => host.GuardAsync(() => host.ApplyXamlRefactoringAsync(editor, item)),
             CSharpCodeActionApplier = (editor, action) => host.GuardAsync(() => host.ApplyCSharpCodeActionAsync(editor, action)),
@@ -193,7 +284,12 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
         // Queue the worker close before awaiting index refresh. A reopened
         // editor must synchronize after this old buffer has been retired.
         if (document.IsCSharp || document.IsXaml)
-            try { await host.WorkspaceClient.CloseDocumentAsync(document.State.Path); } catch (Exception ex) { host.AppendOutput("Language document close: " + ex.Message); }
+            try
+            {
+                // The project's scan answers for a page once no editor does. A change announces itself, and is scanned for anyway.
+                if (!await host.WorkspaceClient.CloseDocumentAsync(document.State.Path) && document.IsXaml) host.XamlAnalysis.RequestKeepingResults();
+            }
+            catch (Exception ex) { host.AppendOutput("Language document close: " + ex.Message); }
         if (indexIsBehind) await host.RefreshWpfAsync();
         else host.RefreshEditorDiagnostics();
         return true;
@@ -261,7 +357,8 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
         document.Dispose(); host.Documents.Remove(document); host.XamlAnalysis.UntrackDocument(document.State);
     }
 
-    public async Task<bool> SaveDocumentAsync(EditorViewModel doc)
+    /// <param name="asIs">Leaves out formatting, clean-up and the whitespace rules.</param>
+    public async Task<bool> SaveDocumentAsync(EditorViewModel doc, bool asIs = false)
     {
         if (doc.IsReadOnly) { host.Status = "Generated source snapshots are read-only"; return !doc.State.IsDirty; }
         // Preparing may switch the encoding to the .editorconfig charset; it only sticks once the file is written in it.
@@ -269,7 +366,7 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
         var written = false;
         try
         {
-            var note = await host.PrepareSaveAsync(doc);
+            var note = asIs ? "" : await host.PrepareSaveAsync(doc);
             await host.Store.SaveAsync(doc.State);
             written = true;
             host.Messenger.Send(new DocumentSavedMessage(doc.State));

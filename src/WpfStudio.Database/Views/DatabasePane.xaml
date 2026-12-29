@@ -5,6 +5,7 @@
  xmlns:behaviors="clr-namespace:WpfStudio.Database.Views"
  xmlns:editor="http://icsharpcode.net/sharpdevelop/avalonedit"
  behaviors:DatabaseViewBehaviors.LoadedCommand="{Binding InitializeCommand}"
+ behaviors:DatabaseViewBehaviors.FollowsSize="True"
  MinWidth="320" MinHeight="240">
  <UserControl.InputBindings>
   <KeyBinding Key="F5" Command="{Binding Queries.ExecuteCommand}"/>
@@ -23,76 +24,179 @@
   </HierarchicalDataTemplate>
  </UserControl.Resources>
  <Grid Margin="10,4,10,6" Background="{DynamicResource SurfaceBrush}">
-  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-  <Expander Header="SQL Server connections" IsExpanded="False">
-   <StackPanel>
-    <DockPanel><Button DockPanel.Dock="Right" Content="New" Command="{Binding Connections.NewProfileCommand}"/><ComboBox ItemsSource="{Binding Connections.Profiles}" SelectedItem="{Binding Connections.SelectedProfile}" DisplayMemberPath="Name" ToolTip="Saved connections"/></DockPanel>
-    <Grid>
-     <Grid.ColumnDefinitions><ColumnDefinition Width="85"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-     <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
-     <TextBlock Text="Name" VerticalAlignment="Center"/><TextBox Grid.Column="1" Text="{Binding Connections.ProfileName, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Connection name"/>
-     <!-- Both lists fill when opened and suggest; any server or database name can still be typed. -->
-     <TextBlock Grid.Row="1" Text="Server" VerticalAlignment="Center"/>
-     <ComboBox Grid.Row="1" Grid.Column="1" IsEditable="True" ItemsSource="{Binding Connections.ServerChoices.Items}" Text="{Binding Connections.ServerChoices.Text, UpdateSourceTrigger=PropertyChanged}"
-               behaviors:DatabaseViewBehaviors.OpenedCommand="{Binding Connections.LoadServersCommand}" MaxDropDownHeight="260" AutomationProperties.Name="SQL server"
-               ToolTip="Servers of saved connections, local servers and your LocalDB instances; or type a server name, such as host\instance or host,port"/>
-     <TextBlock Grid.Row="2" Text="Database" VerticalAlignment="Top" Margin="0,8,0,0"/>
-     <StackPanel Grid.Row="2" Grid.Column="1">
-      <ComboBox IsEditable="True" ItemsSource="{Binding Connections.DatabaseChoices.Items}" Text="{Binding Connections.DatabaseChoices.Text, UpdateSourceTrigger=PropertyChanged}"
-                behaviors:DatabaseViewBehaviors.OpenedCommand="{Binding Connections.LoadDatabasesCommand}" MaxDropDownHeight="260" AutomationProperties.Name="SQL database"
-                ToolTip="Open the list to read the server's databases, or type a database name"/>
-      <TextBlock Text="{Binding Connections.DatabaseListStatus, Mode=OneWay}" TextWrapping="Wrap" FontSize="11" Opacity="0.75" Margin="4,0,2,4">
-       <TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers></Style></TextBlock.Style>
-      </TextBlock>
+  <!-- Wide, the connections and objects are beside the query; narrow, they are above it and everything spans the columns. -->
+  <Grid.ColumnDefinitions><ColumnDefinition Width="2*" MinWidth="180" MaxWidth="460"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="5*" MinWidth="0"/></Grid.ColumnDefinitions>
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+  <DockPanel>
+   <DockPanel.Style>
+    <Style TargetType="DockPanel">
+     <Setter Property="Grid.ColumnSpan" Value="3"/>
+     <Style.Triggers>
+      <DataTrigger Binding="{Binding (behaviors:DatabaseViewBehaviors.IsWide), RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
+       <Setter Property="Grid.ColumnSpan" Value="1"/>
+       <Setter Property="Grid.RowSpan" Value="2"/>
+      </DataTrigger>
+     </Style.Triggers>
+    </Style>
+   </DockPanel.Style>
+   <Expander DockPanel.Dock="Top" Header="SQL Server connections" IsExpanded="False">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+     <ScrollViewer.Style>
+      <Style TargetType="ScrollViewer" BasedOn="{StaticResource {x:Type ScrollViewer}}">
+       <Setter Property="MaxHeight" Value="260"/>
+       <Style.Triggers><DataTrigger Binding="{Binding (behaviors:DatabaseViewBehaviors.IsWide), RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True"><Setter Property="MaxHeight" Value="Infinity"/></DataTrigger></Style.Triggers>
+      </Style>
+     </ScrollViewer.Style>
+     <StackPanel>
+      <DockPanel><Button DockPanel.Dock="Right" Content="New" Command="{Binding Connections.NewProfileCommand}"/><ComboBox AutomationProperties.Name="Saved connections" ItemsSource="{Binding Connections.Profiles}" SelectedItem="{Binding Connections.SelectedProfile}" DisplayMemberPath="Name" ToolTip="Saved connections"/></DockPanel>
+      <Grid>
+       <Grid.ColumnDefinitions><ColumnDefinition Width="85"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+       <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+       <TextBlock Text="Name" VerticalAlignment="Center"/><TextBox Grid.Column="1" Text="{Binding Connections.ProfileName, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Connection name"/>
+       <!-- Both lists fill when opened and suggest; any server or database name can still be typed. -->
+       <TextBlock Grid.Row="1" Text="Server" VerticalAlignment="Center"/>
+       <ComboBox Grid.Row="1" Grid.Column="1" IsEditable="True" ItemsSource="{Binding Connections.ServerChoices.Items}" Text="{Binding Connections.ServerChoices.Text, UpdateSourceTrigger=PropertyChanged}"
+                 behaviors:DatabaseViewBehaviors.OpenedCommand="{Binding Connections.LoadServersCommand}" MaxDropDownHeight="260" AutomationProperties.Name="SQL server"
+                 ToolTip="Servers of saved connections, local servers and your LocalDB instances; or type a server name, such as host\instance or host,port"/>
+       <TextBlock Grid.Row="2" Text="Database" VerticalAlignment="Top" Margin="0,8,0,0"/>
+       <StackPanel Grid.Row="2" Grid.Column="1">
+        <ComboBox IsEditable="True" ItemsSource="{Binding Connections.DatabaseChoices.Items}" Text="{Binding Connections.DatabaseChoices.Text, UpdateSourceTrigger=PropertyChanged}"
+                  behaviors:DatabaseViewBehaviors.OpenedCommand="{Binding Connections.LoadDatabasesCommand}" MaxDropDownHeight="260" AutomationProperties.Name="SQL database"
+                  ToolTip="Open the list to read the server's databases, or type a database name"/>
+        <TextBlock Text="{Binding Connections.DatabaseListStatus, Mode=OneWay}" TextWrapping="Wrap" FontSize="11" Opacity="0.75" Margin="4,0,2,4">
+         <TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers></Style></TextBlock.Style>
+        </TextBlock>
+       </StackPanel>
+       <CheckBox Grid.Row="3" Grid.ColumnSpan="2" Content="Windows authentication" IsChecked="{Binding Connections.WindowsAuthentication}" Margin="2,5"/>
+       <TextBlock Grid.Row="4" Text="SQL login" VerticalAlignment="Center"/><TextBox Grid.Row="4" Grid.Column="1" Text="{Binding Connections.UserName, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="SQL login"/>
+       <TextBlock Grid.Row="5" Text="Password" VerticalAlignment="Center"/><PasswordBox Grid.Row="5" Grid.Column="1" Margin="2" Padding="4" behaviors:DatabaseViewBehaviors.Password="{Binding Connections.Password, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="SQL password"/>
+      </Grid>
+      <CheckBox Content="Remember password for this Windows user" IsChecked="{Binding Connections.RememberPassword}" Margin="2,4"/>
+      <CheckBox Content="Trust server certificate (explicit override)" IsChecked="{Binding Connections.TrustServerCertificate}" Margin="2,4" ToolTip="Encryption remains enabled. Enable only for a server whose certificate you trust."/>
+      <WrapPanel><Button Content="Save connection" Command="{Binding Connections.SaveProfileCommand}"/><Button Content="Remove" Command="{Binding Connections.DeleteProfileCommand}"/><Button Content="Connect / refresh" Command="{Binding Explorer.ConnectCommand}"/><Button Content="Cancel" Command="{Binding Explorer.ConnectCancelCommand}"/></WrapPanel>
      </StackPanel>
-     <CheckBox Grid.Row="3" Grid.ColumnSpan="2" Content="Windows authentication" IsChecked="{Binding Connections.WindowsAuthentication}" Margin="2,5"/>
-     <TextBlock Grid.Row="4" Text="SQL login" VerticalAlignment="Center"/><TextBox Grid.Row="4" Grid.Column="1" Text="{Binding Connections.UserName, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="SQL login"/>
-     <TextBlock Grid.Row="5" Text="Password" VerticalAlignment="Center"/><PasswordBox Grid.Row="5" Grid.Column="1" Margin="2" Padding="4" behaviors:DatabaseViewBehaviors.Password="{Binding Connections.Password, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="SQL password"/>
-    </Grid>
-    <CheckBox Content="Remember password for this Windows user" IsChecked="{Binding Connections.RememberPassword}" Margin="2,4"/>
-    <CheckBox Content="Trust server certificate (explicit override)" IsChecked="{Binding Connections.TrustServerCertificate}" Margin="2,4" ToolTip="Encryption remains enabled. Enable only for a server whose certificate you trust."/>
-    <WrapPanel><Button Content="Save connection" Command="{Binding Connections.SaveProfileCommand}"/><Button Content="Remove" Command="{Binding Connections.DeleteProfileCommand}"/><Button Content="Connect / refresh" Command="{Binding Explorer.ConnectCommand}"/><Button Content="Cancel" Command="{Binding Explorer.ConnectCancelCommand}"/></WrapPanel>
-   </StackPanel>
-  </Expander>
-  <Border Grid.Row="1" Padding="10,6" Margin="0,4" BorderBrush="{DynamicResource StrongBorderBrush}" Background="{DynamicResource EditorBrush}" BorderThickness="1" CornerRadius="6">
-   <StackPanel><TextBlock Text="QUERY TARGET" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}"/><TextBlock Text="{Binding Connections.ActiveTarget}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Connections.ActiveTarget}"/></StackPanel>
-  </Border>
-  <Expander Grid.Row="2" Header="Database objects" IsExpanded="False">
-   <DockPanel MaxHeight="250">
-    <WrapPanel DockPanel.Dock="Bottom"><Button Content="Use database" Command="{Binding Explorer.UseDatabaseCommand}"/><Button Content="Open definition" Command="{Binding Explorer.OpenDefinitionCommand}"/></WrapPanel>
-    <TreeView ItemsSource="{Binding Explorer.Schema}" behaviors:DatabaseViewBehaviors.TrackSelection="True" behaviors:DatabaseViewBehaviors.SelectedNode="{Binding Explorer.SelectedSchema, Mode=TwoWay}" MinHeight="70" AutomationProperties.Name="SQL schema"/>
-   </DockPanel>
-  </Expander>
-  <DockPanel Grid.Row="3">
-   <WrapPanel DockPanel.Dock="Top" Margin="0,4"><Button Content="New query" Command="{Binding Queries.NewQueryCommand}"/><Button Content="Open" Command="{Binding Queries.OpenScriptCommand}"/><Button Content="Save" Command="{Binding Queries.SaveScriptCommand}"/><Button Content="▶ Execute" Command="{Binding Queries.ExecuteCommand}" ToolTip="F5 — execute selection, or all SQL when nothing is selected"/><Button Content="■ Cancel" Command="{Binding Queries.ExecuteCancelCommand}"/><Button Content="Export CSV" Command="{Binding Queries.ExportCsvCommand}"/><Button Content="Close query" Command="{Binding Queries.CloseQueryCommand}"/></WrapPanel>
+    </ScrollViewer>
+   </Expander>
+   <Expander Header="Database objects">
+    <Expander.Style>
+     <Style TargetType="Expander" BasedOn="{StaticResource {x:Type Expander}}">
+      <Setter Property="IsExpanded" Value="False"/>
+      <Style.Triggers><DataTrigger Binding="{Binding (behaviors:DatabaseViewBehaviors.IsWide), RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True"><Setter Property="IsExpanded" Value="True"/></DataTrigger></Style.Triggers>
+     </Style>
+    </Expander.Style>
+    <DockPanel>
+     <DockPanel.Style>
+      <Style TargetType="DockPanel">
+       <Setter Property="MaxHeight" Value="250"/>
+       <Style.Triggers><DataTrigger Binding="{Binding (behaviors:DatabaseViewBehaviors.IsWide), RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True"><Setter Property="MaxHeight" Value="Infinity"/></DataTrigger></Style.Triggers>
+      </Style>
+     </DockPanel.Style>
+     <WrapPanel DockPanel.Dock="Bottom"><Button Content="Use database" Command="{Binding Explorer.UseDatabaseCommand}"/><Button Content="Open definition" Command="{Binding Explorer.OpenDefinitionCommand}"/></WrapPanel>
+     <TreeView ItemsSource="{Binding Explorer.Schema}" behaviors:DatabaseViewBehaviors.TrackSelection="True" behaviors:DatabaseViewBehaviors.SelectedNode="{Binding Explorer.SelectedSchema, Mode=TwoWay}" MinHeight="70" AutomationProperties.Name="SQL schema"/>
+    </DockPanel>
+   </Expander>
+  </DockPanel>
+  <GridSplitter Grid.Column="1" Grid.RowSpan="2" Width="5" Margin="4,0" HorizontalAlignment="Stretch">
+   <GridSplitter.Style>
+    <Style TargetType="GridSplitter" BasedOn="{StaticResource {x:Type GridSplitter}}">
+     <Setter Property="Visibility" Value="Collapsed"/>
+     <Style.Triggers><DataTrigger Binding="{Binding (behaviors:DatabaseViewBehaviors.IsWide), RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+    </Style>
+   </GridSplitter.Style>
+  </GridSplitter>
+  <DockPanel>
+   <DockPanel.Style>
+    <Style TargetType="DockPanel">
+     <Setter Property="Grid.Row" Value="1"/>
+     <Setter Property="Grid.ColumnSpan" Value="3"/>
+     <Style.Triggers>
+      <DataTrigger Binding="{Binding (behaviors:DatabaseViewBehaviors.IsWide), RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
+       <Setter Property="Grid.Row" Value="0"/>
+       <Setter Property="Grid.RowSpan" Value="2"/>
+       <Setter Property="Grid.Column" Value="2"/>
+       <Setter Property="Grid.ColumnSpan" Value="1"/>
+      </DataTrigger>
+     </Style.Triggers>
+    </Style>
+   </DockPanel.Style>
+   <WrapPanel DockPanel.Dock="Top" Margin="0,2,0,4">
+    <Border Padding="10,3" Margin="0,2,6,2" MaxWidth="320" MinHeight="26" BorderBrush="{DynamicResource StrongBorderBrush}" Background="{DynamicResource EditorBrush}" BorderThickness="1" CornerRadius="6" ToolTip="Where queries run">
+     <TextBlock Text="{Binding Connections.ActiveTarget}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" AutomationProperties.Name="Query target"/>
+    </Border>
+    <Button Content="New query" Command="{Binding Queries.NewQueryCommand}"/><Button Content="Open" Command="{Binding Queries.OpenScriptCommand}"/><Button Content="Save" Command="{Binding Queries.SaveScriptCommand}"/><Button Content="▶ Execute" Command="{Binding Queries.ExecuteCommand}" ToolTip="F5 — execute selection, or all SQL when nothing is selected"/><Button Content="■ Cancel" Command="{Binding Queries.ExecuteCancelCommand}"/><Button Content="Export CSV" Command="{Binding Queries.ExportCsvCommand}"/><Button Content="Close query" Command="{Binding Queries.CloseQueryCommand}"/></WrapPanel>
    <TabControl ItemsSource="{Binding Queries.Documents}" SelectedItem="{Binding Queries.SelectedDocument}">
     <TabControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding DisplayTitle}"/></DataTemplate></TabControl.ItemTemplate>
     <TabControl.ContentTemplate>
      <DataTemplate DataType="{x:Type vm:QueryDocumentViewModel}">
       <Grid>
-       <Grid.RowDefinitions><RowDefinition Height="*" MinHeight="80"/><RowDefinition Height="5"/><RowDefinition Height="*" MinHeight="70"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+       <!-- The results are under the query, or beside it while the pane is too low for both. -->
+       <Grid.ColumnDefinitions><ColumnDefinition Width="*" MinWidth="120"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*" MinWidth="120"/></Grid.ColumnDefinitions>
+       <Grid.RowDefinitions><RowDefinition Height="*" MinHeight="70"/><RowDefinition Height="Auto"/><RowDefinition Height="*" MinHeight="70"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
        <editor:TextEditor FontFamily="Cascadia Mono, Consolas" FontSize="13" ShowLineNumbers="True" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
         behaviors:SqlEditorBehavior.Text="{Binding SqlText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
         behaviors:SqlEditorBehavior.Selection="{Binding SelectedText, Mode=TwoWay}"
         behaviors:SqlEditorBehavior.SelectionLine="{Binding SelectionStartLine, Mode=TwoWay}"
         behaviors:SqlEditorBehavior.Completions="{Binding DataContext.Explorer.CompletionItems, RelativeSource={RelativeSource AncestorType=UserControl}}"
-        AutomationProperties.Name="SQL editor"/>
-       <GridSplitter Grid.Row="1" Height="5" HorizontalAlignment="Stretch"/>
-       <TabControl Grid.Row="2">
+        AutomationProperties.Name="SQL editor">
+        <editor:TextEditor.Style>
+         <Style TargetType="editor:TextEditor">
+          <Setter Property="Grid.ColumnSpan" Value="3"/>
+          <Style.Triggers>
+           <DataTrigger Binding="{Binding (behaviors:DatabaseViewBehaviors.IsBeside), RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
+            <Setter Property="Grid.ColumnSpan" Value="1"/>
+            <Setter Property="Grid.RowSpan" Value="3"/>
+           </DataTrigger>
+          </Style.Triggers>
+         </Style>
+        </editor:TextEditor.Style>
+       </editor:TextEditor>
+       <GridSplitter Grid.Row="1" Grid.ColumnSpan="3" Height="5" HorizontalAlignment="Stretch">
+        <GridSplitter.Style>
+         <Style TargetType="GridSplitter" BasedOn="{StaticResource {x:Type GridSplitter}}">
+          <Style.Triggers><DataTrigger Binding="{Binding (behaviors:DatabaseViewBehaviors.IsBeside), RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
+         </Style>
+        </GridSplitter.Style>
+       </GridSplitter>
+       <GridSplitter Grid.Column="1" Grid.RowSpan="3" Width="5" HorizontalAlignment="Stretch">
+        <GridSplitter.Style>
+         <Style TargetType="GridSplitter" BasedOn="{StaticResource {x:Type GridSplitter}}">
+          <Setter Property="Visibility" Value="Collapsed"/>
+          <Style.Triggers><DataTrigger Binding="{Binding (behaviors:DatabaseViewBehaviors.IsBeside), RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+         </Style>
+        </GridSplitter.Style>
+       </GridSplitter>
+       <TabControl>
+        <TabControl.Style>
+         <Style TargetType="TabControl" BasedOn="{StaticResource {x:Type TabControl}}">
+          <Setter Property="Grid.ColumnSpan" Value="3"/>
+          <Setter Property="Grid.Row" Value="2"/>
+          <Style.Triggers>
+           <DataTrigger Binding="{Binding (behaviors:DatabaseViewBehaviors.IsBeside), RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True">
+            <Setter Property="Grid.Row" Value="0"/>
+            <Setter Property="Grid.Column" Value="2"/>
+            <Setter Property="Grid.ColumnSpan" Value="1"/>
+            <Setter Property="Grid.RowSpan" Value="3"/>
+           </DataTrigger>
+          </Style.Triggers>
+         </Style>
+        </TabControl.Style>
         <TabItem Header="Results">
          <TabControl ItemsSource="{Binding Results}" SelectedItem="{Binding SelectedResult}">
           <TabControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}"/></DataTemplate></TabControl.ItemTemplate>
           <TabControl.ContentTemplate><DataTemplate><DockPanel><TextBlock DockPanel.Dock="Bottom" Text="{Binding Summary}" Margin="4" FontWeight="SemiBold"/><DataGrid ItemsSource="{Binding Table.DefaultView}" behaviors:DatabaseViewBehaviors.ResultColumns="{Binding Table}" IsReadOnly="True" AutoGenerateColumns="False" EnableRowVirtualization="True" EnableColumnVirtualization="True" CanUserAddRows="False" CanUserDeleteRows="False" ClipboardCopyMode="IncludeHeader"/></DockPanel></DataTemplate></TabControl.ContentTemplate>
          </TabControl>
         </TabItem>
-        <TabItem Header="Messages"><TextBox Text="{Binding Messages, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontFamily="Consolas"/></TabItem>
+        <TabItem Header="Messages"><TextBox AutomationProperties.Name="Messages" Text="{Binding Messages, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontFamily="Consolas"/></TabItem>
        </TabControl>
-       <StackPanel Grid.Row="3" Margin="2,4"><TextBlock Text="{Binding Status}"/><TextBlock Text="{Binding Target}" FontSize="11" Opacity="0.7"/></StackPanel>
+       <DockPanel Grid.Row="3" Grid.ColumnSpan="3" Margin="2,4">
+        <TextBlock DockPanel.Dock="Right" Text="{Binding Target}" FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="12,0,0,0" VerticalAlignment="Center"/>
+        <TextBlock Text="{Binding Status}" TextTrimming="CharacterEllipsis"/>
+       </DockPanel>
       </Grid>
      </DataTemplate>
     </TabControl.ContentTemplate>
    </TabControl>
   </DockPanel>
-  <TextBlock Grid.Row="4" Text="{Binding Status}" TextWrapping="Wrap" Margin="2,5" FontSize="11"/>
+  <TextBlock Grid.Row="2" Grid.ColumnSpan="3" Text="{Binding Status}" TextWrapping="Wrap" Margin="2,3" FontSize="11"/>
  </Grid>
 </UserControl>

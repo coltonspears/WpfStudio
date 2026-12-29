@@ -189,6 +189,38 @@ public sealed class EditorLensRowTests
         Assert.Equal(3, Bars(editor));
     });
 
+    /// <summary>The counts wait for the projects, which take much longer to load than Git takes to answer.</summary>
+    [Fact]
+    public async Task TheAuthorIsShownBeforeTheCounts()
+    {
+        using var repository = await GitIntegrationTests.Fixture.CreateAsync();
+        await File.WriteAllTextAsync(repository.File("Thing.cs"), Source);
+        await repository.InitialCommitAsync();
+        await WithEditorAsync(Source, inWorkspace: () => true, async (editor, model) =>
+        {
+            var drawn = Tops(editor);
+            await model.RefreshGitAsync(repository.Service);
+            for (var waited = Stopwatch.StartNew(); model.Blame.Count == 0; await Task.Delay(20)) Assert.True(waited.Elapsed < TimeSpan.FromSeconds(30), "Git did not answer.");
+            Assert.Null(model.CurrentCodeLenses);
+            Assert.Equal(3, Authors());
+            // Beside a bar for each count, unless the model has found out by now that this test has no worker to count them.
+            Assert.Equal(model.CodeLensFailed ? 0 : 3, Bars(editor));
+            Assert.Equal(drawn, Tops(editor));
+
+            // Until Git has read the edited text, the rows keep what they said.
+            editor.Document.Insert(0, "// One more line.\n");
+            Assert.Equal(3, Authors());
+            editor.Document.Remove(0, "// One more line.\n".Length);
+
+            model.ShowCounts(Counts(model));
+            Assert.Equal(3, Authors());
+            Assert.Equal(0, Bars(editor));
+            Assert.Equal(drawn, Tops(editor));
+
+            int Authors() => Texts(editor).Count(text => text.Contains("WpfStudio test", StringComparison.Ordinal));
+        }, repository.File("Thing.cs"));
+    }
+
     [Fact]
     public async Task RoomStaysWhenTheGitHistoryCannotBeRead()
     {

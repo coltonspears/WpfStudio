@@ -46,8 +46,7 @@
     <Grid.InputBindings>
       <KeyBinding Key="Escape" Command="{Binding CloseCommand}" />
     </Grid.InputBindings>
-    <Border Style="{StaticResource OverlayCard}" Width="1180" Height="740" Margin="24" Padding="24,20" VerticalAlignment="Center"
-            MaxWidth="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Grid}}" MaxHeight="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType=Grid}}"
+    <Border Style="{StaticResource OverlayCard}" MaxWidth="1180" MaxHeight="740" Margin="24" Padding="24,20"
             AutomationProperties.Name="Keyboard map of this app">
       <DockPanel>
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">

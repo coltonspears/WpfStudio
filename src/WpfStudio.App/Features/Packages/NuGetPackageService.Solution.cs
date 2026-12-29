@@ -56,17 +56,27 @@ public sealed partial class NuGetPackageService
         return args;
     }
 
-    public async Task<IReadOnlyList<PackageSource>> ReadSourcesAsync(string directory, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<PackageSource>> ReadSourcesAsync(string directory, CancellationToken cancellationToken) =>
+        (await EvaluateSourcesAsync(directory, cancellationToken).ConfigureAwait(false)).Sources;
+
+    /// <summary>The enabled feeds that apply in a folder, or none with what went wrong.</summary>
+    private async Task<(IReadOnlyList<PackageSource> Sources, string? Problem)> EvaluateSourcesAsync(string directory, CancellationToken cancellationToken)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         limit.CancelAfter(LocalListTimeout);
         try
         {
             var result = await _process.RunAsync(directory, PackageFeedCommand.List(), null, limit.Token).ConfigureAwait(false);
-            return result.ExitCode == 0 ? ParseSources(result.Output) : [];
+            return result.ExitCode == 0 ? (ParseSources(result.Output), null) : ([], "Could not evaluate NuGet sources: " + ShortError(result.Display));
         }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { return []; }
-        catch (Exception ex) when (ex is IOException or System.ComponentModel.Win32Exception) { return []; }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return ([], $"dotnet nuget list source did not finish within {LocalListTimeout.TotalMinutes:0} minutes.");
+        }
+        catch (Exception ex) when (ex is IOException or System.ComponentModel.Win32Exception)
+        {
+            return ([], ex.Message);
+        }
     }
 
     public async Task<PackageProcessResult> RestoreAsync(string targetPath, IProgress<string>? output, CancellationToken cancellationToken)

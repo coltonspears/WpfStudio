@@ -17,16 +17,6 @@ public sealed class ScratchpadShellTests
         return test.Shell.ActiveDocument!.State.Path;
     }
 
-    private static async Task UntilAsync(Func<bool> condition, string what)
-    {
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(30);
-        while (!condition())
-        {
-            if (DateTime.UtcNow > deadline) throw new TimeoutException("Waited in vain for " + what + ".");
-            await Task.Delay(20);
-        }
-    }
-
     [Fact]
     public async Task NewCreatesTheNextScratchpadAndOpensItAsAnEditorTab()
     {

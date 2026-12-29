@@ -211,7 +211,7 @@
           </ListBox.ItemTemplate>
         </ListBox>
       </DockPanel>
-      <ProgressBar Style="{StaticResource ActivityBar}" VerticalAlignment="Bottom" Visibility="{Binding IsLoading, Converter={StaticResource BooleanToVisibility}}" />
+      <ProgressBar AutomationProperties.Name="Reading the branches" Style="{StaticResource ActivityBar}" VerticalAlignment="Bottom" Visibility="{Binding IsLoading, Converter={StaticResource BooleanToVisibility}}" />
     </Grid>
   </DockPanel>
 </UserControl>

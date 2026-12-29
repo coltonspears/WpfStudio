@@ -55,6 +55,18 @@ public sealed partial class TerminalSurface : ContentControl
     public static string? GetDataFolder(DependencyObject element) => (string?)element.GetValue(DataFolderProperty);
     public static void SetDataFolder(DependencyObject element, string? value) => element.SetValue(DataFolderProperty, value);
     internal string ProfileFolder => Path.Combine(GetDataFolder(this) is { Length: > 0 } folder ? folder : AppPaths.DataDirectory, "WebView2");
+
+    /// <summary>What the terminals under an element ask for their look, the clipboard and links. It is inherited, so a window sets it once.</summary>
+    public static readonly DependencyProperty HostProperty = DependencyProperty.RegisterAttached(nameof(Host), typeof(ITerminalHost), typeof(TerminalSurface),
+        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.Inherits));
+
+    public static ITerminalHost? GetHost(DependencyObject element) => (ITerminalHost?)element.GetValue(HostProperty);
+
+    public static void SetHost(DependencyObject element, ITerminalHost? value) => element.SetValue(HostProperty, value);
+
+    // A pane in a window of its own inherits nothing from the main window, which owns that window.
+    private ITerminalHost? Host => GetHost(this) ?? (Window.GetWindow(this)?.Owner is { } owner ? GetHost(owner) : null);
+
     public static readonly DependencyProperty SessionProperty = DependencyProperty.Register(nameof(Session), typeof(ConPtySession), typeof(TerminalSurface), new PropertyMetadata(null, Changed));
     public ConPtySession? Session { get => (ConPtySession?)GetValue(SessionProperty); set => SetValue(SessionProperty, value); }
     public TerminalSurface() { Loaded += (_, _) => Attach(); Unloaded += (_, _) => Content = null; }
@@ -68,6 +80,7 @@ public sealed partial class TerminalSurface : ContentControl
         try
         {
             renderer = RendererFor(session, Dispatcher, ProfileFolder);
+            renderer.Host ??= Host;
             if (session.IsClosed)
             {
                 ForgetRenderer(session, renderer)?.Dispose();
@@ -101,7 +114,7 @@ public sealed partial class TerminalSurface : ContentControl
         }
     };
 
-    private sealed class Renderer : IDisposable
+    private sealed partial class Renderer : IDisposable
     {
         private readonly ConPtySession session;
         private readonly System.Windows.Threading.Dispatcher dispatcher;
@@ -141,6 +154,7 @@ public sealed partial class TerminalSurface : ContentControl
             core.PermissionRequested += (_, e) => e.State = CoreWebView2PermissionState.Deny;
             core.WebMessageReceived += OnMessage;
             core.ProcessFailed += ProcessFailed;
+            await FollowLookAsync(core);
             core.Navigate("https://terminal.wpfstudio.local/index.html");
             await ready.Task.WaitAsync(TimeSpan.FromSeconds(20), lifetime.Token);
             PumpAsync().Forget();
@@ -158,6 +172,7 @@ public sealed partial class TerminalSurface : ContentControl
                     case "ack": acknowledgement?.TrySetResult(); break;
                     case "input": SendInputAsync(root.GetProperty("data").GetString() ?? "").Forget(); break;
                     case "resize": session.Resize(root.GetProperty("cols").GetInt32(), root.GetProperty("rows").GetInt32()); break;
+                    default: OnHostMessage(root); break;
                 }
             }
             catch (Exception ex) when (ex is JsonException or InvalidOperationException or KeyNotFoundException or System.Runtime.InteropServices.COMException) { }
@@ -219,6 +234,7 @@ public sealed partial class TerminalSurface : ContentControl
         {
             if (Interlocked.Exchange(ref disposed, 1) != 0) return;
             session.Closed -= OnSessionClosed;
+            Host = null;
             lifetime.Cancel(); acknowledgement?.TrySetCanceled();
             ready.TrySetCanceled();
             if (Owner is not null) Owner.Content = null;

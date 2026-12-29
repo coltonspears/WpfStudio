@@ -25,7 +25,7 @@ public static class ApiEditor
 
     private static void SearchableChanged(DependencyObject target, DependencyPropertyChangedEventArgs args)
     {
-        if (target is TextEditor editor && args.NewValue is true) ICSharpCode.AvalonEdit.Search.SearchPanel.Install(editor);
+        if (target is TextEditor editor && args.NewValue is true) Controls.Editor.EditorFind.Install(editor.TextArea);
     }
 
     public static string GetText(DependencyObject target) => (string)target.GetValue(TextProperty);

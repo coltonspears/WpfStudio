@@ -19,7 +19,7 @@ public sealed partial class CommitHistoryViewModel
     private string _searchDescription = "";
 
     public IReadOnlyList<GitChoice<GitHistorySearchKind>> SearchKinds { get; } =
-        [.. new[] { GitHistorySearchKind.Loaded, GitHistorySearchKind.Message, GitHistorySearchKind.Author, GitHistorySearchKind.Path, GitHistorySearchKind.Text }
+        [.. new[] { GitHistorySearchKind.Loaded, GitHistorySearchKind.Message, GitHistorySearchKind.Author, GitHistorySearchKind.Path, GitHistorySearchKind.Lines, GitHistorySearchKind.Text }
             .Select(kind => new GitChoice<GitHistorySearchKind>(kind, GitWorkflow.HistorySearchText(kind)))];
     /// <summary>What the filter box searches: the loaded commits as you type, or all history when Enter is pressed.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(SearchPlaceholder)), NotifyCanExecuteChangedFor(nameof(SearchHistoryCommand))]
@@ -90,6 +90,7 @@ public sealed partial class CommitHistoryViewModel
                 GitHistorySearchKind.Message => $"with \"{text}\" in the message",
                 GitHistorySearchKind.Author => $"by authors matching \"{text}\"",
                 GitHistorySearchKind.Path => $"changing {text} (following renames)",
+                GitHistorySearchKind.Lines => $"changing {text}",
                 _ => $"adding or removing \"{text}\"",
             };
             IsSearchResult = true;
@@ -106,6 +107,18 @@ public sealed partial class CommitHistoryViewModel
         SearchKind = GitHistorySearchKind.Path;
         HistoryFilter = relativePath.Replace('\\', '/');
         if (SearchHistoryCommand.CanExecute(null)) SearchHistoryCommand.ExecuteAsync(null).Forget();
+    }
+
+    /// <summary>Shows every commit that changed lines of a file, wherever they stood in it then.</summary>
+    /// <param name="relativePath">The file's path in the repository.</param>
+    /// <param name="first">The first line in the last commit's version of the file, counted from 1.</param>
+    /// <param name="last">The last line.</param>
+    internal Task ShowLineHistoryAsync(string relativePath, int first, int last)
+    {
+        host.ShowHistoryTab();
+        SearchKind = GitHistorySearchKind.Lines;
+        HistoryFilter = $"{relativePath.Replace('\\', '/')}:{first}-{last}";
+        return SearchHistoryCommand.CanExecute(null) ? SearchHistoryCommand.ExecuteAsync(null) : Task.CompletedTask;
     }
 
     /// <summary>Shows a commit that is not necessarily in the loaded history, such as a stash.</summary>

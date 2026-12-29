@@ -38,23 +38,16 @@
           </Style>
         </DockPanel.Style>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-          <Button Style="{StaticResource StatusButton}" Command="{Binding ShowToolCommand}" CommandParameter="Problems" ToolTip="Errors and warnings — open Problems">
-            <StackPanel Orientation="Horizontal">
-              <c:Glyph Kind="Error" Width="13" Height="13" Margin="0,0,4,0" />
-              <TextBlock Text="{Binding Problems.ErrorCount}" VerticalAlignment="Center" />
-              <c:Glyph Kind="Warning" Width="13" Height="13" Margin="10,0,4,0" />
-              <TextBlock Text="{Binding Problems.WarningCount}" VerticalAlignment="Center" />
-            </StackPanel>
-          </Button>
-          <TextBlock Style="{StaticResource StatusText}" Text="{Binding ActiveDocument.LanguageStatus}" MaxWidth="260" TextTrimming="CharacterEllipsis" ToolTip="{Binding ActiveDocument.LanguageStatus}" />
           <TextBlock Style="{StaticResource StatusText}" Visibility="{Binding ActiveDocument, Converter={StaticResource Presence}}">
             <Run Text="Ln " /><Run Text="{Binding ActiveDocument.State.CaretLine, Mode=OneWay}" /><Run Text=",  Col " /><Run Text="{Binding ActiveDocument.State.CaretColumn, Mode=OneWay}" />
           </TextBlock>
+          <TextBlock Style="{StaticResource StatusText}" Margin="0,0,8,0" Text="{Binding ActiveDocument.SelectionSize}" Visibility="{Binding ActiveDocument.SelectionSize, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
           <fmt:IndentationIndicator xmlns:fmt="clr-namespace:WpfStudio.App.Features.Formatting" VerticalAlignment="Center" Visibility="{Binding ActiveDocument, Converter={StaticResource Presence}}" />
           <fmt:DocumentFormatIndicators xmlns:fmt="clr-namespace:WpfStudio.App.Features.Formatting" VerticalAlignment="Center" Visibility="{Binding ActiveDocument, Converter={StaticResource Presence}}" />
           <TextBlock Style="{StaticResource StatusText}" Text="{Binding ActiveDocument.LanguageLabel}" Visibility="{Binding ActiveDocument, Converter={StaticResource Presence}}" />
         </StackPanel>
-        <StackPanel Orientation="Horizontal">
+        <!-- The messages come last and share what is left, so that a long one ends in an ellipsis. -->
+        <DockPanel>
           <!-- Neither this button nor the branch's is clickable while its popup is open: the click that closes the popup must not open it again. -->
           <Button x:Name="SolutionButton" Style="{StaticResource StatusButton}" Command="{Binding Solutions.ShowCommand}" ToolTip="Switch solution (Ctrl+Alt+O)" AutomationProperties.Name="Switch solution"
                   IsHitTestVisible="{Binding Solutions.IsOpen, Converter={StaticResource Not}}">
@@ -109,10 +102,23 @@
             <c:Glyph Kind="Bug" Width="13" Height="13" Margin="0,0,5,0" />
             <TextBlock Text="Debugging" FontWeight="SemiBold" FontSize="11.5" VerticalAlignment="Center" />
           </StackPanel>
-          <TextBlock Style="{StaticResource StatusText}" Text="{Binding Status}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Status}" />
-        </StackPanel>
+          <c:SharedRow Reserved="220">
+            <TextBlock Style="{StaticResource StatusText}" Text="{Binding Status}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Status}" />
+            <DockPanel>
+              <Button Style="{StaticResource StatusButton}" Command="{Binding ShowToolCommand}" CommandParameter="Problems" ToolTip="Errors and warnings — open Problems">
+                <StackPanel Orientation="Horizontal">
+                  <c:Glyph Kind="Error" Width="13" Height="13" Margin="0,0,4,0" />
+                  <TextBlock Text="{Binding Problems.ErrorCount}" VerticalAlignment="Center" />
+                  <c:Glyph Kind="Warning" Width="13" Height="13" Margin="10,0,4,0" />
+                  <TextBlock Text="{Binding Problems.WarningCount}" VerticalAlignment="Center" />
+                </StackPanel>
+              </Button>
+              <TextBlock Style="{StaticResource StatusText}" Text="{Binding ActiveDocument.LanguageStatus}" TextTrimming="CharacterEllipsis" ToolTip="{Binding ActiveDocument.LanguageStatus}" />
+            </DockPanel>
+          </c:SharedRow>
+        </DockPanel>
       </DockPanel>
-      <ProgressBar Style="{StaticResource ActivityBar}" VerticalAlignment="Top" Visibility="{Binding HasCancellableWork, Converter={StaticResource BooleanToVisibility}}" />
+      <ProgressBar AutomationProperties.Name="Working" Style="{StaticResource ActivityBar}" VerticalAlignment="Top" Visibility="{Binding HasCancellableWork, Converter={StaticResource BooleanToVisibility}}" />
     </Grid>
   </Border>
 </UserControl>

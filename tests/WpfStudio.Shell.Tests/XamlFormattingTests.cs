@@ -46,6 +46,43 @@ public sealed class XamlFormattingTests
     }
 
     [Fact]
+    public async Task FormattingASelectionLeavesTheOtherLinesAlone()
+    {
+        await using var test = new ShellTestContext();
+        const string root = "<Grid xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\">";
+        const string before = root + "\n<Button   Width='1' />\n  <Button   Width='2' />\n<Button   Width='3' />\n</Grid>";
+        await test.Shell.OpenDocumentAsync(await test.CreateFileAsync("Part.xaml", before));
+        var editor = test.Shell.ActiveDocument!;
+        int second = before.IndexOf("Width='2'", StringComparison.Ordinal);
+        editor.State.CaretOffset = second;
+
+        await test.Shell.FormatSelectionCommand.ExecuteAsync(null);
+
+        Assert.StartsWith("Selected lines formatted.", test.Shell.Status);
+        var lines = editor.State.Content.Split('\n');
+        Assert.Equal([root, "<Button   Width='1' />", "<Button   Width='3' />", "</Grid>"], [lines[0], lines[1], lines[^2], lines[^1]]);
+        Assert.Equal("    <Button Width=\"2\" />", string.Join('\n', lines[2..^2]).Replace('\'', '"'));
+    }
+
+    [Theory]
+    [InlineData("one\r\ntwo\r\nthree", 6, 0, 2, 2)]
+    [InlineData("one\r\ntwo\r\nthree", 0, 0, 1, 1)]
+    [InlineData("one\r\ntwo\r\nthree", 6, 5, 2, 3)]
+    [InlineData("one\r\ntwo\r\nthree", 0, 5, 1, 1)] // It ends at the start of the second line, which it does not touch.
+    [InlineData("one\n\nthree", 4, 0, 2, 2)]
+    [InlineData("", 0, 0, 1, 1)]
+    public async Task ASelectionStandsForTheLinesItTouches(string text, int start, int length, int first, int last)
+    {
+        await using var test = new ShellTestContext();
+        await test.Shell.OpenDocumentAsync(await test.CreateFileAsync("Lines.txt", text));
+        var editor = test.Shell.ActiveDocument!;
+        editor.State.CaretOffset = start + length;
+        editor.UpdateSelection(start, length);
+
+        Assert.Equal((first, last), ShellViewModel.SelectedLines(editor));
+    }
+
+    [Fact]
     public async Task StandaloneXamlFormatsCurrentUnsavedTextWithoutWorkerOrAutosave()
     {
         await using var test = new ShellTestContext();

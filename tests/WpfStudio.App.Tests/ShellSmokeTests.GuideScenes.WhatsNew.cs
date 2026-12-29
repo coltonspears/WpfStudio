@@ -451,7 +451,7 @@ public sealed partial class ShellSmokeTests
         GuideTool(stage, "Output").IsSelected = true;
         if (!await shell.CloseWorkspaceAsync()) throw new InvalidOperationException("The shop did not close: " + shell.Status);
         foreach (var path in shell.RecentWorkspaces.Where(path => !path.StartsWith(folder, StringComparison.OrdinalIgnoreCase)).ToArray()) shell.RecentWorkspaces.Remove(path);
-        shell.ClearOutputCommand.Execute(null);
+        shell.OutputLogs.ClearCommand.Execute(null);
         shell.Status = "Ready";
         await Idle();
         return folder;

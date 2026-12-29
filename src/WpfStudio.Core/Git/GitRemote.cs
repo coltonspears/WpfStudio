@@ -63,17 +63,18 @@ public sealed partial record GitRemote(GitHost Host, string WebUrl, string Name)
         _ => $"{WebUrl}/commit/{commit}"
     };
 
-    /// <summary>A file at a commit or branch, scrolled to a 1-based line when given.</summary>
-    public string FileUrl(string version, string relativePath, int? line = null, bool versionIsBranch = false)
+    /// <summary>A file at a commit or branch, scrolled to a 1-based line when given, or with the lines up to <paramref name="lastLine"/> marked.</summary>
+    public string FileUrl(string version, string relativePath, int? line = null, bool versionIsBranch = false, int? lastLine = null)
     {
         var path = string.Join('/', relativePath.Replace('\\', '/').Split('/').Select(Uri.EscapeDataString));
+        int? last = lastLine > line ? lastLine : null;
         return Host switch
         {
             GitHost.AzureDevOps => $"{WebUrl}?path=/{path}&version={(versionIsBranch ? "GB" : "GC")}{Uri.EscapeDataString(version)}"
-                + (line is { } l ? $"&line={l}&lineEnd={l + 1}&lineStartColumn=1&lineEndColumn=1&lineStyle=plain&_a=contents" : "&_a=contents"),
-            GitHost.GitLab => $"{WebUrl}/-/blob/{version}/{path}" + (line is { } g ? $"#L{g}" : ""),
-            GitHost.Bitbucket => $"{WebUrl}/src/{version}/{path}" + (line is { } b ? $"#lines-{b}" : ""),
-            _ => $"{WebUrl}/blob/{version}/{path}" + (line is { } h ? $"#L{h}" : "")
+                + (line is { } l ? $"&line={l}&lineEnd={(last ?? l) + 1}&lineStartColumn=1&lineEndColumn=1&lineStyle=plain&_a=contents" : "&_a=contents"),
+            GitHost.GitLab => $"{WebUrl}/-/blob/{version}/{path}" + (line is { } g ? $"#L{g}" + (last is null ? "" : $"-{last}") : ""),
+            GitHost.Bitbucket => $"{WebUrl}/src/{version}/{path}" + (line is { } b ? $"#lines-{b}" + (last is null ? "" : $":{last}") : ""),
+            _ => $"{WebUrl}/blob/{version}/{path}" + (line is { } h ? $"#L{h}" + (last is null ? "" : $"-L{last}") : "")
         };
     }
 

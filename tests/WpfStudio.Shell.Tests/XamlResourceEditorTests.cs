@@ -212,6 +212,35 @@ public sealed class XamlResourceEditorTests
     }
 
     [Theory]
+    [InlineData("<Window />", "<Window Title=\"x\" />", false)]
+    [InlineData("<?xml version=\"1.0\"?>\n<!-- <Application> -->\n<ui:MetroWindow />", "<ui:MetroWindow Tag=\"x\" />", false)]
+    [InlineData("<UserControl />", "<UserControl", false)]
+    [InlineData("<ResourceDictionary />", "<ResourceDictionary Source=\"x\" />", true)]
+    [InlineData("<prism:PrismApplication />", "<prism:PrismApplication Tag=\"x\" />", true)]
+    [InlineData("<local:Shared />", "<local:Shared Tag=\"x\" />", true)]
+    [InlineData("<UserControl />", "<ResourceDictionary />", true)]
+    [InlineData("<ResourceDictionary />", "<UserControl />", true)]
+    [InlineData("<UserControl />", "", true)]
+    public async Task OnlyAnEditThatOthersCanSeeConcernsThem(string before, string after, bool concernsOthers)
+    {
+        await using var test = new ShellTestContext();
+        var edited = await test.Store.OpenAsync(await test.CreateFileAsync("Edited.xaml", before));
+        var other = await test.Store.OpenAsync(await test.CreateFileAsync("Other.xaml", "<Page />"));
+        var resources = new XamlResourceContext();
+        resources.SetOpenDocuments([edited, other]);
+        var generation = resources.Capture().Generation;
+        int changes = 0;
+        resources.Changed += (_, _) => changes++;
+
+        edited.Content = after;
+        resources.SetOpenDocuments([edited, other], edited);
+
+        Assert.Equal(concernsOthers ? 1 : 0, changes);
+        Assert.Equal(!concernsOthers, resources.IsCurrent(generation));
+        Assert.Equal(after, resources.Capture().Overlays[0].Text);
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task SpellingFixValidatesResourcePrerequisiteWithoutOpeningEditingOrUndoingIt(bool alreadyOpen)
@@ -308,13 +337,6 @@ public sealed class XamlResourceEditorTests
             <TextBlock Text="{Binding Source={StaticResource Current}, Path={{member}}}" />
         </UserControl>
         """;
-
-    private static async Task UntilAsync(Func<bool> condition)
-    {
-        // Only against a hang: on a busy machine a file event and the scan it starts have taken longer than twenty seconds.
-        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(1));
-        while (!condition()) await Task.Delay(30, timeout.Token);
-    }
 
     private sealed class HeldDispatcher : IUiDispatcher
     {

@@ -7,6 +7,7 @@ var input = Console.OpenStandardInput();
 var output = Console.OpenStandardOutput();
 var continues = 0;
 var applied = 0;
+var stops = 0;
 const string NetcoredbgCapabilities = """{"supportsConfigurationDoneRequest":true,"supportsFunctionBreakpoints":true,"supportsConditionalBreakpoints":true,"supportsSetVariable":true,"supportsSetExpression":true,"supportsExceptionInfoRequest":true,"supportsExceptionFilterOptions":true,"exceptionBreakpointFilters":[{"filter":"all","label":"all"},{"filter":"user-unhandled","label":"user-unhandled"}]}""";
 const string BreakpointMovedAway = """{"reason":"changed","breakpoint":{"id":100,"verified":false,"message":"moved away","line":40,"source":{"path":"C:\\src\\Program.cs"}}}""";
 
@@ -145,6 +146,43 @@ while (ReadFrame(input) is { } request)
             Reply(sequence);
             EventWith("breakpoint", """{"breakpoint":[1]}""");
             EventWith("stopped", """{"reason":"exception","threadId":"seven","hitBreakpointIds":"none"}""");
+            break;
+        // A program that is stepped through: Main, a line further, into Order.Add, back out, and into another call of it.
+        case ("walk", "configurationDone" or "next" or "stepIn" or "stepOut"):
+            stops++;
+            Reply(sequence);
+            EventWith("stopped", """{"reason":"step","threadId":7}""");
+            break;
+        case ("walk", "threads"):
+            Answer(sequence, """{"threads":[{"id":7,"name":"Main Thread"}]}""");
+            break;
+        case ("walk", "stackTrace"):
+            Answer(sequence, stops is 3 or 5
+                ? """{"stackFrames":[{"id":2,"name":"Order.Add","line":0},{"id":1,"name":"Program.Main","line":0}]}"""
+                : """{"stackFrames":[{"id":1,"name":"Program.Main","line":0}]}""");
+            break;
+        case ("walk", "scopes"):
+            Answer(sequence, $$"""{"scopes":[{"name":"Locals","variablesReference":{{stops * 1000 + request.GetProperty("arguments").GetProperty("frameId").GetInt32()}}}]}""");
+            break;
+        case ("walk", "variables"):
+        {
+            // A reference is another one at every stop, as those of a real program can be.
+            string Row(string name, object value, int member = 0) => $$"""{"name":"{{name}}","value":"{{value}}","type":"int","variablesReference":{{(member == 0 ? 0 : stops * 1000 + member)}}}""";
+            var reference = request.GetProperty("arguments").GetProperty("variablesReference").GetInt32();
+            var rows = (reference - stops * 1000) switch
+            {
+                1 => stops == 1 ? [Row("total", 1), Row("order", "{Order}", 10)] : new[] { Row("found", true), Row("total", 2), Row("order", "{Order}", 10) },
+                2 => [Row("item", stops)],
+                10 => [Row("Name", "a"), Row("Lines", "{List}", 20)],
+                20 => [Row("Count", stops >= 4 ? 3 : 1)],
+                _ => Array.Empty<string>(),
+            };
+            Answer(sequence, $$"""{"variables":[{{string.Join(',', rows)}}]}""");
+            break;
+        }
+        case ("walk", "evaluate"):
+            if (stops is 3 or 5 && request.GetProperty("arguments").GetProperty("frameId").GetInt32() == 2) Reply(sequence, success: false, message: "not in this frame");
+            else Answer(sequence, $$"""{"result":"{{Math.Min(stops, 2)}}","type":"int","variablesReference":0}""");
             break;
         case ("no-body-events", "configurationDone"):
             Reply(sequence);

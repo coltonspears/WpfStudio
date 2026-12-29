@@ -5,7 +5,9 @@ using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using WpfStudio.App.Controls.Editor;
 using WpfStudio.App.Features.Documents;
+using WpfStudio.App.Features.Output;
 using WpfStudio.App.Services;
 using WpfStudio.App.Features.Workbench;
 using WpfStudio.Contracts;
@@ -64,7 +66,9 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         _performance = tools.Performance;
         Network = tools.Network; Symbols = tools.Symbols;
         _updateLauncher = tools.UpdateLauncher; Updates = new(tools.Updates, this, dispatcher);
+        OutputLogs = new(location => GuardAsync(() => NavigateAsync(location.Path, location.Line, location.Column)));
         Explorer = new(this, Projects, _desktop, _clipboard); WpfExplorer = new(); AutoSave = new(this, store, Editor, dispatcher, messenger); Breakpoints = new(this, Debugger, messenger);
+        InitializeLineFollowing();
         // The group picker and the breakpoint settings are overlays as well, which the designer's native preview must not cover.
         FileGroups.Picker.PropertyChanged += OverlayFormChanged; Breakpoints.Settings.PropertyChanged += OverlayFormChanged;
         Images = new(dispatcher, tools.WatchOpenDocuments, path => RelatedFileLocator.LocationFor(path, WorkspaceRoot), ReportBackgroundFault, _lifetime.Token);
@@ -116,18 +120,25 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
     public event Action? LayoutRestoreRequested;
 
     [ObservableProperty, NotifyPropertyChangedFor(nameof(WindowTitle), nameof(HasWorkspace))] public partial WorkspaceSnapshot? Workspace { get; set; }
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(SaveCommand))] public partial EditorViewModel? ActiveDocument { get; set; }
+    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(SaveCommand), nameof(SaveAsIsCommand))] public partial EditorViewModel? ActiveDocument { get; set; }
     [ObservableProperty] public partial string? ActiveWorkbench { get; set; }
     [ObservableProperty] public partial WorkspaceProject? StartupProject { get; set; }
     [ObservableProperty] public partial NavigationResult? SelectedSearchResult { get; set; }
     [ObservableProperty] public partial string Status { get; set; } = "Ready";
-    [ObservableProperty] public partial string Output { get; set; } = "";
+    /// <summary>The Output pane, with a log for each kind of operation.</summary>
+    public OutputViewModel OutputLogs { get; }
+    /// <summary>Everything in the Output pane.</summary>
+    public string Output => OutputLogs.All.Text;
     /// <summary>True while a build, run, launch, load or reload holds the gate. A reload holds it too, so this alone answers "may another one start".</summary>
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(CancelOperationCommand), nameof(BuildCommand), nameof(RestoreCommand), nameof(RebuildCommand), nameof(CleanCommand), nameof(RunCommand), nameof(TestCommand), nameof(RunTestAtCaretCommand), nameof(DebugTestAtCaretCommand),
         nameof(BuildSelectedCommand), nameof(RebuildSelectedCommand), nameof(CleanSelectedCommand), nameof(RestoreSelectedCommand), nameof(DebugCommand), nameof(RunWithInspectionCommand), nameof(DebugWithInspectionCommand), nameof(ReloadWorkspaceCommand))]
     [NotifyPropertyChangedFor(nameof(HasCancellableWork))]
     public partial bool IsBusy { get; private set; }
-    partial void OnIsBusyChanged(bool value) => Tests.IsHostBusy = value;
+    partial void OnIsBusyChanged(bool value)
+    {
+        Tests.IsHostBusy = value;
+        if (!value) IsBuilding = false;
+    }
     /// <summary>The solution is open, and the language worker is still reading its projects: completion, navigation and reference counts are to come. Nothing else waits for it.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasCancellableWork))]
@@ -161,8 +172,16 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
     [RelayCommand] private void ToggleCodeLens() { ShowCodeLens = !ShowCodeLens; Status = ShowCodeLens ? "Reference counts shown" : "Reference counts hidden"; }
     [RelayCommand] private void ToggleInlineBlame() { ShowInlineBlame = !ShowInlineBlame; Status = ShowInlineBlame ? "Git history shown above C# members" : "Git history above members hidden"; }
     [RelayCommand] private void ToggleInlayHints() { ShowInlayHints = !ShowInlayHints; Status = ShowInlayHints ? "Inline hints shown" : "Inline hints hidden"; }
-    [RelayCommand] private void CollapseAll() => ActiveDocument?.SetAllFolded(true);
-    [RelayCommand] private void ExpandAll() => ActiveDocument?.SetAllFolded(false);
+
+    [RelayCommand]
+    private void CollapseToDefinitions() => ActiveDocument?.Fold(FoldScope.Bodies);
+
+    [RelayCommand]
+    private void CollapseAll() => ActiveDocument?.Fold(FoldScope.Everything);
+
+    [RelayCommand]
+    private void ExpandAll() => ActiveDocument?.Fold(FoldScope.Nothing);
+
     /// <summary>The solution's name and the program's. An administrator's window says so: programs it starts run as administrator too, and what works from it may not from another.</summary>
     public string WindowTitle => (Workspace == null ? "WpfStudio" : $"{Path.GetFileNameWithoutExtension(Workspace.Path)} — WpfStudio") + (PrivilegeLevel.IsElevated ? " (Administrator)" : "");
     public bool HasWorkspace => Workspace != null;
@@ -196,20 +215,7 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
     {
         var updated = Updates.Start(arguments);
         var settings = await _settings.LoadAsync();
-        ThemeName = settings.Theme;
-        ShowInlayHints = settings.ShowInlayHints;
-        ShowInlineBlame = settings.ShowInlineBlame;
-        ShowCodeLens = settings.ShowCodeLens;
-        ExternalChanges.AutoReloadUnchangedFiles = settings.AutoReloadUnchangedFiles;
-        ShowQuickInfo = settings.ShowQuickInfo;
-        Explorer.NestRelatedFiles = settings.NestRelatedFiles;
-        Editor.Load(settings.Editor);
-        CodeAssist.Load(settings.CodeAssist);
-        LoadDebuggingSettings(settings.Debugging);
-        Network.Load(settings.Network ?? new());
-        Symbols.Load(settings.Symbols ?? new());
-        Configuration = settings.Configuration;
-        ReopenLastWorkspace = settings.ReopenLastWorkspace;
+        ApplySettings(settings);
         foreach (var recent in settings.RecentWorkspaces.Where(File.Exists)) RecentWorkspaces.Add(recent);
         _initialized = true; AutoSave.IsEnabled = true;
         // The MCP server starts only if Settings › Agents left it on; why it could not start is shown on that page.
@@ -218,7 +224,8 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         CodingAgents.InitializeAsync().Forget(ReportBackgroundFault);
         // Personal tasks are there before any workspace opens; a workspace load reads its own tasks again.
         await GuardAsync(Tasks.ReloadAsync);
-        var requested = arguments.FirstOrDefault(a => File.Exists(a) && ProjectDiscovery.IsWorkspaceFile(a));
+        var asked = await Task.Run(() => OpenPaths.Plan(arguments.Where(argument => File.Exists(argument) || Directory.Exists(argument)), null, []), _lifetime.Token);
+        var requested = asked.Workspace;
         // A start is a fresh one, on the Start page, unless Settings say otherwise. A restart for an update goes on where it was interrupted.
         var restoring = requested == null && (settings.ReopenLastWorkspace || updated != null) && settings.WorkspacePath != null && File.Exists(settings.WorkspacePath);
         // Read the previous session's files while the language worker loads; tabs still open in their saved order afterwards.
@@ -232,6 +239,7 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
             StartupProject = Projects.FirstOrDefault(p => p.ProjectPath == settings.StartupProject) ?? StartupProject;
             foreach (var path in settings.OpenDocuments.Where(File.Exists)) await GuardAsync(() => OpenDocumentAsync(path));
         }
+        await OpenFilesAsync(asked);
         foreach (var state in await Task.WhenAll(prefetched))
             if (state != null && !Documents.Any(d => ReferenceEquals(d.State, state))) _store.Close(state);
         await DocumentSessions.RecoverPreviousSessionAsync();
@@ -301,6 +309,11 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         null or { IsFolder: true } => Task.CompletedTask,
         _ => GuardAsync(() => OpenDocumentAsync(node.Path))
     };
+    /// <summary>A click on a file, where the user has asked for it to show the file. The next click does not wait for the file of this one.</summary>
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private Task PreviewNodeAsync(ExplorerNode? node) => Editor.PreviewOnClick && node is { Kind: ExplorerNodeKind.File, IsFolder: false }
+        ? GuardAsync(() => DocumentSessions.PreviewDocumentAsync(node.Path))
+        : Task.CompletedTask;
     /// <summary>A package opens the package manager for its project and a project reference opens that project file. Assemblies and frameworks have no source to open.</summary>
     private async Task OpenDependencyAsync(ExplorerNode node)
     {
@@ -350,18 +363,36 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
     private IEnumerable<WorkspaceDiagnostic> CurrentEditorDiagnostics(bool xamlOnly = false) => Documents
         .Where(editor => (!xamlOnly || editor.IsXaml) && (XamlAnalysis.XamlContextsAvailable || !editor.IsXaml))
         .Where(editor => !editor.IsXaml || !XamlAnalysis.CoversEditor(editor))
-        .SelectMany(editor => editor.Diagnostics);
+        .SelectMany(editor => editor.Diagnostics.Select(WithProject));
     private IEnumerable<WorkspaceDiagnostic> CurrentWpfIndexDiagnostics() => (WpfExplorer.Index?.Diagnostics ?? []).Where(issue =>
         !XamlAnalysis.IsIndexDiagnosticStale(issue) && (issue.Path is null || _store.Find(issue.Path) is not { } document ||
          (WpfExplorer.Index!.Texts.TryGetValue(issue.Path, out var indexed) && indexed == document.Content)) &&
         (issue.Id != "XAML001" || !Documents.Any(editor => editor.State.Path.Equals(issue.Path, StringComparison.OrdinalIgnoreCase) &&
             editor.Diagnostics.Any(diagnostic => diagnostic.Id == "XAMLSYNTAX001"))));
+    // The project of each file, made anew for each snapshot: the diagnostics are listed again after every edit.
+    private (WorkspaceSnapshot Snapshot, Dictionary<string, WorkspaceProject> Owners)? _fileOwners;
+    /// <summary>An open file is analyzed on its own, so what is found there does not say which project it is in.</summary>
+    private WorkspaceDiagnostic WithProject(WorkspaceDiagnostic diagnostic)
+    {
+        if (diagnostic.ProjectName is not null || diagnostic.Path is null || Workspace is not { } workspace) return diagnostic;
+        if (!ReferenceEquals(_fileOwners?.Snapshot, workspace))
+        {
+            var owners = new Dictionary<string, WorkspaceProject>(StringComparer.OrdinalIgnoreCase);
+            foreach (var project in workspace.Projects)
+                foreach (var file in project.Files)
+                    owners.TryAdd(file.Path, project);
+            _fileOwners = (workspace, owners);
+        }
+        return _fileOwners!.Value.Owners.TryGetValue(diagnostic.Path, out var owner)
+            ? diagnostic with { ProjectPath = diagnostic.ProjectPath ?? owner.ProjectPath, ProjectName = ProjectNames.Shown(owner).Name }
+            : diagnostic;
+    }
     private void RefreshWpfIssues()
     {
         WpfExplorer.SetIssues(CurrentWpfIndexDiagnostics().Concat(XamlAnalysis.CurrentProjectDiagnostics()).Concat(CurrentEditorDiagnostics(xamlOnly: true)).Distinct());
     }
     [RelayCommand] private Task FindReferencesAsync() => GuardAsync(FindLanguageSymbolReferencesAsync);
-    [RelayCommand] private Task FormatAsync() => GuardAsync(FormatActiveDocumentAsync);
+    [RelayCommand] private Task FormatAsync() => GuardAsync(() => FormatActiveDocumentAsync());
     [RelayCommand] private Task RenameSymbolAsync() => GuardAsync(RenameLanguageSymbolAsync);
     [RelayCommand] private Task UndoWorkspaceEditAsync() => GuardAsync(async () =>
     {
@@ -601,28 +632,26 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
     }
     [RelayCommand] private void SaveLayout() { LayoutSaveRequested?.Invoke(); Status = "Layout saved"; }
     [RelayCommand] private void ResetLayout() => LayoutResetRequested?.Invoke();
-    [RelayCommand] private void ClearOutput() => Output = "";
-    public void AppendOutput(string line)
-    {
-        if (string.IsNullOrEmpty(line)) return;
-        Output += line + Environment.NewLine;
-        if (Output.Length > 250_000) Output = Output[^200_000..];
-    }
+    public void AppendOutput(string line) => AppendOutput(line, OutputSources.General);
+    public void AppendOutput(string line, string source) => OutputLogs.Append(line, source);
     public async Task<bool> TryCloseAsync()
     {
         if (IsPreviewOpen) { Status = "Apply or cancel the open change preview before closing"; return false; }
         using var holdAutoSave = await AutoSave.SuspendAsync();
         if (!await Database.ConfirmCloseAllAsync()) return false;
         if (!await CodingAgents.ConfirmEndSessionsAsync(null, exiting: true)) return false;
+        var discarded = new List<EditorViewModel>();
         foreach (var doc in Documents.Where(d => d.State.IsDirty).ToArray())
         {
             var decision = await _dialogs.AskSaveAsync(doc.State.Name);
             if (decision == SaveDecision.Cancel) return false;
             if (decision == SaveDecision.Save && !await SaveDocumentAsync(doc)) return false;
+            if (decision == SaveDecision.Discard) discarded.Add(doc);
         }
         // Closing for good: documents whose edits were discarded must never be saved afterwards.
         AutoSave.Stop();
         WorkspaceLifecycle.Stop();
+        await SaveFollowedLinesAsync(discarded);
         LayoutSaveRequested?.Invoke(); await SaveSettingsAsync();
         await _referenceCounts.SaveAsync();
         await Database.CompleteCloseAsync();
@@ -631,7 +660,7 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         foreach (var doc in Documents) await _store.DeleteRecoveryAsync(doc.State.Path);
         return true;
     }
-    private Task SaveSettingsAsync() => _settings.SaveAsync(new StudioSettings { RecentWorkspaces = RecentWorkspaces.ToList(), OpenDocuments = OpenTabs.Select(tab => tab.ContentId).ToList(), WorkspacePath = Workspace?.Path, ReopenLastWorkspace = ReopenLastWorkspace, Configuration = Configuration, StartupProject = StartupProject?.ProjectPath, Theme = ThemeName, ShowInlayHints = ShowInlayHints, ShowInlineBlame = ShowInlineBlame, ShowCodeLens = ShowCodeLens, AutoReloadUnchangedFiles = ExternalChanges.AutoReloadUnchangedFiles, ShowQuickInfo = ShowQuickInfo, NestRelatedFiles = Explorer.NestRelatedFiles, Editor = Editor.ToSettings(), CodeAssist = CodeAssist.ToSettings(), Debugging = DebuggingSettings(), Network = Network.ToSettings(), Symbols = Symbols.ToSettings() });
+    private Task SaveSettingsAsync() => _settings.SaveAsync(CurrentSettings());
     private async Task GuardAsync(Func<Task> action)
     {
         try { await action(); }
@@ -653,6 +682,8 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         FileGroups.Picker.PropertyChanged -= OverlayFormChanged; Breakpoints.Settings.PropertyChanged -= OverlayFormChanged;
         Breakpoints.Dispose();
         BranchStatus.Dispose();
+        Explorer.Post = null;
+        Explorer.StopWatchingFolder();
         await CloseShowcasesAsync();
         Solutions.Dispose();
         Features.Dispose();

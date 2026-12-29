@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using WpfStudio.App.Features.Updates;
 using WpfStudio.App.Features.Workbench;
 using WpfStudio.Core.Documents;
 
@@ -41,11 +42,17 @@ public sealed partial class ShellViewModel
     public string RuntimeDescription { get; } = $"{RuntimeInformation.FrameworkDescription} · {RuntimeInformation.ProcessArchitecture}";
     public string OperatingSystemDescription { get; } = RuntimeInformation.OSDescription;
     public string DataFolder => _paths.DataDirectory;
-    public IReadOnlyList<ReleaseNote> ReleaseNotes => ReleaseNoteCatalog.All;
+    public WhatsNewViewModel WhatsNew => field ??= new();
     /// <summary>Version, runtime and OS in one block for bug reports.</summary>
     public string AboutText => $"WpfStudio {ProductVersion}{(BuildCommit.Length > 0 ? " (" + BuildCommit + ")" : "")}\n{RuntimeDescription}\n{OperatingSystemDescription}\nSDK: {Workspace?.SdkVersion ?? "no workspace open"}";
     [RelayCommand] private void ShowAbout() { IsWhatsNewPage = false; IsUpdatesPage = false; OnPropertyChanged(nameof(AboutText)); IsAboutOpen = true; }
-    [RelayCommand] private void ShowWhatsNew() { IsUpdatesPage = false; IsWhatsNewPage = true; IsAboutOpen = true; }
+    [RelayCommand] private void ShowWhatsNew()
+    {
+        WhatsNew.Filter = "";
+        IsUpdatesPage = false;
+        IsWhatsNewPage = true;
+        IsAboutOpen = true;
+    }
     [RelayCommand] private void CloseAbout() => IsAboutOpen = false;
     /// <summary>
     /// Shows what the IDE and the language worker measured since the last report, and starts counting again: reproduce

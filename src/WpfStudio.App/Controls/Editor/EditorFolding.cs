@@ -81,12 +81,32 @@ internal sealed class EditorFolding
         if (_hoveredFold is { } hovered && !_manager.AllFoldings.Contains(hovered)) SetHoveredFold(null);
     }
 
-    public void SetAllFolded(bool folded)
+    public void Fold(FoldScope scope)
     {
         if (_manager is null) return;
         Update();
-        foreach (var section in _manager.AllFoldings) section.IsFolded = folded;
-        if (folded) _owner.TextArea.Caret.BringCaretToView();
+        if (scope == FoldScope.Bodies)
+        {
+            FoldBodies(_manager);
+        }
+        else
+        {
+            foreach (var section in _manager.AllFoldings) section.IsFolded = scope == FoldScope.Everything;
+        }
+        if (scope != FoldScope.Nothing) _owner.TextArea.Caret.BringCaretToView();
+    }
+
+    private void FoldBodies(FoldingManager manager)
+    {
+        var regions = manager.AllFoldings.Select(section => new FoldRegion(section.StartOffset, section.EndOffset, section.Title ?? "")).ToList();
+        var folds = _owner.ViewModel?.State.Extension switch
+        {
+            ".cs" => DefinitionFolds.OfCSharp(_owner.Text, regions),
+            ".sln" => regions,
+            _ => DefinitionFolds.OfXml(regions)
+        };
+        var folded = folds.Select(region => (region.Start, region.End)).ToHashSet();
+        foreach (var section in manager.AllFoldings) section.IsFolded = folded.Contains((section.StartOffset, section.EndOffset));
     }
 
     /// <summary>
@@ -356,5 +376,5 @@ internal sealed class EditorFolding
         }
     }
 
-    private sealed class FoldedBlockElement(int documentLength, UIElement element) : InlineObjectElement(documentLength, element);
+    private sealed class FoldedBlockElement(int documentLength, UIElement element) : BaselineElement(documentLength, element);
 }
