@@ -112,6 +112,8 @@ public sealed class Glyph : FrameworkElement
         ["SplitView"] = new(Parse("M3,2.75 H13 C13.7,2.75 14.25,3.3 14.25,4 V12 C14.25,12.7 13.7,13.25 13,13.25 H3 C2.3,13.25 1.75,12.7 1.75,12 V4 C1.75,3.3 2.3,2.75 3,2.75 Z M8,2.75 V13.25"), null),
         ["InlineView"] = new(Parse("M3,2.75 H13 C13.7,2.75 14.25,3.3 14.25,4 V12 C14.25,12.7 13.7,13.25 13,13.25 H3 C2.3,13.25 1.75,12.7 1.75,12 V4 C1.75,3.3 2.3,2.75 3,2.75 Z M4.5,6 H11.5 M4.5,8 H11.5 M4.5,10 H9"), null),
         ["Expand"] = new(Parse("M5,5.5 L8,2.5 L11,5.5 M5,10.5 L8,13.5 L11,10.5 M8,2.5 V13.5"), null),
+        // The sign for a typed space.
+        ["WhiteSpace"] = new(Parse("M2.75,6.25 V10.25 H13.25 V6.25"), null),
         ["Diff"] = new(Parse("M5,2.5 V8.5 M2,5.5 H8 M8,11.5 H14 M3.5,13.5 L12.5,2.5"), null),
         // Two branch tips and the arrow that brings one into the other.
         ["PullRequest"] = new(Parse("M2.5,3.75 A1.5,1.5 0 1 0 5.5,3.75 A1.5,1.5 0 1 0 2.5,3.75 Z M2.5,12.25 A1.5,1.5 0 1 0 5.5,12.25 A1.5,1.5 0 1 0 2.5,12.25 Z M10.5,12.25 A1.5,1.5 0 1 0 13.5,12.25 A1.5,1.5 0 1 0 10.5,12.25 Z M4,5.25 V10.75 M12,10.75 V6.25 C12,4.9 11.1,3.75 9.75,3.75 H7.75 M9.25,2.25 L7.75,3.75 L9.25,5.25"), null),

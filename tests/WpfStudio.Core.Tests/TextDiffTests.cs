@@ -23,6 +23,23 @@ public sealed class TextDiffTests
     }
 
     [Fact]
+    public void WhiteSpaceCanBeLeftOutOfTheComparison()
+    {
+        const string before = "if (ready)\nRun(1,  2);\nreturn a;\n", after = "if (ready)\t\n    Run(1, 2);\n    return  b;\n\n";
+        Assert.Equal(3, TextDiff.Compute(before, after).RemovedLines);
+        var diff = TextDiff.Compute(before, after, ignoreWhitespace: true);
+        Assert.Equal([DiffRowKind.Unchanged, DiffRowKind.Unchanged, DiffRowKind.Modified, DiffRowKind.Added], diff.Rows.Select(row => row.Kind));
+        Assert.Equal(("Run(1,  2);", "    Run(1, 2);"), (diff.Rows[1].OldText, diff.Rows[1].NewText));
+        // Only the word that changed is marked, not the indentation in front of it.
+        var changed = diff.Rows[2];
+        Assert.Equal("a", changed.OldText.Substring(changed.OldSpans[0].Start, changed.OldSpans[0].Length));
+        var span = Assert.Single(changed.NewSpans);
+        Assert.Equal("b", changed.NewText.Substring(span.Start, span.Length));
+        // Words joined or taken apart are a change.
+        Assert.False(TextDiff.Compute("a b", "ab", ignoreWhitespace: true).IsIdentical);
+    }
+
+    [Fact]
     public void InsertionKeepsSurroundingLineNumbersAligned()
     {
         var diff = TextDiff.Compute("class A\n{\n}\n", "class A\n{\n    int x;\n    int y;\n}\n");

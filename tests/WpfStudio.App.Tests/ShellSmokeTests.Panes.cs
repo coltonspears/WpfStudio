@@ -245,5 +245,13 @@ public sealed partial class ShellSmokeTests
         await UntilAsync(() => view.Diff is { OldLineCount: 1 });
         await Task.Delay(500);
         Assert.Equal(1, view.Diff!.OldLineCount);
+
+        // Indentation alone stops being a change when white space is ignored, and is one again afterwards.
+        view.After = "  old";
+        await UntilAsync(() => view.Diff is { IsIdentical: false } diff && diff.Rows[0].NewText == "  old");
+        view.IgnoreWhitespace = true;
+        await UntilAsync(() => view.Diff is { IsIdentical: true });
+        view.IgnoreWhitespace = false;
+        await UntilAsync(() => view.Diff is { IsIdentical: false });
     }
 }
