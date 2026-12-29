@@ -15,11 +15,12 @@ internal sealed class LentHeights(Func<double> available)
     // The height each group had before, and the one it was given.
     private readonly Dictionary<LayoutAnchorablePane, (GridLength Before, double Given)> _lent = [];
 
-    /// <summary>Room for a few tasks and the New task form beside them, for a failure and the tests around it, or for a picture of the page. 0 for no wish.</summary>
+    /// <summary>Room for a few tasks and the New task form beside them, for a query and what it found, for a failure and the tests around it, or for a picture of the page. 0 for no wish.</summary>
     private static double Wanted(string? id) => id switch
     {
         Workbenches.Tasks or Workbenches.Tests => 340,
         Workbenches.Debugger => 320,
+        Workbenches.Database => 360,
         Workbenches.Designer => 500,
         Workbenches.LiveInspection => 420,
         _ => 0,
