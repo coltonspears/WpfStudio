@@ -67,6 +67,9 @@ public sealed partial class EditorSurface : TextEditor
         _bookmarkMargin = new BookmarkMargin(this); TextArea.LeftMargins.Insert(0, _bookmarkMargin);
         _diagnostics = new DiagnosticRenderer(this); TextArea.TextView.BackgroundRenderers.Add(_diagnostics);
         TextArea.TextView.LineTransformers.Add(_semantic);
+        Brackets = new BracketColorizer(this);
+        TextArea.TextView.LineTransformers.Add(Brackets);
+        TextArea.TextView.LineTransformers.Add(new TaskWordColorizer(this));
         _hints = new InlayHintGenerator(this); TextArea.TextView.ElementGenerators.Add(_hints);
         WpfStudio.App.Features.XamlColours.XamlColourAdorner.Install(this);
         _annotations = new EditorAnnotations(this);
@@ -116,6 +119,7 @@ public sealed partial class EditorSurface : TextEditor
     public EditorViewModel? ViewModel { get => (EditorViewModel?)GetValue(ViewModelProperty); set => SetValue(ViewModelProperty, value); }
     /// <summary>The model this control is attached to. It differs from <see cref="ViewModel"/> while a change of tab is under way.</summary>
     internal EditorViewModel? AttachedModel => _attached;
+    internal BracketColorizer Brackets { get; }
     internal EditorLineSuggestion LineSuggestion => _lineSuggestion;
     internal Task CommitCompletionAsync(Func<CancellationToken, Task<(long Version, TextEdit Edit)>> resolve, string? punctuation = null) => _completion.CommitAsync(resolve, punctuation);
     internal void CancelCompletion() { _completion.CancelPending(); _completion.CancelRequest(); _completion.CloseWindow(); }
@@ -158,6 +162,7 @@ public sealed partial class EditorSurface : TextEditor
         _hints.Enabled = ViewModel.ShowInlayHints;
         ApplyDecorations();
         _folding.Install();
+        Brackets.Update();
         _annotations.UpdateChangeMargin(); _annotations.ReserveCodeLens();
         _guides.Refresh();
         _syncing = false; Navigate();
@@ -192,6 +197,7 @@ public sealed partial class EditorSurface : TextEditor
         }
         if (_trackedDocument != null) { _trackedDocument.Changed -= OnDocumentChanged; _trackedDocument = null; }
         _semantic.Clear(); _hints.Clear(); _annotations.ClearCodeLens();
+        Brackets.Clear();
         _attached = null;
     }
     private void StateChanged(object? sender, PropertyChangedEventArgs args)
@@ -319,6 +325,7 @@ public sealed partial class EditorSurface : TextEditor
     {
         _annotations.CloseChangePopup(); // Its line numbers describe the text before this edit.
         _semantic.Shift(e.Offset, e.RemovalLength, e.InsertionLength);
+        Brackets.Shift(e.Offset, e.RemovalLength, e.InsertionLength);
         _hints.Shift(e.Offset, e.RemovalLength, e.InsertionLength);
         _annotations.ShiftCodeLens(e.Offset, e.RemovalLength, e.InsertionLength);
         _folding.ScheduleUpdate();

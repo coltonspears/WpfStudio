@@ -33,6 +33,17 @@ internal static class WpfTest
         await completion.Task.WaitAsync(TimeSpan.FromMinutes(1));
     }
 
+    /// <summary>As the other one, for a test that waits: what follows an await runs on the same thread.</summary>
+    public static Task RunAsync(Func<Task> test) => RunAsync(() =>
+    {
+        SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext());
+        var frame = new DispatcherFrame();
+        var running = test();
+        running.ContinueWith(_ => frame.Continue = false, TaskScheduler.FromCurrentSynchronizationContext());
+        Dispatcher.PushFrame(frame);
+        running.GetAwaiter().GetResult();
+    });
+
     /// <summary>Lets everything that is queued on this thread run, down to and including <paramref name="priority"/>.</summary>
     public static void Settle(DispatcherPriority priority = DispatcherPriority.ContextIdle) => Dispatcher.CurrentDispatcher.Invoke(() => { }, priority);
 }

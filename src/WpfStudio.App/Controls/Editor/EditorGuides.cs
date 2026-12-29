@@ -29,6 +29,7 @@ internal sealed class EditorGuides : IBackgroundRenderer
         owner.TextArea.Caret.PositionChanged += (_, _) => UpdateBrackets();
         // An edit that leaves the caret where it is, such as Delete or a replacement elsewhere, still moves the brackets after it.
         owner.TextChanged += (_, _) => UpdateBrackets();
+        owner.Brackets.Found += UpdateBrackets;
         owner.TextArea.SelectionChanged += (_, _) => UpdateWord();
     }
 
@@ -56,10 +57,26 @@ internal sealed class EditorGuides : IBackgroundRenderer
 
     private void UpdateBrackets()
     {
-        var found = Preferences?.HighlightMatchingBrackets == false ? null : FindBrackets(_owner.Document, _owner.CaretOffset);
+        var found = Preferences?.HighlightMatchingBrackets == false ? null : PairAt(_owner.CaretOffset);
         if (found == _brackets) return;
         _brackets = found;
         _owner.TextArea.TextView.InvalidateLayer(Layer);
+    }
+
+    /// <summary>
+    /// The pair at the caret as the file's own rules have it, where they are known: a bracket in a string or a comment is not the
+    /// partner of one in the code. One inside such a text can still have a partner beside it, so that is looked for on its line.
+    /// </summary>
+    private (int First, int Second)? PairAt(int caret)
+    {
+        var brackets = _owner.Brackets;
+        if (!brackets.IsCurrent) return FindBrackets(_owner.Document, caret);
+        foreach (var offset in new[] { caret - 1, caret })
+        {
+            if (brackets.PartnerOf(offset) is { } partner) return (Math.Min(offset, partner), Math.Max(offset, partner));
+        }
+        return FindBrackets(_owner.Document, caret) is { } found && brackets.PartnerOf(found.First) is null && brackets.PartnerOf(found.Second) is null
+            && _owner.Document.GetLineByOffset(found.First) == _owner.Document.GetLineByOffset(found.Second) ? found : null;
     }
 
     private void UpdateWord()

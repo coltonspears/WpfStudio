@@ -194,14 +194,14 @@ public static class CSharpFolding
         return content.Length > 60 ? content[..60] : content;
     }
 
-    private static int LineEnd(string text, int index)
+    internal static int LineEnd(string text, int index)
     {
         var end = text.IndexOf('\n', index);
         return end < 0 ? text.Length : end;
     }
 
     // Raw string literals ("""…""") end at a run of at least as many quotes as opened them.
-    private static int SkipLiteral(string text, int index)
+    internal static int SkipLiteral(string text, int index)
     {
         var quote = text[index];
         if (quote == '"')
@@ -223,7 +223,7 @@ public static class CSharpFolding
         return text.Length;
     }
 
-    private static int SkipVerbatim(string text, int quote)
+    internal static int SkipVerbatim(string text, int quote)
     {
         for (var i = quote + 1; i < text.Length; i++)
         {

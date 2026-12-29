@@ -42,6 +42,9 @@ public static class SyntaxHighlightingSelector
             // Markdown marks a line break's trailing spaces in light grey, a white bar on the dark theme.
             if (color.Background is not null) color.Background = null;
         }
+        // Some definitions paint words such as TODO and HACK pure red or yellow wherever a comment has them. The editor marks real
+        // task comments itself, in the theme's colours.
+        definition.GetNamedRuleSet("CommentMarkerSet")?.Rules.Clear();
     }
 
     private static string KeyFor(string color)

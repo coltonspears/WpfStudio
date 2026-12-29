@@ -40,6 +40,8 @@ public sealed record EditorSettings
     /// <summary>Three slashes above a C# declaration become a documentation comment with its parameters.</summary>
     public bool FillDocumentationComments { get; init; } = true;
     public bool HighlightMatchingBrackets { get; init; } = true;
+    /// <summary>Each pair of brackets has a colour by how deep it is nested.</summary>
+    public bool ColourBracketPairs { get; init; } = true;
     public bool ShowIndentationGuides { get; init; } = true;
     /// <summary>Other occurrences of the selected word are marked.</summary>
     public bool HighlightOccurrences { get; init; } = true;
