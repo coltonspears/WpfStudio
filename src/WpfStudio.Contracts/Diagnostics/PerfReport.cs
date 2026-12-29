@@ -12,9 +12,14 @@ public static class PerfNames
     /// <summary>
     /// The method a delegate runs, as <c>Type.Method</c>. A lambda or local function is named after the method that
     /// contains it, which is the name that can be searched for; the compiler's own name for it changes with every edit.
-    /// A delegate that resumes an await is named after the async method it resumes.
+    /// A delegate that resumes an await is named after the async method it resumes, and one made of another delegate, as
+    /// a library makes when it converts between delegate types, after what that one runs.
     /// </summary>
-    public static string Of(Delegate callback) => callback.Target is { } target && AsyncMethod(target.GetType()) is { } resumed ? resumed : Of(callback.Method);
+    public static string Of(Delegate callback)
+    {
+        while (callback is { Target: Delegate inner, Method.Name: "Invoke" }) callback = inner;
+        return callback.Target is { } target && AsyncMethod(target.GetType()) is { } resumed ? resumed : Of(callback.Method);
+    }
 
     public static string Of(MethodBase method) => Join(Owner(method.DeclaringType), Written(method.Name));
 
