@@ -271,14 +271,36 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
     }
     public void Navigate(int offset) { Preview?.RevealSource(); RestoreCaret(offset); }
     /// <summary>Puts the caret back where it was. Unlike <see cref="Navigate"/> it leaves a preview shown instead of the text as it is: nobody asked to see the place.</summary>
-    public void RestoreCaret(int offset) { State.CaretOffset = Math.Clamp(offset, 0, State.Content.Length); NavigationRequested?.Invoke(); }
+    public void RestoreCaret(int offset)
+    {
+        PlaceCaret(Math.Clamp(offset, 0, State.Content.Length));
+        NavigationRequested?.Invoke();
+    }
+    /// <summary>
+    /// Sets the caret with its line and column. The editor reports them too, but the one of a tab that has just been opened only
+    /// attaches a moment later, and until then the status bar, F9 and the rest would go by the line the caret was in before.
+    /// </summary>
+    private void PlaceCaret(int offset)
+    {
+        var before = State.Content.AsSpan(0, offset);
+        int line = 1, start = 0;
+        // The line breaks AvalonEdit counts: CR LF, LF or CR.
+        for (int at; (at = before[start..].IndexOfAny('\r', '\n')) >= 0; line++)
+        {
+            int next = start + at + 1;
+            if (before[next - 1] == '\r' && next < State.Content.Length && State.Content[next] == '\n') next++;
+            if (next > offset) break;
+            start = next;
+        }
+        ReportCaret(line, offset - start + 1, offset);
+    }
     public void RestoreSelection(int caret, int start, int length)
     {
         Preview?.RevealSource();
         start = Math.Clamp(start, 0, State.Content.Length);
         length = Math.Clamp(length, 0, State.Content.Length - start);
         caret = Math.Clamp(caret, 0, State.Content.Length);
-        State.CaretOffset = caret;
+        PlaceCaret(caret);
         UpdateSelection(start, length);
         SelectionRequested?.Invoke(new(caret, start, length));
     }
@@ -546,7 +568,7 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
             }
             token.ThrowIfCancellationRequested();
             if (!IsCurrentAnalysis(version, semanticRevision, resources.Generation, token)) return new(version, offset, 0, []);
-            return _xaml.Complete(State.Path, text, offset, version);
+            return await Task.Run(() => _xaml.Complete(State.Path, text, offset, version), token);
         }
         if (State.Extension != ".cs" || !_workspace.IsConnected) return new(State.Version, offset, 0, []);
         await SyncAsync(token);

@@ -6,6 +6,7 @@ using WpfStudio.Core.Wpf;
 
 namespace WpfStudio.App.Services;
 
+/// <summary>What completes XAML without the language worker: WPF's own types, and what the index knows. Safe on any thread.</summary>
 public sealed partial class XamlCompletionService
 {
     private readonly Lazy<Type[]> _types = new(() => new[] { typeof(FrameworkElement).Assembly, typeof(DependencyObject).Assembly, typeof(System.Windows.Media.Brush).Assembly }.Distinct().SelectMany(a => a.GetExportedTypes()).Where(t => !t.IsGenericType && t.IsPublic).ToArray());
@@ -21,7 +22,10 @@ public sealed partial class XamlCompletionService
     public CompletionResult Complete(string path, string text, int position, long version)
     {
         position = Math.Clamp(position, 0, text.Length);
-        var prefix = text[..position];
+        // All that decides what fits lies after the last "<": the tag being written, or the text behind one. The patterns below would
+        // otherwise look at the whole file for each name typed.
+        int tag = position == 0 ? 0 : Math.Max(0, text.LastIndexOf('<', position - 1));
+        var prefix = text[tag..position];
         var start = position;
         while (start > 0 && (char.IsLetterOrDigit(text[start - 1]) || text[start - 1] is '_' or ':' or '.')) start--;
         IEnumerable<string> words;
@@ -30,7 +34,7 @@ public sealed partial class XamlCompletionService
         var lastEndBrace = prefix.LastIndexOf('}');
         if (namespaceValue.Success)
         {
-            start = namespaceValue.Groups[2].Index;
+            start = tag + namespaceValue.Groups[2].Index;
             words = new[] { "http://schemas.microsoft.com/winfx/2006/xaml/presentation", "http://schemas.microsoft.com/winfx/2006/xaml", "http://schemas.microsoft.com/expression/blend/2008", "http://schemas.openxmlformats.org/markup-compatibility/2006" }
                 .Concat(Index?.Namespaces.Where(p => p.Key.EndsWith(".cs", StringComparison.OrdinalIgnoreCase)).SelectMany(p => p.Value).Select(name => "clr-namespace:" + name) ?? []);
         }
@@ -39,11 +43,11 @@ public sealed partial class XamlCompletionService
         else if (BindingPattern().IsMatch(prefix) || BindingElementPattern().IsMatch(prefix) || IsWithinBinding(prefix))
         {
             var binding = BindingPattern().Match(prefix).Groups[1];
-            if (binding.Success) start = binding.Index + binding.Value.LastIndexOf('.') + 1;
+            if (binding.Success) start = tag + binding.Index + binding.Value.LastIndexOf('.') + 1;
             else
             {
                 var value = BindingElementPattern().Match(prefix).Groups[1];
-                if (value.Success) start = value.Index + value.Value.LastIndexOf('.') + 1;
+                if (value.Success) start = tag + value.Index + value.Value.LastIndexOf('.') + 1;
             }
             // Binding members require a resolved Roslyn source type from the worker.
             words = [];

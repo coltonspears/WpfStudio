@@ -25,6 +25,26 @@ public sealed class EditorViewModelReportingTests
         Assert.Equal((9, 2, 3), (model.State.CaretOffset, model.State.CaretLine, model.State.CaretColumn));
     }
 
+    [Theory]
+    [InlineData("one\ntwo\nthree")]
+    [InlineData("one\r\ntwo\r\n\r\nfour\r\n")]
+    [InlineData("one\rtwo\r\nthree\n\rfour")]
+    [InlineData("")]
+    public async Task GoingToAPlaceSetsItsLineAndColumnBeforeAnyEditorShowsTheFile(string text)
+    {
+        await using var workspace = new WorkspaceClient();
+        using var model = Model(workspace, Path.Combine(Path.GetTempPath(), "Unseen.cs"), text);
+        var document = new ICSharpCode.AvalonEdit.Document.TextDocument(text);
+
+        for (int offset = 0; offset <= text.Length; offset++)
+        {
+            model.Navigate(offset);
+
+            var expected = document.GetLocation(offset);
+            Assert.Equal((offset, expected.Line, expected.Column), (model.State.CaretOffset, model.State.CaretLine, model.State.CaretColumn));
+        }
+    }
+
     [Fact]
     public async Task DiagnosticsAtReturnsThoseCoveringTheOffsetMostSevereFirst()
     {

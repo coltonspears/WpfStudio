@@ -50,6 +50,21 @@ public sealed class XamlCompletionTests
         var result = service.Complete("Window.xaml", source, source.Length, 1);
         Assert.Equal(["vm:Direct", "vm:Nested", "vm:Qualified"], result.Items.Select(item => item.DisplayText));
     }
+    [Theory]
+    [InlineData("<Window xmlns=\"", "<Window xmlns=\"")]
+    [InlineData("<Grid><Button Con", "<Grid><Button ")]
+    [InlineData("<Grid><But", "<Grid><")]
+    [InlineData("<Grid><TextBlock Text=\"{Binding Order.Cust", "<Grid><TextBlock Text=\"{Binding Order.")]
+    [InlineData("<Grid><Binding Path=\"Order.Cust", "<Grid><Binding Path=\"Order.")]
+    public void WhatIsReplacedStartsWhereItStandsInTheFile(string source, string before)
+    {
+        // Far into a file only the tag being written is looked at, and the place still counts from the start.
+        const string earlier = "<StackPanel Tag=\"{x:Null}\"><TextBlock Text=\"{Binding Name}\" />\n";
+        var result = Create().Complete("Window.xaml", earlier + source + "\" />", earlier.Length + source.Length, 1);
+        Assert.Equal(earlier.Length + before.Length, result.Start);
+        Assert.Equal(source.Length - before.Length, result.Length);
+    }
+
     [Fact]
     public void OfflineDesignDataContextDoesNotInferMembersFromCSharpText()
     {

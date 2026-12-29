@@ -702,7 +702,7 @@
   </ControlTemplate></Setter.Value></Setter>
  </Style>
 
- <!-- ================================================================ ToolTip -->
+ <!-- ================================================================ Splitter -->
  <!-- A line of one pixel in a strip of five that can be gripped, in either direction. Its Background is the line's colour; one that is
       transparent, between cards, shows only under the pointer. -->
  <Style TargetType="GridSplitter">
@@ -717,6 +717,8 @@
    </ControlTemplate.Triggers>
   </ControlTemplate></Setter.Value></Setter>
  </Style>
+
+ <!-- ================================================================ ToolTip -->
  <Style TargetType="ToolTip">
   <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
   <Setter Property="Background" Value="{DynamicResource RaisedBrush}"/>

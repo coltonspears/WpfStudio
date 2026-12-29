@@ -80,11 +80,12 @@ public sealed partial class ShellSmokeTests
             Assert.Equal("SymbolClass", Descendants<Glyph>(row).Single().Kind);
 
             // The selected entry is described, in a card that fills in once the worker has answered.
-            var card = Assert.IsAssignableFrom<FrameworkElement>(selected.Description);
+            var card = Assert.IsAssignableFrom<FrameworkElement>(Assert.IsAssignableFrom<CompletionRow>(selected).Details);
             await UntilAsync(() => Descendants<TextBlock>(card).Any(block => new TextRange(block.ContentStart, block.ContentEnd).Text.Contains("ObsoleteAttribute", StringComparison.Ordinal)), "the entry's details");
             await Idle();
             Screenshot((FrameworkElement)popup.Content, Path.Combine(shots, "completion-popup.png"));
-            if (card.IsLoaded) Screenshot(card, Path.Combine(shots, "completion-details.png"));
+            await UntilAsync(() => card.IsLoaded, "the card beside the list");
+            Screenshot(card, Path.Combine(shots, "completion-details.png"));
 
             // Only selected so its details show: punctuation passes it by.
             editor.TextArea.PerformTextInput("]");
