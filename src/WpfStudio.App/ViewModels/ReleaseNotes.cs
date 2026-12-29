@@ -84,6 +84,7 @@ public static class ReleaseNoteCatalog
         new("2026-12-29", "More room for code",
         [
             "Alt+Shift+Enter shows WpfStudio full screen, and Ctrl+Shift+F12 puts the tool panes away and brings them back. The arrows in a pane's title, or Ctrl+Shift+', give that pane most of the window for a while.",
+            "Menus use the height of the screen instead of scrolling after 22 entries. What changes the editor's look is under View > Show in the editor, and the Code menu has submenus for refactoring, for generating members and for going to the next problem, member or change.",
             "Toolbars drop their labels when a pane is narrow instead of cutting them off, and a pane that needed more height gives it back afterwards. The two messages in the status bar share the room between them, and how much is selected stands beside the line and column.",
             "Problems can be grouped by file, project or code, and Output has a log of its own for each kind of operation.",
             "The taskbar button shows that a build is running and that it failed, and its menu lists your recent solutions.",
@@ -281,7 +282,7 @@ public static class ReleaseNoteCatalog
         [
             "When the debugger stops, the lines of the stopped method end with the values of the variables they use, such as total = 6, count = 3, from the method's signature down to the stopped line.",
             "Values that changed since the last stop are highlighted, and members of this show too.",
-            "Choosing another frame in the call stack moves the values to its file, and continuing clears them. View > Inline values while debugging turns them off or on.",
+            "Choosing another frame in the call stack moves the values to its file, and continuing clears them. View > Show in the editor > Inline values while debugging turns them off or on.",
         ]),
         new("2026-12-18", "Import browser captures and Insomnia exports into the API client",
         [
@@ -306,7 +307,7 @@ public static class ReleaseNoteCatalog
         ]),
         new("2026-12-18", "Move types, rename files and sync namespaces",
         [
-            "Code > Move type to its own file puts the type at the caret in a file named after it, with its doc comment, attributes, header, #nullable state and #if condition, and only the usings it needs.",
+            "Code > Refactor > Move type to its own file puts the type at the caret in a file named after it, with its doc comment, attributes, header, #nullable state and #if condition, and only the usings it needs.",
             "Rename file to match type names a file after the one type it declares, and its tab follows.",
             "Sync namespaces with folders… makes every file in the chosen scope declare the project's root namespace plus its folder path, and updates usings, qualified names, global usings, crefs, XAML clr-namespace prefixes and x:Class.",
             "All three go through the change review first. A file that would collide or become ambiguous is left alone, with the reason shown.",
@@ -556,7 +557,7 @@ public static class ReleaseNoteCatalog
         new("2026-12-17", "Sticky scroll",
         [
             "While you scroll a C# or XAML file, the lines that open the namespace, type, member and blocks, or the XAML elements, around the top of the editor stay pinned above the text. Click one to go to it.",
-            "The end of a block pushes its pinned line up and out. At most five lines are pinned, the innermost kept; choose 1 to 10 in Settings > Text editor, or turn it off with View > Sticky scroll.",
+            "The end of a block pushes its pinned line up and out. At most five lines are pinned, the innermost kept; choose 1 to 10 in Settings > Text editor, or turn it off with View > Show in the editor > Sticky scroll.",
             "The XAML path above the editor names elements by x:Name, as DataGrid#Items, or by their Header, Content, Text or x:Key, as TabItem[Header=Build].",
         ]),
         new("2026-12-15", "Performance profiler, and tools for coding agents",
@@ -853,8 +854,8 @@ public static class ReleaseNoteCatalog
         ]),
         new("2026-12-17", "Blame on every line, and a commit graph",
         [
-            "In any file in a Git repository, the caret's line shows who last changed it, when and why, dimmed after the line's end. Point at it for the commit, or turn it off in View > Current line's author.",
-            "View > Blame for every line adds a margin with the author and date of each run of lines from one commit, shaded by age; click a line to open its commit in Git history.",
+            "In any file in a Git repository, the caret's line shows who last changed it, when and why, dimmed after the line's end. Point at it for the commit, or turn it off in View > Show in the editor > Current line's author.",
+            "View > Show in the editor > Blame for every line adds a margin with the author and date of each run of lines from one commit, shaded by age; click a line to open its commit in Git history.",
             "Git history draws a graph of branches, merges and forks beside the commits, kept as older commits load.",
         ]),
         new("2026-12-17", "Stash, stage lines and tidy history",

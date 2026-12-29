@@ -670,7 +670,8 @@
            PlacementTarget="{Binding RelativeSource={RelativeSource TemplatedParent}}" AllowsTransparency="True" Focusable="False" PopupAnimation="Fade">
      <Border Margin="0,0,18,18">
       <Border Background="{DynamicResource RaisedBrush}" BorderBrush="{DynamicResource StrongBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="4" MinWidth="220" Effect="{StaticResource PopupShadow}">
-       <ScrollViewer CanContentScroll="True" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" MaxHeight="640">
+       <ScrollViewer CanContentScroll="True" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+                     MaxHeight="{Binding (b:MenuRoom.Height), RelativeSource={RelativeSource TemplatedParent}}">
         <ItemsPresenter x:Name="ItemsPresenter" Grid.IsSharedSizeScope="True" KeyboardNavigation.DirectionalNavigation="Cycle" KeyboardNavigation.TabNavigation="Cycle"/>
        </ScrollViewer>
       </Border>

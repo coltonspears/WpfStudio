@@ -105,6 +105,17 @@ public sealed class TitleBarController
             Math.Max(0, window.Bottom - work.Bottom) / dpi.DpiScaleY);
     }
 
+    /// <summary>The screen, without its taskbar, that most of a visual's window is on, in pixels. Null for one in no window.</summary>
+    internal static System.Windows.Rect? WorkArea(Visual visual)
+    {
+        var info = new MonitorInfo
+        {
+            Size = Marshal.SizeOf<MonitorInfo>()
+        };
+        if (PresentationSource.FromVisual(visual) is not HwndSource source || !GetMonitorInfo(MonitorFromWindow(source.Handle, MonitorDefaultToNearest), ref info)) return null;
+        return new(new Point(info.Work.Left, info.Work.Top), new Point(info.Work.Right, info.Work.Bottom));
+    }
+
     private IntPtr Hook(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
         switch (message)
