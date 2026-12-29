@@ -121,7 +121,7 @@ public sealed partial class GitDailyWorkTests
         Assert.Equal("Stage at least one change.", model.CommitBlockedReason);
 
         model.IsAmending = true;
-        await WaitForAsync(() => model.LastCommit is not null);
+        await UntilAsync(() => model.LastCommit is not null);
         Assert.Equal("Add a", model.CommitMessage);
         Assert.Contains("a.txt", model.AmendSummary);
         Assert.Equal("", model.CommitAndPushBlockedReason);
@@ -135,7 +135,7 @@ public sealed partial class GitDailyWorkTests
 
         await f.RunAsync("push", "-q");
         model.IsAmending = true;
-        await WaitForAsync(() => model.LastCommit is not null);
+        await UntilAsync(() => model.LastCommit is not null);
         Assert.Contains("origin/main", model.CommitAndPushBlockedReason);
         model.CommitMessage = "Rewritten";
         dialogs.Confirmations.Enqueue(false);
@@ -147,7 +147,7 @@ public sealed partial class GitDailyWorkTests
         model.IsAmending = false;
         model.CommitMessage = "Draft";
         model.IsAmending = true;
-        await WaitForAsync(() => model.LastCommit is not null);
+        await UntilAsync(() => model.LastCommit is not null);
         model.IsAmending = false;
         Assert.Equal("Draft", model.CommitMessage);
         // A refresh at the end of the last action may still be loading a diff or history; the repository is deleted next.
@@ -377,7 +377,7 @@ public sealed partial class GitDailyWorkTests
         await model.SetWorkspaceAsync(f.Root);
         Assert.Equal(GitPullMode.FastForwardOnly, model.PullMode);
         model.PullMode = GitPullMode.Rebase;
-        await WaitForAsync(async () => (await f.Service.LoadAsync(f.Root)).Daily.PullMode == GitPullMode.Rebase);
+        await UntilAsync(async () => (await f.Service.LoadAsync(f.Root)).Daily.PullMode == GitPullMode.Rebase);
 
         model.CompareFileCommand.Execute(model.Unstaged.Single());
         Assert.Equal(GitViewModel.CompareTab, model.SelectedTab);
@@ -385,7 +385,7 @@ public sealed partial class GitDailyWorkTests
         model.Compare.Target = model.Compare.Targets.Single(t => t.Label == "v1");
         await model.Compare.CompareCommand.ExecuteAsync(null);
         var file = Assert.Single(model.Compare.Files);
-        await WaitForAsync(() => model.Compare.Diff is not null);
+        await UntilAsync(() => model.Compare.Diff is not null);
         Assert.Equal(("original\n", "changed\n"), (model.Compare.Diff!.Before, model.Compare.Diff.After));
         Assert.Equal("file.cs", file.Path);
         // A refresh at the end of the last action may still be loading a diff or history; the repository is deleted next.
@@ -458,18 +458,6 @@ public sealed partial class GitDailyWorkTests
         history.SearchKind = GitHistorySearchKind.Loaded;
         Assert.False(history.IsAuthorSearch);
         await model.WhenLoadedAsync();
-    }
-
-    private static async Task WaitForAsync(Func<bool> condition)
-    {
-        for (var attempt = 0; attempt < 400 && !condition(); attempt++) await Task.Delay(25);
-        Assert.True(condition());
-    }
-
-    private static async Task WaitForAsync(Func<Task<bool>> condition)
-    {
-        for (var attempt = 0; attempt < 400 && !await condition(); attempt++) await Task.Delay(25);
-        Assert.True(await condition());
     }
 
     /// <summary>Answers confirmations from a queue (none queued: declined) and records what was asked.</summary>

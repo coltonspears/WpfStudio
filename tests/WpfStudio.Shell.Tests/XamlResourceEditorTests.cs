@@ -338,13 +338,6 @@ public sealed class XamlResourceEditorTests
         </UserControl>
         """;
 
-    private static async Task UntilAsync(Func<bool> condition)
-    {
-        // Only against a hang: on a busy machine a file event and the scan it starts have taken longer than twenty seconds.
-        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(1));
-        while (!condition()) await Task.Delay(30, timeout.Token);
-    }
-
     private sealed class HeldDispatcher : IUiDispatcher
     {
         private readonly ConcurrentQueue<(Action Action, TaskCompletionSource Completion)> _invocations = new();

@@ -115,7 +115,7 @@ public sealed class ApiClientStreamsTests : IAsyncLifetime
         var (client, tab) = await EventTabAsync(server);
 
         var sending = tab.SendCommand.ExecuteAsync(null);
-        await WaitForAsync(() => tab.Stream.Entries.Count == 1);
+        await UntilAsync(() => tab.Stream.Entries.Count == 1);
         Assert.True(tab.Stream.IsLive);
         tab.Stream.StopCommand.Execute(null);
         await sending.WaitAsync(TimeSpan.FromSeconds(30));
@@ -136,15 +136,6 @@ public sealed class ApiClientStreamsTests : IAsyncLifetime
         var tab = client.SelectedTab!;
         tab.UrlText = server.Address + "/events";
         return (client, tab);
-    }
-
-    private static async Task WaitForAsync(Func<bool> condition)
-    {
-        for (var waited = 0; !condition(); waited += 25)
-        {
-            if (waited > 10_000) throw new TimeoutException("The condition did not become true.");
-            await Task.Delay(25);
-        }
     }
 
     /// <summary>Answers one request with the text given, then closes the connection, or keeps it open until disposed.</summary>

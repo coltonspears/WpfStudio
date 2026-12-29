@@ -115,12 +115,6 @@ public sealed class BookmarksViewModelTests : IDisposable
 
     private static (string, int)? Place(BookmarkEntry? entry) => entry is null ? null : (entry.Path, entry.Line);
 
-    private static async Task UntilAsync(Func<bool> condition)
-    {
-        for (int i = 0; i < 100 && !condition(); i++) await Task.Delay(20);
-        Assert.True(condition());
-    }
-
     private sealed class Host(string root) : IWorkbenchHost
     {
         public List<(string Path, int Line, int Column)> Navigations { get; } = [];

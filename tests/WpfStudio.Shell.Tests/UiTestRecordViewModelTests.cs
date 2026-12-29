@@ -358,13 +358,6 @@ public sealed class UiTestRecordViewModelTests : IDisposable
         return reader.ReadToEnd();
     }
 
-    private static async Task UntilAsync(Func<bool> condition)
-    {
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(30);
-        while (!condition() && DateTime.UtcNow < deadline) await Task.Delay(20);
-        Assert.True(condition());
-    }
-
     /// <summary>Runs a test on its own dispatcher thread, where the view model's awaits and posts come back as they do on the app's UI thread.</summary>
 
     private sealed class FakeHost(string root) : IUiTestRecordHost

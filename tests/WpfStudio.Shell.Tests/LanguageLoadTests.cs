@@ -185,10 +185,4 @@ public sealed class LanguageLoadTests
           <Target Name="Hang"><Exec Command="ping -n 300 127.0.0.1 &gt; nul" /></Target>
         </Project>
         """);
-
-    private static async Task UntilAsync(Func<bool> condition)
-    {
-        using var patience = new CancellationTokenSource(Patience);
-        while (!condition()) await Task.Delay(20, patience.Token);
-    }
 }

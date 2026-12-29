@@ -19,11 +19,11 @@ public sealed class ProjectErrorsShellTests
         await shell.LoadWorkspaceAsync(project);
         await shell.OpenDocumentAsync(store);
         var editor = shell.ActiveDocument!;
-        await WaitForAsync(() => editor.HasAnalyzed);
+        await UntilAsync(() => editor.HasAnalyzed);
         Assert.Empty(Errors());
 
         editor.State.Content = Store.Replace("Save", "Keep", StringComparison.Ordinal);
-        await WaitForAsync(() => Errors().Length > 0);
+        await UntilAsync(() => Errors().Length > 0);
         var error = Assert.Single(Errors());
         Assert.Equal(("CS1061", caller, 2, "Library"), (error.Id, error.Path, error.Line, error.ProjectName));
         Assert.Equal(1, shell.Problems.ErrorCount);
@@ -40,7 +40,7 @@ public sealed class ProjectErrorsShellTests
         var opened = shell.ActiveDocument!;
         Assert.Equal(caller, opened.State.Path);
         Assert.Equal(Caller.IndexOf("Save", StringComparison.Ordinal), opened.State.CaretOffset);
-        await WaitForAsync(() => opened.HasAnalyzed);
+        await UntilAsync(() => opened.HasAnalyzed);
         Assert.Single(Errors());
         Assert.Contains(opened.Diagnostics, diagnostic => diagnostic.Id == "CS1061");
         await shell.CloseDocumentAsync(opened);
@@ -62,15 +62,9 @@ public sealed class ProjectErrorsShellTests
         await shell.LoadWorkspaceAsync(project);
         // Opening one file of a project is enough to learn what is wrong in the others.
         await shell.OpenDocumentAsync(store);
-        await WaitForAsync(() => shell.Diagnostics.Any(diagnostic => diagnostic.Id == "CS1061"));
+        await UntilAsync(() => shell.Diagnostics.Any(diagnostic => diagnostic.Id == "CS1061"));
         await test.Workspace.UnloadAsync();
-        await WaitForAsync(() => shell.Diagnostics.All(diagnostic => diagnostic.Id != "CS1061"));
+        await UntilAsync(() => shell.Diagnostics.All(diagnostic => diagnostic.Id != "CS1061"));
         Assert.Equal("", shell.ProjectErrors.Status);
     });
-
-    private static async Task WaitForAsync(Func<bool> condition)
-    {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(1));
-        while (!condition()) await Task.Delay(20, timeout.Token);
-    }
 }

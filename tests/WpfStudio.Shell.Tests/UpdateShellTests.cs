@@ -50,13 +50,6 @@ public sealed class UpdateShellTests
         return staged;
     }
 
-    private static async Task WaitUntilAsync(Func<bool> condition)
-    {
-        var deadline = DateTime.UtcNow.AddSeconds(30);
-        while (!condition() && DateTime.UtcNow < deadline) await Task.Delay(20);
-        Assert.True(condition());
-    }
-
     [Fact]
     public async Task CheckForUpdatesOpensTheUpdatesPageOverTheNativePreview()
     {
@@ -70,7 +63,7 @@ public sealed class UpdateShellTests
         Assert.False(shell.IsWhatsNewPage);
         Assert.False(shell.IsAboutPage);
         Assert.True(shell.Designer.IsOverlayOpen);
-        await WaitUntilAsync(() => shell.Updates.State == UpdateState.NoReleases);
+        await UntilAsync(() => shell.Updates.State == UpdateState.NoReleases);
 
         shell.ShowWhatsNewCommand.Execute(null);
         Assert.True(shell.IsWhatsNewPage);

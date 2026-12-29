@@ -304,16 +304,6 @@ public sealed class BranchStatusTests
         Assert.Single(f.OpenedHere);
     }
 
-    private static async Task UntilAsync(Func<bool> condition)
-    {
-        var deadline = DateTime.UtcNow.AddSeconds(20);
-        while (!condition())
-        {
-            Assert.True(DateTime.UtcNow < deadline, "The expected state was not reached.");
-            await Task.Delay(20);
-        }
-    }
-
     private sealed class Fixture : IDisposable, IBranchStatusHost
     {
         private readonly GitService _service = new();

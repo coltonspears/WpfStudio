@@ -66,7 +66,7 @@ public sealed class MockServerViewModelTests : IAsyncLifetime
             Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
             Assert.Equal("""{"id":"7"}""", await response.Content.ReadAsStringAsync());
         }
-        await WaitForAsync(() => mock.Log.Count == 1);
+        await UntilAsync(() => mock.Log.Count == 1);
         Assert.Equal(("GET", "/orders/7", "GET /orders/{id}"), (mock.Log[0].Method, mock.Log[0].Target, mock.Log[0].RouteText));
 
         mock.CopyAddressCommand.Execute(null);
@@ -146,15 +146,6 @@ public sealed class MockServerViewModelTests : IAsyncLifetime
         await client.DisposeAsync();
         using var probe = new TcpClient();
         await Assert.ThrowsAnyAsync<SocketException>(() => probe.ConnectAsync(IPAddress.Loopback, port));
-    }
-
-    private static async Task WaitForAsync(Func<bool> condition)
-    {
-        for (var waited = 0; !condition(); waited += 25)
-        {
-            if (waited > 30_000) throw new TimeoutException("The condition did not become true.");
-            await Task.Delay(25);
-        }
     }
 
     public Task InitializeAsync() => Task.CompletedTask;

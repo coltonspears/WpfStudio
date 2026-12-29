@@ -39,16 +39,6 @@ public sealed class CompareShellTests
         return path;
     }
 
-    private static async Task WaitForAsync(Func<bool> condition, string what)
-    {
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(30);
-        while (!condition())
-        {
-            if (DateTime.UtcNow > deadline) throw new TimeoutException("Waited too long for " + what);
-            await Task.Delay(20);
-        }
-    }
-
     [Fact]
     public async Task ClipboardIsComparedWithTheEditorTextAndLabelledAsSuch()
     {
@@ -136,7 +126,7 @@ public sealed class CompareShellTests
         editor.State.Content = "class Model { int A; int B; int C; }\n";
         // Nothing is read on the keystroke itself.
         Assert.Equal(refreshes, session.Refreshes);
-        await WaitForAsync(() => session.After == "class Model { int A; int B; int C; }\n", "the comparison to follow the edit");
+        await UntilAsync(() => session.After == "class Model { int A; int B; int C; }\n", "the comparison to follow the edit");
         Assert.Equal("class Model { }\n", session.Before);
         // Both edits came before the pause, so they were read together.
         Assert.Equal(refreshes + 1, session.Refreshes);
@@ -144,7 +134,7 @@ public sealed class CompareShellTests
         // A tab that closes leaves the comparison on the file on disk.
         Assert.True(await test.Shell.CloseDocumentAsync(editor, discardChanges: true));
         Assert.Equal(CompareSideKind.File, session.Right.Kind);
-        await WaitForAsync(() => session.After == "class Model { }\n", "the closed tab's file");
+        await UntilAsync(() => session.After == "class Model { }\n", "the closed tab's file");
         Assert.Equal(CompareVerdictKind.Identical, session.Verdict);
         session.Dispose();
     });
@@ -175,7 +165,7 @@ public sealed class CompareShellTests
 
         // Turned off, each break is drawn, so the lines differ in the diff.
         session.IgnoreLineEndings = false;
-        await WaitForAsync(() => session.Before == "<Window/>␍␊\n", "line endings to be drawn");
+        await UntilAsync(() => session.Before == "<Window/>␍␊\n", "line endings to be drawn");
         Assert.Equal("<Window/>␊\n", session.After);
 
         await session.SwapCommand.ExecuteAsync(null);

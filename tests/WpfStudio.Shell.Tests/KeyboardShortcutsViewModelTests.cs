@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using WpfStudio.App.Features.Keymap;
 using WpfStudio.Core.Keymap;
 
@@ -37,16 +36,6 @@ public sealed class KeyboardShortcutsViewModelTests : IDisposable
 
     private string KeymapFile => Path.Combine(_root, KeymapStore.FileName);
 
-    private static async Task WaitForAsync(Func<bool> condition)
-    {
-        var deadline = Stopwatch.StartNew();
-        while (!condition())
-        {
-            Assert.True(deadline.Elapsed < TimeSpan.FromSeconds(30), "The condition did not become true in time.");
-            await Task.Delay(20);
-        }
-    }
-
     /// <summary>The keymap file's text, or null while there is none to read. The page saves in the background, and a read that meets
     /// the file while it is being written fails; that is "not saved yet", not an error.</summary>
     private string? SavedText()
@@ -59,7 +48,7 @@ public sealed class KeyboardShortcutsViewModelTests : IDisposable
     private async Task<string> SavedTextAsync(string expected)
     {
         string? text = null;
-        await WaitForAsync(() => (text = SavedText())?.Contains(expected, StringComparison.Ordinal) == true);
+        await UntilAsync(() => (text = SavedText())?.Contains(expected, StringComparison.Ordinal) == true);
         return text!;
     }
 

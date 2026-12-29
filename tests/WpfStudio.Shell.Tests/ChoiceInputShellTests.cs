@@ -22,15 +22,7 @@ public sealed class ChoiceInputShellTests : IDisposable
 
     public void Dispose() => Directory.Delete(_folder, true);
 
-    private static async Task WaitForAsync(Func<bool> condition, string what)
-    {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
-        while (!condition())
-        {
-            try { await Task.Delay(20, timeout.Token); }
-            catch (OperationCanceledException) { Assert.Fail("Timed out waiting for " + what); }
-        }
-    }
+    private static Task WaitForAsync(Func<bool> condition, string what) => UntilAsync(condition, what, TimeSpan.FromMinutes(2));
 
     // ------------------------------------------------------------------ Packages
 

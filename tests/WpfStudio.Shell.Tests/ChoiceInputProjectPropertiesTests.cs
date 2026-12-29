@@ -6,15 +6,7 @@ namespace WpfStudio.Shell.Tests;
 /// <summary>The launch profile form's pickers and marks: variable names, the program and the working folder.</summary>
 public sealed partial class ProjectPropertiesViewModelTests
 {
-    private static async Task WaitForAsync(Func<bool> condition, string what)
-    {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
-        while (!condition())
-        {
-            try { await Task.Delay(20, timeout.Token); }
-            catch (OperationCanceledException) { Assert.Fail("Timed out waiting for " + what); }
-        }
-    }
+    private static Task WaitForAsync(Func<bool> condition, string what) => UntilAsync(condition, what, TimeSpan.FromMinutes(2));
 
     [Fact]
     public async Task AVariableThatWouldBeDroppedOrRefusedHoldsApplyAndAGoodOneIsWrittenAsTyped()

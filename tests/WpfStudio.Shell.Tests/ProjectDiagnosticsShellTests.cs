@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Reflection;
 using WpfStudio.App.ViewModels;
 using WpfStudio.Contracts;
@@ -116,11 +117,7 @@ public sealed class ProjectDiagnosticsShellTests
         catch (InvalidOperationException) { return []; }
     }
 
-    private static async Task WaitForAsync(Func<bool> condition)
-    {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
-        while (!condition()) await Task.Delay(20, timeout.Token);
-    }
+    private static Task WaitForAsync(Func<bool> condition, [CallerArgumentExpression(nameof(condition))] string expression = "") => UntilAsync(condition, patience: TimeSpan.FromMinutes(3), expression: expression);
 
     private static Func<bool> CaptureSymbolContext(ShellViewModel shell, EditorViewModel editor) =>
         (Func<bool>)typeof(ShellViewModel).GetMethod("CaptureSymbolContext", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(shell, [editor, true])!;
