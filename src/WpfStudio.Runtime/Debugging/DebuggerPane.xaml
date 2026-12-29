@@ -121,14 +121,6 @@
     </Grid>
    </DockPanel></TabItem>
    <TabItem Header="Breakpoints"><DockPanel>
-    <TextBlock DockPanel.Dock="Top" Text="Click the editor gutter or press F9. Hollow circles are pending or unbound; solid circles are bound. A dot marks a condition; a diamond marks a tracepoint, which writes its message to Output and continues. Double-click a breakpoint to edit its condition, hit count and log message." TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="3,5"/>
-    <DockPanel DockPanel.Dock="Top" Margin="0,4,0,4" IsEnabled="{Binding CanUseFunctionBreakpoints}" ToolTip="{Binding FunctionBreakpointToolTip}" ToolTipService.ShowOnDisabled="True">
-     <TextBlock DockPanel.Dock="Left" Text="Break at function" VerticalAlignment="Center" Margin="3,0,8,0"/>
-     <Button DockPanel.Dock="Right" Content="Add" Command="{Binding AddFunctionBreakpointCommand}" AutomationProperties.Name="Add function breakpoint" ToolTip="Add a breakpoint on every method with this name"/>
-     <!-- Suggests the solution's methods as a name is typed; any other name can still be added. Enter adds it. -->
-     <ComboBox x:Name="FunctionNameBox" IsEditable="True" ItemsSource="{Binding FunctionNameSuggestions}" Text="{Binding FunctionBreakpointName, UpdateSourceTrigger=PropertyChanged}"
-               Margin="0,0,6,0" MaxDropDownHeight="260" PreviewKeyDown="FunctionNameKeyDown" AutomationProperties.Name="Function name"/>
-    </DockPanel>
     <DockPanel DockPanel.Dock="Bottom" MaxHeight="130" Margin="0,6,0,0">
      <DockPanel.Style><Style TargetType="DockPanel"><Style.Triggers><DataTrigger Binding="{Binding FunctionBreakpoints.Count}" Value="0"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></DockPanel.Style>
      <DockPanel DockPanel.Dock="Top"><Button DockPanel.Dock="Right" Content="Remove" Command="{Binding RemoveFunctionBreakpointCommand}" ToolTip="Remove the selected function breakpoint" AutomationProperties.Name="Remove function breakpoint"/><TextBlock Text="Function breakpoints" FontWeight="SemiBold" VerticalAlignment="Center" Margin="3,0"/></DockPanel>
@@ -141,19 +133,77 @@
       </DataGrid.Columns>
      </DataGrid>
     </DockPanel>
-    <WrapPanel DockPanel.Dock="Top"><Button Content="Go to source" Command="{Binding NavigateBreakpointCommand}"/><Button Content="Edit settings…" Command="{Binding EditBreakpointCommand}" ToolTip="Condition, hit count and tracepoint message of the selected breakpoint"/><Button Content="Enable all" Command="{Binding EnableAllBreakpointsCommand}"/><Button Content="Disable all" Command="{Binding DisableAllBreakpointsCommand}"/><Button Content="Apply changes" Command="{Binding ApplyBreakpointsCommand}"/><Button Content="Remove selected" Command="{Binding RemoveBreakpointCommand}"/></WrapPanel>
-    <DataGrid ItemsSource="{Binding Breakpoints}" SelectedItem="{Binding SelectedBreakpoint}" AutoGenerateColumns="False" CanUserAddRows="False" AutomationProperties.Name="Breakpoints">
-     <DataGrid.InputBindings><MouseBinding Gesture="LeftDoubleClick" Command="{Binding EditBreakpointCommand}"/></DataGrid.InputBindings>
+    <!-- The box moves to a row of its own in a narrow pane. -->
+    <WrapPanel DockPanel.Dock="Top" Margin="0,3,0,3">
+     <Button Content="Go to source" Command="{Binding NavigateBreakpointCommand}" ToolTip="Show the selected breakpoint in the editor (Enter)"/>
+     <Button Content="Edit settings…" Command="{Binding EditBreakpointCommand}" ToolTip="Condition, hit count and tracepoint message of the selected breakpoint (double-click)"/>
+     <Button Content="Remove" Command="{Binding RemoveBreakpointCommand}" CommandParameter="{Binding SelectedItems, ElementName=BreakpointList}" ToolTip="Remove the selected breakpoints (Delete)" AutomationProperties.Name="Remove selected breakpoints"/>
+     <Button Content="Enable all" Command="{Binding EnableAllBreakpointsCommand}"/>
+     <Button Content="Disable all" Command="{Binding DisableAllBreakpointsCommand}" ToolTip="They stay, with their conditions, but stop nothing"/>
+     <Button Content="Apply changes" Command="{Binding ApplyBreakpointsCommand}" ToolTip="Save the list and give it to the running program again"/>
+     <DockPanel Width="380" Margin="6,0,0,0" IsEnabled="{Binding CanUseFunctionBreakpoints}" ToolTip="{Binding FunctionBreakpointToolTip}" ToolTipService.ShowOnDisabled="True">
+      <TextBlock DockPanel.Dock="Left" Text="Break at function" VerticalAlignment="Center" Margin="0,0,8,0"/>
+      <Button DockPanel.Dock="Right" Content="Add" Command="{Binding AddFunctionBreakpointCommand}" AutomationProperties.Name="Add function breakpoint" ToolTip="Add a breakpoint on every method with this name"/>
+      <!-- Suggests the solution's methods as a name is typed; any other name can still be added. Enter adds it. -->
+      <ComboBox x:Name="FunctionNameBox" IsEditable="True" ItemsSource="{Binding FunctionNameSuggestions}" Text="{Binding FunctionBreakpointName, UpdateSourceTrigger=PropertyChanged}"
+                Margin="0,0,6,0" MaxDropDownHeight="260" PreviewKeyDown="FunctionNameKeyDown" AutomationProperties.Name="Function name"/>
+     </DockPanel>
+    </WrapPanel>
+    <Grid>
+    <TextBlock Text="Click beside a line's number, or press F9, to stop the program there. A breakpoint can have a condition and a hit count, or write a message to Output and go on." Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" MaxWidth="520" TextAlignment="Center" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="16">
+     <TextBlock.Style>
+      <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+       <Setter Property="Visibility" Value="Collapsed"/>
+       <Style.Triggers>
+        <DataTrigger Binding="{Binding Breakpoints.Count}" Value="0">
+         <Setter Property="Visibility" Value="Visible"/>
+        </DataTrigger>
+       </Style.Triggers>
+      </Style>
+     </TextBlock.Style>
+    </TextBlock>
+    <DataGrid x:Name="BreakpointList" ItemsSource="{Binding Breakpoints}" SelectedItem="{Binding SelectedBreakpoint}" SelectionMode="Extended" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+              PreviewMouseRightButtonDown="SelectRowForMenu" AutomationProperties.Name="Breakpoints">
+     <DataGrid.Style>
+      <Style TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
+       <Style.Triggers>
+        <DataTrigger Binding="{Binding Breakpoints.Count}" Value="0">
+         <Setter Property="Visibility" Value="Collapsed"/>
+        </DataTrigger>
+       </Style.Triggers>
+      </Style>
+     </DataGrid.Style>
+     <DataGrid.InputBindings>
+      <MouseBinding Gesture="LeftDoubleClick" Command="{Binding EditBreakpointCommand}"/>
+      <KeyBinding Key="Enter" Command="{Binding NavigateBreakpointCommand}"/>
+      <KeyBinding Key="Delete" Command="{Binding RemoveBreakpointCommand}" CommandParameter="{Binding SelectedItems, ElementName=BreakpointList}"/>
+     </DataGrid.InputBindings>
+     <DataGrid.ContextMenu>
+      <ContextMenu>
+       <MenuItem Header="Go to source" InputGestureText="Enter" Command="{Binding NavigateBreakpointCommand}"/>
+       <MenuItem Header="Edit settings…" Command="{Binding EditBreakpointCommand}"/>
+       <Separator/>
+       <MenuItem Header="Enable or disable" Command="{Binding ToggleBreakpointsCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+       <MenuItem Header="Remove" InputGestureText="Del" Command="{Binding RemoveBreakpointCommand}" CommandParameter="{Binding PlacementTarget.SelectedItems, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+      </ContextMenu>
+     </DataGrid.ContextMenu>
      <DataGrid.Columns>
       <DataGridCheckBoxColumn Header="On" Binding="{Binding Enabled}"><DataGridCheckBoxColumn.ElementStyle><Style TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}"><Setter Property="IsHitTestVisible" Value="False"/><Setter Property="Focusable" Value="False"/><Setter Property="HorizontalAlignment" Value="Center"/><Setter Property="Margin" Value="0"/></Style></DataGridCheckBoxColumn.ElementStyle><DataGridCheckBoxColumn.EditingElementStyle><Style TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}"><Setter Property="HorizontalAlignment" Value="Center"/><Setter Property="Margin" Value="0"/></Style></DataGridCheckBoxColumn.EditingElementStyle></DataGridCheckBoxColumn>
-      <DataGridTextColumn Header="File" Binding="{Binding Path}" IsReadOnly="True" Width="*"/>
-      <DataGridTextColumn Header="Line" Binding="{Binding Line}" IsReadOnly="True"/>
+      <DataGridTextColumn Header="Place" Binding="{Binding Place, Mode=OneWay}" SortMemberPath="Path" IsReadOnly="True" Width="*">
+       <DataGridTextColumn.ElementStyle>
+        <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+         <Setter Property="ToolTip" Value="{Binding Path}"/>
+         <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        </Style>
+       </DataGridTextColumn.ElementStyle>
+      </DataGridTextColumn>
       <DataGridTextColumn Header="Condition" Binding="{Binding Condition}" IsReadOnly="True" Width="*"/>
       <DataGridTextColumn Header="Hit count and log message" Binding="{Binding Summary}" IsReadOnly="True" Width="1.5*"/>
       <DataGridTextColumn Header="Hits" Binding="{Binding HitCount}" IsReadOnly="True"/>
       <DataGridTextColumn Header="Status" Binding="{Binding Status}" IsReadOnly="True" Width="*"/>
      </DataGrid.Columns>
     </DataGrid>
+    </Grid>
    </DockPanel></TabItem>
    <TabItem Header="Modules"><DockPanel>
     <DockPanel DockPanel.Dock="Top" Margin="3,5">

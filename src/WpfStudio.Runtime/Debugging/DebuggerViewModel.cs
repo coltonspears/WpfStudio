@@ -207,11 +207,36 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
         await store.SaveAsync();
         if (IsActive) foreach (var path in store.Files) await ApplyFileBreakpointsAsync(path);
     });
-    [RelayCommand] private Task RemoveBreakpointAsync() => GuardAsync(async () =>
+    /// <summary>Removes the breakpoints given, as the list's selected rows are, or else the selected one.</summary>
+    [RelayCommand]
+    private Task RemoveBreakpointAsync(System.Collections.IList? selected) => GuardAsync(async () =>
     {
-        if (SelectedBreakpoint is not { } selected) return;
-        Breakpoints.Remove(selected); await store.SaveAsync(); if (IsActive) await ApplyFileBreakpointsAsync(selected.Path);
+        var removed = Chosen(selected);
+        foreach (var breakpoint in removed) Breakpoints.Remove(breakpoint);
+        await SaveAndApplyAsync(removed);
     });
+
+    /// <summary>Enables the breakpoints given, or disables them when all of them are enabled.</summary>
+    [RelayCommand]
+    private Task ToggleBreakpointsAsync(System.Collections.IList? selected) => GuardAsync(async () =>
+    {
+        var changed = Chosen(selected);
+        var enabled = !changed.All(breakpoint => breakpoint.Enabled);
+        foreach (var breakpoint in changed) breakpoint.Enabled = enabled;
+        await SaveAndApplyAsync(changed);
+    });
+
+    // A copy: removing a row changes what is selected.
+    private List<BreakpointViewModel> Chosen(System.Collections.IList? selected) =>
+        selected is { Count: > 0 } ? [.. selected.OfType<BreakpointViewModel>()] : SelectedBreakpoint is { } one ? [one] : [];
+
+    private async Task SaveAndApplyAsync(List<BreakpointViewModel> changed)
+    {
+        if (changed.Count == 0) return;
+        await store.SaveAsync();
+        if (!IsActive) return;
+        foreach (var path in changed.Select(breakpoint => breakpoint.Path).Distinct(StringComparer.OrdinalIgnoreCase)) await ApplyFileBreakpointsAsync(path);
+    }
     [RelayCommand] private void NavigateBreakpoint() { if (SelectedBreakpoint is { } selected) messenger.Send(new DebuggerSourceMessage(selected.Path, selected.Line)); }
     /// <summary>Asks the shell to open the settings of the selected breakpoint.</summary>
     [RelayCommand] private void EditBreakpoint() { if (SelectedBreakpoint is { } selected) messenger.Send(new EditBreakpointMessage(selected)); }

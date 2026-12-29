@@ -5,11 +5,16 @@ namespace WpfStudio.Runtime.Debugging;
 public sealed partial class BreakpointViewModel : ObservableObject
 {
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Place))]
     public required partial string Path { get; set; }
 
     /// <summary>The line in the text as it is now: edits above it move it. The debugger knows it as <see cref="ProgramLine"/>.</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Place))]
     public required partial int Line { get; set; }
+
+    /// <summary>The file's name and the line, as lists show it.</summary>
+    public string Place => $"{System.IO.Path.GetFileName(Path)}:{Line}";
 
     /// <summary>How far edits moved the line since the running program was built; 0 while none runs.</summary>
     private int Moved { get; set; }

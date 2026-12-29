@@ -156,6 +156,15 @@ public sealed partial class ShellSmokeTests
         shell.Debugger.SelectedFrame = new DebugFrame(1, "Review", document.State.Path, line + 2);
     }
 
+    private static void ShowBreakpoints(ShellViewModel shell)
+    {
+        ShowValues(shell, 2);
+        var breakpoints = shell.Debugger.Breakpoints;
+        breakpoints.Add(new() { Path = @"C:\src\Shop\Orders\Services\OrderService.cs", Line = 42, Status = "Bound" });
+        breakpoints.Add(new() { Path = @"C:\src\Shop\Orders\Services\OrderService.cs", Line = 57, Condition = "order.Total > 100 && notify", HitCondition = "%5", Status = "Bound" });
+        breakpoints.Add(new() { Path = @"C:\src\Shop\Program.cs", Line = 12, LogMessage = "Started with {args.Length} arguments", Enabled = false });
+    }
+
     /// <summary>Fills the debugger's lists as a program does that was stepped once.</summary>
     private static void ShowValues(ShellViewModel shell, int tab)
     {
@@ -338,6 +347,8 @@ public sealed partial class ShellSmokeTests
         yield return new("Values of a stop", () => ShowValues(shell, 0), () =>
         {
         });
+        yield return new("Breakpoints", () => ShowBreakpoints(shell), () => shell.Debugger.Breakpoints.Clear());
+        yield return new("Breakpoints before the first", () => ShowValues(shell, 2), () => { });
         yield return new("Watches of a stop", () => ShowValues(shell, 1), () =>
         {
             shell.Debugger.Threads.Clear();

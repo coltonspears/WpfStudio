@@ -51,6 +51,13 @@ public partial class DebuggerPane : UserControl
         e.Handled = true;
     }
 
+    /// <summary>The menu is for the row it is opened on, or for all selected rows when that is one of them.</summary>
+    private void SelectRowForMenu(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is not DependencyObject source || ItemsControl.ContainerFromElement((ItemsControl)sender, source) is not DataGridRow { IsSelected: false } row) return;
+        ((DataGrid)sender).SelectedItem = row.Item;
+    }
+
     /// <summary>F2 changes the selected value, as in Visual Studio's Locals and Watch windows.</summary>
     private void VariablesKeyDown(object sender, KeyEventArgs e)
     {
