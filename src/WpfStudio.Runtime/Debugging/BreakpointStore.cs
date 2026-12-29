@@ -36,10 +36,22 @@ public sealed class BreakpointStore(string? directory = null)
     internal SourceBreakpoint[] ToRequests() => Breakpoints.Select(x => x.ToRequest()).ToArray();
     public BreakpointViewModel[] EnabledIn(string path) => Breakpoints.Where(x => string.Equals(x.Path, path, StringComparison.OrdinalIgnoreCase) && x.Enabled).ToArray();
 
-    public void Toggle(string path, int line)
+    /// <param name="programLine">Where the running program has the line, when an edit has moved it.</param>
+    public void Toggle(string path, int line, int? programLine = null)
     {
         var existing = Breakpoints.FirstOrDefault(x => x.Line == line && string.Equals(x.Path, path, StringComparison.OrdinalIgnoreCase));
-        if (existing is null) Breakpoints.Add(new BreakpointViewModel { Path = path, Line = line }); else Breakpoints.Remove(existing);
+        if (existing is not null)
+        {
+            Breakpoints.Remove(existing);
+            return;
+        }
+        var added = new BreakpointViewModel
+        {
+            Path = path,
+            Line = line
+        };
+        added.PlaceInProgram(programLine ?? line);
+        Breakpoints.Add(added);
     }
 
     /// <summary>The breakpoint a stop belongs to: the adapter's ids when it reports them, or else the source line it bound to.</summary>

@@ -1,5 +1,6 @@
 using WpfStudio.Contracts;
 using WpfStudio.Core.Projects;
+using WpfStudio.Core.Text;
 
 namespace WpfStudio.Runtime.Debugging;
 
@@ -15,13 +16,30 @@ public sealed partial class DebuggerViewModel
     // How many are on their way to starting the program. Building it and launching it are one inside the other.
     private int starts;
 
+    // Files edited since the program was built: the text it was built from, and the text now.
+    private readonly Dictionary<string, (string Program, string Now)> programTexts = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Where a line of the running program is in the text as it was edited since.</summary>
+    public int TextLineOf(string path, int programLine) =>
+        programTexts.TryGetValue(path, out var texts) ? LineAnchors.Follow(texts.Program, texts.Now, [programLine])[0] : programLine;
+
+    /// <summary>Where the running program has a line of the text, which may have been edited since it was built.</summary>
+    private int ProgramLineOf(string path, int line) =>
+        programTexts.TryGetValue(path, out var texts) ? LineAnchors.Follow(texts.Now, texts.Program, [line])[0] : line;
+
+    private void ForgetProgram()
+    {
+        programTexts.Clear();
+        store.ForgetProgram();
+    }
+
     /// <summary>
     /// The saved text is about to be built and debugged. An edit from now on is not in the program, so breakpoints it moves are
     /// still asked for where the program has them. Dispose this once the program runs, or will not.
     /// </summary>
     public IDisposable BeginProgram()
     {
-        if (starts++ == 0 && !IsActive) store.ForgetProgram();
+        if (starts++ == 0 && !IsActive) ForgetProgram();
         return new ProgramStart(this);
     }
 
@@ -33,14 +51,16 @@ public sealed partial class DebuggerViewModel
         {
             if (isOver) return;
             isOver = true;
-            if (--owner.starts == 0 && !owner.IsActive) owner.store.ForgetProgram();
+            if (--owner.starts == 0 && !owner.IsActive) owner.ForgetProgram();
         }
     }
 
     /// <summary>An open file's text changed from <paramref name="before"/> to <paramref name="after"/>. True when a breakpoint moved with it.</summary>
     public bool FollowEdit(string path, string before, string after)
     {
-        var moves = store.Follow(path, before, after, IsActive || starts > 0);
+        bool isRunning = IsActive || starts > 0;
+        if (isRunning) programTexts[path] = (programTexts.TryGetValue(path, out var texts) ? texts.Program : before, after);
+        var moves = store.Follow(path, before, after, isRunning);
         if (moves == BreakpointMoves.None) return false;
         SaveFollowedAsync(path, moves.HasFlag(BreakpointMoves.Joined)).Forget(fault => Error = fault.Message);
         return true;

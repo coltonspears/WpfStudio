@@ -72,6 +72,9 @@ public sealed partial class BreakpointViewModel : ObservableObject
         Line = line;
     }
 
+    /// <summary>The running program has the breakpoint's line somewhere else than the text does.</summary>
+    internal void PlaceInProgram(int line) => Moved = Line - line;
+
     /// <summary>The program ended or is about to be built again, from the text as it is now.</summary>
     internal void ForgetProgram() => Moved = 0;
 

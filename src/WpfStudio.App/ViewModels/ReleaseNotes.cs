@@ -42,7 +42,7 @@ public static class ReleaseNoteCatalog
         new("2026-12-29", "Follow values while you debug",
         [
             "Locals and watches stay open and in place while you step, and what changed since the last stop is coloured.",
-            "Pin a value to its line to see it at every stop. Breakpoints stay with their statements when you edit above them or rename the file.",
+            "Pin a value to its line to see it at every stop. Breakpoints stay with their statements when you edit above them or rename the file, and so does the line the program is stopped at.",
             "Calls into libraries are one row in the call stack, which opens in place. The breakpoints list acts on several at once.",
         ]),
         new("2026-12-29", "Terminal, Git and links",

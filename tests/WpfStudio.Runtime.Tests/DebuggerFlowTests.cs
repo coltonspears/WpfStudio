@@ -70,6 +70,32 @@ public sealed partial class DebuggerFlowTests
     });
 
     [Fact]
+    public Task WhatIsAskedOfAnEditedFileIsAskedForWhereTheProgramHasIt() => WithAttachedModelAsync("debug-parity", async model =>
+    {
+        await Until(() => model.IsStopped && model.SelectedFrame is not null);
+        var shown = new List<(string Path, int Line)>();
+        _messenger.Register<DebuggerSourceMessage>(this, (_, source) => shown.Add((source.Path, source.Line)));
+        var text = string.Join("\n", Enumerable.Range(1, 40));
+        model.FollowEdit(Source, text, "new\nlines\n" + text);
+
+        // Line 22 of the text is line 20 of the program, which is where it stops, and what the editor shows is line 22 again.
+        Assert.True(await model.RunToCursorAsync(Source, 22));
+        await Until(() => model.Status == "Paused · reached line 22");
+        await Until(() => shown.Count > 0);
+        await Until(() => model.Output.Contains("{\"line\":20,\"condition\":\"\"}", StringComparison.Ordinal));
+        Assert.Equal((Source, model.Frames[0].Line + 2), shown[^1]);
+
+        await model.ToggleBreakpointAsync(Source, 32);
+        var added = model.Breakpoints.Single(item => item.Line == 32);
+        Assert.Equal(30, added.ProgramLine);
+        await Until(() => model.Output.Contains("{\"line\":30,\"condition\":\"\"}", StringComparison.Ordinal));
+
+        await model.StopCommand.ExecuteAsync(null);
+        await Until(() => !model.IsActive);
+        Assert.Equal((32, 20), (added.ProgramLine, model.TextLineOf(Source, 20)));
+    });
+
+    [Fact]
     public Task AnEditWhileTheProgramIsBuiltIsNotInIt() => WithAttachedModelAsync("debug-step", async model =>
     {
         await model.StopCommand.ExecuteAsync(null);

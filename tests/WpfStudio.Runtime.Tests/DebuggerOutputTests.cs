@@ -105,7 +105,7 @@ public sealed class DebuggerOutputTests
 
         viewModel.NavigateBreakpointCommand.Execute(null);
 
-        Assert.Equal(new DebuggerSourceMessage("App.cs", 12), received);
+        Assert.Equal(new DebuggerSourceMessage("App.cs", 12, IsStop: false), received);
     }
 
     private sealed class QueuedDispatcher : IUiDispatcher

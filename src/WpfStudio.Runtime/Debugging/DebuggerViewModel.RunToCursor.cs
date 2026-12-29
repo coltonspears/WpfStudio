@@ -23,7 +23,7 @@ public sealed partial class DebuggerViewModel
     {
         if (line < 1) return true;
         path = Path.GetFullPath(path);
-        var replaced = runToCursor.Start(path, line);
+        var replaced = runToCursor.Start(path, ProgramLineOf(path, line));
         var target = runToCursor.Target;
         if (!IsActive) return false;
         await GuardAsync(async () =>
@@ -51,7 +51,7 @@ public sealed partial class DebuggerViewModel
 
     /// <summary>The breakpoint to add to a file's own for Run to cursor; null when the file is not its target, or a breakpoint without a condition already stops on that line.</summary>
     private SourceBreakpoint? RunToCursorBreakpointIn(string path, IReadOnlyList<BreakpointViewModel> enabled) =>
-        runToCursor.Target is { } target && runToCursor.NeedsOwnBreakpoint(path, enabled.Where(item => item.Condition.Length == 0).Select(item => item.Line))
+        runToCursor.Target is { } target && runToCursor.NeedsOwnBreakpoint(path, enabled.Where(item => item.Condition.Length == 0).Select(item => item.ProgramLine))
             ? new SourceBreakpoint(target.Path, target.Line) : null;
 
     /// <summary>Records where the adapter put the target's breakpoint, or the user's breakpoint standing in for it.</summary>
@@ -59,7 +59,7 @@ public sealed partial class DebuggerViewModel
     {
         if (runToCursor.Target is not { } target || !target.IsIn(path)) return;
         if (own is not null) runToCursor.Bound(own.Id, own.Line, own.Verified);
-        else if (enabled.FirstOrDefault(item => item.Line == target.Line && item.Condition.Length == 0) is { } standIn)
+        else if (enabled.FirstOrDefault(item => item.ProgramLine == target.Line && item.Condition.Length == 0) is { } standIn)
             runToCursor.Bound(standIn.AdapterId, standIn.BoundProgramLine ?? 0, standIn.Status == "Bound");
     }
 
@@ -67,7 +67,7 @@ public sealed partial class DebuggerViewModel
     private void EndRunToCursor(DapStopped stopped)
     {
         if (runToCursor.Finish() is not { } finished) return;
-        if (finished.AdapterId is { } id && stopped.HitBreakpointIds.Contains(id)) Status = $"Paused · reached line {finished.Line}";
+        if (finished.AdapterId is { } id && stopped.HitBreakpointIds.Contains(id)) Status = $"Paused · reached line {TextLineOf(finished.Path, finished.Line)}";
         _ = GuardAsync(() => ApplyFileBreakpointsAsync(finished.Path));
     }
 }

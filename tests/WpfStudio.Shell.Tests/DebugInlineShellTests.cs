@@ -40,6 +40,30 @@ public sealed class DebugInlineShellTests
     }
 
     [Fact]
+    public Task AStopIsShownWhereEditsHaveMovedItsLine() => ShellTestContext.OnUiThreadAsync(async test =>
+    {
+        var shell = test.Shell;
+        var (document, path) = await OpenAsync(test, "Inline/Edited.cs", Sample);
+        shell.DebugInlineReader = (_, _) => Task.FromResult<DebugInlineFrameValues?>(new(1, [Var("count", "3"), Var("total", "6")], []));
+        await shell.InlineDebugValues.Loaded;
+
+        // The program runs, built from the text as it was before this edit.
+        using (shell.Debugger.BeginProgram())
+        {
+            document.State.Content = "// one\n// two\n" + Sample;
+            shell.Debugger.IsStopped = true;
+            shell.Debugger.SelectedFrame = new DebugFrame(1, "Sample.Run", path, 6);
+            Assert.Equal("total = 6", (await NotesAsync(document)).At(8)!.Text);
+            Assert.Equal(8, document.ExecutionLine);
+
+            // It stays with the statement while typing goes on.
+            document.State.Content = "// zero\n" + document.State.Content;
+            Assert.Equal(9, document.ExecutionLine);
+        }
+        shell.Debugger.IsStopped = false;
+    });
+
+    [Fact]
     public Task ValuesAppearWhenTheDebuggerStopsAndGoWhenItContinues() => ShellTestContext.OnUiThreadAsync(async test =>
     {
         var shell = test.Shell;

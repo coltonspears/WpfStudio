@@ -195,13 +195,14 @@ public sealed partial class ShellViewModel
             foreach (var (expression, value) in pinned) current[PinnedExpression.KeyOf(expression)] = value;
             var previous = _debugInlineHistory.Compare(DebugInlineValues.FrameKey(frame.Path, frame.Name), values.Stop, current);
             string text = document.State.Content;
+            int stoppedLine = Debugger.TextLineOf(document.State.Path, frame.Line);
             long version = document.State.Version;
             bool all = InlineDebugValues.ShowValues;
             var pins = Debugger.PinnedIn(document.State.Path);
             var notes = await Task.Run(() =>
             {
-                var shown = all ? DebugInlineValues.Compute(text, frame.Line, locals, members, previous, token) : DebugInlineNotes.Empty;
-                return pins.Count == 0 ? shown : shown.WithPinned(PinnedValues(text, frame.Line, pins, pinned, previous));
+                var shown = all ? DebugInlineValues.Compute(text, stoppedLine, locals, members, previous, token) : DebugInlineNotes.Empty;
+                return pins.Count == 0 ? shown : shown.WithPinned(PinnedValues(text, stoppedLine, pins, pinned, previous));
             }, token);
             if (token.IsCancellationRequested || version != document.State.Version || !ReferenceEquals(document, _debugInlineDocument) || !ReferenceEquals(frame, _debugInlineFrame)) return;
             document.DebugInlineNotes = notes;
@@ -228,7 +229,7 @@ public sealed partial class ShellViewModel
 
     private async Task<IReadOnlyDictionary<string, string>?> ReadPinnedAsync(EditorViewModel document, DebugFrame frame, CancellationToken token)
     {
-        var (first, last) = DebugInlineValues.MemberAround(document.State.Content, frame.Line);
+        var (first, last) = DebugInlineValues.MemberAround(document.State.Content, Debugger.TextLineOf(document.State.Path, frame.Line));
         var expressions = Debugger.PinnedIn(document.State.Path).Where(pin => pin.Line >= first && pin.Line <= last).Select(pin => pin.Expression).ToArray();
         if (expressions.Length == 0) return new Dictionary<string, string>();
         return await (PinnedReader ?? Debugger.ReadPinnedAsync)(frame, expressions, token);

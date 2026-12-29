@@ -141,7 +141,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
     {
         if (line < 1) return;
         path = Path.GetFullPath(path);
-        store.Toggle(path, line);
+        store.Toggle(path, line, ProgramLineOf(path, line));
         await GuardAsync(async () => { await store.SaveAsync(); if (IsActive) await ApplyFileBreakpointsAsync(path); });
     }
 
@@ -240,7 +240,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
         if (!IsActive) return;
         foreach (var path in changed.Select(breakpoint => breakpoint.Path).Distinct(StringComparer.OrdinalIgnoreCase)) await ApplyFileBreakpointsAsync(path);
     }
-    [RelayCommand] private void NavigateBreakpoint() { if (SelectedBreakpoint is { } selected) messenger.Send(new DebuggerSourceMessage(selected.Path, selected.Line)); }
+    [RelayCommand] private void NavigateBreakpoint() { if (SelectedBreakpoint is { } selected) messenger.Send(new DebuggerSourceMessage(selected.Path, selected.Line, IsStop: false)); }
     /// <summary>Asks the shell to open the settings of the selected breakpoint.</summary>
     [RelayCommand] private void EditBreakpoint() { if (SelectedBreakpoint is { } selected) messenger.Send(new EditBreakpointMessage(selected)); }
     [RelayCommand] private Task EnableAllBreakpointsAsync() => SetAllBreakpointsAsync(true);
@@ -436,7 +436,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
     }
     private async Task RefreshFrameAsync(DebugFrame frame)
     {
-        if (!string.IsNullOrWhiteSpace(frame.Path) && frame.Line > 0) messenger.Send(new DebuggerSourceMessage(frame.Path, frame.Line));
+        if (!string.IsNullOrWhiteSpace(frame.Path) && frame.Line > 0) messenger.Send(new DebuggerSourceMessage(frame.Path, TextLineOf(frame.Path, frame.Line), IsStop: true));
         var version = stopVersion;
         var place = PlaceOf(frame);
         bool Current() => version == stopVersion && SelectedFrame?.Id == frame.Id && IsStopped;
@@ -499,7 +499,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
     }
     /// <summary>Empties the watches and supersedes any refresh still awaiting the adapter, whose answers would land on top of the newer rows.</summary>
     private int ResetWatchRows() { Watches.Clear(); return ++watchRefresh; }
-    private void EndSession() { sessionEnds++; runToCursor.Finish(); changesWhileApplying.Clear(); IsActive = false; IsStopped = false; Status = "Session ended"; store.MarkPending(); stopVersion++; SelectedThread = null; SelectedFrame = null; Threads.Clear(); Frames.Clear(); StackRows.Clear(); ForgetLocals(); }
+    private void EndSession() { sessionEnds++; runToCursor.Finish(); changesWhileApplying.Clear(); IsActive = false; IsStopped = false; Status = "Session ended"; store.MarkPending(); programTexts.Clear(); stopVersion++; SelectedThread = null; SelectedFrame = null; Threads.Clear(); Frames.Clear(); StackRows.Clear(); ForgetLocals(); }
     // The session is torn down as well: left active after its adapter crashed or sent an unreadable frame, it would refuse
     // every later launch with "Stop the active debugging session first", and could leave the program frozen at a breakpoint.
     private void OnError(string value) => dispatcher.Post(() => { Error = value; EndSession(); session.DisposeAsync().AsTask().Forget(); });

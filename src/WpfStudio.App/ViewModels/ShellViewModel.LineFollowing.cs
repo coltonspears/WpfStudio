@@ -1,6 +1,7 @@
 using WpfStudio.App.Features.Documents;
 using WpfStudio.Core.Documents;
 using WpfStudio.Core.Projects;
+using WpfStudio.Core.Text;
 
 namespace WpfStudio.App.ViewModels;
 
@@ -27,6 +28,8 @@ public sealed partial class ShellViewModel
     {
         _bookmarks?.Follow(state.Path, before, after);
         if (Debugger.FollowEdit(state.Path, before, after)) Breakpoints.RefreshMarkers();
+        if (Documents.FirstOrDefault(editor => ReferenceEquals(editor.State, state)) is { ExecutionLine: > 0 } stopped)
+            stopped.ExecutionLine = LineAnchors.Follow(before, after, [stopped.ExecutionLine])[0];
     }
 
     private void FollowFileMoves(IReadOnlyList<FileMove> moves)
