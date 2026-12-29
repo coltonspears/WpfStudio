@@ -306,6 +306,11 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
     public void ResizeSelection(bool extend) => SelectionResizeRequested?.Invoke(extend);
     /// <summary>Set by the attached editor: runs a command of Edit > Lines and case. False when it had nothing to act on.</summary>
     public Func<WpfStudio.App.Controls.TextCommand, bool>? TextCommandRunner { get; set; }
+    /// <summary>The view of this file that was used last, of the two a split tab has.</summary>
+    internal WpfStudio.App.Controls.EditorSurface? LeadingEditor { get; set; }
+    /// <summary>Where a second view of the file is shown in its tab.</summary>
+    [ObservableProperty]
+    public partial WpfStudio.App.Controls.SecondView SecondView { get; set; }
     /// <summary>The pieces of code or markup around a selection. Empty for other text, and while the worker cannot answer: words, brackets and lines still are there to select.</summary>
     internal async Task<IReadOnlyList<TextRange>> SelectionRangesAsync(int start, int length, CancellationToken token = default)
     {

@@ -66,7 +66,7 @@ public sealed partial class EditorSurface
     }
     private void InsertRequestedSnippet(CodeSnippet snippet)
     {
-        if (IsReadOnly) return;
+        if (IsReadOnly || !Leads) return;
         // A snippet that wraps the selection takes the whole lines the selection touches, re-indented inside it.
         if (!snippet.WrapsSelection || TextArea.Selection.IsEmpty || !SurroundSelection(snippet)) InsertSnippet(snippet, CaretOffset, 0);
         Focus();

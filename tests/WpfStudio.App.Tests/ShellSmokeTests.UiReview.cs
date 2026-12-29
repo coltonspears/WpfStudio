@@ -238,6 +238,16 @@ public sealed partial class ShellSmokeTests
             shell.CloseActiveCommand.Execute(null);
             File.Delete(ProblemsFile);
         });
+        yield return new("Second view below", () =>
+        {
+            shell.SplitEditorCommand.Execute(SecondView.Below);
+            window.UpdateLayout();
+            // The second view is somewhere else in the file.
+            if (Descendants<EditorSplitView>(window).FirstOrDefault(split => split.IsVisible)?.Second is not { } second) return;
+            second.Focus();
+            second.ScrollToLine(second.Document.LineCount / 2);
+        }, () => { });
+        yield return new("Second view beside", () => shell.SplitEditorCommand.Execute(SecondView.Beside), () => shell.SplitEditorCommand.Execute(SecondView.Beside));
         yield return new("File changed outside", () => ShowDeletedFileAsync(shell).Forget(_ => { }), () => shell.CloseActiveCommand.Execute(null));
         yield return new("Rename in the code", () =>
         {

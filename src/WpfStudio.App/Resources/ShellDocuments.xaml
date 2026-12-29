@@ -115,20 +115,22 @@
         </c:ToolbarRow>
       </Border>
       <!-- Above the editor, and above both panes of a split XAML tab, so the editor and the preview start at the same height. -->
-      <controls:EditorNavigationBar DockPanel.Dock="Top" Editor="{Binding ElementName=Surface}" />
+      <controls:EditorNavigationBar DockPanel.Dock="Top" Editor="{Binding ActiveEditor, ElementName=Views}" />
       <documents:SourcePreviewPanel Mode="{Binding Preview.Mode, FallbackValue=Source}">
         <!-- A XAML tab can show its live preview beside the markup; the editor stays the same element when the split opens or closes. -->
         <designer:XamlSplitHost Split="{Binding Split}">
-          <DockPanel>
-            <controls:EditorMarkerBar DockPanel.Dock="Right" Editor="{Binding ElementName=Surface}" AutomationProperties.Name="Problems, changes and occurrences in this file" />
-            <Grid>
-              <controls:EditorSurface x:Name="Surface" ContextMenu="{StaticResource EditorContextMenu}" ViewModel="{Binding}" Background="{DynamicResource EditorBrush}" Foreground="{DynamicResource TextBrush}" LineNumbersForeground="{DynamicResource GutterTextBrush}" FontFamily="Cascadia Code, Cascadia Mono, Consolas" FontSize="13" />
-              <!-- A .resx shows its table over the XML text; both edit the same document. -->
-              <ContentControl Content="{Binding ResxTable}" Focusable="False" Visibility="{Binding ShowsResxTable, Converter={StaticResource BooleanToVisibility}}">
-                <ContentControl.ContentTemplate><DataTemplate><resources:ResxTableView /></DataTemplate></ContentControl.ContentTemplate>
-              </ContentControl>
-            </Grid>
-          </DockPanel>
+          <controls:EditorSplitView x:Name="Views" Editor="{Binding ElementName=Surface}" SecondView="{Binding SecondView}">
+            <DockPanel>
+              <controls:EditorMarkerBar DockPanel.Dock="Right" Editor="{Binding ElementName=Surface}" AutomationProperties.Name="Problems, changes and occurrences in this file" />
+              <Grid>
+                <controls:EditorSurface x:Name="Surface" ContextMenu="{StaticResource EditorContextMenu}" ViewModel="{Binding}" Background="{DynamicResource EditorBrush}" Foreground="{DynamicResource TextBrush}" LineNumbersForeground="{DynamicResource GutterTextBrush}" FontFamily="Cascadia Code, Cascadia Mono, Consolas" FontSize="13" />
+                <!-- A .resx shows its table over the XML text; both edit the same document. -->
+                <ContentControl Content="{Binding ResxTable}" Focusable="False" Visibility="{Binding ShowsResxTable, Converter={StaticResource BooleanToVisibility}}">
+                  <ContentControl.ContentTemplate><DataTemplate><resources:ResxTableView /></DataTemplate></ContentControl.ContentTemplate>
+                </ContentControl>
+              </Grid>
+            </DockPanel>
+          </controls:EditorSplitView>
         </designer:XamlSplitHost>
         <GridSplitter Width="5" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" ResizeBehavior="PreviousAndNext" AutomationProperties.Name="Resize the preview" />
         <ContentControl Content="{Binding Preview}" Focusable="False">

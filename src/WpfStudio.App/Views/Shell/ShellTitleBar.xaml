@@ -225,6 +225,9 @@
           <MenuItem Header="Quick Info on hover" IsCheckable="True" IsChecked="{Binding ShowQuickInfo}" ToolTip="Signature, documentation and kind of the C# symbol under the pointer" />
           <MenuItem Header="Sticky scroll" IsCheckable="True" IsChecked="{Binding StickyScroll.IsEnabled}" ToolTip="Pin the header lines of the C# blocks and XAML elements around the top of the editor while you scroll" />
           <Separator />
+          <MenuItem Header="Word wrap" IsCheckable="True" IsChecked="{Binding Editor.WordWrap}" InputGestureText="Ctrl+E, Ctrl+W" />
+          <MenuItem Header="White space" IsCheckable="True" IsChecked="{Binding Editor.ShowWhitespace}" InputGestureText="Ctrl+R, Ctrl+W" />
+          <Separator />
           <MenuItem Header="Zoom in" c:Ui.Icon="ZoomIn" Command="{Binding Editor.ZoomInCommand}" InputGestureText="Ctrl+Wheel" />
           <MenuItem Header="Zoom out" c:Ui.Icon="ZoomOut" Command="{Binding Editor.ZoomOutCommand}" InputGestureText="Ctrl+Wheel" />
           <MenuItem Header="Reset zoom" c:Ui.Icon="ActualSize" Command="{Binding Editor.ResetZoomCommand}" />
@@ -482,6 +485,11 @@
           <MenuItem Header="Close tabs to the right" Command="{Binding CloseDocumentsToRightCommand}" IsEnabled="{Binding HasDocuments}" />
           <MenuItem Header="Reopen closed tab" Command="{Binding ReopenClosedTabCommand}" InputGestureText="Alt+Shift+T" />
           <MenuItem Header="Reopen last session's tabs" Command="{Binding Session.ReopenLastSessionCommand}" ToolTip="The tabs this solution had open when you last worked in it, on this Git branch" />
+          <Separator />
+          <MenuItem Header="Second view of the file below" c:Ui.Icon="SplitView" Command="{Binding SplitEditorCommand}" CommandParameter="{x:Static c:SecondView.Below}" IsEnabled="{Binding HasDocuments}"
+                    ToolTip="Two places of the active file in its tab, one above the other. The same command goes back to one." />
+          <MenuItem Header="Second view of the file beside" Command="{Binding SplitEditorCommand}" CommandParameter="{x:Static c:SecondView.Beside}" IsEnabled="{Binding HasDocuments}"
+                    ToolTip="Two places of the active file in its tab, side by side. The same command goes back to one." />
           <Separator />
           <MenuItem Header="Pin open tabs as a file group…" c:Ui.Icon="Pin" Command="{Binding FileGroups.AddOpenTabsCommand}" IsEnabled="{Binding HasDocuments}" />
           <MenuItem Header="Add file to a file group…" Command="{Binding FileGroups.AddActiveCommand}" IsEnabled="{Binding HasDocuments}" />

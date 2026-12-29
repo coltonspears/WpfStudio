@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.Input;
 using WpfStudio.App.Controls;
+using WpfStudio.App.Services;
 
 namespace WpfStudio.App.ViewModels;
 
@@ -19,6 +20,35 @@ public sealed partial class ShellViewModel
         if (!run(parsed)) Status = NothingToDo(parsed);
     }
 
+    /// <summary>Shows a second view of the active file in its tab, moves it there, or takes it away where it is.</summary>
+    [RelayCommand]
+    private void SplitEditor(SecondView place)
+    {
+        if (ActiveDocument is not { } document)
+        {
+            Status = "Open a file to see it twice";
+            return;
+        }
+        document.SecondView = document.SecondView == place ? SecondView.None : place;
+    }
+
+    /// <summary>Turns a setting of the text editor that is changed while reading, such as word wrap, on or off.</summary>
+    [RelayCommand]
+    private void ToggleEditorOption(string? option)
+    {
+        switch (option)
+        {
+            case nameof(EditorPreferences.WordWrap):
+                Editor.WordWrap = !Editor.WordWrap;
+                Status = Editor.WordWrap ? "Long lines are wrapped" : "Long lines are not wrapped";
+                break;
+            case nameof(EditorPreferences.ShowWhitespace):
+                Editor.ShowWhitespace = !Editor.ShowWhitespace;
+                Status = Editor.ShowWhitespace ? "White space is shown" : "White space is not shown";
+                break;
+        }
+    }
+
     private static string NothingToDo(TextCommand command) => command switch
     {
         TextCommand.MatchingBracket or TextCommand.SelectToMatchingBracket => "There is no bracket or tag around the caret",
@@ -29,6 +59,10 @@ public sealed partial class ShellViewModel
 
     private IEnumerable<PaletteEntry> TextCommands()
     {
+        yield return Command("Window", "Second view of the file below", SplitEditorCommand, SecondView.Below, icon: "SplitView", detail: "Two places of the active file in its tab; again to go back to one");
+        yield return Command("Window", "Second view of the file beside", SplitEditorCommand, SecondView.Beside, icon: "SplitView", detail: "Two places of the active file in its tab; again to go back to one");
+        yield return Command("View", "Word wrap", ToggleEditorOptionCommand, nameof(EditorPreferences.WordWrap), "Ctrl+E, Ctrl+W", detail: Editor.WordWrap ? "On" : "Off");
+        yield return Command("View", "White space", ToggleEditorOptionCommand, nameof(EditorPreferences.ShowWhitespace), "Ctrl+R, Ctrl+W", detail: Editor.ShowWhitespace ? "On" : "Off");
         yield return Entry(TextCommand.MatchingBracket, "Go to the matching bracket or tag", "Between the brackets of a pair, or the tags of an element; from inside a block, to where it opens", "Ctrl+]");
         yield return Entry(TextCommand.SelectToMatchingBracket, "Select to the matching bracket or tag", "", "Ctrl+Shift+]");
         yield return Entry(TextCommand.JoinLines, "Join lines", "The selected lines become one, or the caret's line takes in the next", "Shift+Alt+L, Shift+Alt+J");

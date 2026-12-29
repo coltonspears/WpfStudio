@@ -84,9 +84,10 @@ public sealed partial class EditorSurface : TextEditor
         _completion = new EditorCompletion(this, _typing, _signature);
         _lineSuggestion = new EditorLineSuggestion(this, () => _completion.IsWindowOpen || _completion.IsPending); TextArea.TextView.ElementGenerators.Add(_lineSuggestion);
         TextChanged += OnEditorTextChanged;
-        TextArea.Caret.PositionChanged += (_, _) => { _lineSuggestion.OnCaretMoved(); if (ViewModel is { } vm && !_syncing) vm.ReportCaret(TextArea.Caret.Line, TextArea.Caret.Column, CaretOffset); };
+        TextArea.Caret.PositionChanged += (_, _) => { _lineSuggestion.OnCaretMoved(); if (ViewModel is { } vm && !_syncing && Leads) vm.ReportCaret(TextArea.Caret.Line, TextArea.Caret.Column, CaretOffset); };
         TextArea.TextEntered += _completion.OnTextEntered;
-        TextArea.SelectionChanged += (_, _) => ViewModel?.UpdateSelection(SelectionStart, SelectionLength);
+        TextArea.SelectionChanged += (_, _) => { if (Leads) ViewModel?.UpdateSelection(SelectionStart, SelectionLength); };
+        TextArea.GotKeyboardFocus += (_, _) => TakeLead();
         PreviewMouseRightButtonDown += (_, e) =>
         {
             if (SelectionLength == 0 && GetPositionFromPoint(e.GetPosition(this)) is { } position) CaretOffset = Document.GetOffset(position.Location);
@@ -153,15 +154,13 @@ public sealed partial class EditorSurface : TextEditor
         ViewModel.BreakpointMarkers.CollectionChanged += BreakpointsChanged;
         ViewModel.SnippetRequested += InsertRequestedSnippet;
         ViewModel.SelectionResizeRequested += ResizeSelection;
-        ViewModel.TextCommandRunner = RunTextCommand;
         ViewModel.DecorationsChanged += ApplyDecorations;
         ViewModel.FoldingRequested += _folding.SetAllFolded;
         ViewModel.GitChanged += _annotations.OnGitChanged; ViewModel.GitChanged += RaiseMarkersChanged;
         ViewModel.CodeLensChanged += _annotations.ApplyCodeLens;
-        ViewModel.ApplyReplacements = ApplyReplacements;
         AttachEditorConfig(ViewModel);
-        ViewModel.MemberSnippetInserter = InsertRequestedMember;
-        ViewModel.NamePrompter = Renaming.AskAsync;
+        // The first view of a file leads from the start, a second one once it is used.
+        if (!IsSecondView || ViewModel.LeadingEditor is null) TakeLead();
         _trackedDocument = Document; Document.Changed += OnDocumentChanged;
         _hints.Enabled = ViewModel.ShowInlayHints;
         ApplyDecorations();
@@ -169,7 +168,7 @@ public sealed partial class EditorSurface : TextEditor
         Brackets.Update();
         _annotations.UpdateChangeMargin(); _annotations.ReserveCodeLens();
         _guides.Refresh();
-        _syncing = false; Navigate();
+        _syncing = false; ShowCaret(focus: Leads);
         _bookmarkMargin.Refresh();
         RaiseMarkersChanged();
     }
@@ -199,6 +198,7 @@ public sealed partial class EditorSurface : TextEditor
             DetachEditorConfig(_attached);
             if (_attached.MemberSnippetInserter == InsertRequestedMember) _attached.MemberSnippetInserter = null;
             if (_attached.NamePrompter == Renaming.AskAsync) _attached.NamePrompter = null;
+            if (Leads) _attached.LeadingEditor = null;
             _folding.Uninstall(_attached.State);
         }
         if (_trackedDocument != null) { _trackedDocument.Changed -= OnDocumentChanged; _trackedDocument = null; }
@@ -257,7 +257,7 @@ public sealed partial class EditorSurface : TextEditor
     }
     private void OnEditorTextChanged(object? sender, EventArgs args)
     {
-        if (_syncing || ViewModel == null) return;
+        if (_syncing || ViewModel == null || !Leads) return;
         // Everything that follows a text change synchronously: the model and all who listen to it. Its named parts are timed where they run.
         using var timed = ViewModel.Performance?.Measure(PerfAreas.Edit, "text changed: everything");
         _syncing = true; try { ViewModel.State.Content = Text; } finally { _syncing = false; }
@@ -273,12 +273,18 @@ public sealed partial class EditorSurface : TextEditor
     }
     private void Navigate()
     {
+        if (Leads) ShowCaret(focus: true);
+    }
+    private void ShowCaret(bool focus)
+    {
         if (ViewModel == null) return;
         CaretOffset = Math.Clamp(ViewModel.State.CaretOffset, 0, Document.TextLength);
-        TextArea.Caret.BringCaretToView(); Focus();
+        TextArea.Caret.BringCaretToView();
+        if (focus) Focus();
     }
     private void RestoreSelection(EditorSelection selection) => RunSynced(() =>
     {
+        if (!Leads) return;
         CaretOffset = selection.CaretOffset;
         int anchor = selection.CaretOffset == selection.Start ? selection.Start + selection.Length : selection.Start;
         TextArea.Selection = Selection.Create(TextArea, anchor, selection.CaretOffset);

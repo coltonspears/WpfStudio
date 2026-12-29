@@ -121,7 +121,7 @@ internal sealed class MultiCaretLayer : IBackgroundRenderer
 
     private void OnCaretsRequested(MultiCaretCommand command)
     {
-        if (!ReferenceEquals(_model, _owner.AttachedModel)) return;
+        if (!_owner.Leads || !ReferenceEquals(_model, _owner.AttachedModel)) return;
         Execute(command);
         _owner.TextArea.Focus();
     }
