@@ -132,7 +132,11 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         nameof(BuildSelectedCommand), nameof(RebuildSelectedCommand), nameof(CleanSelectedCommand), nameof(RestoreSelectedCommand), nameof(DebugCommand), nameof(RunWithInspectionCommand), nameof(DebugWithInspectionCommand), nameof(ReloadWorkspaceCommand))]
     [NotifyPropertyChangedFor(nameof(HasCancellableWork))]
     public partial bool IsBusy { get; private set; }
-    partial void OnIsBusyChanged(bool value) => Tests.IsHostBusy = value;
+    partial void OnIsBusyChanged(bool value)
+    {
+        Tests.IsHostBusy = value;
+        if (!value) IsBuilding = false;
+    }
     /// <summary>The solution is open, and the language worker is still reading its projects: completion, navigation and reference counts are to come. Nothing else waits for it.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasCancellableWork))]
@@ -226,7 +230,8 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         CodingAgents.InitializeAsync().Forget(ReportBackgroundFault);
         // Personal tasks are there before any workspace opens; a workspace load reads its own tasks again.
         await GuardAsync(Tasks.ReloadAsync);
-        var requested = arguments.FirstOrDefault(a => File.Exists(a) && ProjectDiscovery.IsWorkspaceFile(a));
+        var asked = await Task.Run(() => OpenPaths.Plan(arguments.Where(argument => File.Exists(argument) || Directory.Exists(argument)), null, []), _lifetime.Token);
+        var requested = asked.Workspace;
         // A start is a fresh one, on the Start page, unless Settings say otherwise. A restart for an update goes on where it was interrupted.
         var restoring = requested == null && (settings.ReopenLastWorkspace || updated != null) && settings.WorkspacePath != null && File.Exists(settings.WorkspacePath);
         // Read the previous session's files while the language worker loads; tabs still open in their saved order afterwards.
@@ -240,6 +245,7 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
             StartupProject = Projects.FirstOrDefault(p => p.ProjectPath == settings.StartupProject) ?? StartupProject;
             foreach (var path in settings.OpenDocuments.Where(File.Exists)) await GuardAsync(() => OpenDocumentAsync(path));
         }
+        await OpenFilesAsync(asked);
         foreach (var state in await Task.WhenAll(prefetched))
             if (state != null && !Documents.Any(d => ReferenceEquals(d.State, state))) _store.Close(state);
         await DocumentSessions.RecoverPreviousSessionAsync();

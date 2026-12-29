@@ -53,6 +53,10 @@ internal interface IBuildAndLaunchHost
     Task RefreshProjectModelAfterBuildAsync();
     /// <summary>A build or rebuild succeeded and has let go of the workspace.</summary>
     void BuildSucceeded();
+    /// <summary>A build begins, alone or before a test run. It is over when the workspace is let go of.</summary>
+    void BuildStarted();
+    /// <summary>The build failed, and was not stopped by the user.</summary>
+    void BuildFailed();
     void ReportBackgroundFault(Exception fault);
 }
 
@@ -204,6 +208,7 @@ internal sealed partial class BuildAndLaunchCoordinator(
             using var progress = CreateBuildProgress(source);
             BuildResult result;
             if (operation == BuildOperation.Run) host.AppRunStarting(path);
+            else host.BuildStarted();
             try { result = await host.Build.RunAsync(request, progress, lease.Token); }
             catch (FileNotFoundException exception) when (request.NoBuild)
             {
@@ -218,6 +223,7 @@ internal sealed partial class BuildAndLaunchCoordinator(
                 var hint = $"{label} failed because a project {name} references has not been built yet. Build its references once first: Build {name} builds it with them.";
                 host.AppendOutput(hint, source); host.Status = hint;
             }
+            if (!result.Cancelled && result.ExitCode != 0 && operation != BuildOperation.Run) host.BuildFailed();
             refreshModel = result.ExitCode == 0 && operation is BuildOperation.Build or BuildOperation.Rebuild or BuildOperation.Restore;
         }
         finally { lifecycle.EndOperation(lease); }
@@ -241,6 +247,7 @@ internal sealed partial class BuildAndLaunchCoordinator(
             if (paths.Count == 0) return;
             var configuration = configurationOverride ?? host.Configuration;
             host.BeginOutput(OutputSources.Build, OutputSources.Tests);
+            host.BuildStarted();
             using (var progress = CreateBuildProgress())
                 foreach (var path in paths)
                 {
@@ -250,6 +257,7 @@ internal sealed partial class BuildAndLaunchCoordinator(
                     if (result.Cancelled) { host.Status = "Cancelled"; return; }
                     if (result.ExitCode == 0) continue;
                     host.Status = "No test was run: the build failed";
+                    host.BuildFailed();
                     host.RequestTool(Workbenches.Output);
                     return;
                 }

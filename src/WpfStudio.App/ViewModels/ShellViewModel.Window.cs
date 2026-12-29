@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using WpfStudio.App.Services;
 
 namespace WpfStudio.App.ViewModels;
 
@@ -9,6 +10,27 @@ public sealed partial class ShellViewModel
     /// <summary>The window covers its screen, taskbar included. The window sets it back when it is restored in another way.</summary>
     [ObservableProperty]
     public partial bool IsFullScreen { get; set; }
+
+    /// <summary>A build is going on, or a test run with the build before it. Unlike <see cref="IsBusy"/> not while the program that was built runs.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TaskbarState))]
+    private partial bool IsBuilding { get; set; }
+
+    /// <summary>The build that ended last failed, and no other has been started since.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TaskbarState))]
+    private partial bool LastBuildFailed { get; set; }
+
+    /// <summary>What the window's taskbar button shows of the build.</summary>
+    public TaskbarState TaskbarState => IsBuilding ? TaskbarState.Working : LastBuildFailed ? TaskbarState.Failed : TaskbarState.None;
+
+    void IBuildAndLaunchHost.BuildStarted()
+    {
+        IsBuilding = true;
+        LastBuildFailed = false;
+    }
+
+    void IBuildAndLaunchHost.BuildFailed() => LastBuildFailed = true;
 
     /// <summary>Asks the docking area to put the tool panes away, or to bring back those it put away.</summary>
     public event Action? ToolPanesToggleRequested;

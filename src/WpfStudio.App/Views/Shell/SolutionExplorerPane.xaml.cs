@@ -23,6 +23,9 @@ public partial class SolutionExplorerPane : UserControl
     /// <summary>Typing filters the list of projects as soon as it opens.</summary>
     private void FocusProjectFilter(object? sender, EventArgs e) => ProjectFilter.Focus();
 
+    /// <summary>Files may have been copied in File Explorer since the menu was open last.</summary>
+    private void RefreshFileClipboard(object sender, ContextMenuEventArgs e) => _explorer?.RefreshFileClipboard();
+
     private void Attach(SolutionExplorerViewModel? explorer)
     {
         if (_explorer is not null) _explorer.Revealed -= Reveal;

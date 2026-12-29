@@ -72,6 +72,7 @@ public partial class App : Application
             perf.Record(PerfAreas.Startup, "window shown, since the process started", SinceProcessStart());
             try { await shell.InitializeAsync(e.Args); }
             catch (Exception ex) { shell.Status = ex.Message; shell.AppendOutput(ex.ToString()); }
+            RecentSolutionsJumpList.Attach(this, shell.RecentWorkspaces);
             perf.Record(PerfAreas.Startup, "shell initialized, since the process started", SinceProcessStart());
         }
         catch (Exception ex)

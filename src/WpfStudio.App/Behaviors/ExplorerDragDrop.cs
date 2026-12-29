@@ -10,6 +10,7 @@ namespace WpfStudio.App.Behaviors;
 /// <summary>
 /// Drag and drop inside Solution Explorer's tree: a file or folder dragged onto a project, a folder or a file in a folder
 /// is handed to the command as an <see cref="ExplorerDrop"/>, as a copy when Ctrl is held. The view model decides the rest.
+/// Files dragged in from Windows are taken the same way, always as a copy.
 /// </summary>
 public static class ExplorerDragDrop
 {
@@ -44,6 +45,12 @@ public static class ExplorerDragDrop
 
     private static void OnDragOver(object sender, DragEventArgs args)
     {
+        if (args.Data.GetDataPresent(DataFormats.FileDrop))
+        {
+            args.Effects = Target(args) is not null ? args.AllowedEffects & DragDropEffects.Copy : DragDropEffects.None;
+            args.Handled = true;
+            return;
+        }
         args.Effects = Target(args) is { } target && args.Data.GetData(Format) is ExplorerNode dragged && !ReferenceEquals(dragged, target)
             ? (args.KeyStates.HasFlag(DragDropKeyStates.ControlKey) ? DragDropEffects.Copy : DragDropEffects.Move) : DragDropEffects.None;
         args.Handled = true;
@@ -52,6 +59,17 @@ public static class ExplorerDragDrop
     private static void OnDrop(object sender, DragEventArgs args)
     {
         args.Handled = true;
+        if (Target(args) is { } folder && FileDrop.PathsIn(args.Data) is { Count: > 0 } files)
+        {
+            var tree = (TreeView)sender;
+            var added = new ExplorerDrop([], folder, Copy: true) { Files = files };
+            // Windows waits for the drop to end, and a question about a name that is taken must not hold it up.
+            _ = tree.Dispatcher.BeginInvoke(() =>
+            {
+                if (GetDropCommand(tree) is { } add && add.CanExecute(added)) add.Execute(added);
+            });
+            return;
+        }
         if (Target(args) is not { } target || args.Data.GetData(Format) is not ExplorerNode dragged || ReferenceEquals(dragged, target)) return;
         var drop = new ExplorerDrop([dragged], target, args.KeyStates.HasFlag(DragDropKeyStates.ControlKey));
         if (GetDropCommand((TreeView)sender) is { } command && command.CanExecute(drop)) command.Execute(drop);

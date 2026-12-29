@@ -12,7 +12,11 @@ using WpfStudio.Core.Wpf;
 namespace WpfStudio.App.Features.Workbench;
 
 /// <summary>A drag from Solution Explorer let go over a node: the dragged items go into its folder, copied when Ctrl was held.</summary>
-public sealed record ExplorerDrop(IReadOnlyList<ExplorerNode> Items, ExplorerNode Target, bool Copy);
+public sealed record ExplorerDrop(IReadOnlyList<ExplorerNode> Items, ExplorerNode Target, bool Copy)
+{
+    /// <summary>Files and folders dragged in from Windows instead of from the tree. They are always copied.</summary>
+    public IReadOnlyList<string> Files { get; init; } = [];
+}
 
 /// <summary>
 /// Solution Explorer's file and project commands: add, rename, delete, cut, copy, paste, duplicate and drag files and
@@ -24,6 +28,8 @@ public sealed partial class SolutionExplorerViewModel
 {
     private ExplorerTreePatch? _patch;
     private (IReadOnlyList<string> Paths, bool Cut, string? ProjectPath)? _fileClipboard;
+    // What the Windows clipboard held right after that. Files copied elsewhere since are newer, and are what Paste means.
+    private IReadOnlyList<string> _windowsClipboardThen = [];
     private readonly Dictionary<string, ScaffoldProjectContext?> _projectContexts = new(StringComparer.OrdinalIgnoreCase);
     private (string? Sdk, IReadOnlyList<ProjectTemplate> Templates)? _templates;
 
@@ -31,7 +37,9 @@ public sealed partial class SolutionExplorerViewModel
     [ObservableProperty, NotifyPropertyChangedFor(nameof(IsFormOpen))] public partial ExplorerForm? Form { get; set; }
     public bool IsFormOpen => Form is not null;
     /// <summary>Something was cut or copied and can be pasted.</summary>
-    public bool HasFileClipboard => _fileClipboard is not null;
+    public bool HasFileClipboard => _fileClipboard is not null || _clipboard.TryGetFiles().Count > 0;
+    /// <summary>Looks at the Windows clipboard again, which does not say when it changes.</summary>
+    public void RefreshFileClipboard() => OnPropertyChanged(nameof(HasFileClipboard));
     /// <summary>The selected project can be removed from the solution: a workspace opened as a project file has none.</summary>
     public bool CanRemoveSelectedProject => SelectedNode is { IsProjectNode: true } && DotNetCommands.IsSolution(_host.WorkspacePath);
 
@@ -135,9 +143,9 @@ public sealed partial class SolutionExplorerViewModel
     [RelayCommand] private Task AddExistingFileAsync() => _host.GuardAsync(async () =>
     {
         var (project, directory) = TargetFolder();
-        var source = await FileHost.Files.OpenFileAsync("Add existing file", "All files|*.*", directory);
-        if (source is null) return;
-        await TransferAsync([source], project, directory, copy: true, "Added");
+        var sources = await FileHost.Files.OpenFilesAsync("Add existing files", "All files|*.*", directory);
+        if (sources.Count == 0) return;
+        await TransferAsync(sources, project, directory, copy: true, "Added");
     });
 
     // ------------------------------------------------------------------ Rename
@@ -312,12 +320,22 @@ public sealed partial class SolutionExplorerViewModel
     {
         if (SelectedNode is not { IsProjectItem: true } node) { _host.ReportStatus($"Select a file or folder to {(cut ? "cut" : "copy")}"); return; }
         _fileClipboard = ([node.Path], cut, node.ProjectPath);
+        // What is cut moves only within the tree: File Explorer would move it without the project knowing.
+        if (!cut) _clipboard.TrySetFiles([node.Path]);
+        _windowsClipboardThen = _clipboard.TryGetFiles();
         OnPropertyChanged(nameof(HasFileClipboard));
         _host.ReportStatus($"{(cut ? "Cut" : "Copied")} {node.Name}. Select a folder and paste (Ctrl+V).");
     }
 
     [RelayCommand] private Task PasteAsync() => _host.GuardAsync(async () =>
     {
+        var copied = _clipboard.TryGetFiles();
+        if (copied.Count > 0 && (_fileClipboard is null || !copied.SequenceEqual(_windowsClipboardThen, StringComparer.OrdinalIgnoreCase)))
+        {
+            var target = TargetFolder();
+            await TransferAsync(copied, target.Project, target.Directory, copy: true, "Added");
+            return;
+        }
         if (_fileClipboard is not { } clipboard) { _host.ReportStatus("Cut or copy a file or folder first"); return; }
         var (project, directory) = TargetFolder();
         if (clipboard.Cut) RequireOwnItems(clipboard.Paths.Select(path => (path, clipboard.ProjectPath)), "moved");
@@ -338,6 +356,13 @@ public sealed partial class SolutionExplorerViewModel
     /// <summary>Drag and drop: the items move into the target's folder, or are copied with Ctrl.</summary>
     [RelayCommand] private Task DropAsync(ExplorerDrop? drop) => _host.GuardAsync(async () =>
     {
+        if (drop is { Files.Count: > 0 })
+        {
+            if (ProjectOf(drop.Target) is not { } receiver || drop.Target.Directory is not { } folder) return;
+            if (ProjectScope.FolderProblem(receiver.ProjectPath, folder) is { } outsideProject) throw new InvalidOperationException(outsideProject);
+            await TransferAsync(drop.Files, receiver, folder, copy: true, "Added");
+            return;
+        }
         if (drop is null || drop.Items.Count == 0) return;
         RequireOwnItems(drop.Items.Select(item => (item.Path, item.ProjectPath)), drop.Copy ? "copied" : "moved");
         if (drop.Items.Any(item => !item.IsProjectItem)) return;

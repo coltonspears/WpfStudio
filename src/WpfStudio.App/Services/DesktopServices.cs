@@ -62,6 +62,24 @@ public sealed class ClipboardService : IClipboardService
         try { return Clipboard.ContainsText() ? Clipboard.GetText() : null; }
         catch (Exception ex) when (ex is System.Runtime.InteropServices.ExternalException or InvalidOperationException) { return null; }
     }
+    public bool TrySetFiles(IReadOnlyList<string> paths)
+    {
+        var data = new DataObject();
+        data.SetData(DataFormats.FileDrop, paths.ToArray());
+        // Tells File Explorer to copy when these are pasted there, never to move them out from under the project.
+        data.SetData("Preferred DropEffect", new MemoryStream(BitConverter.GetBytes((int)DragDropEffects.Copy)));
+        try
+        {
+            Clipboard.SetDataObject(data, copy: true);
+            return true;
+        }
+        catch (Exception ex) when (ex is System.Runtime.InteropServices.ExternalException or InvalidOperationException) { return false; }
+    }
+    public IReadOnlyList<string> TryGetFiles()
+    {
+        try { return Clipboard.ContainsFileDropList() ? [.. Clipboard.GetFileDropList().OfType<string>()] : []; }
+        catch (Exception ex) when (ex is System.Runtime.InteropServices.ExternalException or InvalidOperationException) { return []; }
+    }
 }
 
 /// <summary>
@@ -81,6 +99,11 @@ public sealed class DesktopDialogs(Func<Window?>? owner = null, IThemeService? t
     {
         var dialog = new OpenFileDialog { Title = title, Filter = filter, InitialDirectory = initialDirectory ?? "", CheckFileExists = true };
         return Task.FromResult(dialog.ShowDialog(_owner()) == true ? dialog.FileName : null);
+    }
+    public Task<IReadOnlyList<string>> OpenFilesAsync(string title, string filter, string? initialDirectory = null)
+    {
+        var dialog = new OpenFileDialog { Title = title, Filter = filter, InitialDirectory = initialDirectory ?? "", CheckFileExists = true, Multiselect = true };
+        return Task.FromResult<IReadOnlyList<string>>(dialog.ShowDialog(_owner()) == true ? dialog.FileNames : []);
     }
     public Task<string?> SaveFileAsync(string title, string filter, string? suggestedFileName = null)
     {
