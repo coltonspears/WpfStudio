@@ -38,8 +38,7 @@
     <Grid.InputBindings>
       <KeyBinding Key="Escape" Command="{Binding CloseCommand}" />
     </Grid.InputBindings>
-    <Border Style="{StaticResource OverlayCard}" Width="1040" Height="780" Margin="24" VerticalAlignment="Center" Padding="0"
-            MaxHeight="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType=Grid}}" AutomationProperties.Name="Check API against OpenAPI">
+    <Border Style="{StaticResource OverlayCard}" MaxWidth="1040" MaxHeight="780" Margin="24" Padding="0" AutomationProperties.Name="Check API against OpenAPI">
       <DockPanel>
         <!-- ============================================================ Header -->
         <Border DockPanel.Dock="Top" Padding="24,16,14,12" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">

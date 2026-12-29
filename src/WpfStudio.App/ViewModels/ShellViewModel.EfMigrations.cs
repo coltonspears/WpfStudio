@@ -3,6 +3,7 @@ using System.Xml;
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using WpfStudio.App.Features.EfMigrations;
+using WpfStudio.App.Features.Output;
 using WpfStudio.App.Features.Workbench;
 using WpfStudio.App.Services;
 using WpfStudio.Contracts;
@@ -77,9 +78,9 @@ public sealed partial class ShellViewModel : IEfMigrationsHost
         try
         {
             if (lease is not null && !await DocumentSessions.SaveAllDocumentsAsync()) return null;
-            AppendOutput(EfMigrationsOutputSource + command.CommandLine);
+            AppendOutput(EfMigrationsOutputSource + command.CommandLine, OutputSources.EfCore);
             Status = command.Label + "…";
-            using var progress = new BufferedBuildProgress(_dispatcher, batch => AppendOutput(string.Join(Environment.NewLine, batch.Select(line => EfMigrationsOutputSource + line.Text))));
+            using var progress = new BufferedBuildProgress(_dispatcher, batch => AppendOutput(string.Join(Environment.NewLine, batch.Select(line => EfMigrationsOutputSource + line.Text)), OutputSources.EfCore));
             EfMigrationsRun run;
             try { run = await EfMigrationsRunner.RunAsync(command, line => progress.Report(new BuildOutputEvent(line)), lease?.Token ?? cancel); }
             finally { progress.Flush(); }

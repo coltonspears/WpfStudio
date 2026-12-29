@@ -397,19 +397,18 @@
     <DockPanel Grid.Column="2">
       <!-- Environment, proxy and model generation for the whole client. -->
       <Border DockPanel.Dock="Top" Style="{StaticResource PaneToolbar}" Padding="10,6">
-        <DockPanel>
-          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-            <c:Glyph Kind="Globe" Width="14" Height="14" Foreground="{DynamicResource MutedBrush}" Margin="0,0,6,0" VerticalAlignment="Center" />
-            <TextBlock Text="{Binding ProxySummary}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,14,0" MaxWidth="320" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{Binding ProxySummary}" />
-            <ComboBox ItemsSource="{Binding Environments}" SelectedItem="{Binding ActiveEnvironment}" DisplayMemberPath="Name" Width="180" AutomationProperties.Name="Environment" ToolTip="The environment whose variables fill in {{placeholders}}" />
-            <Button Style="{StaticResource IconButton}" c:Ui.Icon="Settings" Command="{Binding ManageEnvironmentsCommand}" ToolTip="Edit environments" />
+        <c:ToolbarRow>
+          <Button c:ToolbarRow.GivesWay="4" Style="{StaticResource ToolbarButton}" c:Ui.Icon="Play" Content="Run" Command="{Binding RunCollectionCommand}" CommandParameter="{x:Null}" ToolTip="Run the collection or folder chosen in the sidebar: every request in order, with its tests" />
+          <Button c:ToolbarRow.GivesWay="2" Style="{StaticResource ToolbarButton}" c:Ui.Icon="Braces" Content="Generate C# models" Command="{Binding GenerateFromCollectionCommand}" CommandParameter="{x:Null}" ToolTip="Generate C# classes for System.Text.Json or Newtonsoft.Json from OpenAPI schemas, a JSON sample or a JSON Schema" />
+          <Button c:ToolbarRow.GivesWay="3" Style="{StaticResource ToolbarButton}" c:Ui.Icon="Plug" Content="{Binding MockServer.ButtonLabel}" Command="{Binding MockServer.OpenCommand}" ToolTip="Serve canned responses on this computer from a collection, an OpenAPI description or routes you write" />
+          <FrameworkElement c:ToolbarRow.Fills="True" />
+          <StackPanel c:ToolbarRow.GivesWay="1" c:ToolbarRow.Hides="True" Orientation="Horizontal" ToolTip="{Binding ProxySummary}">
+            <c:Glyph Kind="Globe" Width="14" Height="14" Foreground="{DynamicResource MutedBrush}" Margin="8,0,6,0" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding ProxySummary}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="0,0,14,0" MaxWidth="320" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
           </StackPanel>
-          <StackPanel Orientation="Horizontal">
-            <Button Style="{StaticResource ToolbarButton}" c:Ui.Icon="Play" Content="Run" Command="{Binding RunCollectionCommand}" CommandParameter="{x:Null}" ToolTip="Run the collection or folder chosen in the sidebar: every request in order, with its tests" />
-            <Button Style="{StaticResource ToolbarButton}" c:Ui.Icon="Braces" Content="Generate C# models" Command="{Binding GenerateFromCollectionCommand}" CommandParameter="{x:Null}" ToolTip="Generate C# classes for System.Text.Json or Newtonsoft.Json from OpenAPI schemas, a JSON sample or a JSON Schema" />
-            <Button Style="{StaticResource ToolbarButton}" c:Ui.Icon="Plug" Content="{Binding MockServer.ButtonLabel}" Command="{Binding MockServer.OpenCommand}" ToolTip="Serve canned responses on this computer from a collection, an OpenAPI description or routes you write" />
-          </StackPanel>
-        </DockPanel>
+          <ComboBox ItemsSource="{Binding Environments}" SelectedItem="{Binding ActiveEnvironment}" DisplayMemberPath="Name" MinWidth="130" MaxWidth="180" AutomationProperties.Name="Environment" ToolTip="The environment whose variables fill in {{placeholders}}" VerticalAlignment="Center" />
+          <Button Style="{StaticResource IconButton}" c:Ui.Icon="Settings" Command="{Binding ManageEnvironmentsCommand}" ToolTip="Edit environments" />
+        </c:ToolbarRow>
       </Border>
 
       <!-- Tabs -->
@@ -467,7 +466,7 @@
     </Grid>
 
     <Grid Grid.ColumnSpan="3" Background="{DynamicResource OverlayBrush}" Visibility="{Binding EnvironmentsEditor, Converter={StaticResource Presence}}">
-      <Border Style="{StaticResource OverlayCard}" Width="860" Height="560" Margin="24" MaxHeight="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType=Grid}}" DataContext="{Binding EnvironmentsEditor}" Padding="0">
+      <Border Style="{StaticResource OverlayCard}" MaxWidth="860" MaxHeight="560" Margin="24" DataContext="{Binding EnvironmentsEditor}" Padding="0">
         <DockPanel>
           <DockPanel.InputBindings><KeyBinding Key="Escape" Command="{Binding CancelCommand}" /></DockPanel.InputBindings>
           <Border DockPanel.Dock="Top" Padding="20,14" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
@@ -504,7 +503,7 @@
     </Grid>
 
     <Grid Grid.ColumnSpan="3" Background="{DynamicResource OverlayBrush}" Visibility="{Binding CollectionSettings, Converter={StaticResource Presence}}">
-      <Border Style="{StaticResource OverlayCard}" Width="860" Height="600" Margin="24" MaxHeight="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType=Grid}}" DataContext="{Binding CollectionSettings}" Padding="0">
+      <Border Style="{StaticResource OverlayCard}" MaxWidth="860" MaxHeight="600" Margin="24" DataContext="{Binding CollectionSettings}" Padding="0">
         <DockPanel>
           <DockPanel.InputBindings><KeyBinding Key="Escape" Command="{Binding CancelCommand}" /></DockPanel.InputBindings>
           <Border DockPanel.Dock="Top" Padding="20,14,20,10" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">

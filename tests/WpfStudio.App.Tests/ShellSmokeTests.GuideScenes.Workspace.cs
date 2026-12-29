@@ -598,7 +598,7 @@ public sealed partial class ShellSmokeTests
         GuideShowFiles(stage);
         GuideKeepOutsideHidden(stage);
         GuideOwnRecents(stage);
-        shell.ClearOutputCommand.Execute(null);
+        shell.OutputLogs.ClearCommand.Execute(null);
         shell.Status = "Ready";
         await Idle();
         return project;

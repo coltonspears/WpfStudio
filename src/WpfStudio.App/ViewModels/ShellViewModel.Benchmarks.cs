@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using WpfStudio.App.Features.Benchmarks;
+using WpfStudio.App.Features.Output;
 using WpfStudio.App.Features.Workbench;
 using WpfStudio.App.Services;
 using WpfStudio.Contracts;
@@ -74,7 +75,7 @@ public sealed partial class ShellViewModel : IBenchmarkHost, IBenchmarkAgentShel
         try
         {
             if (!await DocumentSessions.SaveAllDocumentsAsync()) return null;
-            using var progress = new BufferedBuildProgress(_dispatcher, batch => AppendOutput(string.Join(Environment.NewLine, batch.Select(entry => BenchmarksOutputSource + entry.Text))));
+            using var progress = new BufferedBuildProgress(_dispatcher, batch => AppendOutput(string.Join(Environment.NewLine, batch.Select(entry => BenchmarksOutputSource + entry.Text)), OutputSources.Benchmarks));
             try
             {
                 return await Benchmarking.RunAsync(request, text =>

@@ -38,13 +38,14 @@ public sealed partial class ShellViewModel
 
     // ------------------------------------------------------------------ Workspace summary
     public string WorkspaceName => Workspace == null ? "" : Path.GetFileNameWithoutExtension(Workspace.Path);
+    public string ProjectsSummary => Workspace == null ? "" : LoadedProjects.Summary(Workspace);
     public string WorkspaceSummary => Workspace == null ? "" : $"{LoadedProjects.Summary(Workspace)} · .NET SDK {Workspace.SdkVersion}";
     public string CommandCenterText => Workspace == null ? "Search files and commands" : WorkspaceName;
     /// <summary>A file is open in any tab, as text or as an image.</summary>
     public bool HasDocuments => Documents.Count > 0 || Images.Items.Count > 0;
     private void NotifyWorkspaceSummary()
     {
-        OnPropertyChanged(nameof(WorkspaceName)); OnPropertyChanged(nameof(WorkspaceSummary)); OnPropertyChanged(nameof(CommandCenterText));
+        OnPropertyChanged(nameof(WorkspaceName)); OnPropertyChanged(nameof(ProjectsSummary)); OnPropertyChanged(nameof(WorkspaceSummary)); OnPropertyChanged(nameof(CommandCenterText));
         RefreshAllRelated();
     }
 
@@ -116,6 +117,7 @@ public sealed partial class ShellViewModel
     private IEnumerable<PaletteEntry> CommandEntries()
     {
         yield return Command("File", "Open solution or project…", OpenWorkspaceCommand, shortcut: "Ctrl+Shift+O", icon: "FolderOpen");
+        yield return Command("File", "Clone repository…", CloneRepositoryCommand, icon: "Branch", detail: "From GitHub, Azure DevOps or any Git server, then open its solution");
         foreach (var entry in SolutionSwitcherCommands()) yield return entry;
         yield return Command("File", "Open file…", OpenFileCommand, shortcut: "Ctrl+O", icon: "File");
         if (HasSample) yield return Command("File", "Open the CounterApp sample", OpenSampleCommand, icon: "Sample");
@@ -163,6 +165,7 @@ public sealed partial class ShellViewModel
         yield return Command("Edit", "Add a caret on the line above", AddCaretAboveCommand, shortcut: "Ctrl+Alt+Up", detail: "Ctrl+Alt+Click adds or removes a caret anywhere");
         yield return Command("Edit", "Add a caret on the line below", AddCaretBelowCommand, shortcut: "Ctrl+Alt+Down");
         yield return Command("Edit", "Back to one caret", SingleCaretCommand, shortcut: "Esc");
+        foreach (var entry in TextCommands()) yield return entry;
         yield return Command("Code", "Navigate back", NavigateBackCommand, shortcut: "Ctrl+-", icon: "ArrowLeft");
         yield return Command("Code", "Navigate forward", NavigateForwardCommand, shortcut: "Ctrl+Shift+-", icon: "ArrowRight");
         yield return Command("Code", "Rename symbol…", RenameSymbolCommand, shortcut: "F2");

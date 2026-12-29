@@ -9,10 +9,19 @@
     <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
 
     <!-- Toolbar -->
-    <DockPanel Margin="8,4,6,2">
-      <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Settings" Command="{Binding OpenSettingsCommand}" ToolTip="Coding agent settings" AutomationProperties.Name="Coding agent settings" />
-      <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Refresh" Command="{Binding RefreshCommand}" ToolTip="Look for installed agents again" AutomationProperties.Name="Look for installed agents again" />
-      <Button x:Name="PromptsButton" DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Content="Prompts" c:Ui.Icon="ChevronDown" Click="ShowPrompts"
+    <c:ToolbarRow Margin="8,4,6,2">
+      <ComboBox ItemsSource="{Binding Agents}" SelectedItem="{Binding DefaultAgent}" MinWidth="124" c:ToolbarRow.Fills="True" VerticalAlignment="Center" AutomationProperties.Name="Agent" ToolTip="The agent New session and Send to agent start">
+        <ComboBox.ItemTemplate>
+          <DataTemplate DataType="{x:Type local:AgentItemViewModel}">
+            <TextBlock TextTrimming="CharacterEllipsis">
+              <Run Text="{Binding Name, Mode=OneWay}" /><Run Text="{Binding InstallNote, Mode=OneWay}" Foreground="{DynamicResource SubtleBrush}" />
+            </TextBlock>
+          </DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+      <Button Style="{StaticResource AccentButton}" c:ToolbarRow.GivesWay="2" Content="New session" c:Ui.Icon="Plus" Command="{Binding NewSessionCommand}" Margin="6,0,2,0"
+              ToolTip="Start the chosen agent in the solution's folder, or in your home folder when nothing is open" />
+      <Button x:Name="PromptsButton" Style="{StaticResource ToolbarButton}" c:ToolbarRow.GivesWay="1" Content="Prompts" c:Ui.Icon="List" Click="ShowPrompts"
               ToolTip="Type a ready-made prompt into the agent; nothing is sent until you press Enter" AutomationProperties.Name="Prompts">
         <Button.ContextMenu>
           <ContextMenu ItemsSource="{Binding QuickPrompts}">
@@ -26,19 +35,9 @@
           </ContextMenu>
         </Button.ContextMenu>
       </Button>
-      <Button DockPanel.Dock="Right" Style="{StaticResource AccentButton}" Content="New session" c:Ui.Icon="Plus" Command="{Binding NewSessionCommand}" Margin="6,0,2,0"
-              ToolTip="Start the chosen agent in the solution's folder, or in your home folder when nothing is open" />
-      <ComboBox ItemsSource="{Binding Agents}" SelectedItem="{Binding DefaultAgent}" MinWidth="110" AutomationProperties.Name="Agent" ToolTip="The agent New session and Send to agent start">
-        <ComboBox.ItemTemplate>
-          <DataTemplate DataType="{x:Type local:AgentItemViewModel}">
-            <StackPanel Orientation="Horizontal">
-              <TextBlock Text="{Binding Name}" />
-              <TextBlock Text=" · not installed" Foreground="{DynamicResource SubtleBrush}" Visibility="{Binding IsInstalled, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
-            </StackPanel>
-          </DataTemplate>
-        </ComboBox.ItemTemplate>
-      </ComboBox>
-    </DockPanel>
+      <Button Style="{StaticResource IconButton}" c:Ui.Icon="Refresh" Command="{Binding RefreshCommand}" ToolTip="Look for installed agents again" AutomationProperties.Name="Look for installed agents again" />
+      <Button Style="{StaticResource IconButton}" c:Ui.Icon="Settings" Command="{Binding OpenSettingsCommand}" ToolTip="Coding agent settings" AutomationProperties.Name="Coding agent settings" />
+    </c:ToolbarRow>
 
     <!-- Whether new sessions get WpfStudio's tools -->
     <DockPanel Grid.Row="1" Margin="10,2,8,2">

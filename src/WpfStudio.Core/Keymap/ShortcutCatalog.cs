@@ -87,6 +87,14 @@ public static class ShortcutCatalog
         ["ExtendSelectionCommand"] = ("Edit", "Extend selection"),
         ["ShrinkSelectionCommand"] = ("Edit", "Shrink selection"),
         ["InsertSnippetCommand"] = ("Edit", "Insert snippet…"),
+        ["EditTextCommand:MatchingBracket"] = ("Edit", "Go to the matching bracket or tag"),
+        ["EditTextCommand:SelectToMatchingBracket"] = ("Edit", "Select to the matching bracket or tag"),
+        ["EditTextCommand:JoinLines"] = ("Edit", "Join lines"),
+        ["EditTextCommand:SortLines"] = ("Edit", "Sort the selected lines"),
+        ["EditTextCommand:SortLinesDescending"] = ("Edit", "Sort the selected lines, Z to A"),
+        ["EditTextCommand:RemoveDuplicateLines"] = ("Edit", "Remove repeated lines"),
+        ["EditTextCommand:Uppercase"] = ("Edit", "Make uppercase"),
+        ["EditTextCommand:Lowercase"] = ("Edit", "Make lowercase"),
         [CommentSelection] = ("Edit", "Comment selection"),
         [UncommentSelection] = ("Edit", "Uncomment selection"),
         [ToggleLineComment] = ("Edit", "Toggle line comment"),
@@ -151,6 +159,8 @@ public static class ShortcutCatalog
         ("ExpandAllCommand", "Ctrl+M, Ctrl+L"),
         ("ShowToolCommand:Problems", "Ctrl+\\, E"),
         ("ShowToolCommand:Problems", "Ctrl+\\, Ctrl+E"),
+        ("EditTextCommand:JoinLines", "Shift+Alt+L, Shift+Alt+J"),
+        ("EditTextCommand:SortLines", "Shift+Alt+L, Shift+Alt+S"),
     ];
 
     /// <summary>The shortcuts of code cleanup, which the window has had since before the keymap: Ctrl+K, then Ctrl+E or E.</summary>

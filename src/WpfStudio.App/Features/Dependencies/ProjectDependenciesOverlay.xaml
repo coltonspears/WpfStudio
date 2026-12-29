@@ -8,7 +8,7 @@
     <Grid.InputBindings>
       <KeyBinding Key="Escape" Command="{Binding CloseCommand}" />
     </Grid.InputBindings>
-    <Border Style="{StaticResource OverlayCard}" Width="1040" Height="660" Margin="16" Padding="24,20" AutomationProperties.Name="Project dependencies">
+    <Border Style="{StaticResource OverlayCard}" MaxWidth="1040" MaxHeight="660" Margin="16" Padding="24,20" AutomationProperties.Name="Project dependencies">
       <DockPanel>
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
           <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Close" Command="{Binding CloseCommand}" ToolTip="Close (Esc)" AutomationProperties.Name="Close" />

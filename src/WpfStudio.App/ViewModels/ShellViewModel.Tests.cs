@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.Input;
+using WpfStudio.App.Features.Output;
 using WpfStudio.App.Features.Testing;
 using WpfStudio.App.Features.Workbench;
 using WpfStudio.Contracts;
@@ -23,7 +24,7 @@ public sealed partial class ShellViewModel : ITestHost
         return await BuildAndLaunch.EnsureDebuggerAsync();
     }
     Task ITestHost.AttachDebuggerAsync(int processId, CancellationToken cancel) => Debugger.AttachToAsync(processId, cancel);
-    void ITestHost.AppendOutput(string text) => AppendOutput(text);
+    void ITestHost.AppendOutput(string text) => AppendOutput(text, OutputSources.Tests);
     async Task ITestHost.SyncEditorsAsync(CancellationToken cancel) { foreach (var document in Documents.Where(document => document.IsCSharp).ToArray()) await document.SyncAsync(cancel); }
     async Task ITestHost.OpenFrameAsync(StackFrameText frame)
     {

@@ -87,6 +87,7 @@
           <Separator />
           <MenuItem Header="Open solution or project…" c:Ui.Icon="FolderOpen" Command="{Binding OpenWorkspaceCommand}" InputGestureText="Ctrl+Shift+O" />
           <MenuItem Header="Open file…" c:Ui.Icon="File" Command="{Binding OpenFileCommand}" InputGestureText="Ctrl+O" />
+          <MenuItem Header="Clone repository…" c:Ui.Icon="Branch" Command="{Binding CloneRepositoryCommand}" ToolTip="Copy a repository from GitHub, Azure DevOps or any Git server and open its solution" />
           <MenuItem Header="Switch solution…" c:Ui.Icon="Swap" Command="{Binding Solutions.ShowCommand}" InputGestureText="Ctrl+Alt+O" ToolTip="Recent solutions and the others in this repository" />
           <MenuItem Header="Open recent" c:Ui.Icon="Clock" ItemsSource="{Binding RecentWorkspaces}">
             <MenuItem.Style>
@@ -155,6 +156,15 @@
             <MenuItem Header="Add a caret on the line below" Command="{Binding AddCaretBelowCommand}" InputGestureText="Ctrl+Alt+Down" />
             <MenuItem Header="Back to one caret" Command="{Binding SingleCaretCommand}" InputGestureText="Esc" />
           </MenuItem>
+          <MenuItem Header="Lines and case">
+            <MenuItem Header="Join lines" Command="{Binding EditTextCommand}" CommandParameter="JoinLines" InputGestureText="Shift+Alt+L, Shift+Alt+J" ToolTip="The selected lines become one, or the caret's line takes in the next" />
+            <MenuItem Header="Sort lines A to Z" Command="{Binding EditTextCommand}" CommandParameter="SortLines" InputGestureText="Shift+Alt+L, Shift+Alt+S" ToolTip="The selected lines" />
+            <MenuItem Header="Sort lines Z to A" Command="{Binding EditTextCommand}" CommandParameter="SortLinesDescending" ToolTip="The selected lines" />
+            <MenuItem Header="Remove repeated lines" Command="{Binding EditTextCommand}" CommandParameter="RemoveDuplicateLines" ToolTip="Of the selected lines, the first of each stays" />
+            <Separator />
+            <MenuItem Header="Make uppercase" Command="{Binding EditTextCommand}" CommandParameter="Uppercase" InputGestureText="Ctrl+Shift+U" ToolTip="The selection, or the word at the caret" />
+            <MenuItem Header="Make lowercase" Command="{Binding EditTextCommand}" CommandParameter="Lowercase" InputGestureText="Ctrl+U" ToolTip="The selection, or the word at the caret" />
+          </MenuItem>
           <Separator />
           <MenuItem Header="Find in file…" c:Ui.Icon="Search" Command="ApplicationCommands.Find" InputGestureText="Ctrl+F" />
           <MenuItem Header="Find in workspace…" Command="{Binding FindInWorkspaceCommand}" />
@@ -171,6 +181,7 @@
           <MenuItem Header="Undo last workspace edit" Command="{Binding UndoWorkspaceEditCommand}" />
           <Separator />
           <MenuItem Header="Go to line…" c:Ui.Icon="ArrowRight" Command="{Binding GoToLineCommand}" InputGestureText="Ctrl+G" />
+          <MenuItem Header="Go to matching bracket" Command="{Binding EditTextCommand}" CommandParameter="MatchingBracket" InputGestureText="Ctrl+]" ToolTip="Between the brackets of a pair, or the tags of an element; from inside a block, to where it opens" />
           <MenuItem Header="Replace in files…" c:Ui.Icon="Swap" Command="{Binding ReplaceInFilesCommand}" InputGestureText="Ctrl+Shift+H" />
           <MenuItem Header="Structural search and replace…" c:Ui.Icon="Braces" Command="{Binding OpenStructuralSearchCommand}" />
           <Separator />
@@ -478,7 +489,7 @@
       </Menu>
     </StackPanel>
 
-    <Button Grid.Column="1" Style="{StaticResource CommandCenterButton}" Command="{Binding QuickOpenCommand}" HorizontalAlignment="Center" MinWidth="220" MaxWidth="460" Width="440" Margin="16,0" ToolTip="Go to file (Ctrl+P) · Commands (Ctrl+Shift+P)">
+    <Button Grid.Column="1" Style="{StaticResource CommandCenterButton}" Command="{Binding QuickOpenCommand}" MaxWidth="440" Margin="16,0" ToolTip="Go to file (Ctrl+P) · Commands (Ctrl+Shift+P)">
       <DockPanel>
         <ItemsControl DockPanel.Dock="Right" Style="{StaticResource KeyCaps}" ItemsSource="{Binding Source='Ctrl+P', Converter={StaticResource ToKeyCaps}}" />
         <c:Glyph Kind="Search" Width="14" Height="14" Margin="0,0,8,0" VerticalAlignment="Center" />

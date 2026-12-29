@@ -143,6 +143,7 @@ public sealed partial class EditorSurface : TextEditor
         ViewModel.BreakpointMarkers.CollectionChanged += BreakpointsChanged;
         ViewModel.SnippetRequested += InsertRequestedSnippet;
         ViewModel.SelectionResizeRequested += ResizeSelection;
+        ViewModel.TextCommandRunner = RunTextCommand;
         ViewModel.DecorationsChanged += ApplyDecorations;
         ViewModel.FoldingRequested += _folding.SetAllFolded;
         ViewModel.GitChanged += _annotations.OnGitChanged; ViewModel.GitChanged += RaiseMarkersChanged;
@@ -176,6 +177,7 @@ public sealed partial class EditorSurface : TextEditor
             _attached.BreakpointMarkers.CollectionChanged -= BreakpointsChanged;
             _attached.SnippetRequested -= InsertRequestedSnippet;
             _attached.SelectionResizeRequested -= ResizeSelection;
+            if (_attached.TextCommandRunner == RunTextCommand) _attached.TextCommandRunner = null;
             _attached.DecorationsChanged -= ApplyDecorations;
             _attached.FoldingRequested -= _folding.SetAllFolded;
             _attached.GitChanged -= _annotations.OnGitChanged; _attached.GitChanged -= RaiseMarkersChanged;

@@ -50,15 +50,15 @@ public sealed partial class SolutionExplorerViewModel
     /// </summary>
     public bool Reveal(string path)
     {
-        if (Patch.Select(path, null)) return true;
+        if (SelectAndShow(path)) return true;
         if (ProjectDiscovery.OwningProject(_projects, path) is { } owner && !IsProjectShown(owner.ProjectPath))
         {
             EnsureProjectShown(owner.ProjectPath);
-            if (Patch.Select(path, null)) return true;
+            if (SelectAndShow(path)) return true;
         }
         if (!IsFiltered) return false;
         Filter = "";
-        return Patch.Select(path, null);
+        return SelectAndShow(path);
     }
 
     partial void OnNestingModeChanged(FileNestingMode value)

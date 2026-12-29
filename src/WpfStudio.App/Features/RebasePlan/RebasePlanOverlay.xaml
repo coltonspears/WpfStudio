@@ -12,7 +12,7 @@
       <KeyBinding Key="Up" Modifiers="Alt" Command="{Binding MoveUpCommand}" />
       <KeyBinding Key="Down" Modifiers="Alt" Command="{Binding MoveDownCommand}" />
     </Grid.InputBindings>
-    <Border Style="{StaticResource OverlayCard}" Width="1040" MaxHeight="760" Margin="24" VerticalAlignment="Center" Padding="28,24" AutomationProperties.Name="{Binding Title}">
+    <Border Style="{StaticResource OverlayCard}" MaxWidth="1040" MaxHeight="760" Margin="24" VerticalAlignment="Center" Padding="28,24" AutomationProperties.Name="{Binding Title}">
       <DockPanel>
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
           <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Close" Command="{Binding CloseCommand}" ToolTip="Close (Esc)" />

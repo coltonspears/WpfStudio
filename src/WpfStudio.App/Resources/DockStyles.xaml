@@ -268,7 +268,7 @@
        <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent" Margin="{TemplateBinding Padding}" SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"/>
       </Border>
       <Border Grid.Row="1" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
-       <adc:AnchorablePaneTabPanel x:Name="HeaderPanel" IsItemsHost="True" Margin="6,0,6,0" Panel.ZIndex="1" KeyboardNavigation.TabIndex="1"/>
+       <c:ToolTabPanel x:Name="HeaderPanel" IsItemsHost="True" Margin="6,0,6,0" Panel.ZIndex="1" KeyboardNavigation.TabIndex="1"/>
       </Border>
      </Grid>
     </ControlTemplate>
@@ -305,6 +305,9 @@
       </Setter.Value>
      </Setter>
      <Style.Triggers>
+      <Trigger Property="c:Ui.Compact" Value="True">
+       <Setter Property="ToolTip" Value="{Binding Title}"/>
+      </Trigger>
       <DataTrigger Binding="{Binding Items.Count, RelativeSource={RelativeSource AncestorType=TabControl}}" Value="1">
        <Setter Property="Visibility" Value="Collapsed"/>
       </DataTrigger>
@@ -377,8 +380,18 @@
  </ContextMenu>
  <DataTemplate x:Key="StudioAnchorableHeaderTemplate">
   <StackPanel Orientation="Horizontal">
-   <c:Glyph Kind="{Binding ContentId, Converter={StaticResource DockContentGlyph}}" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center"/>
-   <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+   <c:Glyph Kind="{Binding ContentId, Converter={StaticResource DockContentGlyph}}" Width="14" Height="14" VerticalAlignment="Center"/>
+   <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="6,0,0,0">
+    <TextBlock.Style>
+     <Style TargetType="TextBlock">
+      <Style.Triggers>
+       <Trigger Property="c:Ui.Compact" Value="True">
+        <Setter Property="Visibility" Value="Collapsed"/>
+       </Trigger>
+      </Style.Triggers>
+     </Style>
+    </TextBlock.Style>
+   </TextBlock>
   </StackPanel>
  </DataTemplate>
  <DataTemplate x:Key="StudioAnchorableTitleTemplate">

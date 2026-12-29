@@ -50,6 +50,40 @@ public sealed class FileNestingExplorerTests
     private static IEnumerable<ExplorerNode> All(IEnumerable<ExplorerNode> nodes) => nodes.SelectMany(node => All(node.Children).Prepend(node));
 
     [Fact]
+    public void FollowsTheActiveFileAndLeavesAFilterAlone()
+    {
+        var (explorer, _, _) = Open(FileNestingMode.VisualStudio, "Views/MainWindow.xaml", "Views/MainWindow.xaml.cs", "App.cs");
+        var revealed = new List<string>();
+        explorer.Revealed += steps => revealed.Add(string.Join(" > ", steps.Select(step => step.Name)));
+        explorer.Track(At("App.cs"));
+        Assert.Null(explorer.SelectedNode);
+
+        explorer.TracksActiveFile = true;
+        explorer.Track(At("Views", "MainWindow.xaml.cs"));
+        explorer.Track(At("Views", "MainWindow.xaml.cs"));
+        Assert.Equal(["Shop > Views > MainWindow.xaml > MainWindow.xaml.cs"], revealed);
+        Assert.Equal(At("Views", "MainWindow.xaml.cs"), explorer.SelectedNode?.Path);
+
+        explorer.Track(At("App.cs"));
+        Assert.Equal(At("App.cs"), explorer.SelectedNode?.Path);
+        Assert.Single(All(explorer.Nodes), node => node.IsSelected);
+
+        explorer.Filter = "MainWindow";
+        explorer.Track(At("Views", "MainWindow.xaml"));
+        Assert.Equal("MainWindow", explorer.Filter);
+        Assert.Equal(2, revealed.Count);
+    }
+
+    [Fact]
+    public void CollapsesEveryProjectAndFolder()
+    {
+        var (explorer, _, _) = Open(FileNestingMode.VisualStudio, "Views/Main/MainWindow.xaml", "App.cs");
+        Assert.True(explorer.Reveal(At("Views", "Main", "MainWindow.xaml")));
+        explorer.CollapseAllCommand.Execute(null);
+        Assert.DoesNotContain(All(explorer.Nodes), node => node.IsExpanded);
+    }
+
+    [Fact]
     public void CodeBehindNestsUnderItsXamlWhichStartsCollapsedAndExpands()
     {
         var (explorer, _, _) = Open(FileNestingMode.VisualStudio, "Views/MainWindow.xaml", "Views/MainWindow.xaml.cs", "Views/MainViewModel.cs", "Views/MainViewModel.Commands.cs");

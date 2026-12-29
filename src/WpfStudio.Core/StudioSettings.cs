@@ -19,6 +19,12 @@ public sealed record StudioSettings
     public bool ShowQuickInfo { get; init; } = true;
     /// <summary>Solution Explorer nests code-behind under its XAML and partial files under their main file.</summary>
     public bool NestRelatedFiles { get; init; } = true;
+    /// <summary>Solution Explorer selects the file of the editor that comes to the front.</summary>
+    public bool TrackActiveFile { get; init; }
+    /// <summary>The folder the last repository was cloned into; empty before the first.</summary>
+    public string CloneFolder { get; init; } = "";
+    /// <summary>The Output pane wraps long lines.</summary>
+    public bool WrapOutput { get; init; }
     public EditorSettings Editor { get; init; } = new();
     public CodeAssistSettings CodeAssist { get; init; } = new();
     public DebuggingSettings Debugging { get; init; } = new();

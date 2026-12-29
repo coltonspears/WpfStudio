@@ -8,7 +8,7 @@
     <Grid.InputBindings>
       <KeyBinding Key="Escape" Command="{Binding CancelCommand}" />
     </Grid.InputBindings>
-    <Border Style="{StaticResource OverlayCard}" Width="860" VerticalAlignment="Center" Padding="28,24" AutomationProperties.Name="Start several projects">
+    <Border Style="{StaticResource OverlayCard}" MaxWidth="860" VerticalAlignment="Center" Padding="28,24" AutomationProperties.Name="Start several projects">
       <DockPanel>
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
           <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Close" Command="{Binding CancelCommand}" ToolTip="Cancel (Esc)" />

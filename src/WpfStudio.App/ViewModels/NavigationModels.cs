@@ -88,11 +88,12 @@ public sealed partial class ExplorerNode : ObservableObject
     public static ExplorerNode ForProject(WorkspaceProject project, FileNestingMode nesting)
     {
         var files = project.Files.Where(f => !f.IsGenerated).Select(f => f.Path).Append(project.ProjectPath).ToArray();
-        return new(project.Name, project.ProjectPath, ExplorerNodeKind.Project, () =>
+        var (name, framework) = ProjectNames.Shown(project);
+        return new(name, project.ProjectPath, ExplorerNodeKind.Project, () =>
         {
             var children = FromFiles(System.IO.Path.GetDirectoryName(project.ProjectPath)!, files, project.ProjectPath, nesting, LinksOf(project, nesting));
             return project.Dependencies is { Count: > 0 } dependencies ? children.Prepend(ForDependencies(project, dependencies)) : children;
-        }, project.ProjectPath);
+        }, project.ProjectPath, detail: framework);
     }
 
     /// <summary>
@@ -115,11 +116,13 @@ public sealed partial class ExplorerNode : ObservableObject
         if (files.Length == 0 && dependencies.Length == 0) return null;
         var links = LinksOf(project, nesting);
         var shown = WithNestingParents(files, all, nesting, links);
-        return new(project.Name, project.ProjectPath, ExplorerNodeKind.Project, () =>
+        var (name, framework) = ProjectNames.Shown(project);
+        var matches = files.Length == 1 ? "1 match" : $"{files.Length} matches";
+        return new(name, project.ProjectPath, ExplorerNodeKind.Project, () =>
         {
             var children = FromFiles(root, shown, project.ProjectPath, nesting, links);
             return dependencies.Length > 0 ? children.Prepend(ForDependencies(project, dependencies)) : children;
-        }, project.ProjectPath, detail: files.Length == 1 ? "1 match" : $"{files.Length} matches");
+        }, project.ProjectPath, detail: framework is null ? matches : $"{framework} · {matches}");
     }
 
     /// <summary>Expands every node that has children, loading them, so a filtered tree shows all its matches.</summary>

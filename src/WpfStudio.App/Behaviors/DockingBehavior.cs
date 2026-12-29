@@ -214,16 +214,21 @@ public static class DockingBehavior
             if (tool is null) return;
             if (tool.IsHidden) tool.Show();
             if (tool.IsAutoHidden) tool.ToggleAutoHide();
-            if (id == Workbenches.Debugger && tool.Parent is LayoutAnchorablePane debugPane && debugPane.DockHeight.IsAbsolute && debugPane.DockHeight.Value < 320)
-                debugPane.DockHeight = new GridLength(320);
-            // Room for a few tasks and the New task form beside them, or for a failure and the tests around it.
-            if (id is Workbenches.Tasks or Workbenches.Tests && tool.Parent is LayoutAnchorablePane tasksPane && tasksPane.DockHeight.IsAbsolute && tasksPane.DockHeight.Value < 340)
-                tasksPane.DockHeight = new GridLength(340);
-            if (id == Workbenches.Designer && tool.Parent is LayoutAnchorablePane designerPane && (!designerPane.DockHeight.IsAbsolute || designerPane.DockHeight.Value < 500))
-                designerPane.DockHeight = new GridLength(500);
-            if (id == Workbenches.LiveInspection && tool.Parent is LayoutAnchorablePane inspectionPane && (!inspectionPane.DockHeight.IsAbsolute || inspectionPane.DockHeight.Value < 420))
-                inspectionPane.DockHeight = new GridLength(420);
+            if (tool.Parent is LayoutAnchorablePane home)
+            {
+                // Room for a few tasks and the New task form beside them, or for a failure and the tests around it.
+                if (id is Workbenches.Tasks or Workbenches.Tests) GiveHeight(home, 340);
+                else if (id == Workbenches.Debugger) GiveHeight(home, 320);
+                else if (id == Workbenches.Designer) GiveHeight(home, 500);
+                else if (id == Workbenches.LiveInspection) GiveHeight(home, 420);
+            }
             tool.IsSelected = true; tool.IsActive = true;
+        }
+        /// <summary>Makes a pane at least this high, but leaves the documents above it close to half of a small window.</summary>
+        private void GiveHeight(LayoutAnchorablePane pane, double height)
+        {
+            if (manager.ActualHeight > 0) height = Math.Min(height, manager.ActualHeight * 0.55);
+            if (!pane.DockHeight.IsAbsolute || pane.DockHeight.Value < height) pane.DockHeight = new GridLength(height);
         }
         private void Save()
         {

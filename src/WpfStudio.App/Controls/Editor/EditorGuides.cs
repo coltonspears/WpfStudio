@@ -185,6 +185,19 @@ internal sealed class EditorGuides : IBackgroundRenderer
         return null;
     }
 
+    /// <summary>The opening bracket of the block that <paramref name="caret"/> is in, or null.</summary>
+    internal static int? FindEnclosing(TextDocument document, int caret)
+    {
+        var closed = 0;
+        for (int offset = caret - 1, steps = 0; offset >= 0 && steps < BracketSearch; offset--, steps++)
+        {
+            var found = document.GetCharAt(offset);
+            if (found is ')' or ']' or '}') closed++;
+            else if (found is '(' or '[' or '{' && closed-- == 0) return offset;
+        }
+        return null;
+    }
+
     private static bool IsWordPart(char c) => char.IsLetterOrDigit(c) || c == '_';
 
     private static bool IsWholeWord(TextDocument document, int start, int length) =>

@@ -35,7 +35,7 @@
       <KeyBinding Key="Escape" Command="{Binding CloseAboutCommand}" />
     </Grid.InputBindings>
     <!-- One size for all three pages, so the tabs stay under the pointer when another page is chosen. -->
-    <Border Style="{StaticResource OverlayCard}" Width="720" Height="600" Margin="24" MaxHeight="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType=Grid}}" VerticalAlignment="Center" Padding="28,20,28,24">
+    <Border Style="{StaticResource OverlayCard}" Width="720" MaxHeight="600" Margin="24" Padding="28,20,28,24">
       <DockPanel>
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,20">
           <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Close" Command="{Binding CloseAboutCommand}" ToolTip="Close (Esc)" b:Interaction.FocusWhenVisible="True" />

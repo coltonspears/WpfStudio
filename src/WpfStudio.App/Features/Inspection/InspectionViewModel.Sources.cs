@@ -17,8 +17,8 @@ public sealed partial class InspectionViewModel
     private bool _sourceContextPaused, _sourceContextConnected;
     private long _sourceEpoch;
     [ObservableProperty] public partial bool VerifySourceOnBuild { get; set; } = true;
-    public string SourceDescription => SourceStatus ?? (SelectedNode?.Node.Source is { } hint
-        ? $"Source hint: {hint.Uri}:{hint.Line}:{hint.Column}. Show XAML verifies the running module, build source and editor buffer."
+    public string SourceDescription => SourceStatus ?? (SelectedNode is not { } selected ? ""
+        : selected.Node.Source is { } hint ? $"Source hint: {hint.Uri}:{hint.Line}:{hint.Column}. Show XAML verifies the running module, build source and editor buffer."
         : "WPF supplied no source location for this object. Code-created elements and some generated content cannot be mapped to XAML.");
     private bool CanShowSource() => !_openingSource && !_disposed && IsConnected && !IsPaused
         && SelectedNode?.Node.Source != null && _host != null

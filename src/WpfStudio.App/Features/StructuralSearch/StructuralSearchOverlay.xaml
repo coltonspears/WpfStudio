@@ -11,8 +11,7 @@
       <KeyBinding Key="Escape" Command="{Binding CloseCommand}" />
       <KeyBinding Key="Enter" Modifiers="Control" Command="{Binding FindCommand}" />
     </Grid.InputBindings>
-    <Border Style="{StaticResource OverlayCard}" Width="1040" Height="780" Margin="24" Padding="24,20" VerticalAlignment="Center"
-            MaxWidth="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Grid}}" MaxHeight="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType=Grid}}"
+    <Border Style="{StaticResource OverlayCard}" MaxWidth="1040" MaxHeight="780" Margin="24" Padding="24,20"
             AutomationProperties.Name="Structural search and replace">
       <DockPanel>
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
@@ -126,29 +125,29 @@
         </StackPanel>
 
         <!-- ============================================================ Scope, saved searches and actions -->
-        <DockPanel DockPanel.Dock="Top" Margin="0,12,0,0" LastChildFill="False">
-          <TextBlock DockPanel.Dock="Left" Text="Look in" Style="{StaticResource Caption}" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0" />
-          <ComboBox DockPanel.Dock="Left" Width="150" ItemsSource="{Binding Source={x:Static ss:StructuralSearchViewModel.Scopes}}" SelectedItem="{Binding Scope}" DisplayMemberPath="Label"
+        <c:ToolbarRow DockPanel.Dock="Top" Margin="0,12,0,0">
+          <TextBlock c:ToolbarRow.GivesWay="1" c:ToolbarRow.Hides="True" Text="Look in" Style="{StaticResource Caption}" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0" />
+          <ComboBox Width="150" ItemsSource="{Binding Source={x:Static ss:StructuralSearchViewModel.Scopes}}" SelectedItem="{Binding Scope}" DisplayMemberPath="Label"
                     AutomationProperties.Name="Scope" ToolTip="Generated code is never searched" />
-          <TextBlock DockPanel.Dock="Left" Text="Saved" Style="{StaticResource Caption}" FontSize="12" VerticalAlignment="Center" Margin="20,0,8,0" />
-          <ComboBox DockPanel.Dock="Left" Width="180" ItemsSource="{Binding SavedSearches}" SelectedItem="{Binding SelectedSaved}" DisplayMemberPath="Name"
+          <TextBlock c:ToolbarRow.GivesWay="1" c:ToolbarRow.Hides="True" Text="Saved" Style="{StaticResource Caption}" FontSize="12" VerticalAlignment="Center" Margin="20,0,8,0" />
+          <ComboBox c:ToolbarRow.Fills="True" MinWidth="110" MaxWidth="180" ItemsSource="{Binding SavedSearches}" SelectedItem="{Binding SelectedSaved}" DisplayMemberPath="Name"
                     AutomationProperties.Name="Saved searches" ToolTip="Searches kept for this workspace" />
-          <TextBox DockPanel.Dock="Left" Width="150" Margin="8,0,0,0" Text="{Binding SaveName, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Name to save the search as"
-                   ToolTip="A name for this search" VerticalContentAlignment="Center" />
-          <Button DockPanel.Dock="Left" Style="{StaticResource QuietButton}" Content="Save" c:Ui.Icon="Save" Command="{Binding SaveSearchCommand}" Margin="6,0,0,0"
+          <TextBox c:ToolbarRow.Fills="True" MinWidth="110" MaxWidth="150" Margin="8,0,0,0" Text="{Binding SaveName, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Name to save the search as"
+                   c:Ui.Placeholder="Save as" ToolTip="A name for this search" VerticalContentAlignment="Center" />
+          <Button c:ToolbarRow.GivesWay="2" Style="{StaticResource QuietButton}" Content="Save" c:Ui.Icon="Save" Command="{Binding SaveSearchCommand}" Margin="6,0,0,0"
                   ToolTip="Keep this search for the workspace under that name (up to 20)" />
-          <Button DockPanel.Dock="Left" Style="{StaticResource IconButton}" c:Ui.Icon="Trash" Command="{Binding DeleteSavedCommand}" Margin="2,0,0,0"
+          <Button Style="{StaticResource IconButton}" c:Ui.Icon="Trash" Command="{Binding DeleteSavedCommand}" Margin="2,0,0,0"
                   ToolTip="Delete the chosen saved search" AutomationProperties.Name="Delete saved search" />
-
-          <Button DockPanel.Dock="Right" Content="Replace all…" c:Ui.Icon="Swap" Command="{Binding ReplaceAllCommand}" Margin="8,0,0,0"
-                  ToolTip="Every match in the scope, listed or not, shown in the change review first" />
-          <Button DockPanel.Dock="Right" Content="Replace selected…" Command="{Binding ReplaceSelectedCommand}" CommandParameter="{Binding SelectedItems, ElementName=ResultList}" Margin="8,0,0,0"
-                  ToolTip="The matches selected in the list, shown in the change review first" />
-          <Button DockPanel.Dock="Right" Content="Stop" c:Ui.Icon="Stop" Command="{Binding FindCancelCommand}" Margin="8,0,0,0"
-                  Visibility="{Binding IsSearching, Converter={StaticResource BooleanToVisibility}}" ToolTip="Stop and keep what was found so far" />
-          <Button DockPanel.Dock="Right" Content="Find" c:Ui.Icon="Search" Command="{Binding FindCommand}" Style="{StaticResource AccentButton}" ToolTip="Find (Ctrl+Enter)"
+          <FrameworkElement c:ToolbarRow.Fills="True" />
+          <Button Content="Find" c:Ui.Icon="Search" Command="{Binding FindCommand}" Style="{StaticResource AccentButton}" ToolTip="Find (Ctrl+Enter)"
                   Visibility="{Binding IsSearching, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
-        </DockPanel>
+          <Button Content="Stop" c:Ui.Icon="Stop" Command="{Binding FindCancelCommand}" Margin="8,0,0,0"
+                  Visibility="{Binding IsSearching, Converter={StaticResource BooleanToVisibility}}" ToolTip="Stop and keep what was found so far" />
+          <Button Content="Replace selected…" Command="{Binding ReplaceSelectedCommand}" CommandParameter="{Binding SelectedItems, ElementName=ResultList}" Margin="8,0,0,0"
+                  ToolTip="The matches selected in the list, shown in the change review first" />
+          <Button Content="Replace all…" c:Ui.Icon="Swap" Command="{Binding ReplaceAllCommand}" Margin="8,0,0,0"
+                  ToolTip="Every match in the scope, listed or not, shown in the change review first" />
+        </c:ToolbarRow>
 
         <!-- ============================================================ Results -->
         <TextBlock DockPanel.Dock="Top" Text="{Binding Summary}" Margin="0,12,0,6" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}"

@@ -80,7 +80,7 @@ public sealed partial class CommandPaletteViewModel : ObservableObject, IDisposa
         PaletteMode.Recent => "Go to a file used recently",
         PaletteMode.Line => "A line, line:column, or +n and -n lines from here",
         PaletteMode.Locations => "Go to a place edited or visited recently",
-        _ => "Go to file by name — # for a type or member, @ for this file's members, : for a line, > to run a command"
+        _ => "File name · # type or member · @ in this file · : line · > command"
     };
     partial void OnQueryChanged(string value) { if (!_opening) Refresh(); }
 

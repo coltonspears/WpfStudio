@@ -23,7 +23,8 @@ namespace WpfStudio.App.Tests;
 /// </summary>
 public sealed partial class ShellSmokeTests
 {
-    private sealed record ReviewStep(string Name, Action Open, Action Close);
+    /// <param name="Ready">What is loaded in the background and has to be there before the picture is taken.</param>
+    private sealed record ReviewStep(string Name, Action Open, Action Close, Func<bool>? Ready = null);
 
     /// <param name="Reason">"trimmed" ends in an ellipsis, "cut" is wider or taller than what shows it.</param>
     private sealed record UnfitText(string Text, string Reason, double Missing, bool HasToolTip, string Place);
@@ -59,6 +60,7 @@ public sealed partial class ShellSmokeTests
             await Idle();
             var idle = clock.Elapsed;
             var megabytes = (GC.GetTotalAllocatedBytes() - allocated) / 1048576.0;
+            for (int waited = 0; step.Ready?.Invoke() == false && waited < 50; waited++) await Task.Delay(100);
             await SettleReviewAsync();
             var name = step.Name + suffix;
             Screenshot((FrameworkElement)window.Content, Path.Combine(folder, FileName(name) + ".png"));
@@ -83,7 +85,9 @@ public sealed partial class ShellSmokeTests
         string[] pages = [ShellViewModel.AppearancePage, ShellViewModel.EditorPage, ShellViewModel.IntelligencePage, ShellViewModel.FilesPage, ShellViewModel.DebuggingPage,
             ShellViewModel.SymbolsPage, ShellViewModel.NetworkPage, ShellViewModel.AgentsPage, ShellViewModel.McpServerPage, ShellViewModel.McpAccessPage, ShellViewModel.McpToolsPage,
             ShellViewModel.McpActivityPage, ShellViewModel.ExperimentalPage, ShellViewModel.ShortcutsPage];
-        foreach (var page in pages) await RunAsync(new("Settings " + page, () => shell.OpenSettingsCommand.Execute(page), () => shell.CloseSettingsCommand.Execute(null)));
+        foreach (var page in pages)
+            await RunAsync(new("Settings " + page, () => shell.OpenSettingsCommand.Execute(page), () => shell.CloseSettingsCommand.Execute(null),
+                () => page != ShellViewModel.McpToolsPage || shell.Agents.Providers.Count > 0));
         await RunAsync(new("Settings " + pages[0], () => shell.OpenSettingsCommand.Execute(pages[0]), () => shell.CloseSettingsCommand.Execute(null)), " again");
         await RunAsync(new("Settings " + pages[^1], () => shell.OpenSettingsCommand.Execute(pages[^1]), () => shell.CloseSettingsCommand.Execute(null)), " again");
 

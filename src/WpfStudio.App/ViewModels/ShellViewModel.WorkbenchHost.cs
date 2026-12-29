@@ -285,6 +285,7 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
     IUiDispatcher IBuildAndLaunchHost.Dispatcher => _dispatcher;
     IUserDialogService IBuildAndLaunchHost.Dialogs => _dialogs;
     Task IBuildAndLaunchHost.GuardAsync(Func<Task> action) => GuardAsync(action);
+    void IBuildAndLaunchHost.BeginOutput(params string[] sources) => OutputLogs.Begin(sources);
     void IBuildAndLaunchHost.RequestTool(string name) => ToolRequested?.Invoke(name);
     void IBuildAndLaunchHost.RefreshEditorDiagnostics() => RefreshEditorDiagnostics();
     Task IBuildAndLaunchHost.RefreshProjectModelAfterBuildAsync() => RefreshProjectModelAsync(status: null);

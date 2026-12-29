@@ -51,6 +51,9 @@ public sealed class ContentGlyphConverter : IValueConverter
         Workbenches.DevOps => "PullRequest",
         Workbenches.ApiClient => "Request",
         Workbenches.Performance => "Gauge",
+        Workbenches.Profiler => "Chip",
+        Workbenches.Designer => "Artboard",
+        Workbenches.LiveInspection => "Eye",
         Workbenches.Welcome => "Window",
         _ => ""
     };
@@ -62,6 +65,13 @@ public sealed class ContentGlyphConverter : IValueConverter
 public sealed class FileStemConverter : IValueConverter
 {
     public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value is string path ? Path.GetFileNameWithoutExtension(path) : "";
+    public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
+}
+
+/// <summary>File name with its extension, for a column whose tooltip holds the whole path.</summary>
+public sealed class FileNameConverter : IValueConverter
+{
+    public object Convert(object? value, Type targetType, object? parameter, CultureInfo culture) => value is string path ? Path.GetFileName(path) : "";
     public object ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
 }
 

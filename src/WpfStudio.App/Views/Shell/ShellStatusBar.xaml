@@ -54,7 +54,8 @@
           <fmt:DocumentFormatIndicators xmlns:fmt="clr-namespace:WpfStudio.App.Features.Formatting" VerticalAlignment="Center" Visibility="{Binding ActiveDocument, Converter={StaticResource Presence}}" />
           <TextBlock Style="{StaticResource StatusText}" Text="{Binding ActiveDocument.LanguageLabel}" Visibility="{Binding ActiveDocument, Converter={StaticResource Presence}}" />
         </StackPanel>
-        <StackPanel Orientation="Horizontal">
+        <!-- The message comes last and takes what is left, so that a long one ends in an ellipsis. -->
+        <DockPanel>
           <!-- Neither this button nor the branch's is clickable while its popup is open: the click that closes the popup must not open it again. -->
           <Button x:Name="SolutionButton" Style="{StaticResource StatusButton}" Command="{Binding Solutions.ShowCommand}" ToolTip="Switch solution (Ctrl+Alt+O)" AutomationProperties.Name="Switch solution"
                   IsHitTestVisible="{Binding Solutions.IsOpen, Converter={StaticResource Not}}">
@@ -110,7 +111,7 @@
             <TextBlock Text="Debugging" FontWeight="SemiBold" FontSize="11.5" VerticalAlignment="Center" />
           </StackPanel>
           <TextBlock Style="{StaticResource StatusText}" Text="{Binding Status}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Status}" />
-        </StackPanel>
+        </DockPanel>
       </DockPanel>
       <ProgressBar Style="{StaticResource ActivityBar}" VerticalAlignment="Top" Visibility="{Binding HasCancellableWork, Converter={StaticResource BooleanToVisibility}}" />
     </Grid>

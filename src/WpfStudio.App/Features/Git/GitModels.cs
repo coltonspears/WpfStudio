@@ -38,6 +38,8 @@ public sealed record GitSnapshot(string? Root, string Branch, string? Upstream, 
     WpfStudio.Core.Git.GitRemote? Remote = null, GitOperation Operation = GitOperation.None, string? RemoteName = null, int Ahead = 0, int Behind = 0)
 {
     public static GitSnapshot Unavailable(string message) => new(null, "No repository", null, "", [], [], [], message);
+    /// <summary>The workspace's folder when it is in no repository and Git could make it one.</summary>
+    public string? Initializable { get; init; }
     /// <summary>Branches, tags, stashes and the remembered Pull mode, for the Branches and Stashes tabs.</summary>
     public GitDailyState Daily { get; init; } = GitDailyState.Empty;
 }

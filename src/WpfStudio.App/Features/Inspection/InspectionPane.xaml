@@ -21,18 +21,18 @@
  <DockPanel Background="{DynamicResource SurfaceBrush}">
   <StackPanel DockPanel.Dock="Top" Margin="12,6">
    <WrapPanel>
-    <Button Content="Run with inspection" Command="{Binding RunCommand}" Margin="0,0,6,0"/>
-    <Button Content="Debug with inspection" Command="{Binding DebugCommand}" Margin="0,0,12,0"/>
-    <Button Content="Refresh" Command="{Binding RefreshCommand}" IsEnabled="{Binding IsConnected}" Margin="0,0,6,0"/>
-    <Button Content="{Binding PickButtonLabel}" Command="{Binding TogglePickingCommand}" Margin="0,0,6,0"/>
-    <Button Content="Disconnect inspector" Command="{Binding DisconnectCommand}" ToolTip="Leaves the application running"/>
-    <CheckBox Content="Live refresh" IsChecked="{Binding AutoRefresh}" VerticalAlignment="Center" Margin="14,0"/>
-    <CheckBox Content="Logical tree" IsChecked="{Binding ShowLogicalTree}" VerticalAlignment="Center"/>
-    <CheckBox Content="Highlight selection" IsChecked="{Binding HighlightSelection}" IsEnabled="{Binding CanHighlight}" Margin="14,0,0,0" VerticalAlignment="Center"/>
-    <CheckBox Content="Verify source on build" IsChecked="{Binding VerifySourceOnBuild}" Margin="14,0,0,0" VerticalAlignment="Center" ToolTip="Keeps workspace XAML files stable during the inspected rebuild. Turn off for custom builds that rewrite those files; runtime inspection still works, but Show XAML will be unavailable."/>
+    <Button Content="Run with inspection" Command="{Binding RunCommand}" Margin="0,0,6,4"/>
+    <Button Content="Debug with inspection" Command="{Binding DebugCommand}" Margin="0,0,12,4"/>
+    <Button Content="Refresh" Command="{Binding RefreshCommand}" IsEnabled="{Binding IsConnected}" Margin="0,0,6,4"/>
+    <Button Content="{Binding PickButtonLabel}" Command="{Binding TogglePickingCommand}" Margin="0,0,6,4"/>
+    <Button Content="Disconnect inspector" Command="{Binding DisconnectCommand}" IsEnabled="{Binding HasSession}" ToolTip="Leaves the application running" Margin="0,0,16,4"/>
+    <CheckBox Content="Live refresh" IsChecked="{Binding AutoRefresh}" VerticalAlignment="Center" Margin="0,2,14,6"/>
+    <CheckBox Content="Logical tree" IsChecked="{Binding ShowLogicalTree}" VerticalAlignment="Center" Margin="0,2,14,6"/>
+    <CheckBox Content="Highlight selection" IsChecked="{Binding HighlightSelection}" IsEnabled="{Binding CanHighlight}" Margin="0,2,14,6" VerticalAlignment="Center"/>
+    <CheckBox Content="Verify source on build" IsChecked="{Binding VerifySourceOnBuild}" Margin="0,2,14,6" VerticalAlignment="Center" ToolTip="Keeps workspace XAML files stable during the inspected rebuild. Turn off for custom builds that rewrite those files; runtime inspection still works, but Show XAML will be unavailable."/>
    </WrapPanel>
    <TextBlock Text="{Binding SessionDescription}" Margin="0,5,0,0" FontWeight="SemiBold"/>
-   <TextBlock Text="{Binding Freshness}" Foreground="{DynamicResource MutedBrush}" FontSize="11"/>
+   <TextBlock Text="{Binding Freshness}" Foreground="{DynamicResource MutedBrush}" FontSize="11" Visibility="{Binding Freshness, Converter={StaticResource Presence}}"/>
    <TextBlock Text="{Binding PickStatus}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"/>
    <DockPanel Margin="0,6,0,0">
     <Button DockPanel.Dock="Left" Content="Show XAML" Command="{Binding ShowSourceCommand}" Margin="0,0,8,0" VerticalAlignment="Top" AutomationProperties.Name="Show runtime XAML"/>

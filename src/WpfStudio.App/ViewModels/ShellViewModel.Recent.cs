@@ -17,6 +17,7 @@ public sealed partial class ShellViewModel
         if (newValue is null) return;
         newValue.State.ContentChanged += RecordEdit;
         RememberRecent(newValue.State.Path);
+        Explorer.Track(newValue.State.Path);
     }
 
     private void RememberRecent(string file)

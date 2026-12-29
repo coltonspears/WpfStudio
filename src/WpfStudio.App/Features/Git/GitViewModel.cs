@@ -127,6 +127,7 @@ public sealed partial class GitViewModel : ObservableObject, IDisposable, IGitOp
             if (version != _workspaceVersion) return;
             _workspacePath = workspacePath;
             RepositoryRoot = null;
+            InitializableFolder = null;
             Branch = "Loading repository…";
             Tracking = "";
             Upstream = null;
@@ -381,6 +382,7 @@ public sealed partial class GitViewModel : ObservableObject, IDisposable, IGitOp
         if (version != _workspaceVersion) return;
         var rootChanged = !string.Equals(RepositoryRoot, snapshot.Root, StringComparison.OrdinalIgnoreCase);
         RepositoryRoot = snapshot.Root;
+        InitializableFolder = snapshot.Initializable;
         Branch = snapshot.Branch;
         Tracking = snapshot.Tracking;
         Upstream = snapshot.Upstream;
