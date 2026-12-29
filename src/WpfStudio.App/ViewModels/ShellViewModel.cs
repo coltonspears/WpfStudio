@@ -640,15 +640,18 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         using var holdAutoSave = await AutoSave.SuspendAsync();
         if (!await Database.ConfirmCloseAllAsync()) return false;
         if (!await CodingAgents.ConfirmEndSessionsAsync(null, exiting: true)) return false;
+        var discarded = new List<EditorViewModel>();
         foreach (var doc in Documents.Where(d => d.State.IsDirty).ToArray())
         {
             var decision = await _dialogs.AskSaveAsync(doc.State.Name);
             if (decision == SaveDecision.Cancel) return false;
             if (decision == SaveDecision.Save && !await SaveDocumentAsync(doc)) return false;
+            if (decision == SaveDecision.Discard) discarded.Add(doc);
         }
         // Closing for good: documents whose edits were discarded must never be saved afterwards.
         AutoSave.Stop();
         WorkspaceLifecycle.Stop();
+        await SaveFollowedLinesAsync(discarded);
         LayoutSaveRequested?.Invoke(); await SaveSettingsAsync();
         await _referenceCounts.SaveAsync();
         await Database.CompleteCloseAsync();

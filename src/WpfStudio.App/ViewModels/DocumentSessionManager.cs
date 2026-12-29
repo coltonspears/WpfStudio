@@ -89,6 +89,8 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
 {
     private Task? _recoveryLoop;
     private int _previewRequest;
+    // Files on their way to a tab. One can be in it twice: a double-click asks for the preview, and then for the file.
+    private readonly List<string> _reading = [];
 
     /// <summary>
     /// Shows a file in the preview tab: a new tab, for which the preview tab there was closes. A file that has a tab comes to the front
@@ -117,14 +119,23 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
         else
         {
             bool isRead = host.Store.Find(path) is not null;
-            var document = await host.Store.OpenAsync(path);
-            if (TabOf(path) is not null) return;
-            if (request != _previewRequest)
+            _reading.Add(path);
+            try
             {
-                if (!isRead) host.Store.Close(document);
-                return;
+                var document = await host.Store.OpenAsync(path);
+                if (TabOf(path) is not null) return;
+                if (request != _previewRequest)
+                {
+                    // Whoever else waits for the file gets this document.
+                    if (!isRead && _reading.Count(other => other.Equals(path, StringComparison.OrdinalIgnoreCase)) == 1) host.Store.Close(document);
+                    return;
+                }
+                AddDocument(document);
             }
-            AddDocument(document);
+            finally
+            {
+                _reading.Remove(path);
+            }
             if (TabOf(path) is EditorViewModel { IsPinned: false } added) PreviewUntilEdited(added);
         }
         foreach (var tab in replaced.Where(tab => tab.IsPreview))
@@ -169,8 +180,16 @@ internal sealed class DocumentSessionManager(IDocumentSessionHost host)
                 if (!await host.QuickLookAsync(path)) host.Status = "Manage binary assets through WPF Explorer; this file is not editable source text";
                 return;
         }
-        var doc = host.Store.Find(path) ?? await host.Store.OpenAsync(path);
-        AddDocument(doc);
+        path = Path.GetFullPath(path);
+        _reading.Add(path);
+        try
+        {
+            AddDocument(host.Store.Find(path) ?? await host.Store.OpenAsync(path));
+        }
+        finally
+        {
+            _reading.Remove(path);
+        }
     }
 
     public void AddDocument(DocumentState state)

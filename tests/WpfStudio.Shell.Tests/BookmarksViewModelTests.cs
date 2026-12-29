@@ -90,6 +90,16 @@ public sealed class BookmarksViewModelTests : IDisposable
             while (!((await store.LoadAsync(workspace)) is { Count: 2 } saved && saved.Any(item => item.Label == "Remember this")) && DateTime.UtcNow < deadline)
                 await Task.Delay(50);
         }
+        // Closing does not wait for the pause.
+        using (var closing = new BookmarksViewModel(new Host(_root), store, new WeakReferenceMessenger()))
+        {
+            await closing.LoadAsync();
+            closing.Toggle(kept, 1, "one");
+            await closing.SaveNowAsync();
+            Assert.Equal(3, (await store.LoadAsync(Path.Combine(_root, "App.sln"))).Count);
+            closing.Toggle(kept, 1, "one");
+            await closing.SaveNowAsync();
+        }
         System.IO.File.Delete(deleted);
         using var second = new BookmarksViewModel(new Host(_root), store, new WeakReferenceMessenger());
         await second.LoadAsync();

@@ -49,6 +49,43 @@ public sealed class PaneRoomTests
     });
 
     [Fact]
+    public Task WhatIsLentIsNotWrittenDown() => WpfTest.RunAsync(() =>
+    {
+        var (_, _, bottom) = Layout();
+        var heights = new LentHeights(() => 1000);
+        heights.Give(bottom, Workbenches.Tests);
+        heights.AtOwnHeight(() => Assert.Equal(230, bottom.DockHeight.Value));
+        Assert.Equal(340, bottom.DockHeight.Value);
+
+        // A layout that is not shown any more is left alone.
+        heights.ForgetAll();
+        bottom.SelectedContentIndex = 1;
+        Assert.Equal(340, bottom.DockHeight.Value);
+        heights.AtOwnHeight(() => Assert.Equal(340, bottom.DockHeight.Value));
+    });
+
+    [Fact]
+    public Task TwoGroupsInOneColumnHaveTheRoomTogether() => WpfTest.RunAsync(() =>
+    {
+        var column = new LayoutAnchorablePaneGroup { Orientation = Orientation.Vertical, DockWidth = new GridLength(264) };
+        LayoutAnchorable[] panes = [new() { ContentId = "Explorer" }, new() { ContentId = "Properties" }];
+        foreach (var pane in panes) column.Children.Add(new LayoutAnchorablePane(pane));
+        var panel = new LayoutPanel { Orientation = Orientation.Horizontal };
+        panel.Children.Add(column);
+        panel.Children.Add(new LayoutDocumentPane());
+        _ = new LayoutRoot { RootPanel = panel };
+        var room = new PaneRoom(() => new Size(1000, 800), new LentHeights(() => 800));
+        Assert.True(room.Toggle(panes[0]));
+        Assert.Equal(620, column.DockWidth.Value);
+        Assert.All(panes, pane => Assert.True(PaneRoom.GetIsEnlarged((LayoutAnchorablePane)pane.Parent)));
+
+        // Either one gives it back.
+        Assert.True(room.Toggle(panes[1]));
+        Assert.Equal(264, column.DockWidth.Value);
+        Assert.All(panes, pane => Assert.False(PaneRoom.GetIsEnlarged((LayoutAnchorablePane)pane.Parent)));
+    });
+
+    [Fact]
     public Task ASizeTheUserDragsItToStays() => WpfTest.RunAsync(() =>
     {
         var (_, _, bottom) = Layout();

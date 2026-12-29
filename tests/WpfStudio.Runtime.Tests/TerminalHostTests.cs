@@ -115,6 +115,11 @@ public sealed class TerminalHostTests
         await UntilAsync(() => Task.FromResult(host.Opened.Count == 2));
         Assert.Equal([$"{order}:3:5", "https://example.com/a?b=c"], host.Opened.Order(StringComparer.Ordinal));
 
+        // A number that is no line is a program's own business.
+        await AskAsync<string>("send({ type: 'open', path: window.found[0].text.split('(')[0], line: 99999999999999999999, column: 1 }), ''");
+        await UntilAsync(() => Task.FromResult(host.Opened.Count == 3));
+        Assert.Equal(order + ":1:1", host.Opened[^1]);
+
         // Ctrl+C is the program's until something is selected.
         const string copy = "handleKey({ type: 'keydown', ctrlKey: true, code: 'KeyC', preventDefault() { } })";
         Assert.True(await AskAsync<bool>(copy));
@@ -124,7 +129,7 @@ public sealed class TerminalHostTests
         Assert.Contains("Order.cs(3,5) and Missing.cs(1)", host.Text, StringComparison.Ordinal);
         Assert.False(await AskAsync<bool>("terminal.hasSelection()"));
 
-        host.Text = "echo PASTED_TEXT";
+        host.Text = "echo PASTED\u001b_TEXT";
         Assert.False(await AskAsync<bool>("handleKey({ type: 'keydown', ctrlKey: true, code: 'KeyV', preventDefault() { } })"));
         await UntilAsync(async () => (await AskAsync<string>(Transcript)).Contains("PASTED_TEXT", StringComparison.Ordinal));
 
@@ -163,6 +168,7 @@ public sealed class TerminalHostTests
         public IReadOnlyList<string> LinkFolders => [];
 
         public void OpenFile(string path, int line, int column) => Opened.Add($"{path}:{line}:{column}");
+        public void Report(string message) => Opened.Add(message);
         public void OpenPage(string address) => Opened.Add(address);
         public string? TryGetText() => Text;
 

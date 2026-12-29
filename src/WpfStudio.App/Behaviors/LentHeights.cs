@@ -51,6 +51,27 @@ internal sealed class LentHeights(Func<double> available)
     /// <summary>The height the group has when nothing is lent to it.</summary>
     public GridLength OwnHeight(LayoutAnchorablePane group) => _lent.TryGetValue(group, out var loan) && Stands(group, loan.Given) ? loan.Before : group.DockHeight;
 
+    /// <summary>Does something, such as saving the layout, with every group at its own height.</summary>
+    public void AtOwnHeight(Action action)
+    {
+        var lent = _lent.Where(loan => Stands(loan.Key, loan.Value.Given)).ToArray();
+        foreach (var (group, loan) in lent) group.DockHeight = loan.Before;
+        try
+        {
+            action();
+        }
+        finally
+        {
+            foreach (var (group, loan) in lent) group.DockHeight = new GridLength(loan.Given);
+        }
+    }
+
+    /// <summary>The layout was replaced by another.</summary>
+    public void ForgetAll()
+    {
+        foreach (var group in _lent.Keys.ToArray()) Forget(group);
+    }
+
     private static bool Stands(LayoutAnchorablePane group, double height) => group.DockHeight.IsAbsolute && Math.Abs(group.DockHeight.Value - height) < 1;
 
     private void Forget(LayoutAnchorablePane group)

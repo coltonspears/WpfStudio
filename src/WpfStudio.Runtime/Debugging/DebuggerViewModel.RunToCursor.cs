@@ -42,7 +42,7 @@ public sealed partial class DebuggerViewModel
 
     private SourceBreakpoint[] StartingBreakpoints()
     {
-        var models = store.ToModels();
+        var models = store.ToRequests();
         return runToCursor.Target is { } target && RunToCursorBreakpointIn(target.Path, store.EnabledIn(target.Path)) is { } temporary ? [.. models, temporary] : models;
     }
 

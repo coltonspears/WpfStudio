@@ -15,10 +15,12 @@ internal sealed class PaneRoom(Func<Size> available, LentHeights heights)
 {
     private const double LeftForDocuments = 130;
     private const double SideShare = 0.62;
-    private readonly Dictionary<LayoutAnchorablePane, Enlarged> _enlarged = [];
+    // One at a time: two of them do not fit.
+    private Enlarged? _enlarged;
 
     /// <param name="Part">What stands beside the documents: the group itself, or the groups it is one of.</param>
-    private sealed record Enlarged(Side Part, GridLength Before, double Given);
+    /// <param name="Groups">The groups in it, which all have the room.</param>
+    private sealed record Enlarged(Side Part, IReadOnlyList<LayoutAnchorablePane> Groups, GridLength Before, double Given);
 
     /// <summary>The height or width of a part of the layout. AvalonDock keeps to itself what its parts have in common.</summary>
     private sealed record Side(LayoutElement Element, bool IsHeight, Func<GridLength> Get, Action<GridLength> Set)
@@ -64,60 +66,66 @@ internal sealed class PaneRoom(Func<Size> available, LentHeights heights)
     public bool Toggle(LayoutContent pane)
     {
         if (pane.Parent is not LayoutAnchorablePane group) return false;
-        if (_enlarged.TryGetValue(group, out var enlarged))
-        {
-            Forget(group);
-            enlarged.Part.Set(enlarged.Before);
-            if (enlarged.Part.IsHeight && ReferenceEquals(enlarged.Part.Element, group)) heights.Give(group, pane.ContentId);
-            return true;
-        }
-        if (Beside(group) is not { } part) return false;
+        var part = Beside(group);
+        var isEnlarged = _enlarged is { } enlarged && (enlarged.Groups.Contains(group) || ReferenceEquals(enlarged.Part.Element, part?.Element));
+        if (part is null && !isEnlarged) return false;
+        // Another one goes back first: its size can be part of this one's.
+        GiveBack();
+        if (isEnlarged) return true;
         var size = available();
-        var given = part.IsHeight ? size.Height - LeftForDocuments : size.Width * SideShare;
+        var given = part!.IsHeight ? size.Height - LeftForDocuments : size.Width * SideShare;
         var now = part.Get();
         if (now.IsAbsolute && now.Value >= given) return false;
         // The height a pane borrowed is not the group's own, and is lent again afterwards.
         var before = part.IsHeight && ReferenceEquals(part.Element, group) ? heights.OwnHeight(group) : now;
-        enlarged = new(part, before, given);
-        // One at a time: two of them do not fit.
-        foreach (var other in _enlarged.ToArray())
-        {
-            Forget(other.Key);
-            other.Value.Part.Set(other.Value.Before);
-        }
-        part.Set(new GridLength(given));
-        _enlarged[group] = enlarged;
-        group.SetValue(IsEnlargedKey, true);
-        part.Element.PropertyChanged += PartChanged;
+        LayoutAnchorablePane[] groups = part.Element is LayoutAnchorablePane ? [group] : [.. ((ILayoutElement)part.Element).Descendents().OfType<LayoutAnchorablePane>()];
+        Enlarge(new(part, groups, before, given));
         return true;
     }
 
     /// <summary>Does something, such as saving the layout, with every group at its own size.</summary>
     public void AtOwnSize(Action action)
     {
-        var enlarged = _enlarged.ToArray();
-        foreach (var (group, _) in enlarged) Forget(group);
-        foreach (var (_, one) in enlarged) one.Part.Set(one.Before);
+        if (_enlarged is not { } enlarged)
+        {
+            action();
+            return;
+        }
+        ForgetAll();
+        enlarged.Part.Set(enlarged.Before);
         try
         {
             action();
         }
         finally
         {
-            foreach (var (group, one) in enlarged)
-            {
-                one.Part.Set(new GridLength(one.Given));
-                _enlarged[group] = one;
-                group.SetValue(IsEnlargedKey, true);
-                one.Part.Element.PropertyChanged += PartChanged;
-            }
+            Enlarge(enlarged);
         }
     }
 
-    /// <summary>The layout was replaced by another.</summary>
+    /// <summary>The layout was replaced by another, or the user has given the part a size.</summary>
     public void ForgetAll()
     {
-        foreach (var group in _enlarged.Keys.ToArray()) Forget(group);
+        if (_enlarged is not { } enlarged) return;
+        _enlarged = null;
+        enlarged.Part.Element.PropertyChanged -= PartChanged;
+        foreach (var group in enlarged.Groups) group.SetValue(IsEnlargedKey, false);
+    }
+
+    private void Enlarge(Enlarged enlarged)
+    {
+        enlarged.Part.Set(new GridLength(enlarged.Given));
+        _enlarged = enlarged;
+        enlarged.Part.Element.PropertyChanged += PartChanged;
+        foreach (var group in enlarged.Groups) group.SetValue(IsEnlargedKey, true);
+    }
+
+    private void GiveBack()
+    {
+        if (_enlarged is not { } enlarged) return;
+        ForgetAll();
+        enlarged.Part.Set(enlarged.Before);
+        if (enlarged.Part is { IsHeight: true, Element: LayoutAnchorablePane group }) heights.Give(group, group.SelectedContent?.ContentId);
     }
 
     /// <summary>The part of the layout that shares a row or column with the documents and holds the group.</summary>
@@ -131,21 +139,11 @@ internal sealed class PaneRoom(Func<Size> available, LentHeights heights)
         return null;
     }
 
-    private void Forget(LayoutAnchorablePane group)
-    {
-        if (!_enlarged.Remove(group, out var enlarged)) return;
-        enlarged.Part.Element.PropertyChanged -= PartChanged;
-        group.SetValue(IsEnlargedKey, false);
-    }
-
     // A size the user drags the group to is the one it has from then on.
     private void PartChanged(object? sender, PropertyChangedEventArgs args)
     {
-        if (args.PropertyName is not (nameof(LayoutPanel.DockHeight) or nameof(LayoutPanel.DockWidth))) return;
-        foreach (var (group, enlarged) in _enlarged.ToArray())
-        {
-            var now = enlarged.Part.Get();
-            if (ReferenceEquals(sender, enlarged.Part.Element) && (!now.IsAbsolute || Math.Abs(now.Value - enlarged.Given) > 1)) Forget(group);
-        }
+        if (args.PropertyName is not (nameof(LayoutPanel.DockHeight) or nameof(LayoutPanel.DockWidth)) || _enlarged is not { } enlarged) return;
+        var now = enlarged.Part.Get();
+        if (!now.IsAbsolute || Math.Abs(now.Value - enlarged.Given) > 1) ForgetAll();
     }
 }

@@ -12,6 +12,9 @@ public static class TerminalPaste
     private const string Start = "\u001b[200~";
     private const string End = "\u001b[201~";
 
+    /// <summary>What the user pastes, with its lines but without anything that could end the paste early or act as a key.</summary>
+    public static string Clean(string text) => string.Concat(text.Where(c => c is '\r' or '\n' or '\t' || !char.IsControl(c)));
+
     /// <param name="bracketed">
     /// The program asked for bracketed paste, so line breaks stay line breaks inside the paste. Without it a line
     /// break would be read as the Enter key, so the text is put on one line.

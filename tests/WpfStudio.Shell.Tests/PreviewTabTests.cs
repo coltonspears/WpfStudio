@@ -63,6 +63,33 @@ public sealed class PreviewTabTests
     }
 
     [Fact]
+    public Task ADoubleClickOnAFileBeingReadOpensIt() => ShellTestContext.OnUiThreadAsync(async test =>
+    {
+        var (first, second, _) = await FilesAsync(test);
+        await Task.WhenAll(ClickAsync(test, first), ClickAsync(test, first), test.Shell.OpenDocumentAsync(first));
+        var tab = Assert.Single(test.Shell.Documents);
+        Assert.False(tab.IsPreview);
+        Assert.Same(tab.State, test.Store.Find(first));
+
+        // The first of these looks is over before the last one has read the file.
+        await Task.WhenAll(ClickAsync(test, second), ClickAsync(test, first), ClickAsync(test, second));
+        Assert.All(test.Shell.Documents, document => Assert.Same(document.State, test.Store.Find(document.State.Path)));
+    });
+
+    [Fact]
+    public async Task AFileThatChangesOnDiskIsStillOnlyLookedAt()
+    {
+        await using var test = new ShellTestContext();
+        var (first, _, _) = await FilesAsync(test);
+        await ClickAsync(test, first);
+        await File.WriteAllTextAsync(first, "class First { int more; }");
+        await test.Store.ReloadAsync(test.Shell.ActiveDocument!.State);
+        Assert.Equal("class First { int more; }", test.Shell.ActiveDocument.State.Content);
+        Assert.False(test.Shell.ActiveDocument.State.IsDirty);
+        Assert.True(test.Shell.ActiveDocument.IsPreview);
+    }
+
+    [Fact]
     public async Task AClickOpensNothingUnlessItIsAskedFor()
     {
         await using var test = new ShellTestContext();

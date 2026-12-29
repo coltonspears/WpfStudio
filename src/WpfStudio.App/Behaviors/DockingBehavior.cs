@@ -275,6 +275,15 @@ public static class DockingBehavior
             beforePutAway = null;
         }
 
+        // What a pane was lent, and what it was given for a while, is not how the user arranged the window.
+        private void AtOwnSize(Action action) => room.AtOwnSize(() => heights.AtOwnHeight(action));
+
+        private void ForgetSizes()
+        {
+            room.ForgetAll();
+            heights.ForgetAll();
+        }
+
         private void Save()
         {
             try
@@ -285,7 +294,7 @@ public static class DockingBehavior
                 // While a layout rule shows its layout, the arrangement to start with next time is the one from before it.
                 if (shell.WindowLayouts.EditingLayout(this) is { } editing) File.WriteAllText(temporary, editing);
                 else if (beforePutAway is not null && putAway.Any(pane => pane.IsAutoHidden)) File.WriteAllText(temporary, beforePutAway);
-                else room.AtOwnSize(() => new XmlLayoutSerializer(manager).Serialize(temporary));
+                else AtOwnSize(() => new XmlLayoutSerializer(manager).Serialize(temporary));
                 File.Move(temporary, LayoutPath, true);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException) { shell.Status = "Could not save docking layout: " + ex.Message; }
@@ -310,7 +319,7 @@ public static class DockingBehavior
             Capture(); if (defaultLayout is null) return null;
             SynchronizeDocuments();
             using var stream = new MemoryStream();
-            room.AtOwnSize(() => new XmlLayoutSerializer(manager).Serialize(stream));
+            AtOwnSize(() => new XmlLayoutSerializer(manager).Serialize(stream));
             return Text(stream.ToArray());
         }
         bool IWindowLayoutSurface.ApplyLayout(string layout)
@@ -331,7 +340,7 @@ public static class DockingBehavior
         {
             restoring = true;
             ForgetPutAway();
-            room.ForgetAll();
+            ForgetSizes();
             try
             {
                 var placed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -364,6 +373,7 @@ public static class DockingBehavior
             shell.PropertyChanged -= PropertyChanged; shell.Documents.CollectionChanged -= DocumentsChanged;
             shell.Images.PropertyChanged -= ActiveImageChanged; shell.Images.Items.CollectionChanged -= DocumentsChanged;
             shell.WindowLayouts.Detach(this);
+            ForgetSizes();
             shell.ToolRequested -= ShowTool; shell.WorkbenchCloseRequested -= CloseWorkbench; shell.LayoutSaveRequested -= Save; shell.ToolPanesToggleRequested -= ToggleToolPanes; shell.PaneRoomToggleRequested -= ToggleRoom; shell.LayoutRestoreRequested -= Restore; shell.LayoutResetRequested -= Reset; shell.Messenger.UnregisterAll(this);
         }
     }

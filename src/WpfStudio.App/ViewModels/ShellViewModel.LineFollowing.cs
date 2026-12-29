@@ -15,6 +15,14 @@ public sealed partial class ShellViewModel
         Documents.CollectionChanged += (_, _) => _openTexts.Update(Documents.Select(editor => editor.State));
     }
 
+    /// <summary>The window closes without the edits in these documents: what moved with them goes back to where it is in the saved text.</summary>
+    private async Task SaveFollowedLinesAsync(IReadOnlyCollection<EditorViewModel> discarded)
+    {
+        _openTexts.Update(Documents.Except(discarded).Select(editor => editor.State));
+        await Debugger.SaveFollowedNowAsync();
+        if (_bookmarks is not null) await _bookmarks.SaveNowAsync();
+    }
+
     private void FollowLines(DocumentState state, string before, string after)
     {
         _bookmarks?.Follow(state.Path, before, after);

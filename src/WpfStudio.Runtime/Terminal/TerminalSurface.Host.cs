@@ -4,6 +4,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using Microsoft.Web.WebView2.Core;
 using WpfStudio.Contracts;
+using WpfStudio.Core.Agents;
 
 namespace WpfStudio.Runtime.Terminal;
 
@@ -67,7 +68,7 @@ public sealed partial class TerminalSurface
                     ResolveAsync(host, message.GetProperty("id").GetInt32(), [.. message.GetProperty("paths").EnumerateArray().Take(32).Select(path => path.GetString() ?? "")]).Forget();
                     break;
                 case "open":
-                    OpenAsync(host, message.GetProperty("path").GetString() ?? "", message.GetProperty("line").GetInt32(), message.GetProperty("column").GetInt32()).Forget();
+                    OpenAsync(host, message.GetProperty("path").GetString() ?? "", Place(message, "line"), Place(message, "column")).Forget();
                     break;
                 case "browse":
                     OpenPage(host, message.GetProperty("address").GetString());
@@ -75,11 +76,14 @@ public sealed partial class TerminalSurface
             }
         }
 
+        // A program can write any number after a file's name, also one that is no line.
+        private static int Place(JsonElement message, string name) => message.GetProperty(name).TryGetInt32(out int place) ? place : 1;
+
         // Without text on the clipboard the program gets the key itself: an agent takes a picture from the clipboard that way.
         private void Paste(ITerminalHost host) => Post(new
         {
             Type = "paste",
-            Data = host.Clipboard.TryGetText()
+            Data = host.Clipboard.TryGetText() is { } text ? TerminalPaste.Clean(text) : null
         });
 
         private static void OpenPage(ITerminalHost host, string? address)
@@ -98,7 +102,14 @@ public sealed partial class TerminalSurface
         private async Task OpenAsync(ITerminalHost host, string path, int line, int column)
         {
             string[] folders = [session.WorkingDirectory, .. host.LinkFolders];
-            if (await Task.Run(() => TerminalLinks.Resolve(path, folders)) is { } found) host.OpenFile(found, Math.Max(1, line), Math.Max(1, column));
+            try
+            {
+                if (await Task.Run(() => TerminalLinks.Resolve(path, folders)) is { } found) host.OpenFile(found, Math.Max(1, line), Math.Max(1, column));
+            }
+            catch (Exception exception)
+            {
+                host.Report("The file could not be opened: " + exception.Message);
+            }
         }
 
         private void ShowMenu(ITerminalHost host, string selection)

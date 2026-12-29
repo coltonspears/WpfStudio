@@ -243,6 +243,8 @@ internal sealed partial class BuildAndLaunchCoordinator(
         try
         {
             if (!await documents.SaveAllDocumentsAsync()) return;
+            // They may be debugged.
+            using var starting = host.Debugger.BeginProgram();
             var paths = await targets(lease.Token);
             if (paths.Count == 0) return;
             var configuration = configurationOverride ?? host.Configuration;
@@ -288,6 +290,7 @@ internal sealed partial class BuildAndLaunchCoordinator(
         try
         {
             if (!await documents.SaveAllDocumentsAsync()) return;
+            using var starting = host.Debugger.BeginProgram();
             if (host.StartupProject is not { } project) return;
             var configuration = host.Configuration;
             var framework = host.TargetFramework;
@@ -353,6 +356,7 @@ internal sealed partial class BuildAndLaunchCoordinator(
         try
         {
             if (!await documents.SaveAllDocumentsAsync()) return;
+            using var starting = debug ? host.Debugger.BeginProgram() : null;
             var configuration = host.Configuration; var profile = host.LaunchProfile;
             var sourceWorkspace = host.Workspace;
             host.RequestTool(Workbenches.Output); host.Status = "Building with XAML source information for inspection…";

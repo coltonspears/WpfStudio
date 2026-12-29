@@ -10,11 +10,37 @@ public sealed partial class DebuggerViewModel
     internal TimeSpan FollowingSaveDelay { get; init; } = TimeSpan.FromMilliseconds(600);
 
     private int followingSaves;
+    private bool isFollowingSaved = true;
+
+    // How many are on their way to starting the program. Building it and launching it are one inside the other.
+    private int starts;
+
+    /// <summary>
+    /// The saved text is about to be built and debugged. An edit from now on is not in the program, so breakpoints it moves are
+    /// still asked for where the program has them. Dispose this once the program runs, or will not.
+    /// </summary>
+    public IDisposable BeginProgram()
+    {
+        if (starts++ == 0 && !IsActive) store.ForgetProgram();
+        return new ProgramStart(this);
+    }
+
+    private sealed class ProgramStart(DebuggerViewModel owner) : IDisposable
+    {
+        private bool isOver;
+
+        public void Dispose()
+        {
+            if (isOver) return;
+            isOver = true;
+            if (--owner.starts == 0 && !owner.IsActive) owner.store.ForgetProgram();
+        }
+    }
 
     /// <summary>An open file's text changed from <paramref name="before"/> to <paramref name="after"/>. True when a breakpoint moved with it.</summary>
     public bool FollowEdit(string path, string before, string after)
     {
-        var moves = store.Follow(path, before, after, IsActive);
+        var moves = store.Follow(path, before, after, IsActive || starts > 0);
         if (moves == BreakpointMoves.None) return false;
         SaveFollowedAsync(path, moves.HasFlag(BreakpointMoves.Joined)).Forget(fault => Error = fault.Message);
         return true;
@@ -28,12 +54,23 @@ public sealed partial class DebuggerViewModel
         return true;
     }
 
+    /// <summary>Writes at once where edits moved breakpoints to, because the workspace or the window closes.</summary>
+    public Task SaveFollowedNowAsync() => isFollowingSaved ? Task.CompletedTask : GuardAsync(SaveMovedAsync);
+
+    private Task SaveMovedAsync()
+    {
+        followingSaves++;
+        isFollowingSaved = true;
+        return store.SaveAsync();
+    }
+
     private async Task SaveFollowedAsync(string path, bool joined)
     {
         int turn = ++followingSaves;
+        isFollowingSaved = false;
         // The running program would still stop at the one that is gone.
         if (joined && IsActive) await GuardAsync(() => ApplyFileBreakpointsAsync(path));
         await Task.Delay(FollowingSaveDelay);
-        if (turn == followingSaves) await GuardAsync(store.SaveAsync);
+        if (turn == followingSaves) await GuardAsync(SaveMovedAsync);
     }
 }

@@ -120,8 +120,7 @@ public sealed class DocumentStore
         if (document.Version != version) throw new InvalidOperationException("The document was edited while reloading. Retry the reload.");
         Reloading?.Invoke(document, content);
         document.Encoding = encoding;
-        document.Content = content;
-        document.MarkSaved(Hash(bytes));
+        document.ShowSaved(content, Hash(bytes));
     }
     /// <summary>
     /// Reads the file again in <paramref name="encoding"/>, which the user chose, replacing the editor text as a reload does.
@@ -136,8 +135,7 @@ public sealed class DocumentStore
         Reloading?.Invoke(document, reopened.Text);
         document.Encoding = reopened.Encoding;
         document.EncodingChosen = true;
-        document.Content = reopened.Text;
-        document.MarkSaved(Hash(bytes));
+        document.ShowSaved(reopened.Text, Hash(bytes));
         return reopened.RoundTrips;
     }
     public async Task WriteRecoveryAsync(CancellationToken cancellationToken = default)

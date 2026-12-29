@@ -32,6 +32,8 @@ public sealed class BreakpointStore(string? directory = null)
     public ExceptionBreakSettings ExceptionSettings { get; set; } = ExceptionBreakSettings.Default;
     public IEnumerable<string> Files => Breakpoints.Select(x => x.Path).Distinct(StringComparer.OrdinalIgnoreCase);
     public SourceBreakpoint[] ToModels() => Breakpoints.Select(x => x.ToModel()).ToArray();
+    /// <summary>The breakpoints on the lines the program was built with.</summary>
+    internal SourceBreakpoint[] ToRequests() => Breakpoints.Select(x => x.ToRequest()).ToArray();
     public BreakpointViewModel[] EnabledIn(string path) => Breakpoints.Where(x => string.Equals(x.Path, path, StringComparison.OrdinalIgnoreCase) && x.Enabled).ToArray();
 
     public void Toggle(string path, int line)
@@ -106,6 +108,7 @@ public sealed class BreakpointStore(string? directory = null)
         return any;
     }
 
+    /// <summary>A session begins. What edits moved since its program was built stays known.</summary>
     public void ResetForSession()
     {
         foreach (var breakpoint in Breakpoints)
@@ -113,8 +116,13 @@ public sealed class BreakpointStore(string? directory = null)
             breakpoint.HitCount = 0;
             breakpoint.AdapterId = null;
             breakpoint.BoundLine = null;
-            breakpoint.ForgetProgram();
         }
+    }
+
+    /// <summary>The program that was built is not looked at any more: the next one is built from the text as it is now.</summary>
+    public void ForgetProgram()
+    {
+        foreach (var breakpoint in Breakpoints) breakpoint.ForgetProgram();
     }
 
     public void MarkPending()

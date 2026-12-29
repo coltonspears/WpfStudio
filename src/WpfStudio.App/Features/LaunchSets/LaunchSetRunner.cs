@@ -98,6 +98,7 @@ internal sealed class LaunchSetRunner(IBuildAndLaunchHost host, WorkspaceLifecyc
             host.RequestTool(Workbenches.Output);
             host.BeginOutput(OutputSources.Build, OutputSources.Run);
             if (!await documents.SaveAllDocumentsAsync()) return;
+            using var starting = host.Debugger.BeginProgram();
             var configuration = host.Configuration;
             if (!await BuildAsync(workspace, started, configuration, stop.Token)) return;
             debuggerStop.PropertyChanged += StopPressed;
@@ -119,6 +120,7 @@ internal sealed class LaunchSetRunner(IBuildAndLaunchHost host, WorkspaceLifecyc
                 // In order: the next project starts once this one's program is starting, or could not start.
                 await Task.WhenAny(first.Task, exit);
             }
+            starting.Dispose();
             whileStarting.Dispose();
             ready.TrySetResult();
             if (debugging && !host.Debugger.IsActive) { debugging = false; debugEnded.TrySetResult(); }

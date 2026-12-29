@@ -112,6 +112,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
     public async Task SetWorkspaceAsync(string workspacePath)
     {
         ResetWatchRows();
+        await SaveFollowedNowAsync();
         try
         {
             await store.LoadAsync(workspacePath);
@@ -124,6 +125,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
 
     public async Task LaunchAsync(DebugLaunchConfiguration configuration, CancellationToken cancellationToken = default)
     {
+        using var program = BeginProgram();
         Error = ""; ExceptionDetails = ""; Status = "Starting debugger…";
         store.ResetForSession(); ClearModules(); PrepareSessionStart();
         var ends = sessionEnds;
@@ -168,6 +170,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
     /// <summary>Attaches to a running .NET process with the breakpoints set here. A failure is the caller's to report.</summary>
     public async Task AttachToAsync(int processId, CancellationToken cancellationToken = default)
     {
+        using var program = BeginProgram();
         Status = "Attaching…";
         store.ResetForSession(); ClearModules(); PrepareSessionStart();
         var ends = sessionEnds;

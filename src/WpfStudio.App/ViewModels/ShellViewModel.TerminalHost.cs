@@ -43,6 +43,8 @@ public sealed partial class ShellViewModel : ITerminalHost
         GuardAsync(() => NavigateAsync(path, line, column)).Forget(ReportBackgroundFault);
     }
 
+    void ITerminalHost.Report(string message) => Status = message;
+
     void ITerminalHost.OpenPage(string address)
     {
         _desktop.OpenUrl(address);

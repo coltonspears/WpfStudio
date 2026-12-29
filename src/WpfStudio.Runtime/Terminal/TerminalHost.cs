@@ -23,6 +23,9 @@ public interface ITerminalHost
 
     /// <summary>Opens a web address the output names, in the browser.</summary>
     void OpenPage(string address);
+
+    /// <summary>Says something in the status bar.</summary>
+    void Report(string message);
 }
 
 /// <summary>The font and colours of a terminal. Colours are written as <c>#RRGGBB</c>.</summary>

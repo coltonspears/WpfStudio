@@ -70,6 +70,31 @@ public sealed partial class DebuggerFlowTests
     });
 
     [Fact]
+    public Task AnEditWhileTheProgramIsBuiltIsNotInIt() => WithAttachedModelAsync("debug-step", async model =>
+    {
+        await model.StopCommand.ExecuteAsync(null);
+        await Until(() => !model.IsActive);
+        var breakpoint = model.Breakpoints.Single();
+        var text = string.Join("\n", Enumerable.Range(1, 20));
+        using (model.BeginProgram())
+        {
+            Assert.True(model.FollowEdit(Source, text, "new\nlines\n" + text));
+            Assert.Equal((14, 12), (breakpoint.Line, breakpoint.ProgramLine));
+            await model.AttachToAsync(Environment.ProcessId);
+            await Until(() => breakpoint.BoundLine is not null);
+            Assert.Equal((14, 13), (breakpoint.Line, breakpoint.BoundProgramLine));
+        }
+        Assert.Equal(12, breakpoint.ProgramLine);
+        await model.StopCommand.ExecuteAsync(null);
+        await Until(() => !model.IsActive);
+        Assert.Equal(14, breakpoint.ProgramLine);
+
+        // A build that fails leaves nothing behind.
+        using (model.BeginProgram()) model.FollowEdit(Source, text, "more\n" + text);
+        Assert.Equal((15, 15), (breakpoint.Line, breakpoint.ProgramLine));
+    });
+
+    [Fact]
     public Task PinnedExpressionsAreEvaluatedInTheFrame() => WithAttachedModelAsync("debug-step", async model =>
     {
         await Until(() => model.SelectedFrame is not null);

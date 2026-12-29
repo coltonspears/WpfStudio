@@ -61,6 +61,13 @@ public sealed partial class DocumentState : ObservableObject
         DiskHash = hash;
         HasExternalChange = false;
     }
+    /// <summary>Takes the text from disk. It is known as saved by the time <see cref="ContentChanged"/> says it is there.</summary>
+    internal void ShowSaved(string text, string hash)
+    {
+        MarkSavedSnapshot(text, hash);
+        Content = text;
+    }
+
     public void MarkSavedSnapshot(string text, string hash)
     {
         SavedText = text;
