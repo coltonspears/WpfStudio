@@ -96,8 +96,26 @@ public sealed partial class ShellSmokeTests
         // What is saved meanwhile is the arrangement to come back to.
         shell.SaveLayoutCommand.Execute(null);
         Assert.Equal(XDocument.Parse(saved).Descendants("LayoutAnchorSide").Descendants().Count(), XDocument.Load(layoutPath).Descendants("LayoutAnchorSide").Descendants().Count());
+        Assert.Equal(Arrangement(XDocument.Parse(saved)), Arrangement(XDocument.Load(layoutPath)));
+        Assert.Empty(Docked());
+        // And what is moved meanwhile belongs to it.
+        var moved = manager.Layout.Descendents().OfType<LayoutAnchorable>().First(pane => pane.ContentId == "Output");
+        moved.ToggleAutoHide(); await Idle();
+        var group = (LayoutAnchorablePane)moved.Parent;
+        int place = group.IndexOfChild(moved);
+        group.MoveChild(place, 1 - Math.Min(place, 1)); await Idle();
+        var brought = Docked();
+        shell.SaveLayoutCommand.Execute(null);
+        var arranged = Arrangement(XDocument.Load(layoutPath));
+        Assert.NotEqual(Arrangement(XDocument.Parse(saved)), arranged);
+        Assert.Equal(Arrangement(XDocument.Parse(saved)).Order(), arranged.Order());
+        Assert.Equal(brought, Docked());
+        group.MoveChild(group.IndexOfChild(moved), place); await Idle();
         shell.ToggleToolPanesCommand.Execute(null); await Idle();
         Assert.Equal(docked, Docked());
+
+        // The docked panes in their order, with the ones in front marked.
+        static string[] Arrangement(XDocument layout) => [.. layout.Descendants("LayoutAnchorable").Where(pane => pane.Parent!.Name.LocalName == "LayoutAnchorablePane").Select(pane => $"{pane.Attribute("ContentId")?.Value} {pane.Attribute("IsSelected")?.Value}")];
         await AssertUnchangedAsync("putting the tool panes away and back");
         await shell.Terminal.CloseSessionCommand.ExecuteAsync(null);
     }

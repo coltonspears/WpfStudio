@@ -225,15 +225,14 @@ public static class DockingBehavior
             if (tool.Parent is LayoutAnchorablePane home) heights.Give(home, id);
             tool.IsSelected = true; tool.IsActive = true;
         }
-        // One pane of each group that ToggleToolPanes put away, and the layout from before, which is what gets saved meanwhile.
+        // One pane of each group that ToggleToolPanes put away.
         private readonly List<LayoutAnchorable> putAway = [];
-        private string? beforePutAway;
 
         /// <summary>Puts every docked tool pane away to the edges of the window, or brings back those that this put away.</summary>
         private void ToggleToolPanes()
         {
             var back = putAway.Where(pane => pane.IsAutoHidden).ToArray();
-            ForgetPutAway();
+            putAway.Clear();
             if (back.Length > 0)
             {
                 foreach (var pane in back) pane.ToggleAutoHide();
@@ -241,7 +240,6 @@ public static class DockingBehavior
             }
             var groups = manager.Layout.Descendents().OfType<LayoutAnchorablePane>().Where(group => group.IsVisible && group.Children.Any(pane => pane.CanAutoHide)).ToArray();
             if (groups.Length == 0) return;
-            beforePutAway = ((IWindowLayoutSurface)this).CaptureLayout();
             foreach (var group in groups)
             {
                 // The front pane of a group takes the others with it.
@@ -269,10 +267,36 @@ public static class DockingBehavior
             else ToggleRoom(pane);
         }
 
-        private void ForgetPutAway()
+        /// <summary>
+        /// Runs with the panes that <see cref="ToggleToolPanes"/> put away in their places. That they are away is for a while, but what
+        /// was brought back or moved by hand since then is how the user arranged the window.
+        /// </summary>
+        private void WithPanesBack(Action action)
         {
-            putAway.Clear();
-            beforePutAway = null;
+            var away = putAway.Where(pane => pane.IsAutoHidden).ToArray();
+            if (away.Length == 0)
+            {
+                action();
+                return;
+            }
+            var active = manager.ActiveContent;
+            var wasRestoring = restoring;
+            restoring = true;
+            try
+            {
+                foreach (var pane in away)
+                {
+                    pane.ToggleAutoHide();
+                    pane.IsSelected = true;
+                }
+                action();
+            }
+            finally
+            {
+                foreach (var pane in away.Where(pane => !pane.IsAutoHidden)) pane.ToggleAutoHide();
+                if (!ReferenceEquals(manager.ActiveContent, active)) manager.ActiveContent = active;
+                restoring = wasRestoring;
+            }
         }
 
         // What a pane was lent, and what it was given for a while, is not how the user arranged the window.
@@ -293,8 +317,7 @@ public static class DockingBehavior
                 var temporary = LayoutPath + ".tmp";
                 // While a layout rule shows its layout, the arrangement to start with next time is the one from before it.
                 if (shell.WindowLayouts.EditingLayout(this) is { } editing) File.WriteAllText(temporary, editing);
-                else if (beforePutAway is not null && putAway.Any(pane => pane.IsAutoHidden)) File.WriteAllText(temporary, beforePutAway);
-                else AtOwnSize(() => new XmlLayoutSerializer(manager).Serialize(temporary));
+                else WithPanesBack(() => AtOwnSize(() => new XmlLayoutSerializer(manager).Serialize(temporary)));
                 File.Move(temporary, LayoutPath, true);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException) { shell.Status = "Could not save docking layout: " + ex.Message; }
@@ -339,7 +362,7 @@ public static class DockingBehavior
         private void RestoreFrom(Stream stream)
         {
             restoring = true;
-            ForgetPutAway();
+            putAway.Clear();
             ForgetSizes();
             try
             {
