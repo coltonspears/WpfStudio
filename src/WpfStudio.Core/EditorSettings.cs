@@ -37,6 +37,8 @@ public sealed record EditorSettings
     public bool SmartBackspace { get; init; } = true;
     /// <summary>Pasted lines of C# and XAML are moved to the indentation of the line they are pasted on.</summary>
     public bool IndentPastedLines { get; init; } = true;
+    /// <summary>Three slashes above a C# declaration become a documentation comment with its parameters.</summary>
+    public bool FillDocumentationComments { get; init; } = true;
     public bool HighlightMatchingBrackets { get; init; } = true;
     public bool ShowIndentationGuides { get; init; } = true;
     /// <summary>Other occurrences of the selected word are marked.</summary>

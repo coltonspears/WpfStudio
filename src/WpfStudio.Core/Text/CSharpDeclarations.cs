@@ -9,7 +9,7 @@ namespace WpfStudio.Core.Text;
 /// members are looked at. Of a conditional block only one branch is read, see <see cref="IsAssumedTrue"/>.
 /// </para>
 /// </summary>
-public static class CSharpDeclarations
+public static partial class CSharpDeclarations
 {
     /// <summary>The offsets at which the declarations start, attributes included, in the order of the text.</summary>
     /// <param name="text">The file.</param>
@@ -147,17 +147,19 @@ public static class CSharpDeclarations
         return off == negated;
     }
 
-    private ref struct Scanner(string text)
+    private ref struct Scanner(string text, int start = 0)
     {
         private readonly string _text = text;
-        private int _end;
+        private int _end = start;
         private char _before;
         private bool _wordBefore;
 
         /// <summary>Where the current token starts.</summary>
-        public int Start { get; private set; }
+        public int Start { get; private set; } = start;
         /// <summary>The current token when it is a keyword or a name; empty for punctuation, a literal and an escaped name.</summary>
         public readonly ReadOnlySpan<char> Word => Start < _text.Length && IsWordStart(_text[Start]) && _text[Start] != '@' ? _text.AsSpan(Start, _end - Start) : default;
+        /// <summary>The current token when it is a name, an escaped one without its @; empty otherwise.</summary>
+        public readonly string Name => Start < _text.Length && IsWordStart(_text[Start]) && !IsLiteralStart(Start) ? _text[Start.._end].TrimStart('@') : "";
         public readonly bool Is(char punctuation) => _end == Start + 1 && _text[Start] == punctuation;
         public readonly bool IsArrow => _end == Start + 2 && _text[Start] == '=' && _text[Start + 1] == '>';
         public readonly bool IsModifier => Word is "public" or "private" or "protected" or "internal" or "static" or "sealed" or "abstract" or "partial"

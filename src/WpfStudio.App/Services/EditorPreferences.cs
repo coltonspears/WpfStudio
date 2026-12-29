@@ -64,6 +64,7 @@ public sealed partial class EditorPreferences : ObservableObject
     [ObservableProperty] public partial bool AutoCloseBrackets { get; set; } = true;
     [ObservableProperty] public partial bool SmartBackspace { get; set; } = true;
     [ObservableProperty] public partial bool IndentPastedLines { get; set; } = true;
+    [ObservableProperty] public partial bool FillDocumentationComments { get; set; } = true;
     [ObservableProperty] public partial bool HighlightMatchingBrackets { get; set; } = true;
     [ObservableProperty] public partial bool ShowIndentationGuides { get; set; } = true;
     [ObservableProperty] public partial bool HighlightOccurrences { get; set; } = true;
@@ -102,6 +103,7 @@ public sealed partial class EditorPreferences : ObservableObject
         Formatting.Load(settings.Formatting ?? new());
         AutoSave = settings.AutoSave; AutoSaveDelaySeconds = settings.AutoSaveDelaySeconds;
         AutoCloseBrackets = settings.AutoCloseBrackets; SmartBackspace = settings.SmartBackspace; IndentPastedLines = settings.IndentPastedLines;
+        FillDocumentationComments = settings.FillDocumentationComments;
         HighlightMatchingBrackets = settings.HighlightMatchingBrackets; ShowIndentationGuides = settings.ShowIndentationGuides;
         HighlightOccurrences = settings.HighlightOccurrences; ControlClickNavigation = settings.ControlClickNavigation;
         CompleteWhileTyping = settings.CompleteWhileTyping; PostfixTemplates = settings.PostfixTemplates; ShowMarkerBar = settings.ShowMarkerBar;
@@ -122,6 +124,7 @@ public sealed partial class EditorPreferences : ObservableObject
         CutCopyWholeLine = CutCopyWholeLine, EnableTextDragDrop = EnableTextDragDrop, HideCursorWhileTyping = HideCursorWhileTyping,
         TrimTrailingWhitespace = TrimTrailingWhitespace, EnsureFinalNewline = EnsureFinalNewline, Formatting = Formatting.ToSettings(), AutoSave = AutoSave, AutoSaveDelaySeconds = AutoSaveDelaySeconds,
         AutoCloseBrackets = AutoCloseBrackets, SmartBackspace = SmartBackspace, IndentPastedLines = IndentPastedLines,
+        FillDocumentationComments = FillDocumentationComments,
         HighlightMatchingBrackets = HighlightMatchingBrackets, ShowIndentationGuides = ShowIndentationGuides, HighlightOccurrences = HighlightOccurrences,
         ControlClickNavigation = ControlClickNavigation, CompleteWhileTyping = CompleteWhileTyping,
         ShowNavigationBar = ShowNavigationBar,

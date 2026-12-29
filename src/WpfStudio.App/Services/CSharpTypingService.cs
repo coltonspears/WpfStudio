@@ -1,3 +1,6 @@
+using System.Text;
+using WpfStudio.Core.Text;
+
 namespace WpfStudio.App.Services;
 
 /// <summary>
@@ -11,6 +14,9 @@ namespace WpfStudio.App.Services;
 /// <para>
 /// With pairing on, an opening bracket or quote also types its closing one, typing that closing one moves past it, an
 /// opener typed over a selection wraps it, and Backspace between an empty pair removes both.
+/// </para>
+/// <para>
+/// Enter in the middle of a string makes two strings joined by a <c>+</c>.
 /// </para>
 /// Returns null to leave the keystroke to the editor's default handling.
 /// </summary>
@@ -36,6 +42,7 @@ internal static class CSharpTypingService
             {
                 Context.Code => Enter(text, lineStart, caret, before, after, LeadingWhitespace(before), indentation, newLine, scan),
                 Context.Comment => ContinueDocumentation(lineStart, caret, before, newLine),
+                Context.String => SplitString(text, lineStart, lineEnd, caret, scan.LiteralStart, indentation, newLine),
                 _ => null
             };
         if (input is "\"" or "'") return closePairs ? Quote(text, caret, input[0], scan, previous, next) : null;
@@ -119,6 +126,90 @@ internal static class CSharpTypingService
         var prefix = newLine + indent + "/// ";
         return new(new(caret, 0, prefix), caret + prefix.Length);
     }
+
+    /// <summary>
+    /// Enter inside <c>"one two"</c> or <c>$"one {two}"</c> closes the string, adds a <c>+</c> and goes on with a new one on the
+    /// next line. A verbatim or raw string takes the line break as it is, and so does a string whose rest would be lost.
+    /// </summary>
+    private static XamlTypingEdit? SplitString(string text, int lineStart, int lineEnd, int caret, int start, string unit, string newLine)
+    {
+        if (start < lineStart) return null;
+        bool interpolated = text[start] == '$';
+        int quote = interpolated ? start + 1 : start;
+        if (caret <= quote || text[quote] != '"' || text.AsSpan(quote).StartsWith("\"\"\"")) return null;
+        int end = SkipString(text, start);
+        // Half a string has no other half, and a member of the whole one, such as "a b".Length, would become a member of its second half.
+        if (end > lineEnd || text[end - 1] != '"' || end - 1 < caret || end < text.Length && text[end] is '.' or '[' or '?' or '!') return null;
+        int holes = 0;
+        for (int i = quote + 1; i < caret; i++)
+        {
+            char c = text[i];
+            if (c == '\\')
+            {
+                // The caret is between the backslash and what it escapes.
+                if (++i >= caret) return null;
+            }
+            else if (interpolated && c is '{' or '}')
+            {
+                bool doubled = holes == 0 && i + 1 < text.Length && text[i + 1] == c;
+                if (doubled && ++i >= caret) return null;
+                if (!doubled) holes += c == '{' ? 1 : -1;
+            }
+        }
+        if (holes != 0) return null;
+        var line = text[lineStart..caret];
+        // The first line break of an expression indents it; a line that is already a string of a longer one keeps its place.
+        var indent = LeadingWhitespace(line) + (lineStart + LeadingWhitespace(line).Length == start ? "" : unit);
+        var opening = interpolated ? "$\"" : "\"";
+        var inserted = "\" +" + newLine + indent + opening;
+        return new(new(caret, 0, inserted), caret + inserted.Length);
+    }
+
+    /// <summary>
+    /// The third slash typed on a line of its own above a declaration writes a documentation comment to fill in. Null where no
+    /// declaration follows, or where it has a comment already.
+    /// <para>
+    /// It looks like the file's own comments: the summary goes on one line where the nearest one does, and a file that
+    /// describes no parameters gets no empty tags for them.
+    /// </para>
+    /// </summary>
+    public static XamlTypingEdit? Document(string text, int caret, string newLine = "\r\n")
+    {
+        if (text.Length > MaximumCharacters || caret < 2 || caret > text.Length) return null;
+        int lineStart = LineStart(text, caret), lineEnd = LineEnd(text, caret);
+        var indent = LeadingWhitespace(text[lineStart..caret]);
+        if (text[(lineStart + indent.Length)..caret] != "//" || !string.IsNullOrWhiteSpace(text[caret..lineEnd])) return null;
+        if (IsDocumentation(PreviousNonBlankLine(text, lineStart)) || IsDocumentation(NextNonBlankLine(text, lineEnd))) return null;
+        if (CSharpDeclarations.SignatureAfter(text, lineEnd) is not { } signature) return null;
+        var prefix = newLine + indent + "/// ";
+        var (oneLine, tags) = DocumentationStyle(text, caret);
+        var opening = oneLine ? "/ <summary>" : "/ <summary>" + prefix;
+        var comment = new StringBuilder(opening).Append(oneLine ? "</summary>" : prefix + "</summary>");
+        if (tags)
+        {
+            foreach (var name in signature.TypeParameters) comment.Append(prefix).Append("<typeparam name=\"").Append(name).Append("\"></typeparam>");
+            foreach (var name in signature.Parameters) comment.Append(prefix).Append("<param name=\"").Append(name).Append("\"></param>");
+            if (signature.Returns) comment.Append(prefix).Append("<returns></returns>");
+        }
+        return new(new(caret, lineEnd - caret, comment.ToString()), caret + opening.Length);
+    }
+
+    private const int CommentsThatShowAStyle = 3;
+
+    private static (bool OneLine, bool Tags) DocumentationStyle(string text, int caret)
+    {
+        const string Opening = "/// <summary>";
+        int nearest = text.LastIndexOf(Opening, caret, StringComparison.Ordinal);
+        if (nearest < 0) nearest = text.IndexOf(Opening, caret, StringComparison.Ordinal);
+        if (nearest < 0) return (false, true);
+        bool oneLine = text.AsSpan(nearest, LineEnd(text, nearest) - nearest).Contains("</summary>", StringComparison.Ordinal);
+        int summaries = 0;
+        for (int i = 0; summaries < CommentsThatShowAStyle && (i = text.IndexOf(Opening, i, StringComparison.Ordinal)) >= 0; i += Opening.Length) summaries++;
+        bool tags = summaries < CommentsThatShowAStyle || text.Contains("/// <param ", StringComparison.Ordinal) || text.Contains("/// <returns>", StringComparison.Ordinal);
+        return (oneLine, tags);
+    }
+
+    private static bool IsDocumentation(string? line) => line is not null && line.AsSpan().TrimStart().StartsWith("///");
 
     private static XamlTypingEdit? Open(int caret, char open, char close, char next) =>
         next == '\0' || char.IsWhiteSpace(next) || next is ')' or ']' or '}' or ';' or ','
@@ -319,6 +410,19 @@ internal static class CSharpTypingService
         }
         return null;
     }
+
+    private static string? NextNonBlankLine(string text, int lineEnd)
+    {
+        for (int start = lineEnd; start < text.Length;)
+        {
+            while (start < text.Length && text[start] is '\r' or '\n') start++;
+            int end = LineEnd(text, start);
+            if (!string.IsNullOrWhiteSpace(text[start..end])) return text[start..end];
+            start = end;
+        }
+        return null;
+    }
+
     private static int LineStart(string text, int offset) { while (offset > 0 && text[offset - 1] is not ('\n' or '\r')) offset--; return offset; }
     private static int LineEnd(string text, int offset) { while (offset < text.Length && text[offset] is not ('\n' or '\r')) offset++; return offset; }
     private static string LeadingWhitespace(string line) { int i = 0; while (i < line.Length && line[i] is ' ' or '\t') i++; return line[..i]; }
