@@ -101,7 +101,25 @@ public sealed partial class ShellViewModel
             if (!command.CanExecute(parameter)) { Status = label + " isn't available right now"; return; }
             if (command is IAsyncRelayCommand asyncCommand) await asyncCommand.ExecuteAsync(parameter);
             else command.Execute(parameter);
-        }, category, shortcut, icon);
+        }, category, shortcut, icon.Length > 0 ? icon : IconOf(category));
+
+    /// <summary>What a command without an icon of its own shows, so the names in the list line up with something.</summary>
+    private static string IconOf(string category) => category switch
+    {
+        "Agents" => "Chat",
+        "Build" => "Build",
+        "Code" => "Braces",
+        "Debug" => "Bug",
+        "Edit" => "Text",
+        "File" => "File",
+        "Git" => "Git",
+        "Help" => "Info",
+        "Tests" => "Flask",
+        "View" => "Eye",
+        "Window" => "Window",
+        "WPF" or "XAML" => "Markup",
+        _ => "Command"
+    };
 
     /// <summary>A memory-profiler command: shows the profiler first so the result is visible.</summary>
     private PaletteEntry MemoryCommand(string label, ICommand command, object? parameter = null, string icon = "", string detail = "")
@@ -122,9 +140,9 @@ public sealed partial class ShellViewModel
         yield return Command("File", "Open file…", OpenFileCommand, shortcut: "Ctrl+O", icon: "File");
         if (HasSample) yield return Command("File", "Open the CounterApp sample", OpenSampleCommand, icon: "Sample");
         yield return Command("File", "Save", SaveCommand, shortcut: "Ctrl+S", icon: "Save");
-        yield return Command("File", "Save all", SaveAllCommand, shortcut: "Ctrl+Shift+S");
+        yield return Command("File", "Save all", SaveAllCommand, shortcut: "Ctrl+Shift+S", icon: "Save");
         yield return Command("File", "Save without formatting", SaveAsIsCommand, shortcut: "Ctrl+K, Ctrl+Shift+S", icon: "Save", detail: "Leaves out format on save, clean-up and the whitespace rules this once");
-        yield return Command("File", "Reload document from disk", ReloadDocumentCommand);
+        yield return Command("File", "Reload document from disk", ReloadDocumentCommand, icon: "Refresh");
         yield return Command("File", "Compare with file…", CompareWithFileCommand, icon: "Diff", detail: "The active file against an open tab or any file on disk");
         yield return Command("File", "Compare with clipboard", CompareWithClipboardCommand, icon: "Diff", detail: "The clipboard's text against the active file");
         yield return Command("File", "Compare with saved version", CompareWithSavedVersionCommand, icon: "Diff", detail: "Your unsaved edits against the file on disk");

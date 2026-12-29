@@ -90,7 +90,7 @@
               </DataTemplate>
             </ListBox.ItemTemplate>
           </ListBox>
-          <TextBlock Text="No matches" Foreground="{DynamicResource SubtleBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,24" Visibility="{Binding Palette.Results.Count, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
+          <TextBlock Text="{Binding Palette.EmptyText}" Foreground="{DynamicResource SubtleBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,24" Visibility="{Binding Palette.Results.Count, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
         </Grid>
       </DockPanel>
     </Border>

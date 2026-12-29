@@ -129,6 +129,7 @@ public sealed partial class ShellSmokeTests
         }
     }
 
+    private static string ProblemsFile => Path.Combine(Path.GetTempPath(), "WpfStudio-Prices.cs");
     /// <summary>Opens a file outside the solution, with a problem of each kind in it.</summary>
     private static async Task ShowProblemsAsync(ShellViewModel shell)
     {
@@ -148,12 +149,19 @@ public sealed partial class ShellSmokeTests
             }
 
             """;
-        string path = Path.Combine(Path.GetTempPath(), "WpfStudio-Prices.cs");
+        string path = ProblemsFile;
         await File.WriteAllTextAsync(path, code);
         await shell.OpenDocumentAsync(path);
-        File.Delete(path);
         foreach (var (word, severity) in new[] { ("using System.Text;", "Info"), ("itms", "Error"), ("5", "Error"), ("count", "Warning"), ("Total", "Info") })
             shell.ActiveDocument!.Diagnostics.Add(new("CS0103", "A problem with " + word, severity, path, 1, 1, code.IndexOf(word, StringComparison.Ordinal), word.Length, ProjectName: "Shop"));
+    }
+
+    private static async Task ShowDeletedFileAsync(ShellViewModel shell)
+    {
+        await ShowProblemsAsync(shell);
+        File.Delete(ProblemsFile);
+        // The watcher tells the shell a moment after.
+        await UntilAsync(() => shell.ExternalChanges.HasChanges, "the notice about the deleted file");
     }
 
     /// <summary>What the open popups, menus and flyouts show. Each has a window of its own, which a picture of the main one leaves out.</summary>
@@ -202,7 +210,9 @@ public sealed partial class ShellSmokeTests
 
     private static IEnumerable<ReviewStep> ReviewOverlays(MainWindow window, ShellViewModel shell)
     {
-        ReviewStep Step(string name, ICommand open, object? parameter = null) => new(name, () => { if (open.CanExecute(parameter)) open.Execute(parameter); }, () => EscapeOverlays(window));
+        ReviewStep Step(string name, ICommand open, object? parameter = null) => new(name, () => { if (open.CanExecute(parameter)) open.Execute(parameter); }, () => EscapeOverlays(window),
+            // What an overlay reads once it is open is part of its picture.
+            () => !Descendants<TextBlock>(window).Any(block => block.IsVisible && block.Text.StartsWith("Reading ", StringComparison.Ordinal) && block.Text.EndsWith('…')));
         yield return new("Full screen", () => shell.IsFullScreen = true, () => shell.IsFullScreen = false);
         yield return new("Tool panes away", () => shell.ToggleToolPanesCommand.Execute(null), () => shell.ToggleToolPanesCommand.Execute(null));
         yield return new("Find in selection", () =>
@@ -222,7 +232,13 @@ public sealed partial class ShellSmokeTests
             shell.Editor.PreviewOnClick = true;
             PreviewFromTheTreeAsync(window, shell).Forget(_ => { });
         }, () => shell.Editor.PreviewOnClick = false);
-        yield return new("Problems in the code", () => ShowProblemsAsync(shell).Forget(_ => { }), () => { });
+        yield return new("Problems in the code", () => ShowProblemsAsync(shell).Forget(_ => { }), () =>
+        {
+            // Deleted while it is open, it would leave a notice above every later picture.
+            shell.CloseActiveCommand.Execute(null);
+            File.Delete(ProblemsFile);
+        });
+        yield return new("File changed outside", () => ShowDeletedFileAsync(shell).Forget(_ => { }), () => shell.CloseActiveCommand.Execute(null));
         yield return new("Rename in the code", () =>
         {
             if (Descendants<EditorSurface>(window).FirstOrDefault(editor => editor.IsVisible) is not { } editor) return;

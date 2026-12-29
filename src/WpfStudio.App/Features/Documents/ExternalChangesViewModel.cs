@@ -49,6 +49,8 @@ public sealed partial class ExternalChangesViewModel : ObservableObject, IDispos
 
     public bool HasChanges => Changes.Count > 0;
     public string ToggleText => IsExpanded ? "Hide details" : "Review";
+    /// <summary>One file's own buttons do all there is to do.</summary>
+    public bool HasSeveral => Changes.Count > 1;
     public string Title => Changes.Count == 1
         ? $"{Changes[0].Name} was changed outside WpfStudio"
         : $"{Changes.Count} open files were changed outside WpfStudio";
@@ -75,7 +77,7 @@ public sealed partial class ExternalChangesViewModel : ObservableObject, IDispos
     private void ChangeUpdated(object? sender, System.ComponentModel.PropertyChangedEventArgs args) => NotifyChanges();
     private void NotifyChanges()
     {
-        OnPropertyChanged(nameof(HasChanges)); OnPropertyChanged(nameof(Title)); OnPropertyChanged(nameof(Hint));
+        OnPropertyChanged(nameof(HasChanges)); OnPropertyChanged(nameof(HasSeveral)); OnPropertyChanged(nameof(Title)); OnPropertyChanged(nameof(Hint));
     }
 
     /// <summary>Drops the pending review of a document, as after it was reloaded or saved by the user.</summary>
