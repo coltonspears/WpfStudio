@@ -56,11 +56,11 @@ public static class ExplorerDragDrop
     {
         if (args.Data.GetDataPresent(DataFormats.FileDrop))
         {
-            args.Effects = Target(args) is not null ? args.AllowedEffects & DragDropEffects.Copy : DragDropEffects.None;
+            args.Effects = Target(args.OriginalSource) is not null ? args.AllowedEffects & DragDropEffects.Copy : DragDropEffects.None;
             args.Handled = true;
             return;
         }
-        args.Effects = Target(args) is { } target && args.Data.GetData(Format) is ExplorerNode[] dragged && !dragged.Contains(target)
+        args.Effects = Target(args.OriginalSource) is { } target && args.Data.GetData(Format) is ExplorerNode[] dragged && !dragged.Contains(target)
             ? (args.KeyStates.HasFlag(DragDropKeyStates.ControlKey) ? DragDropEffects.Copy : DragDropEffects.Move) : DragDropEffects.None;
         args.Handled = true;
     }
@@ -68,7 +68,7 @@ public static class ExplorerDragDrop
     private static void OnDrop(object sender, DragEventArgs args)
     {
         args.Handled = true;
-        if (Target(args) is { } folder && FileDrop.PathsIn(args.Data) is { Count: > 0 } files)
+        if (Target(args.OriginalSource) is { } folder && FileDrop.PathsIn(args.Data) is { Count: > 0 } files)
         {
             var tree = (TreeView)sender;
             // Said to where the files come from, which may delete what it is told was moved.
@@ -81,13 +81,13 @@ public static class ExplorerDragDrop
             });
             return;
         }
-        if (Target(args) is not { } target || args.Data.GetData(Format) is not ExplorerNode[] dragged || dragged.Contains(target)) return;
+        if (Target(args.OriginalSource) is not { } target || args.Data.GetData(Format) is not ExplorerNode[] dragged || dragged.Contains(target)) return;
         var drop = new ExplorerDrop(dragged, target, args.KeyStates.HasFlag(DragDropKeyStates.ControlKey));
         if (GetDropCommand((TreeView)sender) is { } command && command.CanExecute(drop)) command.Execute(drop);
     }
 
     /// <summary>The node a drop goes into: a project or folder, or a file of a project, whose folder takes it.</summary>
-    private static ExplorerNode? Target(DragEventArgs args) => NodeAt(args.OriginalSource) is { } node && (node.IsContainer || node.IsProjectItem) ? node : null;
+    internal static ExplorerNode? Target(object source) => NodeAt(source) is { } node && (node.IsContainer || node.IsProjectItem) ? node : null;
 
     private static ExplorerNode? NodeAt(object source)
     {

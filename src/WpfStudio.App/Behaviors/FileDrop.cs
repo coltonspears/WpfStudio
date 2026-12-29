@@ -61,7 +61,7 @@ public static class FileDrop
     {
         for (var element = source as DependencyObject; element is not null; element = element is Visual ? VisualTreeHelper.GetParent(element) : LogicalTreeHelper.GetParent(element))
         {
-            if (element is TreeView tree) return ExplorerDragDrop.GetDropCommand(tree) is not null;
+            if (element is TreeView tree) return ExplorerDragDrop.GetDropCommand(tree) is not null && ExplorerDragDrop.Target(source) is not null;
         }
         return false;
     }

@@ -1,8 +1,10 @@
+using System.IO;
 using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
 using CommunityToolkit.Mvvm.Input;
 using WpfStudio.App.Behaviors;
+using WpfStudio.App.ViewModels;
 
 namespace WpfStudio.App.Tests;
 
@@ -13,7 +15,16 @@ public sealed class FileDropTests
     {
         IReadOnlyList<string>? opened = null;
         var box = new TextBox();
-        var tree = new TreeView();
+        var root = Path.GetTempPath();
+        var project = Path.Combine(root, "Shop.csproj");
+        var tree = new TreeView
+        {
+            Items =
+            {
+                new TreeViewItem { DataContext = new ExplorerNode("Shop", Path.Combine(root, "Shop.sln"), ExplorerNodeKind.Solution) },
+                new TreeViewItem { DataContext = new ExplorerNode("Shop", project, ExplorerNodeKind.Project, projectPath: project) }
+            }
+        };
         var window = new Window { Content = new StackPanel { Children = { box, tree } }, ShowInTaskbar = false, ShowActivated = false, Width = 200, Height = 100, Left = -5000 };
         FileDrop.SetCommand(window, new RelayCommand<IReadOnlyList<string>>(paths => opened = paths));
         ExplorerDragDrop.SetDropCommand(tree, new RelayCommand<object>(_ => { }));
@@ -27,8 +38,16 @@ public sealed class FileDropTests
             Assert.Equal([@"C:\a.cs", @"C:\b.cs"], opened);
 
             Assert.False(Raise(DragDrop.PreviewDragOverEvent, box, new DataObject(DataFormats.UnicodeText, "text")).Handled);
-            // Solution Explorer copies files into the folder they are dropped on.
-            Assert.False(Raise(DragDrop.PreviewDropEvent, tree, files).Handled);
+            // Solution Explorer copies files into the project or folder they are dropped on. Elsewhere in it they are opened too.
+            Assert.False(Raise(DragDrop.PreviewDropEvent, (UIElement)tree.Items[1]!, files).Handled);
+            foreach (var elsewhere in new[] { tree, (UIElement)tree.Items[0]! })
+            {
+                opened = null;
+                Assert.Equal(DragDropEffects.Copy, Raise(DragDrop.PreviewDragOverEvent, elsewhere, files).Effects);
+                Assert.True(Raise(DragDrop.PreviewDropEvent, elsewhere, files).Handled);
+                await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
+                Assert.Equal(2, opened?.Count);
+            }
         }
         finally
         {
