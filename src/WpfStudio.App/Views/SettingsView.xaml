@@ -341,6 +341,10 @@
                 <StackPanel><TextBlock Text="Add missing usings to pasted C#" Style="{StaticResource RowName}" /><TextBlock Text="Code copied from another file of the solution brings the using directives it needs. Ctrl+Z takes them out again and leaves the code." Style="{StaticResource RowNote}" /></StackPanel>
               </CheckBox>
               <Border Style="{StaticResource Divider}" />
+              <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding Editor.CheckSpelling}">
+                <StackPanel><TextBlock Text="Check spelling" Style="{StaticResource RowName}" /><TextBlock Text="Underlines words of C# comments, Markdown and the texts of XAML that Windows' dictionaries do not know. Ctrl+. on one offers corrections, or adds it to your own list." Style="{StaticResource RowNote}" /></StackPanel>
+              </CheckBox>
+              <Border Style="{StaticResource Divider}" />
               <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding Editor.FillDocumentationComments}">
                 <StackPanel><TextBlock Text="Fill in documentation comments" Style="{StaticResource RowName}" /><TextBlock Text="In C#, typing /// above a type or member writes the summary and a tag for each parameter, in the style of the file's other comments. Ctrl+Z leaves only the slashes." Style="{StaticResource RowNote}" /></StackPanel>
               </CheckBox>

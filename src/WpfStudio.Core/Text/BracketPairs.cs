@@ -72,7 +72,7 @@ public static class BracketPairs
     }
 
     /// <summary>The end of the string that the prefix at <paramref name="index"/> ($, @ or both) starts, or null when none follows it.</summary>
-    private static int? StringAfterPrefix(string text, int index)
+    internal static int? StringAfterPrefix(string text, int index)
     {
         var quote = index;
         var verbatim = false;

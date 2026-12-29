@@ -128,7 +128,7 @@ internal sealed class DiagnosticRenderer(EditorSurface owner) : IBackgroundRende
     }
 
     /// <summary>A wavy line, which is told apart from the straight ones of links and underscores.</summary>
-    private static void DrawWave(DrawingContext context, Pen pen, double left, double right, double middle)
+    internal static void DrawWave(DrawingContext context, Pen pen, double left, double right, double middle)
     {
         const double Step = 2, Height = 1.5;
         var wave = new StreamGeometry();

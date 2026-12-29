@@ -39,6 +39,8 @@ public sealed record EditorSettings
     public bool IndentPastedLines { get; init; } = true;
     /// <summary>C# pasted from another file of the solution brings the usings it needs.</summary>
     public bool AddUsingsOnPaste { get; init; } = true;
+    /// <summary>Words of comments, Markdown and the texts of XAML that no dictionary knows are underlined.</summary>
+    public bool CheckSpelling { get; init; }
     /// <summary>Three slashes above a C# declaration become a documentation comment with its parameters.</summary>
     public bool FillDocumentationComments { get; init; } = true;
     public bool HighlightMatchingBrackets { get; init; } = true;

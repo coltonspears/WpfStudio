@@ -68,6 +68,7 @@ public sealed partial class EditorSurface : TextEditor
         _diagnostics = new DiagnosticRenderer(this); TextArea.TextView.BackgroundRenderers.Add(_diagnostics);
         TextArea.TextView.LineTransformers.Add(_semantic);
         Brackets = new BracketColorizer(this);
+        Spelling = new SpellingRenderer(this);
         TextArea.TextView.LineTransformers.Add(Brackets);
         TextArea.TextView.LineTransformers.Add(new TaskWordColorizer(this));
         _hints = new InlayHintGenerator(this); TextArea.TextView.ElementGenerators.Add(_hints);
@@ -122,6 +123,7 @@ public sealed partial class EditorSurface : TextEditor
     /// <summary>The model this control is attached to. It differs from <see cref="ViewModel"/> while a change of tab is under way.</summary>
     internal EditorViewModel? AttachedModel => _attached;
     internal BracketColorizer Brackets { get; }
+    internal SpellingRenderer Spelling { get; }
     /// <summary>The box that asks for a symbol's new name over the name itself.</summary>
     internal RenameBox Renaming { get; }
     internal EditorLineSuggestion LineSuggestion => _lineSuggestion;
@@ -166,6 +168,7 @@ public sealed partial class EditorSurface : TextEditor
         ApplyDecorations();
         _folding.Install();
         Brackets.Update();
+        Spelling.Update();
         _annotations.UpdateChangeMargin(); _annotations.ReserveCodeLens();
         _guides.Refresh();
         _syncing = false; ShowCaret(focus: Leads);
@@ -204,6 +207,7 @@ public sealed partial class EditorSurface : TextEditor
         if (_trackedDocument != null) { _trackedDocument.Changed -= OnDocumentChanged; _trackedDocument = null; }
         _semantic.Clear(); _hints.Clear(); _annotations.ClearCodeLens();
         Brackets.Clear();
+        Spelling.Clear();
         _attached = null;
     }
     private void StateChanged(object? sender, PropertyChangedEventArgs args)
@@ -300,7 +304,7 @@ public sealed partial class EditorSurface : TextEditor
         if (e.Key == Key.Space && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift)) { e.Handled = true; _signature.Trigger(); return; }
         if (e.Key == Key.Tab && Keyboard.Modifiers == ModifierKeys.None && (TryExpandSnippet() || (!_completion.IsWindowOpen && _lineSuggestion.TryAccept()))) e.Handled = true;
         else if (e.Key == Key.Space && Keyboard.Modifiers == ModifierKeys.Control) { e.Handled = true; _completion.Show(); }
-        else if (e.Key == Key.OemPeriod && Keyboard.Modifiers == ModifierKeys.Control && ViewModel is { } actions && (actions.IsCSharp || actions.IsXaml))
+        else if (e.Key == Key.OemPeriod && Keyboard.Modifiers == ModifierKeys.Control && ViewModel is { } actions && (actions.IsCSharp || actions.IsXaml || Spelling.At(CaretOffset) is not null))
         {
             e.Handled = true; ShowQuickActionsAsync(actions).Forget(actions.ReportFault);
         }
@@ -339,6 +343,7 @@ public sealed partial class EditorSurface : TextEditor
         _annotations.CloseChangePopup(); // Its line numbers describe the text before this edit.
         _semantic.Shift(e.Offset, e.RemovalLength, e.InsertionLength);
         Brackets.Shift(e.Offset, e.RemovalLength, e.InsertionLength);
+        Spelling.Shift(e.Offset, e.RemovalLength, e.InsertionLength);
         _hints.Shift(e.Offset, e.RemovalLength, e.InsertionLength);
         _annotations.ShiftCodeLens(e.Offset, e.RemovalLength, e.InsertionLength);
         _folding.ScheduleUpdate();

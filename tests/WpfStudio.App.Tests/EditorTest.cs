@@ -12,11 +12,11 @@ namespace WpfStudio.App.Tests;
 /// <summary>An editor in a window of its own, off the screen and without the shell.</summary>
 internal static class EditorTest
 {
-    public static async Task InEditorAsync(string name, string text, Func<EditorSurface, Task> verify)
+    public static async Task InEditorAsync(string name, string text, Func<EditorSurface, Task> verify, EditorPreferences? preferences = null)
     {
         await using var workspace = new WorkspaceClient();
         var state = new DocumentState(Path.Combine(Path.GetTempPath(), name), text);
-        using var model = new EditorViewModel(state, workspace, new XamlCompletionService(), new UiDispatcher(Dispatcher.CurrentDispatcher), _ => { }) { Preferences = new(new FontCatalog()) };
+        using var model = new EditorViewModel(state, workspace, new XamlCompletionService(), new UiDispatcher(Dispatcher.CurrentDispatcher), _ => { }) { Preferences = preferences ?? new(new FontCatalog()) };
         var editor = new EditorSurface { ViewModel = model };
         var window = new Window { Content = editor, Width = 600, Height = 300, Left = -20000, Top = -20000, ShowActivated = false, ShowInTaskbar = false, WindowStyle = WindowStyle.None };
         window.Show();

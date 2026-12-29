@@ -136,7 +136,7 @@ public sealed partial class ShellSmokeTests
         const string code = """
             using System.Text;
 
-            // TODO: read the rates from the settings.
+            // TODO: read the recieved rates from the settings.
             /* HACK: until the service answers. */
             class Prices
             {
@@ -150,6 +150,7 @@ public sealed partial class ShellSmokeTests
 
             """;
         string path = ProblemsFile;
+        shell.Editor.CheckSpelling = true;
         await File.WriteAllTextAsync(path, code);
         await shell.OpenDocumentAsync(path);
         foreach (var (word, severity) in new[] { ("using System.Text;", "Info"), ("itms", "Error"), ("5", "Error"), ("count", "Warning"), ("Total", "Info") })
