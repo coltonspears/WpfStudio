@@ -38,7 +38,7 @@ public sealed class FileTypeTests
     [Fact]
     public void EveryNamedHighlightingExists()
     {
-        string[] names = [".cs", ".xaml", ".sql", ".sln", ".slnx", ".slnf", ".csproj", ".xml", ".json", ".js", ".html", ".css", ".ps1", ".md"];
+        string[] names = [".cs", ".xaml", ".sql", ".sln", ".il", ".slnx", ".slnf", ".csproj", ".xml", ".json", ".js", ".html", ".css", ".ps1", ".md"];
         Assert.All(names, name => Assert.NotNull(SyntaxHighlightingSelector.For("file" + name)));
         Assert.Null(SyntaxHighlightingSelector.For("people.csv"));
     }
@@ -68,7 +68,7 @@ public sealed class FileTypeTests
     [InlineData("Microsoft Visual Studio Solution File, Format Version 12.00", "12.00", "Version")]
     public void ASolutionIsColouredByWhatItsPartsAre(string line, string part, string color)
     {
-        var highlighter = new DocumentHighlighter(new TextDocument(line), SolutionHighlighting.Instance);
+        var highlighter = new DocumentHighlighter(new TextDocument(line), OwnHighlighting.For(OwnHighlighting.Solution));
         var at = line.IndexOf(part, StringComparison.Ordinal);
         var sections = highlighter.HighlightLine(1).Sections.Where(section => section.Offset <= at && section.Offset + section.Length > at).ToArray();
         Assert.Equal(color, sections[^1].Color.Name);

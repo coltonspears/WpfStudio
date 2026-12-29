@@ -345,11 +345,13 @@
 
  <!-- Header templates used through DockingManager properties. -->
  <DataTemplate x:Key="StudioDocumentHeaderTemplate">
-  <StackPanel Orientation="Horizontal">
+  <!-- The name takes what is left between the icon and the pin, and ends in an ellipsis when that is too little. -->
+  <DockPanel>
    <Grid Width="16" Height="16" Margin="0,0,8,0" VerticalAlignment="Center">
     <c:StudioIcon Kind="{Binding ContentId, Converter={StaticResource DockFileIcon}}" Width="16" Height="16" Visibility="{Binding ContentId, Converter={StaticResource DockFileVisibility}}"/>
     <c:Glyph Kind="{Binding ContentId, Converter={StaticResource DockContentGlyph}}" Width="15" Height="15"/>
    </Grid>
+   <c:Glyph Kind="Pin" DockPanel.Dock="Right" Width="12" Height="12" Margin="6,0,0,0" VerticalAlignment="Center" ToolTip="Pinned" Visibility="{Binding Content.IsPinned, Converter={StaticResource DockBoolVisibility}, FallbackValue=Collapsed}"/>
    <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
     <TextBlock.Style>
      <Style TargetType="TextBlock">
@@ -362,8 +364,7 @@
      </Style>
     </TextBlock.Style>
    </TextBlock>
-   <c:Glyph Kind="Pin" Width="12" Height="12" Margin="6,0,0,0" VerticalAlignment="Center" ToolTip="Pinned" Visibility="{Binding Content.IsPinned, Converter={StaticResource DockBoolVisibility}, FallbackValue=Collapsed}"/>
-  </StackPanel>
+  </DockPanel>
  </DataTemplate>
  <!-- The menu of a document tab. Its DataContext is the tab's LayoutItem: Model is the document, and LayoutElement.Root.Manager.DataContext
       the shell, whose tab commands take the document so they act on this tab and not on the active one. -->

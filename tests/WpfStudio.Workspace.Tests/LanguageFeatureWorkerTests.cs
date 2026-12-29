@@ -524,6 +524,68 @@ public sealed class LanguageFeatureWorkerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task IntermediateLanguageIsShownForTheMemberAtTheCaretAsItStandsInTheEditor()
+    {
+        const string text = """
+            using System;
+            using System.Threading.Tasks;
+            namespace Shop;
+            public sealed class Basket
+            {
+                private int _count;
+                public int Count
+                {
+                    get => _count;
+                    set => _count = value + 1;
+                }
+                public async ValueTask<int> LoadAsync(int start)
+                {
+                    int doubled = start * 2;
+                    await Task.Yield();
+                    Func<int, int> add = more => doubled + more;
+                    return add(3);
+                }
+                public void Other() => Console.WriteLine("other");
+            }
+            """;
+        await using var engine = new WorkspaceClient();
+        await engine.LoadAsync(new LoadWorkspaceRequest(Project));
+        Assert.True((await engine.UpdateDocumentAsync(new(Source, text, 1, Analyze: false))).Accepted);
+
+        async Task<string> ReadAsync(string at)
+        {
+            var result = await engine.GetIntermediateLanguageAsync(new(Source, text.IndexOf(at, StringComparison.Ordinal) + 1, 1));
+            Assert.True(result.Path is not null, result.Status);
+            return await File.ReadAllTextAsync(result.Path);
+        }
+
+        // The body of an async method and of its lambda are elsewhere in the assembly, and still belong to it.
+        var load = await ReadAsync("Task.Yield");
+        Assert.StartsWith("// Basket.LoadAsync(int)\n", load, StringComparison.Ordinal);
+        Assert.Contains("MoveNext, which the compiler makes for it", load, StringComparison.Ordinal);
+        Assert.Contains("// 14: int doubled = start * 2;", load, StringComparison.Ordinal);
+        Assert.Contains("// 16: Func<int, int> add = more => doubled + more;", load, StringComparison.Ordinal);
+        Assert.Contains("<LoadAsync>b__0", load, StringComparison.Ordinal);
+        Assert.DoesNotContain("sequence point", load, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"other\"", load, StringComparison.Ordinal);
+
+        var count = await ReadAsync("value + 1");
+        Assert.Contains(".property instance int32 Count", count, StringComparison.Ordinal);
+        Assert.Contains("get_Count", count, StringComparison.Ordinal);
+        Assert.Contains("// 10: set => _count = value + 1;", count, StringComparison.Ordinal);
+
+        var type = await ReadAsync("Basket");
+        Assert.Contains(".class public auto ansi sealed beforefieldinit Shop.Basket", type, StringComparison.Ordinal);
+        Assert.Contains("\"other\"", type, StringComparison.Ordinal);
+
+        // Code that does not compile has none, and the answer says what is wrong.
+        Assert.True((await engine.UpdateDocumentAsync(new(Source, text.Replace("_count = value", "_missing = value", StringComparison.Ordinal), 2, Analyze: false))).Accepted);
+        var broken = await engine.GetIntermediateLanguageAsync(new(Source, text.IndexOf("Basket", StringComparison.Ordinal), 2));
+        Assert.Null(broken.Path);
+        Assert.Contains("Orders.cs, line 10: The name '_missing' does not exist", broken.Status, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task CopiedCodeKnowsTheUsingsItNeedsWhereItIsPasted()
     {
         const string code = """

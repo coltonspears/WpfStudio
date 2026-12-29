@@ -72,7 +72,12 @@ public sealed class ToolbarRow : Panel
             child.Measure(unbounded);
             _wanted[child] = child.DesiredSize.Width;
         }
-        foreach (var (child, width) in Shares(children, available.Width - Taken(fixedWidth))) child.Measure(new Size(width, available.Height));
+        foreach (var (child, width) in Shares(children, available.Width - Taken(fixedWidth)))
+        {
+            // One that gets what it would like keeps that measure. The width is rounded to whole pixels, and a text measured again with a
+            // fraction of one too little would lose its last letters to an ellipsis.
+            if (!_wanted.TryGetValue(child, out var wanted) || width < wanted) child.Measure(new Size(width, available.Height));
+        }
         var shown = children.Where(child => !_hidden.Contains(child)).ToArray();
         return new Size(Math.Min(available.Width, shown.Sum(child => child.DesiredSize.Width)), shown.Length == 0 ? 0 : shown.Max(child => child.DesiredSize.Height));
     }

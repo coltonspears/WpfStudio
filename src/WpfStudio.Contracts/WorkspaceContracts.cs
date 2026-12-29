@@ -294,6 +294,9 @@ public interface IWorkspaceRpc
     /// <summary>Go to definition for a symbol declared in an assembly: its type decompiled into a cached read-only file. Cancellable.</summary>
     Task<DecompiledSourceResult> GetDecompiledSourceAsync(DecompiledSourceRequest request, CancellationToken cancellationToken)
         => Task.FromResult(new DecompiledSourceResult([], "This language worker cannot decompile. Restart the language service."));
+    /// <summary>The IL of the member at a position, in a read-only file: the project compiled as it stands in the editors, or the assembly a decompiled file is from.</summary>
+    Task<IntermediateLanguageResult> GetIntermediateLanguageAsync(IntermediateLanguageRequest request, CancellationToken cancellationToken)
+        => Task.FromResult(new IntermediateLanguageResult(null, "This language worker cannot show IL. Restart the language service."));
     /// <summary>The members of the type declared at the position that are declared in other files: other parts of it, and its source base types.</summary>
     Task<TypeMembersResult> GetTypeMembersAsync(DocumentPositionRequest request, CancellationToken cancellationToken)
         => Task.FromResult(new TypeMembersResult(request.Version, []));

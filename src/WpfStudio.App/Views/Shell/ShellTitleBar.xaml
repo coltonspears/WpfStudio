@@ -255,6 +255,7 @@
           <MenuItem Header="Go to definition" c:Ui.Icon="Target" Command="{Binding GoToDefinitionCommand}" InputGestureText="F12" />
           <MenuItem Header="Go to implementation" Command="{Binding GoToImplementationCommand}" InputGestureText="Ctrl+F12" />
           <MenuItem Header="Peek definition" Command="{Binding PeekDefinitionCommand}" InputGestureText="Alt+F12" />
+          <MenuItem Header="Show IL" Command="{Binding ShowIntermediateLanguageCommand}" ToolTip="What the compiler makes of the member at the caret" />
           <MenuItem Header="Find references" Command="{Binding FindReferencesCommand}" InputGestureText="Shift+F12" />
           <MenuItem Header="Go to symbol…" c:Ui.Icon="Braces" Command="{Binding GoToSymbolCommand}" InputGestureText="Ctrl+T" />
           <MenuItem Header="Service registrations…" c:Ui.Icon="Plug" Command="{Binding DiRegistrations.OpenCommand}" />

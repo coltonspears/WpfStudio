@@ -66,13 +66,14 @@ public sealed partial class ShellSmokeTests
             await Idle();
             var idle = clock.Elapsed;
             var megabytes = (GC.GetTotalAllocatedBytes() - allocated) / 1048576.0;
-            for (int waited = 0; step.Ready?.Invoke() == false && waited < 50; waited++) await Task.Delay(100);
+            for (int waited = 0; step.Ready?.Invoke() == false && waited < 200; waited++) await Task.Delay(50);
+            var ready = clock.Elapsed;
             await SettleReviewAsync();
             var name = step.Name + suffix;
             var popups = OpenPopups();
             ScreenshotWith(popups, (FrameworkElement)window.Content, Path.Combine(folder, FileName(name) + ".png"));
             var unfit = suffix.Length > 0 ? [] : popups.Prepend((FrameworkElement)window.Content).SelectMany(UnfitTexts).ToArray();
-            var line = $"{name,-44} command {command.TotalMilliseconds,6:N0} ms · responsive {first.TotalMilliseconds,6:N0} ms · idle {idle.TotalMilliseconds,6:N0} ms · {megabytes,6:N1} MB";
+            var line = $"{name,-44} command {command.TotalMilliseconds,6:N0} ms · responsive {first.TotalMilliseconds,6:N0} ms · idle {idle.TotalMilliseconds,6:N0} ms · {megabytes,6:N1} MB" + (step.Ready is null ? "" : $" · ready {ready.TotalMilliseconds,6:N0} ms");
             output.WriteLine(line);
             report.AppendLine(line);
             foreach (var text in unfit) report.AppendLine($"    {text.Reason,-7} {text.Missing,4:N0} px {(text.HasToolTip ? "tip" : "   ")} \"{text.Text}\"  in {text.Place}");
@@ -128,6 +129,14 @@ public sealed partial class ShellSmokeTests
             await Idle();
             await TreeClicks.ClickAsync(tree, Descendants<TreeViewItem>(tree).First(row => ReferenceEquals(row.DataContext, node)));
         }
+    }
+
+    private static async Task ShowIntermediateLanguageAsync(ShellViewModel shell, double place)
+    {
+        if (shell.Documents.FirstOrDefault(tab => tab.IsCSharp) is not { } file) return;
+        await shell.OpenDocumentAsync(file.State.Path);
+        file.State.CaretOffset = (int)(file.State.Content.Length * place);
+        await shell.ShowIntermediateLanguageCommand.ExecuteAsync(null);
     }
 
     private static string ProblemsFile => Path.Combine(Path.GetTempPath(), "WpfStudio-Prices.cs");
@@ -223,6 +232,10 @@ public sealed partial class ShellSmokeTests
             yield return new("Tab folded" + time, () => shell.ActiveDocument?.SetAllFolded(true), () => shell.ActiveDocument?.SetAllFolded(false));
             yield return new("Tab other theme" + time, () => shell.ToggleThemeCommand.Execute(null), () => { });
         }
+        // Compiles the whole project of the first C# file; a second member of it is there at once.
+        foreach (var (time, member) in new[] { ("", 0.3), (" again", 0.6) })
+            yield return new("Show IL" + time, () => _ = ShowIntermediateLanguageAsync(shell, member), () => shell.CloseActiveCommand.Execute(null),
+                () => shell.ActiveDocument?.FileName.EndsWith(".il", StringComparison.Ordinal) == true);
         yield return new("Full screen", () => shell.IsFullScreen = true, () => shell.IsFullScreen = false);
         yield return new("Tool panes away", () => shell.ToggleToolPanesCommand.Execute(null), () => shell.ToggleToolPanesCommand.Execute(null));
         yield return new("Find in selection", () =>

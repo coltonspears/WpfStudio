@@ -22,7 +22,8 @@ public static partial class SyntaxHighlightingSelector
         ["PowerShell"] = new() { ["Punctuation"] = "TextBrush", ["Variable"] = "SyntaxAttribute", ["Command"] = "SyntaxMethod", ["Operators"] = "SyntaxKeyword" },
         ["HTML"] = new() { ["Slash"] = "TextBrush", ["Assignment"] = "TextBrush", ["Entities"] = "SyntaxNumber", ["EntityReference"] = "SyntaxNumber" },
         ["CSS"] = new() { ["Selector"] = "SyntaxType", ["Class"] = "SyntaxType", ["Property"] = "SyntaxAttribute", ["CurlyBraces"] = "TextBrush", ["Colon"] = "TextBrush" },
-        [SolutionHighlighting.Name] = new() { ["Section"] = "SyntaxType", ["Name"] = "SyntaxString", ["Identifier"] = "SyntaxComment", ["Setting"] = "SyntaxAttribute", ["Version"] = "SyntaxNumber" }
+        [OwnHighlighting.IntermediateLanguage] = new() { ["Instruction"] = "SyntaxMethod", ["Label"] = "SubtleBrush", ["Assembly"] = "SubtleBrush" },
+        [OwnHighlighting.Solution] = new() { ["Section"] = "SyntaxType", ["Name"] = "SyntaxString", ["Identifier"] = "SyntaxComment", ["Setting"] = "SyntaxAttribute", ["Version"] = "SyntaxNumber" }
     };
 
     public static IHighlightingDefinition? For(string? path) => Definition(FileTypes.For(path).Highlighting);
@@ -31,7 +32,7 @@ public static partial class SyntaxHighlightingSelector
     public static IHighlightingDefinition? Definition(string? name)
     {
         if (name is null) return null;
-        var definition = name == SolutionHighlighting.Name ? SolutionHighlighting.Instance : HighlightingManager.Instance.GetDefinition(name);
+        var definition = OwnHighlighting.For(name) ?? HighlightingManager.Instance.GetDefinition(name);
         // Only those in use are read: the library parses a definition when its colours are first touched.
         if (definition is not null) lock (Themed) if (Themed.Add(name)) ApplyTheme(name, definition);
         return definition;

@@ -73,6 +73,13 @@ public sealed class DecompiledNavigationIntegrationTests : IAsyncLifetime
         // A reference assembly decompiles to bodies of "throw null".
         Assert.DoesNotContain("throw null", text, StringComparison.Ordinal);
 
+        // Its IL is read from the same assembly.
+        var disassembled = await engine.GetIntermediateLanguageAsync(new(location.Path, location.Start + 2, 1));
+        Assert.True(disassembled.Path is not null, disassembled.Status);
+        var instructions = await File.ReadAllTextAsync(disassembled.Path);
+        Assert.StartsWith("// System.Linq.Enumerable.Where", instructions, StringComparison.Ordinal);
+        Assert.Contains("cil managed", instructions, StringComparison.Ordinal);
+
         // Again: the cached file, with no need to decompile.
         var again = await engine.GetDecompiledSourceAsync(new(Use, where, 1, Decompile: false));
         Assert.False(again.Pending);
