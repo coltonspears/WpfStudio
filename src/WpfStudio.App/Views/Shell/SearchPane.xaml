@@ -221,7 +221,7 @@
         </ListBox.ItemTemplate>
       </ListBox>
       <!-- Until something is listed, the pane says what is listed here. -->
-      <StackPanel MaxWidth="460" Margin="16,8" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
+      <StackPanel MaxWidth="660" Margin="16,8" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
         <StackPanel.Style>
           <Style TargetType="StackPanel">
             <Setter Property="Visibility" Value="Collapsed" />
