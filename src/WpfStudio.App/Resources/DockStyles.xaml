@@ -181,7 +181,8 @@
   <Setter Property="ContentTemplate">
    <Setter.Value>
     <DataTemplate>
-     <adc:LayoutDocumentControl Model="{Binding}"/>
+     <!-- A whole pane that has the focus shows it by its tab, without a dotted frame around all of it. -->
+     <adc:LayoutDocumentControl Model="{Binding}" FocusVisualStyle="{x:Null}"/>
     </DataTemplate>
    </Setter.Value>
   </Setter>
@@ -340,7 +341,7 @@
   <Setter Property="ContentTemplate">
    <Setter.Value>
     <DataTemplate>
-     <adc:LayoutAnchorableControl Model="{Binding}"/>
+     <adc:LayoutAnchorableControl Model="{Binding}" FocusVisualStyle="{x:Null}"/>
     </DataTemplate>
    </Setter.Value>
   </Setter>
