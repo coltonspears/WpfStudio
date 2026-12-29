@@ -127,11 +127,18 @@ public sealed partial class ShellSmokeTests
         }
     }
 
+    private static TreeView ShowExplorerTree(Window window, ShellViewModel shell)
+    {
+        shell.ShowToolCommand.Execute(Workbenches.Explorer);
+        // Behind another tab of its pane the tree is not in the window yet.
+        window.UpdateLayout();
+        return Descendants<TreeView>(window).First(item => item.Name == "ExplorerTree");
+    }
+
     /// <summary>Presses rows of Solution Explorer with Shift and Ctrl held, as a hand would, and checks what the tree then has.</summary>
     private static void SelectSeveralFiles(Window window, ShellViewModel shell)
     {
-        shell.ShowToolCommand.Execute(Workbenches.Explorer);
-        var tree = Descendants<TreeView>(window).First(item => item.Name == "ExplorerTree");
+        var tree = ShowExplorerTree(window, shell);
         var explorer = shell.Explorer;
         var steps = StepsToFiles(explorer.Nodes) ?? throw new InvalidOperationException("No project here has four files beside each other.");
         tree.UpdateLayout();
@@ -167,8 +174,7 @@ public sealed partial class ShellSmokeTests
     /// <summary>Clicks two files of the first project in Solution Explorer, one after the other.</summary>
     private static async Task PreviewFromTheTreeAsync(MainWindow window, ShellViewModel shell)
     {
-        shell.ShowToolCommand.Execute(Workbenches.Explorer);
-        var tree = Descendants<TreeView>(window).First(item => item.Name == "ExplorerTree");
+        var tree = ShowExplorerTree(window, shell);
         shell.Explorer.Nodes[0].IsExpanded = true;
         await Idle();
         foreach (var node in shell.Explorer.Nodes[0].Children.Where(child => child.Kind == ExplorerNodeKind.File).Take(2))
@@ -395,7 +401,11 @@ public sealed partial class ShellSmokeTests
         yield return new("Values of a stop", () => ShowValues(shell, 0), () =>
         {
         });
-        yield return new("Folder view", () => shell.Explorer.ShowsFolder = true, () => shell.Explorer.ShowsFolder = false);
+        yield return new("Folder view", () =>
+        {
+            shell.ShowToolCommand.Execute(Workbenches.Explorer);
+            shell.Explorer.ShowsFolder = true;
+        }, () => shell.Explorer.ShowsFolder = false);
         yield return new("Several files selected", () => SelectSeveralFiles(window, shell), shell.Explorer.ForgetSeveral);
         yield return new("Menu of several files", () =>
         {
