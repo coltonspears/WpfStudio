@@ -17,6 +17,8 @@ public sealed partial class EditorViewModel
     internal bool IsXamlContextAvailable => _xamlContextUnavailable is null;
     internal long XamlProjectRevision => Volatile.Read(ref _xamlProjectRevision);
     public bool HasXamlProjects => IsXaml && XamlProjects.Count > 0;
+    /// <summary>The file belongs to several projects, so which one its names are looked up in is a choice.</summary>
+    public bool CanChooseXamlProject => IsXaml && XamlProjects.Count > 1;
 
     public void SetXamlProjects(IEnumerable<WorkspaceProject> projects)
     {
@@ -36,6 +38,7 @@ public sealed partial class EditorViewModel
         }
         finally { _updatingXamlProjects = false; }
         OnPropertyChanged(nameof(HasXamlProjects));
+        OnPropertyChanged(nameof(CanChooseXamlProject));
         InvalidateXamlProject();
     }
 

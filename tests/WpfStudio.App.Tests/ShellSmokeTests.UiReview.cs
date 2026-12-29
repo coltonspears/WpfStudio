@@ -23,7 +23,7 @@ namespace WpfStudio.App.Tests;
 /// Walks through the shell's overlays, settings pages and panes instead of checking it, when WPFSTUDIO_TEST_UI_REVIEW names a
 /// solution or project to open. For each it writes how long the UI thread was held by opening it, a picture, and every text that
 /// does not fit where it is shown, to artifacts/ui-review. WPFSTUDIO_TEST_UI_REVIEW_SIZE sets the window's size (1480x940) and
-/// WPFSTUDIO_TEST_UI_REVIEW_ONLY picks steps by a part of their name. With WPFSTUDIO_TEST_UI_REVIEW_PAUSE_SECONDS it waits first, and
+/// WPFSTUDIO_TEST_UI_REVIEW_ONLY picks steps by a part of their name, and WPFSTUDIO_TEST_UI_REVIEW_THEME=Light the light theme. With WPFSTUDIO_TEST_UI_REVIEW_PAUSE_SECONDS it waits first, and
 /// writes its process id to process.txt for a profiler.
 /// </summary>
 public sealed partial class ShellSmokeTests
@@ -41,6 +41,7 @@ public sealed partial class ShellSmokeTests
         window.Height = double.Parse(size[1], CultureInfo.InvariantCulture);
         var folder = Path.Combine(root, "artifacts", "ui-review", string.Join('x', size));
         Directory.CreateDirectory(folder);
+        if (Environment.GetEnvironmentVariable("WPFSTUDIO_TEST_UI_REVIEW_THEME") is { Length: > 0 } theme) shell.SetThemeCommand.Execute(theme);
         var wanted = (Environment.GetEnvironmentVariable("WPFSTUDIO_TEST_UI_REVIEW_ONLY") ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
         var report = new StringBuilder();
         await Idle();

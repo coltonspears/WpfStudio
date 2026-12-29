@@ -287,7 +287,7 @@
     <f:TraceCompareView Visibility="{Binding SelectedView, Converter={StaticResource EqualsVisibility}, ConverterParameter=5, FallbackValue=Collapsed}"/>
     <ContentControl Style="{StaticResource BusyBar}" Tag="{Binding IsLoadingView}" VerticalAlignment="Top"/>
    </Grid>
-   <GridSplitter Grid.Column="1" Style="{StaticResource SplitterH}" Visibility="{Binding IsInspectorVisible, Converter={StaticResource BooleanToVisibility}}"/>
+   <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch" Visibility="{Binding IsInspectorVisible, Converter={StaticResource BooleanToVisibility}}"/>
    <f:TraceMethodInspector Grid.Column="2" Visibility="{Binding IsInspectorVisible, Converter={StaticResource BooleanToVisibility}}"/>
   </Grid>
 

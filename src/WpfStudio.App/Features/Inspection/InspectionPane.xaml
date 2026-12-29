@@ -59,7 +59,9 @@
    <TreeView ItemsSource="{Binding Tree}" b:Interaction.TrackSelection="True" b:Interaction.SelectionSource="{Binding SelectedNode}" b:Interaction.FollowSelection="True" BorderThickness="0">
     <TreeView.ItemContainerStyle><Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}"><Setter Property="IsExpanded" Value="True"/><Setter Property="IsSelected" Value="{Binding IsSelected,Mode=TwoWay}"/></Style></TreeView.ItemContainerStyle>
    </TreeView>
-   <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="{DynamicResource BorderBrush}"/>
+   <TextBlock Text="The elements of the running app appear here." Margin="20" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" IsHitTestVisible="False"
+              Foreground="{DynamicResource SubtleBrush}" Visibility="{Binding Tree.Count, Converter={StaticResource Presence}, ConverterParameter=Invert}"/>
+   <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch"/>
    <TabControl Grid.Column="2" SelectedIndex="{Binding SelectedTabIndex}">
     <TabItem Header="Binding issues">
      <DockPanel>

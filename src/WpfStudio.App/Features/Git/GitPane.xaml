@@ -442,7 +442,7 @@
          </ItemsControl.ItemTemplate>
         </ItemsControl>
        </ScrollViewer>
-       <GridSplitter Grid.Row="1" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="{DynamicResource BorderBrush}" ResizeBehavior="PreviousAndNext"/>
+       <GridSplitter Grid.Row="1" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" ResizeBehavior="PreviousAndNext"/>
        <DockPanel Grid.Row="2" Margin="12,8">
         <TextBlock DockPanel.Dock="Top" Text="RESULT · unresolved conflicts keep their markers" Style="{StaticResource SectionLabel}" Margin="0,0,0,6"/>
         <TextBox Text="{Binding ResolvedPreview, Mode=OneWay}" IsReadOnly="True" FontFamily="{StaticResource CodeFont}" FontSize="12" TextWrapping="NoWrap"

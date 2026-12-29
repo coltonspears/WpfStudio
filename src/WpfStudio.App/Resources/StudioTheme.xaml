@@ -703,6 +703,20 @@
  </Style>
 
  <!-- ================================================================ ToolTip -->
+ <!-- A line of one pixel in a strip of five that can be gripped, in either direction. Its Background is the line's colour; one that is
+      transparent, between cards, shows only under the pointer. -->
+ <Style TargetType="GridSplitter">
+  <Setter Property="Background" Value="{DynamicResource BorderBrush}"/>
+  <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+  <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="GridSplitter">
+   <Border Background="Transparent"><Border x:Name="Line" Margin="2" Background="{TemplateBinding Background}"/></Border>
+   <ControlTemplate.Triggers>
+    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Line" Property="Background" Value="{DynamicResource AccentBrush}"/></Trigger>
+    <Trigger Property="IsDragging" Value="True"><Setter TargetName="Line" Property="Background" Value="{DynamicResource AccentBrush}"/></Trigger>
+    <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Line" Property="Background" Value="{DynamicResource AccentBrush}"/><Setter TargetName="Line" Property="Margin" Value="1"/></Trigger>
+   </ControlTemplate.Triggers>
+  </ControlTemplate></Setter.Value></Setter>
+ </Style>
  <Style TargetType="ToolTip">
   <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
   <Setter Property="Background" Value="{DynamicResource RaisedBrush}"/>
@@ -996,7 +1010,6 @@
   </ControlTemplate></Setter.Value></Setter>
  </Style>
 
- <Style TargetType="GridSplitter"><Setter Property="Background" Value="{DynamicResource BorderBrush}"/></Style>
 
  <!-- ================================================================ Scroll bars -->
  <Style x:Key="ScrollThumb" TargetType="Thumb">

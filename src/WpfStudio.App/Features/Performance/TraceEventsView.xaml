@@ -72,7 +72,7 @@
     </ListBox.ItemTemplate>
    </ListBox>
   </Grid>
-  <GridSplitter Grid.Column="1" Style="{StaticResource SplitterH}"/>
+  <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch"/>
 
   <!-- The selected event -->
   <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">

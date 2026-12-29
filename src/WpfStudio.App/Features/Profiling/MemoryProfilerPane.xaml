@@ -190,7 +190,7 @@
     <p:MemoryGraphView Visibility="{Binding SelectedView, Converter={StaticResource EqualsVisibility}, ConverterParameter=3, FallbackValue=Collapsed}"/>
     <p:MemorySnapshotsView Visibility="{Binding SelectedView, Converter={StaticResource EqualsVisibility}, ConverterParameter=4, FallbackValue=Collapsed}"/>
    </Grid>
-   <GridSplitter Grid.Column="1" Style="{StaticResource SplitterH}" Visibility="{Binding IsBrowserVisible, Converter={StaticResource BooleanToVisibility}}"/>
+   <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch" Visibility="{Binding IsBrowserVisible, Converter={StaticResource BooleanToVisibility}}"/>
    <p:MemoryObjectBrowser Grid.Column="2" Visibility="{Binding IsBrowserVisible, Converter={StaticResource BooleanToVisibility}}"/>
   </Grid>
 

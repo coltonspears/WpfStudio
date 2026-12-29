@@ -169,7 +169,7 @@
                            Visibility="{Binding Routes.Count, Converter={StaticResource EqualsVisibility}, ConverterParameter=0}" />
               </Grid>
 
-              <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Stretch" Background="Transparent" />
+              <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch" Background="Transparent" />
 
               <!-- The selected route: its responses, and the conditions a request must meet. -->
               <DockPanel Grid.Column="2" DataContext="{Binding SelectedRoute}" Visibility="{Binding Converter={StaticResource Presence}}">
@@ -224,7 +224,7 @@
             </Grid>
           </DockPanel>
 
-          <GridSplitter Grid.Row="1" Height="6" HorizontalAlignment="Stretch" Background="Transparent" />
+          <GridSplitter Grid.Row="1" Height="5" HorizontalAlignment="Stretch" Background="Transparent" />
 
           <!-- Requests received -->
           <DockPanel Grid.Row="2" Margin="20,0,14,10">
@@ -257,7 +257,7 @@
               </ListBox>
               <TextBlock Text="Requests the mock server receives are listed here as they arrive." Style="{StaticResource Caption}" Margin="12,10" VerticalAlignment="Top" IsHitTestVisible="False"
                          Visibility="{Binding Log.Count, Converter={StaticResource EqualsVisibility}, ConverterParameter=0}" />
-              <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Stretch" Background="Transparent" />
+              <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch" Background="Transparent" />
               <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" DataContext="{Binding SelectedLogEntry}" Visibility="{Binding Converter={StaticResource Presence}}">
                 <StackPanel Margin="4,0">
                   <TextBlock Text="HEADERS" Style="{StaticResource SectionLabel}" />

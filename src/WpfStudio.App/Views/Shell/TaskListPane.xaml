@@ -52,7 +52,7 @@
         </DockPanel>
       </TabItem>
     </TabControl>
-    <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="{DynamicResource BorderBrush}" />
+    <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" />
     <!-- The user's own to-do items for this workspace -->
     <DockPanel Grid.Column="2">
       <DockPanel DockPanel.Dock="Top" Margin="10,3,8,3">

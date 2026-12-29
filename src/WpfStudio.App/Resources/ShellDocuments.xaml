@@ -81,10 +81,10 @@
             <TextBlock Text="{Binding Location}" Foreground="{DynamicResource SubtleBrush}" FontSize="11.5" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
           </DockPanel>
           <FrameworkElement c:ToolbarRow.Fills="True" />
-          <TextBlock Text="Project" Foreground="{DynamicResource SubtleBrush}" FontSize="11" VerticalAlignment="Center" Margin="0,0,5,0" c:ToolbarRow.GivesWay="1" c:ToolbarRow.Hides="True" Visibility="{Binding HasXamlProjects, Converter={StaticResource BooleanToVisibility}}" />
+          <TextBlock Text="Project" Foreground="{DynamicResource SubtleBrush}" FontSize="11" VerticalAlignment="Center" Margin="0,0,5,0" c:ToolbarRow.GivesWay="1" c:ToolbarRow.Hides="True" Visibility="{Binding CanChooseXamlProject, Converter={StaticResource BooleanToVisibility}}" />
           <ComboBox ItemsSource="{Binding XamlProjects}" SelectedItem="{Binding XamlProject}" DisplayMemberPath="Name"
-                    c:ToolbarRow.Fills="True" MinWidth="80" MaxWidth="160" Height="24" FontSize="11" VerticalAlignment="Center" Padding="6,0" Margin="0,0,6,0"
-                    Visibility="{Binding HasXamlProjects, Converter={StaticResource BooleanToVisibility}}"
+                    c:ToolbarRow.Fills="True" MinWidth="110" MaxWidth="180" Height="24" FontSize="11" VerticalAlignment="Center" Padding="6,0" Margin="0,0,6,0"
+                    Visibility="{Binding CanChooseXamlProject, Converter={StaticResource BooleanToVisibility}}"
                     AutomationProperties.Name="XAML project context" ToolTip="Choose the project whose types are used for XAML completion, diagnostics and navigation." />
           <ItemsControl c:ToolbarRow.GivesWay="2" VerticalAlignment="Center" ItemsSource="{Binding RelatedFiles}" ItemsPanel="{StaticResource HorizontalItems}" Focusable="False">
             <ItemsControl.ItemTemplate>

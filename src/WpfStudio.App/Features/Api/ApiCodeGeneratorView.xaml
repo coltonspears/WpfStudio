@@ -267,7 +267,7 @@
             </StackPanel>
           </ScrollViewer>
 
-          <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch" Background="{DynamicResource BorderBrush}" BorderThickness="2,0" BorderBrush="{DynamicResource SurfaceBrush}" />
+          <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch" />
 
           <!-- Preview -->
           <DockPanel Grid.Column="2" Margin="14,14,20,12">

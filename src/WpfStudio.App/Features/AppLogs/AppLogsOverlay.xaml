@@ -229,7 +229,7 @@
                              Visibility="{Binding Rows.Count, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
                 </Grid>
               </DockPanel>
-              <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="{DynamicResource BorderBrush}" />
+              <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" />
               <!-- The selected entry whole. -->
               <Grid Grid.Column="2" Margin="12,6,4,0">
                 <TextBlock Text="Select an entry to see it whole: its message, template, properties and exception, with links to the source of each frame."
