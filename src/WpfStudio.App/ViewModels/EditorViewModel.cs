@@ -315,6 +315,32 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
         try { return (await _workspace.GetSelectionRangesAsync(new(State.Path, text, start, length), token)).Select(range => new TextRange(range.Start, range.Length)).ToArray(); }
         catch (Exception) when (!token.IsCancellationRequested) { return []; }
     }
+    /// <summary>The namespaces that a piece of this file's C# needs usings for elsewhere. None while the worker cannot tell.</summary>
+    internal async Task<IReadOnlyList<string>> UsedNamespacesAsync(int start, int length, CancellationToken token = default)
+    {
+        if (!IsCSharp || !_workspace.IsConnected) return [];
+        try
+        {
+            return await _workspace.GetUsedNamespacesAsync(new(State.Path, State.Content, start, length), token);
+        }
+        catch (Exception) when (!token.IsCancellationRequested)
+        {
+            return [];
+        }
+    }
+    /// <summary>Those of the namespaces that the code at an offset of this file has no using for.</summary>
+    internal async Task<IReadOnlyList<string>> MissingUsingsAsync(int offset, IReadOnlyList<string> namespaces, CancellationToken token = default)
+    {
+        if (!IsCSharp || !_workspace.IsConnected) return [];
+        try
+        {
+            return await _workspace.GetMissingUsingsAsync(new(State.Path, State.Content, offset, namespaces), token);
+        }
+        catch (Exception) when (!token.IsCancellationRequested)
+        {
+            return [];
+        }
+    }
     /// <summary>The types and members, or the named elements and resources, this file declares; null when its language has none or the worker is needed and away.</summary>
     internal async Task<IReadOnlyList<OutlineEntry>?> OutlineAsync(CancellationToken token = default) =>
         IsXaml ? XamlOutline.Declarations(State.Content, token) : IsCSharp && _workspace.IsConnected ? await _workspace.GetOutlineAsync(new(State.Path, State.Content), token) : null;

@@ -337,6 +337,10 @@
                 <StackPanel><TextBlock Text="Indent pasted lines" Style="{StaticResource RowName}" /><TextBlock Text="Several lines of C# or XAML pasted at the start of a line are moved to that line's indentation, keeping their shape. A paste into the middle of a line is left as copied." Style="{StaticResource RowNote}" /></StackPanel>
               </CheckBox>
               <Border Style="{StaticResource Divider}" />
+              <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding Editor.AddUsingsOnPaste}">
+                <StackPanel><TextBlock Text="Add missing usings to pasted C#" Style="{StaticResource RowName}" /><TextBlock Text="Code copied from another file of the solution brings the using directives it needs. Ctrl+Z takes them out again and leaves the code." Style="{StaticResource RowNote}" /></StackPanel>
+              </CheckBox>
+              <Border Style="{StaticResource Divider}" />
               <CheckBox Style="{StaticResource Toggle}" IsChecked="{Binding Editor.FillDocumentationComments}">
                 <StackPanel><TextBlock Text="Fill in documentation comments" Style="{StaticResource RowName}" /><TextBlock Text="In C#, typing /// above a type or member writes the summary and a tag for each parameter, in the style of the file's other comments. Ctrl+Z leaves only the slashes." Style="{StaticResource RowNote}" /></StackPanel>
               </CheckBox>

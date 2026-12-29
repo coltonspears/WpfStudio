@@ -524,6 +524,45 @@ public sealed class LanguageFeatureWorkerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task CopiedCodeKnowsTheUsingsItNeedsWhereItIsPasted()
+    {
+        const string code = """
+            using System.Text;
+            using IO = System.IO;
+            namespace Shop;
+            public class Copied
+            {
+                class Own { }
+                string Text(int[] numbers)
+                {
+                    var own = new Own();
+                    var text = new StringBuilder();
+                    text.Append(numbers.Where(n => n > 1).Count());
+                    text.Append(System.Globalization.CultureInfo.InvariantCulture.Name).Append(IO.Path.PathSeparator);
+                    return text.ToString() + nameof(OrderStore);
+                }
+            }
+            """;
+        await File.WriteAllTextAsync(Project, (await File.ReadAllTextAsync(Project)).Replace("<Nullable>", "<ImplicitUsings>enable</ImplicitUsings><Nullable>"));
+        string copied = Path.Combine(_directory, "Copied.cs");
+        await File.WriteAllTextAsync(copied, "namespace Shop;\npublic class Copied;\n");
+        await using var engine = new WorkspaceClient();
+        await engine.LoadAsync(new LoadWorkspaceRequest(Project));
+        int start = code.IndexOf("    string Text", StringComparison.Ordinal), end = code.LastIndexOf('}');
+
+        // The file does not hold this text, as it does not once the code was cut.
+        var used = await engine.GetUsedNamespacesAsync(new(copied, code, start, end - start));
+        Assert.Equal(["Shop", "System.Linq", "System.Text"], used);
+
+        const string target = "namespace Other;\npublic class Target\n{\n    \n}\n";
+        int place = target.IndexOf("    \n", StringComparison.Ordinal) + 4;
+        // System.Linq is a global using of the project, and it has no namespace called Elsewhere.
+        Assert.Equal(["Shop", "System.Text"], await engine.GetMissingUsingsAsync(new(copied, target, place, [.. used, "Elsewhere"])));
+        Assert.Equal(["System.Text"], await engine.GetMissingUsingsAsync(new(copied, target.Replace("Other", "Shop.Orders"), place + 6, used)));
+        Assert.Empty(await engine.GetMissingUsingsAsync(new(Path.Combine(_directory, "Unknown.cs"), target, place, used)));
+    }
+
+    [Fact]
     public async Task FormattingARangeChangesNothingOutsideIt()
     {
         await using var engine = new WorkspaceClient();

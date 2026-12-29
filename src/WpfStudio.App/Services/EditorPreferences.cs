@@ -70,6 +70,8 @@ public sealed partial class EditorPreferences : ObservableObject
     public partial bool ColourBracketPairs { get; set; } = true;
     [ObservableProperty]
     public partial bool PreviewOnClick { get; set; }
+    [ObservableProperty]
+    public partial bool AddUsingsOnPaste { get; set; } = true;
     [ObservableProperty] public partial bool ShowIndentationGuides { get; set; } = true;
     [ObservableProperty] public partial bool HighlightOccurrences { get; set; } = true;
     [ObservableProperty] public partial bool ControlClickNavigation { get; set; } = true;
@@ -109,6 +111,7 @@ public sealed partial class EditorPreferences : ObservableObject
         AutoCloseBrackets = settings.AutoCloseBrackets; SmartBackspace = settings.SmartBackspace; IndentPastedLines = settings.IndentPastedLines;
         FillDocumentationComments = settings.FillDocumentationComments;
         PreviewOnClick = settings.PreviewOnClick;
+        AddUsingsOnPaste = settings.AddUsingsOnPaste;
         HighlightMatchingBrackets = settings.HighlightMatchingBrackets; ColourBracketPairs = settings.ColourBracketPairs; ShowIndentationGuides = settings.ShowIndentationGuides;
         HighlightOccurrences = settings.HighlightOccurrences; ControlClickNavigation = settings.ControlClickNavigation;
         CompleteWhileTyping = settings.CompleteWhileTyping; PostfixTemplates = settings.PostfixTemplates; ShowMarkerBar = settings.ShowMarkerBar;
@@ -130,7 +133,7 @@ public sealed partial class EditorPreferences : ObservableObject
         TrimTrailingWhitespace = TrimTrailingWhitespace, EnsureFinalNewline = EnsureFinalNewline, Formatting = Formatting.ToSettings(), AutoSave = AutoSave, AutoSaveDelaySeconds = AutoSaveDelaySeconds,
         AutoCloseBrackets = AutoCloseBrackets, SmartBackspace = SmartBackspace, IndentPastedLines = IndentPastedLines,
         FillDocumentationComments = FillDocumentationComments,
-        HighlightMatchingBrackets = HighlightMatchingBrackets, ColourBracketPairs = ColourBracketPairs, PreviewOnClick = PreviewOnClick, ShowIndentationGuides = ShowIndentationGuides, HighlightOccurrences = HighlightOccurrences,
+        HighlightMatchingBrackets = HighlightMatchingBrackets, ColourBracketPairs = ColourBracketPairs, PreviewOnClick = PreviewOnClick, AddUsingsOnPaste = AddUsingsOnPaste, ShowIndentationGuides = ShowIndentationGuides, HighlightOccurrences = HighlightOccurrences,
         ControlClickNavigation = ControlClickNavigation, CompleteWhileTyping = CompleteWhileTyping,
         ShowNavigationBar = ShowNavigationBar,
         PostfixTemplates = PostfixTemplates, ShowMarkerBar = ShowMarkerBar, AutoRefreshProject = AutoRefreshProject,

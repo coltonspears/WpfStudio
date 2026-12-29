@@ -26,6 +26,7 @@ public sealed partial class EditorSurface
         // After the completion handler, which holds commands back while an accepted completion is still being applied.
         CommandManager.AddPreviewExecutedHandler(TextArea, OnEditingCommand);
         DataObject.AddPastingHandler(TextArea, OnPasting);
+        InitializePastedUsings();
         TextArea.PreviewMouseLeftButtonDown += OnFollowClick;
         TextArea.PreviewMouseMove += (_, e) => UpdateFollowLink(e);
         TextArea.MouseLeave += (_, _) => ShowFollowLink(null);

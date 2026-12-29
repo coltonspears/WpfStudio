@@ -112,6 +112,8 @@ public sealed record CompletionEntry(string Id, string DisplayText, string Inser
 public sealed record CompletionResult(long Version, int Start, int Length, IReadOnlyList<CompletionEntry> Items, bool Incomplete = false, PostfixTemplates? Postfix = null);
 /// <summary>A question about the syntax of C# text as it is in the editor. It needs no synchronized buffer, nor a file that belongs to a project.</summary>
 public sealed record SyntaxRequest(string Path, string Text, int Start = 0, int Length = 0);
+/// <summary>Which of the namespaces the code at a position cannot use yet. The text is the file's as it is in the editor.</summary>
+public sealed record MissingUsingsRequest(string Path, string Text, int Position, IReadOnlyList<string> Namespaces);
 public sealed record SourceRange(int Start, int Length);
 /// <summary>
 /// A declaration in one file: <paramref name="Name"/> with its parameters, <paramref name="Type"/> what it returns or holds. <paramref name="Start"/>
@@ -345,6 +347,15 @@ public interface IWorkspaceRpc
     Task<EditorDecorationsResult> GetEditorDecorationsAsync(DocumentRequest request, CancellationToken cancellationToken);
     /// <summary>The pieces of syntax around a selection, smallest first; what "extend selection" grows to.</summary>
     Task<IReadOnlyList<SourceRange>> GetSelectionRangesAsync(SyntaxRequest request, CancellationToken cancellationToken);
+    /// <summary>
+    /// The namespaces that the C# code of a range takes its types and extension methods from by their short names, for a paste elsewhere.
+    /// The text is what the file held as the code was copied: cutting it has changed the file since.
+    /// </summary>
+    Task<IReadOnlyList<string>> GetUsedNamespacesAsync(SyntaxRequest request, CancellationToken cancellationToken)
+        => Task.FromResult<IReadOnlyList<string>>([]);
+    /// <summary>Those of the namespaces that the target knows and has no using for.</summary>
+    Task<IReadOnlyList<string>> GetMissingUsingsAsync(MissingUsingsRequest request, CancellationToken cancellationToken)
+        => Task.FromResult<IReadOnlyList<string>>([]);
     /// <summary>The types and members a C# text declares, in order.</summary>
     Task<IReadOnlyList<OutlineEntry>> GetOutlineAsync(SyntaxRequest request, CancellationToken cancellationToken);
     /// <summary>Code metrics of one project's C# code, per type and member, generated code left out. Only ever asked for by the user.</summary>

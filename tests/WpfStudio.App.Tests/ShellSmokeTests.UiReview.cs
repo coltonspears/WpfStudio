@@ -129,6 +129,33 @@ public sealed partial class ShellSmokeTests
         }
     }
 
+    /// <summary>Opens a file outside the solution, with a problem of each kind in it.</summary>
+    private static async Task ShowProblemsAsync(ShellViewModel shell)
+    {
+        const string code = """
+            using System.Text;
+
+            // TODO: read the rates from the settings.
+            /* HACK: until the service answers. */
+            class Prices
+            {
+                int Total(int[] items)
+                {
+                    var count = itms.Length;
+                    string text = 5;
+                    return items.Length;
+                }
+            }
+
+            """;
+        string path = Path.Combine(Path.GetTempPath(), "WpfStudio-Prices.cs");
+        await File.WriteAllTextAsync(path, code);
+        await shell.OpenDocumentAsync(path);
+        File.Delete(path);
+        foreach (var (word, severity) in new[] { ("using System.Text;", "Info"), ("itms", "Error"), ("5", "Error"), ("count", "Warning"), ("Total", "Info") })
+            shell.ActiveDocument!.Diagnostics.Add(new("CS0103", "A problem with " + word, severity, path, 1, 1, code.IndexOf(word, StringComparison.Ordinal), word.Length, ProjectName: "Shop"));
+    }
+
     /// <summary>What the open popups, menus and flyouts show. Each has a window of its own, which a picture of the main one leaves out.</summary>
     private static FrameworkElement[] OpenPopups() =>
     [
@@ -195,6 +222,7 @@ public sealed partial class ShellSmokeTests
             shell.Editor.PreviewOnClick = true;
             PreviewFromTheTreeAsync(window, shell).Forget(_ => { });
         }, () => shell.Editor.PreviewOnClick = false);
+        yield return new("Problems in the code", () => ShowProblemsAsync(shell).Forget(_ => { }), () => { });
         yield return new("Rename in the code", () =>
         {
             if (Descendants<EditorSurface>(window).FirstOrDefault(editor => editor.IsVisible) is not { } editor) return;

@@ -106,18 +106,41 @@ internal sealed class DiagnosticRenderer(EditorSurface owner) : IBackgroundRende
             var line = owner.Document.GetLineByNumber(vm.ExecutionLine);
             foreach (var rect in BackgroundGeometryBuilder.GetRectsForSegment(textView, line)) context.DrawRectangle(ExecutionLine, null, rect);
         }
-        foreach (var diagnostic in vm.Diagnostics.Where(d => d.Start >= 0 && d.Start < owner.Document.TextLength))
+        if (textView.VisualLines.Count == 0) return;
+        // A file can have hundreds of problems, of which only those on screen are drawn.
+        int first = textView.VisualLines[0].FirstDocumentLine.Offset, last = textView.VisualLines[^1].LastDocumentLine.EndOffset;
+        foreach (var diagnostic in vm.Diagnostics.Where(d => d.Start >= 0 && d.Start < owner.Document.TextLength && d.Start <= last && d.Start + Math.Max(1, d.Length) >= first))
         {
             var segment = new TextSegment { StartOffset = diagnostic.Start, Length = Math.Min(Math.Max(1, diagnostic.Length), owner.Document.TextLength - diagnostic.Start) };
             var pen = diagnostic.Severity switch
             {
-                "Error" => EditorSurface.ThemedPen(owner.TryFindResource("DangerBrush") as Brush ?? Brushes.IndianRed, 1.5, ref _errorPen),
-                "Warning" => EditorSurface.ThemedPen(owner.TryFindResource("WarningBrush") as Brush ?? Brushes.IndianRed, 1.5, ref _warningPen),
+                "Error" => EditorSurface.ThemedPen(owner.TryFindResource("DangerBrush") as Brush ?? Brushes.IndianRed, 1.1, ref _errorPen),
+                "Warning" => EditorSurface.ThemedPen(owner.TryFindResource("WarningBrush") as Brush ?? Brushes.IndianRed, 1.1, ref _warningPen),
                 // A suggestion is not something wrong, so it is not underlined as if it were.
                 _ => EditorSurface.ThemedPen(owner.TryFindResource("SubtleBrush") as Brush ?? Brushes.Gray, 1, ref _infoPen)
             };
             foreach (var rect in BackgroundGeometryBuilder.GetRectsForSegment(textView, segment))
-                context.DrawLine(pen, new Point(rect.Left, rect.Bottom), new Point(rect.Right, rect.Bottom));
+            {
+                if (diagnostic.Severity is "Error" or "Warning") DrawWave(context, pen, rect.Left, Math.Min(rect.Right, rect.Left + 4000), rect.Bottom - 1);
+                else context.DrawLine(pen, new Point(rect.Left, rect.Bottom), new Point(rect.Right, rect.Bottom));
+            }
         }
+    }
+
+    /// <summary>A wavy line, which is told apart from the straight ones of links and underscores.</summary>
+    private static void DrawWave(DrawingContext context, Pen pen, double left, double right, double middle)
+    {
+        const double Step = 2, Height = 1.5;
+        var wave = new StreamGeometry();
+        using (var line = wave.Open())
+        {
+            line.BeginFigure(new Point(left, middle + Height), isFilled: false, isClosed: false);
+            bool up = true;
+            // A problem of one letter still gets a whole wave.
+            for (double x = left + Step; x <= Math.Max(right, left + 3 * Step); x += Step, up = !up)
+                line.LineTo(new Point(x, middle + (up ? -Height : Height)), isStroked: true, isSmoothJoin: true);
+        }
+        wave.Freeze();
+        context.DrawGeometry(null, pen, wave);
     }
 }
