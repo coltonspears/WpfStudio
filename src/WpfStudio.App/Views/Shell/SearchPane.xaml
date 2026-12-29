@@ -156,68 +156,89 @@
     </DockPanel>
     <!-- A type hierarchy takes the list's place while it is shown; the list below it is empty then. -->
     <sh:TypeHierarchyView xmlns:sh="clr-namespace:WpfStudio.App.Views.Shell" DockPanel.Dock="Top" DataContext="{Binding TypeHierarchy}" Visibility="{Binding Converter={StaticResource Presence}}" />
-    <ListBox ItemsSource="{Binding Source={StaticResource ResultsByFile}}" SelectedItem="{Binding SelectedSearchResult}" b:Interaction.ActivateCommand="{Binding NavigateSearchCommand}"
-             HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-             VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.ScrollUnit="Pixel" AutomationProperties.Name="Search results">
-      <ListBox.ContextMenu>
-        <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
-          <MenuItem Header="Replace on this line" c:Ui.Icon="Swap" Command="{Binding ReplaceLineCommand}" CommandParameter="{Binding SelectedSearchResult}" />
-          <MenuItem Header="Replace in this file" Command="{Binding ReplaceInFileCommand}" CommandParameter="{Binding SelectedSearchResult}" />
-          <Separator Visibility="{Binding HasCallChain, Converter={StaticResource BooleanToVisibility}}" />
-          <MenuItem Header="Find callers of this member" Command="{Binding FindCallersOfRowCommand}" CommandParameter="{Binding SelectedSearchResult}" InputGestureText="Ctrl+Alt+H"
-                    Visibility="{Binding HasCallChain, Converter={StaticResource BooleanToVisibility}}" />
-          <MenuItem Header="Find calls from this member" Command="{Binding FindCallsFromRowCommand}" CommandParameter="{Binding SelectedSearchResult}"
-                    Visibility="{Binding HasCallChain, Converter={StaticResource BooleanToVisibility}}" />
-        </ContextMenu>
-      </ListBox.ContextMenu>
-      <ListBox.InputBindings>
-        <KeyBinding Key="H" Modifiers="Control+Alt" Command="{Binding FindCallersOfRowCommand}" CommandParameter="{Binding SelectedSearchResult}" />
-      </ListBox.InputBindings>
-      <ListBox.GroupStyle>
-        <GroupStyle>
-          <GroupStyle.HeaderTemplate>
-            <DataTemplate>
-              <DockPanel Margin="6,7,10,3" ToolTip="{Binding Name}">
-                <Border DockPanel.Dock="Right" Style="{StaticResource Badge}" Background="{DynamicResource RaisedBrush}" VerticalAlignment="Center">
-                  <TextBlock Text="{Binding ItemCount}" FontSize="10.5" Foreground="{DynamicResource MutedBrush}" />
-                </Border>
-                <c:StudioIcon DockPanel.Dock="Left" Kind="{Binding Name, Converter={StaticResource FileIconKind}}" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center" />
-                <TextBlock TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
-                  <Run Text="{Binding Items[0].FileName, Mode=OneWay}" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" /><Run Text="   " /><Run Text="{Binding Items[0].Folder, Mode=OneWay}" Foreground="{DynamicResource SubtleBrush}" FontSize="11.5" />
-                </TextBlock>
-              </DockPanel>
-            </DataTemplate>
-          </GroupStyle.HeaderTemplate>
-        </GroupStyle>
-      </ListBox.GroupStyle>
-      <ListBox.ItemTemplate>
-        <DataTemplate>
-          <Grid Margin="12,0,0,0">
-            <Grid.ColumnDefinitions>
-              <ColumnDefinition Width="46" />
-              <ColumnDefinition Width="*" />
-              <ColumnDefinition Width="Auto" />
-              <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <TextBlock Text="{Binding Line}" HorizontalAlignment="Right" Margin="0,0,12,0" VerticalAlignment="Center" FontFamily="{StaticResource CodeFont}" FontSize="11.5" Foreground="{DynamicResource SubtleBrush}" />
-            <c:MatchTextBlock Grid.Column="1" Line="{Binding Text}" MatchStart="{Binding MatchStart}" MatchLength="{Binding MatchLength}" ToolTip="{Binding Text}" TextTrimming="CharacterEllipsis" FontFamily="{StaticResource CodeFont}" VerticalAlignment="Center" />
-            <TextBlock Grid.Column="2" Text="{Binding ProjectName}" Margin="12,0,2,0" VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource SubtleBrush}" />
-            <!-- With the Replace row open, a pointed-at row offers to replace its line. -->
-            <Button x:Name="ReplaceLine" Grid.Column="3" Style="{StaticResource IconButton}" c:Ui.Icon="Swap" Width="22" Height="20" Margin="4,0,2,0" Visibility="Collapsed"
-                    Command="{Binding DataContext.ReplaceLineCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}"
-                    ToolTip="Replace on this line" AutomationProperties.Name="Replace on this line" />
-          </Grid>
-          <DataTemplate.Triggers>
-            <MultiDataTrigger>
-              <MultiDataTrigger.Conditions>
-                <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True" />
-                <Condition Binding="{Binding DataContext.IsReplaceShown, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="True" />
-              </MultiDataTrigger.Conditions>
-              <Setter TargetName="ReplaceLine" Property="Visibility" Value="Visible" />
-            </MultiDataTrigger>
-          </DataTemplate.Triggers>
-        </DataTemplate>
-      </ListBox.ItemTemplate>
-    </ListBox>
+    <Grid>
+      <ListBox ItemsSource="{Binding Source={StaticResource ResultsByFile}}" SelectedItem="{Binding SelectedSearchResult}" b:Interaction.ActivateCommand="{Binding NavigateSearchCommand}"
+               HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+               VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.IsVirtualizingWhenGrouping="True" VirtualizingPanel.ScrollUnit="Pixel" AutomationProperties.Name="Search results">
+        <ListBox.ContextMenu>
+          <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+            <MenuItem Header="Replace on this line" c:Ui.Icon="Swap" Command="{Binding ReplaceLineCommand}" CommandParameter="{Binding SelectedSearchResult}" />
+            <MenuItem Header="Replace in this file" Command="{Binding ReplaceInFileCommand}" CommandParameter="{Binding SelectedSearchResult}" />
+            <Separator Visibility="{Binding HasCallChain, Converter={StaticResource BooleanToVisibility}}" />
+            <MenuItem Header="Find callers of this member" Command="{Binding FindCallersOfRowCommand}" CommandParameter="{Binding SelectedSearchResult}" InputGestureText="Ctrl+Alt+H"
+                      Visibility="{Binding HasCallChain, Converter={StaticResource BooleanToVisibility}}" />
+            <MenuItem Header="Find calls from this member" Command="{Binding FindCallsFromRowCommand}" CommandParameter="{Binding SelectedSearchResult}"
+                      Visibility="{Binding HasCallChain, Converter={StaticResource BooleanToVisibility}}" />
+          </ContextMenu>
+        </ListBox.ContextMenu>
+        <ListBox.InputBindings>
+          <KeyBinding Key="H" Modifiers="Control+Alt" Command="{Binding FindCallersOfRowCommand}" CommandParameter="{Binding SelectedSearchResult}" />
+        </ListBox.InputBindings>
+        <ListBox.GroupStyle>
+          <GroupStyle>
+            <GroupStyle.HeaderTemplate>
+              <DataTemplate>
+                <DockPanel Margin="6,7,10,3" ToolTip="{Binding Name}">
+                  <Border DockPanel.Dock="Right" Style="{StaticResource Badge}" Background="{DynamicResource RaisedBrush}" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding ItemCount}" FontSize="10.5" Foreground="{DynamicResource MutedBrush}" />
+                  </Border>
+                  <c:StudioIcon DockPanel.Dock="Left" Kind="{Binding Name, Converter={StaticResource FileIconKind}}" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center" />
+                  <TextBlock TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
+                    <Run Text="{Binding Items[0].FileName, Mode=OneWay}" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" /><Run Text="   " /><Run Text="{Binding Items[0].Folder, Mode=OneWay}" Foreground="{DynamicResource SubtleBrush}" FontSize="11.5" />
+                  </TextBlock>
+                </DockPanel>
+              </DataTemplate>
+            </GroupStyle.HeaderTemplate>
+          </GroupStyle>
+        </ListBox.GroupStyle>
+        <ListBox.ItemTemplate>
+          <DataTemplate>
+            <Grid Margin="12,0,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="46" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="{Binding Line}" HorizontalAlignment="Right" Margin="0,0,12,0" VerticalAlignment="Center" FontFamily="{StaticResource CodeFont}" FontSize="11.5" Foreground="{DynamicResource SubtleBrush}" />
+              <c:MatchTextBlock Grid.Column="1" Line="{Binding Text}" MatchStart="{Binding MatchStart}" MatchLength="{Binding MatchLength}" ToolTip="{Binding Text}" TextTrimming="CharacterEllipsis" FontFamily="{StaticResource CodeFont}" VerticalAlignment="Center" />
+              <TextBlock Grid.Column="2" Text="{Binding ProjectName}" Margin="12,0,2,0" VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource SubtleBrush}" />
+              <!-- With the Replace row open, a pointed-at row offers to replace its line. -->
+              <Button x:Name="ReplaceLine" Grid.Column="3" Style="{StaticResource IconButton}" c:Ui.Icon="Swap" Width="22" Height="20" Margin="4,0,2,0" Visibility="Collapsed"
+                      Command="{Binding DataContext.ReplaceLineCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}"
+                      ToolTip="Replace on this line" AutomationProperties.Name="Replace on this line" />
+            </Grid>
+            <DataTemplate.Triggers>
+              <MultiDataTrigger>
+                <MultiDataTrigger.Conditions>
+                  <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True" />
+                  <Condition Binding="{Binding DataContext.IsReplaceShown, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="True" />
+                </MultiDataTrigger.Conditions>
+                <Setter TargetName="ReplaceLine" Property="Visibility" Value="Visible" />
+              </MultiDataTrigger>
+            </DataTemplate.Triggers>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <!-- Until something is listed, the pane says what is listed here. -->
+      <StackPanel MaxWidth="460" Margin="16,8" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
+        <StackPanel.Style>
+          <Style TargetType="StackPanel">
+            <Setter Property="Visibility" Value="Collapsed" />
+            <Style.Triggers>
+              <MultiDataTrigger>
+                <MultiDataTrigger.Conditions>
+                  <Condition Binding="{Binding SearchResultsTitle}" Value="" />
+                  <Condition Binding="{Binding TypeHierarchy}" Value="{x:Null}" />
+                </MultiDataTrigger.Conditions>
+                <Setter Property="Visibility" Value="Visible" />
+              </MultiDataTrigger>
+            </Style.Triggers>
+          </Style>
+        </StackPanel.Style>
+        <TextBlock Text="Type a text and press Enter to find it in the files of the workspace." Style="{StaticResource Caption}" TextAlignment="Center" TextWrapping="Wrap" />
+        <TextBlock Text="References (Shift+F12), implementations (Ctrl+F12) and callers (Ctrl+Alt+H) of the name at the caret are listed here too." Style="{StaticResource Caption}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,4,0,0" />
+      </StackPanel>
+    </Grid>
   </DockPanel>
 </UserControl>

@@ -87,7 +87,10 @@ public sealed partial class EditorSurface : TextEditor
         TextChanged += OnEditorTextChanged;
         TextArea.Caret.PositionChanged += (_, _) => { _lineSuggestion.OnCaretMoved(); if (ViewModel is { } vm && !_syncing && Leads) vm.ReportCaret(TextArea.Caret.Line, TextArea.Caret.Column, CaretOffset); };
         TextArea.TextEntered += _completion.OnTextEntered;
-        TextArea.SelectionChanged += (_, _) => { if (Leads) ViewModel?.UpdateSelection(SelectionStart, SelectionLength); };
+        TextArea.SelectionChanged += (_, _) =>
+        {
+            if (Leads) ViewModel?.UpdateSelection(SelectionStart, SelectionLength, (TextArea.Selection as RectangleSelection)?.Length);
+        };
         TextArea.GotKeyboardFocus += (_, _) => TakeLead();
         PreviewMouseRightButtonDown += (_, e) =>
         {

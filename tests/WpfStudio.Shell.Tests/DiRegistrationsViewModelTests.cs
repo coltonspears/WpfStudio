@@ -240,6 +240,7 @@ public sealed class DiRegistrationsViewModelTests
         var model = new DiRegistrationsViewModel(host);
         var first = model.OpenCommand.ExecuteAsync(null);
         Assert.True(model.IsBusy);
+        Assert.Equal("All projects", model.SelectedProject?.Label);
         model.CloseCommand.Execute(null);
         await first;
         Assert.False(model.IsBusy);

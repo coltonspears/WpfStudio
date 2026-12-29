@@ -137,15 +137,36 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
     public int SelectionStart { get; private set; }
     public int SelectionLength { get; private set; }
     public string SelectedText => State.Content.Substring(Math.Clamp(SelectionStart, 0, State.Content.Length), Math.Clamp(SelectionLength, 0, State.Content.Length - Math.Clamp(SelectionStart, 0, State.Content.Length)));
-    public void UpdateSelection(int start, int length)
+
+    /// <summary>How much is selected, as the status bar says it beside the caret's place; empty when nothing is.</summary>
+    [ObservableProperty]
+    public partial string SelectionSize { get; private set; } = "";
+
+    /// <param name="inBox">For a selected box, the characters inside it; the range reaches from its first to its last corner.</param>
+    public void UpdateSelection(int start, int length, int? inBox = null)
     {
         if (SelectionStart != start || SelectionLength != length)
         {
             Interlocked.Increment(ref _selectionRevision);
             ClearQuickFixes();
         }
-        SelectionStart = start; SelectionLength = length; ContextChanged?.Invoke();
+        SelectionStart = start; SelectionLength = length;
+        SelectionSize = SizeOfSelection(inBox);
+        ContextChanged?.Invoke();
     }
+
+    /// <summary>A line break counts as one character, and a selection that ends with one does not reach into the next line.</summary>
+    private string SizeOfSelection(int? inBox)
+    {
+        string text = State.Content;
+        int start = Math.Clamp(SelectionStart, 0, text.Length);
+        var selected = text.AsSpan(start, Math.Clamp(SelectionLength, 0, text.Length - start));
+        if (selected.IsEmpty) return "";
+        int lines = selected.Count('\n') + (selected[^1] == '\n' && inBox is null ? 0 : 1);
+        int characters = inBox ?? selected.Length - selected.Count("\r\n");
+        return lines == 1 ? $"({characters:N0} selected)" : $"({lines:N0} lines, {characters:N0} selected)";
+    }
+
     internal long QuickFixContextRevision => Volatile.Read(ref _quickFixContextRevision);
     internal long SelectionRevision => Volatile.Read(ref _selectionRevision);
     public event Action<int>? BreakpointRequested;

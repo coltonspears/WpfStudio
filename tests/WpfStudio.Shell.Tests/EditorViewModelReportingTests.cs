@@ -26,6 +26,25 @@ public sealed class EditorViewModelReportingTests
     }
 
     [Theory]
+    [InlineData(0, 0, null, "")]
+    [InlineData(1, 2, null, "(2 selected)")]
+    [InlineData(0, 5, null, "(4 selected)")] // A whole line with its break, which is one character here.
+    [InlineData(1, 6, null, "(2 lines, 5 selected)")]
+    [InlineData(0, 10, null, "(2 lines, 8 selected)")]
+    [InlineData(0, 12, 4, "(3 lines, 4 selected)")]
+    [InlineData(0, 10, 2, "(3 lines, 2 selected)")] // A box whose last corner is at the start of a line.
+    [InlineData(5, 900, null, "(2 lines, 9 selected)")] // More than there is, as while the text is being replaced.
+    public async Task TheSizeOfTheSelectionIsSaid(int start, int length, int? inBox, string expected)
+    {
+        await using var workspace = new WorkspaceClient();
+        using var model = Model(workspace, Path.Combine(Path.GetTempPath(), "Selected.cs"), "one\r\ntwo\r\nthree");
+
+        model.UpdateSelection(start, length, inBox);
+
+        Assert.Equal(expected, model.SelectionSize);
+    }
+
+    [Theory]
     [InlineData("one\ntwo\nthree")]
     [InlineData("one\r\ntwo\r\n\r\nfour\r\n")]
     [InlineData("one\rtwo\r\nthree\n\rfour")]
