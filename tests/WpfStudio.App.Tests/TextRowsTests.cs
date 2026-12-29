@@ -57,6 +57,13 @@ public sealed class TextRowsTests
         Assert.Equal(view.DefaultLineHeight, place.Height, 1);
         Assert.Equal(line.VisualTop + line.Height - view.VerticalOffset, place.Bottom, 1);
 
+        // So is the whole line, which is what the caret's line is highlighted by. A line without such a row is taken whole.
+        var row = TextRows.OfLine(view, line);
+        Assert.Equal(place.Top, row.Top, 1);
+        Assert.Equal(place.Bottom, row.Bottom, 1);
+        Assert.Equal(view.ActualWidth, row.Width);
+        Assert.Equal(view.GetVisualLine(1).Height, TextRows.OfLine(view, view.GetVisualLine(1)).Height);
+
         // The control stands on the line's baseline, not at its top.
         double top = chip.TranslatePoint(default, view).Y;
         Assert.Equal(line.VisualTop - view.VerticalOffset + line.TextLines[0].Baseline, top + 8, 1);

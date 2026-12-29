@@ -14,6 +14,14 @@ internal static class TextRows
     public static IEnumerable<Rect> Of(TextView view, ISegment segment) =>
         BackgroundGeometryBuilder.GetRectsForSegment(view, segment).Select(place => WithoutRowAbove(view, place));
 
+    /// <summary>The place of a whole line across the view, all its rows when it is wrapped.</summary>
+    public static Rect OfLine(TextView view, VisualLine line)
+    {
+        double above = line.TextLines[0].Height - view.DefaultLineHeight;
+        if (above <= 1) above = 0;
+        return new Rect(0, line.VisualTop + above - view.VerticalOffset, view.ActualWidth, line.Height - above);
+    }
+
     /// <summary>Adds selected text to a shape. Between its lines the shape stays closed, so only the first leaves out the row above it.</summary>
     public static void AddSelected(BackgroundGeometryBuilder shape, TextView view, ISegment segment, bool toLineEnds = false)
     {
