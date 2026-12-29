@@ -59,7 +59,8 @@
     <Button c:ToolbarRow.GivesWay="4" Content="Record" c:Ui.Icon="Record" Command="{Binding StartCommand}" Style="{StaticResource AccentButton}" Margin="6,0,2,0"
      ToolTip="Record the selected process: every thread's stack a thousand times a second, plus garbage collections, exceptions, lock waits, allocations and activities. The process keeps running."/>
     <ToggleButton x:Name="LaunchButton" c:ToolbarRow.GivesWay="3" Content="Start a program" c:Ui.Icon="Play" Style="{StaticResource ToolbarToggle}" IsEnabled="{Binding IsIdle}" Foreground="{DynamicResource TextBrush}"
-     ToolTip="Start a program under the profiler, so that its startup is recorded from the first instruction"/>
+     ToolTip="Start a program under the profiler, so that its startup is recorded from the first instruction"
+     IsHitTestVisible="{Binding IsChecked, RelativeSource={RelativeSource Self}, Converter={StaticResource Not}}"/>
     <Popup IsOpen="{Binding IsChecked, ElementName=LaunchButton}" PlacementTarget="{Binding ElementName=LaunchButton}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
      <Border Style="{StaticResource MenuCard}" MinWidth="250" ButtonBase.Click="CloseMenus">
       <StackPanel>
@@ -82,7 +83,8 @@
     <Button c:ToolbarRow.GivesWay="2" Content="Open trace…" c:Ui.Icon="FolderOpen" Style="{StaticResource ToolbarButton}" Command="{Binding OpenTraceCommand}" ToolTip="Open a trace file: a .nettrace recorded here, by dotnet-trace or by an agent, or an .etl recorded here or by PerfView"/>
     <FrameworkElement c:ToolbarRow.Fills="True"/>
     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-     <ToggleButton x:Name="ExportButton" Style="{StaticResource IconButton}" c:Ui.Icon="Export" IsEnabled="{Binding HasTrace}" ToolTip="Save or export the shown trace" AutomationProperties.Name="Export trace"/>
+     <ToggleButton x:Name="ExportButton" Style="{StaticResource IconButton}" c:Ui.Icon="Export" IsEnabled="{Binding HasTrace}" ToolTip="Save or export the shown trace" AutomationProperties.Name="Export trace"
+      IsHitTestVisible="{Binding IsChecked, RelativeSource={RelativeSource Self}, Converter={StaticResource Not}}"/>
      <Popup IsOpen="{Binding IsChecked, ElementName=ExportButton}" PlacementTarget="{Binding ElementName=ExportButton}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
       <Border Style="{StaticResource MenuCard}" MinWidth="230" ButtonBase.Click="CloseMenus">
        <StackPanel>

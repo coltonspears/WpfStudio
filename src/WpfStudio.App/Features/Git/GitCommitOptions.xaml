@@ -21,7 +21,8 @@
    </Button.ToolTip>
   </Button>
   <ToggleButton x:Name="More" IsChecked="{Binding IsCommitMenuOpen}" Style="{StaticResource ToolbarToggle}" c:Ui.Icon="ChevronDown" Width="30"
-                ToolTip="Amend, reuse a message, undo the last commit, fix up an earlier one" AutomationProperties.Name="More ways to commit"/>
+                ToolTip="Amend, reuse a message, undo the last commit, fix up an earlier one" AutomationProperties.Name="More ways to commit"
+                IsHitTestVisible="{Binding IsChecked, RelativeSource={RelativeSource Self}, Converter={StaticResource Not}}"/>
   <Popup IsOpen="{Binding IsCommitMenuOpen}" PlacementTarget="{Binding ElementName=More}" Placement="Bottom" VerticalOffset="4" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
    <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource StrongBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12" Margin="8,0,8,12" Width="320"
            Effect="{StaticResource PopupShadow}">

@@ -245,7 +245,8 @@
     </Popup>
     <c:ToolbarRow>
      <ToggleButton x:Name="BranchPicker" IsChecked="{Binding IsBranchPickerOpen}" c:ToolbarRow.Fills="True" MinWidth="190" MaxWidth="360" HorizontalAlignment="Left" Style="{StaticResource ToolbarToggle}" c:Ui.Icon="Git" Height="32" Padding="8,0,8,0"
-                   IsEnabled="{Binding HasRepository}" ToolTip="{Binding Branch, StringFormat={}{0}: switch or create a branch}" AutomationProperties.Name="Branch">
+                   IsEnabled="{Binding HasRepository}" ToolTip="{Binding Branch, StringFormat={}{0}: switch or create a branch}" AutomationProperties.Name="Branch"
+                   IsHitTestVisible="{Binding IsChecked, RelativeSource={RelativeSource Self}, Converter={StaticResource Not}}">
       <DockPanel>
        <c:Glyph DockPanel.Dock="Right" Kind="ChevronDown" Width="12" Height="12" Margin="6,1,0,0" VerticalAlignment="Center"/>
        <TextBlock Text="{Binding Branch}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
