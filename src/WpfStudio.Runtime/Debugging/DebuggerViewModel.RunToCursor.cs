@@ -60,7 +60,7 @@ public sealed partial class DebuggerViewModel
         if (runToCursor.Target is not { } target || !target.IsIn(path)) return;
         if (own is not null) runToCursor.Bound(own.Id, own.Line, own.Verified);
         else if (enabled.FirstOrDefault(item => item.Line == target.Line && item.Condition.Length == 0) is { } standIn)
-            runToCursor.Bound(standIn.AdapterId, standIn.BoundLine ?? 0, standIn.Status == "Bound");
+            runToCursor.Bound(standIn.AdapterId, standIn.BoundProgramLine ?? 0, standIn.Status == "Bound");
     }
 
     /// <summary>Any stop that is shown ends Run to cursor: at its line it arrived, anywhere else it gave way, as in Visual Studio.</summary>

@@ -5,6 +5,8 @@ using System.Text;
 using System.Text.Json;
 using WpfStudio.Contracts.Debugging;
 using WpfStudio.Core.IO;
+using WpfStudio.Core.Projects;
+using WpfStudio.Core.Text;
 
 namespace WpfStudio.Runtime.Debugging;
 
@@ -36,13 +38,74 @@ public sealed class BreakpointStore(string? directory = null)
     /// <summary>The breakpoint a stop belongs to: the adapter's ids when it reports them, or else the source line it bound to.</summary>
     public BreakpointViewModel? FindHit(IReadOnlySet<int> ids, string path, int line) =>
         Breakpoints.FirstOrDefault(b => b.Enabled && b.AdapterId is { } id && ids.Contains(id))
-        ?? Breakpoints.FirstOrDefault(b => b.Enabled && (b.BoundLine ?? b.Line) == line && string.Equals(b.Path, path, StringComparison.OrdinalIgnoreCase));
+        ?? Breakpoints.FirstOrDefault(b => b.Enabled && (b.BoundProgramLine ?? b.ProgramLine) == line && string.Equals(b.Path, path, StringComparison.OrdinalIgnoreCase));
 
     public IEnumerable<BreakpointViewModel> Matching(DapBreakpoint changed) =>
-        Breakpoints.Where(x => changed.Id is not null && x.AdapterId == changed.Id || x.Line == changed.Line && string.Equals(x.Path, changed.SourcePath, StringComparison.OrdinalIgnoreCase));
+        Breakpoints.Where(x => changed.Id is not null && x.AdapterId == changed.Id || x.ProgramLine == changed.Line && string.Equals(x.Path, changed.SourcePath, StringComparison.OrdinalIgnoreCase));
 
-    public void ResetForSession() { foreach (var breakpoint in Breakpoints) { breakpoint.HitCount = 0; breakpoint.AdapterId = null; breakpoint.BoundLine = null; } }
-    public void MarkPending() { foreach (var breakpoint in Breakpoints) breakpoint.Status = "Pending"; foreach (var function in FunctionBreakpoints) function.Status = "Pending"; }
+    /// <summary>
+    /// The text of a file changed from <paramref name="before"/> to <paramref name="after"/>: its breakpoints stay with their
+    /// lines, and of two that meet on one line the first is kept. While a program is <paramref name="running"/> it keeps the
+    /// lines it was built with.
+    /// </summary>
+    public BreakpointMoves Follow(string path, string before, string after, bool running)
+    {
+        var inFile = Breakpoints.Where(item => string.Equals(item.Path, path, StringComparison.OrdinalIgnoreCase)).ToArray();
+        if (inFile.Length == 0) return BreakpointMoves.None;
+        var lines = LineAnchors.Follow(before, after, inFile.Select(item => item.Line).ToArray());
+        int lineCount = after.AsSpan().Count('\n') + 1;
+        var taken = new HashSet<int>();
+        var moves = BreakpointMoves.None;
+        for (int index = 0; index < inFile.Length; index++)
+        {
+            int line = Math.Clamp(lines[index], 1, lineCount);
+            if (!taken.Add(line))
+            {
+                Breakpoints.Remove(inFile[index]);
+                moves |= BreakpointMoves.Joined;
+            }
+            else if (line != inFile[index].Line)
+            {
+                inFile[index].MoveTo(line, running);
+                moves |= BreakpointMoves.Moved;
+            }
+        }
+        return moves;
+    }
+
+    /// <summary>Files were renamed or moved: their breakpoints go with them. True when there were any.</summary>
+    public bool FollowMoves(IReadOnlyList<FileMove> moves)
+    {
+        bool any = false;
+        foreach (var breakpoint in Breakpoints)
+        {
+            if (FileMoves.Follow(breakpoint.Path, moves) is not { } target) continue;
+            breakpoint.Path = target;
+            any = true;
+        }
+        return any;
+    }
+
+    public void ResetForSession()
+    {
+        foreach (var breakpoint in Breakpoints)
+        {
+            breakpoint.HitCount = 0;
+            breakpoint.AdapterId = null;
+            breakpoint.BoundLine = null;
+            breakpoint.ForgetProgram();
+        }
+    }
+
+    public void MarkPending()
+    {
+        foreach (var breakpoint in Breakpoints)
+        {
+            breakpoint.Status = "Pending";
+            breakpoint.ForgetProgram();
+        }
+        foreach (var function in FunctionBreakpoints) function.Status = "Pending";
+    }
 
     /// <summary>Replaces the contents with the workspace's saved state. Throws <see cref="IOException"/> or <see cref="JsonException"/> when that cannot be read, leaving them empty.</summary>
     public async Task LoadAsync(string workspacePath)
@@ -87,4 +150,15 @@ public sealed class BreakpointStore(string? directory = null)
     }
 
     private sealed record DebugWorkspaceState(SourceBreakpoint[] Breakpoints, string[] Watches, ExceptionBreakSettings? Exceptions = null, FunctionBreakpoint[]? Functions = null);
+}
+
+/// <summary>What an edit did to a file's breakpoints.</summary>
+[Flags]
+public enum BreakpointMoves
+{
+    None = 0,
+    /// <summary>At least one is on another line now.</summary>
+    Moved = 1,
+    /// <summary>Two came to be on one line, and one of them is gone.</summary>
+    Joined = 2
 }

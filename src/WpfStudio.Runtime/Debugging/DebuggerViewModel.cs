@@ -238,7 +238,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
         applyingBreakpoints++;
         try
         {
-            var answers = await client.SetBreakpointsAsync(path, temporary is null ? items.Select(x => x.ToModel()) : [.. items.Select(x => x.ToModel()), temporary]);
+            var answers = await client.SetBreakpointsAsync(path, temporary is null ? items.Select(x => x.ToRequest()) : [.. items.Select(x => x.ToRequest()), temporary]);
             foreach (var (item, answer) in items.Zip(answers)) item.Apply(answer);
             BindRunToCursor(path, items, temporary is null ? null : answers.ElementAtOrDefault(items.Length));
         }

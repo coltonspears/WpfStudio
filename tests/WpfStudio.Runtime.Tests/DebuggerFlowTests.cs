@@ -54,6 +54,22 @@ public sealed class DebuggerFlowTests
     });
 
     [Fact]
+    public Task ABreakpointMovedByAnEditIsStillAskedForWhereTheProgramHasIt() => WithAttachedModelAsync("debug-step", async model =>
+    {
+        var breakpoint = model.Breakpoints.Single();
+        await Until(() => breakpoint.BoundLine == 13);
+        var text = string.Join("\n", Enumerable.Range(1, 20));
+        Assert.True(model.FollowEdit(Source, text, "new\nlines\n" + text));
+        Assert.Equal((14, 15), (breakpoint.Line, breakpoint.BoundLine));
+
+        // Asked again, as after any change to the file's breakpoints, the adapter binds the same place.
+        breakpoint.BoundLine = null;
+        await model.ApplyBreakpointsCommand.ExecuteAsync(null);
+        await Until(() => breakpoint.BoundLine is not null);
+        Assert.Equal((14, 15, 13), (breakpoint.Line, breakpoint.BoundLine, breakpoint.BoundProgramLine));
+    });
+
+    [Fact]
     public Task VariablesExpandInPagesOfTwoHundred() => WithAttachedModelAsync("debug-step", async model =>
     {
         await Until(() => model.Locals.Count == 2);

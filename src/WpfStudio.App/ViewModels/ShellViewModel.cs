@@ -67,6 +67,7 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         _updateLauncher = tools.UpdateLauncher; Updates = new(tools.Updates, this, dispatcher);
         OutputLogs = new(location => GuardAsync(() => NavigateAsync(location.Path, location.Line, location.Column)));
         Explorer = new(this, Projects, _desktop, _clipboard); WpfExplorer = new(); AutoSave = new(this, store, Editor, dispatcher, messenger); Breakpoints = new(this, Debugger, messenger);
+        InitializeLineFollowing();
         // The group picker and the breakpoint settings are overlays as well, which the designer's native preview must not cover.
         FileGroups.Picker.PropertyChanged += OverlayFormChanged; Breakpoints.Settings.PropertyChanged += OverlayFormChanged;
         Images = new(dispatcher, tools.WatchOpenDocuments, path => RelatedFileLocator.LocationFor(path, WorkspaceRoot), ReportBackgroundFault, _lifetime.Token);

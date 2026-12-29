@@ -59,7 +59,11 @@ public sealed partial class BreakpointEditingViewModel : ObservableObject, IDisp
         foreach (var added in _debugger.Breakpoints.Where(b => !_observed.Contains(b))) { added.PropertyChanged += BreakpointChanged; _observed.Add(added); }
         RefreshMarkers();
     }
-    private void BreakpointChanged(object? sender, PropertyChangedEventArgs e) => RefreshMarkers();
+    private void BreakpointChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        // An edit can move many at once; whoever moves them refreshes the markers once.
+        if (e.PropertyName is not (nameof(BreakpointViewModel.Line) or nameof(BreakpointViewModel.Path))) RefreshMarkers();
+    }
 
     /// <summary>Rebuilds every open editor's breakpoint margin from the debugger's list; call after opening a document.</summary>
     public void RefreshMarkers()

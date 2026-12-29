@@ -7,6 +7,7 @@ using WpfStudio.App.Services;
 using WpfStudio.Contracts;
 using WpfStudio.Core.IO;
 using WpfStudio.Core;
+using WpfStudio.Core.Projects;
 using WpfStudio.Core.Text;
 
 namespace WpfStudio.App.Features.Workbench;
@@ -142,6 +143,20 @@ public sealed partial class BookmarksViewModel : ObservableObject, IDisposable
         if (!changed) return;
         Resort();
         Touched(path);
+    }
+
+    /// <summary>Files were renamed or moved: their bookmarks go with them.</summary>
+    public void FollowMoves(IReadOnlyList<FileMove> moves)
+    {
+        var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var entry in Items.ToArray())
+        {
+            if (FileMoves.Follow(entry.Path, moves) is not { } target) continue;
+            Items.Remove(entry);
+            Insert(new BookmarkEntry(target, entry.Line, entry.Label) { LineText = entry.LineText });
+            paths.Add(target);
+        }
+        foreach (var path in paths) Touched(path);
     }
 
     [RelayCommand] private Task NavigateAsync(BookmarkEntry? entry) => entry is null ? Task.CompletedTask : _host.GuardAsync(() => GoToAsync(entry));

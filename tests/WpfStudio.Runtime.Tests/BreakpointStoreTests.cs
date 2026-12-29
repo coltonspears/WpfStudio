@@ -213,6 +213,56 @@ public sealed class BreakpointStoreTests : IDisposable
     }
 
     [Fact]
+    public void BreakpointsStayWithTheirStatementsWhileARunningProgramKeepsItsLines()
+    {
+        const string before = "one\ntwo\nthree\nfour\n", after = "zero\none\ntwo\nmore\nthree\nfour\n";
+        var store = new BreakpointStore(directory);
+        store.Toggle(@"C:\a.cs", 1);
+        store.Toggle(@"C:\a.cs", 3);
+        store.Toggle(@"C:\b.cs", 3);
+        var third = store.Breakpoints[1];
+        third.Apply(new DapBreakpoint(null, true, null, 4, null));
+
+        Assert.Equal(BreakpointMoves.Moved, store.Follow(@"C:\A.cs", before, after, running: true));
+        Assert.Equal([2, 5, 3], store.Breakpoints.Select(item => item.Line));
+        Assert.Equal((3, 6, 4), (third.ProgramLine, third.BoundLine, third.BoundProgramLine));
+        Assert.Equal(3, third.ToRequest().Line);
+        Assert.Equal(5, third.ToModel().Line);
+        // The program stops where it was built to, and answers in its own lines.
+        Assert.Same(third, store.FindHit(new HashSet<int>(), @"C:\a.cs", 4));
+        third.ApplyChange(new DapBreakpoint(null, true, null, 3, @"C:\a.cs"));
+        Assert.Equal(5, third.BoundLine);
+        Assert.Equal([third], store.Matching(new DapBreakpoint(null, true, null, 3, @"C:\a.cs")));
+
+        store.MarkPending();
+        Assert.Equal(5, third.ProgramLine);
+        Assert.Equal(BreakpointMoves.None, store.Follow(@"C:\a.cs", after, after + "five\n", running: false));
+    }
+
+    [Fact]
+    public void OfTwoBreakpointsWhoseLinesBecomeOneTheFirstIsKept()
+    {
+        var store = new BreakpointStore(directory);
+        store.Toggle(@"C:\a.cs", 2);
+        store.Toggle(@"C:\a.cs", 3);
+        store.Breakpoints[0].Condition = "kept";
+        Assert.True(store.Follow(@"C:\a.cs", "one\ntwo\nthree\nfour\n", "one\nfour\n", running: false).HasFlag(BreakpointMoves.Joined));
+        var left = Assert.Single(store.Breakpoints);
+        Assert.Equal(("kept", 2), (left.Condition, left.Line));
+    }
+
+    [Fact]
+    public void BreakpointsGoWithARenamedFile()
+    {
+        var store = new BreakpointStore(directory);
+        store.Toggle(@"C:\work\Order.cs", 4);
+        store.Toggle(@"C:\work\Other.cs", 4);
+        Assert.True(store.FollowMoves([new(@"C:\work\Order.cs", @"C:\work\Invoice.cs", false)]));
+        Assert.Equal([@"C:\work\Invoice.cs", @"C:\work\Other.cs"], store.Files);
+        Assert.False(store.FollowMoves([new(@"C:\work\Order.cs", @"C:\work\Again.cs", false)]));
+    }
+
+    [Fact]
     public void AChangeMatchesByIdOrBySourceLine()
     {
         var store = new BreakpointStore(directory);
