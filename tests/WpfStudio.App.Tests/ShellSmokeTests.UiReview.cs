@@ -215,6 +215,14 @@ public sealed partial class ShellSmokeTests
         ReviewStep Step(string name, ICommand open, object? parameter = null) => new(name, () => { if (open.CanExecute(parameter)) open.Execute(parameter); }, () => EscapeOverlays(window),
             // What an overlay reads once it is open is part of its picture.
             () => !Descendants<TextBlock>(window).Any(block => block.IsVisible && block.Text.StartsWith("Reading ", StringComparison.Ordinal) && block.Text.EndsWith('…')));
+        // What is done all day long. The second time is the one that counts: nothing is made for the first time then.
+        foreach (string time in new[] { "", " again" })
+        {
+            foreach (var (tab, number) in shell.Documents.Select((tab, index) => (tab, index + 1)).ToArray())
+                yield return new($"Tab {number} {tab.FileName}{time}", () => shell.OpenDocumentAsync(tab.State.Path).Forget(_ => { }), () => { });
+            yield return new("Tab folded" + time, () => shell.ActiveDocument?.SetAllFolded(true), () => shell.ActiveDocument?.SetAllFolded(false));
+            yield return new("Tab other theme" + time, () => shell.ToggleThemeCommand.Execute(null), () => { });
+        }
         yield return new("Full screen", () => shell.IsFullScreen = true, () => shell.IsFullScreen = false);
         yield return new("Tool panes away", () => shell.ToggleToolPanesCommand.Execute(null), () => shell.ToggleToolPanesCommand.Execute(null));
         yield return new("Find in selection", () =>

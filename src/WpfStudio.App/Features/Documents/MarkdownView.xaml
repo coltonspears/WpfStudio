@@ -88,6 +88,6 @@
   </UserControl.Resources>
   <FlowDocumentScrollViewer x:Name="Viewer" IsToolBarVisible="False" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" BorderThickness="0" Padding="0"
                             Background="Transparent" FocusVisualStyle="{x:Null}" AutomationProperties.Name="Preview">
-    <FlowDocument x:Name="Page" FontFamily="{StaticResource UiFont}" FontSize="14" Foreground="{DynamicResource TextBrush}" Background="Transparent" TextAlignment="Left" PagePadding="30,20,30,28" IsHyphenationEnabled="False" />
+    <FlowDocument x:Name="Page" FontFamily="{DynamicResource UiFont}" FontSize="14" Foreground="{DynamicResource TextBrush}" Background="Transparent" TextAlignment="Left" PagePadding="30,20,30,28" IsHyphenationEnabled="False" />
   </FlowDocumentScrollViewer>
 </UserControl>
