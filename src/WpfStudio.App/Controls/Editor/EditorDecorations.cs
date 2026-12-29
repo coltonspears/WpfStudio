@@ -41,8 +41,7 @@ internal sealed class SemanticColorizer : DocumentColorizingTransformer
         }
     }
     // Locals and namespaces keep the text colour.
-    private static bool IsColoured(string kind) => kind is "Type" or "Interface" or "Enum" or "TypeParameter" or "Method"
-        or "Property" or "Field" or "Event" or "Constant" or "EnumMember" or "Parameter";
+    private static bool IsColoured(string kind) => kind is not ("Local" or "Namespace");
     private static string KeyOf(string kind) => kind switch
     {
         "Type" => "SyntaxType",
@@ -51,6 +50,7 @@ internal sealed class SemanticColorizer : DocumentColorizingTransformer
         "TypeParameter" => "SyntaxTypeParameter",
         "Method" => "SyntaxMethod",
         "Parameter" => "SyntaxParameter",
+        "Escape" => "SyntaxNumber",
         _ => "SyntaxMember"
     };
 }

@@ -486,6 +486,7 @@ Closing a modified SQL script prompts to save, discard, or cancel. Saving an ope
 | Show terminal | Ctrl+` |
 | Settings | Ctrl+, |
 | Full screen | Alt+Shift+Enter |
+| Enlarge the tool pane in use, or give it its size back | Ctrl+Shift+' |
 | Hide or show the tool panes | Ctrl+Shift+F12 |
 | Save without formatting | Ctrl+K, Ctrl+Shift+S |
 | Comment / uncomment the selected lines | Ctrl+K, Ctrl+C / Ctrl+K, Ctrl+U |

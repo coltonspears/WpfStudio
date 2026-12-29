@@ -392,6 +392,7 @@ public sealed partial class ShellViewModel
         yield return Command("View", "Reset zoom", Editor.ResetZoomCommand, icon: "ActualSize", detail: "The default editor font size");
         yield return Command("View", "Full screen", ToggleFullScreenCommand, shortcut: "Shift+Alt+Enter", icon: "Expand", detail: "The window over the whole screen, taskbar included; again to go back");
         yield return Command("View", "Hide or show the tool panes", ToggleToolPanesCommand, shortcut: "Ctrl+Shift+F12", icon: "Sidebar", detail: "Leaves the whole window to the editor; again to bring the same panes back");
+        yield return Command("View", "Enlarge or restore the tool pane", TogglePaneRoomCommand, shortcut: "Ctrl+Shift+'", icon: "Expand", detail: "Gives the pane in use most of the window; again to give it back");
         yield return Command("View", StickyScroll.IsEnabled ? "Hide sticky scroll" : "Show sticky scroll", StickyScroll.ToggleCommand, icon: "Pin", detail: "Pin the headers of the classes, members and XAML elements you are scrolling through");
         yield return Command("Tools", "Reload workspace", ReloadWorkspaceCommand, icon: "Refresh");
         foreach (var entry in ProjectViewCommands()) yield return entry;

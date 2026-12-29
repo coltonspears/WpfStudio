@@ -2,6 +2,7 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:ad="clr-namespace:AvalonDock;assembly=AvalonDock"
                     xmlns:adc="clr-namespace:AvalonDock.Controls;assembly=AvalonDock"
+                    xmlns:b="clr-namespace:WpfStudio.App.Behaviors"
                     xmlns:c="clr-namespace:WpfStudio.App.Controls">
  <!-- Studio docking templates. Merged after the VS2013 theme so these implicit styles win,
       while behaviour (drag, float, auto-hide, context menus) stays with AvalonDock controls. -->
@@ -200,6 +201,7 @@
         <ColumnDefinition Width="Auto"/>
         <ColumnDefinition Width="Auto"/>
         <ColumnDefinition Width="Auto"/>
+        <ColumnDefinition Width="Auto"/>
        </Grid.ColumnDefinitions>
        <adc:DropDownControlArea VerticalAlignment="Stretch"
                                 DropDownContextMenu="{Binding Model.Root.Manager.AnchorableContextMenu, RelativeSource={RelativeSource TemplatedParent}}"
@@ -215,13 +217,17 @@
                            DropDownContextMenuDataContext="{Binding LayoutItem, RelativeSource={RelativeSource TemplatedParent}}">
         <c:Glyph Kind="More" Width="14" Height="14"/>
        </adc:DropDownButton>
-       <Button x:Name="PART_AutoHidePin" Grid.Column="2" Width="22" Height="22" Margin="2,0,0,0" VerticalAlignment="Center"
+       <Button x:Name="Room" Grid.Column="2" Width="22" Height="22" Margin="2,0,0,0" VerticalAlignment="Center" AutomationProperties.Name="Enlarge the pane"
+               Style="{StaticResource DockGlyphButton}" ToolTip="Enlarge (Ctrl+Shift+')" b:PaneRoom.Toggles="{Binding Model, RelativeSource={RelativeSource TemplatedParent}}">
+        <c:Glyph x:Name="RoomGlyph" Kind="Expand" Width="14" Height="14"/>
+       </Button>
+       <Button x:Name="PART_AutoHidePin" Grid.Column="3" Width="22" Height="22" Margin="2,0,0,0" VerticalAlignment="Center"
                Style="{StaticResource DockGlyphButton}" ToolTip="Auto hide"
                Command="{Binding LayoutItem.AutoHideCommand, RelativeSource={RelativeSource TemplatedParent}}"
                Visibility="{Binding IsEnabled, RelativeSource={RelativeSource Self}, Mode=OneWay, Converter={StaticResource DockBoolVisibility}}">
         <c:Glyph x:Name="PinGlyph" Kind="Pin" Width="14" Height="14"/>
        </Button>
-       <Button x:Name="PART_HidePin" Grid.Column="3" Width="22" Height="22" Margin="2,0,0,0" VerticalAlignment="Center"
+       <Button x:Name="PART_HidePin" Grid.Column="4" Width="22" Height="22" Margin="2,0,0,0" VerticalAlignment="Center"
                Style="{StaticResource DockGlyphButton}" ToolTip="Hide"
                Command="{Binding LayoutItem.HideCommand, RelativeSource={RelativeSource TemplatedParent}}"
                Visibility="{Binding IsEnabled, RelativeSource={RelativeSource Self}, Mode=OneWay, Converter={StaticResource DockBoolVisibility}}">
@@ -230,7 +236,16 @@
       </Grid>
      </Border>
      <ControlTemplate.Triggers>
+      <DataTrigger Binding="{Binding Model.Parent.(b:PaneRoom.IsEnlarged), RelativeSource={RelativeSource Self}, FallbackValue=False}" Value="True">
+       <Setter TargetName="RoomGlyph" Property="Kind" Value="Collapse"/>
+       <Setter TargetName="Room" Property="ToolTip" Value="Back to its size (Ctrl+Shift+')"/>
+       <Setter TargetName="Room" Property="AutomationProperties.Name" Value="Give the pane its size back"/>
+      </DataTrigger>
+      <DataTrigger Binding="{Binding Model.IsFloating, RelativeSource={RelativeSource Self}}" Value="True">
+       <Setter TargetName="Room" Property="Visibility" Value="Collapsed"/>
+      </DataTrigger>
       <DataTrigger Binding="{Binding Model.IsAutoHidden, RelativeSource={RelativeSource Self}}" Value="True">
+       <Setter TargetName="Room" Property="Visibility" Value="Collapsed"/>
        <Setter TargetName="PinGlyph" Property="LayoutTransform">
         <Setter.Value><RotateTransform Angle="90"/></Setter.Value>
        </Setter>

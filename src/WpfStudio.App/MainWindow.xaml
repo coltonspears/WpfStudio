@@ -82,6 +82,7 @@
     <KeyBinding Key="H" Modifiers="Control+Alt" Command="{Binding FindCallersCommand}" />
     <KeyBinding Key="F12" Modifiers="Control+Alt" Command="{Binding ShowTypeHierarchyCommand}" />
     <KeyBinding Key="F12" Modifiers="Control+Shift" Command="{Binding ToggleToolPanesCommand}" />
+    <KeyBinding Key="OemQuotes" Modifiers="Control+Shift" Command="{Binding TogglePaneRoomCommand}" />
     <KeyBinding Key="Return" Modifiers="Alt+Shift" Command="{Binding ToggleFullScreenCommand}" />
     <KeyBinding Key="PageDown" Modifiers="Control+Alt" Command="{Binding NextMemberCommand}" />
     <KeyBinding Key="PageUp" Modifiers="Control+Alt" Command="{Binding PreviousMemberCommand}" />

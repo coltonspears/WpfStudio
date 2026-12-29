@@ -79,7 +79,7 @@ public static class ReleaseNoteCatalog
         ]),
         new("2026-12-29", "More room for code",
         [
-            "Alt+Shift+Enter shows WpfStudio full screen, and Ctrl+Shift+F12 puts the tool panes away and brings them back.",
+            "Alt+Shift+Enter shows WpfStudio full screen, and Ctrl+Shift+F12 puts the tool panes away and brings them back. The arrows in a pane's title, or Ctrl+Shift+', give that pane most of the window for a while.",
             "Toolbars drop their labels when a pane is narrow instead of cutting them off, and a pane that needed more height gives it back afterwards.",
             "Problems can be grouped by file, project or code, and Output has a log of its own for each kind of operation.",
             "The taskbar button shows that a build is running and that it failed, and its menu lists your recent solutions.",

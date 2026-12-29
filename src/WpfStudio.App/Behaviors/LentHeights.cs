@@ -48,6 +48,9 @@ internal sealed class LentHeights(Func<double> available)
         if (!Stands(group, wanted)) group.DockHeight = new GridLength(wanted);
     }
 
+    /// <summary>The height the group has when nothing is lent to it.</summary>
+    public GridLength OwnHeight(LayoutAnchorablePane group) => _lent.TryGetValue(group, out var loan) && Stands(group, loan.Given) ? loan.Before : group.DockHeight;
+
     private static bool Stands(LayoutAnchorablePane group, double height) => group.DockHeight.IsAbsolute && Math.Abs(group.DockHeight.Value - height) < 1;
 
     private void Forget(LayoutAnchorablePane group)

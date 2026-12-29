@@ -421,6 +421,7 @@ public sealed partial class ShellSmokeTests
             shell.Debugger.Watches.Clear();
             shell.Debugger.SelectedTab = 0;
         });
+        yield return new("Pane enlarged", () => shell.TogglePaneRoomCommand.Execute(null), () => shell.TogglePaneRoomCommand.Execute(null));
         yield return new("Full screen", () => shell.IsFullScreen = true, () => shell.IsFullScreen = false);
         yield return new("Tool panes away", () => shell.ToggleToolPanesCommand.Execute(null), () => shell.ToggleToolPanesCommand.Execute(null));
         yield return new("Find in selection", () =>

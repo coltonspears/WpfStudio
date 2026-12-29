@@ -26,6 +26,7 @@ public static class EditorDecorations
         [ClassificationTypeNames.EventName] = "Event", [ClassificationTypeNames.ConstantName] = "Constant",
         [ClassificationTypeNames.EnumMemberName] = "EnumMember", [ClassificationTypeNames.ParameterName] = "Parameter",
         [ClassificationTypeNames.LocalName] = "Local", [ClassificationTypeNames.NamespaceName] = "Namespace",
+        [ClassificationTypeNames.StringEscapeCharacter] = "Escape",
     };
 
     public static async Task<IReadOnlyList<SemanticSpan>> ClassifyAsync(Document document, CancellationToken cancellationToken)

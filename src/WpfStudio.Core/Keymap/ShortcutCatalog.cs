@@ -122,6 +122,7 @@ public static class ShortcutCatalog
         ["ToggleEditorOptionCommand:WordWrap"] = ("View", "Word wrap"),
         ["ToggleEditorOptionCommand:ShowWhitespace"] = ("View", "White space"),
         ["ToggleFullScreenCommand"] = ("View", "Full screen"),
+        ["TogglePaneRoomCommand"] = ("View", "Enlarge or restore the tool pane"),
         ["ToggleToolPanesCommand"] = ("View", "Hide or show the tool panes"),
         ["NextMemberCommand"] = ("Code", "Next member"),
         ["PreviousMemberCommand"] = ("Code", "Previous member"),

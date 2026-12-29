@@ -35,6 +35,12 @@ public sealed partial class ShellViewModel
     /// <summary>Asks the docking area to put the tool panes away, or to bring back those it put away.</summary>
     public event Action? ToolPanesToggleRequested;
 
+    /// <summary>Asks the docking area to give the tool pane in use most of the window, or its own size back.</summary>
+    public event Action? PaneRoomToggleRequested;
+
+    [RelayCommand]
+    private void TogglePaneRoom() => PaneRoomToggleRequested?.Invoke();
+
     [RelayCommand]
     private void ToggleFullScreen() => IsFullScreen = !IsFullScreen;
 

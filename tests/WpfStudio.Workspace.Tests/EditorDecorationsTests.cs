@@ -56,6 +56,21 @@ public sealed class EditorDecorationsTests
     }
 
     [Fact]
+    public async Task EscapesInStringsHaveAKindOfTheirOwn()
+    {
+        const string source = """
+            class Texts
+            {
+                string tab = "a\tb", path = @"C:\temp", said = $"{1}\n\u0041";
+                char line = '\n';
+            }
+            """;
+        using var fixture = RoslynFixture.Create(source);
+        var spans = await EditorDecorations.ClassifyAsync(fixture.Document, CancellationToken.None);
+        Assert.Equal([@"\t", @"\n", @"\u0041", @"\n"], spans.Where(span => span.Kind == "Escape").Select(span => source.Substring(span.Start, span.Length)));
+    }
+
+    [Fact]
     public async Task HintsNameLiteralArgumentsAndNonApparentVarTypes()
     {
         using var fixture = RoslynFixture.Create(Source);

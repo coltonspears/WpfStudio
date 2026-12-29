@@ -26,6 +26,8 @@ public static class DockingBehavior
     private static readonly DependencyProperty ContextProperty = DependencyProperty.RegisterAttached("Context", typeof(Context), typeof(DockingBehavior));
     public static void SetShell(DependencyObject target, ShellViewModel? value) => target.SetValue(ShellProperty, value);
     public static ShellViewModel? GetShell(DependencyObject target) => (ShellViewModel?)target.GetValue(ShellProperty);
+    /// <summary>Gives the group a tool pane is in most of the window, or its own size back.</summary>
+    internal static void ToggleRoom(DockingManager manager, LayoutContent pane) => (manager.GetValue(ContextProperty) as Context)?.ToggleRoom(pane);
     public static void RestoreLayout(DockingManager manager) => (manager.GetValue(ContextProperty) as Context)?.Restore();
     private static void ShellChanged(DependencyObject target, DependencyPropertyChangedEventArgs args)
     {
@@ -41,6 +43,7 @@ public static class DockingBehavior
         private readonly Dictionary<string, string> staticTitles = new(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<IDocumentTab> closing = [];
         private readonly LentHeights heights;
+        private readonly PaneRoom room;
         private byte[]? defaultLayout;
         private object? welcomeContent;
         private bool restoring;
@@ -49,6 +52,7 @@ public static class DockingBehavior
         {
             this.manager = manager; this.shell = shell;
             heights = new(() => manager.ActualHeight);
+            room = new(() => manager.RenderSize, heights);
             manager.Loaded += Loaded;
             manager.DocumentClosing += DocumentClosing;
             manager.ActiveContentChanged += ActiveChanged;
@@ -60,6 +64,7 @@ public static class DockingBehavior
             shell.WorkbenchCloseRequested += CloseWorkbench;
             shell.LayoutSaveRequested += Save;
             shell.ToolPanesToggleRequested += ToggleToolPanes;
+            shell.PaneRoomToggleRequested += ToggleRoom;
             shell.LayoutRestoreRequested += Restore;
             shell.LayoutResetRequested += Reset;
             shell.WindowLayouts.Attach(this);
@@ -247,6 +252,23 @@ public static class DockingBehavior
             if (shell.ActiveTab is { } tab) manager.ActiveContent = tab;
         }
 
+        public void ToggleRoom(LayoutContent pane)
+        {
+            if (!room.Toggle(pane)) shell.Status = $"{pane.Title} has nothing beside it to take room from";
+        }
+
+        // The pane worked in last, or the bottom one, where most of those that need room are.
+        private void ToggleRoom()
+        {
+            var panes = manager.Layout.Descendents().OfType<LayoutAnchorable>().Where(pane => pane is { IsSelected: true, IsAutoHidden: false, IsFloating: false }).ToArray();
+            var pane = panes.FirstOrDefault(pane => pane.Parent is LayoutAnchorablePane group && PaneRoom.GetIsEnlarged(group))
+                ?? panes.FirstOrDefault(pane => pane.IsActive)
+                ?? panes.OfType<LayoutAnchorable>().FirstOrDefault(pane => pane.Parent.Parent is LayoutPanel { Orientation: Orientation.Vertical })
+                ?? panes.FirstOrDefault();
+            if (pane is null) shell.Status = "Open a tool pane to enlarge it";
+            else ToggleRoom(pane);
+        }
+
         private void ForgetPutAway()
         {
             putAway.Clear();
@@ -263,7 +285,7 @@ public static class DockingBehavior
                 // While a layout rule shows its layout, the arrangement to start with next time is the one from before it.
                 if (shell.WindowLayouts.EditingLayout(this) is { } editing) File.WriteAllText(temporary, editing);
                 else if (beforePutAway is not null && putAway.Any(pane => pane.IsAutoHidden)) File.WriteAllText(temporary, beforePutAway);
-                else new XmlLayoutSerializer(manager).Serialize(temporary);
+                else room.AtOwnSize(() => new XmlLayoutSerializer(manager).Serialize(temporary));
                 File.Move(temporary, LayoutPath, true);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException) { shell.Status = "Could not save docking layout: " + ex.Message; }
@@ -287,7 +309,8 @@ public static class DockingBehavior
         {
             Capture(); if (defaultLayout is null) return null;
             SynchronizeDocuments();
-            using var stream = new MemoryStream(); new XmlLayoutSerializer(manager).Serialize(stream);
+            using var stream = new MemoryStream();
+            room.AtOwnSize(() => new XmlLayoutSerializer(manager).Serialize(stream));
             return Text(stream.ToArray());
         }
         bool IWindowLayoutSurface.ApplyLayout(string layout)
@@ -308,6 +331,7 @@ public static class DockingBehavior
         {
             restoring = true;
             ForgetPutAway();
+            room.ForgetAll();
             try
             {
                 var placed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -340,7 +364,7 @@ public static class DockingBehavior
             shell.PropertyChanged -= PropertyChanged; shell.Documents.CollectionChanged -= DocumentsChanged;
             shell.Images.PropertyChanged -= ActiveImageChanged; shell.Images.Items.CollectionChanged -= DocumentsChanged;
             shell.WindowLayouts.Detach(this);
-            shell.ToolRequested -= ShowTool; shell.WorkbenchCloseRequested -= CloseWorkbench; shell.LayoutSaveRequested -= Save; shell.ToolPanesToggleRequested -= ToggleToolPanes; shell.LayoutRestoreRequested -= Restore; shell.LayoutResetRequested -= Reset; shell.Messenger.UnregisterAll(this);
+            shell.ToolRequested -= ShowTool; shell.WorkbenchCloseRequested -= CloseWorkbench; shell.LayoutSaveRequested -= Save; shell.ToolPanesToggleRequested -= ToggleToolPanes; shell.PaneRoomToggleRequested -= ToggleRoom; shell.LayoutRestoreRequested -= Restore; shell.LayoutResetRequested -= Reset; shell.Messenger.UnregisterAll(this);
         }
     }
 }

@@ -243,6 +243,7 @@
           <MenuItem Header="Text editor settings…" c:Ui.Icon="Settings" Command="{Binding OpenSettingsCommand}" CommandParameter="Editor" />
           <Separator />
           <MenuItem Header="Full screen" c:Ui.Icon="Expand" IsCheckable="False" IsChecked="{Binding IsFullScreen, Mode=OneWay}" Command="{Binding ToggleFullScreenCommand}" InputGestureText="Shift+Alt+Enter" ToolTip="The window over the whole screen, taskbar included" />
+          <MenuItem Header="Enlarge or restore the tool pane" Command="{Binding TogglePaneRoomCommand}" InputGestureText="Ctrl+Shift+'" ToolTip="Gives the pane in use most of the window; again to give it back" />
           <MenuItem Header="Hide or show the tool panes" c:Ui.Icon="Sidebar" Command="{Binding ToggleToolPanesCommand}" InputGestureText="Ctrl+Shift+F12" ToolTip="Leaves the whole window to the editor; again to bring the same panes back" />
           <Separator />
           <MenuItem Header="Collapse to definitions" c:Ui.Icon="Collapse" Command="{Binding CollapseToDefinitionsCommand}" ToolTip="Folds the bodies of members, for an overview of what the file declares" />
