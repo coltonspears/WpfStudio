@@ -263,7 +263,7 @@
                   <TextBlock Text="HEADERS" Style="{StaticResource SectionLabel}" />
                   <ItemsControl ItemsSource="{Binding Headers}" ItemTemplate="{StaticResource ReadOnlyPair}" Focusable="False" />
                   <TextBlock Text="{Binding BodySummary, StringFormat='BODY · {0}'}" Style="{StaticResource SectionLabel}" Margin="0,10,0,0" />
-                  <TextBox Text="{Binding Body, Mode=OneWay}" Style="{StaticResource SelectableText}" FontFamily="{StaticResource CodeFont}" />
+                  <TextBox AutomationProperties.Name="Request body" Text="{Binding Body, Mode=OneWay}" Style="{StaticResource SelectableText}" FontFamily="{StaticResource CodeFont}" />
                 </StackPanel>
               </ScrollViewer>
             </Grid>

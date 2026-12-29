@@ -11,7 +11,7 @@
         <DockPanel>
           <DockPanel DockPanel.Dock="Top" Margin="10,3,8,3">
             <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Refresh" Command="{Binding TaskList.RefreshCommand}" ToolTip="Rescan the workspace for TODO, HACK, FIXME, UNDONE and BUG comments" Width="26" Height="26" />
-            <TextBox DockPanel.Dock="Left" Width="180" Text="{Binding TaskList.Filter, UpdateSourceTrigger=PropertyChanged, Delay=150}" c:Ui.Placeholder="Filter comments" />
+            <TextBox AutomationProperties.Name="Filter comments" DockPanel.Dock="Left" Width="180" Text="{Binding TaskList.Filter, UpdateSourceTrigger=PropertyChanged, Delay=150}" c:Ui.Placeholder="Filter comments" />
             <TextBlock Text="{Binding TaskList.Status}" Foreground="{DynamicResource SubtleBrush}" FontSize="11" VerticalAlignment="Center" Margin="8,0,0,0" TextTrimming="CharacterEllipsis" />
           </DockPanel>
           <DataGrid ItemsSource="{Binding TaskList.Comments}" SelectedItem="{Binding TaskList.SelectedComment}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" b:Interaction.ActivateCommand="{Binding TaskList.NavigateCommentCommand}">
@@ -59,12 +59,12 @@
         <Button DockPanel.Dock="Right" Style="{StaticResource QuietButton}" Content="Clear done" Command="{Binding TaskList.ClearCompletedCommand}" ToolTip="Remove checked tasks" />
         <TextBlock Text="MY TASKS" Style="{StaticResource SectionLabel}" VerticalAlignment="Center" Margin="0" />
       </DockPanel>
-      <TextBox DockPanel.Dock="Top" Margin="10,0,8,6" Text="{Binding TaskList.NewTaskText, UpdateSourceTrigger=PropertyChanged}" c:Ui.Placeholder="Add a task (start with @ to link the caret line)">
+      <TextBox AutomationProperties.Name="New task" DockPanel.Dock="Top" Margin="10,0,8,6" Text="{Binding TaskList.NewTaskText, UpdateSourceTrigger=PropertyChanged}" c:Ui.Placeholder="Add a task (start with @ to link the caret line)">
         <TextBox.InputBindings>
           <KeyBinding Key="Enter" Command="{Binding TaskList.AddCommand}" />
         </TextBox.InputBindings>
       </TextBox>
-      <ListBox ItemsSource="{Binding TaskList.UserTasks}" HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled" b:Interaction.ActivateCommand="{Binding TaskList.NavigateUserTaskCommand}">
+      <ListBox AutomationProperties.Name="My tasks" ItemsSource="{Binding TaskList.UserTasks}" HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled" b:Interaction.ActivateCommand="{Binding TaskList.NavigateUserTaskCommand}">
         <ListBox.ItemTemplate>
           <DataTemplate>
             <DockPanel>

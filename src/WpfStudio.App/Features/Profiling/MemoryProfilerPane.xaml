@@ -204,7 +204,7 @@
        <Style.Triggers>
         <DataTrigger Binding="{Binding IsBusy}" Value="True">
          <Setter Property="Visibility" Value="Visible"/>
-         <Setter Property="ContentTemplate"><Setter.Value><DataTemplate><ProgressBar Style="{StaticResource ActivityBar}" Height="3"/></DataTemplate></Setter.Value></Setter>
+         <Setter Property="ContentTemplate"><Setter.Value><DataTemplate><ProgressBar AutomationProperties.Name="Working" Style="{StaticResource ActivityBar}" Height="3"/></DataTemplate></Setter.Value></Setter>
         </DataTrigger>
        </Style.Triggers>
       </Style>

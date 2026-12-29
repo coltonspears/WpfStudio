@@ -89,7 +89,7 @@
         <DataTemplate>
          <StackPanel>
           <TextBlock Text="{Binding Key}" Style="{StaticResource Heading}"/>
-          <TextBox Text="{Binding Value, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" BorderThickness="0" Background="Transparent" Padding="0"/>
+          <TextBox AutomationProperties.Name="Value" Text="{Binding Value, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" BorderThickness="0" Background="Transparent" Padding="0"/>
          </StackPanel>
         </DataTemplate>
        </ItemsControl.ItemTemplate>

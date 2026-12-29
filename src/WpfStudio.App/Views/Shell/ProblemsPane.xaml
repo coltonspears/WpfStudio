@@ -7,7 +7,7 @@
   <Grid Background="{DynamicResource SurfaceBrush}">
     <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
     <c:ToolbarRow Margin="10,3,8,3">
-      <TextBox c:ToolbarRow.Fills="True" MinWidth="130" MaxWidth="260" Text="{Binding Problems.Filter, UpdateSourceTrigger=PropertyChanged, Delay=150}" c:Ui.Placeholder="Filter problems" ToolTip="Match code, message, file or project. Separate terms with spaces; prefix a term with - to exclude it.">
+      <TextBox AutomationProperties.Name="Filter problems" c:ToolbarRow.Fills="True" MinWidth="130" MaxWidth="260" Text="{Binding Problems.Filter, UpdateSourceTrigger=PropertyChanged, Delay=150}" c:Ui.Placeholder="Filter problems" ToolTip="Match code, message, file or project. Separate terms with spaces; prefix a term with - to exclude it.">
         <TextBox.InputBindings>
           <KeyBinding Key="Escape" Command="{Binding Problems.ClearFilterCommand}" />
         </TextBox.InputBindings>
@@ -18,7 +18,7 @@
       <ToggleButton Style="{StaticResource ToolbarToggle}" c:Ui.Icon="Error" Content="{Binding Problems.ErrorCount}" IsChecked="{Binding Problems.ShowErrors}" ToolTip="Show errors" Height="26" />
       <ToggleButton Style="{StaticResource ToolbarToggle}" c:Ui.Icon="Warning" Content="{Binding Problems.WarningCount}" IsChecked="{Binding Problems.ShowWarnings}" ToolTip="Show warnings" Height="26" />
       <ToggleButton Style="{StaticResource ToolbarToggle}" c:Ui.Icon="Info" Content="{Binding Problems.MessageCount}" IsChecked="{Binding Problems.ShowMessages}" ToolTip="Show messages" Height="26" />
-      <ComboBox ItemsSource="{Binding Problems.Scopes}" SelectedItem="{Binding Problems.Scope}" Width="110" Margin="6,0" VerticalAlignment="Center" ToolTip="Which files' problems to list" />
+      <ComboBox AutomationProperties.Name="Which files" ItemsSource="{Binding Problems.Scopes}" SelectedItem="{Binding Problems.Scope}" Width="110" Margin="6,0" VerticalAlignment="Center" ToolTip="Which files' problems to list" />
       <ComboBox c:ToolbarRow.GivesWay="3" c:ToolbarRow.Hides="True" ItemsSource="{Binding Source={x:Static w:ProblemsViewModel.Groupings}}" SelectedItem="{Binding Problems.Grouping}" DisplayMemberPath="Label"
                 Width="112" Margin="0,0,6,0" VerticalAlignment="Center" ToolTip="What the problems are listed under" AutomationProperties.Name="Group problems by" />
       <Button c:ToolbarRow.GivesWay="2" Style="{StaticResource QuietButton}" c:Ui.Icon="Refresh" Content="Check XAML" Command="{Binding XamlAnalysis.RefreshCommand}" ToolTip="Refresh XAML diagnostics across the loaded projects, including closed files." />

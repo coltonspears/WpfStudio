@@ -144,7 +144,7 @@
                 <TextBlock Text="{Binding Summary}" Foreground="{DynamicResource OnAccentBrush}" FontWeight="SemiBold" TextWrapping="Wrap" MaxWidth="560" />
               </Border>
               <StackPanel Orientation="Horizontal" Visibility="{Binding RunCommand.IsRunning, Converter={StaticResource BooleanToVisibility}}">
-                <ProgressBar Width="160" Height="6" Minimum="0" Maximum="{Binding ProgressMaximum}" Value="{Binding ProgressValue}" VerticalAlignment="Center" />
+                <ProgressBar AutomationProperties.Name="Run progress" Width="160" Height="6" Minimum="0" Maximum="{Binding ProgressMaximum}" Value="{Binding ProgressValue}" VerticalAlignment="Center" />
                 <TextBlock Text="{Binding Progress}" Style="{StaticResource Caption}" Margin="10,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="420" />
               </StackPanel>
             </StackPanel>
@@ -180,7 +180,7 @@
                   <ItemsControl ItemsSource="{Binding Problems}" Margin="68,3,0,0" Visibility="{Binding HasProblems, Converter={StaticResource BooleanToVisibility}}" Focusable="False">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate>
-                        <TextBox Text="{Binding Mode=OneWay}" Style="{StaticResource SelectableText}" Foreground="{DynamicResource DangerBrush}" FontSize="11.5" />
+                        <TextBox AutomationProperties.Name="Failure" Text="{Binding Mode=OneWay}" Style="{StaticResource SelectableText}" Foreground="{DynamicResource DangerBrush}" FontSize="11.5" />
                       </DataTemplate>
                     </ItemsControl.ItemTemplate>
                   </ItemsControl>

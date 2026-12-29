@@ -168,6 +168,16 @@
   <Setter Property="BorderThickness" Value="0,0,0,1"/>
   <Setter Property="Padding" Value="8,5"/>
  </Style>
+ <!-- Shown by WPF itself, and only when the keyboard moved the focus there: for controls whose template shows focus no other way. -->
+ <Style x:Key="FocusRing">
+  <Setter Property="Control.Template">
+   <Setter.Value>
+    <ControlTemplate>
+     <Rectangle Margin="1" RadiusX="6" RadiusY="6" StrokeThickness="1.5" Stroke="{DynamicResource AccentBrush}" SnapsToDevicePixels="True"/>
+    </ControlTemplate>
+   </Setter.Value>
+  </Setter>
+ </Style>
 
  <!-- ================================================================ Buttons -->
  <Style TargetType="Button">
@@ -326,7 +336,7 @@
   <Setter Property="Background" Value="{DynamicResource EditorBrush}"/>
   <Setter Property="BorderBrush" Value="{DynamicResource StrongBorderBrush}"/>
   <Setter Property="Padding" Value="12,10"/>
-  <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+  <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
   <Setter Property="Cursor" Value="Hand"/>
   <Setter Property="Template">
    <Setter.Value>
@@ -898,7 +908,7 @@
  <Style TargetType="TabItem">
   <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
   <Setter Property="Padding" Value="10,0"/>
-  <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+  <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TabItem">
    <Grid x:Name="Tab" Background="Transparent" Height="32" Margin="0,0,2,-1">
     <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" Margin="{TemplateBinding Padding}" VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}"/>

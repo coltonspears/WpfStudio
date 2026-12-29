@@ -179,7 +179,7 @@
     </Border>
     <TextBox Text="{Binding ExceptionText, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontFamily="Cascadia Mono,Consolas" AutomationProperties.Name="Exception stack trace"/>
    </DockPanel></TabItem>
-   <TabItem Header="Output"><DockPanel><Button Content="Clear" Command="{Binding ClearOutputCommand}" DockPanel.Dock="Top" HorizontalAlignment="Left"/><TextBox Text="{Binding Output, Mode=OneWay}" IsReadOnly="True" FontFamily="Cascadia Mono,Consolas" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"/></DockPanel></TabItem>
+   <TabItem Header="Output"><DockPanel><Button Content="Clear" Command="{Binding ClearOutputCommand}" DockPanel.Dock="Top" HorizontalAlignment="Left"/><TextBox AutomationProperties.Name="Program output" Text="{Binding Output, Mode=OneWay}" IsReadOnly="True" FontFamily="Cascadia Mono,Consolas" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"/></DockPanel></TabItem>
    <TabItem Header="Immediate" AutomationProperties.Name="Immediate window"><DockPanel>
     <TextBlock DockPanel.Dock="Top" Text="Pause the program to evaluate expressions and statements in the selected frame." Foreground="{DynamicResource MutedBrush}" Margin="3,5" TextWrapping="Wrap">
      <TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><DataTrigger Binding="{Binding IsStopped}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></TextBlock.Style>

@@ -4,7 +4,7 @@
  <UserControl.Resources>
   <Style x:Key="SegmentLeft" TargetType="RadioButton">
    <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
-   <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+   <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
     <Border x:Name="Chrome" Background="Transparent" CornerRadius="5" Padding="7,0" Height="24" Margin="1">
      <StackPanel Orientation="Horizontal" VerticalAlignment="Center">

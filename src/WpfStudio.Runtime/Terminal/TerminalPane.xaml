@@ -4,7 +4,7 @@
  xmlns:local="clr-namespace:WpfStudio.Runtime.Terminal">
  <DockPanel Margin="10,2,10,8" Background="{DynamicResource SurfaceBrush}">
   <StackPanel DockPanel.Dock="Top">
-   <WrapPanel><ComboBox Width="165" ItemsSource="{Binding Shells}" SelectedItem="{Binding SelectedShell}" DisplayMemberPath="Name"/><Button Content="New terminal" Command="{Binding NewSessionCommand}"/><Button Content="Close" Command="{Binding CloseSessionCommand}"/><Button Content="Ctrl+C" Command="{Binding InterruptCommand}"/><TextBlock Text="Ctrl+Shift+F searches scrollback" VerticalAlignment="Center" Margin="12,0" Foreground="{DynamicResource SubtleBrush}"/></WrapPanel>
+   <WrapPanel><ComboBox AutomationProperties.Name="Shell" Width="165" ItemsSource="{Binding Shells}" SelectedItem="{Binding SelectedShell}" DisplayMemberPath="Name"/><Button Content="New terminal" Command="{Binding NewSessionCommand}"/><Button Content="Close" Command="{Binding CloseSessionCommand}"/><Button Content="Ctrl+C" Command="{Binding InterruptCommand}"/><TextBlock Text="Ctrl+Shift+F searches scrollback" VerticalAlignment="Center" Margin="12,0" Foreground="{DynamicResource SubtleBrush}"/></WrapPanel>
    <TextBlock Text="{Binding Error}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap"/>
   </StackPanel>
   <TabControl ItemsSource="{Binding Sessions}" SelectedItem="{Binding SelectedSession}">

@@ -127,7 +127,7 @@
           <local:VideoPlayer Source="{Binding PlayedVideo}" Visibility="{Binding ShowsVideo, Converter={StaticResource BooleanToVisibility}}" />
         </Grid>
       </DockPanel>
-      <ProgressBar VerticalAlignment="Top" Style="{StaticResource ActivityBar}" Visibility="{Binding IsBusy, Converter={StaticResource BooleanToVisibility}}" />
+      <ProgressBar AutomationProperties.Name="Working" VerticalAlignment="Top" Style="{StaticResource ActivityBar}" Visibility="{Binding IsBusy, Converter={StaticResource BooleanToVisibility}}" />
 
       <Border Grid.Column="1" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0,0,0">
         <DockPanel>

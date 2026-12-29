@@ -320,7 +320,7 @@
           <MenuItem Header="Type hierarchy" Command="{Binding ShowTypeHierarchyCommand}" InputGestureText="Ctrl+Alt+F12" ToolTip="Base types, interfaces and derived types of the type at the caret, or of a XAML element's type, shown in Search" />
           <MenuItem Header="Go to base" Command="{Binding GoToBaseCommand}" InputGestureText="Alt+Home" ToolTip="The member the one at the caret overrides or implements, or the type's base type" />
         </MenuItem>
-        <MenuItem Header="_WPF">
+        <MenuItem Header="W_PF">
           <MenuItem Header="New WPF item…" c:Ui.Icon="NewFile" Command="{Binding NewWpfItemCommand}" InputGestureText="Ctrl+Shift+N" />
           <MenuItem Header="Expand XAML abbreviation" c:Ui.Icon="Braces" Command="{Binding ExpandXamlAbbreviationCommand}" InputGestureText="Alt+Shift+E" ToolTip="Replace the abbreviation before the caret, such as sp&gt;btn*2, with the markup it describes" />
           <MenuItem Header="Wrap with XAML abbreviation…" Command="{Binding WrapWithXamlAbbreviationCommand}" InputGestureText="Alt+Shift+W" ToolTip="Put the selected elements, or the element at the caret, inside the markup of an abbreviation" />
@@ -550,7 +550,7 @@
         </Button.Style>
       </Button>
       <Button Style="{StaticResource IconButton}" c:Ui.Icon="Settings" WindowChrome.IsHitTestVisibleInChrome="True" Command="{Binding OpenSettingsCommand}" ToolTip="Settings (Ctrl+,)" VerticalAlignment="Center" Margin="1,0,10,0" />
-      <Button x:Name="MinimizeButton" Style="{StaticResource CaptionButton}" Content="&#xE921;" Command="{x:Static SystemCommands.MinimizeWindowCommand}" ToolTip="Minimize" />
+      <Button AutomationProperties.Name="Minimize" x:Name="MinimizeButton" Style="{StaticResource CaptionButton}" Content="&#xE921;" Command="{x:Static SystemCommands.MinimizeWindowCommand}" ToolTip="Minimize" />
       <Button x:Name="MaximizeButton" Command="{x:Static SystemCommands.MaximizeWindowCommand}" ToolTip="Maximize">
         <Button.Style>
           <Style TargetType="Button" BasedOn="{StaticResource CaptionButton}">
@@ -561,7 +561,7 @@
           </Style>
         </Button.Style>
       </Button>
-      <Button x:Name="CloseButton" Style="{StaticResource CaptionCloseButton}" Content="&#xE8BB;" Command="{x:Static SystemCommands.CloseWindowCommand}" ToolTip="Close" />
+      <Button AutomationProperties.Name="Close" x:Name="CloseButton" Style="{StaticResource CaptionCloseButton}" Content="&#xE8BB;" Command="{x:Static SystemCommands.CloseWindowCommand}" ToolTip="Close" />
     </StackPanel>
   </Grid>
 </UserControl>

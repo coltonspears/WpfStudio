@@ -199,7 +199,7 @@ internal static partial class XamlAccessibility
                 inControl = document.Kind(parent) is { } kind && (NamedControls.Contains(kind) || kind is "Label" or "ListBoxItem" or "ComboBoxItem" or "TreeViewItem" or "ListViewItem" or "Expander" or "GroupBox" or "ToolTip");
             if (inControl) continue;
             yield return (image, At(AccessibilityRules.UnnamedImage,
-                "A screen reader announces this only as \"image\". Add AutomationProperties.Name, or AutomationProperties.AccessibilityView=\"Raw\" if it is decoration.", image, "Info"));
+                "A screen reader announces this only as \"image\". Add AutomationProperties.Name, or IsHitTestVisible=\"False\" if it is decoration.", image, "Info"));
         }
     }
 

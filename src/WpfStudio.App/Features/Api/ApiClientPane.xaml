@@ -249,7 +249,7 @@
                     <Border Background="{DynamicResource DangerSoftBrush}" Padding="14,12" VerticalAlignment="Top" Visibility="{Binding Response.HasError, Converter={StaticResource BooleanToVisibility}}">
                       <DockPanel>
                         <c:Glyph DockPanel.Dock="Left" Kind="Error" Width="16" Height="16" Foreground="{DynamicResource DangerBrush}" Margin="0,1,10,0" VerticalAlignment="Top" />
-                        <TextBox Text="{Binding Response.Error, Mode=OneWay}" Style="{StaticResource SelectableText}" />
+                        <TextBox AutomationProperties.Name="Why the request failed" Text="{Binding Response.Error, Mode=OneWay}" Style="{StaticResource SelectableText}" />
                       </DockPanel>
                     </Border>
                     <Grid Visibility="{Binding Response.HasResponse, Converter={StaticResource BooleanToVisibility}}">
@@ -269,7 +269,7 @@
                           <TextBlock Text="No cookies for this address." Style="{StaticResource Caption}" Visibility="{Binding Response.Cookies.Count, Converter={StaticResource EqualsVisibility}, ConverterParameter=0}" />
                         </StackPanel>
                       </ScrollViewer>
-                      <TextBox Text="{Binding Response.Details, Mode=OneWay}" Style="{StaticResource SelectableText}" Margin="12,8" Visibility="{Binding ResponseSection, Converter={StaticResource EqualsVisibility}, ConverterParameter=Details}" />
+                      <TextBox AutomationProperties.Name="Response details" Text="{Binding Response.Details, Mode=OneWay}" Style="{StaticResource SelectableText}" Margin="12,8" Visibility="{Binding ResponseSection, Converter={StaticResource EqualsVisibility}, ConverterParameter=Details}" />
                     </Grid>
                     <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding ResponseSection, Converter={StaticResource EqualsVisibility}, ConverterParameter=Tests}">
                       <ContentControl Content="{Binding Response}" ContentTemplate="{StaticResource ResponseChecks}" Focusable="False" />

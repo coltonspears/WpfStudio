@@ -48,7 +48,7 @@
       </Style>
      </ScrollViewer.Style>
      <StackPanel>
-      <DockPanel><Button DockPanel.Dock="Right" Content="New" Command="{Binding Connections.NewProfileCommand}"/><ComboBox ItemsSource="{Binding Connections.Profiles}" SelectedItem="{Binding Connections.SelectedProfile}" DisplayMemberPath="Name" ToolTip="Saved connections"/></DockPanel>
+      <DockPanel><Button DockPanel.Dock="Right" Content="New" Command="{Binding Connections.NewProfileCommand}"/><ComboBox AutomationProperties.Name="Saved connections" ItemsSource="{Binding Connections.Profiles}" SelectedItem="{Binding Connections.SelectedProfile}" DisplayMemberPath="Name" ToolTip="Saved connections"/></DockPanel>
       <Grid>
        <Grid.ColumnDefinitions><ColumnDefinition Width="85"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
        <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
@@ -186,7 +186,7 @@
           <TabControl.ContentTemplate><DataTemplate><DockPanel><TextBlock DockPanel.Dock="Bottom" Text="{Binding Summary}" Margin="4" FontWeight="SemiBold"/><DataGrid ItemsSource="{Binding Table.DefaultView}" behaviors:DatabaseViewBehaviors.ResultColumns="{Binding Table}" IsReadOnly="True" AutoGenerateColumns="False" EnableRowVirtualization="True" EnableColumnVirtualization="True" CanUserAddRows="False" CanUserDeleteRows="False" ClipboardCopyMode="IncludeHeader"/></DockPanel></DataTemplate></TabControl.ContentTemplate>
          </TabControl>
         </TabItem>
-        <TabItem Header="Messages"><TextBox Text="{Binding Messages, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontFamily="Consolas"/></TabItem>
+        <TabItem Header="Messages"><TextBox AutomationProperties.Name="Messages" Text="{Binding Messages, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontFamily="Consolas"/></TabItem>
        </TabControl>
        <DockPanel Grid.Row="3" Grid.ColumnSpan="3" Margin="2,4">
         <TextBlock DockPanel.Dock="Right" Text="{Binding Target}" FontSize="11" Foreground="{DynamicResource MutedBrush}" Margin="12,0,0,0" VerticalAlignment="Center"/>
