@@ -432,6 +432,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
         foreach (var frame in frames) Frames.Add(frame);
         ShowStack();
         ForgetReturnedCalls();
+        EndRunAt(Frames.FirstOrDefault());
         SelectedFrame = Frames.FirstOrDefault();
     }
     private async Task RefreshFrameAsync(DebugFrame frame)

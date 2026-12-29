@@ -13,6 +13,9 @@ public sealed class RunToCursorTarget(string path, int line)
     public bool Verified { get; internal set; }
 
     public bool IsIn(string? path) => string.Equals(Path, path, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The program is on the line asked for, or on the one the adapter bound it to.</summary>
+    public bool IsAt(string? path, int line) => IsIn(path) && line > 0 && (line == Line || line == BoundLine);
 }
 
 /// <summary>
@@ -49,7 +52,7 @@ public sealed class RunToCursor
 
     /// <summary>True when a stop is the target's: by the adapter's breakpoint id when the stop names ids, and otherwise by the line the top frame is on.</summary>
     public bool IsReached(string? path, int line, IReadOnlySet<int> hitBreakpointIds) =>
-        Target is { } target && (target.AdapterId is { } id && hitBreakpointIds.Contains(id) || target.IsIn(path) && line > 0 && (line == target.Line || line == target.BoundLine));
+        Target is { } target && (target.AdapterId is { } id && hitBreakpointIds.Contains(id) || target.IsAt(path, line));
 
     /// <summary>Ends the run. Returns the target whose breakpoint must be withdrawn from the adapter, or null when there was none.</summary>
     public RunToCursorTarget? Finish()

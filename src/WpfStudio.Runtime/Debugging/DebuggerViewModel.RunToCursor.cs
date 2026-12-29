@@ -11,6 +11,9 @@ public sealed partial class DebuggerViewModel
 {
     private readonly RunToCursor runToCursor = new();
 
+    // Where Run to cursor was heading when the program stopped, until the stack says where that is.
+    private RunToCursorTarget? endedRun;
+
     /// <summary>The line Run to cursor is heading for; null when it is not running to one.</summary>
     public RunToCursorTarget? RunToCursorTarget => runToCursor.Target;
 
@@ -66,8 +69,20 @@ public sealed partial class DebuggerViewModel
     /// <summary>Any stop that is shown ends Run to cursor: at its line it arrived, anywhere else it gave way, as in Visual Studio.</summary>
     private void EndRunToCursor(DapStopped stopped)
     {
+        endedRun = null;
         if (runToCursor.Finish() is not { } finished) return;
-        if (finished.AdapterId is { } id && stopped.HitBreakpointIds.Contains(id)) Status = $"Paused · reached line {TextLineOf(finished.Path, finished.Line)}";
+        if (finished.AdapterId is { } id && stopped.HitBreakpointIds.Contains(id)) ShowReached(finished);
+        // netcoredbg does not say which breakpoint it stopped at.
+        else if (stopped.Reason == "breakpoint" && stopped.HitBreakpointIds.Count == 0) endedRun = finished;
         _ = GuardAsync(() => ApplyFileBreakpointsAsync(finished.Path));
     }
+
+    /// <summary>Says that Run to cursor arrived, once the stack of the stop shows it.</summary>
+    private void EndRunAt(DebugFrame? top)
+    {
+        if (endedRun is { } ended && ended.IsAt(top?.Path, top?.Line ?? 0)) ShowReached(ended);
+        endedRun = null;
+    }
+
+    private void ShowReached(RunToCursorTarget target) => Status = $"Paused · reached line {TextLineOf(target.Path, target.Line)}";
 }
