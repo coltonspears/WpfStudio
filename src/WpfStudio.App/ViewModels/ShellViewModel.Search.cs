@@ -89,6 +89,7 @@ public sealed partial class ShellViewModel
     /// <summary>Replaces the results list. <paramref name="title"/> says what they are; the count of files is added to it.</summary>
     private void ShowResults(string title, IEnumerable<NavigationResult> results, bool reveal = true)
     {
+        KeepResults();
         // Another list replaces the text search's matches, and with them what Replace would change.
         _textSearch = null; _searchGeneration++; IsSearching = false;
         NotifyReplaceAvailable(); ResultsShown();
@@ -118,6 +119,7 @@ public sealed partial class ShellViewModel
             catch (ArgumentException exception) { Status = "The search pattern is not a valid regular expression: " + exception.Message; return; }
             if (SearchFiles() is not { } files) return;
             var workspace = Workspace;
+            KeepResults();
             await RememberSearchAsync(query);
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, _lifetime.Token);
             var searchToken = linked.Token;

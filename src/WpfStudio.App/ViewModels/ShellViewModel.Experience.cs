@@ -320,6 +320,7 @@ public sealed partial class ShellViewModel
         yield return Command("View", "Output", ShowToolCommand, Workbenches.Output, icon: "Output");
         yield return Command("View", "Problems", ShowToolCommand, Workbenches.Problems, icon: "Warning");
         yield return Command("View", "Search results", ShowToolCommand, Workbenches.Search, icon: "Search");
+        yield return Command("View", "Earlier search results", ShowEarlierResultsCommand, icon: "Clock", detail: "The list the Search pane showed before this one: matches, references or calls");
         if (ActiveDocument?.Preview is { } preview) yield return Command("View", "Toggle preview", preview.ToggleCommand, shortcut: "Ctrl+Shift+V", icon: "Eye", detail: "Between a Markdown page or a table and its text");
         if (Images.Active is { } picture) yield return Command("View", "Quick look", picture.ShowQuickLookCommand, icon: "Eye", detail: "The picture's colours, pack URI and the other pictures of its folder");
         yield return Command("View", "Terminal", ShowToolCommand, Workbenches.Terminal, shortcut: "Ctrl+`", icon: "Terminal");

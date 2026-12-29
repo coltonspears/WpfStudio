@@ -26,8 +26,11 @@
           </Style>
         </ToggleButton.Style>
       </ToggleButton>
-      <Button DockPanel.Dock="Right" Style="{StaticResource QuietButton}" Content="Cancel" Command="{Binding SearchCancelCommand}" />
-      <Button DockPanel.Dock="Right" Style="{StaticResource AccentButton}" c:Ui.Icon="Search" Content="Search" Command="{Binding SearchCommand}" />
+      <!-- One place for both: there is something to cancel only while it searches. -->
+      <Grid DockPanel.Dock="Right" MinWidth="86">
+        <Button Style="{StaticResource AccentButton}" c:Ui.Icon="Search" Content="Search" Command="{Binding SearchCommand}" Visibility="{Binding IsSearching, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
+        <Button Style="{StaticResource QuietButton}" Content="Cancel" Command="{Binding SearchCancelCommand}" ToolTip="Stop searching; what was found so far stays" Visibility="{Binding IsSearching, Converter={StaticResource BooleanToVisibility}}" />
+      </Grid>
       <!-- The scope and the include and exclude boxes, in a second row shown on demand. -->
       <ToggleButton DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Filter" Width="26" Height="26" Margin="0,0,6,0" IsChecked="{Binding IsSearchFiltersShown}"
                     ToolTip="Choose where to search: scope, files to include and files to exclude" AutomationProperties.Name="Where to search" />
@@ -132,8 +135,25 @@
       </ItemsControl.ItemTemplate>
     </ItemsControl>
     <!-- What the list below is: a search's matches, a symbol's references, a type's implementations. -->
-    <TextBlock DockPanel.Dock="Top" Text="{Binding SearchResultsTitle}" Margin="12,0,10,6" FontSize="11.5" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis"
-               ToolTip="{Binding SearchResultsTitle}" Visibility="{Binding SearchResultsTitle, Converter={StaticResource Presence}}" />
+    <DockPanel DockPanel.Dock="Top" Margin="12,-2,8,0">
+      <!-- Looking up references does not lose the matches of a search: its list is here. -->
+      <Button x:Name="EarlierButton" DockPanel.Dock="Right" Style="{StaticResource QuietButton}" c:Ui.Icon="Clock" Content="Earlier" Height="22" Margin="0" Padding="6,0" FontSize="11.5" Click="ShowEarlierMenu"
+              Visibility="{Binding HasEarlierResults, Converter={StaticResource BooleanToVisibility}}" ToolTip="The lists shown before this one" AutomationProperties.Name="Earlier results">
+        <Button.ContextMenu>
+          <ContextMenu ItemsSource="{Binding EarlierResults}">
+            <ContextMenu.ItemContainerStyle>
+              <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                <Setter Property="Header" Value="{Binding Menu}" />
+                <Setter Property="Command" Value="{Binding DataContext.ShowEarlierResultsCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                <Setter Property="CommandParameter" Value="{Binding}" />
+              </Style>
+            </ContextMenu.ItemContainerStyle>
+          </ContextMenu>
+        </Button.ContextMenu>
+      </Button>
+      <TextBlock Text="{Binding SearchResultsTitle}" VerticalAlignment="Center" Margin="0,2,0,3" FontSize="11.5" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis"
+                 ToolTip="{Binding SearchResultsTitle}" Visibility="{Binding SearchResultsTitle, Converter={StaticResource Presence}}" />
+    </DockPanel>
     <!-- A type hierarchy takes the list's place while it is shown; the list below it is empty then. -->
     <sh:TypeHierarchyView xmlns:sh="clr-namespace:WpfStudio.App.Views.Shell" DockPanel.Dock="Top" DataContext="{Binding TypeHierarchy}" Visibility="{Binding Converter={StaticResource Presence}}" />
     <ListBox ItemsSource="{Binding Source={StaticResource ResultsByFile}}" SelectedItem="{Binding SelectedSearchResult}" b:Interaction.ActivateCommand="{Binding NavigateSearchCommand}"

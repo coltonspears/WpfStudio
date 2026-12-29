@@ -157,6 +157,15 @@ public sealed partial class ShellSmokeTests
         shell.Debugger.SelectedFrame = new DebugFrame(1, "Review", document.State.Path, line + 2);
     }
 
+    private static async Task SearchTwiceAsync(ShellViewModel shell)
+    {
+        foreach (var query in new[] { "Window", "Count" })
+        {
+            shell.SearchQuery = query;
+            await shell.SearchCommand.ExecuteAsync(null);
+        }
+    }
+
     private static void ShowBreakpoints(ShellViewModel shell)
     {
         ShowValues(shell, 2);
@@ -348,6 +357,7 @@ public sealed partial class ShellSmokeTests
         yield return new("Values of a stop", () => ShowValues(shell, 0), () =>
         {
         });
+        yield return new("Search results", () => SearchTwiceAsync(shell).Forget(_ => { }), () => { }, () => shell.HasEarlierResults && !shell.IsSearching);
         yield return new("Breakpoints", () => ShowBreakpoints(shell), () => shell.Debugger.Breakpoints.Clear());
         yield return new("Breakpoints before the first", () => ShowValues(shell, 2), () => { });
         yield return new("Watches of a stop", () => ShowValues(shell, 1), () =>

@@ -242,7 +242,11 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
     CancellationToken IWorkspaceLifecycleHost.Lifetime => _lifetime.Token;
     WorkspaceClient IWorkspaceLifecycleHost.WorkspaceClient => _workspace;
     Task<bool> IWorkspaceLifecycleHost.CloseAllDocumentsForWorkspaceAsync() => DocumentSessions.CloseAllDocumentsForWorkspaceAsync();
-    void IWorkspaceLifecycleHost.ClearHistory() => _history.Clear();
+    void IWorkspaceLifecycleHost.ClearHistory()
+    {
+        _history.Clear();
+        ForgetEarlierResults();
+    }
     void IWorkspaceLifecycleHost.ShowWorkspaceStatus(WorkspaceSnapshot snapshot, bool refreshingModel) => ShowWorkspaceStatus(snapshot, refreshingModel);
     void IWorkspaceLifecycleHost.RefreshEditorDiagnostics() => RefreshEditorDiagnostics();
     Task IWorkspaceLifecycleHost.RefreshWpfAsync() => RefreshWpfAsync();
