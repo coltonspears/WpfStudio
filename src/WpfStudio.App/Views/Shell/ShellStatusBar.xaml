@@ -102,7 +102,7 @@
             <c:Glyph Kind="Bug" Width="13" Height="13" Margin="0,0,5,0" />
             <TextBlock Text="Debugging" FontWeight="SemiBold" FontSize="11.5" VerticalAlignment="Center" />
           </StackPanel>
-          <c:SharedRow Reserved="330">
+          <c:SharedRow Reserved="220">
             <TextBlock Style="{StaticResource StatusText}" Text="{Binding Status}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Status}" />
             <DockPanel>
               <Button Style="{StaticResource StatusButton}" Command="{Binding ShowToolCommand}" CommandParameter="Problems" ToolTip="Errors and warnings — open Problems">
