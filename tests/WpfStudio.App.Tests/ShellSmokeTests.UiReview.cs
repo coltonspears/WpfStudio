@@ -9,6 +9,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using AvalonDock;
+using WpfStudio.App.Controls;
 using WpfStudio.App.Features.Workbench;
 using WpfStudio.App.ViewModels;
 
@@ -113,6 +114,32 @@ public sealed partial class ShellSmokeTests
         ReviewStep Step(string name, ICommand open, object? parameter = null) => new(name, () => { if (open.CanExecute(parameter)) open.Execute(parameter); }, () => EscapeOverlays(window));
         yield return new("Full screen", () => shell.IsFullScreen = true, () => shell.IsFullScreen = false);
         yield return new("Tool panes away", () => shell.ToggleToolPanesCommand.Execute(null), () => shell.ToggleToolPanesCommand.Execute(null));
+        yield return new("Find in selection", () =>
+        {
+            if (Descendants<EditorSurface>(window).FirstOrDefault(editor => editor.IsVisible) is not { } editor) return;
+            var document = editor.Document;
+            int first = document.GetLineByNumber(Math.Min(3, document.LineCount)).Offset, last = document.GetLineByNumber(Math.Min(12, document.LineCount)).EndOffset;
+            editor.Select(first, last - first);
+            editor.ShowReplace();
+            editor.FindPanel.SearchPattern = "using";
+        }, () =>
+        {
+            foreach (var editor in Descendants<EditorSurface>(window)) editor.FindPanel.Close();
+        });
+        foreach (var grouping in ProblemsViewModel.Groupings.Take(2))
+        {
+            yield return new("Problems " + grouping.Label, () =>
+            {
+                shell.ShowToolCommand.Execute(Workbenches.Problems);
+                foreach (var file in shell.Documents.Select(document => document.State.Path))
+                {
+                    shell.Diagnostics.Add(new("CS0219", "The variable 'count' is assigned but its value is never used", "Warning", file, 12, 5, 0, 1, ProjectName: "Shop"));
+                    shell.Diagnostics.Add(new("CS0103", "The name 'total' does not exist in the current context", "Error", file, 14, 9, 0, 1, ProjectName: "Shop"));
+                }
+                shell.Problems.Grouping = grouping;
+                shell.Problems.Refresh();
+            }, () => shell.Problems.Grouping = ProblemsViewModel.Groupings[0]);
+        }
         yield return Step("Clone", shell.CloneRepositoryCommand);
         yield return Step("Command palette", shell.CommandPaletteCommand);
         yield return Step("Go to file", shell.QuickOpenCommand);

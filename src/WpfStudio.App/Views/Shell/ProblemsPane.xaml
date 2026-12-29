@@ -24,7 +24,7 @@
       <Button c:ToolbarRow.GivesWay="2" Style="{StaticResource QuietButton}" c:Ui.Icon="Refresh" Content="Check XAML" Command="{Binding XamlAnalysis.RefreshCommand}" ToolTip="Refresh XAML diagnostics across the loaded projects, including closed files." />
     </c:ToolbarRow>
     <DataGrid Grid.Row="1" ItemsSource="{Binding Problems.Visible}" SelectedItem="{Binding Problems.Selected}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" b:Interaction.ActivateCommand="{Binding NavigateDiagnosticCommand}" b:Interaction.SelectOnRightClick="True"
-              b:Interaction.GroupBy="{Binding Problems.Grouping.Property}" VirtualizingPanel.IsVirtualizingWhenGrouping="True">
+              b:Interaction.GroupBy="{Binding Problems.Grouping.Property}" VirtualizingPanel.IsVirtualizingWhenGrouping="True" EnableColumnVirtualization="False">
       <DataGrid.GroupStyle>
         <GroupStyle>
           <GroupStyle.ContainerStyle>
