@@ -80,6 +80,12 @@
   <Separator/>
   <MenuItem Header="Cut" Command="ApplicationCommands.Cut" InputGestureText="Ctrl+X" CommandTarget="{Binding PlacementTarget.TextArea, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
   <MenuItem Header="Copy" Command="ApplicationCommands.Copy" InputGestureText="Ctrl+C" CommandTarget="{Binding PlacementTarget.TextArea, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+  <MenuItem Header="Copy as">
+   <MenuItem Header="Link to these lines" c:Ui.Icon="Link" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.CopyWebLink}" ToolTip="The selected lines, or the caret's, on GitHub, Azure DevOps, GitLab or Bitbucket, as of the last commit"/>
+   <MenuItem Header="Path with line" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.CopyPathWithLine}" ToolTip="Relative to the solution's folder, such as src\App.xaml.cs:12"/>
+   <MenuItem Header="Name in full" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.CopyQualifiedName}" IsEnabled="{Binding IsCSharp}" ToolTip="The type or member at the caret with its namespace"/>
+  </MenuItem>
+  <MenuItem Header="Open lines in the browser" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.OpenWebLink}" ToolTip="Their page on GitHub, Azure DevOps, GitLab or Bitbucket, as of the last commit"/>
   <MenuItem Header="Paste" Command="ApplicationCommands.Paste" InputGestureText="Ctrl+V" CommandTarget="{Binding PlacementTarget.TextArea, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
   <MenuItem Header="Select all" Command="ApplicationCommands.SelectAll" InputGestureText="Ctrl+A" CommandTarget="{Binding PlacementTarget.TextArea, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
  </ContextMenu>

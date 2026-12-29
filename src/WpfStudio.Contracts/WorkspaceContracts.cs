@@ -302,6 +302,8 @@ public interface IWorkspaceRpc
     /// with the one there. Null where there is neither.
     /// </summary>
     Task<SymbolUsesResult?> GetSymbolUsesAsync(DocumentPositionRequest request, CancellationToken cancellationToken) => Task.FromResult<SymbolUsesResult?>(null);
+    /// <summary>The name of the symbol at a position with its namespace and type, as <c>System.Linq.Enumerable.Where</c>; null where none is named.</summary>
+    Task<string?> GetQualifiedNameAsync(DocumentPositionRequest request, CancellationToken cancellationToken) => Task.FromResult<string?>(null);
     Task<IReadOnlyList<SourceLocation>> GetDefinitionAsync(DocumentPositionRequest request, CancellationToken cancellationToken);
     /// <summary>As <see cref="GetDefinitionAsync"/>, and says why when there is nowhere to go.</summary>
     Task<DefinitionResult> FindDefinitionAsync(DocumentPositionRequest request, CancellationToken cancellationToken);

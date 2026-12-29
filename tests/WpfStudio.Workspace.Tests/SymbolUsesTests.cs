@@ -207,6 +207,32 @@ public sealed class SymbolUsesTests : IAsyncLifetime
         }
     }
 
+    [Fact]
+    public async Task ANameIsGivenInFull()
+    {
+        const string code = """
+            using System.Linq;
+            namespace Shop.Orders;
+            class Order<T>
+            {
+                enum State { Open }
+                public Order(int first) { }
+                int Count(int[] items) => items.Where(item => item > first).Count() + (int)State.Open;
+            }
+            """;
+        await using var engine = new WorkspaceClient();
+        await engine.LoadAsync(new LoadWorkspaceRequest(Project));
+        await engine.UpdateDocumentAsync(new(Source, code, 1, Analyze: false));
+        foreach (var (at, name) in new[]
+        {
+            ("Order<T>", "Shop.Orders.Order<T>"), ("Order(int", "Shop.Orders.Order<T>"), ("Count(int", "Shop.Orders.Order<T>.Count"), ("Open;", "Shop.Orders.Order<T>.State.Open"),
+            ("Where", "System.Linq.Enumerable.Where<TSource>"), ("items.Where", "items"), ("=> items", null), ("Orders;", "Shop.Orders"),
+        })
+        {
+            Assert.Equal(name, await engine.GetQualifiedNameAsync(new(Source, code.IndexOf(at, StringComparison.Ordinal), 1)));
+        }
+    }
+
     [Theory]
     [InlineData("class A { v|oid Run() { } }")]
     [InlineData("class A { int Run() { ret|urn 1; } }")]

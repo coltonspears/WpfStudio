@@ -45,6 +45,24 @@ public sealed partial class WorkspaceEngine
         return uses.Count == 0 ? null : new(request.Version, uses);
     }
 
+    private static readonly SymbolDisplayFormat QualifiedName = new(
+        globalNamespaceStyle: SymbolDisplayGlobalNamespaceStyle.Omitted,
+        typeQualificationStyle: SymbolDisplayTypeQualificationStyle.NameAndContainingTypesAndNamespaces,
+        genericsOptions: SymbolDisplayGenericsOptions.IncludeTypeParameters,
+        memberOptions: SymbolDisplayMemberOptions.IncludeContainingType);
+
+    public async Task<string?> GetQualifiedNameAsync(DocumentPositionRequest request, CancellationToken cancellationToken)
+    {
+        await EnsurePageProjectionAsync(cancellationToken).ConfigureAwait(false);
+        var document = GetDocument(request.Path, request.Version);
+        if (await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false) is not { } root) return null;
+        ValidatePosition(request.Position, root.FullSpan.Length);
+        if (NameAt(root, request.Position) is not { } name) return null;
+        if (await document.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false) is not { } model) return null;
+        var symbol = Named(model, name, cancellationToken);
+        return symbol is null or IErrorTypeSymbol ? null : symbol.ToDisplayString(QualifiedName);
+    }
+
     /// <summary>The name the caret is in, or right behind.</summary>
     private static SyntaxToken? NameAt(SyntaxNode root, int position)
     {

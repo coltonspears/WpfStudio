@@ -158,6 +158,7 @@ public sealed partial class ShellViewModel
         foreach (var entry in EditorEssentialCommands()) yield return entry;
         yield return Command("Edit", "Undo last workspace edit", UndoWorkspaceEditCommand);
         foreach (var entry in ClipboardHistoryCommands()) yield return entry;
+        foreach (var entry in CopyReferenceCommands()) yield return entry;
         yield return Command("Code", "Go to definition", GoToDefinitionCommand, shortcut: "F12", icon: "Target");
         yield return Command("Code", "Go to type definition", GoToTypeDefinitionCommand, icon: "Target", detail: "The type of the variable or member at the caret; of a list or a task, what is in it");
         yield return Command("Code", "Go to implementation", GoToImplementationCommand, shortcut: "Ctrl+F12", icon: "Target", detail: "Implementations, overrides or derived types");

@@ -77,12 +77,7 @@ public sealed partial class ShellViewModel
 
     [RelayCommand] private void CopyTabRelativePath(object? tab)
     {
-        if (TabFor(tab) is not { } target) return;
-        var root = WorkspaceRoot;
-        // A file outside the solution's folder has no path relative to it worth copying; its full path is.
-        var path = root.Length > 0 && Path.GetRelativePath(root, target.ContentId) is var relative && !relative.StartsWith("..", StringComparison.Ordinal) && !Path.IsPathRooted(relative)
-            ? relative : target.ContentId;
-        Status = _clipboard.TrySetText(path) ? "Relative path copied" : "Another application is using the clipboard. Try again.";
+        if (TabFor(tab) is { } target && TryCopy(RelativeToWorkspace(target.ContentId))) Status = "Relative path copied";
     }
 
     [RelayCommand] private void RevealTab(object? tab)
