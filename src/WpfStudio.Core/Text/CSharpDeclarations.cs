@@ -14,23 +14,44 @@ public static partial class CSharpDeclarations
     /// <summary>The offsets at which the declarations start, attributes included, in the order of the text.</summary>
     /// <param name="text">The file.</param>
     /// <param name="limit">How many to look for.</param>
-    public static IReadOnlyList<int> Find(string text, int limit = int.MaxValue)
+    public static IReadOnlyList<int> Find(string text, int limit = int.MaxValue) => [.. FindSpans(text, limit).Select(found => found.Start)];
+
+    /// <summary>
+    /// Where the declarations start and end, in the order of the text. The end is after the last brace or semicolon. A type whose
+    /// closing brace was not read, because it is missing or the limit came first, goes on to the end of the file.
+    /// </summary>
+    /// <param name="text">The file.</param>
+    /// <param name="limit">How many to look for.</param>
+    public static IReadOnlyList<(int Start, int End)> FindSpans(string text, int limit = int.MaxValue)
     {
-        var found = new List<int>();
+        var found = new List<(int Start, int End)>();
         var scanner = new Scanner(text);
-        // Whether each open brace is the body of a type. The others still open are namespaces.
-        var bodies = new Stack<bool>();
+        // Whether each open brace is the body of a type, and which of those found that is. The others still open are namespaces.
+        var bodies = new Stack<(bool IsType, int? Found)>();
         while (found.Count < limit && scanner.Read())
         {
-            if (scanner.Is('}')) { bodies.TryPop(out _); continue; }
+            if (scanner.Is('}'))
+            {
+                if (bodies.TryPop(out var closed) && closed.Found is { } type) found[type] = (found[type].Start, scanner.End);
+                continue;
+            }
             if (scanner.Is(';')) continue;
             int start = scanner.Start;
-            switch (ReadHeader(ref scanner, inType: bodies.TryPeek(out var isType) && isType))
+            switch (ReadHeader(ref scanner, inType: bodies.TryPeek(out var body) && body.IsType))
             {
-                case Header.Counted: found.Add(start); break;
-                case Header.CountedType: found.Add(start); bodies.Push(true); break;
-                case Header.ExtensionBlock: bodies.Push(true); break;
-                case Header.Namespace: bodies.Push(false); break;
+                case Header.Counted:
+                    found.Add((start, scanner.End));
+                    break;
+                case Header.CountedType:
+                    bodies.Push((true, found.Count));
+                    found.Add((start, text.Length));
+                    break;
+                case Header.ExtensionBlock:
+                    bodies.Push((true, null));
+                    break;
+                case Header.Namespace:
+                    bodies.Push((false, null));
+                    break;
             }
         }
         return found;
@@ -169,6 +190,8 @@ public static partial class CSharpDeclarations
 
         /// <summary>Where the current token starts.</summary>
         public int Start { get; private set; } = start;
+        /// <summary>Where the current token ends.</summary>
+        public readonly int End => _end;
         /// <summary>The current token when it is a keyword or a name; empty for punctuation, a literal and an escaped name.</summary>
         public readonly ReadOnlySpan<char> Word => Start < _text.Length && IsWordStart(_text[Start]) && _text[Start] != '@' ? _text.AsSpan(Start, _end - Start) : default;
         /// <summary>The current token when it is a name, an escaped one without its @; empty otherwise.</summary>

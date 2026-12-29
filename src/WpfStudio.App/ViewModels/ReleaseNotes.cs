@@ -50,6 +50,7 @@ public static class ReleaseNoteCatalog
         [
             "Ctrl+click in the terminal opens the file and line an error names, or a web address. It copies with Ctrl+C when text is selected, has a menu, and takes the colours and font of WpfStudio.",
             "The Git pane adds files to .gitignore, and Tools > History of the selected lines lists the commits that changed what you selected.",
+            "Who changed a member last is above it as soon as Git has answered. It used to wait for the projects to load.",
             "A diff can leave changes in white space out, with a button of its own.",
             "Edit > Copy as gives a link to the selected lines on GitHub, Azure DevOps, GitLab or Bitbucket, a path with its line, or a name in full.",
         ]),
