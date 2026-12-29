@@ -7,6 +7,7 @@ namespace WpfStudio.App.ViewModels;
 public sealed partial class EditorViewModel
 {
     private bool _updatingXamlProjects;
+    private bool _xamlProjectsSet;
     private long _xamlProjectRevision;
     private string? _xamlContextUnavailable;
     public ObservableCollection<WorkspaceProject> XamlProjects { get; } = [];
@@ -24,6 +25,10 @@ public sealed partial class EditorViewModel
     {
         if (!IsXaml || _disposed) return;
         var choices = projects.ToArray();
+        // Asked again with every batch of files that change on disk, mostly with the projects it has. Telling everyone then would
+        // drop answers under way and open a live preview again each time.
+        if (_xamlProjectsSet && choices.SequenceEqual(XamlProjects, ReferenceEqualityComparer.Instance)) return;
+        _xamlProjectsSet = true;
         var selected = XamlProject;
         _updatingXamlProjects = true;
         try

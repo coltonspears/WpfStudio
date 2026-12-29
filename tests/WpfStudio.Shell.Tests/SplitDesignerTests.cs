@@ -136,6 +136,38 @@ public sealed class SplitDesignerTests
     }
 
     [Fact]
+    public Task FilesChangingOnDiskLeaveAPreviewOpenAndAnotherProjectOpensItAgain()
+    {
+        var client = new SplitPreview();
+        return ShellTestContext.OnUiThreadAsync(async test =>
+        {
+            var editor = (await OpenViewsAsync(test, "MainWindow.xaml"))[0];
+            var split = editor.Split!;
+            test.Shell.ActiveDocument = editor;
+            split.IsSplit = true;
+            split.SetShown(new object(), true);
+            await UntilAsync(() => split.HasLiveDesigner && test.Shell.Designer.IsCurrent, "the split previews its file");
+            int renders = client.Renders;
+            long revision = editor.XamlContextRevision;
+
+            // As a saved C# file does: its types are unknown for a moment, and the project is the same all along.
+            for (int batch = 0; batch < 3; batch++)
+            {
+                editor.SetXamlContextUnavailable("Checking changed project source files…");
+                editor.SetXamlProjects([.. editor.XamlProjects]);
+            }
+            editor.SetXamlContextUnavailable(null);
+            await Task.Delay(200);
+            Assert.Equal(revision + 2, editor.XamlContextRevision);
+            Assert.Equal(renders, client.Renders);
+            Assert.True(split.HasLiveDesigner);
+
+            editor.SetXamlProjects([.. editor.XamlProjects.Select(project => project with { OutputPath = Path.Combine(test.Root, "elsewhere") })]);
+            await UntilAsync(() => client.Renders > renders && split.HasLiveDesigner, "the split previews its file with the project as it is now");
+        }, services => services.AddSingleton<IPreviewClient>(client));
+    }
+
+    [Fact]
     public Task TheDesignerPaneTakingAnotherFileReleasesTheSplit() => ShellTestContext.OnUiThreadAsync(async test =>
     {
         var editors = await OpenViewsAsync(test, "MainWindow.xaml", "OrdersView.xaml");
