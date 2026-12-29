@@ -471,7 +471,8 @@ Closing a modified SQL script prompts to save, discard, or cancel. Saving an ope
 | Remove and sort usings | Ctrl+R, Ctrl+G |
 | Toggle bookmark (also Ctrl+F2) / next / previous | Ctrl+K, Ctrl+K / Ctrl+K, Ctrl+N / Ctrl+K, Ctrl+P |
 | Fold or unfold the block at the caret | Ctrl+M, Ctrl+M |
-| Collapse / expand all regions | Ctrl+M, Ctrl+O / Ctrl+M, Ctrl+L |
+| Collapse to definitions, for an overview of the file | Ctrl+M, Ctrl+O |
+| Collapse / expand all regions | Ctrl+M, Ctrl+A / Ctrl+M, Ctrl+L |
 | Run / debug the test at the caret | Ctrl+R, T / Ctrl+R, Ctrl+T |
 | Project properties | Alt+Enter |
 | Zoom the editor font | Ctrl+Mouse wheel |

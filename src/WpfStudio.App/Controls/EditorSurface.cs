@@ -160,7 +160,7 @@ public sealed partial class EditorSurface : TextEditor
         ViewModel.SnippetRequested += InsertRequestedSnippet;
         ViewModel.SelectionResizeRequested += ResizeSelection;
         ViewModel.DecorationsChanged += ApplyDecorations;
-        ViewModel.FoldingRequested += _folding.SetAllFolded;
+        ViewModel.FoldingRequested += _folding.Fold;
         ViewModel.GitChanged += _annotations.OnGitChanged; ViewModel.GitChanged += RaiseMarkersChanged;
         ViewModel.CodeLensChanged += _annotations.ApplyCodeLens;
         AttachEditorConfig(ViewModel);
@@ -199,7 +199,7 @@ public sealed partial class EditorSurface : TextEditor
             _attached.SelectionResizeRequested -= ResizeSelection;
             if (_attached.TextCommandRunner == RunTextCommand) _attached.TextCommandRunner = null;
             _attached.DecorationsChanged -= ApplyDecorations;
-            _attached.FoldingRequested -= _folding.SetAllFolded;
+            _attached.FoldingRequested -= _folding.Fold;
             _attached.GitChanged -= _annotations.OnGitChanged; _attached.GitChanged -= RaiseMarkersChanged;
             _attached.CodeLensChanged -= _annotations.ApplyCodeLens;
             if (_attached.ApplyReplacements == ApplyReplacements) _attached.ApplyReplacements = null;

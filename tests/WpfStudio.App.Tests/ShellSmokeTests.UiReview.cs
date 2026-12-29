@@ -12,6 +12,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using AvalonDock;
 using WpfStudio.App.Behaviors;
+using WpfStudio.App.Controls.Editor;
 using WpfStudio.App.Controls;
 using WpfStudio.App.Features.Workbench;
 using WpfStudio.App.ViewModels;
@@ -306,7 +307,7 @@ public sealed partial class ShellSmokeTests
         {
             foreach (var (tab, number) in shell.Documents.Select((tab, index) => (tab, index + 1)).ToArray())
                 yield return new($"Tab {number} {tab.FileName}{time}", () => shell.OpenDocumentAsync(tab.State.Path).Forget(_ => { }), () => { });
-            yield return new("Tab folded" + time, () => shell.ActiveDocument?.SetAllFolded(true), () => shell.ActiveDocument?.SetAllFolded(false));
+            yield return new("Tab folded" + time, () => shell.ActiveDocument?.Fold(FoldScope.Bodies), () => shell.ActiveDocument?.Fold(FoldScope.Nothing));
             yield return new("Tab other theme" + time, () => shell.ToggleThemeCommand.Execute(null), () => { });
         }
         // Compiles the whole project of the first C# file; a second member of it is there at once.

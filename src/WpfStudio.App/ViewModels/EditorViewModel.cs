@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using WpfStudio.App.Controls.Editor;
 using WpfStudio.CodeAssist;
 using WpfStudio.Contracts;
 using WpfStudio.Contracts.Diagnostics;
@@ -256,9 +257,9 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
         ReferenceCounts?.Remember(State.Path, State.Content, result.Entries);
         CodeLensChanged?.Invoke();
     }
-    /// <summary>Asks the editor to collapse (true) or expand (false) every folding.</summary>
-    public event Action<bool>? FoldingRequested;
-    public void SetAllFolded(bool folded) => FoldingRequested?.Invoke(folded);
+    /// <summary>Asks the editor to fold what is given, and to open the rest.</summary>
+    public event Action<FoldScope>? FoldingRequested;
+    public void Fold(FoldScope scope) => FoldingRequested?.Invoke(scope);
     [ObservableProperty] public partial string LanguageStatus { get; set; } = "";
     private const string LoadingStatus = "Loading language services…";
     private void NavigateToLine(int line)

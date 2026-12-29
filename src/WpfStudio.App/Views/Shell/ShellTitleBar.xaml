@@ -245,7 +245,8 @@
           <MenuItem Header="Full screen" c:Ui.Icon="Expand" IsCheckable="False" IsChecked="{Binding IsFullScreen, Mode=OneWay}" Command="{Binding ToggleFullScreenCommand}" InputGestureText="Shift+Alt+Enter" ToolTip="The window over the whole screen, taskbar included" />
           <MenuItem Header="Hide or show the tool panes" c:Ui.Icon="Sidebar" Command="{Binding ToggleToolPanesCommand}" InputGestureText="Ctrl+Shift+F12" ToolTip="Leaves the whole window to the editor; again to bring the same panes back" />
           <Separator />
-          <MenuItem Header="Collapse all regions" c:Ui.Icon="Collapse" Command="{Binding CollapseAllCommand}" />
+          <MenuItem Header="Collapse to definitions" c:Ui.Icon="Collapse" Command="{Binding CollapseToDefinitionsCommand}" ToolTip="Folds the bodies of members, for an overview of what the file declares" />
+          <MenuItem Header="Collapse all regions" Command="{Binding CollapseAllCommand}" />
           <MenuItem Header="Expand all regions" c:Ui.Icon="Expand" Command="{Binding ExpandAllCommand}" />
           <Separator />
           <MenuItem Header="Theme">

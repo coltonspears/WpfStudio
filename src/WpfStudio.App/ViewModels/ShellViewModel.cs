@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using WpfStudio.App.Controls.Editor;
 using WpfStudio.App.Features.Documents;
 using WpfStudio.App.Features.Output;
 using WpfStudio.App.Services;
@@ -171,8 +172,16 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
     [RelayCommand] private void ToggleCodeLens() { ShowCodeLens = !ShowCodeLens; Status = ShowCodeLens ? "Reference counts shown" : "Reference counts hidden"; }
     [RelayCommand] private void ToggleInlineBlame() { ShowInlineBlame = !ShowInlineBlame; Status = ShowInlineBlame ? "Git history shown above C# members" : "Git history above members hidden"; }
     [RelayCommand] private void ToggleInlayHints() { ShowInlayHints = !ShowInlayHints; Status = ShowInlayHints ? "Inline hints shown" : "Inline hints hidden"; }
-    [RelayCommand] private void CollapseAll() => ActiveDocument?.SetAllFolded(true);
-    [RelayCommand] private void ExpandAll() => ActiveDocument?.SetAllFolded(false);
+
+    [RelayCommand]
+    private void CollapseToDefinitions() => ActiveDocument?.Fold(FoldScope.Bodies);
+
+    [RelayCommand]
+    private void CollapseAll() => ActiveDocument?.Fold(FoldScope.Everything);
+
+    [RelayCommand]
+    private void ExpandAll() => ActiveDocument?.Fold(FoldScope.Nothing);
+
     /// <summary>The solution's name and the program's. An administrator's window says so: programs it starts run as administrator too, and what works from it may not from another.</summary>
     public string WindowTitle => (Workspace == null ? "WpfStudio" : $"{Path.GetFileNameWithoutExtension(Workspace.Path)} — WpfStudio") + (PrivilegeLevel.IsElevated ? " (Administrator)" : "");
     public bool HasWorkspace => Workspace != null;
