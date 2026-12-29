@@ -86,13 +86,19 @@ public sealed partial class ProjectFileEditor
     public FileChange? RemoveItems(IEnumerable<string> paths)
     {
         var removed = paths.Select(Path.GetFullPath).ToArray();
+        return TakeOut(removed, PathAttributes) ? Change(removed.Length == 1 ? $"Remove {Path.GetFileName(removed[0])} from the project" : $"Remove {removed.Length} items from the project") : null;
+    }
+
+    /// <summary>Takes the paths, and everything under them, out of the items' given attributes. True when any named one.</summary>
+    private bool TakeOut(IReadOnlyCollection<string> paths, IReadOnlyCollection<string> attributes)
+    {
         var changed = false;
         foreach (var item in Items().ToArray())
         {
-            foreach (var attribute in item.Attributes().Where(attribute => PathAttributes.Contains(attribute.Name.LocalName)).ToArray())
+            foreach (var attribute in item.Attributes().Where(attribute => attributes.Contains(attribute.Name.LocalName)).ToArray())
             {
                 var parts = Parts(attribute.Value).ToArray();
-                var kept = parts.Where(part => !removed.Any(path => Names(part, path) || IsUnder(part, path))).ToArray();
+                var kept = parts.Where(part => !paths.Any(path => Names(part, path) || IsUnder(part, path) || part.Equals(Everything(path), StringComparison.OrdinalIgnoreCase))).ToArray();
                 if (kept.Length == parts.Length) continue;
                 changed = true;
                 if (kept.Length > 0) { attribute.Value = string.Join(';', kept); continue; }
@@ -102,7 +108,7 @@ public sealed partial class ProjectFileEditor
                 break;
             }
         }
-        return changed ? Change(removed.Length == 1 ? $"Remove {Path.GetFileName(removed[0])} from the project" : $"Remove {removed.Length} items from the project") : null;
+        return changed;
     }
 
     /// <summary>The projects this file references by a literal path, as full paths.</summary>

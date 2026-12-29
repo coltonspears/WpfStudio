@@ -133,7 +133,11 @@ public sealed partial class SolutionExplorerViewModel
     private void ReadAgain(ExplorerNode folder, DiskTree tree)
     {
         var now = ExplorerNode.FromDisk(folder.Path, folder.ProjectPath, tree);
-        if (PathsIn(folder.Children).SetEquals(PathsIn(now))) return;
+        var before = PathsIn(folder.Children);
+        if (before.SetEquals(PathsIn(now))) return;
+        // The projects do not know yet what has just come: until they are read again it counts as theirs.
+        foreach (var node in now.SelectMany(node => node.Kind == ExplorerNodeKind.File ? [node, .. node.Children] : new[] { node }))
+            if (!before.Contains(node.Path)) node.IsLeftOut = false;
         var state = ExplorerNode.CaptureState(folder.Children);
         var marked = _marked.ToArray();
         folder.Children.Clear();

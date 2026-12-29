@@ -59,6 +59,7 @@ public sealed partial class SolutionExplorerViewModel
     private void OnFileOperationsPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(SelectedNode)) OnPropertyChanged(nameof(CanRemoveSelectedProject));
+        if (e.PropertyName is nameof(SelectedNode) or nameof(HasSeveral)) NotifyExclusion();
     }
 
     [RelayCommand] private void CancelForm() => Form = null;

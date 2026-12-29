@@ -38,6 +38,8 @@
       <MenuItem Header="Cut" Command="{Binding Explorer.CutItemCommand}" InputGestureText="Ctrl+X" />
       <MenuItem Header="Copy" c:Ui.Icon="Copy" Command="{Binding Explorer.CopyItemCommand}" InputGestureText="Ctrl+C" />
       <MenuItem Header="Delete" c:Ui.Icon="Trash" Command="{Binding Explorer.DeleteCommand}" InputGestureText="Del" />
+      <MenuItem Header="Exclude from project" Command="{Binding Explorer.ExcludeFromProjectCommand}" ToolTip="The file stays on disk. The folder view shows it greyed" Visibility="{Binding Explorer.CanExclude, Converter={StaticResource BooleanToVisibility}}" />
+      <MenuItem Header="Include in project" c:Ui.Icon="Plus" Command="{Binding Explorer.IncludeInProjectCommand}" Visibility="{Binding Explorer.CanInclude, Converter={StaticResource BooleanToVisibility}}" />
       <Separator />
       <MenuItem Header="Copy full paths" c:Ui.Icon="Link" Command="{Binding Explorer.CopySelectedPathCommand}" />
       <MenuItem Header="Copy relative paths" Command="{Binding Explorer.CopyRelativePathCommand}" />
@@ -167,6 +169,8 @@
             <MenuItem Header="Add project reference…" c:Ui.Icon="Link" Command="{Binding Explorer.AddProjectReferenceCommand}" Visibility="{Binding Explorer.SelectedNode.CanReferenceProjects, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
             <MenuItem Header="Remove from solution" Command="{Binding Explorer.RemoveProjectFromSolutionCommand}" Visibility="{Binding Explorer.CanRemoveSelectedProject, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
             <MenuItem Header="Remove from project" Command="{Binding Explorer.RemoveLinkFromProjectCommand}" Visibility="{Binding Explorer.SelectedNode.IsLinkedItem, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
+            <MenuItem Header="Exclude from project" Command="{Binding Explorer.ExcludeFromProjectCommand}" ToolTip="The file stays on disk. The folder view shows it greyed" Visibility="{Binding Explorer.CanExclude, Converter={StaticResource BooleanToVisibility}}" />
+            <MenuItem Header="Include in project" c:Ui.Icon="Plus" Command="{Binding Explorer.IncludeInProjectCommand}" Visibility="{Binding Explorer.CanInclude, Converter={StaticResource BooleanToVisibility}}" />
             <MenuItem Header="Rename" Command="{Binding Explorer.RenameCommand}" InputGestureText="F2" Visibility="{Binding Explorer.SelectedNode.IsProjectItem, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
             <MenuItem Header="Delete" c:Ui.Icon="Trash" Command="{Binding Explorer.DeleteCommand}" InputGestureText="Del" Visibility="{Binding Explorer.SelectedNode.IsProjectItem, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />
             <MenuItem Header="Cut" Command="{Binding Explorer.CutItemCommand}" InputGestureText="Ctrl+X" Visibility="{Binding Explorer.SelectedNode.IsProjectItem, Converter={StaticResource Presence}, FallbackValue=Collapsed}" />

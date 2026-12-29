@@ -1,3 +1,4 @@
+using CommunityToolkit.Mvvm.ComponentModel;
 using WpfStudio.Contracts;
 using WpfStudio.Core.Projects.FileNesting;
 
@@ -10,7 +11,20 @@ internal sealed class DiskTree(IEnumerable<WorkspaceProject> projects, FileNesti
         .GroupBy(project => System.IO.Path.GetDirectoryName(project.ProjectPath)!, StringComparer.OrdinalIgnoreCase)
         .ToDictionary(folder => folder.Key, folder => folder.First().ProjectPath, StringComparer.OrdinalIgnoreCase);
 
+    // The files of the projects, and the folders those are in.
+    private readonly Lazy<HashSet<string>> _listed = new(() =>
+    {
+        var listed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var file in projects.SelectMany(project => project.Files))
+            for (var path = file.Path; path is not null && listed.Add(path);)
+                path = System.IO.Path.GetDirectoryName(path);
+        return listed;
+    });
+
     public FileNestingMode Nesting => nesting;
+
+    /// <summary>Whether a file or folder lies in a project's folder without being part of it.</summary>
+    public bool IsLeftOut(string path, string? project) => project is not null && !_listed.Value.Contains(path);
 
     /// <summary>The project a folder belongs to: its own, or that of the folder it lies in.</summary>
     public string? ProjectOf(string folder, string? parentProject) => _projectIn.GetValueOrDefault(folder) ?? parentProject;
@@ -28,14 +42,24 @@ public sealed partial class ExplorerNode
 {
     private static readonly HashSet<string> MadeByTools = new(StringComparer.OrdinalIgnoreCase) { "bin", "obj", "node_modules", ".vs", ".idea" };
 
-    /// <summary>Shown greyed: a project that is not loaded, or a folder that builds and tools fill.</summary>
-    public bool IsFaint => IsUnloaded || Kind == ExplorerNodeKind.Folder && MadeByTools.Contains(Name);
+    /// <summary>In a project's folder and not part of the project. Only the folder view shows such files.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsFaint))]
+    public partial bool IsLeftOut { get; set; }
+
+    /// <summary>Shown greyed: a project that is not loaded, what is not part of a project, or a folder that builds and tools fill.</summary>
+    public bool IsFaint => IsUnloaded || IsLeftOut || IsMadeByTools;
+
+    public bool IsMadeByTools => Kind == ExplorerNodeKind.Folder && MadeByTools.Contains(Name);
 
     /// <summary>A folder, which is read when it is first opened.</summary>
     internal static ExplorerNode ForFolder(string folder, string? parentProject, DiskTree tree)
     {
         var project = tree.ProjectOf(folder, parentProject);
-        return new(System.IO.Path.GetFileName(folder), folder, isFolder: true, () => FromDisk(folder, project, tree), project);
+        return new(System.IO.Path.GetFileName(folder), folder, isFolder: true, () => FromDisk(folder, project, tree), project)
+        {
+            IsLeftOut = tree.IsLeftOut(folder, project)
+        };
     }
 
     /// <summary>What is in a folder now: folders first, then files with related ones nested. Nothing when it cannot be read.</summary>
@@ -55,7 +79,7 @@ public sealed partial class ExplorerNode
             var files = System.IO.Directory.EnumerateFiles(folder, "*", options)
                 .Where(IsShown)
                 .Order(StringComparer.OrdinalIgnoreCase)
-                .Select(path => new ExplorerNode(System.IO.Path.GetFileName(path), path, isFolder: false, projectPath: project))
+                .Select(path => new ExplorerNode(System.IO.Path.GetFileName(path), path, isFolder: false, projectPath: project) { IsLeftOut = tree.IsLeftOut(path, project) })
                 .ToArray();
             return [.. folders, .. Nest(files, tree.Nesting, links: null)];
         }

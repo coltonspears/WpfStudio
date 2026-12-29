@@ -234,4 +234,46 @@ public sealed class ProjectItemEditTests
         var removed = new ProjectFileEditor(ProjectPath, change.After).RemoveItems([library])!;
         Assert.Equal(Legacy, removed.After);
     }
+
+    private static string Sdk(string items) => $"<Project Sdk=\"Microsoft.NET.Sdk\">\n  <PropertyGroup>\n    <TargetFramework>net10.0</TargetFramework>\n  </PropertyGroup>\n{items}</Project>\n";
+
+    [Fact]
+    public void ExcludingFromAProjectThatFindsItsFilesWritesRemoveAndIncludingTakesItBack()
+    {
+        var before = Sdk("");
+        var excluded = new ProjectFileEditor(ProjectPath, before).ExcludeItems([At("Models", "Order.cs"), At("Views", "Main.xaml"), At("logo.png")], [At("Old")], everyFile: false)!.After;
+        Assert.Contains("  <ItemGroup>\n    <Compile Remove=\"Models\\Order.cs\" />\n    <Compile Remove=\"Old\\**\" />\n  </ItemGroup>\n", excluded, StringComparison.Ordinal);
+        Assert.Contains("<Page Remove=\"Views\\Main.xaml\" />", excluded, StringComparison.Ordinal);
+        Assert.Contains("<None Remove=\"logo.png\" />", excluded, StringComparison.Ordinal);
+        Assert.Null(new ProjectFileEditor(ProjectPath, excluded).ExcludeItems([At("Models", "Order.cs")], [At("Old")], everyFile: false));
+
+        var included = new ProjectFileEditor(ProjectPath, excluded).IncludeItems([At("Models", "Order.cs"), At("Views", "Main.xaml"), At("logo.png")], [At("Old")], everyFile: false)!.After;
+        Assert.Equal(before, included);
+    }
+
+    [Fact]
+    public void AFileThatAPatternLeavesOutIsListedAfterIt()
+    {
+        var before = Sdk("  <ItemGroup>\n    <Compile Remove=\"Old\\**\\*.cs\" />\n  </ItemGroup>\n");
+        var included = new ProjectFileEditor(ProjectPath, before).IncludeItems([At("Old", "Deep", "Order.cs")], [], everyFile: false)!.After;
+        Assert.Equal(Sdk("  <ItemGroup>\n    <Compile Remove=\"Old\\**\\*.cs\" />\n  </ItemGroup>\n  <ItemGroup>\n    <Compile Include=\"Old\\Deep\\Order.cs\" />\n  </ItemGroup>\n"), included);
+        Assert.Null(new ProjectFileEditor(ProjectPath, before).IncludeItems([At("New", "Order.cs")], [], everyFile: false));
+    }
+
+    [Fact]
+    public void AListedResourceIsNeitherListedNorFoundOnceExcluded()
+    {
+        var before = Sdk("  <ItemGroup>\n    <Resource Include=\"logo.png\" />\n  </ItemGroup>\n");
+        var excluded = new ProjectFileEditor(ProjectPath, before).ExcludeItems([At("logo.png")], [], everyFile: false)!.After;
+        Assert.Equal(Sdk("  <ItemGroup>\n    <None Remove=\"logo.png\" />\n  </ItemGroup>\n"), excluded);
+    }
+
+    [Fact]
+    public void ALegacyProjectStopsListingAFileAndListsItAgain()
+    {
+        var excluded = new ProjectFileEditor(ProjectPath, Legacy).ExcludeItems([At("Models", "Customer.cs")], [], everyFile: true)!.After;
+        Assert.DoesNotContain("Customer.cs", excluded, StringComparison.Ordinal);
+        Assert.DoesNotContain("Remove", excluded, StringComparison.Ordinal);
+        Assert.Contains("<Compile Include=\"Models\\Customer.cs\" />", new ProjectFileEditor(ProjectPath, excluded).IncludeItems([At("Models", "Customer.cs")], [], everyFile: true)!.After, StringComparison.Ordinal);
+    }
 }

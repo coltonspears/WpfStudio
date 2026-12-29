@@ -85,4 +85,33 @@ public sealed partial class SolutionExplorerFileOperationsTests
         await UntilAsync(() => !reports.IsEmpty);
         Assert.All(reports, report => Assert.Equal([At("docs")], report!));
     }
+
+    [Fact]
+    public async Task AnExcludedFileStaysOnDiskAndIsIncludedAgainFromTheFolderView()
+    {
+        var (explorer, host) = Open(true, SdkProject, "Order.cs", "Main.xaml", "Main.xaml.cs");
+        Select(explorer, At("Shop", "Main.xaml"));
+        Assert.True(explorer.CanExclude && !explorer.CanInclude);
+        await explorer.ExcludeFromProjectCommand.ExecuteAsync(null);
+
+        var text = File.ReadAllText(At("Shop", "Shop.csproj"));
+        Assert.Contains("<Page Remove=\"Main.xaml\" />", text, StringComparison.Ordinal);
+        Assert.Contains("<Compile Remove=\"Main.xaml.cs\" />", text, StringComparison.Ordinal);
+        Assert.True(File.Exists(At("Shop", "Main.xaml")));
+        Assert.Null(Find(explorer.Nodes, At("Shop", "Main.xaml")));
+        Assert.Equal("Excluded Main.xaml from the project. Nothing was deleted.", host.Changed[^1]);
+
+        // The projects read again, without it.
+        _projects[0] = _projects[0] with { Files = [new(At("Shop", "Order.cs"), "Order.cs", "Compile")] };
+        explorer.ShowsFolder = true;
+        ExplorerNode.ExpandAll(explorer.Nodes);
+        Assert.False(NodeAt(explorer, "Order.cs").IsFaint);
+        var main = NodeAt(explorer, "Main.xaml");
+        Assert.True(main.IsFaint && main.Children.All(child => child.IsFaint));
+        explorer.SelectAlone(main);
+        Assert.True(explorer.CanInclude && !explorer.CanExclude);
+        await explorer.IncludeInProjectCommand.ExecuteAsync(null);
+        Assert.Equal(SdkProject, File.ReadAllText(At("Shop", "Shop.csproj")));
+        Assert.False(main.IsFaint || main.Children.Any(child => child.IsFaint));
+    }
 }
