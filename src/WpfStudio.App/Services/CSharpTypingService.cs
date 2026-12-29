@@ -18,6 +18,9 @@ namespace WpfStudio.App.Services;
 /// <para>
 /// Enter in the middle of a string makes two strings joined by a <c>+</c>.
 /// </para>
+/// <para>
+/// A semicolon typed inside a call that only has its closing brackets left goes after them, where the statement ends.
+/// </para>
 /// Returns null to leave the keystroke to the editor's default handling.
 /// </summary>
 internal static class CSharpTypingService
@@ -30,7 +33,7 @@ internal static class CSharpTypingService
     {
         if (text.Length > MaximumCharacters || caret < 0 || caret > text.Length || selectionLength != 0) return null;
         bool enter = input is "\n" or "\r" or "\r\n";
-        if (!enter && input is not ("{" or "}" or "(" or ")" or "[" or "]" or "\"" or "'")) return null;
+        if (!enter && input is not ("{" or "}" or "(" or ")" or "[" or "]" or "\"" or "'" or ";")) return null;
         var scan = Scan(text, caret);
         int lineStart = LineStart(text, caret), lineEnd = LineEnd(text, caret);
         var before = text[lineStart..caret];
@@ -55,6 +58,7 @@ internal static class CSharpTypingService
             "[" => closePairs ? Open(caret, '[', ']', next) : null,
             ")" => closePairs ? Close(text, lineStart, lineEnd, caret, '(', ')', next) : null,
             "]" => closePairs ? Close(text, lineStart, lineEnd, caret, '[', ']', next) : null,
+            ";" => closePairs ? FinishStatement(text, caret, after, scan) : null,
             _ => null
         };
     }
@@ -231,6 +235,60 @@ internal static class CSharpTypingService
         return closes >= opens ? new(new(caret, 0, ""), caret + 1) : null;
     }
 
+    /// <summary><c>Run(Read(x|))</c> becomes <c>Run(Read(x));|</c>. A semicolon that is there already is moved past.</summary>
+    private static XamlTypingEdit? FinishStatement(string text, int caret, string after, ScanResult scan)
+    {
+        var closers = 0;
+        var end = 0;
+        for (var i = 0; i < after.Length && after[i] is ')' or ']' or ' '; i++)
+        {
+            if (after[i] == ' ') continue;
+            closers++;
+            end = i + 1;
+        }
+        // With one missing, or one too many, the statement is not finished yet.
+        if (closers == 0 || closers != scan.OpenBrackets) return null;
+        var rest = after[end..].TrimEnd();
+        if (rest is not ("" or ";") || IsInHeader(text, scan.StatementStart, caret)) return null;
+        return rest.Length > 0 ? new(new(caret, 0, ""), caret + end + 1) : new(new(caret + end, 0, ";"), caret + end + 1);
+    }
+
+    /// <summary>
+    /// Whether an offset lies between the parentheses after <c>for</c>, <c>if</c> and the like, where a semicolon separates parts
+    /// or belongs nowhere, and not in the statement that follows them.
+    /// </summary>
+    private static bool IsInHeader(string text, int statement, int offset)
+    {
+        while (statement >= 0 && statement < offset)
+        {
+            var word = statement;
+            while (word < offset && char.IsLetter(text[word])) word++;
+            var keyword = text[statement..word];
+            while (word < offset && char.IsWhiteSpace(text[word])) word++;
+            if (keyword is "else" or "await") { statement = word; continue; }
+            if (keyword is not ("for" or "foreach" or "if" or "while" or "using" or "lock" or "fixed" or "switch" or "catch") || word >= offset || text[word] != '(') return false;
+            var depth = 0;
+            while (word < offset)
+            {
+                if (text[word] is '"' or '@' or '$' && SkipsString(text, word)) { word = SkipString(text, word); continue; }
+                if (text[word] == '\'') { word = Math.Max(word + 1, text.IndexOf('\'', Math.Min(word + 2, text.Length)) + 1); continue; }
+                if (text[word] == '(') depth++;
+                else if (text[word] == ')' && --depth == 0) break;
+                word++;
+            }
+            if (word >= offset) return true;
+            statement = word + 1;
+            while (statement < offset && char.IsWhiteSpace(text[statement])) statement++;
+        }
+        return false;
+
+        static bool SkipsString(string text, int at)
+        {
+            while (at < text.Length && text[at] is '@' or '$') at++;
+            return at < text.Length && text[at] == '"';
+        }
+    }
+
     private static XamlTypingEdit? Quote(string text, int caret, char quote, ScanResult scan, char previous, char next)
     {
         // Inside the literal, its own closing quote directly ahead: typing it moves past it, unless a backslash makes it an escaped one.
@@ -300,6 +358,8 @@ internal static class CSharpTypingService
         public bool InCode => Context == Context.Code;
         /// <summary>Where the string or character literal the scan ended in began, prefix included.</summary>
         public int LiteralStart { get; init; } = -1;
+        /// <summary>How many <c>(</c> and <c>[</c> are open, not counting those outside the block the scan ended in.</summary>
+        public int OpenBrackets { get; init; }
     }
 
     /// <summary>Unclosed <c>{</c> offsets before <paramref name="end"/> and the statement in progress there, skipping strings, characters and comments.</summary>
@@ -366,7 +426,7 @@ internal static class CSharpTypingService
             }
             i++;
         }
-        return new(Context.Code, open, statement, statement < 0 ? completed : -1);
+        return new(Context.Code, open, statement, statement < 0 ? completed : -1) { OpenBrackets = brackets };
     }
 
     /// <summary>

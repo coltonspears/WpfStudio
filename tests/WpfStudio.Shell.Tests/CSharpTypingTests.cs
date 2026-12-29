@@ -23,6 +23,31 @@ public sealed class CSharpTypingTests
         return plan is null ? null : text.Remove(plan.Edit.Start, plan.Edit.Length).Insert(plan.Edit.Start, plan.Edit.NewText).Insert(plan.CaretOffset, "|");
     }
 
+    [Theory]
+    [InlineData("    Run(x|)", "    Run(x);|")]
+    [InlineData("    var y = Run(Read(x|))", "    var y = Run(Read(x));|")]
+    [InlineData("    return items[Find(x|)]", "    return items[Find(x)];|")]
+    [InlineData("    Run(\"a)\"|) ", "    Run(\"a)\");| ")]
+    [InlineData("    Run( x | )", "    Run( x  );|")]
+    [InlineData("    Run(x|);", "    Run(x);|")]
+    [InlineData("    if (ready) Run(x|)", "    if (ready) Run(x);|")]
+    [InlineData("    else if (Is(\")\", ')')) Run(x|)", "    else if (Is(\")\", ')')) Run(x);|")]
+    [InlineData("    each(x => { Run(x|)\n    })", "    each(x => { Run(x);|\n    })")]
+    public void ASemicolonInsideACallGoesToItsEnd(string typedAt, string expected) => Assert.Equal(expected, Type(typedAt, ";"));
+
+    [Theory]
+    [InlineData("    for (var i = 0|)")]
+    [InlineData("    for (var i = 0; i < Count(x|))")]
+    [InlineData("    if (Is(x|))")]
+    [InlineData("    Run(x|, y)")]
+    [InlineData("    Run(Read(x|)")]
+    [InlineData("    Run(x|) + 1")]
+    [InlineData("    Run(\"x|\")")]
+    [InlineData("    Run(x)|")]
+    [InlineData("    // Run(x|)")]
+    [InlineData("    items.Add(new() { Name = x| })")]
+    public void AnyOtherSemicolonStaysWhereItIsTyped(string typedAt) => Assert.Null(Type(typedAt, ";"));
+
     [Fact]
     public void EnterBetweenBracesOpensAnIndentedLineAndMovesTheClosingBraceDown()
     {
