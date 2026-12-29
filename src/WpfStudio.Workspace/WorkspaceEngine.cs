@@ -812,6 +812,13 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
     public Task<WorkspaceEditResult> FormatRangeAsync(FormatRangeRequest request, CancellationToken cancellationToken) =>
         FormatAsync(request.Path, request.Version, request.Range, cancellationToken);
 
+    public async Task<IReadOnlyList<TextEdit>> FormatTypedAsync(DocumentPositionRequest request, CancellationToken cancellationToken)
+    {
+        await EnsurePageProjectionAsync(cancellationToken).ConfigureAwait(false);
+        var changes = await TypedFormatting.ChangesAsync(GetDocument(request.Path, request.Version), request.Position, cancellationToken).ConfigureAwait(false);
+        return [.. changes.Select(ToEdit)];
+    }
+
     private async Task<WorkspaceEditResult> FormatAsync(string path, long version, SourceRange? range, CancellationToken cancellationToken)
     {
         await EnsurePageProjectionAsync(cancellationToken).ConfigureAwait(false);
@@ -820,7 +827,7 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
         var formatted = range is null
             ? await Formatter.FormatAsync(document, cancellationToken: cancellationToken).ConfigureAwait(false)
             : await Formatter.FormatAsync(document, CSharpCodeCleanup.Clamp(range, before.Length), cancellationToken: cancellationToken).ConfigureAwait(false);
-        var changes = await formatted.GetTextChangesAsync(document, cancellationToken).ConfigureAwait(false);
+        var changes = TypedFormatting.KeepLineEndings(before, await formatted.GetTextChangesAsync(document, cancellationToken).ConfigureAwait(false));
         return new WorkspaceEditResult([new DocumentEdits(document.FilePath!, version, changes.Select(ToEdit).ToArray(), TextHash(before.ToString()))], []);
     }
 

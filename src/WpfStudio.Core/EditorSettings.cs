@@ -37,6 +37,8 @@ public sealed record EditorSettings
     public bool SmartBackspace { get; init; } = true;
     /// <summary>Pasted lines of C# and XAML are moved to the indentation of the line they are pasted on.</summary>
     public bool IndentPastedLines { get; init; } = true;
+    /// <summary>A C# statement is formatted as its semicolon is typed, and a block as its closing brace is.</summary>
+    public bool FormatWhileTyping { get; init; } = true;
     /// <summary>C# pasted from another file of the solution brings the usings it needs.</summary>
     public bool AddUsingsOnPaste { get; init; } = true;
     /// <summary>Words of comments, Markdown and the texts of XAML that no dictionary knows are underlined.</summary>

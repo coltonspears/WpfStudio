@@ -302,6 +302,8 @@ public interface IWorkspaceRpc
     /// with the one there. Null where there is neither.
     /// </summary>
     Task<SymbolUsesResult?> GetSymbolUsesAsync(DocumentPositionRequest request, CancellationToken cancellationToken) => Task.FromResult<SymbolUsesResult?>(null);
+    /// <summary>The edits that format the statement or block which a ';' or '}' typed right before the position has completed; none after it.</summary>
+    Task<IReadOnlyList<TextEdit>> FormatTypedAsync(DocumentPositionRequest request, CancellationToken cancellationToken) => Task.FromResult<IReadOnlyList<TextEdit>>([]);
     /// <summary>The name of the symbol at a position with its namespace and type, as <c>System.Linq.Enumerable.Where</c>; null where none is named.</summary>
     Task<string?> GetQualifiedNameAsync(DocumentPositionRequest request, CancellationToken cancellationToken) => Task.FromResult<string?>(null);
     Task<IReadOnlyList<SourceLocation>> GetDefinitionAsync(DocumentPositionRequest request, CancellationToken cancellationToken);

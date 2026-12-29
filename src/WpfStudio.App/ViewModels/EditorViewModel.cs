@@ -648,6 +648,29 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
         var result = await _workspace.GetQuickInfoAsync(new(State.Path, Math.Clamp(offset, 0, State.Content.Length), version), token);
         return result is not null && result.Version == version && version == State.Version ? result : null;
     }
+    /// <summary>
+    /// What to change to format the statement or block that the character before an offset has completed. Text typed after it meanwhile
+    /// changes nothing about that, so a question that it has overtaken is asked again.
+    /// </summary>
+    public async Task<IReadOnlyList<TextEdit>> FormatTypedAsync(int offset, CancellationToken token = default)
+    {
+        if (!IsCSharp || IsReadOnly || _disposed || !_workspace.IsConnected) return [];
+        for (int attempt = 0; attempt < 5; attempt++)
+        {
+            var version = State.Version;
+            try
+            {
+                await SyncAsync(token);
+                return await _workspace.FormatTypedAsync(new(State.Path, offset, version), token);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                // A file outside the loaded projects stays as it was typed.
+                if (version == State.Version || _disposed) return [];
+            }
+        }
+        return [];
+    }
     /// <summary>Where the C# symbol at an offset is used in this file; nothing when no symbol is named there, or the text has changed meanwhile.</summary>
     public async Task<IReadOnlyList<SymbolUse>> SymbolUsesAsync(int offset, CancellationToken token = default)
     {

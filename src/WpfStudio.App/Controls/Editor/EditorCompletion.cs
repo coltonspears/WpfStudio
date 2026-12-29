@@ -32,6 +32,7 @@ internal sealed class EditorCompletion(EditorSurface owner, EditorTyping typing,
     private void Typed(string text)
     {
         if (_input.IsReplaying || _input.IsPending) return;
+        if (text is ";" or "}") owner.FormatTyped();
         // Once open, signature help follows the caret by itself, including out of the call.
         if (text is "(" or ",") signature.Trigger();
         if (_window != null || text.Length != 1 || owner.ViewModel is not { } vm) return;
