@@ -283,7 +283,7 @@ public sealed partial class EditorSurface : TextEditor
     {
         if (ViewModel == null) return;
         CaretOffset = Math.Clamp(ViewModel.State.CaretOffset, 0, Document.TextLength);
-        TextArea.Caret.BringCaretToView();
+        RevealCaret();
         if (focus) Focus();
     }
     private void RestoreSelection(EditorSelection selection) => RunSynced(() =>
