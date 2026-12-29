@@ -18,6 +18,9 @@ public sealed class ProjectMembershipTests : IDisposable
         File.WriteAllText(At(parts), text);
     }
 
+    private async Task<string[]> KindsOfAsync(string name) =>
+        [.. (await ProjectDiscovery.EvaluateAsync(ProjectPath, "Debug", null, default)).Files.Where(file => file.Name == name).Select(file => file.Kind)];
+
     private async Task<string[]> FilesAsync() =>
         [.. (await ProjectDiscovery.EvaluateAsync(ProjectPath, "Debug", null, default)).Files.Select(file => Path.GetRelativePath(_root, file.Path)).Order(StringComparer.OrdinalIgnoreCase)];
 
@@ -47,11 +50,16 @@ public sealed class ProjectMembershipTests : IDisposable
         Write("class Deep { }", "Old", "Deep", "Deep.cs");
         string[] all = ["logo.png", "Main.xaml", @"Old\Deep\Deep.cs", @"Old\Gone.cs", @"Old\gone.json", "Order.cs", "Strings.resx"];
         Assert.Equal(all, await FilesAsync());
+        var kinds = await KindsOfAsync("logo.png");
+        Assert.Contains("Resource", kinds);
         var before = File.ReadAllText(ProjectPath);
 
         string[] files = [At("logo.png"), At("Main.xaml"), At("Strings.resx")];
         Apply(editor => editor.ExcludeItems(files, [At("Old")], everyFile: false));
         Assert.Equal(["Order.cs"], await FilesAsync());
+        Apply(editor => editor.IncludeItems([At("logo.png")], [], everyFile: false));
+        Assert.Equal(kinds, await KindsOfAsync("logo.png"));
+        Apply(editor => editor.ExcludeItems([At("logo.png")], [], everyFile: false));
 
         // One file of the folder that stays out.
         Apply(editor => editor.IncludeItems([At("Old", "Deep", "Deep.cs")], [], everyFile: false));

@@ -261,11 +261,37 @@ public sealed class ProjectItemEditTests
     }
 
     [Fact]
-    public void AListedResourceIsNeitherListedNorFoundOnceExcluded()
+    public void AFileKeepsItsBuildActionWhileItIsExcluded()
     {
-        var before = Sdk("  <ItemGroup>\n    <Resource Include=\"logo.png\" />\n  </ItemGroup>\n");
-        var excluded = new ProjectFileEditor(ProjectPath, before).ExcludeItems([At("logo.png")], [], everyFile: false)!.After;
-        Assert.Equal(Sdk("  <ItemGroup>\n    <None Remove=\"logo.png\" />\n  </ItemGroup>\n"), excluded);
+        var before = Sdk(Group("""<Resource Include="Images\logo.png" />""", """<Content Include="data.json" CopyToOutputDirectory="PreserveNewest" />"""));
+        var excluded = Editor(before).ExcludeItems([At("Images", "logo.png"), At("data.json")], [], everyFile: false)!.After;
+        Assert.Contains(Group("""<Resource Include="Images\logo.png" />""", """<Resource Remove="Images\logo.png" />""",
+            """<Content Include="data.json" CopyToOutputDirectory="PreserveNewest" />""", """<Content Remove="data.json" />"""), excluded, StringComparison.Ordinal);
+        Assert.Contains("""<None Remove="Images\logo.png" />""", excluded, StringComparison.Ordinal);
+        Assert.Null(Editor(excluded).ExcludeItems([At("Images", "logo.png"), At("data.json")], [], everyFile: false));
+        Assert.Equal(before, Editor(excluded).IncludeItems([At("Images", "logo.png"), At("data.json")], [], everyFile: false)!.After);
+
+        // With its folder, and out of a folder that stays out.
+        var folder = Editor(before).ExcludeItems([], [At("Images")], everyFile: false)!.After;
+        Assert.Contains("""<Resource Remove="Images\logo.png" />""", folder, StringComparison.Ordinal);
+        Assert.Equal(before, Editor(folder).IncludeItems([At("Images", "logo.png")], [At("Images")], everyFile: false)!.After);
+        var alone = Editor(folder).IncludeItems([At("Images", "logo.png")], [], everyFile: false)!.After;
+        Assert.DoesNotContain("<Resource Remove", alone, StringComparison.Ordinal);
+        Assert.DoesNotContain("<None Include", alone, StringComparison.Ordinal);
+
+        // One that is deleted is gone altogether.
+        Assert.DoesNotContain("logo.png", Editor(excluded).RemoveItems([At("Images", "logo.png")])!.After, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ABuildActionSetHereOutlastsExcluding()
+    {
+        var set = ProjectFileEditor.SetBuildAction(ProjectPath, Sdk(Group("""<Resource Include="logo.png" />""")), At("logo.png"), "Content").After;
+        var excluded = Editor(set).ExcludeItems([At("logo.png")], [], everyFile: false)!.After;
+        var included = Editor(excluded).IncludeItems([At("logo.png")], [], everyFile: false)!.After;
+        Assert.Contains("""<Content Include="logo.png" />""", included, StringComparison.Ordinal);
+        Assert.DoesNotContain("Remove=", included, StringComparison.Ordinal);
+        Assert.DoesNotContain("<Resource", included, StringComparison.Ordinal);
     }
 
     [Fact]

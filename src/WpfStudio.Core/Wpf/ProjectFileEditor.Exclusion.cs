@@ -8,21 +8,26 @@ namespace WpfStudio.Core.Wpf;
 public sealed partial class ProjectFileEditor
 {
     private static readonly string[] TypesInFolder = ["Compile", "EmbeddedResource", "None", "Page"];
+    private static readonly string[] BuildActions = ["AdditionalFiles", "ApplicationDefinition", "Compile", "Content", "EmbeddedResource", "None", "Page", "Resource", "SplashScreen"];
 
     /// <summary>
     /// Takes files and folders out of the project. A legacy project no longer lists them. One that finds its files itself gets a
-    /// <c>Remove</c> for each. Null when the project holds none of them.
+    /// <c>Remove</c> for each, and keeps listing those with a build action the SDK would not give them, for when they are included again.
+    /// Null when the project holds none of them.
     /// </summary>
     public FileChange? ExcludeItems(IEnumerable<string> files, IEnumerable<string> folders, bool everyFile, ScaffoldProjectContext? context = null)
     {
         var fileList = files.Select(Path.GetFullPath).ToArray();
         var folderList = folders.Select(Path.GetFullPath).ToArray();
-        var changed = TakeOut([.. fileList, .. folderList], ["Include", "Update"], references: false);
+        var changed = TakeOut([.. fileList, .. folderList], ["Include", "Update"], references: false, stays: everyFile ? null : HasOwnAction);
         // What a pattern of the project's own still takes in is taken out after it.
         foreach (var item in Items().Where(item => item.Attribute("Include") is not null).ToArray())
         {
             foreach (var file in fileList.Where(file => TakesIn(item, file))) changed |= LeaveAfter(item, Relative(file));
             foreach (var folder in folderList.Where(folder => ReachesInto(item, folder))) changed |= LeaveAfter(item, Everything(folder));
+            if (everyFile) continue;
+            foreach (var part in Parts(item.Attribute("Include")!.Value).Where(part => HasOwnAction(item, part)))
+                if (fileList.Any(file => Names(part, file)) || folderList.Any(folder => IsUnder(part, folder))) changed |= LeaveAfter(item, Relative(Resolve(part)!));
         }
         if (!everyFile)
         {
@@ -50,6 +55,9 @@ public sealed partial class ProjectFileEditor
         }
     }
 
+    /// <summary>Whether an item gives the file it names a build action that the SDK would not.</summary>
+    private bool HasOwnAction(XElement item, string part) => BuildActions.Contains(item.Name.LocalName) && Resolve(part) is { } file && DefaultType(file) != item.Name.LocalName;
+
     /// <summary>Whether an item's pattern takes in a file.</summary>
     private bool TakesIn(XElement item, string file) => item.Attribute("Include") is { } include && Parts(include.Value).Any(part => IsPath(item, part) && Covers(part, file))
         && !(item.Attribute("Exclude") is { } exclude && Parts(exclude.Value).Any(part => Names(part, file) || Covers(part, file)));
@@ -70,9 +78,12 @@ public sealed partial class ProjectFileEditor
         var changed = TakeOut([.. fileList, .. folderList], ["Remove", "Exclude"], references: false);
         foreach (var file in fileList)
         {
-            var type = everyFile ? ItemTypeFor(file) : DefaultType(file);
-            if (!Items().Any(item => item.Name.LocalName == type && item.Attribute("Remove") is { } remove && Parts(remove.Value).Any(part => Covers(part, file))))
+            var listed = everyFile ? null : Items().FirstOrDefault(item => item.Attribute("Include") is { } include && Parts(include.Value).Any(part => Names(part, file) && HasOwnAction(item, part)));
+            var type = listed?.Name.LocalName ?? (everyFile ? ItemTypeFor(file) : DefaultType(file));
+            var later = listed is null ? Items() : Items().SkipWhile(item => item != listed);
+            if (!later.Any(item => item.Name.LocalName == type && item.Attribute("Remove") is { } remove && Parts(remove.Value).Any(part => Covers(part, file))))
             {
+                if (listed is not null) continue;
                 var isFound = !everyFile && IsFoundByDefault(type, context) || Items().Any(item => TakesIn(item, file));
                 changed |= !isFound && AddItems([file], everyFile, context) is not null;
                 continue;

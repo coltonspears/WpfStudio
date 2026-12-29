@@ -91,7 +91,8 @@ public sealed partial class ProjectFileEditor
 
     /// <summary>Takes the paths, and everything under them, out of the items' given attributes. True when any named one.</summary>
     /// <param name="references">False leaves references to other projects, which are not part of the folder they are in.</param>
-    private bool TakeOut(IReadOnlyCollection<string> paths, IReadOnlyCollection<string> attributes, bool references = true)
+    /// <param name="stays">What an item goes on naming all the same.</param>
+    private bool TakeOut(IReadOnlyCollection<string> paths, IReadOnlyCollection<string> attributes, bool references = true, Func<XElement, string, bool>? stays = null)
     {
         var changed = false;
         foreach (var item in Items().ToArray())
@@ -100,7 +101,7 @@ public sealed partial class ProjectFileEditor
             foreach (var attribute in item.Attributes().Where(attribute => attributes.Contains(attribute.Name.LocalName)).ToArray())
             {
                 var parts = Parts(attribute.Value).ToArray();
-                var kept = parts.Where(part => !IsPath(item, part) || !paths.Any(path => Names(part, path) || IsUnder(part, path) || StaysIn(part, path))).ToArray();
+                var kept = parts.Where(part => !IsPath(item, part) || stays?.Invoke(item, part) == true || !paths.Any(path => Names(part, path) || IsUnder(part, path) || StaysIn(part, path))).ToArray();
                 if (kept.Length == parts.Length) continue;
                 changed = true;
                 if (kept.Length > 0)
