@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Windows.Threading;
 using WpfStudio.App.Features.AppLogs;
 using WpfStudio.Core.AppLogs;
 
@@ -65,7 +64,7 @@ public sealed class AppLogsViewModelTests : IDisposable
     }
 
     [Fact]
-    public Task OpeningFindsTheStartupProjectsLogAndShowsItsEntries() => OnUiThreadAsync(async () =>
+    public Task OpeningFindsTheStartupProjectsLogAndShowsItsEntries() => OnDispatcherAsync(async () =>
     {
         var (model, host) = Create();
         await model.OpenAsync();
@@ -91,7 +90,7 @@ public sealed class AppLogsViewModelTests : IDisposable
     });
 
     [Fact]
-    public Task LevelsCategoryTextAndTimeNarrowTheList() => OnUiThreadAsync(async () =>
+    public Task LevelsCategoryTextAndTimeNarrowTheList() => OnDispatcherAsync(async () =>
     {
         var (model, host) = Create();
         await model.OpenAsync();
@@ -146,7 +145,7 @@ public sealed class AppLogsViewModelTests : IDisposable
     });
 
     [Fact]
-    public Task TheFileIsFollowedAsItGrowsUntilPaused() => OnUiThreadAsync(async () =>
+    public Task TheFileIsFollowedAsItGrowsUntilPaused() => OnDispatcherAsync(async () =>
     {
         var (model, host) = Create();
         int ends = 0;
@@ -190,7 +189,7 @@ public sealed class AppLogsViewModelTests : IDisposable
     });
 
     [Fact]
-    public Task TheSelectedEntryShowsWholeWithLinksToItsSource() => OnUiThreadAsync(async () =>
+    public Task TheSelectedEntryShowsWholeWithLinksToItsSource() => OnDispatcherAsync(async () =>
     {
         var (model, host) = Create();
         await model.OpenAsync();
@@ -216,7 +215,7 @@ public sealed class AppLogsViewModelTests : IDisposable
     });
 
     [Fact]
-    public Task TopMessagesGroupRepeatsAndOneFiltersTheEntries() => OnUiThreadAsync(async () =>
+    public Task TopMessagesGroupRepeatsAndOneFiltersTheEntries() => OnDispatcherAsync(async () =>
     {
         var (model, host) = Create();
         await model.OpenAsync();
@@ -236,7 +235,7 @@ public sealed class AppLogsViewModelTests : IDisposable
     });
 
     [Fact]
-    public Task AFileChosenWithBrowseOpensAndStaysInTheList() => OnUiThreadAsync(async () =>
+    public Task AFileChosenWithBrowseOpensAndStaysInTheList() => OnDispatcherAsync(async () =>
     {
         var (model, host) = Create();
         string other = Path.Combine(_root, "elsewhere", "service.clef");
@@ -290,25 +289,6 @@ public sealed class AppLogsViewModelTests : IDisposable
     }
 
     /// <summary>Runs a test on its own dispatcher thread, where the view model's awaits come back as they do on the app's UI thread.</summary>
-    private static Task OnUiThreadAsync(Func<Task> test)
-    {
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var thread = new Thread(() =>
-        {
-            var dispatcher = Dispatcher.CurrentDispatcher;
-            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(dispatcher));
-            dispatcher.BeginInvoke(async () =>
-            {
-                try { await test(); completion.SetResult(); }
-                catch (Exception exception) { completion.SetException(exception); }
-                finally { dispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
-            });
-            Dispatcher.Run();
-        }) { IsBackground = true };
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        return completion.Task.WaitAsync(TimeSpan.FromMinutes(2));
-    }
 
     private sealed class FakeAppLogsHost(string root) : IAppLogsHost
     {

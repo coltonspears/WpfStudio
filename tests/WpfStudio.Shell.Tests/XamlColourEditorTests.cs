@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Media;
-using System.Windows.Threading;
 using ICSharpCode.AvalonEdit.Rendering;
 using WpfStudio.App.Controls;
 using WpfStudio.App.Features.XamlColours;
@@ -148,25 +147,5 @@ public sealed class XamlColourEditorTests
         element.SetResources(new Dictionary<XamlColour, IReadOnlyList<string>> { [accent] = ["AccentColor"] }, []);
         element.SetColour(accent);
         Assert.False(element.CanUseResource); // Element text cannot hold a markup extension.
-    }
-
-    private static Task OnDispatcherAsync(Func<Task> action)
-    {
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var thread = new Thread(() =>
-        {
-            var dispatcher = Dispatcher.CurrentDispatcher;
-            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(dispatcher));
-            dispatcher.BeginInvoke(async () =>
-            {
-                try { await action(); completion.SetResult(); }
-                catch (Exception exception) { completion.SetException(exception); }
-                finally { dispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
-            });
-            Dispatcher.Run();
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        return completion.Task;
     }
 }

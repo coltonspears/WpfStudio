@@ -42,7 +42,7 @@ public sealed class UiTestRecordViewModelTests : IDisposable
     }
 
     [Fact]
-    public Task StepsFromTheAppAreAddedInOrderOnceEachAndKeptForTheSolution() => OnUiThreadAsync(async () =>
+    public Task StepsFromTheAppAreAddedInOrderOnceEachAndKeptForTheSolution() => OnDispatcherAsync(async () =>
     {
         var session = new FakeSession { Recording = 7 };
         var host = Host(session);
@@ -95,7 +95,7 @@ public sealed class UiTestRecordViewModelTests : IDisposable
     });
 
     [Fact]
-    public Task StepsSentBeforeTheAppAnswersStartAreKeptAndRecordingResumesAfterTheList() => OnUiThreadAsync(async () =>
+    public Task StepsSentBeforeTheAppAnswersStartAreKeptAndRecordingResumesAfterTheList() => OnDispatcherAsync(async () =>
     {
         var session = new FakeSession { Recording = 3 };
         session.WhileStarting = () => session.Send(3, Step(1, UiTestRecordKinds.Click, "#First"));
@@ -127,7 +127,7 @@ public sealed class UiTestRecordViewModelTests : IDisposable
     });
 
     [Fact]
-    public Task StepsCanBeMovedDeletedAndCheckedWithTheElementsStateNow() => OnUiThreadAsync(async () =>
+    public Task StepsCanBeMovedDeletedAndCheckedWithTheElementsStateNow() => OnDispatcherAsync(async () =>
     {
         var session = new FakeSession { Recording = 1 };
         var host = Host(session);
@@ -180,7 +180,7 @@ public sealed class UiTestRecordViewModelTests : IDisposable
     });
 
     [Fact]
-    public Task AnAutomationIdWrittenToXamlMakesEveryStepOnThatElementStrong() => OnUiThreadAsync(async () =>
+    public Task AnAutomationIdWrittenToXamlMakesEveryStepOnThatElementStrong() => OnDispatcherAsync(async () =>
     {
         var source = new InspectionSourceHint("file:///C:/Shop/MainWindow.xaml", 12, 9);
         var session = new FakeSession { Recording = 1 };
@@ -218,7 +218,7 @@ public sealed class UiTestRecordViewModelTests : IDisposable
     });
 
     [Fact]
-    public Task GenerateWritesANewFileInTheChosenTestProjectAndSaysWhatTheProjectLacks() => OnUiThreadAsync(async () =>
+    public Task GenerateWritesANewFileInTheChosenTestProjectAndSaysWhatTheProjectLacks() => OnDispatcherAsync(async () =>
     {
         var session = new FakeSession { Recording = 1 };
         var host = Host(session);
@@ -279,7 +279,7 @@ public sealed class UiTestRecordViewModelTests : IDisposable
     });
 
     [Fact]
-    public Task WithoutAnAppItOffersToStartOneAndTellsTheAgentWhy() => OnUiThreadAsync(async () =>
+    public Task WithoutAnAppItOffersToStartOneAndTellsTheAgentWhy() => OnDispatcherAsync(async () =>
     {
         var host = Host();
         var model = Create(host);
@@ -366,25 +366,6 @@ public sealed class UiTestRecordViewModelTests : IDisposable
     }
 
     /// <summary>Runs a test on its own dispatcher thread, where the view model's awaits and posts come back as they do on the app's UI thread.</summary>
-    private static Task OnUiThreadAsync(Func<Task> test)
-    {
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var thread = new Thread(() =>
-        {
-            var dispatcher = Dispatcher.CurrentDispatcher;
-            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(dispatcher));
-            dispatcher.BeginInvoke(async () =>
-            {
-                try { await test(); completion.SetResult(); }
-                catch (Exception exception) { completion.SetException(exception); }
-                finally { dispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
-            });
-            Dispatcher.Run();
-        }) { IsBackground = true };
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        return completion.Task.WaitAsync(TimeSpan.FromMinutes(2));
-    }
 
     private sealed class FakeHost(string root) : IUiTestRecordHost
     {

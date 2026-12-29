@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
-using System.Windows.Threading;
 using WpfStudio.Api.Models;
 using WpfStudio.Api.Storage;
 using WpfStudio.App.Features.Api;
@@ -170,25 +169,6 @@ public sealed class ApiDataRunViewModelTests : IAsyncLifetime
     }
 
     /// <summary>On a dispatcher thread, as in the app, so the run's progress reaches the list in order.</summary>
-    private static Task OnDispatcherAsync(Func<Task> action)
-    {
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var thread = new Thread(() =>
-        {
-            var dispatcher = Dispatcher.CurrentDispatcher;
-            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(dispatcher));
-            dispatcher.BeginInvoke(async () =>
-            {
-                try { await action(); completion.SetResult(); }
-                catch (Exception exception) { completion.SetException(exception); }
-                finally { dispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
-            });
-            Dispatcher.Run();
-        }) { IsBackground = true };
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        return completion.Task.WaitAsync(TimeSpan.FromMinutes(2));
-    }
 
     /// <summary>Answers every request on the loopback interface with the same JSON, and keeps each request's head.</summary>
     private sealed class JsonServer : IAsyncDisposable

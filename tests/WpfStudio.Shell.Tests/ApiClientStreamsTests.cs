@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
-using System.Windows.Threading;
 using WpfStudio.Api.Storage;
 using WpfStudio.App.Features.Api;
 using WpfStudio.Core.Net;
@@ -146,26 +145,6 @@ public sealed class ApiClientStreamsTests : IAsyncLifetime
             if (waited > 10_000) throw new TimeoutException("The condition did not become true.");
             await Task.Delay(25);
         }
-    }
-
-    private static Task OnDispatcherAsync(Func<Task> action)
-    {
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var thread = new Thread(() =>
-        {
-            var dispatcher = Dispatcher.CurrentDispatcher;
-            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(dispatcher));
-            dispatcher.BeginInvoke(async () =>
-            {
-                try { await action(); completion.SetResult(); }
-                catch (Exception exception) { completion.SetException(exception); }
-                finally { dispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
-            });
-            Dispatcher.Run();
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        return completion.Task;
     }
 
     /// <summary>Answers one request with the text given, then closes the connection, or keeps it open until disposed.</summary>
