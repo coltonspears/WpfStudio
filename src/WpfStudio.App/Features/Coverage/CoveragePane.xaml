@@ -75,8 +75,7 @@
           </DockPanel>
         </StackPanel>
       </Border>
-      <!-- Busy sweep. The bar is created only while busy: ActivityBar starts its animation
-           on Loaded, which fails for a bar that is collapsed before its template is built. -->
+      <!-- Busy sweep. The bar is created only while busy. -->
       <ContentControl DockPanel.Dock="Top" Height="2" Content="" Focusable="False" IsTabStop="False" IsHitTestVisible="False">
         <ContentControl.Style><Style TargetType="ContentControl"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers>
           <DataTrigger Binding="{Binding IsBusy}" Value="True">

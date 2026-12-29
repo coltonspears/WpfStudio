@@ -25,7 +25,8 @@ namespace WpfStudio.App.Tests;
 /// solution or project to open. For each it writes how long the UI thread was held by opening it, a picture, and every text that
 /// does not fit where it is shown, to artifacts/ui-review. WPFSTUDIO_TEST_UI_REVIEW_SIZE sets the window's size (1480x940) and
 /// WPFSTUDIO_TEST_UI_REVIEW_ONLY picks steps by a part of their name, and WPFSTUDIO_TEST_UI_REVIEW_THEME=Light the light theme. With WPFSTUDIO_TEST_UI_REVIEW_PAUSE_SECONDS it waits first, and
-/// writes its process id to process.txt for a profiler.
+/// writes its process id to process.txt for a profiler; with WPFSTUDIO_TEST_UI_REVIEW_IDLE_SECONDS it does so at the end, with the
+/// solution open.
 /// </summary>
 public sealed partial class ShellSmokeTests
 {
@@ -115,6 +116,13 @@ public sealed partial class ShellSmokeTests
         }
         foreach (var step in ReviewOverlays(window, shell)) await RunAsync(step);
         output.WriteLine(Path.Combine(folder, "report.txt"));
+
+        // What the open solution costs while nobody touches it, for a profiler or a look at the processor time.
+        if (int.TryParse(Environment.GetEnvironmentVariable("WPFSTUDIO_TEST_UI_REVIEW_IDLE_SECONDS"), out var idleSeconds))
+        {
+            await File.WriteAllTextAsync(Path.Combine(folder, "process.txt"), Environment.ProcessId.ToString(CultureInfo.InvariantCulture));
+            await Task.Delay(TimeSpan.FromSeconds(idleSeconds));
+        }
     }
 
     /// <summary>Clicks two files of the first project in Solution Explorer, one after the other.</summary>
