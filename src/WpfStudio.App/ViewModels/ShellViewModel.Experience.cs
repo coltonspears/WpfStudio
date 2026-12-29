@@ -381,6 +381,8 @@ public sealed partial class ShellViewModel
         if (devOps.IsConnected)
             yield return Command("Tools", "DevOps: Create pull request", devOps.CreatePullRequestCommand, icon: "PullRequest", detail: "From " + Features.Git.Branch);
         yield return Command("Tools", "Settings", OpenSettingsCommand, shortcut: "Ctrl+,", icon: "Settings", detail: "Appearance, text editor, code intelligence, files, agents and shortcuts");
+        yield return Command("Tools", "Import settings", ImportSettingsCommand, icon: "Settings", detail: "From a file that another computer or colleague exported");
+        yield return Command("Tools", "Export settings", ExportSettingsCommand, icon: "Settings", detail: "To a file, without your solutions, folders and proxy");
         yield return Command("Tools", "Text editor settings", OpenSettingsCommand, EditorPage, icon: "Text", detail: "Font, tabs and indentation, display and editing");
         yield return Command("Tools", "Keyboard shortcuts", OpenSettingsCommand, ShortcutsPage, icon: "Keyboard", detail: "Every command with a shortcut, and change them");
         yield return Command("View", "Zoom in", Editor.ZoomInCommand, shortcut: "Ctrl+Mouse wheel", icon: "ZoomIn", detail: "A larger editor font");

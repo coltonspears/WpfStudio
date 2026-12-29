@@ -43,7 +43,7 @@ public sealed class BranchStatusTests
         await f.OpenPopupAsync();
         Assert.Equal(["main", "feature/a", "origin/remote-only"], f.Status.Branches.Select(row => row.Name));
         Assert.Equal(["current", "", "remote"], f.Status.Branches.Select(row => row.Mark));
-        Assert.Equal("No uncommitted changes · No upstream configured", f.Status.Summary);
+        Assert.Equal("No uncommitted changes · No upstream", f.Status.Summary);
         Assert.False(f.Status.UseBranchCommand.CanExecute(f.Status.Branches[0]));
 
         await f.Status.UseBranchCommand.ExecuteAsync(f.Status.Branches[1]);

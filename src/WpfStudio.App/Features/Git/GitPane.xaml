@@ -347,7 +347,7 @@
        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Minus" Width="24" Height="24" Command="{Binding UnstageAllCommand}" ToolTip="Unstage all" AutomationProperties.Name="Unstage all"/>
        <TextBlock DockPanel.Dock="Left" Text="{Binding StagedHeading}" Style="{StaticResource GroupHeading}"/>
        <!-- Why Commit is disabled, in words. -->
-       <TextBlock Text="{Binding CommitBlockedReason}" Style="{StaticResource Caption}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" b:TrimmedText.HasToolTip="True" VerticalAlignment="Center" Margin="10,0,4,0"/>
+       <TextBlock Text="{Binding CommitBlockedReason}" Style="{StaticResource Caption}" TextWrapping="Wrap" MaxHeight="32" TextTrimming="CharacterEllipsis" b:TrimmedText.HasToolTip="True" VerticalAlignment="Center" Margin="10,0,4,0"/>
       </DockPanel>
       <ListBox Grid.Row="2" ItemsSource="{Binding Staged}" SelectedItem="{Binding SelectedStaged}" ItemTemplate="{StaticResource StagedChangeTemplate}" ItemContainerStyle="{StaticResource StagedItem}"
                MaxHeight="240" AutomationProperties.Name="Staged changes" b:Interaction.ActivateCommand="{Binding OpenFileCommand}" SelectionMode="Extended" SelectionChanged="StagedSelectionChanged"

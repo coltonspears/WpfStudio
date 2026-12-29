@@ -42,7 +42,11 @@ public sealed partial class ExternalChangesViewModel : ObservableObject, IDispos
     }
 
     public ObservableCollection<ExternalChange> Changes { get; } = [];
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ToggleText))] public partial bool IsExpanded { get; set; } = true;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ToggleText), nameof(ShowsHint))]
+    public partial bool IsExpanded { get; set; } = true;
+    /// <summary>What to do about the files, while the details that spell it out for each are closed or list several.</summary>
+    public bool ShowsHint => !IsExpanded || HasSeveral;
     /// <summary>Files without unsaved edits follow the disk without asking; the banner then lists only conflicts.</summary>
     [ObservableProperty] public partial bool AutoReloadUnchangedFiles { get; set; }
     partial void OnAutoReloadUnchangedFilesChanged(bool value) { _host.SettingChanged(); if (value) CheckAsync().Forget(_report); }
@@ -77,7 +81,7 @@ public sealed partial class ExternalChangesViewModel : ObservableObject, IDispos
     private void ChangeUpdated(object? sender, System.ComponentModel.PropertyChangedEventArgs args) => NotifyChanges();
     private void NotifyChanges()
     {
-        OnPropertyChanged(nameof(HasChanges)); OnPropertyChanged(nameof(HasSeveral)); OnPropertyChanged(nameof(Title)); OnPropertyChanged(nameof(Hint));
+        OnPropertyChanged(nameof(HasChanges)); OnPropertyChanged(nameof(HasSeveral)); OnPropertyChanged(nameof(ShowsHint)); OnPropertyChanged(nameof(Title)); OnPropertyChanged(nameof(Hint));
     }
 
     /// <summary>Drops the pending review of a document, as after it was reloaded or saved by the user.</summary>

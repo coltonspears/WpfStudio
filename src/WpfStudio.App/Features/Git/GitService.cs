@@ -64,7 +64,7 @@ public sealed partial class GitService
         var hasHead = await hasHeadTask;
         GitCommit[] history = [];
         string? upstream = null;
-        var tracking = hasHead ? "No upstream configured" : "No commits yet";
+        var tracking = hasHead ? "No upstream" : "No commits yet";
         Task<GitResult>? countsTask = null;
         if (hasHead)
         {

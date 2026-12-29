@@ -495,6 +495,8 @@
           <MenuItem Header="Restart language service" c:Ui.Icon="Restart" Command="{Binding RestartWorkspaceCommand}" />
           <Separator />
           <MenuItem Header="Settings…" c:Ui.Icon="Settings" Command="{Binding OpenSettingsCommand}" InputGestureText="Ctrl+," />
+          <MenuItem Header="Import settings…" Command="{Binding ImportSettingsCommand}" ToolTip="Take over the settings that another computer or colleague exported" />
+          <MenuItem Header="Export settings…" Command="{Binding ExportSettingsCommand}" ToolTip="Write your settings to a file, for another computer or a colleague" />
         </MenuItem>
         <MenuItem Header="_Window">
           <MenuItem Header="Close all tabs" c:Ui.Icon="Close" Command="{Binding CloseAllDocumentsCommand}" IsEnabled="{Binding HasDocuments}" />

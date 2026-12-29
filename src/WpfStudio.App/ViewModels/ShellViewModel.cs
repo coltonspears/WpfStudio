@@ -206,23 +206,7 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
     {
         var updated = Updates.Start(arguments);
         var settings = await _settings.LoadAsync();
-        ThemeName = settings.Theme;
-        ShowInlayHints = settings.ShowInlayHints;
-        ShowInlineBlame = settings.ShowInlineBlame;
-        ShowCodeLens = settings.ShowCodeLens;
-        ExternalChanges.AutoReloadUnchangedFiles = settings.AutoReloadUnchangedFiles;
-        ShowQuickInfo = settings.ShowQuickInfo;
-        Explorer.NestRelatedFiles = settings.NestRelatedFiles;
-        OutputLogs.WordWrap = settings.WrapOutput;
-        Explorer.TracksActiveFile = settings.TrackActiveFile;
-        _cloneFolder = settings.CloneFolder;
-        Editor.Load(settings.Editor);
-        CodeAssist.Load(settings.CodeAssist);
-        LoadDebuggingSettings(settings.Debugging);
-        Network.Load(settings.Network ?? new());
-        Symbols.Load(settings.Symbols ?? new());
-        Configuration = settings.Configuration;
-        ReopenLastWorkspace = settings.ReopenLastWorkspace;
+        ApplySettings(settings);
         foreach (var recent in settings.RecentWorkspaces.Where(File.Exists)) RecentWorkspaces.Add(recent);
         _initialized = true; AutoSave.IsEnabled = true;
         // The MCP server starts only if Settings › Agents left it on; why it could not start is shown on that page.
@@ -664,7 +648,7 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         foreach (var doc in Documents) await _store.DeleteRecoveryAsync(doc.State.Path);
         return true;
     }
-    private Task SaveSettingsAsync() => _settings.SaveAsync(new StudioSettings { RecentWorkspaces = RecentWorkspaces.ToList(), OpenDocuments = OpenTabs.Select(tab => tab.ContentId).ToList(), WorkspacePath = Workspace?.Path, ReopenLastWorkspace = ReopenLastWorkspace, Configuration = Configuration, StartupProject = StartupProject?.ProjectPath, Theme = ThemeName, ShowInlayHints = ShowInlayHints, ShowInlineBlame = ShowInlineBlame, ShowCodeLens = ShowCodeLens, AutoReloadUnchangedFiles = ExternalChanges.AutoReloadUnchangedFiles, ShowQuickInfo = ShowQuickInfo, NestRelatedFiles = Explorer.NestRelatedFiles, WrapOutput = OutputLogs.WordWrap, TrackActiveFile = Explorer.TracksActiveFile, CloneFolder = _cloneFolder, Editor = Editor.ToSettings(), CodeAssist = CodeAssist.ToSettings(), Debugging = DebuggingSettings(), Network = Network.ToSettings(), Symbols = Symbols.ToSettings() });
+    private Task SaveSettingsAsync() => _settings.SaveAsync(CurrentSettings());
     private async Task GuardAsync(Func<Task> action)
     {
         try { await action(); }
