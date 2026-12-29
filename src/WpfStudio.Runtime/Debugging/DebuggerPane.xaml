@@ -79,10 +79,24 @@
      <ComboBox DockPanel.Dock="Top" ItemsSource="{Binding Threads}" SelectedItem="{Binding SelectedThread}" AutomationProperties.Name="Thread" ToolTip="The thread whose call stack is shown. Stepping and continuing act on it.">
       <ComboBox.ItemTemplate><DataTemplate DataType="{x:Type local:DebugThread}"><StackPanel Orientation="Horizontal"><TextBlock Text="{Binding Name}"/><TextBlock Text="{Binding Id}" Foreground="{DynamicResource SubtleBrush}" Margin="8,0,0,0"/></StackPanel></DataTemplate></ComboBox.ItemTemplate>
      </ComboBox>
-     <ListBox ItemsSource="{Binding Frames}" SelectedItem="{Binding SelectedFrame}" AutomationProperties.Name="Call stack" ToolTip="Choose a frame to see its locals, evaluate watches and the Immediate window in it, and show its line">
-      <ListBox.ItemTemplate><DataTemplate DataType="{x:Type local:DebugFrame}"><StackPanel><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding Location, Mode=OneWay}" ToolTip="{Binding Path, Mode=OneWay}" Foreground="{DynamicResource SubtleBrush}" FontSize="11" TextTrimming="CharacterEllipsis">
+     <ListBox x:Name="CallStack" ItemsSource="{Binding StackRows}" SelectedItem="{Binding SelectedStackRow}" AutomationProperties.Name="Call stack" ToolTip="Choose a frame to see its locals, evaluate watches and the Immediate window in it, and show its line">
+      <ListBox.InputBindings>
+       <KeyBinding Key="Enter" Command="{Binding ShowExternalFramesCommand}" CommandParameter="{Binding SelectedStackRow}"/>
+       <KeyBinding Key="Right" Command="{Binding ShowExternalFramesCommand}" CommandParameter="{Binding SelectedStackRow}"/>
+      </ListBox.InputBindings>
+      <ListBox.ContextMenu>
+       <ContextMenu>
+        <MenuItem Header="Copy call stack" Command="{Binding CopyCallStackCommand}"/>
+        <Separator/>
+        <MenuItem Header="Show external code" IsCheckable="True" IsChecked="{Binding ShowExternalCode}" ToolTip="List every call, also those of WPF and other libraries"/>
+       </ContextMenu>
+      </ListBox.ContextMenu>
+      <ListBox.Resources><DataTemplate DataType="{x:Type local:ExternalFrames}">
+       <TextBlock ToolTip="{Binding Calls}" TextTrimming="CharacterEllipsis"><Hyperlink Command="{Binding DataContext.ShowExternalFramesCommand, RelativeSource={RelativeSource AncestorType=ListBox}}" CommandParameter="{Binding}" Focusable="False" Foreground="{DynamicResource MutedBrush}"><Run Text="{Binding Name, Mode=OneWay}"/></Hyperlink></TextBlock>
+      </DataTemplate>
+      <DataTemplate DataType="{x:Type local:DebugFrame}"><StackPanel><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding Location, Mode=OneWay}" ToolTip="{Binding Path, Mode=OneWay}" Foreground="{DynamicResource SubtleBrush}" FontSize="11" TextTrimming="CharacterEllipsis">
         <TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><DataTrigger Binding="{Binding Location}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></TextBlock.Style>
-       </TextBlock></StackPanel></DataTemplate></ListBox.ItemTemplate>
+       </TextBlock></StackPanel></DataTemplate></ListBox.Resources>
      </ListBox>
     </DockPanel>
     <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" Background="Transparent" AutomationProperties.Name="Resize the call stack and the locals"/>

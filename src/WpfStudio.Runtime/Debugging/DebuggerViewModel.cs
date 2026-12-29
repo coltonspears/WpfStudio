@@ -102,7 +102,11 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
     }
     [ObservableProperty] public partial int SelectedTab { get; set; }
     partial void OnSelectedThreadChanged(DebugThread? value) { if (value is not null && IsStopped) { threadId = value.Id; _ = GuardAsync(RefreshFramesAsync); } }
-    partial void OnSelectedFrameChanged(DebugFrame? value) { if (value is not null && IsStopped) _ = GuardAsync(() => RefreshFrameAsync(value)); }
+    partial void OnSelectedFrameChanged(DebugFrame? value)
+    {
+        SelectStackRow(value);
+        if (value is not null && IsStopped) _ = GuardAsync(() => RefreshFrameAsync(value));
+    }
     partial void OnBreakOnThrownChanged(bool value) => ExceptionSettingsChanged();
 
     public async Task SetWorkspaceAsync(string workspacePath)
@@ -398,6 +402,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
         if (version != stopVersion || !IsStopped) return;
         SelectedFrame = null; Frames.Clear();
         foreach (var frame in frames) Frames.Add(frame);
+        ShowStack();
         ForgetReturnedCalls();
         SelectedFrame = Frames.FirstOrDefault();
     }
@@ -466,7 +471,7 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
     }
     /// <summary>Empties the watches and supersedes any refresh still awaiting the adapter, whose answers would land on top of the newer rows.</summary>
     private int ResetWatchRows() { Watches.Clear(); return ++watchRefresh; }
-    private void EndSession() { sessionEnds++; runToCursor.Finish(); changesWhileApplying.Clear(); IsActive = false; IsStopped = false; Status = "Session ended"; store.MarkPending(); stopVersion++; SelectedThread = null; SelectedFrame = null; Threads.Clear(); Frames.Clear(); ForgetLocals(); }
+    private void EndSession() { sessionEnds++; runToCursor.Finish(); changesWhileApplying.Clear(); IsActive = false; IsStopped = false; Status = "Session ended"; store.MarkPending(); stopVersion++; SelectedThread = null; SelectedFrame = null; Threads.Clear(); Frames.Clear(); StackRows.Clear(); ForgetLocals(); }
     // The session is torn down as well: left active after its adapter crashed or sent an unreadable frame, it would refuse
     // every later launch with "Stop the active debugging session first", and could leave the program frozen at a breakpoint.
     private void OnError(string value) => dispatcher.Post(() => { Error = value; EndSession(); session.DisposeAsync().AsTask().Forget(); });

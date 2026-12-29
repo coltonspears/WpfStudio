@@ -179,6 +179,17 @@
   </Setter>
  </Style>
 
+ <!-- WPF's own link is dark blue on every background. -->
+ <Style TargetType="Hyperlink">
+  <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+  <Setter Property="TextDecorations" Value="{x:Null}"/>
+  <Style.Triggers>
+   <Trigger Property="IsMouseOver" Value="True"><Setter Property="TextDecorations" Value="Underline"/></Trigger>
+   <Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="TextDecorations" Value="Underline"/></Trigger>
+   <Trigger Property="IsEnabled" Value="False"><Setter Property="Foreground" Value="{DynamicResource SubtleBrush}"/></Trigger>
+  </Style.Triggers>
+ </Style>
+
  <!-- ================================================================ Buttons -->
  <Style TargetType="Button">
   <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>

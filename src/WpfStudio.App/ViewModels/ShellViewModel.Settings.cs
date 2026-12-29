@@ -112,17 +112,18 @@ public sealed partial class ShellViewModel
     }
     private void DebuggerPreferenceChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
     {
-        if (args.PropertyName is nameof(Debugger.JustMyCode) or nameof(Debugger.StepFiltering) or nameof(Debugger.StopAtEntry)) ScheduleSettingsSave();
+        if (args.PropertyName is nameof(Debugger.JustMyCode) or nameof(Debugger.StepFiltering) or nameof(Debugger.StopAtEntry) or nameof(Debugger.ShowExternalCode)) ScheduleSettingsSave();
     }
     private void LoadDebuggingSettings(WpfStudio.Core.DebuggingSettings settings)
     {
         Debugger.JustMyCode = settings.JustMyCode;
         Debugger.StepFiltering = settings.StepFiltering;
         Debugger.StopAtEntry = settings.StopAtEntry;
+        Debugger.ShowExternalCode = settings.ShowExternalCode;
         LiveInspection.XamlHotReload = settings.XamlHotReload;
         BuildBeforeRun = Enum.IsDefined(settings.BuildBeforeRun) ? settings.BuildBeforeRun : default;
     }
-    private WpfStudio.Core.DebuggingSettings DebuggingSettings() => new() { JustMyCode = Debugger.JustMyCode, StepFiltering = Debugger.StepFiltering, StopAtEntry = Debugger.StopAtEntry, BuildBeforeRun = BuildBeforeRun, XamlHotReload = LiveInspection.XamlHotReload };
+    private WpfStudio.Core.DebuggingSettings DebuggingSettings() => new() { JustMyCode = Debugger.JustMyCode, StepFiltering = Debugger.StepFiltering, StopAtEntry = Debugger.StopAtEntry, ShowExternalCode = Debugger.ShowExternalCode, BuildBeforeRun = BuildBeforeRun, XamlHotReload = LiveInspection.XamlHotReload };
     private void EditorPreferenceChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
     {
         ScheduleSettingsSave();

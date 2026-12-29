@@ -43,6 +43,8 @@ public sealed record DebuggingSettings
     public bool XamlHotReload { get; init; } = true;
     /// <summary>Step over properties and operators instead of into them.</summary>
     public bool StepFiltering { get; init; } = true;
+    /// <summary>The call stack lists every call, also those of libraries.</summary>
+    public bool ShowExternalCode { get; init; }
     /// <summary>Pause on the program's first line.</summary>
     public bool StopAtEntry { get; init; }
     /// <summary>What Run without debugging and F5 build first. The launches with XAML inspection always rebuild the startup project and its references.</summary>

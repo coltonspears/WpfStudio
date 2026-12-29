@@ -165,7 +165,12 @@ public sealed partial class ShellSmokeTests
         if (debugger.Threads.Count > 0) return;
         debugger.Threads.Add(new DebugThread(7, "Main Thread"));
         debugger.Frames.Add(new DebugFrame(1, "Shop.Orders.OrderService.Place(Order order, bool notify)", @"C:\src\Shop\OrderService.cs", 42));
+        foreach (var name in new[] { "ButtonBase.OnClick()", "ButtonBase.OnMouseLeftButtonUp(MouseButtonEventArgs e)", "UIElement.RaiseEventImpl(DependencyObject sender, RoutedEventArgs args)" })
+            debugger.Frames.Add(new DebugFrame(10 + debugger.Frames.Count, "System.Windows." + name, null, 0));
         debugger.Frames.Add(new DebugFrame(2, "Shop.Program.Main(string[] args)", @"C:\src\Shop\Program.cs", 12));
+        // The list is made again when this changes.
+        debugger.ShowExternalCode = true;
+        debugger.ShowExternalCode = false;
         debugger.SelectedThread = debugger.Threads[0];
         debugger.SelectedFrame = debugger.Frames[0];
         foreach (var (rows, extra) in new[] { (debugger.Locals, "notify"), (debugger.Watches, "order.Lines.Count") })
