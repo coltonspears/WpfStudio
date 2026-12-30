@@ -41,19 +41,27 @@ public static partial class DocumentationText
             ? new DocumentationPart(LabelOf(element), WordsOf(element))
             : new DocumentationPart("", WordsOf([node]));
 
-    private static string WordsOf(XElement element) =>
-        element.Name.LocalName == "inheritdoc"
-            ? "Has the documentation of what it overrides or implements."
-            : WordsOf(element.Nodes());
+    private static string WordsOf(XElement element) => element.Name.LocalName switch
+    {
+        "inheritdoc" when ReferenceOf(element).Length > 0 => $"Has the documentation of {ReferenceOf(element)}.",
+        "inheritdoc"                                      => "Has the documentation of what it overrides or implements.",
+        "exception" when !HasWords(element)               => ReferenceOf(element),
+        "see" or "seealso"                                => WordsOf([element]),
+        _                                                 => WordsOf(element.Nodes()),
+    };
 
     private static string LabelOf(XElement element) => element.Name.LocalName switch
     {
         "summary" or "inheritdoc" => "",
         "param" or "typeparam"    => element.Attribute("name")?.Value ?? "",
-        "exception"               => "Throws " + ShortName(element.Attribute("cref")?.Value),
+        "exception"               => HasWords(element) ? "Throws " + ReferenceOf(element) : "Throws",
         "seealso"                 => "See also",
         var name                  => char.ToUpperInvariant(name.First()) + name[1..],
     };
+
+    private static bool HasWords(XElement element) => WordsOf(element.Nodes()).Length > 0;
+
+    private static string ReferenceOf(XElement element) => ShortName(element.Attribute("cref")?.Value);
 
     private static string WordsOf(IEnumerable<XNode> nodes)
     {
@@ -90,8 +98,8 @@ public static partial class DocumentationText
                 words.Append(element.Attribute("name")?.Value);
                 break;
 
-            case "see" or "seealso" when element.IsEmpty:
-                words.Append(element.Attribute("langword")?.Value ?? element.Attribute("href")?.Value ?? ShortName(element.Attribute("cref")?.Value));
+            case "see" or "seealso" when !HasWords(element):
+                words.Append(element.Attribute("langword")?.Value ?? element.Attribute("href")?.Value ?? ReferenceOf(element));
                 break;
 
             case "code":

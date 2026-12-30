@@ -36,4 +36,14 @@ public sealed class DocumentationTextTests
     [InlineData("/// <summary>Not closed yet", "<summary>Not closed yet")]
     public void ReadOnePartGivesItsWords(string comment, string expected) =>
         Assert.Equal(expected, Assert.Single(DocumentationText.Read(comment)).Text);
+
+    [Theory]
+    [InlineData("/// <seealso cref=\"T:OtherType\"/>", "See also", "OtherType")]
+    [InlineData("/// <seealso cref=\"T:OtherType\"></seealso>", "See also", "OtherType")]
+    [InlineData("/// <seealso cref=\"T:OtherType\">Its partner.</seealso>", "See also", "Its partner.")]
+    [InlineData("/// <seealso href=\"https://example.com/a\"/>", "See also", "https://example.com/a")]
+    [InlineData("/// <exception cref=\"T:System.ArgumentException\"/>", "Throws", "ArgumentException")]
+    [InlineData("/// <inheritdoc cref=\"M:A.Base.Run(System.Int32)\"/>", "", "Has the documentation of Run.")]
+    public void ReadTagThatOnlyNamesSomethingKeepsTheName(string comment, string label, string text) =>
+        Assert.Equal(new DocumentationPart(label, text), Assert.Single(DocumentationText.Read(comment)));
 }
