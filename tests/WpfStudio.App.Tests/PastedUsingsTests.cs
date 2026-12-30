@@ -29,6 +29,10 @@ public sealed class PastedUsingsTests : IDisposable
         await workspace.LoadAsync(new(project));
         using var source = Model(workspace, from, From);
         using var target = Model(workspace, to, To);
+
+        // The analysis of the new text clears the status again, on a slow machine before the test could look.
+        var statuses = new List<string>();
+        target.PropertyChanged += (_, _) => statuses.Add(target.LanguageStatus);
         var editor = new EditorSurface { ViewModel = source };
         var window = new Window { Content = editor, Width = 600, Height = 300, Left = -20000, Top = -20000, ShowActivated = false, ShowInTaskbar = false, WindowStyle = WindowStyle.None };
         window.Show();
@@ -50,7 +54,7 @@ public sealed class PastedUsingsTests : IDisposable
 
             await EditorTest.UntilAsync(() => editor.Text.StartsWith("using", StringComparison.Ordinal));
             Assert.Equal("using System.Text;\n\n" + To.Replace("    \n", "    " + Line + "\n"), editor.Text);
-            Assert.Contains("System.Text", target.LanguageStatus);
+            Assert.Contains(statuses, status => status.Contains("System.Text", StringComparison.Ordinal));
             // One step back leaves the code without them.
             editor.Undo();
             Assert.Equal(To.Replace("    \n", "    " + Line + "\n"), editor.Text);
