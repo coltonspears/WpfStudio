@@ -6,10 +6,10 @@ using WpfStudio.Api.Models;
 namespace WpfStudio.App.Features.Api;
 
 /// <summary>
-/// One response of a mock route, as edited: status, content type, delay, headers and body. Every edit is sent as a
-/// <see cref="MockEditedMessage"/>, or by the table of headers as its own message, from when it is made until it is removed.
+/// One response of a mock route, as edited: status, content type, delay, headers and body. What is typed is sent as a
+/// <see cref="MockEditedMessage"/>, or by the table of headers as its own message, and a status chosen from the list as a
+/// <see cref="MockRoutesChangedMessage"/>, from when the response is made until it is removed.
 /// </summary>
-[NotifyPropertyChangedRecipients]
 public sealed partial class MockResponseViewModel : ObservableRecipient
 {
     private static readonly IReadOnlyList<Choice<int>> CommonStatuses =
@@ -44,6 +44,7 @@ public sealed partial class MockResponseViewModel : ObservableRecipient
     /// What the response is called in the list, and what an x-mock-response header can choose it by.
     /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedRecipients]
     [NotifyPropertyChangedFor(nameof(Label))]
     public partial string Name { get; set; }
 
@@ -59,6 +60,7 @@ public sealed partial class MockResponseViewModel : ObservableRecipient
     /// The Content-Type header, which also decides how the body is coloured.
     /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedRecipients]
     [NotifyPropertyChangedFor(nameof(BodyLanguage))]
     public partial string ContentType { get; set; }
 
@@ -66,12 +68,14 @@ public sealed partial class MockResponseViewModel : ObservableRecipient
     /// How long the server waits before it answers.
     /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedRecipients]
     public partial int DelayMilliseconds { get; set; }
 
     /// <summary>
     /// The text sent as the body, with variables still in their braces.
     /// </summary>
     [ObservableProperty]
+    [NotifyPropertyChangedRecipients]
     public partial string Body { get; set; }
 
     /// <summary>
@@ -132,6 +136,14 @@ public sealed partial class MockResponseViewModel : ObservableRecipient
         if (IsActive)
         {
             Messenger.Send<MockEditedMessage>();
+        }
+    }
+
+    partial void OnStatusCodeChanged(int value)
+    {
+        if (IsActive)
+        {
+            Messenger.Send<MockRoutesChangedMessage>();
         }
     }
 

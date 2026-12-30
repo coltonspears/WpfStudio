@@ -8,8 +8,9 @@ using WpfStudio.Api.Models;
 namespace WpfStudio.App.Features.Api;
 
 /// <summary>
-/// One mock route, as a row of the routes grid and the editor below it. Every edit is sent as a
-/// <see cref="MockEditedMessage"/>, or by its tables as their own message, from when it is made until it is removed.
+/// One mock route, as a row of the routes grid and the editor below it. What is typed is sent as a
+/// <see cref="MockEditedMessage"/>, or by its tables as their own message, and what is switched or removed as a
+/// <see cref="MockRoutesChangedMessage"/>, from when the route is made until it is removed.
 /// </summary>
 public sealed partial class MockRouteViewModel : ObservableRecipient, IRecipient<KeyValueTableEditedMessage>
 {
@@ -54,7 +55,6 @@ public sealed partial class MockRouteViewModel : ObservableRecipient, IRecipient
     /// The server answers with this route. One that is off is kept but never matches.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedRecipients]
     public partial bool IsEnabled { get; set; }
 
     /// <summary>
@@ -75,7 +75,6 @@ public sealed partial class MockRouteViewModel : ObservableRecipient, IRecipient
     /// How one of several responses is chosen for a request.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedRecipients]
     public partial MockResponseRule Rule { get; set; }
 
     /// <summary>
@@ -144,7 +143,7 @@ public sealed partial class MockRouteViewModel : ObservableRecipient, IRecipient
         }
 
         OnPropertyChanged(nameof(ResponsesLabel));
-        Messenger.Send<MockEditedMessage>();
+        SendSwitched();
     }
 
     internal MockRoute ToModel()
@@ -167,6 +166,18 @@ public sealed partial class MockRouteViewModel : ObservableRecipient, IRecipient
         if (IsActive)
         {
             Messenger.Send<MockEditedMessage>();
+        }
+    }
+
+    partial void OnIsEnabledChanged(bool value) => SendSwitched();
+
+    partial void OnRuleChanged(MockResponseRule value) => SendSwitched();
+
+    private void SendSwitched()
+    {
+        if (IsActive)
+        {
+            Messenger.Send<MockRoutesChangedMessage>();
         }
     }
 

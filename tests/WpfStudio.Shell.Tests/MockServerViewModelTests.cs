@@ -79,6 +79,14 @@ public sealed class MockServerViewModelTests : IAsyncLifetime
         { "variable", settings => settings.VariableName = " host ", saved => saved.BaseUrlVariable == "host" },
     };
 
+    public static TheoryData<string, Action<MockServerViewModel>, HttpStatusCode> Switches => new()
+    {
+        { "route off", mock => RouteOf(mock).IsEnabled = false, HttpStatusCode.NotFound },
+        { "rule", mock => RouteOf(mock).Rule = MockResponseRule.First, HttpStatusCode.OK },
+        { "status", mock => ResponseOf(mock).StatusCode = 202, HttpStatusCode.Accepted },
+        { "removed response", mock => mock.Routes.RemoveResponseCommand.Execute(null), HttpStatusCode.OK },
+    };
+
     private ApiStore Store() => new(_root, PlainSecretProtector.Instance);
 
     private async Task<ApiClientViewModel> ClientAsync()
@@ -189,6 +197,27 @@ public sealed class MockServerViewModelTests : IAsyncLifetime
 
         await UntilAsync(async () => await _http.GetStringAsync(mock.BaseAddress + "/items/1") == "edited");
         await mock.StopCommand.ExecuteAsync(null);
+    }
+
+    [Theory]
+    [MemberData(nameof(Switches))]
+    public async Task SwitchWhileRunningReachesTheNextRequest(
+        string what,
+        Action<MockServerViewModel> change,
+        HttpStatusCode expected)
+    {
+        var mock = await OpenMockAsync();
+        await mock.Routes.NewCommand.ExecuteAsync(null);
+        mock.Routes.AddResponseCommand.Execute(null);
+        ResponseOf(mock).Name = "Gone";
+        ResponseOf(mock).StatusCode = 410;
+        await mock.StartCommand.ExecuteAsync(null);
+        Assert.Equal(HttpStatusCode.Gone, await StatusOfGoneAsync(mock));
+
+        change(mock);
+
+        var status = await StatusOfGoneAsync(mock);
+        Assert.True(status == expected, $"{what}: {status}");
     }
 
     [Fact]
@@ -323,6 +352,15 @@ public sealed class MockServerViewModelTests : IAsyncLifetime
     }
 
     private Task<MockDefinition?> SavedAsync() => Store().ReadSettingsAsync<MockDefinition>(MockDefinition.FileName);
+
+    private async Task<HttpStatusCode> StatusOfGoneAsync(MockServerViewModel mock)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, mock.BaseAddress + "/items/1");
+        request.Headers.Add("x-mock-response", "Gone");
+        using var answer = await _http.SendAsync(request);
+
+        return answer.StatusCode;
+    }
 
     private static MockRouteViewModel RouteOf(MockServerViewModel mock) =>
         mock.Routes.Selected ?? throw new InvalidOperationException("No route is selected.");

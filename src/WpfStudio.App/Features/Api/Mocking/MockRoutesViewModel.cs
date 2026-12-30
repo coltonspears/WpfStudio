@@ -9,7 +9,7 @@ namespace WpfStudio.App.Features.Api;
 
 /// <summary>
 /// The mock server's routes and the editor of the selected one. Adding and removing is sent as a
-/// <see cref="MockRoutesChangedMessage"/>; what is typed into a route is sent by the route itself.
+/// <see cref="MockRoutesChangedMessage"/>; what is typed or switched in a route is sent by the route itself.
 /// </summary>
 public sealed partial class MockRoutesViewModel : ObservableRecipient
 {
