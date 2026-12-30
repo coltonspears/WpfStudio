@@ -26,7 +26,7 @@
         <Button Style="{StaticResource IconButton}" c:Ui.Icon="Chat" Command="{Binding OpenAgentsCommand}" ToolTip="Coding agents" AutomationProperties.Name="Coding agents" />
       </StackPanel>
       <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-        <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource StrongBorderBrush}" BorderThickness="1" CornerRadius="7" Height="30" Padding="2,0">
+        <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource StrongBorderBrush}" BorderThickness="1" CornerRadius="{StaticResource ButtonRadius}" Height="30" Padding="2,0">
           <StackPanel Orientation="Horizontal">
             <c:StudioIcon Kind="Project" Width="15" Height="15" Margin="7,0,0,0" VerticalAlignment="Center" />
             <ComboBox AutomationProperties.Name="Startup project" xmlns:ls="clr-namespace:WpfStudio.App.Features.LaunchSets" Style="{StaticResource ToolbarCombo}" Width="176" ItemsSource="{Binding StartupChoices}" SelectedItem="{Binding StartupChoice}" DisplayMemberPath="Name" ToolTip="Startup project, or several projects started together" c:Ui.Placeholder="No startup project" ls:LaunchSetOverlayHost.Model="{Binding LaunchSets}" />
@@ -63,7 +63,7 @@
         <Button Style="{StaticResource IconButton}" c:Ui.Icon="Flask" Command="{Binding TestCommand}" IsEnabled="{Binding HasWorkspace}" ToolTip="Run tests" />
         <Button Style="{StaticResource IconButton}" c:Ui.Icon="Stop" Command="{Binding CancelOperationCommand}" ToolTip="Cancel the running operation" Foreground="{DynamicResource DangerBrush}" Visibility="{Binding HasCancellableWork, Converter={StaticResource BooleanToVisibility}}" />
         <hr:HotReloadStatus />
-        <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource StrongBorderBrush}" BorderThickness="1" CornerRadius="7" Height="30" Padding="2,0" Margin="8,0,0,0" Visibility="{Binding Debugger.IsActive, Converter={StaticResource BooleanToVisibility}}">
+        <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource StrongBorderBrush}" BorderThickness="1" CornerRadius="{StaticResource ButtonRadius}" Height="30" Padding="2,0" Margin="8,0,0,0" Visibility="{Binding Debugger.IsActive, Converter={StaticResource BooleanToVisibility}}">
           <StackPanel Orientation="Horizontal">
             <Button Style="{StaticResource IconButton}" c:Ui.Icon="Pause" Command="{Binding Debugger.PauseCommand}" ToolTip="Pause" />
             <Button Style="{StaticResource IconButton}" c:Ui.Icon="Stop" Command="{Binding Debugger.StopCommand}" ToolTip="Stop debugging (Shift+F5)" Foreground="{DynamicResource DangerBrush}" />

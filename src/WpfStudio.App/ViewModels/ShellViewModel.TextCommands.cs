@@ -46,6 +46,10 @@ public sealed partial class ShellViewModel
                 Editor.ShowWhitespace = !Editor.ShowWhitespace;
                 Status = Editor.ShowWhitespace ? "White space is shown" : "White space is not shown";
                 break;
+            case nameof(EditorPreferences.ShouldHideDocumentation):
+                Editor.ShouldHideDocumentation = !Editor.ShouldHideDocumentation;
+                Status = Editor.ShouldHideDocumentation ? "Documentation comments are hidden" : "Documentation comments are shown";
+                break;
         }
     }
 
@@ -64,6 +68,12 @@ public sealed partial class ShellViewModel
         yield return Command("Window", "Second view of the file beside", SplitEditorCommand, SecondView.Beside, icon: "SplitView", detail: "Two places of the active file in its tab; again to go back to one");
         yield return Command("View", "Word wrap", ToggleEditorOptionCommand, nameof(EditorPreferences.WordWrap), "Ctrl+E, Ctrl+W", detail: Editor.WordWrap ? "On" : "Off");
         yield return Command("View", "White space", ToggleEditorOptionCommand, nameof(EditorPreferences.ShowWhitespace), "Ctrl+R, Ctrl+W", detail: Editor.ShowWhitespace ? "On" : "Off");
+        yield return Command(
+            "View",
+            "Hide documentation comments",
+            ToggleEditorOptionCommand,
+            nameof(EditorPreferences.ShouldHideDocumentation),
+            detail: Editor.ShouldHideDocumentation ? "On" : "Off");
         yield return Entry(TextCommand.MatchingBracket, "Go to the matching bracket or tag", "Between the brackets of a pair, or the tags of an element; from inside a block, to where it opens", "Ctrl+]");
         yield return Entry(TextCommand.SelectToMatchingBracket, "Select to the matching bracket or tag", "", "Ctrl+Shift+]");
         yield return Entry(TextCommand.NextUse, "Next use of the name at the caret", "In this file; in C# only what is the same symbol", "Ctrl+Shift+Down");

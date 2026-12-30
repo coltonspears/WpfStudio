@@ -74,9 +74,9 @@ public sealed class EditorSettingsTests
         preferences.PropertyChanged += (_, args) => { if (args.PropertyName == nameof(EditorPreferences.FontFamilyChoices)) listed.TrySetResult(); };
 
         // Reading the list starts reading the installed families; the saved family is offered before and after.
-        Assert.Equal(missing, preferences.FontFamilyChoices[0]);
+        Assert.Equal(missing, preferences.FontFamilyChoices[0].Name);
         await listed.Task.WaitAsync(TimeSpan.FromSeconds(60));
-        Assert.Equal(missing, preferences.FontFamilyChoices[0]);
+        Assert.Equal(missing, preferences.FontFamilyChoices[0].Name);
         Assert.Equal(fonts.Families.Count + 1, preferences.FontFamilyChoices.Count);
         Assert.Equal(missing, preferences.FontFamily);
         Assert.Equal(missing, preferences.ToSettings().FontFamily);
@@ -85,9 +85,9 @@ public sealed class EditorSettingsTests
         // An installed family has no note; the saved one stays in the list until the settings are read again.
         preferences.FontFamily = fonts.Families[0];
         Assert.Equal("", preferences.FontFamilyNote);
-        Assert.Equal(missing, preferences.FontFamilyChoices[0]);
+        Assert.Equal(missing, preferences.FontFamilyChoices[0].Name);
         preferences.Load(preferences.ToSettings());
-        Assert.Same(fonts.Families, preferences.FontFamilyChoices);
+        Assert.Same(fonts.Choices, preferences.FontFamilyChoices);
     }
 
     [Fact]

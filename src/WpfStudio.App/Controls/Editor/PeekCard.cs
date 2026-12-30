@@ -7,6 +7,7 @@ using System.Windows.Media.Effects;
 using System.Windows.Threading;
 using ICSharpCode.AvalonEdit;
 using ICSharpCode.AvalonEdit.Document;
+using WpfStudio.App.Features.EditorFonts;
 using WpfStudio.App.ViewModels;
 
 namespace WpfStudio.App.Controls.Editor;
@@ -68,6 +69,13 @@ internal sealed class PeekCard : Border
                 body.Children.Add(_targets);
             }
             _code.FontFamily = owner.FontFamily; _code.FontSize = owner.FontSize;
+            _code.TextArea.FontWeight = owner.TextArea.FontWeight;
+
+            if (owner is EditorSurface { HasLigatures: false })
+            {
+                _code.TextArea.TextView.LineTransformers.Add(new PlainTextTransformer());
+            }
+
             _code.Height = Math.Ceiling(owner.TextArea.TextView.DefaultLineHeight * VisibleLines + 12);
             _code.Options.EnableHyperlinks = false; _code.Options.EnableEmailHyperlinks = false;
             _code.SetResourceReference(Control.BackgroundProperty, "EditorBrush");

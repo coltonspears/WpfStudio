@@ -8,7 +8,17 @@ namespace WpfStudio.Core.Text;
 /// </summary>
 public static class CSharpFoldingCache
 {
-    private static readonly ConditionalWeakTable<string, IReadOnlyList<FoldRegion>> Results = new();
+    private static readonly ConditionalWeakTable<string, CSharpFoldingScan> Results = new();
 
-    public static IReadOnlyList<FoldRegion> Find(string text) => Results.GetValue(text, CSharpFolding.Find);
+    /// <summary>
+    /// The regions of <paramref name="text"/> that fold.
+    /// </summary>
+    public static IReadOnlyList<FoldRegion> Find(string text) => Scan(text).Regions;
+
+    /// <summary>
+    /// The documentation comments of <paramref name="text"/>.
+    /// </summary>
+    public static IReadOnlyList<DocumentationComment> FindDocumentation(string text) => Scan(text).Documentation;
+
+    private static CSharpFoldingScan Scan(string text) => Results.GetValue(text, CSharpFolding.Scan);
 }
