@@ -1,0 +1,84 @@
+<UserControl x:Class="WpfStudio.App.Features.Agents.Conversations.ConversationsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:b="clr-namespace:WpfStudio.App.Behaviors"
+             xmlns:c="clr-namespace:WpfStudio.App.Controls"
+             xmlns:local="clr-namespace:WpfStudio.App.Features.Agents.Conversations">
+    <!-- DataContext: ConversationsViewModel. -->
+    <UserControl.Resources>
+        <ResourceDictionary Source="ConversationStyles.xaml" />
+    </UserControl.Resources>
+
+    <Grid Margin="8,4">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition />
+        </Grid.RowDefinitions>
+
+        <!-- Search -->
+        <DockPanel>
+            <Button Margin="4,0,0,0"
+                    DockPanel.Dock="Right"
+                    c:Ui.Icon="FolderOpen"
+                    Command="{Binding ContinueFileCommand}"
+                    Style="{StaticResource IconButton}"
+                    ToolTip="Continue a conversation somebody saved as a file"
+                    AutomationProperties.Name="Continue a saved conversation" />
+            <TextBox c:Ui.Placeholder="Search conversations"
+                     Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                     AutomationProperties.Name="Search conversations" />
+        </DockPanel>
+
+        <!-- Which folders -->
+        <CheckBox Grid.Row="1"
+                  Margin="2,6,0,4"
+                  Content="Conversations from every folder"
+                  IsChecked="{Binding IsEverywhere}"
+                  Visibility="{Binding HasSolution, Converter={StaticResource BooleanToVisibility}}"
+                  ToolTip="Otherwise only those held in the open solution's repository" />
+
+        <!-- What happened -->
+        <TextBlock Grid.Row="2"
+                   Margin="2,2,0,4"
+                   Text="{Binding Status}"
+                   Foreground="{DynamicResource AccentBrush}"
+                   Style="{StaticResource Caption}"
+                   TextWrapping="Wrap"
+                   Visibility="{Binding Status, Converter={StaticResource Presence}}"
+                   AutomationProperties.LiveSetting="Polite" />
+
+        <!-- Conversations -->
+        <ListBox Grid.Row="3"
+                 b:Interaction.ActivateCommand="{Binding OpenCommand}"
+                 b:Interaction.SelectOnRightClick="True"
+                 ItemContainerStyle="{StaticResource ConversationItem}"
+                 ItemsSource="{Binding Conversations}"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                 TextSearch.TextPath="Title"
+                 VirtualizingPanel.IsVirtualizing="True"
+                 VirtualizingPanel.VirtualizationMode="Recycling"
+                 AutomationProperties.Name="Conversations">
+            <ListBox.ItemTemplate>
+                <DataTemplate DataType="{x:Type local:ConversationViewModel}">
+                    <local:ConversationRow />
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+        <TextBlock Grid.Row="3"
+                   Margin="12,16"
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Top"
+                   Text="{Binding EmptyText}"
+                   Style="{StaticResource Caption}"
+                   TextAlignment="Center"
+                   TextWrapping="Wrap"
+                   Visibility="{Binding EmptyText, Converter={StaticResource Presence}}" />
+        <ProgressBar Grid.Row="3"
+                     Height="2"
+                     VerticalAlignment="Top"
+                     Style="{StaticResource ActivityBar}"
+                     Visibility="{Binding RefreshCommand.IsRunning, Converter={StaticResource BooleanToVisibility}}" />
+    </Grid>
+</UserControl>

@@ -263,6 +263,18 @@ Each agent's program, arguments and arguments for the tools can be changed under
 
 **Send to agent** (**Ctrl+Shift+A**) saves the open documents, starts the default agent if no session runs, waits for its prompt and types a reference to the current file and the selected lines, such as `@src/Cart.cs#12-18` for Claude Code. The text arrives as one bracketed paste when the agent asked for that, with control characters removed, and is not submitted: you read it, add to it and press Enter yourself. **Ask the agent to fix this** in the Problems pane and **Ask the agent about this failure** in the Tests pane do the same with the problems or the failed test.
 
+**History** reads the conversations where each agent keeps them, and never writes there: `~/.claude/projects` (or `CLAUDE_CONFIG_DIR`), `~/.codex` (or `CODEX_HOME`), `~/.cursor`, `~/.copilot` and opencode's database. Resuming starts the agent in the conversation's own folder with that agent's own option:
+
+| Agent | Resumes with |
+|---|---|
+| Claude Code | `--resume <id>`; a new session gets its id from WpfStudio with `--session-id <id>` |
+| Codex | `resume <id>` |
+| Cursor, GitHub Copilot | `--resume <id>` |
+| opencode | `--session <id>` |
+| Gemini, Aider, agents of your own | Not resumed |
+
+**Read** and **Continue with** write the conversation as Markdown into `agent-conversations` in WpfStudio's data folder, never into your repository, and files there older than a week are deleted the next time one is written. For another agent only the last 200,000 characters are written. A conversation can hold whatever you or a command printed in it, secrets included, so read it before you share it. Which tabs were open is kept in `agent-sessions` in the data folder: the agent, the conversation's id, its title and its folder, not what was said.
+
 ## Security
 
 The server lets a program act inside your IDE, so it is built to refuse everything it cannot tie to you.

@@ -1,0 +1,44 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:c="clr-namespace:WpfStudio.App.Controls">
+    <!-- A conversation in a list, with what can be done with it -->
+    <Style x:Key="ConversationItem"
+           TargetType="ListBoxItem"
+           BasedOn="{StaticResource {x:Type ListBoxItem}}">
+        <Setter Property="HorizontalContentAlignment"
+                Value="Stretch" />
+        <Setter Property="ContextMenu">
+            <Setter.Value>
+                <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                    <MenuItem c:Ui.Icon="Play"
+                              Header="Resume"
+                              Command="{Binding ResumeCommand}"
+                              ToolTip="{Binding Hint}" />
+                    <MenuItem Header="Continue with"
+                              IsEnabled="{Binding CanContinue}"
+                              ItemsSource="{Binding Continuations}">
+                        <MenuItem.ItemContainerStyle>
+                            <Style TargetType="MenuItem"
+                                   BasedOn="{StaticResource {x:Type MenuItem}}">
+                                <Setter Property="Header"
+                                        Value="{Binding Name}" />
+                                <Setter Property="Command"
+                                        Value="{Binding ContinueCommand}" />
+                            </Style>
+                        </MenuItem.ItemContainerStyle>
+                    </MenuItem>
+                    <Separator />
+                    <MenuItem c:Ui.Icon="Eye"
+                              Header="Read"
+                              Command="{Binding ReadCommand}" />
+                    <MenuItem c:Ui.Icon="Copy"
+                              Header="Copy as Markdown"
+                              Command="{Binding CopyCommand}" />
+                    <MenuItem c:Ui.Icon="Save"
+                              Header="Save as Markdown…"
+                              Command="{Binding SaveCommand}" />
+                </ContextMenu>
+            </Setter.Value>
+        </Setter>
+    </Style>
+</ResourceDictionary>

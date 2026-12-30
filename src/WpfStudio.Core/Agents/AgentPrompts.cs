@@ -117,6 +117,17 @@ public static class AgentPrompts
         "Then write the script and make the video with xaml_usage_video: a short summary, 4 to 10 steps that do one thing each in the order a user would, and for each what is said, in one or two plain sentences a listener follows without seeing the code. " +
         "Look at the pictures it returns, correct steps that failed or do not show what is said, and make it again until it is right. Tell me where the page is.";
 
+    /// <summary>
+    /// Asks an agent to go on from a conversation that was held elsewhere and is now in the file at <paramref name="path"/>.
+    /// </summary>
+    public static string Continue(string path, string agentName, string title) =>
+        $"Read \"{path}\". It is my conversation with {agentName} about \"{OneLine(title)}\". Check what has been done since, then go on from where it ended.";
+
+    /// <summary>
+    /// Asks an agent to go on from a conversation that somebody saved in the file at <paramref name="path"/>.
+    /// </summary>
+    public static string ContinueFile(string path) => $"Read \"{path}\". It is an earlier conversation with a coding agent. Check what has been done since, then go on from where it ended.";
+
     /// <summary>A prompt of the menu with its file filled in. <paramref name="file"/> is the reference from <see cref="FileReference"/>.</summary>
     public static string Fill(AgentQuickPrompt prompt, string file) => prompt.Text.Replace(FilePlaceholder, file, StringComparison.Ordinal);
 

@@ -1,0 +1,33 @@
+<UserControl x:Class="WpfStudio.App.Features.Agents.Conversations.ConversationRow"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:WpfStudio.App.Controls">
+    <!-- DataContext: ConversationViewModel. Its menu is in ConversationStyles.xaml, on the list item, where the keyboard finds it. -->
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition />
+            <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Title, agent, time and folder -->
+        <StackPanel Margin="0,2"
+                    ToolTip="{Binding Folder}">
+            <TextBlock Text="{Binding Title}"
+                       TextTrimming="CharacterEllipsis" />
+            <TextBlock Margin="0,2,0,0"
+                       Text="{Binding Detail}"
+                       Style="{StaticResource Caption}"
+                       TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+
+        <!-- Resume -->
+        <Button Grid.Column="1"
+                Margin="6,0,0,0"
+                c:Ui.Icon="Play"
+                Command="{Binding ResumeCommand}"
+                Style="{StaticResource IconButton}"
+                ToolTip="{Binding Hint}"
+                ToolTipService.ShowOnDisabled="True"
+                AutomationProperties.Name="Resume conversation" />
+    </Grid>
+</UserControl>

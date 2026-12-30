@@ -4,6 +4,7 @@ using WpfStudio.App.Services;
 using WpfStudio.App.ViewModels;
 using WpfStudio.Contracts;
 using WpfStudio.Core;
+using WpfStudio.Core.Agents.History;
 using WpfStudio.Core.Documents;
 using WpfStudio.Workspace;
 
@@ -32,6 +33,8 @@ internal sealed class ShellTestContext : IAsyncDisposable
         services.AddSingleton<IDesktopService>(Desktop); services.AddSingleton<IClipboardService>(Desktop); services.AddSingleton<IThemeService>(Theme);
         // Every workspace load checks the machine's .NET; RuntimeCheckViewModelTests cover that, and here it would only add three dotnet processes per load.
         services.AddSingleton<WpfStudio.Workspace.Runtimes.IDotNetInventorySource>(new NothingInstalled());
+        // The conversations of the person who runs the tests are nobody's test data. A test puts its own below this folder.
+        services.AddSingleton<IAgentHistory>(new AgentHistory(AgentHistoryFolders.Below(Path.Combine(Root, "home"))));
         if (previewClient != null) services.AddSingleton(previewClient);
         configure?.Invoke(services);
         _services = services.BuildServiceProvider();
