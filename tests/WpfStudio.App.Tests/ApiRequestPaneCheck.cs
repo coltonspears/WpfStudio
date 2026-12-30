@@ -8,6 +8,7 @@ using CommunityToolkit.Mvvm.Messaging;
 using WpfStudio.Api.Models;
 using WpfStudio.Api.Requests;
 using WpfStudio.App.Features.Api;
+using WpfStudio.App.Tests.BindingTrace;
 using WpfStudio.Core.Net;
 
 namespace WpfStudio.App.Tests;
@@ -29,26 +30,14 @@ internal static class ApiRequestPaneCheck
     /// </summary>
     public static async Task ShowEveryEditorAsync(DependencyObject pane, ApiClientViewModel client, Func<Task> idle)
     {
-        var errors = new BindingErrors();
+        using var errors = BindingErrorListener.Start();
 
-        // Without the refresh, WPF reports binding errors only while a debugger is attached.
-        PresentationTraceSources.Refresh();
-        var trace = PresentationTraceSources.DataBindingSource;
-        trace.Switch.Level = SourceLevels.Error;
-        trace.Listeners.Add(errors);
-        try
-        {
-            await BindAgainAsync(pane, idle);
-            await ShowRequestAsync(pane, client, idle);
-            await ShowCollectionSettingsAsync(client, idle);
-            await ShowMockServerAsync(pane, client.MockServer, idle);
-        }
-        finally
-        {
-            trace.Listeners.Remove(errors);
-        }
+        await BindAgainAsync(pane, idle);
+        await ShowRequestAsync(pane, client, idle);
+        await ShowCollectionSettingsAsync(client, idle);
+        await ShowMockServerAsync(pane, client.MockServer, idle);
 
-        Assert.True(errors.Messages.Count == 0, string.Join(Environment.NewLine, errors.Messages.Distinct()));
+        Assert.True(errors.Messages.Count == 0, string.Join(Environment.NewLine, errors.Messages));
     }
 
     // What shows without a request was bound before the errors were listened for. Bound again, it reports them now.
@@ -246,17 +235,5 @@ internal static class ApiRequestPaneCheck
             Assert.True(watch.Elapsed < TimeSpan.FromSeconds(30), "The mock server's log stayed empty.");
             await idle();
         }
-    }
-
-    private sealed class BindingErrors : TraceListener
-    {
-        public List<string> Messages { get; } = [];
-
-        // WPF writes "System.Windows.Data Error: 40 : " first and then the message as a line.
-        public override void Write(string? message)
-        {
-        }
-
-        public override void WriteLine(string? message) => Messages.Add(message ?? "");
     }
 }

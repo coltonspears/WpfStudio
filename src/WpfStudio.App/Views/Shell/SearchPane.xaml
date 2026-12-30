@@ -183,8 +183,8 @@
                     <TextBlock Text="{Binding ItemCount}" FontSize="10.5" Foreground="{DynamicResource MutedBrush}" />
                   </Border>
                   <c:StudioIcon DockPanel.Dock="Left" Kind="{Binding Name, Converter={StaticResource FileIconKind}}" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center" />
-                  <TextBlock TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
-                    <Run Text="{Binding Items[0].FileName, Mode=OneWay}" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" /><Run Text="   " /><Run Text="{Binding Items[0].Folder, Mode=OneWay}" Foreground="{DynamicResource SubtleBrush}" FontSize="11.5" />
+                  <TextBlock DataContext="{Binding Items, Converter={StaticResource FirstItem}}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
+                    <Run Text="{Binding FileName, Mode=OneWay}" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" /><Run Text="   " /><Run Text="{Binding Folder, Mode=OneWay}" Foreground="{DynamicResource SubtleBrush}" FontSize="11.5" />
                   </TextBlock>
                 </DockPanel>
               </DataTemplate>
