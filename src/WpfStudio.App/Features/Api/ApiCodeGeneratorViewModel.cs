@@ -195,10 +195,10 @@ public sealed partial class ApiCodeGeneratorViewModel : ObservableObject
                 Source = CodeSource.Schemas;
                 foreach (var schema in Schemas) schema.IsSelected = wanted.Contains(schema.Name);
             }
-            else if (tab is { BodyMode: BodyMode.Json } && tab.Body.Trim().Length > 0)
+            else if (tab is { Body: { Mode: BodyMode.Json } body } && body.Text.Trim().Length > 0)
             {
                 Source = CodeSource.Sample;
-                SampleText = tab.Body;
+                SampleText = body.Text;
                 TopLevelName = CSharpNames.Pascal(tab.Name, "Root") + "Request";
             }
             else if (HasSpecification)

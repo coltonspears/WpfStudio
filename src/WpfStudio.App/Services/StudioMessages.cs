@@ -5,7 +5,8 @@ namespace WpfStudio.App.Services;
 
 // Facts one feature announces through the container's IMessenger, for whichever features care. Handlers run on the
 // sender's thread, so send on the UI thread; a service event that arrives elsewhere goes through IUiDispatcher first.
-// Request and response stay on the one-owner hosts, and strict parent-child pairs keep direct events.
+// Request and response stay on the one-owner hosts. What only an owner and its own parts need goes over a messenger of
+// theirs, not this one, as with a request tab and its editors (Features/Api/Messages); older pairs still use events.
 
 /// <summary>The shell's project model was replaced or closed.</summary>
 public sealed record WorkspaceChangedMessage(WorkspaceSnapshot? Workspace);

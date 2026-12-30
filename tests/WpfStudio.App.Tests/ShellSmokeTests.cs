@@ -154,6 +154,13 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
                 Assert.Empty(messages.OffThread);
                 return;
             }
+            if (Environment.GetEnvironmentVariable("WPFSTUDIO_TEST_API_ONLY") == "1")
+            {
+                shell.ShowToolCommand.Execute("ApiClient");
+                await Idle();
+                await ApiRequestPaneCheck.ShowEveryEditorAsync(window, shell.Features.ApiClient, Idle);
+                return;
+            }
             if (Environment.GetEnvironmentVariable("WPFSTUDIO_TEST_FILES_ONLY") == "1")
             {
                 await VerifyFileTypesAsync(root, data, window, manager, shell);
@@ -449,6 +456,10 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
             await VerifySaveMessagesAsync(data, shell, messages);
             Assert.Empty(bindingErrors.Messages);
             Assert.Empty(messages.OffThread);
+            // Last: it turns WPF's binding trace on, and the steps above have binding errors that nothing reported before.
+            shell.ShowToolCommand.Execute("ApiClient");
+            await Idle();
+            await ApiRequestPaneCheck.ShowEveryEditorAsync(window, shell.Features.ApiClient, Idle);
         }
         catch (Exception exception)
         {

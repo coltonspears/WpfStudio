@@ -8,6 +8,7 @@ using ICSharpCode.AvalonEdit.Document;
 using ICSharpCode.AvalonEdit.Editing;
 using ICSharpCode.AvalonEdit.Folding;
 using ICSharpCode.AvalonEdit.Rendering;
+using WpfStudio.App.ViewModels;
 using WpfStudio.Core.Documents;
 using WpfStudio.Core.Text;
 
@@ -69,16 +70,31 @@ internal sealed class EditorFolding
         if (_manager != null) { _timer.Stop(); _timer.Start(); }
     }
 
+    /// <summary>
+    /// Finds the regions again, as after a setting that decides about them has changed.
+    /// </summary>
+    public void Refresh() => Update();
+
     private void Update()
     {
         _timer.Stop();
         if (_manager is null || _owner.ViewModel is not { } vm) return;
         if (_owner.Document.TextLength > MaximumFoldingCharacters) { _manager.Clear(); SetHoveredFold(null); return; }
         if (vm.State.Extension is ".cs" or ".sln")
-            _manager.UpdateFoldings((vm.State.Extension == ".cs" ? CSharpFoldingCache.Find(_owner.Text) : SolutionFolding.Find(_owner.Text)).Select(region => new NewFolding(region.Start, region.End) { Name = region.Title }), -1);
+            _manager.UpdateFoldings((vm.State.Extension == ".cs" ? CSharpRegions(vm) : SolutionFolding.Find(_owner.Text)).Select(region => new NewFolding(region.Start, region.End) { Name = region.Title }), -1);
         else _xmlFolding.UpdateFoldings(_manager, _owner.Document); // Keeps the previous foldings while XML is malformed.
         // A removed section keeps its last offsets and no longer follows edits, so it must not stay the one drawn as hovered.
         if (_hoveredFold is { } hovered && !_manager.AllFoldings.Contains(hovered)) SetHoveredFold(null);
+    }
+
+    // Documentation comments that are hidden have a mark of their own to open them with.
+    private IEnumerable<FoldRegion> CSharpRegions(EditorViewModel model)
+    {
+        var regions = CSharpFoldingCache.Find(_owner.Text);
+
+        return model.Preferences is { ShouldHideDocumentation: true }
+            ? regions.Where(region => !region.Title.StartsWith("///", StringComparison.Ordinal))
+            : regions;
     }
 
     public void Fold(FoldScope scope)

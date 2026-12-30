@@ -73,6 +73,9 @@ public sealed class GitBlameLineTests
                     await model.RefreshGitAsync(fixture.Service);
                     await blamed.Task.WaitAsync(TimeSpan.FromSeconds(60));
 
+                    // The heading says what the card shows. The number of the line said nothing.
+                    Assert.Equal("Last change to this line", view.CreateCard(model, 1, Now)?.Name);
+
                     view.OpenCard(1, onNote: true);
                     Assert.True(view.HasCard);
                     view.WindowDeactivated(null, EventArgs.Empty);

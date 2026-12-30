@@ -63,7 +63,7 @@ public sealed class ThemeTests
         Assert.Equal(Hex("#CBCED6"), Palette.Light.WindowFrame);
         Assert.Equal(Hex("#E4E5E9"), Palette.Dark.Text);
         Assert.Equal(Hex("#1C1D21"), Palette.Light.Text);
-        Assert.Equal(Hex("#5B63E6"), Palette.Dark.AccentFill);
+        Assert.Equal(Hex("#3E4591"), Palette.Dark.AccentFill);
         Assert.Equal(Hex("#4A52D4"), Palette.Light.AccentFill);
     }
 

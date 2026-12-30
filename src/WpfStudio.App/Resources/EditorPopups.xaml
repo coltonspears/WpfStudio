@@ -34,8 +34,12 @@
   <Border Style="{StaticResource EditorPopupChrome}" Padding="12,10,12,10">
    <StackPanel Width="460">
     <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource TextBrush}"/>
-    <TextBlock Text="{Binding Scope}" FontSize="11" Margin="0,2,0,8" Foreground="{DynamicResource MutedBrush}"/>
-    <ScrollViewer MaxHeight="360" VerticalScrollBarVisibility="Auto">
+    <TextBlock Margin="0,2,0,0"
+               FontSize="11"
+               Foreground="{DynamicResource MutedBrush}"
+               Text="{Binding Scope}"
+               Visibility="{Binding Scope, Converter={StaticResource CardPresence}}" />
+    <ScrollViewer MaxHeight="360" Margin="0,8,0,0" VerticalScrollBarVisibility="Auto">
      <StackPanel>
       <ItemsControl ItemsSource="{Binding Rows}" Focusable="False"/>
       <TextBlock Text="{Binding OlderCommits}" FontSize="11" Margin="6,4,0,0" Foreground="{DynamicResource MutedBrush}" Visibility="{Binding OlderCommits, Converter={StaticResource CardPresence}}"/>

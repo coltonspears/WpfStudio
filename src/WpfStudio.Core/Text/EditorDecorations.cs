@@ -79,9 +79,18 @@ public readonly record struct FoldRegion(int Start, int End, string Title);
 /// </summary>
 public static class CSharpFolding
 {
-    public static IReadOnlyList<FoldRegion> Find(string text)
+    /// <summary>
+    /// The regions of <paramref name="text"/> that fold, in the order of the text.
+    /// </summary>
+    public static IReadOnlyList<FoldRegion> Find(string text) => Scan(text).Regions;
+
+    /// <summary>
+    /// The regions that fold and the documentation comments, which one pass finds together.
+    /// </summary>
+    public static CSharpFoldingScan Scan(string text)
     {
         var regions = new List<FoldRegion>();
+        var documentation = new List<DocumentationComment>();
         var braces = new Stack<int>();
         var directives = new Stack<(int Start, string Name)>();
         int index = 0;
@@ -105,7 +114,7 @@ public static class CSharpFolding
                     docEnd = contentEnd; docCount++;
                     index = lineEnd; continue;
                 }
-                CloseDocumentation(regions, ref docStart, ref docEnd, ref docCount, docTitle);
+                CloseDocumentation(regions, documentation, ref docStart, ref docEnd, ref docCount, docTitle);
                 if (line.StartsWith("using ") && !line.Contains('(') && line.EndsWith(";"))
                 {
                     if (usingCount == 0) usingStart = first;
@@ -150,10 +159,10 @@ public static class CSharpFolding
                 regions.Add(new(open, index + 1, "{ … }"));
             index++;
         }
-        CloseDocumentation(regions, ref docStart, ref docEnd, ref docCount, docTitle);
+        CloseDocumentation(regions, documentation, ref docStart, ref docEnd, ref docCount, docTitle);
         CloseGroup(regions, ref usingStart, ref usingEnd, ref usingCount, "using …");
         regions.Sort((a, b) => a.Start != b.Start ? a.Start.CompareTo(b.Start) : b.End.CompareTo(a.End));
-        return regions;
+        return new CSharpFoldingScan(regions, documentation);
     }
 
     /// <summary>
@@ -184,8 +193,21 @@ public static class CSharpFolding
     }
 
     // The title is made only for a group that folds: this is reached at the start of every line that is not documentation.
-    private static void CloseDocumentation(List<FoldRegion> regions, ref int start, ref int end, ref int count, string title) =>
+    private static void CloseDocumentation(
+        List<FoldRegion> regions,
+        List<DocumentationComment> documentation,
+        ref int start,
+        ref int end,
+        ref int count,
+        string title)
+    {
+        if (count > 0)
+        {
+            documentation.Add(new DocumentationComment(start, end));
+        }
+
         CloseGroup(regions, ref start, ref end, ref count, count >= 2 ? "/// " + (title.Length > 0 ? title + " …" : "…") : "");
+    }
 
     private static string DocTitle(string line)
     {

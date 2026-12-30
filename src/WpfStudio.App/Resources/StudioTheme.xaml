@@ -11,6 +11,9 @@
   <ResourceDictionary Source="EditorPopups.xaml"/>
  </ResourceDictionary.MergedDictionaries>
 
+ <!-- A binding to an attached property needs its Path= here: {Binding Path=(c:Ui.Icon)}. Without it WPF looks for the prefix in the view
+      that uses the template, not in this file, and shows nothing where that view does not declare it. -->
+
  <!-- ================================================================
       Graphite design tokens. Values here are the dark defaults;
       ThemeService puts a dictionary with the chosen theme's over them.
@@ -27,8 +30,8 @@
  <SolidColorBrush x:Key="MutedBrush" Color="#9397A1"/>
  <SolidColorBrush x:Key="SubtleBrush" Color="#6C707B"/>
  <SolidColorBrush x:Key="AccentBrush" Color="#8C94FF"/>
- <SolidColorBrush x:Key="AccentFillBrush" Color="#5B63E6"/>
- <SolidColorBrush x:Key="AccentHoverBrush" Color="#6B73F0"/>
+ <SolidColorBrush x:Key="AccentFillBrush" Color="#3E4591"/>
+ <SolidColorBrush x:Key="AccentHoverBrush" Color="#4A52A8"/>
  <SolidColorBrush x:Key="OnAccentBrush" Color="#FFFFFF"/>
  <SolidColorBrush x:Key="AccentSoftBrush" Color="#272B4D"/>
  <SolidColorBrush x:Key="SelectionBrush" Color="#2B2F54"/>
@@ -58,6 +61,8 @@
  <FontFamily x:Key="CodeFont">Cascadia Code, Cascadia Mono, Consolas</FontFamily>
  <sys:Double x:Key="UiFontSize">12</sys:Double>
  <CornerRadius x:Key="ControlRadius">6</CornerRadius>
+ <!-- Buttons are squarer than the inputs and cards around them. -->
+ <CornerRadius x:Key="ButtonRadius">3</CornerRadius>
  <DropShadowEffect x:Key="PopupShadow" BlurRadius="22" ShadowDepth="6" Direction="270" Opacity="0.32" Color="Black" RenderingBias="Performance"/>
  <DropShadowEffect x:Key="CardShadow" BlurRadius="40" ShadowDepth="12" Direction="270" Opacity="0.38" Color="Black" RenderingBias="Performance"/>
 
@@ -209,9 +214,9 @@
   <Setter Property="Template">
    <Setter.Value>
     <ControlTemplate TargetType="Button">
-     <Border x:Name="Chrome" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+     <Border x:Name="Chrome" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{StaticResource ButtonRadius}" Padding="{TemplateBinding Padding}">
       <StackPanel Orientation="Horizontal" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
-       <c:Glyph x:Name="Icon" Kind="{Binding (c:Ui.Icon), RelativeSource={RelativeSource TemplatedParent}}" Width="16" Height="16" Margin="-2,0,7,0"/>
+       <c:Glyph x:Name="Icon" Kind="{Binding Path=(c:Ui.Icon), RelativeSource={RelativeSource TemplatedParent}}" Width="16" Height="16" Margin="-2,0,7,0"/>
        <ContentPresenter x:Name="Label" RecognizesAccessKey="True" VerticalAlignment="Center"/>
       </StackPanel>
      </Border>
@@ -234,9 +239,9 @@
   <Setter Property="Template">
    <Setter.Value>
     <ControlTemplate TargetType="Button">
-     <Border x:Name="Chrome" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+     <Border x:Name="Chrome" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{StaticResource ButtonRadius}" Padding="{TemplateBinding Padding}">
       <StackPanel Orientation="Horizontal" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}">
-       <c:Glyph x:Name="Icon" Kind="{Binding (c:Ui.Icon), RelativeSource={RelativeSource TemplatedParent}}" Width="16" Height="16" Margin="-2,0,7,0"/>
+       <c:Glyph x:Name="Icon" Kind="{Binding Path=(c:Ui.Icon), RelativeSource={RelativeSource TemplatedParent}}" Width="16" Height="16" Margin="-2,0,7,0"/>
        <ContentPresenter x:Name="Label" RecognizesAccessKey="True" VerticalAlignment="Center" TextElement.FontWeight="SemiBold"/>
       </StackPanel>
      </Border>
@@ -270,9 +275,9 @@
   <Setter Property="Template">
    <Setter.Value>
     <ControlTemplate TargetType="ButtonBase">
-     <Border x:Name="Chrome" Background="{TemplateBinding Background}" CornerRadius="6">
+     <Border x:Name="Chrome" Background="{TemplateBinding Background}" CornerRadius="{StaticResource ButtonRadius}">
       <Grid>
-       <c:Glyph Kind="{Binding (c:Ui.Icon), RelativeSource={RelativeSource TemplatedParent}}" Width="16" Height="16" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+       <c:Glyph Kind="{Binding Path=(c:Ui.Icon), RelativeSource={RelativeSource TemplatedParent}}" Width="16" Height="16" HorizontalAlignment="Center" VerticalAlignment="Center"/>
        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
       </Grid>
      </Border>
@@ -307,9 +312,9 @@
   <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
   <Setter Property="VerticalAlignment" Value="Center"/>
   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ToggleButton">
-   <Border x:Name="Chrome" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}" BorderThickness="1" BorderBrush="Transparent">
+   <Border x:Name="Chrome" Background="{TemplateBinding Background}" CornerRadius="{StaticResource ButtonRadius}" Padding="{TemplateBinding Padding}" BorderThickness="1" BorderBrush="Transparent">
     <DockPanel VerticalAlignment="Center">
-     <c:Glyph x:Name="Icon" Kind="{Binding (c:Ui.Icon), RelativeSource={RelativeSource TemplatedParent}}" Width="16" Height="16"/>
+     <c:Glyph x:Name="Icon" Kind="{Binding Path=(c:Ui.Icon), RelativeSource={RelativeSource TemplatedParent}}" Width="16" Height="16"/>
      <ContentPresenter x:Name="Label" Margin="6,0,0,0" VerticalAlignment="Center" RecognizesAccessKey="True"/>
     </DockPanel>
    </Border>
@@ -384,7 +389,7 @@
     <ControlTemplate TargetType="TextBox">
      <Border x:Name="Chrome" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="6" SnapsToDevicePixels="True">
       <Grid>
-       <TextBlock x:Name="Hint" Text="{Binding (c:Ui.Placeholder), RelativeSource={RelativeSource TemplatedParent}}" Foreground="{DynamicResource SubtleBrush}" Margin="{TemplateBinding Padding}" Padding="2,0,0,0"
+       <TextBlock x:Name="Hint" Text="{Binding Path=(c:Ui.Placeholder), RelativeSource={RelativeSource TemplatedParent}}" Foreground="{DynamicResource SubtleBrush}" Margin="{TemplateBinding Padding}" Padding="2,0,0,0"
                   VerticalAlignment="{TemplateBinding VerticalContentAlignment}" IsHitTestVisible="False" Visibility="Collapsed" TextTrimming="CharacterEllipsis"/>
        <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" Focusable="False" HorizontalScrollBarVisibility="{TemplateBinding HorizontalScrollBarVisibility}" VerticalScrollBarVisibility="{TemplateBinding VerticalScrollBarVisibility}"/>
       </Grid>
@@ -429,7 +434,7 @@
    <Setter.Value>
     <ControlTemplate TargetType="RepeatButton">
      <Border x:Name="Chrome" Background="{TemplateBinding Background}" CornerRadius="3">
-      <c:Glyph Kind="{Binding (c:Ui.Icon), RelativeSource={RelativeSource TemplatedParent}}" Width="10" Height="10" HorizontalAlignment="Center" VerticalAlignment="Center" StrokeWeight="1.8"/>
+      <c:Glyph Kind="{Binding Path=(c:Ui.Icon), RelativeSource={RelativeSource TemplatedParent}}" Width="10" Height="10" HorizontalAlignment="Center" VerticalAlignment="Center" StrokeWeight="1.8"/>
      </Border>
      <ControlTemplate.Triggers>
       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Chrome" Property="Background" Value="{DynamicResource HoverBrush}"/><Setter Property="Foreground" Value="{DynamicResource TextBrush}"/></Trigger>
@@ -452,7 +457,7 @@
         <ColumnDefinition Width="*"/>
         <ColumnDefinition Width="Auto"/>
        </Grid.ColumnDefinitions>
-       <TextBlock x:Name="Hint" Text="{Binding (c:Ui.Placeholder), RelativeSource={RelativeSource TemplatedParent}}" Foreground="{DynamicResource SubtleBrush}" Margin="{TemplateBinding Padding}" Padding="2,0,0,0"
+       <TextBlock x:Name="Hint" Text="{Binding Path=(c:Ui.Placeholder), RelativeSource={RelativeSource TemplatedParent}}" Foreground="{DynamicResource SubtleBrush}" Margin="{TemplateBinding Padding}" Padding="2,0,0,0"
                   VerticalAlignment="{TemplateBinding VerticalContentAlignment}" IsHitTestVisible="False" Visibility="Collapsed" TextTrimming="CharacterEllipsis"/>
        <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" Focusable="False" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden"/>
        <Grid x:Name="Spinner" Grid.Column="1" Width="16" Margin="0,2,3,2">
@@ -560,7 +565,7 @@
                         TextElement.Foreground="{TemplateBinding Foreground}">
        <ContentPresenter.Resources><Style TargetType="TextBlock"><Setter Property="TextTrimming" Value="CharacterEllipsis"/></Style></ContentPresenter.Resources>
       </ContentPresenter>
-      <TextBlock x:Name="Hint" Text="{Binding (c:Ui.Placeholder), RelativeSource={RelativeSource TemplatedParent}}" Margin="{TemplateBinding Padding}" VerticalAlignment="Center" Foreground="{DynamicResource SubtleBrush}" IsHitTestVisible="False" Visibility="Collapsed" TextTrimming="CharacterEllipsis"/>
+      <TextBlock x:Name="Hint" Text="{Binding Path=(c:Ui.Placeholder), RelativeSource={RelativeSource TemplatedParent}}" Margin="{TemplateBinding Padding}" VerticalAlignment="Center" Foreground="{DynamicResource SubtleBrush}" IsHitTestVisible="False" Visibility="Collapsed" TextTrimming="CharacterEllipsis"/>
       <TextBox x:Name="PART_EditableTextBox" Visibility="Hidden" Background="Transparent" BorderThickness="0" MinHeight="0" Padding="0" Margin="8,1,26,1" VerticalContentAlignment="Center" IsReadOnly="{TemplateBinding IsReadOnly}" Foreground="{TemplateBinding Foreground}"/>
       <Popup x:Name="PART_Popup" Placement="Bottom" VerticalOffset="2" IsOpen="{TemplateBinding IsDropDownOpen}" AllowsTransparency="True" Focusable="False" PopupAnimation="Fade">
        <Border Margin="0,0,16,16">
@@ -656,7 +661,7 @@
      <Grid VerticalAlignment="Center">
       <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" SharedSizeGroup="MenuIcon"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto" SharedSizeGroup="MenuGesture"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
       <Grid x:Name="IconSlot" Width="16" Height="16" Margin="0,0,10,0" VerticalAlignment="Center">
-       <c:Glyph x:Name="IconGlyph" Kind="{Binding (c:Ui.Icon), RelativeSource={RelativeSource TemplatedParent}}" Width="16" Height="16" Foreground="{DynamicResource MutedBrush}"/>
+       <c:Glyph x:Name="IconGlyph" Kind="{Binding Path=(c:Ui.Icon), RelativeSource={RelativeSource TemplatedParent}}" Width="16" Height="16" Foreground="{DynamicResource MutedBrush}"/>
        <ContentPresenter x:Name="Icon" ContentSource="Icon" VerticalAlignment="Center" HorizontalAlignment="Center"/>
        <c:Glyph x:Name="Checkmark" Kind="Check" Width="16" Height="16" Visibility="Collapsed" Foreground="{DynamicResource AccentBrush}" StrokeWeight="1.7"/>
       </Grid>
@@ -672,7 +677,7 @@
      <Border Margin="0,0,18,18">
       <Border Background="{DynamicResource RaisedBrush}" BorderBrush="{DynamicResource StrongBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="4" MinWidth="220" Effect="{StaticResource PopupShadow}">
        <ScrollViewer CanContentScroll="True" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
-                     MaxHeight="{Binding (b:MenuRoom.Height), RelativeSource={RelativeSource TemplatedParent}}">
+                     MaxHeight="{Binding Path=(b:MenuRoom.Height), RelativeSource={RelativeSource TemplatedParent}}">
         <ItemsPresenter x:Name="ItemsPresenter" Grid.IsSharedSizeScope="True" KeyboardNavigation.DirectionalNavigation="Cycle" KeyboardNavigation.TabNavigation="Cycle"/>
        </ScrollViewer>
       </Border>

@@ -54,6 +54,13 @@ public static partial class SyntaxHighlightingSelector
         definition.GetNamedRuleSet("CommentMarkerSet")?.Rules.Clear();
         // The library's C# is older than these. Each is a keyword only in its place, and a name like any other elsewhere.
         if (name == "C#") definition.MainRuleSet.Rules.Insert(0, new HighlightingRule { Regex = NewerKeywords(), Color = definition.GetNamedColor("Keywords") });
+
+        // Punctuation has the colour of plain text. Painting it as well would cut => in two, since = is not in the library's rule, and a
+        // font can only draw a ligature within one piece of text.
+        if (name == "C#")
+        {
+            definition.GetNamedColor("Punctuation").Foreground = null;
+        }
     }
 
     private static string KeyFor(string color)

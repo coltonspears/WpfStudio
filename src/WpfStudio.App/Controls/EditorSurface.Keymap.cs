@@ -59,4 +59,9 @@ public sealed partial class EditorSurface
 
     /// <summary>Folds or unfolds the block at the caret. False when there is none, or folding is off.</summary>
     internal bool ToggleFoldAtCaret() => _folding.ToggleAt(CaretOffset);
+
+    /// <summary>
+    /// Opens or hides the documentation comment at the caret. False when there is none, or comments are not hidden.
+    /// </summary>
+    internal bool ToggleDocumentationAtCaret() => _documentation.ToggleAtCaret();
 }

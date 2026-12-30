@@ -30,9 +30,9 @@ public sealed class ApiClientStreamsTests : IAsyncLifetime
         client.NewRequestCommand.Execute(null);
         var tab = client.SelectedTab!;
 
-        tab.UrlText = "https://api.example.com/items";
+        tab.Address.Text = "https://api.example.com/items";
         Assert.Equal(("Send", false), (tab.SendLabel, tab.IsWebSocket));
-        tab.UrlText = "wss://api.example.com/live";
+        tab.Address.Text = "wss://api.example.com/live";
         Assert.Equal(("Connect", true), (tab.SendLabel, tab.IsWebSocket));
         Assert.False(tab.Stream.CanSend);
     }
@@ -43,12 +43,12 @@ public sealed class ApiClientStreamsTests : IAsyncLifetime
         var client = await ClientAsync();
         client.NewRequestCommand.Execute(null);
         var tab = client.SelectedTab!;
-        Assert.False(tab.ShowResponsePanel);
+        Assert.False(tab.IsResponseShown);
 
         tab.ShowHistoryCommand.Execute(null);
 
-        Assert.Equal(ApiRequestTabViewModel.HistorySection, tab.ResponseSection);
-        Assert.True(tab.ShowResponsePanel);
+        Assert.Equal(ApiSections.History, tab.ResponseSection);
+        Assert.True(tab.IsResponseShown);
         Assert.True(tab.History.IsDraft);
         Assert.False(tab.History.HasEntries);
         Assert.Contains("Save it to a collection", tab.History.Summary, StringComparison.Ordinal);
@@ -85,7 +85,7 @@ public sealed class ApiClientStreamsTests : IAsyncLifetime
         Assert.Equal(["1", "2", "3"], tab.Stream.Entries.Select(entry => entry.Data));
         Assert.False(tab.Stream.IsLive);
         Assert.StartsWith("The server ended the stream.", tab.Stream.StateText, StringComparison.Ordinal);
-        Assert.Equal(ApiRequestTabViewModel.StreamSection, tab.ResponseSection);
+        Assert.Equal(ApiSections.Stream, tab.ResponseSection);
         Assert.StartsWith("200", tab.Response!.StatusText, StringComparison.Ordinal);
         await client.DisposeAsync();
     });
@@ -103,7 +103,7 @@ public sealed class ApiClientStreamsTests : IAsyncLifetime
         Assert.False(tab.Stream.IsLive);
         Assert.StartsWith("The connection was lost: ", tab.Stream.StateText, StringComparison.Ordinal);
         Assert.False(tab.Response!.HasError);
-        Assert.Equal(ApiRequestTabViewModel.StreamSection, tab.ResponseSection);
+        Assert.Equal(ApiSections.Stream, tab.ResponseSection);
         Assert.StartsWith("The connection was lost: ", client.Status, StringComparison.Ordinal);
         await client.DisposeAsync();
     });
@@ -134,7 +134,7 @@ public sealed class ApiClientStreamsTests : IAsyncLifetime
         await client.InitializeAsync();
         client.NewRequestCommand.Execute(null);
         var tab = client.SelectedTab!;
-        tab.UrlText = server.Address + "/events";
+        tab.Address.Text = server.Address + "/events";
         return (client, tab);
     }
 

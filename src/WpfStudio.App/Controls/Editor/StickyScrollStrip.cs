@@ -24,6 +24,7 @@ namespace WpfStudio.App.Controls.Editor;
 internal sealed class StickyScrollStrip : Adorner
 {
     /// <summary>Files shorter than this show everything they declare on one screen or two; larger ones are read only by folding's limit.</summary>
+    private const char ZeroWidthNonJoiner = '\u200C';
     private const int MinimumLines = 50, MaximumCharacters = 2_000_000, LongestShownLine = 400;
     private enum ScopeLanguage { None, CSharp, Xaml }
 
@@ -235,14 +236,26 @@ internal sealed class StickyScrollStrip : Adorner
         int tab = Math.Max(1, _owner.Options.IndentationSize);
         var text = new StringBuilder(raw.Length + 16);
         var columns = new int[raw.Length + 1];
+        var hasLigatures = _owner.HasLigatures;
+        var column = 0;
+
         for (int i = 0; i < raw.Length; i++)
         {
             columns[i] = text.Length;
-            if (raw[i] == '\t') text.Append(' ', tab - text.Length % tab); else text.Append(raw[i]);
+            var width = raw[i] == '\t' ? tab - column % tab : 1;
+            text.Append(raw[i] == '\t' ? ' ' : raw[i], width);
+            column += width;
+
+            // Formatted text has no setting for ligatures. This character has no width and keeps its neighbours from joining.
+            if (!hasLigatures)
+            {
+                text.Append(ZeroWidthNonJoiner);
+            }
         }
+
         columns[raw.Length] = text.Length;
         double dip = VisualTreeHelper.GetDpi(this).PixelsPerDip;
-        var typeface = new Typeface(_owner.FontFamily, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
+        var typeface = new Typeface(_owner.FontFamily, FontStyles.Normal, _owner.TextArea.FontWeight, FontStretches.Normal);
         var formatted = new FormattedText(text.ToString(), CultureInfo.CurrentCulture, FlowDirection.LeftToRight, typeface, _owner.FontSize, _owner.Foreground ?? Brushes.Black, dip);
         if (_view.GetService(typeof(IHighlighter)) is IHighlighter highlighter)
         {
@@ -264,7 +277,7 @@ internal sealed class StickyScrollStrip : Adorner
     }
 
     /// <summary>What a cached row was drawn with: a change of font, theme, highlighting or tab width draws the rows again.</summary>
-    private Look CurrentLook() => new(_owner.FontFamily, _owner.FontSize, (_owner.Foreground as SolidColorBrush)?.Color ?? default,
+    private Look CurrentLook() => new(_owner.FontFamily, _owner.FontSize, _owner.TextArea.FontWeight, _owner.HasLigatures, (_owner.Foreground as SolidColorBrush)?.Color ?? default,
         _owner.SyntaxHighlighting, _owner.Options.IndentationSize, VisualTreeHelper.GetDpi(this).PixelsPerDip);
 
     private static Brush CreateShadow()
@@ -340,7 +353,7 @@ internal sealed class StickyScrollStrip : Adorner
 
     private sealed record Row(int Line, int Version, FormattedText Text, FormattedText Number);
 
-    private readonly record struct Look(FontFamily Font, double Size, Color Foreground, IHighlightingDefinition? Highlighting, int Tab, double Dip);
+    private readonly record struct Look(FontFamily Font, double Size, FontWeight Weight, bool HasLigatures, Color Foreground, IHighlightingDefinition? Highlighting, int Tab, double Dip);
 
     /// <summary>The view's own line positions: folded regions, wrapped lines and rows between lines count as drawn.</summary>
     private readonly struct ViewLines(TextView view, int lineCount) : IStickyViewport

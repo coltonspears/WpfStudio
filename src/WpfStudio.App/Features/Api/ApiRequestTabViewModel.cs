@@ -1,163 +1,394 @@
-using System.Text.Json;
+using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using WpfStudio.Api.Export;
+using CommunityToolkit.Mvvm.Messaging;
 using WpfStudio.Api.Models;
 using WpfStudio.Api.Requests;
+using WpfStudio.Api.Streams;
 using WpfStudio.Api.Testing;
+using WpfStudio.Contracts;
 
 namespace WpfStudio.App.Features.Api;
 
 /// <summary>
-/// One open request: the address bar, its tables, body, sign-in, tests, proxy and settings, and its latest response. The
-/// address bar and the Params table are two views of the same query: editing either updates the other.
+/// One open request: the editors of its parts (address, headers, body, sign-in, tests, proxy and settings), its latest
+/// response, its history and live stream, and the code it was found in.
 /// </summary>
-public sealed partial class ApiRequestTabViewModel : ObservableObject
+/// <remarks>
+/// The editors send what is edited on a messenger that only this tab and they use. The tab listens to it until it is closed.
+/// </remarks>
+public sealed partial class ApiRequestTabViewModel :
+    ObservableRecipient,
+    IRecipient<RequestEditedMessage>,
+    IRecipient<AddressEditedMessage>,
+    IRecipient<KeyValueTableEditedMessage>,
+    IRecipient<ProxyEditedMessage>,
+    IRecipient<BodyModeChangedMessage>,
+    IRecipient<GrpcMethodSelectedMessage>,
+    IRecipient<ShowRequestSectionMessage>
 {
-    public const string ParamsSection = "Params", HeadersSection = "Headers", BodySection = "Body", AuthSection = "Auth", ProxySection = "Proxy", SettingsSection = "Settings", DocsSection = "Docs", TestsSection = "Tests";
-    private readonly ApiClientViewModel _owner;
-    private string _address = "";
-    private bool _synchronizing;
-    private bool _loading;
+    /// <summary>
+    /// The method shown in the method box and the sidebar for a gRPC request.
+    /// </summary>
+    public const string GrpcMethodLabel = "GRPC";
 
-    internal ApiRequestTabViewModel(ApiClientViewModel owner, ApiRequest request, string? collectionId, string? savedRequestId, bool isDirty)
+    private readonly ApiClientViewModel _owner;
+
+    /// <summary>
+    /// Shows a request. The <paramref name="messenger"/> is this tab's own: on one shared with another tab, an edit in
+    /// either would mark both.
+    /// </summary>
+    internal ApiRequestTabViewModel(IMessenger messenger, ApiClientViewModel owner, OpenedRequest opened)
+        : base(messenger)
     {
         _owner = owner;
-        Query = new("Parameter", "Value");
-        PathParameters = new("Name", "Value");
-        Headers = new("Header", "Value");
-        Form = new("Field", "Value", allowFiles: true, pickFile: () => owner.PickFileAsync("Choose a file to upload"));
-        Auth = new(allowInherit: true, (settings, cancellationToken) => owner.RequestTokenAsync(this, settings, cancellationToken));
-        Checks = new();
-        Proxy = new(forRequest: true);
-        History = new(owner, this);
-        Stream = new(owner, this);
-        Grpc = new(owner, this);
-        Load(request, collectionId, savedRequestId);
-        IsDirty = isDirty;
-        Query.Changed += QueryChanged;
-        PathParameters.Changed += Edited;
-        Headers.Changed += Edited;
-        Form.Changed += Edited;
-        Auth.Changed += Edited;
-        Checks.Changed += Edited;
-        Proxy.Changed += () => { Edited(); DescribeProxy(); };
+        Address = new RequestAddressViewModel(messenger);
+        Headers = new KeyValueTableViewModel(messenger, new KeyValueTableOptions { KeyPlaceholder = "Header" });
+        Body = new RequestBodyViewModel(
+            messenger,
+            owner,
+            () => new GraphQLEditorViewModel(messenger, this, owner),
+            (call, cancellationToken) => owner.LoadGrpcDescriptorsAsync(this, cancellationToken, call));
+        Auth = new AuthEditorViewModel(
+            messenger,
+            EditorTarget.Request,
+            (settings, cancellationToken) => owner.RequestTokenAsync(this, settings, cancellationToken));
+        Checks = new ChecksEditorViewModel(messenger);
+        Proxy = new ProxyEditorViewModel(messenger, EditorTarget.Request);
+        Settings = new RequestSettingsViewModel(messenger);
+        CopyAs = new CopyAsViewModel(owner, this);
+        ResponseTree = new ResponseTreeViewModel(messenger, owner, Checks);
+        History = new ApiHistoryViewModel(owner, this);
+        Stream = new ApiStreamViewModel(owner, this);
+
+        Load(opened);
+
+        // Listening starts once everything is loaded, so that loading does not count as an edit.
+        IsActive = true;
     }
 
+    /// <summary>
+    /// Tells this tab apart from another one that shows the same request.
+    /// </summary>
     public string TabId { get; } = ApiRequest.NewId();
-    public KeyValueTableViewModel Query { get; }
-    public KeyValueTableViewModel PathParameters { get; }
+
+    /// <summary>
+    /// The address bar and the query and path parameters.
+    /// </summary>
+    public RequestAddressViewModel Address { get; }
+
+    /// <summary>
+    /// The headers sent, or the metadata of a gRPC call.
+    /// </summary>
     public KeyValueTableViewModel Headers { get; }
-    public KeyValueTableViewModel Form { get; }
+
+    /// <summary>
+    /// The body sent, of whichever kind.
+    /// </summary>
+    public RequestBodyViewModel Body { get; }
+
+    /// <summary>
+    /// How the request signs in.
+    /// </summary>
     public AuthEditorViewModel Auth { get; }
+
+    /// <summary>
+    /// The tests run on the response, and the values captured from it.
+    /// </summary>
     public ChecksEditorViewModel Checks { get; }
+
+    /// <summary>
+    /// The proxy the request goes through.
+    /// </summary>
     public ProxyEditorViewModel Proxy { get; }
+
+    /// <summary>
+    /// The timeout, redirects, certificates and cookies, and the notes.
+    /// </summary>
+    public RequestSettingsViewModel Settings { get; }
+
+    /// <summary>
+    /// Copies the request for use elsewhere.
+    /// </summary>
+    public CopyAsViewModel CopyAs { get; }
+
+    /// <summary>
+    /// What can be done with a value in the response's JSON tree.
+    /// </summary>
+    public ResponseTreeViewModel ResponseTree { get; }
+
+    /// <summary>
+    /// The responses kept from earlier sends.
+    /// </summary>
+    public ApiHistoryViewModel History { get; }
+
+    /// <summary>
+    /// The live WebSocket, SignalR or event stream connection.
+    /// </summary>
+    public ApiStreamViewModel Stream { get; }
+
+    /// <summary>
+    /// The methods offered. Another one can be typed.
+    /// </summary>
     public IReadOnlyList<string> Methods => ApiRequestBuilder.Methods;
-    public IReadOnlyList<Choice<BodyMode>> BodyModes { get; } =
-    [
-        new(BodyMode.None, "None"), new(BodyMode.Json, "JSON"), new(BodyMode.Text, "Text"), new(BodyMode.Xml, "XML"),
-        new(BodyMode.FormUrlEncoded, "Form (URL-encoded)"), new(BodyMode.Multipart, "Form data (multipart)"), new(BodyMode.File, "File"),
-        new(BodyMode.GraphQL, "GraphQL"), new(BodyMode.Grpc, "gRPC"),
-    ];
-    public IReadOnlyList<Choice<SnippetTarget>> SnippetTargets { get; } = RequestSnippets.Targets.Select(entry => new Choice<SnippetTarget>(entry.Target, entry.Label)).ToArray();
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Title))] public partial string Name { get; set; } = "";
-    [ObservableProperty] public partial string Method { get; set; } = "GET";
-    [ObservableProperty] public partial string UrlText { get; set; } = "";
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasTextBody), nameof(HasFormBody), nameof(HasFileBody), nameof(HasGraphQLBody), nameof(HasGrpcBody), nameof(BodyLanguage), nameof(BodyLabel))] public partial BodyMode BodyMode { get; set; }
-    [ObservableProperty] public partial string Body { get; set; } = "";
-    [ObservableProperty] public partial string BodyFilePath { get; set; } = "";
-    /// <summary>The variables of a GraphQL body, as JSON; the query is <see cref="Body"/>.</summary>
-    [ObservableProperty] public partial string GraphQLVariables { get; set; } = "";
-    [ObservableProperty] public partial string Description { get; set; } = "";
-    [ObservableProperty] public partial int TimeoutSeconds { get; set; } = 100;
-    [ObservableProperty] public partial bool FollowRedirects { get; set; } = true;
-    [ObservableProperty] public partial bool VerifyCertificates { get; set; } = true;
-    [ObservableProperty] public partial bool UseCookies { get; set; } = true;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(Title))] public partial bool IsDirty { get; set; }
-    [ObservableProperty] public partial string Section { get; set; } = ParamsSection;
-    /// <summary>Body, Headers, Cookies or Details: which part of the response is shown.</summary>
-    [ObservableProperty] public partial string ResponseSection { get; set; } = "Body";
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasResponse))] public partial ApiResponseViewModel? Response { get; set; }
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(CollectionName), nameof(Location))] public partial string? CollectionId { get; set; }
-    [ObservableProperty] public partial string? SavedRequestId { get; set; }
-    /// <summary>"Copy as": the language the request is copied in, and whether credentials are copied or left as placeholders.</summary>
-    [ObservableProperty] public partial SnippetTarget CopyTarget { get; set; } = SnippetTarget.CurlBash;
-    [ObservableProperty] public partial bool CopyWithCredentials { get; set; }
-    /// <summary>The address with its variables filled in and secrets masked; empty when it has no variables.</summary>
-    [ObservableProperty] public partial string UrlPreview { get; set; } = "";
-    /// <summary>"Not defined: version, tenant" when the address uses variables nothing defines.</summary>
-    [ObservableProperty] public partial string MissingVariables { get; set; } = "";
+    /// <summary>
+    /// The name the request is saved under.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Title))]
+    public partial string Name { get; set; } = "";
 
+    /// <summary>
+    /// The HTTP method as typed, or <see cref="GrpcMethodLabel"/>.
+    /// </summary>
+    [ObservableProperty]
+    public partial string Method { get; set; } = "GET";
+
+    /// <summary>
+    /// There are changes that are not saved.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Title))]
+    public partial bool IsDirty { get; set; }
+
+    /// <summary>
+    /// The part of the request that is shown: one of <see cref="ApiSections"/>.
+    /// </summary>
+    [ObservableProperty]
+    public partial string Section { get; set; } = ApiSections.Params;
+
+    /// <summary>
+    /// The part of the response that is shown.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsResponseShown))]
+    public partial string ResponseSection { get; set; } = ApiSections.Body;
+
+    /// <summary>
+    /// What came back from the last send: a response, or why there was none.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasResponse))]
+    [NotifyPropertyChangedFor(nameof(IsResponseShown))]
+    public partial ApiResponseViewModel? Response { get; set; }
+
+    /// <summary>
+    /// The collection whose variables, sign-in and proxy the request uses. Null for none.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CollectionName))]
+    [NotifyPropertyChangedFor(nameof(Location))]
+    public partial string? CollectionId { get; set; }
+
+    /// <summary>
+    /// The saved request that this tab edits. Null for one that is not saved yet.
+    /// </summary>
+    [ObservableProperty]
+    public partial string? SavedRequestId { get; set; }
+
+    /// <summary>
+    /// The OpenAPI schema of the body, which C# models can be generated from.
+    /// </summary>
     public string? RequestSchema { get; private set; }
+
+    /// <summary>
+    /// The OpenAPI schema of the response, which C# models can be generated from.
+    /// </summary>
     public string? ResponseSchema { get; private set; }
+
+    /// <summary>
+    /// The code this request was made from by Find in solution, or null.
+    /// </summary>
+    public CodeLink? Code { get; private set; }
+
+    /// <summary>
+    /// There is code to go to.
+    /// </summary>
+    public bool HasCode => Code is not null;
+
+    /// <summary>
+    /// What "Go to code" opens.
+    /// </summary>
+    public string CodeToolTip => Code is null
+        ? ""
+        : $"Go to the {Code.Kind.ToLowerInvariant()} this request was made from: {Path.GetFileName(Code.FilePath)}, line {Code.Line}";
+
+    /// <summary>
+    /// The name on the tab, with a dot while there are unsaved changes.
+    /// </summary>
     public string Title => (Name.Length > 0 ? Name : "Untitled request") + (IsDirty ? " •" : "");
+
+    /// <summary>
+    /// The request was sent, and something came back.
+    /// </summary>
     public bool HasResponse => Response is not null;
-    public bool HasTextBody => BodyMode is BodyMode.Json or BodyMode.Text or BodyMode.Xml;
-    public bool HasGraphQLBody => BodyMode == BodyMode.GraphQL;
-    public bool HasFormBody => BodyMode is BodyMode.FormUrlEncoded or BodyMode.Multipart;
-    public bool HasFileBody => BodyMode == BodyMode.File;
-    public string BodyLanguage => BodyMode switch { BodyMode.Json => "json", BodyMode.Xml => "xml", _ => "text" };
-    public string BodyLabel => BodyMode == BodyMode.None ? "" : "•";
+
+    /// <summary>
+    /// The response area is shown: for a response, or for the History or Stream section chosen before any arrived.
+    /// </summary>
+    public bool IsResponseShown => HasResponse || ResponseSection is ApiSections.History or ApiSections.Stream;
+
+    /// <summary>
+    /// The name of the request's collection.
+    /// </summary>
     public string CollectionName => _owner.FindCollection(CollectionId)?.Name ?? "Not saved to a collection";
+
+    /// <summary>
+    /// The folders the request is saved in.
+    /// </summary>
     public string Location => _owner.LocationOf(CollectionId, SavedRequestId);
 
-    private void Load(ApiRequest request, string? collectionId, string? savedRequestId)
+    /// <summary>
+    /// The address is a WebSocket's or a SignalR hub's, so Send connects instead.
+    /// </summary>
+    public bool IsWebSocket => Stream.IsHub || Address.IsWebSocket;
+
+    /// <summary>
+    /// What the Send button does with this address.
+    /// </summary>
+    public string SendLabel => IsWebSocket ? "Connect" : "Send";
+
+    /// <summary>
+    /// What the Send button does, with its shortcut.
+    /// </summary>
+    public string SendToolTip => this switch
     {
-        _loading = true;
-        try
+        { Stream.IsHub: true } => "Connect to the SignalR hub (Ctrl+Enter)",
+        { IsWebSocket: true }  => "Connect to the WebSocket (Ctrl+Enter)",
+        _                      => "Send (Ctrl+Enter)",
+    };
+
+    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanSend))]
+    private Task SendAsync(CancellationToken cancellationToken) => _owner.SendAsync(this, cancellationToken);
+
+    [RelayCommand]
+    private Task SaveAsync() => _owner.SaveTabAsync(this, saveAs: false);
+
+    [RelayCommand]
+    private Task SaveAsAsync() => _owner.SaveTabAsync(this, saveAs: true);
+
+    [RelayCommand]
+    private void GenerateModels() => _owner.OpenCodeGenerator(this);
+
+    [RelayCommand]
+    private void GoToCode()
+    {
+        if (Code is not null)
         {
-            CollectionId = collectionId; SavedRequestId = savedRequestId;
-            Name = request.Name; Method = request.Method; Body = request.Body; BodyMode = request.BodyMode; BodyFilePath = request.BodyFilePath; Description = request.Description;
-            GraphQLVariables = request.GraphQLVariables;
-            GraphQLOperation = request.GraphQLOperation;
-            Checks.Load(request.Tests, request.Captures);
-            TimeoutSeconds = request.Settings.TimeoutSeconds; FollowRedirects = request.Settings.FollowRedirects; VerifyCertificates = request.Settings.VerifyCertificates; UseCookies = request.Settings.UseCookies;
-            RequestSchema = request.RequestSchema; ResponseSchema = request.ResponseSchema;
-            _address = request.Url;
-            Query.Load(request.Query); PathParameters.Load(request.PathParameters); Headers.Load(request.Headers); Form.Load(request.Form);
-            Auth.Load(request.Auth); Proxy.Load(request.Proxy);
-            LoadStreams(request);
-            Grpc.Load(request.Grpc);
-            _synchronizing = true;
-            try { UrlText = RequestUrl.Compose(_address, request.Query); }
-            finally { _synchronizing = false; }
-            Section = request.BodyMode != BodyMode.None && request.Query.Count == 0 ? BodySection : ParamsSection;
+            _owner.OpenCode(Code.FilePath, Code.Line, Code.Column);
         }
-        finally { _loading = false; }
-        DescribeProxy();
-        PreviewVariables();
     }
 
+    [RelayCommand]
+    private void ShowSection(string? section)
+    {
+        if (!string.IsNullOrEmpty(section))
+        {
+            Section = section;
+        }
+    }
+
+    [RelayCommand]
+    private void ShowHistory() => ResponseSection = ApiSections.History;
+
+    /// <summary>
+    /// The request as it is saved and sent.
+    /// </summary>
     public ApiRequest ToModel() => new()
     {
         Id = SavedRequestId ?? ApiRequest.NewId(),
         Name = Name.Trim().Length > 0 ? Name.Trim() : "Untitled request",
         Method = Method.Trim().ToUpperInvariant(),
-        Url = _address,
-        Query = Query.ToModels(),
-        PathParameters = PathParameters.ToModels(),
+        Url = Address.Url,
+        Query = Address.Query.ToModels(),
+        PathParameters = Address.PathParameters.ToModels(),
         Headers = Headers.ToModels(),
-        BodyMode = BodyMode,
-        Body = Body,
-        Form = Form.ToModels(),
-        BodyFilePath = BodyFilePath,
-        GraphQLVariables = GraphQLVariables,
-        GraphQLOperation = GraphQLOperation,
+        BodyMode = Body.Mode,
+        Body = Body.Text,
+        Form = Body.Form.ToModels(),
+        BodyFilePath = Body.FilePath,
+        GraphQLVariables = Body.GraphQLVariables,
+        GraphQLOperation = Body.GraphQLOperation,
         Auth = Auth.ToModel(),
         Proxy = Proxy.ToModel(),
-        Settings = new RequestSettings { TimeoutSeconds = Math.Max(0, TimeoutSeconds), FollowRedirects = FollowRedirects, VerifyCertificates = VerifyCertificates, UseCookies = UseCookies },
-        Description = Description,
+        Settings = Settings.ToModel(),
+        Description = Settings.Description,
         RequestSchema = RequestSchema,
         ResponseSchema = ResponseSchema,
         Tests = Checks.ToTests(),
         Captures = Checks.ToCaptures(),
         Messages = Stream.MessagesModel(),
         Code = Code,
-        Grpc = Grpc.ToModel(),
+        Grpc = Body.Grpc.ToModel(),
     };
 
-    /// <summary>After saving: this tab now edits that saved request.</summary>
+    /// <summary>
+    /// A part of the request was edited.
+    /// </summary>
+    public void Receive(RequestEditedMessage message) => MarkEdited();
+
+    /// <summary>
+    /// A parameter, header or form field was edited.
+    /// </summary>
+    public void Receive(KeyValueTableEditedMessage message) => MarkEdited();
+
+    /// <summary>
+    /// The address was edited, so what it resolves to is shown again.
+    /// </summary>
+    public void Receive(AddressEditedMessage message)
+    {
+        MarkEdited();
+        PreviewVariables();
+    }
+
+    /// <summary>
+    /// The proxy was edited, so where the request goes is worked out again.
+    /// </summary>
+    public void Receive(ProxyEditedMessage message)
+    {
+        MarkEdited();
+        DescribeProxy();
+    }
+
+    /// <summary>
+    /// Choosing gRPC shows GRPC as the method; leaving it for another body goes back to POST. Choosing GraphQL on a request
+    /// that is still a GET makes it a POST: a new request starts as a GET, which would put the whole query in the address,
+    /// and servers refuse mutations (and often every query) sent that way. GET can be chosen again afterwards for a server
+    /// that wants it; a saved request is loaded as it was saved.
+    /// </summary>
+    public void Receive(BodyModeChangedMessage message)
+    {
+        SendCommand.NotifyCanExecuteChanged();
+        if (message.Mode == BodyMode.Grpc)
+        {
+            Method = GrpcMethodLabel;
+            Section = ApiSections.Body;
+        }
+        else if (IsMethod(GrpcMethodLabel))
+        {
+            Method = "POST";
+        }
+        else if (message.Mode == BodyMode.GraphQL && IsMethod("GET"))
+        {
+            Method = "POST";
+            _owner.Report("GraphQL is sent as a POST. Choose GET to send the query in the address instead.");
+        }
+    }
+
+    /// <summary>
+    /// Another gRPC method was selected, which may be one that cannot be sent.
+    /// </summary>
+    public void Receive(GrpcMethodSelectedMessage message) => SendCommand.NotifyCanExecuteChanged();
+
+    /// <summary>
+    /// A part of the request asks for one of its sections to be shown.
+    /// </summary>
+    public void Receive(ShowRequestSectionMessage message) => Section = message.Section;
+
+    /// <summary>
+    /// After saving: this tab now edits that saved request.
+    /// </summary>
     internal void MarkSaved(string collectionId, string requestId)
     {
         CollectionId = collectionId;
@@ -167,160 +398,121 @@ public sealed partial class ApiRequestTabViewModel : ObservableObject
         History.Reset();
     }
 
-    internal void Refresh() { OnPropertyChanged(nameof(CollectionName)); OnPropertyChanged(nameof(Location)); DescribeProxy(); PreviewVariables(); Auth.RefreshStatus(); }
-
-    /// <summary>Shows what the address resolves to with the active environment, so a wrong one is noticed before sending.</summary>
-    internal void PreviewVariables()
+    /// <summary>
+    /// Shows again what comes from the collection, after it was renamed, moved or given other settings.
+    /// </summary>
+    internal void Refresh()
     {
-        var preview = VariablePreview.For(UrlText, _owner.FindCollection(CollectionId), _owner.CurrentEnvironment);
-        UrlPreview = preview?.Text ?? "";
-        MissingVariables = preview is { Missing.Count: > 0 } ? "Not defined: " + string.Join(", ", preview.Missing) : "";
-        AddressKindChanged();
+        OnPropertyChanged(nameof(CollectionName));
+        OnPropertyChanged(nameof(Location));
+        DescribeProxy();
+        PreviewVariables();
+        Auth.RefreshStatus();
     }
 
-    /// <summary>Shows a response and how its tests and captures went.</summary>
+    /// <summary>
+    /// Shows what the address resolves to with the active environment, so a wrong one is noticed before sending.
+    /// </summary>
+    internal void PreviewVariables()
+    {
+        Address.ShowPreview(VariablePreview.For(Address.Text, _owner.FindCollection(CollectionId), _owner.CurrentEnvironment));
+        OnSendKindChanged();
+    }
+
+    /// <summary>
+    /// Shows a response and how its tests and captures went.
+    /// </summary>
     internal void ShowResponse(ApiResponseViewModel response, ChecksOutcome checks)
     {
         response.Checks = checks;
         Checks.ShowResults(checks);
         Response = response;
-        if (checks.Tests.Count > 0 && checks.Failed > 0) ResponseSection = TestsSection;
+        if (checks.Tests.Count > 0 && checks.Failed > 0)
+        {
+            ResponseSection = ApiSections.Tests;
+        }
     }
 
     internal void DescribeProxy() => Proxy.Describe(_owner.Sender.ProxyFor(ToModel(), _owner.FindCollection(CollectionId)));
 
-    protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
+    /// <summary>
+    /// A saved WebSocket message was added or removed, or the hub's settings changed: the request has unsaved changes.
+    /// </summary>
+    internal void MessagesEdited() => MarkEdited();
+
+    /// <summary>
+    /// The request became a SignalR hub or stopped being one: Send connects or sends.
+    /// </summary>
+    internal void StreamKindChanged() => OnSendKindChanged();
+
+    partial void OnNameChanged(string value) => MarkEdited();
+
+    partial void OnMethodChanged(string value) => MarkEdited();
+
+    partial void OnResponseChanged(ApiResponseViewModel? value)
     {
-        base.OnPropertyChanged(e);
-        if (_loading) return;
-        switch (e.PropertyName)
+        ResponseTree.Response = value?.Response;
+
+        // A plain send answered as a hub answers: the Stream section offers to connect to it as one.
+        if (value?.Response is { } response && !Stream.IsHub && SignalRNegotiation.LooksLikeHub(response.StatusCode, response.Text))
         {
-            case nameof(UrlText): AddressTyped(); PreviewVariables(); break;
-            case nameof(Name) or nameof(Method) or nameof(Body) or nameof(BodyMode) or nameof(BodyFilePath) or nameof(Description) or nameof(TimeoutSeconds) or nameof(FollowRedirects) or nameof(VerifyCertificates) or nameof(UseCookies)
-                or nameof(GraphQLVariables):
-                Edited();
-                break;
+            Stream.OfferHub();
+            ResponseSection = ApiSections.Stream;
         }
     }
 
-    private void Edited()
+    partial void OnResponseSectionChanged(string value)
     {
-        if (_loading) return;
-        IsDirty = true;
-        _owner.TabEdited(this);
-    }
-
-    // The address bar was typed in: its query replaces the enabled rows, and disabled rows stay where they were.
-    private void AddressTyped()
-    {
-        if (_synchronizing) return;
-        _synchronizing = true;
-        try
+        if (value == ApiSections.History)
         {
-            var (address, typed) = RequestUrl.Split(UrlText);
-            _address = address;
-            var disabled = Query.ToModels().Where(row => !row.Enabled).ToList();
-            var existing = Query.ToModels();
-            foreach (var row in typed) row.Description = existing.FirstOrDefault(old => old.Enabled && old.Key == row.Key)?.Description ?? "";
-            Query.Load(typed.Concat(disabled));
-            PathParameters.Load(RequestUrl.SynchronizePathParameters(address, PathParameters.ToModels()));
+            History.EnsureLoadedAsync().Forget(fault => _owner.Report("Response history could not be read: " + fault.Message));
         }
-        finally { _synchronizing = false; }
-        Edited();
     }
 
-    private void QueryChanged()
+    private void Load(OpenedRequest opened)
     {
-        if (_synchronizing) return;
-        _synchronizing = true;
-        try { UrlText = RequestUrl.Compose(_address, Query.ToModels()); }
-        finally { _synchronizing = false; }
-        Edited();
+        var request = opened.Request;
+
+        CollectionId = opened.CollectionId;
+        SavedRequestId = opened.SavedRequestId;
+        Name = request.Name;
+        Method = request.Method;
+        Address.Load(request);
+        Headers.Load(request.Headers);
+        Body.Load(request);
+        Auth.Load(request.Auth);
+        Checks.Load(request.Tests, request.Captures);
+        Proxy.Load(request.Proxy);
+        Settings.Load(request.Settings, request.Description);
+        Stream.LoadMessages(request.Messages);
+        RequestSchema = request.RequestSchema;
+        ResponseSchema = request.ResponseSchema;
+        Code = request.Code;
+        Section = request.BodyMode != BodyMode.None && request.Query.Count == 0 ? ApiSections.Body : ApiSections.Params;
+        IsDirty = opened.IsDirty;
+
+        DescribeProxy();
+        PreviewVariables();
     }
 
-    [RelayCommand] private void ShowSection(string? section) { if (!string.IsNullOrEmpty(section)) Section = section; }
-
-    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanSend))]
-    private Task SendAsync(CancellationToken cancellationToken) => _owner.SendAsync(this, cancellationToken);
-
-    [RelayCommand] private Task SaveAsync() => _owner.SaveTabAsync(this, saveAs: false);
-    [RelayCommand] private Task SaveAsAsync() => _owner.SaveTabAsync(this, saveAs: true);
-    [RelayCommand] private void CopyCurl() => _owner.CopyCurl(this);
-    [RelayCommand] private void CopyAs() { if (HasGrpcBody) _owner.CopyGrpcurl(this, CopyWithCredentials); else _owner.CopyAs(this, CopyTarget, CopyWithCredentials); }
-
-    // ------------------------------------------------------------------ from the response's JSON tree
-
-    [RelayCommand]
-    private void CopyJsonPath(JsonTreeNode? node)
+    private void MarkEdited()
     {
-        if (node is { IsMore: false }) _owner.CopyText(node.Path, "Copied the path " + node.Path);
-    }
-
-    [RelayCommand]
-    private void CopyJsonValue(JsonTreeNode? node)
-    {
-        if (node is not { IsMore: false } || Response?.Response is not { } response) return;
-        _owner.CopyText(JsonTree.ValueAt(response.Text, node.Path) ?? "", "Copied the value at " + node.Path);
-    }
-
-    /// <summary>Adds a test that the value at this point of the response stays what it is now.</summary>
-    [RelayCommand]
-    private void AddTestForJson(JsonTreeNode? node)
-    {
-        if (node is not { IsMore: false }) return;
-        var test = node.IsContainer
-            ? new ResponseTest { Subject = TestSubject.JsonValue, Target = node.Path, Operator = TestOperator.HasType, Expected = node.Type }
-            : node.Value is { } value
-                ? new ResponseTest { Subject = TestSubject.JsonValue, Target = node.Path, Operator = TestOperator.Equals, Expected = value }
-                : new ResponseTest { Subject = TestSubject.JsonValue, Target = node.Path, Operator = TestOperator.Exists };
-        Checks.Add(test);
-        Section = TestsSection;
-        _owner.Report($"Added the test: {ResponseTestRules.Describe(test)}. Send again to run it.");
-    }
-
-    /// <summary>Stores the value at this point of the response in a variable each time the request is sent.</summary>
-    [RelayCommand]
-    private async Task CaptureJsonAsync(JsonTreeNode? node)
-    {
-        if (node is not { IsMore: false }) return;
-        var suggested = node.Name.TrimStart('[').TrimEnd(']').Trim();
-        if (suggested.Length == 0 || suggested == "$" || char.IsDigit(suggested[0])) suggested = "value";
-        var name = await _owner.PromptAsync("Capture into a variable", $"Each time this request is sent, the value at {node.Path} is stored in the variable:", suggested);
-        if (string.IsNullOrWhiteSpace(name)) return;
-        Checks.Add(new ResponseCapture { Variable = name.Trim(), Source = CaptureSource.JsonValue, Expression = node.Path, Secret = WpfStudio.Api.Import.PostmanScripts.LooksSecret(name) });
-        Section = TestsSection;
-        _owner.Report($"Added a capture into {{{{{name.Trim()}}}}}. It is stored when the request is next sent.");
-    }
-    [RelayCommand] private void GenerateModels() => _owner.OpenCodeGenerator(this);
-
-    [RelayCommand]
-    private async Task BrowseBodyFileAsync()
-    {
-        if (await _owner.PickFileAsync("Choose the file to send") is { } path) BodyFilePath = path;
-    }
-
-    /// <summary>Indents a JSON body, so a pasted one-liner can be read and edited.</summary>
-    [RelayCommand]
-    private void FormatBody()
-    {
-        if (BodyMode == BodyMode.GraphQL) { FormatGraphQLVariables(); return; }
-        if (BodyMode is not (BodyMode.Json or BodyMode.Grpc) || Body.Trim().Length == 0) return;
-        try
+        if (IsActive)
         {
-            using var document = JsonDocument.Parse(Body, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
-            Body = JsonSerializer.Serialize(document.RootElement, ApiJson.Readable);
+            IsDirty = true;
+            _owner.TabEdited(this);
         }
-        catch (JsonException exception) { _owner.Report("The body is not valid JSON: " + exception.Message); }
     }
 
-    private void FormatGraphQLVariables()
+    private bool IsMethod(string method) => Method.Trim().Equals(method, StringComparison.OrdinalIgnoreCase);
+
+    // Send is off for a gRPC method this client cannot call, such as a client stream; the gRPC section says why.
+    private bool CanSend() => !Body.IsGrpc || Body.Grpc.CanCall;
+
+    private void OnSendKindChanged()
     {
-        if (GraphQLVariables.Trim().Length == 0) return;
-        try
-        {
-            using var document = JsonDocument.Parse(GraphQLVariables, new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
-            GraphQLVariables = JsonSerializer.Serialize(document.RootElement, ApiJson.Readable);
-        }
-        catch (JsonException exception) { _owner.Report("The variables are not valid JSON: " + exception.Message); }
+        OnPropertyChanged(nameof(IsWebSocket));
+        OnPropertyChanged(nameof(SendLabel));
+        OnPropertyChanged(nameof(SendToolTip));
     }
 }
