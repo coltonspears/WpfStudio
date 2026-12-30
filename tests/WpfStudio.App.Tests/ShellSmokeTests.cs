@@ -16,6 +16,7 @@ using Microsoft.Extensions.DependencyInjection;
 using WpfStudio.App.Behaviors;
 using WpfStudio.App.Controls;
 using WpfStudio.App.Services;
+using WpfStudio.App.Tests.BindingTrace;
 using WpfStudio.App.ViewModels;
 using WpfStudio.Contracts;
 using WpfStudio.Core;
@@ -108,9 +109,7 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         await using var provider = services.BuildServiceProvider();
         var messages = new MessageProbe(provider.GetRequiredService<IMessenger>());
         var shell = provider.GetRequiredService<ShellViewModel>();
-        var bindingErrors = new BindingErrors();
-        PresentationTraceSources.DataBindingSource.Listeners.Add(bindingErrors);
-        PresentationTraceSources.DataBindingSource.Switch.Level = SourceLevels.Error;
+        var bindingErrors = BindingErrorListener.Start();
         MainWindow? window = null;
         try
         {
@@ -393,6 +392,7 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
             await VerifyEditorPopupsAsync(root);
             await VerifyLargeDiffsAsync();
             await VerifyDiffModeAsync();
+            await DiffHeaderCheck.IsBoundInATabThatOpensLaterAsync(Idle);
             await VerifyChangeSignatureOverlayAsync(root, window, shell);
             var performanceFixture = Path.Combine(root, "artifacts/performance/fixture/Performance.slnx");
             if (File.Exists(performanceFixture))
@@ -456,12 +456,11 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
             Assert.Contains(nameof(WorkspaceChangedMessage), messages.Seen);
             Assert.Contains(nameof(ThemeChangedMessage), messages.Seen);
             await VerifySaveMessagesAsync(data, shell, messages);
-            Assert.Empty(bindingErrors.Messages);
-            Assert.Empty(messages.OffThread);
-            // Last: it turns WPF's binding trace on, and the steps above have binding errors that nothing reported before.
             shell.ShowToolCommand.Execute("ApiClient");
             await Idle();
             await ApiRequestPaneCheck.ShowEveryEditorAsync(window, shell.Features.ApiClient, Idle);
+            Assert.Empty(bindingErrors.Messages);
+            Assert.Empty(messages.OffThread);
         }
         catch (Exception exception)
         {
@@ -470,7 +469,7 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         }
         finally
         {
-            PresentationTraceSources.DataBindingSource.Listeners.Remove(bindingErrors);
+            bindingErrors.Dispose();
             if (window is not null) { window.ClearValue(Interaction.CloseGuardProperty); window.Close(); }
             foreach (var message in bindingErrors.Messages) output.WriteLine(message);
         }
@@ -2305,12 +2304,6 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
                 if (Environment.CurrentManagedThreadId != _uiThread) OffThread.Add(typeof(TMessage).Name);
             }
         });
-    }
-    private sealed class BindingErrors : TraceListener
-    {
-        public List<string> Messages { get; } = [];
-        public override void Write(string? message) { if (!string.IsNullOrWhiteSpace(message)) Messages.Add(message); }
-        public override void WriteLine(string? message) => Write(message);
     }
     private sealed class TestDialogs : IFileDialogService, IUserDialogService
     {

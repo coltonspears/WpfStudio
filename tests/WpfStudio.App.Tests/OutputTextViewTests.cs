@@ -1,5 +1,6 @@
 using System.Windows;
 using WpfStudio.App.Features.Output;
+using WpfStudio.App.Tests.BindingTrace;
 
 namespace WpfStudio.App.Tests;
 
@@ -8,6 +9,8 @@ public sealed class OutputTextViewTests
     [Fact]
     public Task FollowsTheEndUntilTheReaderScrollsUp() => WpfTest.RunAsync(() =>
     {
+        // The scroll bar is bound to the view's place in the text, and refuses one that is not a number it can show.
+        using var errors = BindingErrorListener.Start();
         var log = new OutputLog("Build");
         var view = new OutputTextView { Log = log };
         var window = new Window { Content = view, Width = 500, Height = 200, Left = -20000, Top = -20000, ShowActivated = false, ShowInTaskbar = false, WindowStyle = WindowStyle.None };
@@ -28,6 +31,7 @@ public sealed class OutputTextViewTests
 
             log.Clear();
             Assert.Empty(view.Text);
+            Assert.Empty(errors.Messages);
         }
         finally
         {

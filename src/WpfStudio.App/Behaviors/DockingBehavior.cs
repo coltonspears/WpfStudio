@@ -4,6 +4,7 @@ using System.IO;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using AvalonDock;
 using AvalonDock.Controls;
 using AvalonDock.Core;
@@ -92,6 +93,10 @@ public static class DockingBehavior
             foreach (var content in manager.Layout.Descendents().OfType<LayoutContent>().Where(x => x.Content is not IDocumentTab && !string.IsNullOrEmpty(x.ContentId)))
             {
                 if (content.Content is null) continue;
+                if (content.Content is FrameworkElement view)
+                {
+                    KeepDataContext(view);
+                }
                 staticContent[content.ContentId] = content.Content;
                 staticTitles[content.ContentId] = content.Title;
                 if (content.ContentId == Workbenches.Welcome) welcomeContent = content.Content;
@@ -100,6 +105,27 @@ public static class DockingBehavior
             ApplyTheme(shell.Theme.Palette);
             SynchronizeDocuments();
         }
+
+        /// <summary>
+        /// Gives a view that would inherit its data context the shell directly. AvalonDock takes the views out of its logical tree while it
+        /// replaces a layout, and until they are back they would inherit the pane's own layout object: every binding in them
+        /// failed, and Solution Explorer and the other lists were emptied and built again.
+        /// </summary>
+        private void KeepDataContext(FrameworkElement view)
+        {
+            if (view.ReadLocalValue(FrameworkElement.DataContextProperty) != DependencyProperty.UnsetValue)
+            {
+                return;
+            }
+
+            var shellOfManager = new Binding
+            {
+                Source = manager,
+                Path = new PropertyPath(ShellProperty)
+            };
+            view.SetBinding(FrameworkElement.DataContextProperty, shellOfManager);
+        }
+
         private void ApplyTheme(Palette palette)
         {
             if (manager.Theme is not Controls.StudioDockTheme current || current.Palette != palette) manager.Theme = new Controls.StudioDockTheme(palette);
