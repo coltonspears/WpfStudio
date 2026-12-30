@@ -27,8 +27,8 @@ public sealed record Palette
         ("MutedBrush",            "#9397A1", "#5B5F69"),
         ("SubtleBrush",           "#6C707B", "#8A8E98"),
         ("AccentBrush",           "#8C94FF", "#4A52D4"), // accent text, icons, focus
-        ("AccentFillBrush",       "#5B63E6", "#4A52D4"), // primary buttons
-        ("AccentHoverBrush",      "#6B73F0", "#3C44C4"),
+        ("AccentFillBrush",       "#3E4591", "#4A52D4"), // primary buttons
+        ("AccentHoverBrush",      "#4A52A8", "#3C44C4"),
         ("OnAccentBrush",         "#FFFFFF", "#FFFFFF"),
         ("AccentSoftBrush",       "#272B4D", "#E4E6FB"), // badges, soft highlights
         ("SelectionBrush",        "#2B2F54", "#DCDFFA"),

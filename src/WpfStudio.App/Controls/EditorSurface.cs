@@ -11,6 +11,7 @@ using ICSharpCode.AvalonEdit.Editing;
 using ICSharpCode.AvalonEdit.Rendering;
 using ICSharpCode.AvalonEdit.Search;
 using WpfStudio.App.Controls.Editor;
+using WpfStudio.App.Controls.Editor.Documentation;
 using WpfStudio.App.ViewModels;
 using WpfStudio.Contracts;
 using WpfStudio.Contracts.Diagnostics;
@@ -38,6 +39,7 @@ public sealed partial class EditorSurface : TextEditor
     private readonly InlayHintGenerator _hints;
     private readonly EditorAnnotations _annotations;
     private readonly EditorFolding _folding;
+    private readonly EditorDocumentation _documentation;
     private readonly EditorHover _hover;
     private readonly EditorCompletion _completion;
     private readonly EditorSignatureHelp _signature;
@@ -83,6 +85,7 @@ public sealed partial class EditorSurface : TextEditor
         _completion = new EditorCompletion(this, _typing, _signature);
         _lineSuggestion = new EditorLineSuggestion(this, () => _completion.IsWindowOpen || _completion.IsPending); TextArea.TextView.ElementGenerators.Add(_lineSuggestion);
         _ = new LinkedTags(this);
+        _documentation = new EditorDocumentation(this);
         TextChanged += OnEditorTextChanged;
         TextArea.Caret.PositionChanged += (_, _) => { _lineSuggestion.OnCaretMoved(); if (ViewModel is { } vm && !_syncing && Leads) vm.ReportCaret(TextArea.Caret.Line, TextArea.Caret.Column, CaretOffset); };
         TextArea.TextEntered += _completion.OnTextEntered;
@@ -132,6 +135,10 @@ public sealed partial class EditorSurface : TextEditor
     /// <summary>The box that asks for a symbol's new name over the name itself.</summary>
     internal RenameBox Renaming { get; }
     internal EditorLineSuggestion LineSuggestion => _lineSuggestion;
+    /// <summary>
+    /// The documentation comments, hidden or not.
+    /// </summary>
+    internal EditorDocumentation Documentation => _documentation;
     internal Task CommitCompletionAsync(Func<CancellationToken, Task<(long Version, TextEdit Edit)>> resolve, string? punctuation = null) => _completion.CommitAsync(resolve, punctuation);
     internal void CancelCompletion() { _completion.CancelPending(); _completion.CancelRequest(); _completion.CloseWindow(); }
     internal BlameHistoryCard? CreateHistoryCard(string name, int first, int last, BlameHistory history) => _annotations.CreateHistoryCard(name, first, last, history);
@@ -172,6 +179,7 @@ public sealed partial class EditorSurface : TextEditor
         _hints.Enabled = ViewModel.ShowInlayHints;
         ApplyDecorations();
         _folding.Install();
+        _documentation.ApplyPreferences();
         Brackets.Update();
         Spelling.Update();
         Problems.Set(ViewModel.Diagnostics);
@@ -209,6 +217,7 @@ public sealed partial class EditorSurface : TextEditor
             if (_attached.MemberSnippetInserter == InsertRequestedMember) _attached.MemberSnippetInserter = null;
             if (_attached.NamePrompter == Renaming.AskAsync) _attached.NamePrompter = null;
             if (Leads) _attached.LeadingEditor = null;
+            _documentation.Uninstall(_attached.State);
             _folding.Uninstall(_attached.State);
         }
         if (_trackedDocument != null) { _trackedDocument.Changed -= OnDocumentChanged; _trackedDocument = null; }
@@ -358,6 +367,7 @@ public sealed partial class EditorSurface : TextEditor
         _hints.Shift(e.Offset, e.RemovalLength, e.InsertionLength);
         _annotations.ShiftCodeLens(e.Offset, e.RemovalLength, e.InsertionLength);
         _folding.ScheduleUpdate();
+        _documentation.ScheduleUpdate();
     }
     /// <summary>
     /// A frozen pen of the brush's current colour, kept in <paramref name="pen"/> until that colour changes. The theme recolours

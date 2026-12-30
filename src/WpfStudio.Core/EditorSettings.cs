@@ -9,6 +9,22 @@ public sealed record EditorSettings
     public const string DefaultFontFamily = "Cascadia Code, Consolas";
     public string FontFamily { get; init; } = DefaultFontFamily;
     public double FontSize { get; init; } = 13;
+    /// <summary>
+    /// The OpenType weight the text is drawn in: 400 is regular and 700 bold.
+    /// </summary>
+    public int FontWeight { get; init; } = 400;
+    /// <summary>
+    /// A font that draws some characters as one, such as =&gt; and !=, does so.
+    /// </summary>
+    public bool ShouldDrawLigatures { get; init; } = true;
+    /// <summary>
+    /// The height of a line in percent of what the font asks for.
+    /// </summary>
+    public int LineSpacingPercent { get; init; } = 100;
+    /// <summary>
+    /// The /// comments above C# declarations are not shown until one is asked for.
+    /// </summary>
+    public bool ShouldHideDocumentation { get; init; }
     public int TabSize { get; init; } = 4;
     public bool InsertSpaces { get; init; } = true;
     public bool ShowLineNumbers { get; init; } = true;

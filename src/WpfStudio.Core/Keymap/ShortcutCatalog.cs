@@ -15,6 +15,11 @@ public static class ShortcutCatalog
     public const string CommentSelection = "Editor.CommentSelection", UncommentSelection = "Editor.UncommentSelection",
         ToggleLineComment = "Editor.ToggleComment", ToggleOutlining = "Editor.ToggleOutlining";
 
+    /// <summary>
+    /// Opens the hidden documentation comment at the caret, or hides it again.
+    /// </summary>
+    public const string ToggleDocumentation = "Editor.ToggleDocumentation";
+
     public static string CommandId(string path, string? parameter) => string.IsNullOrEmpty(parameter) ? path : path + ":" + parameter;
 
     /// <summary>The binding path and the parameter (null when there is none) of a command id.</summary>
@@ -113,6 +118,7 @@ public static class ShortcutCatalog
         [UncommentSelection] = ("Edit", "Uncomment selection"),
         [ToggleLineComment] = ("Edit", "Toggle line comment"),
         [ToggleOutlining] = ("View", "Collapse or expand the current block"),
+        [ToggleDocumentation] = ("View", "Open or hide the documentation comment at the caret"),
         ["CollapseToDefinitionsCommand"] = ("View", "Collapse to definitions"),
         ["CollapseAllCommand"] = ("View", "Collapse all regions"),
         ["ExpandAllCommand"] = ("View", "Expand all regions"),
@@ -121,6 +127,7 @@ public static class ShortcutCatalog
         ["SplitEditorCommand:Beside"] = ("Window", "Second view of the file beside"),
         ["ToggleEditorOptionCommand:WordWrap"] = ("View", "Word wrap"),
         ["ToggleEditorOptionCommand:ShowWhitespace"] = ("View", "White space"),
+        ["ToggleEditorOptionCommand:ShouldHideDocumentation"] = ("View", "Hide or show documentation comments"),
         ["ToggleFullScreenCommand"] = ("View", "Full screen"),
         ["TogglePaneRoomCommand"] = ("View", "Enlarge or restore the tool pane"),
         ["ToggleToolPanesCommand"] = ("View", "Hide or show the tool panes"),
@@ -183,6 +190,7 @@ public static class ShortcutCatalog
         ("RunTestAtCaretCommand", "Ctrl+R, T"),
         ("DebugTestAtCaretCommand", "Ctrl+R, Ctrl+T"),
         (ToggleOutlining, "Ctrl+M, Ctrl+M"),
+        (ToggleDocumentation, "Ctrl+M, Ctrl+D"),
         ("CollapseToDefinitionsCommand", "Ctrl+M, Ctrl+O"),
         ("CollapseAllCommand", "Ctrl+M, Ctrl+A"),
         ("ExpandAllCommand", "Ctrl+M, Ctrl+L"),

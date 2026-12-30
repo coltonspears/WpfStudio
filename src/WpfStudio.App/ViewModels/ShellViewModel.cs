@@ -183,7 +183,13 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
     private void ExpandAll() => ActiveDocument?.Fold(FoldScope.Nothing);
 
     /// <summary>The solution's name and the program's. An administrator's window says so: programs it starts run as administrator too, and what works from it may not from another.</summary>
-    public string WindowTitle => (Workspace == null ? "WpfStudio" : $"{Path.GetFileNameWithoutExtension(Workspace.Path)} — WpfStudio") + (PrivilegeLevel.IsElevated ? " (Administrator)" : "");
+    public string WindowTitle => (Workspace is null ? "WpfStudio" : $"{Path.GetFileNameWithoutExtension(Workspace.Path)} — WpfStudio") + (IsAdministrator ? " (Administrator)" : "");
+
+    /// <summary>
+    /// WpfStudio runs with an administrator's rights, which the title bar shows a shield for.
+    /// </summary>
+    public bool IsAdministrator => PrivilegeLevel.IsElevated;
+
     public bool HasWorkspace => Workspace != null;
     public bool IsWelcomeVisible => !HasDocuments;
     partial void OnWorkspaceChanged(WorkspaceSnapshot? value) { Messenger.Send(new WorkspaceChangedMessage(value)); NotifyWorkspaceSummary(); _partialPropertySupport.Clear(); XamlAnalysis.Reset(value); RecallReferenceCountsAsync(value?.Path).Forget(ReportBackgroundFault); }

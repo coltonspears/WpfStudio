@@ -200,6 +200,8 @@ public sealed class Glyph : FrameworkElement
         ["Group"] = new(Parse("M3,2.5 H8 C8.3,2.5 8.5,2.7 8.5,3 V6 C8.5,6.3 8.3,6.5 8,6.5 H3 C2.7,6.5 2.5,6.3 2.5,6 V3 C2.5,2.7 2.7,2.5 3,2.5 Z M10.5,4.5 H13.5 M3,9.5 H8 C8.3,9.5 8.5,9.7 8.5,10 V13 C8.5,13.3 8.3,13.5 8,13.5 H3 C2.7,13.5 2.5,13.3 2.5,13 V10 C2.5,9.7 2.7,9.5 3,9.5 Z M10.5,11.5 H13.5"), null),
         // A request going out and its response coming back: the API client.
         ["Request"] = new(Parse("M2.5,5.25 H12.5 M10,2.75 L12.5,5.25 L10,7.75 M13.5,10.75 H3.5 M6,8.25 L3.5,10.75 L6,13.25"), null),
+        // Runs with an administrator's rights.
+        ["Shield"] = new(Parse("M8,1.75 L13.25,3.75 V7.75 C13.25,10.9 11.1,13.2 8,14.25 C4.9,13.2 2.75,10.9 2.75,7.75 V3.75 Z"), null),
         // The network: where outgoing requests go, and the proxy they pass.
         ["Globe"] = new(Parse("M8,1.75 A6.25,6.25 0 1 0 8,14.25 A6.25,6.25 0 1 0 8,1.75 Z M1.75,8 H14.25 M8,1.75 C5.6,4.4 5.6,11.6 8,14.25 M8,1.75 C10.4,4.4 10.4,11.6 8,14.25"), null),
     };

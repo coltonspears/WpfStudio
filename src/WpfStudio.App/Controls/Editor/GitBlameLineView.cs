@@ -17,7 +17,7 @@ namespace WpfStudio.App.Controls.Editor;
 /// Who last changed each line, in any text file of a Git repository: a dimmed note after the caret's line once the caret rests
 /// there, and, when turned on, a blame margin left of the line numbers. Both draw from blame the model already holds, for
 /// visible lines only; nothing here runs Git, and typing only costs a line-number comparison when the caret moves.
-/// Pointing at the note or the margin opens the history card the Git history above members uses, for that one line.
+/// Clicking the note, or pointing at the margin, opens the history card the Git history above members uses, for that one line.
 /// </summary>
 internal sealed class GitBlameLineView
 {
@@ -51,7 +51,7 @@ internal sealed class GitBlameLineView
         var view = owner.TextArea.TextView;
         view.BackgroundRenderers.Add(_note);
         owner.TextArea.Caret.PositionChanged += CaretMoved;
-        view.MouseHover += NoteHovered;
+        view.MouseHover += OnNoteHovered;
         view.PreviewMouseLeftButtonDown += NotePressed;
         view.MouseMove += PointerMoved;
         view.QueryCursor += NoteCursor;
@@ -219,14 +219,16 @@ internal sealed class GitBlameLineView
     internal BlameLine? BlameOf(int line) =>
         _model is { } model && model.BlameVersion == model.State.Version && line >= 1 && line <= model.Blame.Count ? model.Blame[line - 1] : null;
 
-    // The note: pointing at it or clicking it opens the line's card.
-    private void NoteHovered(object sender, MouseEventArgs e)
+    // Quick Info is about the text, and there is none here.
+    private void OnNoteHovered(object sender, MouseEventArgs e)
     {
-        if (_shown is not { } shown || !_note.Contains(e.GetPosition(_owner.TextArea.TextView))) return;
-        e.Handled = true; // Quick Info is about the text, and there is none here.
-        OpenCard(shown.Line, onNote: true);
+        if (_shown is not null && _note.Contains(e.GetPosition(_owner.TextArea.TextView)))
+        {
+            e.Handled = true;
+        }
     }
 
+    // The note opens the line's card on a click only. It stands right behind the code, where the pointer often rests on its way to something else.
     private void NotePressed(object sender, MouseButtonEventArgs e)
     {
         if (_shown is not { } shown || e.ClickCount != 1 || !_note.Contains(e.GetPosition(_owner.TextArea.TextView))) return;
@@ -306,10 +308,13 @@ internal sealed class GitBlameLineView
     internal BlameHistoryCard? CreateCard(EditorViewModel model, int line, DateTimeOffset now)
     {
         if (model.BlameVersion != model.State.Version || GitBlame.Summarize(model.Blame, line, line) is not { } history) return null;
-        var card = BlameHistoryCard.Create($"Line {line}", line, line, history, now,
+        var name = history.UncommittedLines > 0 ? "Not committed yet" : "Last change to this line";
+        var card = BlameHistoryCard.Create(name, line, line, history, now,
             new RelayCommand<BlameLine>(commit => { CloseCard(); if (commit is not null) model.RequestBlameCommit(commit); }),
             new RelayCommand(() => { CloseCard(); _owner.Focus(); }));
-        return card with { Scope = history.UncommittedLines > 0 ? "Changed since the last commit" : "Last changed in this commit" };
+
+        // One line has one row, which says all there is to say about it.
+        return card with { Scope = "" };
     }
 
     private void CloseUnlessPointedAt()

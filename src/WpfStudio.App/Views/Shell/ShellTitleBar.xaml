@@ -232,12 +232,16 @@
             <MenuItem Header="Inline values while debugging" IsCheckable="True" IsChecked="{Binding InlineDebugValues.ShowValues}" ToolTip="While the debugger is stopped, each variable's value after the lines of the stopped method that use it" />
             <MenuItem Header="Sticky scroll" IsCheckable="True" IsChecked="{Binding StickyScroll.IsEnabled}" ToolTip="Pin the header lines of the C# blocks and XAML elements around the top of the editor while you scroll" />
             <Separator />
-            <MenuItem Header="Current line's author" IsCheckable="True" IsChecked="{Binding BlameLines.ShowCurrentLine}" ToolTip="Who last changed the caret's line, when and why, after the line's end; point at it for the commit" />
+            <MenuItem Header="Current line's author" IsCheckable="True" IsChecked="{Binding BlameLines.ShowCurrentLine}" ToolTip="Who last changed the caret's line, when and why, after the line's end; click it for the commit" />
             <MenuItem Header="Blame for every line" IsCheckable="True" IsChecked="{Binding BlameLines.ShowEveryLine}" ToolTip="Author and date beside each run of lines from one commit, shaded by age, in any file in Git" />
             <MenuItem Header="Git history above members" IsCheckable="True" IsChecked="{Binding ShowInlineBlame}" ToolTip="Who last changed each C# type and member; click it for the commits behind it" />
             <Separator />
             <MenuItem Header="Word wrap" IsCheckable="True" IsChecked="{Binding Editor.WordWrap}" InputGestureText="Ctrl+E, Ctrl+W" />
             <MenuItem Header="White space" IsCheckable="True" IsChecked="{Binding Editor.ShowWhitespace}" InputGestureText="Ctrl+R, Ctrl+W" />
+            <MenuItem Header="Documentation comments"
+                      IsCheckable="True"
+                      IsChecked="{Binding Editor.ShouldHideDocumentation, Converter={StaticResource Not}}"
+                      ToolTip="The /// comments above C# types and members. While they are hidden, the /// after a declaration shows and opens its comment (Ctrl+M, Ctrl+D)" />
           </MenuItem>
           <MenuItem Header="Zoom" c:Ui.Icon="ZoomIn">
             <MenuItem Header="Zoom in" c:Ui.Icon="ZoomIn" Command="{Binding Editor.ZoomInCommand}" InputGestureText="Ctrl+Wheel" />
@@ -554,6 +558,22 @@
     </Button>
 
     <StackPanel Grid.Column="2" Orientation="Horizontal">
+      <!-- Administrator -->
+      <Label Width="28"
+             Height="28"
+             Margin="1,0"
+             Padding="0"
+             HorizontalContentAlignment="Center"
+             VerticalAlignment="Center"
+             VerticalContentAlignment="Center"
+             AutomationProperties.Name="Running as administrator"
+             Foreground="{DynamicResource WarningBrush}"
+             ToolTip="WpfStudio is running as administrator, and so is everything it starts"
+             Visibility="{Binding IsAdministrator, Converter={StaticResource BooleanToVisibility}}"
+             WindowChrome.IsHitTestVisibleInChrome="True">
+        <c:Glyph Kind="Shield" Width="16" Height="16" />
+      </Label>
+
       <Button WindowChrome.IsHitTestVisibleInChrome="True" Command="{Binding ToggleThemeCommand}" ToolTip="Switch between dark and light" VerticalAlignment="Center">
         <Button.Style>
           <Style TargetType="Button" BasedOn="{StaticResource IconButton}">
