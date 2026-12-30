@@ -454,12 +454,11 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
             Assert.Contains(nameof(WorkspaceChangedMessage), messages.Seen);
             Assert.Contains(nameof(ThemeChangedMessage), messages.Seen);
             await VerifySaveMessagesAsync(data, shell, messages);
-            Assert.Empty(bindingErrors.Messages);
-            Assert.Empty(messages.OffThread);
-            // Last: it turns WPF's binding trace on, and the steps above have binding errors that nothing reported before.
             shell.ShowToolCommand.Execute("ApiClient");
             await Idle();
             await ApiRequestPaneCheck.ShowEveryEditorAsync(window, shell.Features.ApiClient, Idle);
+            Assert.Empty(bindingErrors.Messages);
+            Assert.Empty(messages.OffThread);
         }
         catch (Exception exception)
         {
