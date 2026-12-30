@@ -31,10 +31,6 @@ public sealed partial class ApiClientViewModel
         catch (ApiRequestException exception) { Status = exception.Message; }
     }
 
-    internal void CopyText(string text, string done) => Status = _clipboard.TrySetText(text) ? done : "Another application is using the clipboard. Try again.";
-
-    internal Task<string?> PromptAsync(string title, string message, string defaultValue) => _dialogs.PromptAsync(title, message, defaultValue);
-
     // ------------------------------------------------------------------ curl
 
     /// <summary>
@@ -52,7 +48,7 @@ public sealed partial class ApiClientViewModel
         try { import = CurlImporter.Parse(text); }
         catch (FormatException exception) { await _dialogs.ShowErrorAsync("Import a curl command", exception.Message); return; }
         var collection = SelectedNode?.Collection;
-        Open(new ApiRequestTabViewModel(this, import.Request, collection?.Id, null, isDirty: true));
+        Open(CreateTab(new OpenedRequest(import.Request) { CollectionId = collection?.Id, IsDirty = true }));
         Status = "Opened the curl command as a new request." + (import.Warnings.Count > 0 ? " " + string.Join(" ", import.Warnings) : " Save it to keep it.");
     }
 

@@ -79,7 +79,7 @@ public sealed class ApiClientSignalRTests : IAsyncLifetime
     public async Task APlainRequestKeepsNoHubSettings()
     {
         var tab = await NewTabAsync();
-        tab.UrlText = "https://api.example.com/items";
+        tab.Address.Text = "https://api.example.com/items";
         Assert.Null(tab.ToModel().Messages);
         Assert.False(tab.Stream.IsActive);
     }
@@ -141,13 +141,13 @@ public sealed class ApiClientSignalRTests : IAsyncLifetime
     public async Task AnAnswerLikeAHubsOffersToConnectAsOne()
     {
         var tab = await NewTabAsync();
-        tab.UrlText = "https://localhost:5001/chat";
+        tab.Address.Text = "https://localhost:5001/chat";
 
         tab.Response = ApiResponseViewModel.From(new ApiResponse { StatusCode = 400, ReasonPhrase = "Bad Request", Text = "Connection ID required" });
 
         Assert.True(tab.Stream.ShowHubOffer);
         Assert.True(tab.Stream.IsActive);
-        Assert.Equal(ApiRequestTabViewModel.StreamSection, tab.ResponseSection);
+        Assert.Equal(ApiSections.Stream, tab.ResponseSection);
         Assert.False(tab.Stream.IsHub);
     }
 }

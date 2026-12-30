@@ -115,7 +115,11 @@ public sealed partial class ApiHistoryViewModel : ObservableObject
     internal void Reset()
     {
         _loading = null;
-        if (Entries.Count > 0 || _tab.ResponseSection == ApiRequestTabViewModel.HistorySection) EnsureLoadedAsync().Forget(fault => _owner.Report("Response history could not be read: " + fault.Message));
+        if (Entries.Count > 0 || _tab.ResponseSection == ApiSections.History)
+        {
+            EnsureLoadedAsync().Forget(fault => _owner.Report("Response history could not be read: " + fault.Message));
+        }
+
         OnPropertyChanged(nameof(Summary));
     }
 
@@ -185,7 +189,7 @@ public sealed partial class ApiHistoryViewModel : ObservableObject
     private async Task CompareWithExampleAsync()
     {
         await EnsureLoadedAsync();
-        _tab.ResponseSection = ApiRequestTabViewModel.HistorySection;
+        _tab.ResponseSection = ApiSections.History;
         var example = Entries.FirstOrDefault(entry => entry.IsExample);
         if (example is null) { _owner.Report("This request has no example yet. Choose a response under History and save it as an example."); return; }
         var latest = Entries.FirstOrDefault(entry => !entry.IsExample) ?? Entries.FirstOrDefault(entry => !ReferenceEquals(entry, example));

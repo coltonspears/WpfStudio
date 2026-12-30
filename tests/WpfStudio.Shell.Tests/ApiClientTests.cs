@@ -34,19 +34,19 @@ public sealed class ApiClientTests : IAsyncLifetime
         var client = await ClientAsync();
         client.NewRequestCommand.Execute(null);
         var tab = client.SelectedTab!;
-        tab.UrlText = "https://api.example.com/pets/{petId}?limit=5&tag=dog";
+        tab.Address.Text = "https://api.example.com/pets/{petId}?limit=5&tag=dog";
 
-        Assert.Equal(["limit=5", "tag=dog"], tab.Query.ToModels().Select(row => row.Key + "=" + row.Value));
-        Assert.Equal("petId", Assert.Single(tab.PathParameters.ToModels()).Key);
+        Assert.Equal(["limit=5", "tag=dog"], tab.Address.Query.ToModels().Select(row => row.Key + "=" + row.Value));
+        Assert.Equal("petId", Assert.Single(tab.Address.PathParameters.ToModels()).Key);
         Assert.True(tab.IsDirty);
 
-        tab.Query.Rows[0].Enabled = false;
-        Assert.Equal("https://api.example.com/pets/{petId}?tag=dog", tab.UrlText);
-        tab.Query.Rows[^1].Key = "page";
-        Assert.Equal("https://api.example.com/pets/{petId}?tag=dog&page", tab.UrlText);
+        tab.Address.Query.Rows[0].IsEnabled = false;
+        Assert.Equal("https://api.example.com/pets/{petId}?tag=dog", tab.Address.Text);
+        tab.Address.Query.Rows.Last().Key = "page";
+        Assert.Equal("https://api.example.com/pets/{petId}?tag=dog&page", tab.Address.Text);
         // The disabled row stays in the table, though the address bar leaves it out.
-        tab.UrlText = "https://api.example.com/pets/{petId}?tag=cat";
-        Assert.Equal(["tag=cat:True", "limit=5:False"], tab.Query.ToModels().Select(row => $"{row.Key}={row.Value}:{row.Enabled}"));
+        tab.Address.Text = "https://api.example.com/pets/{petId}?tag=cat";
+        Assert.Equal(["tag=cat:True", "limit=5:False"], tab.Address.Query.ToModels().Select(row => $"{row.Key}={row.Value}:{row.Enabled}"));
     }
 
     [Fact]
@@ -56,7 +56,7 @@ public sealed class ApiClientTests : IAsyncLifetime
         client.NewRequestCommand.Execute(null);
         var tab = client.SelectedTab!;
         tab.Name = "List pets";
-        tab.UrlText = "https://api.example.com/pets";
+        tab.Address.Text = "https://api.example.com/pets";
 
         var saving = tab.SaveCommand.ExecuteAsync(null);
         var dialog = Assert.IsType<SaveRequestViewModel>(client.SaveDialog);
@@ -76,7 +76,7 @@ public sealed class ApiClientTests : IAsyncLifetime
         Assert.True(File.Exists(Path.Combine(_root, "collections", collection.Id + ".json")));
 
         // Saving again writes into the same request without asking.
-        tab.UrlText = "https://api.example.com/pets?limit=1";
+        tab.Address.Text = "https://api.example.com/pets?limit=1";
         await tab.SaveCommand.ExecuteAsync(null);
         Assert.Null(client.SaveDialog);
         Assert.Equal("limit", Assert.Single(Assert.Single(client.Collections).Requests).Query.Single().Key);
@@ -87,15 +87,16 @@ public sealed class ApiClientTests : IAsyncLifetime
     {
         var first = await ClientAsync();
         first.NewRequestCommand.Execute(null);
-        first.SelectedTab!.UrlText = "https://api.example.com/draft?x=1";
-        first.SelectedTab.BodyMode = BodyMode.Json;
-        first.SelectedTab.Body = """{"a":1}""";
+        var draft = Assert.Single(first.Tabs);
+        draft.Address.Text = "https://api.example.com/draft?x=1";
+        draft.Body.Mode = BodyMode.Json;
+        draft.Body.Text = """{"a":1}""";
         await first.DisposeAsync();
 
         var second = await ClientAsync();
         var tab = Assert.Single(second.Tabs);
-        Assert.Equal("https://api.example.com/draft?x=1", tab.UrlText);
-        Assert.Equal((BodyMode.Json, """{"a":1}"""), (tab.BodyMode, tab.Body));
+        Assert.Equal("https://api.example.com/draft?x=1", tab.Address.Text);
+        Assert.Equal((BodyMode.Json, """{"a":1}"""), (tab.Body.Mode, tab.Body.Text));
         Assert.True(tab.IsDirty);
         Assert.Same(tab, second.SelectedTab);
     }
@@ -106,7 +107,7 @@ public sealed class ApiClientTests : IAsyncLifetime
         var client = await ClientAsync();
         client.NewRequestCommand.Execute(null);
         var tab = client.SelectedTab!;
-        tab.UrlText = "{{baseUrl}}/pets";
+        tab.Address.Text = "{{baseUrl}}/pets";
         await tab.SendCommand.ExecuteAsync(null);
 
         Assert.True(tab.Response!.HasError);
@@ -115,7 +116,7 @@ public sealed class ApiClientTests : IAsyncLifetime
         Assert.Null(entry.StatusCode);
         client.OpenHistoryCommand.Execute(entry);
         Assert.Equal(2, client.Tabs.Count);
-        Assert.Equal("{{baseUrl}}/pets", client.SelectedTab!.UrlText);
+        Assert.Equal("{{baseUrl}}/pets", client.SelectedTab?.Address.Text);
     }
 
     [Fact]
@@ -143,8 +144,8 @@ public sealed class ApiClientTests : IAsyncLifetime
         client.NewRequestCommand.Execute(null);
         var tab = client.SelectedTab!;
         tab.Name = "Create pet";
-        tab.BodyMode = BodyMode.Json;
-        tab.Body = """{ "id": 1, "name": "Rex", "tags": [ { "label": "good" } ] }""";
+        tab.Body.Mode = BodyMode.Json;
+        tab.Body.Text = """{ "id": 1, "name": "Rex", "tags": [ { "label": "good" } ] }""";
         tab.GenerateModelsCommand.Execute(null);
 
         var generator = client.CodeGenerator;
@@ -174,8 +175,8 @@ public sealed class ApiClientTests : IAsyncLifetime
         client.SetWorkspace(new(Path.Combine(_root, "Shop.slnx"), "10.0.100", [Project("Shop.Core", false), Project("Shop.App", true)], []));
         client.NewRequestCommand.Execute(null);
         var tab = client.SelectedTab!;
-        tab.BodyMode = BodyMode.Json;
-        tab.Body = """{ "id": 1 }""";
+        tab.Body.Mode = BodyMode.Json;
+        tab.Body.Text = """{ "id": 1 }""";
         tab.GenerateModelsCommand.Execute(null);
         var generator = client.CodeGenerator;
         await UntilAsync(() => generator.IsOpen);
@@ -247,7 +248,7 @@ public sealed class ApiClientTests : IAsyncLifetime
         client.ActiveEnvironment = environment;
         client.NewRequestCommand.Execute(null);
         var tab = client.SelectedTab!;
-        tab.UrlText = server.Address + "/sign-in";
+        tab.Address.Text = server.Address + "/sign-in";
         tab.Checks.Add(new ResponseTest { Subject = TestSubject.Status, Operator = TestOperator.Equals, Expected = "200" });
         tab.Checks.Add(new ResponseTest { Subject = TestSubject.JsonValue, Target = "$.items", Operator = TestOperator.HasLength, Expected = "3" });
         tab.Checks.Add(new ResponseCapture { Variable = "accessToken", Source = CaptureSource.JsonValue, Expression = "$.token", Secret = true });
@@ -258,7 +259,7 @@ public sealed class ApiClientTests : IAsyncLifetime
         Assert.Equal([CheckState.Passed, CheckState.Failed], tab.Checks.Tests.Select(row => row.State));
         Assert.Equal(CheckState.Passed, Assert.Single(tab.Checks.Captures).State);
         Assert.DoesNotContain("abc123", tab.Checks.Captures[0].ResultText, StringComparison.Ordinal);
-        Assert.Equal(ApiRequestTabViewModel.TestsSection, tab.ResponseSection);
+        Assert.Equal(ApiSections.Tests, tab.ResponseSection);
         var stored = Assert.Single(environment.Variables);
         Assert.Equal(("accessToken", "abc123", true), (stored.Key, stored.Value, stored.Secret));
         // The JSON target and the capture's expression now suggest the paths the response held.
@@ -273,20 +274,21 @@ public sealed class ApiClientTests : IAsyncLifetime
     }
 
     [Fact]
-    public void TargetsSuggestTheLastResponseHeadersOrPathsForTheSubjectWithoutEditingTheRequest()
+    public async Task TargetsSuggestTheLastResponseHeadersOrPathsForTheSubjectWithoutEditingTheRequest()
     {
-        var checks = new ChecksEditorViewModel();
-        var edits = 0;
-        checks.Changed += () => edits++;
+        var client = await ClientAsync();
+        client.NewRequestCommand.Execute(null);
+        var tab = Assert.Single(client.Tabs);
+        var checks = tab.Checks;
         checks.Add(new ResponseTest { Subject = TestSubject.Header, Target = "", Operator = TestOperator.Exists });
         var row = checks.Tests[0];
-        edits = 0;
+        tab.IsDirty = false;
         // Before any response, common headers are offered.
         Assert.Contains("Content-Type", row.TargetSuggestions);
 
         checks.ShowTargets(new WpfStudio.Api.Testing.ResponseTargets(["ETag", "X-Trace"], ["$.id"]));
         // A response arriving does not edit the request.
-        Assert.Equal(0, edits);
+        Assert.False(tab.IsDirty);
         Assert.Equal(["ETag", "X-Trace"], row.TargetSuggestions);
         row.Subject = TestSubject.JsonValue;
         Assert.Equal(["$.id"], row.TargetSuggestions);
@@ -313,20 +315,20 @@ public sealed class ApiClientTests : IAsyncLifetime
         var client = await ClientAsync();
         client.NewRequestCommand.Execute(null);
         var tab = client.SelectedTab!;
-        tab.UrlText = "https://api.example.com/items";
+        tab.Address.Text = "https://api.example.com/items";
         tab.Auth.Kind = AuthKind.Bearer;
         tab.Auth.Token = "s3cret-token";
 
         foreach (var target in Enum.GetValues<SnippetTarget>())
         {
-            tab.CopyTarget = target;
-            tab.CopyAsCommand.Execute(null);
+            tab.CopyAs.Target = target;
+            tab.CopyAs.CopyCommand.Execute(null);
             Assert.Contains("api.example.com/items", _desktop.Copied[^1], StringComparison.Ordinal);
             Assert.DoesNotContain("s3cret-token", _desktop.Copied[^1], StringComparison.Ordinal);
         }
 
-        tab.CopyWithCredentials = true;
-        tab.CopyAsCommand.Execute(null);
+        tab.CopyAs.ShouldIncludeCredentials = true;
+        tab.CopyAs.CopyCommand.Execute(null);
         Assert.Contains("s3cret-token", _desktop.Copied[^1], StringComparison.Ordinal);
     }
 
@@ -339,8 +341,8 @@ public sealed class ApiClientTests : IAsyncLifetime
         await client.ImportCurlCommand.ExecuteAsync(null);
 
         var tab = Assert.Single(client.Tabs);
-        Assert.Equal(("POST", "https://api.example.com/items?draft=1"), (tab.Method, tab.UrlText));
-        Assert.Equal((BodyMode.Json, """{"name":"pen"}"""), (tab.BodyMode, tab.Body));
+        Assert.Equal(("POST", "https://api.example.com/items?draft=1"), (tab.Method, tab.Address.Text));
+        Assert.Equal((BodyMode.Json, """{"name":"pen"}"""), (tab.Body.Mode, tab.Body.Text));
         Assert.True(tab.IsDirty);
     }
 
@@ -394,28 +396,28 @@ public sealed class ApiClientTests : IAsyncLifetime
         client.NewRequestCommand.Execute(null);
         var tab = client.SelectedTab!;
 
-        tab.UrlText = "{{host}}/items?key={{key}}&v={{version}}";
-        Assert.DoesNotContain("hidden", tab.UrlPreview, StringComparison.Ordinal);
-        Assert.StartsWith("https://api.example.com/items?key=", tab.UrlPreview, StringComparison.Ordinal);
-        Assert.Contains("version", tab.MissingVariables, StringComparison.Ordinal);
+        tab.Address.Text = "{{host}}/items?key={{key}}&v={{version}}";
+        Assert.DoesNotContain("hidden", tab.Address.Preview, StringComparison.Ordinal);
+        Assert.StartsWith("https://api.example.com/items?key=", tab.Address.Preview, StringComparison.Ordinal);
+        Assert.Contains("version", tab.Address.MissingVariables, StringComparison.Ordinal);
 
         tab.Headers.Rows[0].Key = "Accept";
         Assert.Contains("application/json", tab.Headers.Rows[0].ValueSuggestions);
 
-        tab.BodyMode = BodyMode.GraphQL;
-        tab.Body = "query { items { id } }";
-        tab.GraphQLVariables = """{"first":10}""";
+        tab.Body.Mode = BodyMode.GraphQL;
+        tab.Body.Text = "query { items { id } }";
+        tab.Body.GraphQLVariables = """{"first":10}""";
         tab.Auth.Kind = AuthKind.OAuth2;
-        tab.Auth.Grant = OAuthGrant.ClientCredentials;
-        tab.Auth.TokenUrl = "https://login.example.com/token";
-        tab.Auth.ClientId = "app";
-        tab.Auth.ClientSecret = "shh";
+        tab.Auth.OAuth.Grant = OAuthGrant.ClientCredentials;
+        tab.Auth.OAuth.TokenUrl = "https://login.example.com/token";
+        tab.Auth.OAuth.ClientId = "app";
+        tab.Auth.OAuth.ClientSecret = "shh";
         await client.DisposeAsync();
 
         var reopened = Assert.Single((await ClientAsync()).Tabs);
-        Assert.Equal((BodyMode.GraphQL, """{"first":10}"""), (reopened.BodyMode, reopened.GraphQLVariables));
-        Assert.Equal((AuthKind.OAuth2, OAuthGrant.ClientCredentials, "app", "shh"), (reopened.Auth.Kind, reopened.Auth.Grant, reopened.Auth.ClientId, reopened.Auth.ClientSecret));
-        Assert.Equal("https://login.example.com/token", reopened.Auth.TokenUrl);
+        Assert.Equal((BodyMode.GraphQL, """{"first":10}"""), (reopened.Body.Mode, reopened.Body.GraphQLVariables));
+        Assert.Equal((AuthKind.OAuth2, OAuthGrant.ClientCredentials, "app", "shh"), (reopened.Auth.Kind, reopened.Auth.OAuth.Grant, reopened.Auth.OAuth.ClientId, reopened.Auth.OAuth.ClientSecret));
+        Assert.Equal("https://login.example.com/token", reopened.Auth.OAuth.TokenUrl);
     }
 
     /// <summary>Answers every request on the loopback interface with the same JSON, and keeps each request's head.</summary>

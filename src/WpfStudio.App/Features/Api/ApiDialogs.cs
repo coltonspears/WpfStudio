@@ -1,10 +1,9 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
 using WpfStudio.Api.Models;
-using WpfStudio.Api.Requests;
 using WpfStudio.Contracts;
-using WpfStudio.Core.Net;
 
 namespace WpfStudio.App.Features.Api;
 
@@ -55,58 +54,6 @@ public sealed partial class SaveRequestViewModel : ObservableObject
     [RelayCommand] private void Cancel() => _completion.TrySetResult(null);
 }
 
-/// <summary>A collection's name, description, variables, sign-in and proxy, edited on a copy until saved.</summary>
-public sealed partial class CollectionSettingsViewModel : ObservableObject
-{
-    private readonly TaskCompletionSource<bool> _completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private readonly ApiCollection _collection;
-    private readonly ProxyConfiguration _application;
-
-    public CollectionSettingsViewModel(ApiCollection collection, ProxyConfiguration application, OAuthTokenRequester? requestToken = null)
-    {
-        _collection = collection;
-        _application = application;
-        Name = collection.Name;
-        Description = collection.Description;
-        Variables = new("Variable", "Value", allowSecrets: true);
-        Variables.Load(collection.Variables);
-        Auth = new(allowInherit: false, requestToken);
-        Auth.Load(collection.Auth);
-        Proxy = new(forRequest: false);
-        Proxy.Load(collection.Proxy);
-        Proxy.Changed += Describe;
-        Describe();
-        Source = collection.Source is { } source ? $"Imported from {source.Format} · {source.Location} · {source.ImportedAt.LocalDateTime:g}" + (collection.HasSpecification ? " · its schemas can generate C# models" : "") : "Created in WpfStudio";
-    }
-
-    [ObservableProperty, NotifyCanExecuteChangedFor(nameof(SaveCommand))] public partial string Name { get; set; }
-    [ObservableProperty] public partial string Description { get; set; }
-    [ObservableProperty] public partial string Section { get; set; } = "Variables";
-    public KeyValueTableViewModel Variables { get; }
-    public AuthEditorViewModel Auth { get; }
-    public ProxyEditorViewModel Proxy { get; }
-    public string Source { get; }
-    public Task<bool> Completion => _completion.Task;
-
-    private void Describe() => Proxy.Describe(ProxyResolution.Resolve(_application, Proxy.ToModel(), null));
-
-    [RelayCommand] private void ShowSection(string? section) { if (!string.IsNullOrEmpty(section)) Section = section; }
-
-    private bool CanSave() => Name.Trim().Length > 0;
-    [RelayCommand(CanExecute = nameof(CanSave))]
-    private void Save()
-    {
-        _collection.Name = Name.Trim();
-        _collection.Description = Description;
-        _collection.Variables = Variables.ToModels();
-        _collection.Auth = Auth.ToModel();
-        _collection.Proxy = Proxy.ToModel();
-        _completion.TrySetResult(true);
-    }
-
-    [RelayCommand] private void Cancel() => _completion.TrySetResult(false);
-}
-
 /// <summary>Environments: sets of variables, such as Development and Production, that requests switch between.</summary>
 public sealed partial class EnvironmentsEditorViewModel : ObservableObject
 {
@@ -122,7 +69,16 @@ public sealed partial class EnvironmentsEditorViewModel : ObservableObject
     }
 
     public ObservableCollection<ApiEnvironment> Items { get; } = [];
-    public KeyValueTableViewModel Variables { get; } = new("Variable", "Value", allowSecrets: true);
+
+    /// <summary>
+    /// The variables of the selected environment, on a messenger of their own: nothing here waits for their edits.
+    /// </summary>
+    public KeyValueTableViewModel Variables { get; } = new(new WeakReferenceMessenger(), new KeyValueTableOptions
+    {
+        KeyPlaceholder = "Variable",
+        CanMarkSecrets = true,
+    });
+
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasSelection))] public partial ApiEnvironment? Selected { get; set; }
     [ObservableProperty] public partial string SelectedName { get; set; } = "";
     public bool HasSelection => Selected is not null;

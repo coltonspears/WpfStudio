@@ -77,7 +77,7 @@ public sealed partial class ApiClientViewModel
     {
         if (!tab.Stream.EventsStarted()) return;
         tab.Response = ApiResponseViewModel.From(head);
-        tab.ResponseSection = ApiRequestTabViewModel.StreamSection;
+        tab.ResponseSection = ApiSections.Stream;
         Status = "Receiving events. Stop ends the stream.";
     }
 
@@ -117,7 +117,7 @@ public sealed partial class ApiClientViewModel
         OAuthToken? requestToken, OAuthToken? collectionToken, CancellationToken cancellationToken)
     {
         Status = $"Connecting to {request.Url}…";
-        tab.ResponseSection = ApiRequestTabViewModel.StreamSection;
+        tab.ResponseSection = ApiSections.Stream;
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
         try
         {
@@ -136,7 +136,7 @@ public sealed partial class ApiClientViewModel
     /// <summary>Opens a request found in code as a new tab, not saved yet.</summary>
     internal void OpenFromCode(ApiRequest request)
     {
-        Open(new ApiRequestTabViewModel(this, request, null, null, isDirty: true));
+        Open(CreateTab(new OpenedRequest(request) { IsDirty = true }));
         Status = "Opened the request found in code. Set {{baseUrl}} in an environment, or save it to a collection, to send it.";
     }
 

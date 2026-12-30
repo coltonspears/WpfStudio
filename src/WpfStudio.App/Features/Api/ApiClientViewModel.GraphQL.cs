@@ -19,7 +19,11 @@ public sealed partial class ApiClientViewModel
     /// <summary>The endpoint a tab's request goes to with the active environment, or null when its address cannot be resolved yet.</summary>
     internal string? GraphQLEndpointOf(ApiRequestTabViewModel tab)
     {
-        if (tab.UrlText.Trim().Length == 0) return null;
+        if (string.IsNullOrWhiteSpace(tab.Address.Text))
+        {
+            return null;
+        }
+
         try
         {
             var collection = FindCollection(tab.CollectionId);
