@@ -1,4 +1,5 @@
 using ICSharpCode.AvalonEdit.Document;
+using ICSharpCode.AvalonEdit.Editing;
 using ICSharpCode.AvalonEdit.Folding;
 using WpfStudio.Core.Text;
 
@@ -34,6 +35,17 @@ internal sealed class DocumentationSections(EditorSurface owner)
     /// </summary>
     public DocumentationSection? HiddenAt(int offset) =>
         All.FirstOrDefault(section => section.IsHidden && offset > section.Start && offset <= section.End);
+
+    /// <summary>
+    /// The hidden comments that <paramref name="selection"/> reaches into without holding the whole line of their declaration as well.
+    /// </summary>
+    public IReadOnlyList<DocumentationSection> HiddenIn(Selection selection) =>
+    [
+        .. All
+            .Where(section => section.IsHidden)
+            .Where(section => selection.Segments.Any(part => part.StartOffset < section.End && part.EndOffset > section.Start))
+            .Where(section => !selection.Segments.Any(section.IsHeldWithDeclaration)),
+    ];
 
     /// <summary>
     /// Takes the lines of <paramref name="section"/> out of the text.

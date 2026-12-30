@@ -5,10 +5,25 @@ using ICSharpCode.AvalonEdit.Document;
 namespace WpfStudio.App.Controls.Editor.Documentation;
 
 /// <summary>
-/// Tells which deletions at the caret go past the line they start on.
+/// Tells what a command would delete: past the line the caret is on, or the selection.
 /// </summary>
 internal static class DeletionReach
 {
+    private static readonly ICommand[] SelectionDeletions =
+    [
+        EditingCommands.Backspace,
+        EditingCommands.Delete,
+        EditingCommands.DeletePreviousWord,
+        EditingCommands.DeleteNextWord,
+        ApplicationCommands.Cut,
+        ApplicationCommands.Paste,
+    ];
+
+    /// <summary>
+    /// <paramref name="command"/> takes the selected text away, if there is any.
+    /// </summary>
+    public static bool IncludesSelection(ICommand command) => SelectionDeletions.Contains(command);
+
     /// <summary>
     /// The line end that <paramref name="command"/> would delete across from <paramref name="caret"/>. Null when it stays within the line,
     /// or is no deletion.

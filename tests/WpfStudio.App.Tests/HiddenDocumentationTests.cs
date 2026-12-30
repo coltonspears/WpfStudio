@@ -1,4 +1,5 @@
 using System.Windows.Documents;
+using System.Windows.Input;
 using WpfStudio.App.Controls;
 using WpfStudio.App.Services;
 
@@ -124,6 +125,73 @@ public sealed class HiddenDocumentationTests
 
         Assert.Equal(Code, editor.Text);
         Assert.Contains(4, VisibleLines(editor));
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task DeletingASelectedLineShowsTheCommentBelowItFirst(bool isForward) => InHidingEditorAsync(editor =>
+    {
+        var command = isForward ? EditingCommands.Delete : EditingCommands.Backspace;
+        editor.CaretOffset = editor.Document.GetLineByNumber(2).Offset;
+        EditingCommands.SelectDownByLine.Execute(null, editor.TextArea);
+        var selected = editor.SelectedText;
+
+        command.Execute(null, editor.TextArea);
+        WpfTest.Settle();
+
+        Assert.Contains("What is left", selected);
+        Assert.Equal(Code, editor.Text);
+        Assert.Equal(selected, editor.SelectedText);
+        Assert.Contains(4, VisibleLines(editor));
+
+        command.Execute(null, editor.TextArea);
+
+        Assert.DoesNotContain("What is left", editor.Text);
+    });
+
+    [Fact]
+    public Task DeletingASelectedMemberTakesItsCommentAlong() => InHidingEditorAsync(editor =>
+    {
+        var start = editor.Document.GetLineByNumber(2).EndOffset;
+        editor.Select(start, editor.Document.GetLineByNumber(6).EndOffset - start);
+
+        EditingCommands.Delete.Execute(null, editor.TextArea);
+
+        Assert.DoesNotContain("What is left", editor.Text);
+        Assert.DoesNotContain("Balance", editor.Text);
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task ReplacingOrCuttingASelectionShowsTheCommentInItFirst(bool isPaste) => InHidingEditorAsync(editor =>
+    {
+        var start = editor.Document.GetLineByNumber(2).Offset;
+        editor.Select(start, editor.Document.GetLineByNumber(6).Offset - start);
+
+        Assert.True(editor.Documentation.OpenBeforeDeleting(isPaste ? ApplicationCommands.Paste : ApplicationCommands.Cut));
+        WpfTest.Settle();
+
+        Assert.Contains(4, VisibleLines(editor));
+    });
+
+    [Fact]
+    public Task DeletingASelectionJustAfterTheDeclarationWentShowsTheCommentFirst() => InHidingEditorAsync(editor =>
+    {
+        var declaration = editor.Document.GetLineByNumber(6);
+        editor.Document.Remove(declaration.Offset, declaration.TotalLength);
+        editor.SelectAll();
+
+        Assert.True(editor.Documentation.OpenBeforeDeleting(EditingCommands.Delete));
+    });
+
+    [Fact]
+    public Task CopyingASelectionLeavesTheCommentInItHidden() => InHidingEditorAsync(editor =>
+    {
+        editor.SelectAll();
+
+        Assert.False(editor.Documentation.OpenBeforeDeleting(ApplicationCommands.Copy));
     });
 
     [Fact]

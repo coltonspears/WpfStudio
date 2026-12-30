@@ -54,6 +54,15 @@ internal sealed class DocumentationSection
     }
 
     /// <summary>
+    /// <paramref name="part"/> of the text holds the comment and the line of its declaration, so that they go together. A declaration
+    /// deleted a moment ago, before the comments were looked for again, is held by nothing.
+    /// </summary>
+    public bool IsHeldWithDeclaration(ISegment part) =>
+        !_declarationEnd.IsDeleted
+            && part.Offset <= Start
+            && part.EndOffset > _declarationEnd.Offset;
+
+    /// <summary>
     /// Takes in where the comment ends and what it stands above now. One that has come to stand above something else, because its
     /// declaration was deleted or a line was put between, is shown: out of sight it would describe the wrong code.
     /// </summary>

@@ -137,13 +137,38 @@ internal sealed class EditorDocumentation
     }
 
     /// <summary>
-    /// Opens the hidden comment that a deletion at the caret would reach into, in place of the deletion: it would take the whole comment.
+    /// Opens the hidden comment that a deletion would reach into, in place of the deletion: it would take the whole comment unseen.
     /// </summary>
     public bool OpenBeforeDeleting(ICommand command)
     {
-        if (_sections is not { } sections
-            || _owner.SelectionLength > 0
-            || DeletionReach.Of(command, _owner.Document, _owner.CaretOffset) is not { } reach)
+        if (_sections is not { } sections)
+        {
+            return false;
+        }
+
+        return _owner.TextArea.Selection.IsEmpty
+            ? OpenAtCaret(sections, command)
+            : ShowInSelection(sections, command);
+    }
+
+    /// <summary>
+    /// Opens the hidden comment <paramref name="line"/> belongs to, before lines are moved past it. False when it belongs to none.
+    /// </summary>
+    public bool OpenBeforeMoving(DocumentLine line)
+    {
+        if (_sections?.HiddenAt(line.EndOffset) is not { } section)
+        {
+            return false;
+        }
+
+        _sections.Show(section);
+
+        return true;
+    }
+
+    private bool OpenAtCaret(DocumentationSections sections, ICommand command)
+    {
+        if (DeletionReach.Of(command, _owner.Document, _owner.CaretOffset) is not { } reach)
         {
             return false;
         }
@@ -160,19 +185,22 @@ internal sealed class EditorDocumentation
         return true;
     }
 
-    /// <summary>
-    /// Opens the hidden comment <paramref name="line"/> belongs to, before lines are moved past it. False when it belongs to none.
-    /// </summary>
-    public bool OpenBeforeMoving(DocumentLine line)
+    // The selection stays, so that the same key deletes it now that the comment in it is seen.
+    private bool ShowInSelection(DocumentationSections sections, ICommand command)
     {
-        if (_sections?.HiddenAt(line.EndOffset) is not { } section)
+        if (!DeletionReach.IncludesSelection(command))
         {
             return false;
         }
 
-        _sections.Show(section);
+        var hidden = sections.HiddenIn(_owner.TextArea.Selection);
 
-        return true;
+        foreach (var section in hidden)
+        {
+            sections.Show(section);
+        }
+
+        return hidden.Count > 0;
     }
 
     private void Install()
