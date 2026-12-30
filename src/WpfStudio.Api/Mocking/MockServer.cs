@@ -148,10 +148,11 @@ public sealed class MockServer(MockServerOptions? options = null) : IAsyncDispos
                 await MockHttpWriter.WriteAsync(stream, exception.StatusCode, [new KeyValue("Content-Type", "application/json; charset=utf-8")], body, true, timeout.Token).ConfigureAwait(false);
                 Log(new MockLogEntry(time, request?.Method ?? "", request?.Target ?? "", null, exception.StatusCode, watch.ElapsedMilliseconds, request?.Headers ?? [], "", 0, exception.Message));
                 // The rest of what the client sends is read and dropped, a bounded amount, so it receives the answer rather than a reset connection.
-                await DrainAsync(client, stream, timeout.Token).ConfigureAwait(false);
+                await DrainAsync(stream, timeout.Token).ConfigureAwait(false);
                 return;
             }
-            client.Client.Shutdown(SocketShutdown.Send);
+            // The stream keeps its socket when a stop disposes the client, which then has none.
+            stream.Socket.Shutdown(SocketShutdown.Send);
         }
         catch (Exception exception) when (exception is IOException or SocketException or OperationCanceledException or ObjectDisposedException) { }
         finally { Interlocked.Decrement(ref _active); }
@@ -236,10 +237,10 @@ public sealed class MockServer(MockServerOptions? options = null) : IAsyncDispos
         Log(new MockLogEntry(time, info.Method, request.Target, routeLabel, status, watch.ElapsedMilliseconds, request.Headers, Encoding.UTF8.GetString(logged), request.Body.Length));
     }
 
-    private static async Task DrainAsync(TcpClient client, Stream stream, CancellationToken cancellationToken)
+    private static async Task DrainAsync(NetworkStream stream, CancellationToken cancellationToken = default)
     {
         const int DrainLimit = 4 * 1024 * 1024;
-        client.Client.Shutdown(SocketShutdown.Send);
+        stream.Socket.Shutdown(SocketShutdown.Send);
         var buffer = new byte[16 * 1024];
         for (var total = 0; total < DrainLimit;)
         {
