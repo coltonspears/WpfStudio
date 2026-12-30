@@ -2,6 +2,7 @@ using System.IO;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
@@ -64,12 +65,81 @@ public sealed partial class TerminalSurface : ContentControl
 
     public static void SetHost(DependencyObject element, ITerminalHost? value) => element.SetValue(HostProperty, value);
 
+    /// <summary>
+    /// Whether something else in the window is shown over the terminals under an element. They are drawn over it unless they know.
+    /// It is inherited, so a window sets it once, where its terminals are.
+    /// </summary>
+    public static readonly DependencyProperty IsCoveredProperty = DependencyProperty.RegisterAttached(
+        "IsCovered",
+        typeof(bool),
+        typeof(TerminalSurface),
+        new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.Inherits, OnIsCoveredChanged));
+
+    /// <summary>
+    /// Gets whether something else in the window is shown over the terminals under an element.
+    /// </summary>
+    public static bool GetIsCovered(DependencyObject element) => (bool)element.GetValue(IsCoveredProperty);
+
+    /// <summary>
+    /// Sets whether something else in the window is shown over the terminals under an element.
+    /// </summary>
+    public static void SetIsCovered(DependencyObject element, bool value) => element.SetValue(IsCoveredProperty, value);
+
+    private readonly TerminalStill _still;
+
     // A pane in a window of its own inherits nothing from the main window, which owns that window.
     private ITerminalHost? Host => GetHost(this) ?? (Window.GetWindow(this)?.Owner is { } owner ? GetHost(owner) : null);
 
     public static readonly DependencyProperty SessionProperty = DependencyProperty.Register(nameof(Session), typeof(ConPtySession), typeof(TerminalSurface), new PropertyMetadata(null, Changed));
     public ConPtySession? Session { get => (ConPtySession?)GetValue(SessionProperty); set => SetValue(SessionProperty, value); }
-    public TerminalSurface() { Loaded += (_, _) => Attach(); Unloaded += (_, _) => Content = null; }
+    public TerminalSurface()
+    {
+        _still = new TerminalStill(this);
+        Loaded += (_, _) => Attach();
+        Unloaded += (_, _) => Content = null;
+    }
+
+    /// <inheritdoc/>
+    protected override void OnContentChanged(object oldContent, object newContent)
+    {
+        base.OnContentChanged(oldContent, newContent);
+        ShowOrCover();
+    }
+
+    /// <inheritdoc/>
+    protected override void OnRender(DrawingContext drawingContext)
+    {
+        base.OnRender(drawingContext);
+        _still.Draw(drawingContext, Host is { } host ? new SolidColorBrush((Color)ColorConverter.ConvertFromString(host.Look.Colours.Background)) : null);
+    }
+
+    private static void OnIsCoveredChanged(DependencyObject element, DependencyPropertyChangedEventArgs args)
+    {
+        if (element is TerminalSurface surface)
+        {
+            surface.ShowOrCover();
+        }
+    }
+
+    // A browser goes from one surface to another with its session, so each surface brings it into the state it is in itself.
+    private void ShowOrCover()
+    {
+        if (Content is not WebView2 browser)
+        {
+            _still.Clear();
+
+            return;
+        }
+
+        if (GetIsCovered(this))
+        {
+            _still.CoverAsync(browser).Forget();
+        }
+        else
+        {
+            _still.Uncover(browser);
+        }
+    }
     private static void Changed(DependencyObject value, DependencyPropertyChangedEventArgs args) { var surface = (TerminalSurface)value; if (surface.IsLoaded) surface.Attach(); }
     // AttachAsync reports a renderer that cannot start; this covers it failing while it does.
     private void Attach() => AttachAsync().Forget(fault => _ = Dispatcher.BeginInvoke(() => Content = new TextBlock { Text = "Terminal renderer stopped: " + fault.Message, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(16) }));
