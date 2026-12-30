@@ -28,7 +28,7 @@ internal sealed class OpencodeHistoryReader(string root) : IAgentHistoryReader
     public string AgentId => AgentCatalog.Opencode;
 
     /// <inheritdoc/>
-    public IReadOnlyList<AgentConversation> List(AgentFolderScope? scope, CancellationToken cancellationToken = default)
+    public IReadOnlyList<AgentConversation> List(ConversationQuery query, CancellationToken cancellationToken = default)
     {
         if (!File.Exists(_database))
         {
@@ -40,7 +40,7 @@ internal sealed class OpencodeHistoryReader(string root) : IAgentHistoryReader
             .. WindowsSqlite
                 .Query(_database, SessionsQuery, Describe)
                 .OfType<AgentConversation>()
-                .Where(conversation => scope is null || scope.Includes(conversation.Folder))
+                .Where(query.Includes)
                 .Take(ConversationFiles.Limit)
         ];
     }

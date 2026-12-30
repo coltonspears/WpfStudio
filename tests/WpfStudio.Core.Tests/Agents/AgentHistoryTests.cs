@@ -174,7 +174,7 @@ public sealed class AgentHistoryTests
     public async Task ListAsyncTellsCursorsTerminalConversationsFromThoseOfItsWindow()
     {
         using var home = new AgentHome();
-        var project = string.Join('-', home.Shop.Split([':', '\\', '-', '.', '_', '~'], StringSplitOptions.RemoveEmptyEntries)).ToLowerInvariant();
+        var project = CursorProject(home);
         home.AddCursorTranscript(FirstId, project, CursorMessage("user", "<timestamp>Monday</timestamp>\n<user_query>\nFix the login\n</user_query>"), CursorMessage("assistant", "Done."));
         home.AddCursorNote(FirstId, home.Shop);
         home.AddCursorTranscript(SecondId, project, CursorMessage("user", "<user_query>Explain the login</user_query>"));
@@ -252,11 +252,115 @@ public sealed class AgentHistoryTests
             Taken = ["other"]
         };
 
-        Assert.Equal("own", (await home.History.FindAsync(clue))?.Id);
-        Assert.Equal("before", (await home.History.FindAsync(clue with { ConversationId = "before" }))?.Id);
-        Assert.Null(await home.History.FindAsync(clue with { ConversationId = "gone" }));
-        Assert.Null(await home.History.FindAsync(clue with { AgentId = "aider" }));
+        Assert.Equal("own", (await home.History.FindAsync(clue)).Conversation?.Id);
+        Assert.Equal("before", (await home.History.FindAsync(clue with { ConversationId = "before" })).Conversation?.Id);
+        Assert.Equal(new AgentConversationMatch(null), await home.History.FindAsync(clue with { ConversationId = "gone" }));
+        Assert.Equal(new AgentConversationMatch(null), await home.History.FindAsync(clue with { AgentId = "aider" }));
     }
+
+    [Theory]
+    [InlineData(AgentCatalog.ClaudeCode)]
+    [InlineData(AgentCatalog.Codex)]
+    [InlineData(AgentCatalog.Cursor)]
+    [InlineData(AgentCatalog.Copilot)]
+    public async Task FindAsyncFindsAKnownConversationThatIsTooOldToBeListed(string agent)
+    {
+        using var home = new AgentHome();
+        File.SetLastWriteTimeUtc(AddConversation(home, agent, FirstId), DateTime.UtcNow.AddDays(-1));
+        foreach (var number in Enumerable.Range(0, 300))
+        {
+            AddConversation(home, agent, "newer-" + number);
+        }
+
+        Assert.DoesNotContain(await ListAsync(home), conversation => conversation.Id == FirstId);
+
+        var clue = new AgentConversationClue(agent, home.Shop, DateTimeOffset.Now)
+        {
+            ConversationId = FirstId
+        };
+        Assert.Equal(FirstId, (await home.History.FindAsync(clue)).Conversation?.Id);
+    }
+
+    [Theory]
+    [InlineData(AgentCatalog.ClaudeCode)]
+    [InlineData(AgentCatalog.Codex)]
+    [InlineData(AgentCatalog.Cursor)]
+    [InlineData(AgentCatalog.Copilot)]
+    public async Task FindAsyncTellsAConversationItCannotReadFromOneThatIsGone(string agent)
+    {
+        using var home = new AgentHome();
+        var path = AddConversation(home, agent, FirstId);
+        var clue = new AgentConversationClue(agent, home.Shop, DateTimeOffset.Now)
+        {
+            ConversationId = FirstId
+        };
+
+        await using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            var match = await home.History.FindAsync(clue);
+
+            Assert.Null(match.Conversation);
+            Assert.NotNull(match.Problem);
+            Assert.Empty(await ListAsync(home));
+        }
+
+        Assert.Equal(FirstId, (await home.History.FindAsync(clue)).Conversation?.Id);
+    }
+
+    [Fact]
+    public async Task FindAsyncDoesNotTakeACodexConversationForGoneWhileTheDatabaseCannotBeRead()
+    {
+        using var home = new AgentHome();
+        SqliteFile.Create(Path.Combine(home.Path, ".codex", "state_9.sqlite"), "CREATE TABLE threads (id TEXT);");
+        AddConversation(home, AgentCatalog.Codex, FirstId);
+        var clue = new AgentConversationClue(AgentCatalog.Codex, home.Shop, DateTimeOffset.Now);
+
+        Assert.Equal(FirstId, (await home.History.FindAsync(clue with { ConversationId = FirstId })).Conversation?.Id);
+        Assert.NotNull((await home.History.FindAsync(clue with { ConversationId = SecondId })).Problem);
+    }
+
+    [Theory]
+    [InlineData("2026-12-28T10:01:00Z", null, null)]
+    [InlineData("2026-12-28T09:00:00Z", "2026-12-28T09:30:00Z", "own")]
+    [InlineData("2026-12-28T10:30:00Z", null, "own")]
+    public async Task FindAsyncLeavesAConversationThatAnotherSessionCanHaveBegun(string rivalBegan, string? rivalEnded, string? found)
+    {
+        using var home = new AgentHome();
+        home.AddClaude("own", home.Shop, ClaudeUser(home.Shop, "Fix the login", "2026-12-28T10:02:00Z"));
+        var rival = new AgentRun(DateTimeOffset.Parse(rivalBegan, null))
+        {
+            Ended = rivalEnded is null ? null : DateTimeOffset.Parse(rivalEnded, null)
+        };
+        var clue = new AgentConversationClue(AgentCatalog.ClaudeCode, home.Shop, DateTimeOffset.Parse("2026-12-28T10:00:00Z", null))
+        {
+            Rivals = [rival]
+        };
+
+        Assert.Equal(found, (await home.History.FindAsync(clue)).Conversation?.Id);
+    }
+
+    private static string AddConversation(AgentHome home, string agent, string id)
+    {
+        if (agent == AgentCatalog.Cursor)
+        {
+            home.AddCursorNote(id, home.Shop);
+        }
+
+        return agent switch
+        {
+            AgentCatalog.ClaudeCode => home.AddClaude(id, home.Shop, ClaudeUser(home.Shop, "Fix the login", "2026-12-28T10:00:00Z")),
+            AgentCatalog.Codex      => home.AddCodexFile(id, CodexSession(id, home.Shop, "cli"), CodexMessage("user", "input_text", "Fix the login")),
+            AgentCatalog.Cursor     => home.AddCursorTranscript(id, CursorProject(home), CursorMessage("user", "<user_query>Fix the login</user_query>")),
+            _                       => home.AddCopilot(id,
+                new { type = "session.start", timestamp = "2026-12-28T10:00:00Z", data = new { context = new { cwd = home.Shop, branch = "main" } } },
+                new { type = "user.message", timestamp = "2026-12-28T10:00:01Z", data = new { content = "Fix the login" } })
+        };
+    }
+
+    // Cursor names a project's folder after the letters and digits of its path.
+    private static string CursorProject(AgentHome home) => string
+        .Join('-', home.Shop.Split([':', '\\', '-', '.', '_', '~'], StringSplitOptions.RemoveEmptyEntries))
+        .ToLowerInvariant();
 
     private static async Task<IReadOnlyList<AgentConversation>> ListAsync(AgentHome home)
     {

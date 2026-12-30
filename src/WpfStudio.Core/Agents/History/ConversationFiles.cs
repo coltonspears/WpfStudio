@@ -15,9 +15,9 @@ internal sealed class ConversationFiles(Func<FileInfo, AgentConversation?> descr
     private readonly ConcurrentDictionary<string, Described> _described = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
-    /// Describes the newest of <paramref name="files"/>. A file without a conversation in it, or that can't be read, is left out.
+    /// Describes the newest of <paramref name="files"/> that <paramref name="query"/> asks for. A file without a conversation in it is left out.
     /// </summary>
-    public IEnumerable<AgentConversation> Describe(IEnumerable<FileInfo> files, CancellationToken cancellationToken = default)
+    public IEnumerable<AgentConversation> Describe(IEnumerable<FileInfo> files, ConversationQuery query, CancellationToken cancellationToken = default)
     {
         var newest = files
             .OrderByDescending(file => file.LastWriteTimeUtc)
@@ -26,7 +26,7 @@ internal sealed class ConversationFiles(Func<FileInfo, AgentConversation?> descr
         foreach (var file in newest)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (Describe(file) is { } conversation)
+            if (Describe(file, query) is { } conversation && query.Includes(conversation))
             {
                 yield return conversation;
             }
@@ -39,7 +39,7 @@ internal sealed class ConversationFiles(Func<FileInfo, AgentConversation?> descr
     public static IEnumerable<DirectoryInfo> Folders(string folder) =>
         Directory.Exists(folder) ? new DirectoryInfo(folder).EnumerateDirectories() : [];
 
-    private AgentConversation? Describe(FileInfo file)
+    private AgentConversation? Describe(FileInfo file, ConversationQuery query)
     {
         try
         {
@@ -53,7 +53,7 @@ internal sealed class ConversationFiles(Func<FileInfo, AgentConversation?> descr
 
             return conversation;
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        catch (Exception error) when (query.Id is null && error is IOException or UnauthorizedAccessException)
         {
             return null;
         }

@@ -273,6 +273,8 @@ Each agent's program, arguments and arguments for the tools can be changed under
 | opencode | `--session <id>` |
 | Gemini, Aider, agents of your own | Not resumed |
 
+Only Claude Code takes an id from WpfStudio. The others choose their own, and WpfStudio finds a tab's conversation by its folder and the time it began. When two sessions of the same agent run in one folder and either could have begun it, WpfStudio doesn't guess: the tabs keep the agent's name, and the conversation is resumed from **History**.
+
 **Read** and **Continue with** write the conversation as Markdown into `agent-conversations` in WpfStudio's data folder, never into your repository, and files there older than a week are deleted the next time one is written. For another agent only the last 200,000 characters are written. A conversation can hold whatever you or a command printed in it, secrets included, so read it before you share it. Which tabs were open is kept in `agent-sessions` in the data folder: the agent, the conversation's id, its title and its folder, not what was said.
 
 ## Security

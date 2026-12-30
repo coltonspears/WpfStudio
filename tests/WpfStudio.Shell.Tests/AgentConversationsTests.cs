@@ -7,6 +7,7 @@ using WpfStudio.App.Features.Agents.Conversations.Messages;
 using WpfStudio.Contracts;
 using WpfStudio.Core;
 using WpfStudio.Core.Agents;
+using WpfStudio.Core.Agents.History;
 
 namespace WpfStudio.Shell.Tests;
 
@@ -169,6 +170,58 @@ public sealed class AgentConversationsTests
     });
 
     [Fact]
+    public Task ATabWhoseConversationCannotBeReadStaysRemembered() => RunAsync(async test =>
+    {
+        test.AddConversation(LoginId, test.Shop, "Fix the login");
+        var unreadable = test.AddConversation(SearchId, test.Shop, "Speed up the search");
+        await test.Remembered.SaveAsync(test.Shop, [test.Tab(LoginId, "Fix the login"), test.Tab(SearchId, "Speed up the search")]);
+
+        await using (File.Open(unreadable, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            test.OpenSolution(test.Shop);
+            await UntilAsync(() => test.Agents.HasSessions);
+            test.Context.Dialogs.Prompts.Enqueue("Login");
+            await test.Agents.RenameSessionCommand.ExecuteAsync(Assert.Single(test.Agents.Sessions));
+            await UntilAsync(async () => (await test.Remembered.LoadAsync(test.Shop)).Any(tab => tab.Title == "Login"));
+        }
+
+        Assert.Contains(await test.Remembered.LoadAsync(test.Shop), tab => tab.ConversationId == SearchId);
+
+        test.OpenSolution(null);
+        test.OpenSolution(test.Shop);
+        await UntilAsync(() => test.Agents.Sessions.Count == 2);
+    });
+
+    [Fact]
+    public Task AConversationThatCouldBelongToTwoSessionsIsLeftToNeither() => RunAsync(async test =>
+    {
+        await test.UseFakeProgramAsync(AgentCatalog.Codex);
+        test.Agents.DefaultAgent = test.Agents.Agents.Single(agent => agent.Id == AgentCatalog.Codex);
+        await test.Agents.NewSessionCommand.ExecuteAsync(null);
+        await test.Agents.NewSessionCommand.ExecuteAsync(null);
+
+        test.AddCodexConversation(LoginId, test.Shop, "Fix the login");
+        await Task.Delay(AgentSessionTabs.ConversationInterval * 10);
+
+        Assert.All(test.Agents.Sessions, session => Assert.False(session.HasConversation));
+    });
+
+    [Fact]
+    public Task ASessionFindsTheConversationItsAgentNamed() => RunAsync(async test =>
+    {
+        await test.UseFakeProgramAsync(AgentCatalog.Codex);
+        test.Agents.DefaultAgent = test.Agents.Agents.Single(agent => agent.Id == AgentCatalog.Codex);
+        await test.Agents.NewSessionCommand.ExecuteAsync(null);
+        var session = Assert.Single(test.Agents.Sessions);
+        Assert.Null(session.ConversationId);
+
+        test.AddCodexConversation(LoginId, test.Shop, "Fix the login");
+        await UntilAsync(() => session.HasConversation);
+
+        Assert.Equal((LoginId, "Fix the login"), (session.ConversationId, session.Title));
+    });
+
+    [Fact]
     public Task ResumingAConversationThatIsOpenShowsItsTab() => RunAsync(async test =>
     {
         await test.Agents.NewSessionCommand.ExecuteAsync(null);
@@ -309,6 +362,59 @@ public sealed class AgentConversationsTests
         Assert.True(conversation.CanContinue);
     });
 
+    [Fact]
+    public Task TheHistoryOffersAnAgentThatIsFoundLater() => RunAsync(async test =>
+    {
+        test.AddConversation(LoginId, test.Shop, "Fix the login");
+        var claude = test.Agents.Agents.Single(agent => agent.Id == AgentCatalog.ClaudeCode);
+        claude.Command = Path.Combine(test.Context.Root, "missing", "claude.exe");
+        await UntilAsync(() => claude is { IsDetected: true, IsInstalled: false });
+        await test.History.RefreshCommand.ExecuteAsync(null);
+        Assert.False(Assert.Single(test.History.Conversations).CanResume);
+
+        await test.UseFakeProgramAsync(AgentCatalog.ClaudeCode);
+
+        await UntilAsync(() => test.History.Conversations.Single().CanResume);
+        Assert.True(test.History.Recent.Single().CanResume);
+    });
+
+    [Fact]
+    public Task ANewerListingTakesOverFromOneThatIsStillRunning() => RunAsync(async test =>
+    {
+        var history = new SlowHistory();
+        var sharing = test.Context.Services.GetRequiredService<IConversationSharing>();
+        var conversations = new ConversationsViewModel(history, sharing, new WeakReferenceMessenger());
+        conversations.Attach(test.Host, []);
+
+        var first = conversations.RefreshCommand.ExecuteAsync(null);
+        conversations.IsEverywhere = true;
+        Assert.Equal(2, history.Lists.Count);
+
+        history.Answer(1, "From every folder");
+        await UntilAsync(() => conversations.Conversations.Count == 1);
+        history.Answer(0, "From the solution");
+        await first;
+
+        Assert.Equal(["From every folder"], Titles(conversations));
+    });
+
+    [Fact]
+    public Task AConversationIsWrittenIntoTheDataFolderWhateverItsIdIs() => RunAsync(async test =>
+    {
+        test.AddConversation(LoginId, test.Shop, "Fix the login");
+        var found = await test.Context.Services.GetRequiredService<IAgentHistory>().ListAsync(null);
+        var sharing = test.Context.Services.GetRequiredService<IConversationSharing>();
+        var folder = Path.Combine(test.Context.Root, "state", "agent-conversations") + Path.DirectorySeparatorChar;
+
+        foreach (var id in new[] { @"..\..\outside", "../../outside", "..", Path.Combine(test.Context.Root, "outside") })
+        {
+            var path = await sharing.WriteAsync(Assert.Single(found.Conversations) with { Id = id });
+
+            Assert.StartsWith(folder, Path.GetFullPath(path), StringComparison.Ordinal);
+            Assert.True(File.Exists(path));
+        }
+    });
+
     private static List<string> Titles(ConversationsViewModel history) => [.. history.Conversations.Select(conversation => conversation.Title)];
 
     private static Task RunAsync(Func<Pane, Task> test)
@@ -384,7 +490,7 @@ public sealed class AgentConversationsTests
             await UntilAsync(() => item.IsInstalled && Agents.Agents.Count(other => other.IsInstalled) == Agents.Agents.Count(other => File.Exists(other.Command)));
         }
 
-        public void AddConversation(string id, string folder, string prompt)
+        public string AddConversation(string id, string folder, string prompt)
         {
             var project = string.Concat(folder.Select(letter => char.IsAsciiLetterOrDigit(letter) ? letter : '-'));
             var path = Path.Combine(Context.Root, "home", ".claude", "projects", project, id + ".jsonl");
@@ -394,7 +500,51 @@ public sealed class AgentConversationsTests
                 JsonSerializer.Serialize(new { type = "user", message = new { content = prompt }, cwd = folder, timestamp = DateTimeOffset.Now }),
                 JsonSerializer.Serialize(new { type = "assistant", message = new { content = "Done." }, cwd = folder, timestamp = DateTimeOffset.Now })
             ]);
+
+            return path;
         }
+
+        public void AddCodexConversation(string id, string folder, string prompt)
+        {
+            var path = Path.Combine(Context.Root, "home", ".codex", "sessions", "2026", "12", "30", "rollout-2026-12-30T10-00-00-" + id + ".jsonl");
+            Directory.CreateDirectory(Path.GetDirectoryName(path) ?? "");
+            File.WriteAllLines(path,
+            [
+                JsonSerializer.Serialize(new { type = "session_meta", payload = new { id, cwd = folder, source = "cli", timestamp = DateTimeOffset.Now } }),
+                JsonSerializer.Serialize(new { type = "response_item", payload = new { type = "message", role = "user", content = new[] { new { type = "input_text", text = prompt } } } })
+            ]);
+        }
+    }
+
+    /// <summary>
+    /// A history that answers when the test says so.
+    /// </summary>
+    private sealed class SlowHistory : IAgentHistory
+    {
+        public List<TaskCompletionSource<AgentHistoryList>> Lists { get; } = [];
+
+        public Task<AgentHistoryList> ListAsync(AgentFolderScope? scope, CancellationToken cancellationToken = default)
+        {
+            var list = new TaskCompletionSource<AgentHistoryList>();
+            Lists.Add(list);
+
+            return list.Task;
+        }
+
+        public Task<IReadOnlyList<AgentMessage>> ReadAsync(AgentConversation conversation, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public Task<AgentConversationMatch> FindAsync(AgentConversationClue clue, CancellationToken cancellationToken = default) => throw new NotSupportedException();
+
+        public void Answer(int index, string title) => Lists[index].SetResult(new AgentHistoryList(
+            [
+                new AgentConversation
+                {
+                    AgentId = AgentCatalog.ClaudeCode,
+                    Id = title,
+                    Title = title,
+                    Source = ""
+                }
+            ], []));
     }
 
     private sealed class Host : ICodingAgentHost

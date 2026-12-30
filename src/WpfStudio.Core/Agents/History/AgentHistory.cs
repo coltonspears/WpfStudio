@@ -5,9 +5,6 @@ namespace WpfStudio.Core.Agents.History;
 /// </summary>
 public sealed class AgentHistory : IAgentHistory
 {
-    // A conversation is written down a moment before or after the time WpfStudio notes for the session's start.
-    private static readonly TimeSpan StartTolerance = TimeSpan.FromSeconds(5);
-
     private readonly IReadOnlyList<IAgentHistoryReader> _readers;
 
     /// <summary>
@@ -28,7 +25,8 @@ public sealed class AgentHistory : IAgentHistory
     /// <inheritdoc/>
     public async Task<AgentHistoryList> ListAsync(AgentFolderScope? scope, CancellationToken cancellationToken = default)
     {
-        var lists = await Task.WhenAll(_readers.Select(reader => Task.Run(() => List(reader, scope, cancellationToken), cancellationToken))).ConfigureAwait(false);
+        var query = new ConversationQuery(scope);
+        var lists = await Task.WhenAll(_readers.Select(reader => Task.Run(() => List(reader, query, cancellationToken), cancellationToken))).ConfigureAwait(false);
 
         return new AgentHistoryList(
             [
@@ -48,32 +46,36 @@ public sealed class AgentHistory : IAgentHistory
     }
 
     /// <inheritdoc/>
-    public async Task<AgentConversation?> FindAsync(AgentConversationClue clue, CancellationToken cancellationToken = default)
+    public async Task<AgentConversationMatch> FindAsync(AgentConversationClue clue, CancellationToken cancellationToken = default)
     {
         if (ReaderOf(clue.AgentId) is not { } reader)
         {
-            return null;
+            return new AgentConversationMatch(null);
         }
 
-        var list = await Task.Run(() => List(reader, AgentFolderScope.Below(clue.Folder), cancellationToken), cancellationToken).ConfigureAwait(false);
-        if (clue.ConversationId is not null)
+        var query = new ConversationQuery(AgentFolderScope.Below(clue.Folder))
         {
-            return list.Conversations.FirstOrDefault(conversation => conversation.Id == clue.ConversationId);
-        }
+            Id = clue.ConversationId
+        };
+        var list = await Task.Run(() => List(reader, query, cancellationToken), cancellationToken).ConfigureAwait(false);
+        var candidates = clue.ConversationId is null ? list.Conversations.Where(conversation => CanBegin(clue, conversation)) : list.Conversations;
 
-        return list.Conversations
-            .Where(conversation => AgentFolderScope.IsSame(conversation.Folder, clue.Folder))
-            .Where(conversation => conversation.Created >= clue.Started - StartTolerance && !clue.Taken.Contains(conversation.Id))
-            .MinBy(conversation => conversation.Created);
+        return new AgentConversationMatch(candidates.MinBy(conversation => conversation.Created), list.Problems.FirstOrDefault());
     }
+
+    private static bool CanBegin(AgentConversationClue clue, AgentConversation conversation) =>
+        AgentFolderScope.IsSame(conversation.Folder, clue.Folder)
+        && new AgentRun(clue.Started).CanHaveBegun(conversation)
+        && !clue.Taken.Contains(conversation.Id)
+        && !clue.Rivals.Any(rival => rival.CanHaveBegun(conversation));
 
     private IAgentHistoryReader? ReaderOf(string agentId) => _readers.FirstOrDefault(reader => reader.AgentId == agentId);
 
-    private static AgentHistoryList List(IAgentHistoryReader reader, AgentFolderScope? scope, CancellationToken cancellationToken = default)
+    private static AgentHistoryList List(IAgentHistoryReader reader, ConversationQuery query, CancellationToken cancellationToken = default)
     {
         try
         {
-            return new AgentHistoryList([.. reader.List(scope, cancellationToken).Select(OnlyWhereItsFolderIs)], []);
+            return new AgentHistoryList([.. reader.List(query, cancellationToken).Select(OnlyWhereItsFolderIs)], []);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {

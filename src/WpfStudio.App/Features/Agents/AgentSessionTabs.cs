@@ -14,6 +14,9 @@ internal sealed class AgentSessionTabs(IAgentSessionMemory memory, IUiDispatcher
     // Restored tabs of solutions that were closed. They are not shown, and still belong to what is remembered.
     private readonly List<AgentSessionViewModel> _setAside = [];
 
+    // Sessions whose conversation isn't known. Those that have ended stay: what they left is not another session's.
+    private readonly List<UnknownSession> _unknown = [];
+
     /// <summary>
     /// How often a running session's conversation is looked for. An agent writes it down with the first prompt and names it later still.
     /// </summary>
@@ -93,6 +96,24 @@ internal sealed class AgentSessionTabs(IAgentSessionMemory memory, IUiDispatcher
     /// </summary>
     public async Task FollowAsync(AgentSessionViewModel session, IAgentProcess process, CancellationToken cancellationToken = default)
     {
+        var unknown = new UnknownSession(session.Agent.Id, session.WorkingDirectory, session.Began);
+        if (session.ConversationId is null)
+        {
+            _unknown.Add(unknown);
+        }
+
+        try
+        {
+            await FollowAsync(session, process, unknown, cancellationToken);
+        }
+        finally
+        {
+            unknown.End();
+        }
+    }
+
+    private async Task FollowAsync(AgentSessionViewModel session, IAgentProcess process, UnknownSession unknown, CancellationToken cancellationToken = default)
+    {
         var generation = session.Generation;
         var hasEnded = false;
         while (!hasEnded)
@@ -105,11 +126,17 @@ internal sealed class AgentSessionTabs(IAgentSessionMemory memory, IUiDispatcher
 
             // Looked at before the search: what the agent wrote last is there once it has ended.
             hasEnded = process.Exited.IsCompleted;
-            var conversation = await memory.FindAsync(ClueTo(session), cancellationToken);
+            var conversation = await memory.FindAsync(ClueTo(session, unknown), cancellationToken);
             var saving = Task.CompletedTask;
             await dispatcher.InvokeAsync(() =>
             {
-                if (conversation is not null && !cancellationToken.IsCancellationRequested && session.Generation == generation && session.Recognize(conversation))
+                if (conversation is null || cancellationToken.IsCancellationRequested || session.Generation != generation)
+                {
+                    return;
+                }
+
+                _unknown.Remove(unknown);
+                if (session.Recognize(conversation))
                 {
                     saving = RememberAsync(session.WorkspaceFolder);
                 }
@@ -118,9 +145,29 @@ internal sealed class AgentSessionTabs(IAgentSessionMemory memory, IUiDispatcher
         }
     }
 
-    private AgentConversationClue ClueTo(AgentSessionViewModel session) => new(session.Agent.Id, session.WorkingDirectory, session.Began)
+    private AgentConversationClue ClueTo(AgentSessionViewModel session, UnknownSession unknown) => new(session.Agent.Id, session.WorkingDirectory, session.Began)
     {
         ConversationId = session.ConversationId,
-        Taken = [.. Sessions.Select(other => other.ConversationId).OfType<string>()]
+        Taken = [.. Sessions.Select(other => other.ConversationId).OfType<string>()],
+        Rivals = [.. _unknown.Where(other => other.IsRivalOf(unknown)).Select(other => other.Run)]
     };
+
+    /// <summary>
+    /// A session that was followed without knowing its conversation.
+    /// </summary>
+    private sealed class UnknownSession(string agentId, string folder, DateTimeOffset began)
+    {
+        public AgentRun Run { get; private set; } = new(began);
+
+        private string AgentId { get; } = agentId;
+
+        private string Folder { get; } = folder;
+
+        public void End() => Run = Run with { Ended = DateTimeOffset.Now };
+
+        public bool IsRivalOf(UnknownSession other) =>
+            other != this
+            && other.AgentId == AgentId
+            && AgentFolderScope.IsSame(other.Folder, Folder);
+    }
 }

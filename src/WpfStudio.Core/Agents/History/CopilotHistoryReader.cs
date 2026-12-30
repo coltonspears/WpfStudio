@@ -15,18 +15,14 @@ internal sealed class CopilotHistoryReader(string root) : IAgentHistoryReader
     public string AgentId => AgentCatalog.Copilot;
 
     /// <inheritdoc/>
-    public IReadOnlyList<AgentConversation> List(AgentFolderScope? scope, CancellationToken cancellationToken = default)
+    public IReadOnlyList<AgentConversation> List(ConversationQuery query, CancellationToken cancellationToken = default)
     {
         var files = ConversationFiles.Folders(Path.Combine(root, "session-state"))
+            .Where(session => query.CanBeIn(session.Name))
             .Select(session => new FileInfo(Path.Combine(session.FullName, "events.jsonl")))
             .Where(file => file.Exists);
 
-        return
-        [
-            .. _files
-                .Describe(files, cancellationToken)
-                .Where(conversation => scope is null || scope.Includes(conversation.Folder))
-        ];
+        return [.. _files.Describe(files, query, cancellationToken)];
     }
 
     /// <inheritdoc/>

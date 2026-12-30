@@ -3,7 +3,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:b="clr-namespace:WpfStudio.App.Behaviors"
              xmlns:agents="clr-namespace:WpfStudio.App.Features.Agents"
-             xmlns:local="clr-namespace:WpfStudio.App.Features.Agents.Conversations">
+             xmlns:local="clr-namespace:WpfStudio.App.Features.Agents.Conversations"
+             b:WhenShown.Command="{Binding RefreshCommand}">
     <!-- DataContext: ConversationsViewModel. -->
     <UserControl.Resources>
         <ResourceDictionary Source="ConversationStyles.xaml" />

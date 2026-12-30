@@ -14,4 +14,10 @@ public sealed record AgentConversationClue(string AgentId, string Folder, DateTi
     /// Conversations that belong to other sessions, by id.
     /// </summary>
     public IReadOnlyCollection<string> Taken { get; init; } = [];
+
+    /// <summary>
+    /// The other sessions of this agent in this folder whose conversations aren't known either. A conversation that one of
+    /// them could have begun is left alone: nothing tells whose it is, and the wrong one would be resumed.
+    /// </summary>
+    public IReadOnlyCollection<AgentRun> Rivals { get; init; } = [];
 }

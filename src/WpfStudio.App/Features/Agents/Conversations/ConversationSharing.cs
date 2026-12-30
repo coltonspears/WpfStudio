@@ -71,12 +71,15 @@ internal sealed class ConversationSharing(IAgentHistory history, IFileDialogServ
     private async Task<string> WriteAsync(string id, string name, string markdown, CancellationToken cancellationToken = default)
     {
         await Task.Run(DeleteOld, cancellationToken);
-        var folder = Directory.CreateDirectory(Path.Combine(_folder, id)).FullName;
+        var folder = Directory.CreateDirectory(Path.Combine(_folder, FolderName(id))).FullName;
         var path = Path.Combine(folder, name);
         await AtomicFile.WriteAsync(path, Encoding.UTF8.GetBytes(markdown), cancellationToken);
 
         return path;
     }
+
+    // The id comes from another program's files, and could name a folder somewhere else.
+    private static string FolderName(string id) => string.Concat(id.Select(letter => char.IsAsciiLetterOrDigit(letter) || letter is '-' or '_' ? letter : '_'));
 
     private void DeleteOld()
     {

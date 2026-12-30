@@ -7,8 +7,7 @@
              xmlns:local="clr-namespace:WpfStudio.App.Features.Agents"
              xmlns:term="clr-namespace:WpfStudio.Runtime.Terminal;assembly=WpfStudio.Runtime">
   <!-- The Agents pane. DataContext is CodingAgentsViewModel. Each tab is an agent's program in a pseudoconsole. -->
-  <Grid b:WhenShown.Command="{Binding Conversations.RefreshCommand}"
-        Background="{DynamicResource SurfaceBrush}">
+  <Grid Background="{DynamicResource SurfaceBrush}">
     <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
 
     <!-- Toolbar -->

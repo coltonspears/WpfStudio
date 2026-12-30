@@ -18,20 +18,16 @@ internal sealed class ClaudeHistoryReader(string root) : IAgentHistoryReader
     public string AgentId => AgentCatalog.ClaudeCode;
 
     /// <inheritdoc/>
-    public IReadOnlyList<AgentConversation> List(AgentFolderScope? scope, CancellationToken cancellationToken = default)
+    public IReadOnlyList<AgentConversation> List(ConversationQuery query, CancellationToken cancellationToken = default)
     {
-        var prefix = scope is null ? "" : FolderName(scope.Root);
+        var prefix = query.Scope is null ? "" : FolderName(query.Scope.Root);
         prefix = prefix[..Math.Min(prefix.Length, LongestFolderName)];
         var files = ConversationFiles.Folders(Path.Combine(root, "projects"))
             .Where(folder => folder.Name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-            .SelectMany(folder => folder.EnumerateFiles("*.jsonl"));
+            .SelectMany(folder => folder.EnumerateFiles("*.jsonl"))
+            .Where(file => query.CanBeIn(file.Name));
 
-        return
-        [
-            .. _files
-                .Describe(files, cancellationToken)
-                .Where(conversation => scope is null || scope.Includes(conversation.Folder))
-        ];
+        return [.. _files.Describe(files, query, cancellationToken)];
     }
 
     /// <inheritdoc/>

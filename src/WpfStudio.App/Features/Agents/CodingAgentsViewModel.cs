@@ -216,6 +216,7 @@ public sealed partial class CodingAgentsViewModel : ObservableRecipient, IRecipi
         }
         foreach (var item in Agents) ApplyDetection(item);
         HasInstalledAgent = Agents.Any(item => item.IsInstalled);
+        Conversations.UpdateAgents();
         if (refresh) Status = HasInstalledAgent ? "" : "No coding agent was found. Install one, then choose Refresh.";
     }
 
@@ -238,7 +239,12 @@ public sealed partial class CodingAgentsViewModel : ObservableRecipient, IRecipi
             ToolArguments = item.ToolArguments.Trim()
         };
         if (!_found.ContainsKey(item.Agent.Command)) { item.IsDetected = false; DetectAsync(refresh: false).Forget(ReportFault); }
-        else ApplyDetection(item);
+        else
+        {
+            ApplyDetection(item);
+            Conversations.UpdateAgents();
+        }
+
         ScheduleSave();
     }
 
@@ -478,6 +484,7 @@ public sealed partial class CodingAgentsViewModel : ObservableRecipient, IRecipi
         if (program is not null && known is null && item.Agent.Command == command)
         {
             _found[command] = program; ApplyDetection(item); HasInstalledAgent = true;
+            Conversations.UpdateAgents();
         }
         if (program is null)
         {

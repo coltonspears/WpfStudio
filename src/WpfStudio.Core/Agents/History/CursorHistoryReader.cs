@@ -17,23 +17,25 @@ internal sealed class CursorHistoryReader(string root) : IAgentHistoryReader
     public string AgentId => AgentCatalog.Cursor;
 
     /// <inheritdoc/>
-    public IReadOnlyList<AgentConversation> List(AgentFolderScope? scope, CancellationToken cancellationToken = default)
+    public IReadOnlyList<AgentConversation> List(ConversationQuery query, CancellationToken cancellationToken = default)
     {
         var chats = ConversationFiles.Folders(Path.Combine(root, "chats"))
             .SelectMany(workspace => workspace.EnumerateDirectories())
             .ToDictionary(chat => chat.Name, chat => Path.Combine(chat.FullName, "meta.json"), StringComparer.OrdinalIgnoreCase);
         var files = ConversationFiles.Folders(Path.Combine(root, "projects"))
-            .Where(project => scope is null || IsNear(project.Name, scope))
+            .Where(project => query.Scope is null || IsNear(project.Name, query.Scope))
             .SelectMany(project => ConversationFiles.Folders(Path.Combine(project.FullName, "agent-transcripts")))
+            .Where(transcript => query.CanBeIn(transcript.Name))
             .Select(transcript => new FileInfo(Path.Combine(transcript.FullName, transcript.Name + ".jsonl")))
             .Where(file => file.Exists);
 
+        // A transcript doesn't say where it was held, so the folder is compared once it is known.
         return
         [
             .. _files
-                .Describe(files, cancellationToken)
-                .Select(conversation => chats.TryGetValue(conversation.Id, out var note) ? WithNote(conversation, note) : WithoutNote(conversation, scope))
-                .Where(conversation => scope is null || scope.Includes(conversation.Folder))
+                .Describe(files, query with { Scope = null }, cancellationToken)
+                .Select(conversation => chats.TryGetValue(conversation.Id, out var note) ? WithNote(conversation, note, query) : WithoutNote(conversation, query.Scope))
+                .Where(query.Includes)
         ];
     }
 
@@ -66,7 +68,7 @@ internal sealed class CursorHistoryReader(string root) : IAgentHistoryReader
         };
     }
 
-    private static AgentConversation WithNote(AgentConversation conversation, string path)
+    private static AgentConversation WithNote(AgentConversation conversation, string path, ConversationQuery query)
     {
         try
         {
@@ -82,7 +84,7 @@ internal sealed class CursorHistoryReader(string root) : IAgentHistoryReader
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
         {
-            return conversation;
+            return query.Id is null ? conversation : throw new IOException("Cursor's note about it could not be read: " + error.Message, error);
         }
     }
 

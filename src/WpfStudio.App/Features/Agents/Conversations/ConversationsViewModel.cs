@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Messaging;
 using WpfStudio.App.Features.Agents.Conversations.Messages;
 using WpfStudio.App.Services;
 using WpfStudio.Contracts;
+using WpfStudio.Core.Agents;
 using WpfStudio.Core.Agents.History;
 
 namespace WpfStudio.App.Features.Agents.Conversations;
@@ -18,8 +19,10 @@ public sealed partial class ConversationsViewModel : ObservableRecipient, IRecip
 
     private readonly IAgentHistory _history;
     private readonly IConversationSharing _sharing;
+    private IReadOnlyList<AgentConversation> _listed = [];
     private IReadOnlyList<ConversationViewModel> _all = [];
     private IReadOnlyList<AgentItemViewModel> _agents = [];
+    private IReadOnlyList<CodingAgent> _installed = [];
     private ICodingAgentHost? _host;
     private string? _listedFolder;
     private bool _isListed;
@@ -95,15 +98,9 @@ public sealed partial class ConversationsViewModel : ObservableRecipient, IRecip
             var list = await _history.ListAsync(scope, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
 
-            var installed = _agents
-                .Where(item => item.IsInstalled)
-                .Select(item => item.Agent)
-                .ToList();
-            _all = [.. list.Conversations.Select(conversation => new ConversationViewModel(conversation, installed, Messenger))];
+            _listed = list.Conversations;
             Status = string.Join(Environment.NewLine, list.Problems);
-            Show(Recent, _all.Take(RecentCount));
-            HasRecent = Recent.Count > 0;
-            ShowMatches();
+            ShowListed(Installed());
         }
         catch (OperationCanceledException)
         {
@@ -151,6 +148,19 @@ public sealed partial class ConversationsViewModel : ObservableRecipient, IRecip
     {
         _host = host;
         _agents = agents;
+        UpdateAgents();
+    }
+
+    /// <summary>
+    /// Offers what can be done with the agents that are installed now. Their programs can be found after the conversations.
+    /// </summary>
+    public void UpdateAgents()
+    {
+        var installed = Installed();
+        if (_listed.Count > 0 && !installed.Select(agent => agent.Id).SequenceEqual(_installed.Select(agent => agent.Id)))
+        {
+            ShowListed(installed);
+        }
     }
 
     /// <inheritdoc/>
@@ -196,6 +206,22 @@ public sealed partial class ConversationsViewModel : ObservableRecipient, IRecip
         }
 
         return "";
+    }
+
+    private IReadOnlyList<CodingAgent> Installed() =>
+    [
+        .. _agents
+            .Where(item => item.IsInstalled)
+            .Select(item => item.Agent)
+    ];
+
+    private void ShowListed(IReadOnlyList<CodingAgent> installed)
+    {
+        _installed = installed;
+        _all = [.. _listed.Select(conversation => new ConversationViewModel(conversation, installed, Messenger))];
+        Show(Recent, _all.Take(RecentCount));
+        HasRecent = Recent.Count > 0;
+        ShowMatches();
     }
 
     private void ShowMatches()

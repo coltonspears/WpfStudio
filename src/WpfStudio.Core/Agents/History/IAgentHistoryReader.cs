@@ -12,9 +12,9 @@ internal interface IAgentHistoryReader
     string AgentId { get; }
 
     /// <summary>
-    /// Lists the agent's newest conversations; only those held in <paramref name="scope"/> when it is given.
+    /// Lists the conversations that <paramref name="query"/> asks for.
     /// </summary>
-    IReadOnlyList<AgentConversation> List(AgentFolderScope? scope, CancellationToken cancellationToken = default);
+    IReadOnlyList<AgentConversation> List(ConversationQuery query, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Reads the messages of a conversation in order.

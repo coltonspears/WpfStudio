@@ -27,38 +27,43 @@ internal sealed class CodexHistoryReader(string root) : IAgentHistoryReader
     public string AgentId => AgentCatalog.Codex;
 
     /// <inheritdoc/>
-    public IReadOnlyList<AgentConversation> List(AgentFolderScope? scope, CancellationToken cancellationToken = default) =>
-    [
-        .. (ListDatabase() ?? ListFiles(cancellationToken))
-            .Where(conversation => scope is null || scope.Includes(conversation.Folder))
-            .Take(ConversationFiles.Limit)
-    ];
+    public IReadOnlyList<AgentConversation> List(ConversationQuery query, CancellationToken cancellationToken = default)
+    {
+        if (Database() is not { } database)
+        {
+            return ListFiles(query, cancellationToken);
+        }
+
+        try
+        {
+            return
+            [
+                .. WindowsSqlite
+                    .Query(database, ThreadsQuery, Describe)
+                    .OfType<AgentConversation>()
+                    .Where(query.Includes)
+                    .Take(ConversationFiles.Limit)
+            ];
+        }
+        catch (IOException)
+        {
+            // Another version of Codex can have other columns.
+            var files = ListFiles(query, cancellationToken);
+            if (files.Count == 0 && query.Id is not null)
+            {
+                // Only the database lists the compressed ones, so this one can still be there.
+                throw;
+            }
+
+            return files;
+        }
+    }
 
     /// <inheritdoc/>
     public IEnumerable<AgentMessage> Read(AgentConversation conversation, CancellationToken cancellationToken = default) => JsonLines
         .ReadAll(conversation.Source, MessageMarkers, cancellationToken)
         .Select(Message)
         .OfType<AgentMessage>();
-
-    private IEnumerable<AgentConversation>? ListDatabase()
-    {
-        if (Database() is not { } database)
-        {
-            return null;
-        }
-
-        try
-        {
-            return WindowsSqlite
-                .Query(database, ThreadsQuery, Describe)
-                .OfType<AgentConversation>();
-        }
-        catch (IOException)
-        {
-            // Another version of Codex can have other columns.
-            return null;
-        }
-    }
 
     // The number in the name goes up when Codex changes the tables, and the older files stay behind.
     private string? Database() => !Directory.Exists(root)
@@ -67,7 +72,7 @@ internal sealed class CodexHistoryReader(string root) : IAgentHistoryReader
             .EnumerateFiles(root, "state_*.sqlite")
             .MaxBy(path => int.TryParse(Path.GetFileNameWithoutExtension(path)["state_".Length..], CultureInfo.InvariantCulture, out var version) ? version : 0);
 
-    private IEnumerable<AgentConversation> ListFiles(CancellationToken cancellationToken = default)
+    private IReadOnlyList<AgentConversation> ListFiles(ConversationQuery query, CancellationToken cancellationToken = default)
     {
         var folder = Path.Combine(root, "sessions");
         if (!Directory.Exists(folder))
@@ -75,7 +80,11 @@ internal sealed class CodexHistoryReader(string root) : IAgentHistoryReader
             return [];
         }
 
-        return _files.Describe(new DirectoryInfo(folder).EnumerateFiles("rollout-*.jsonl", SearchOption.AllDirectories), cancellationToken);
+        var files = new DirectoryInfo(folder)
+            .EnumerateFiles("rollout-*.jsonl", SearchOption.AllDirectories)
+            .Where(file => query.CanBeIn(file.Name));
+
+        return [.. _files.Describe(files, query, cancellationToken)];
     }
 
     private static AgentConversation? Describe(WindowsSqlite.SqliteRow row)

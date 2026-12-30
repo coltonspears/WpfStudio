@@ -9,7 +9,8 @@ namespace WpfStudio.App.Features.Agents.Conversations;
 public interface IAgentSessionMemory
 {
     /// <summary>
-    /// The tabs remembered for a solution's folder whose conversations still exist.
+    /// The tabs remembered for a solution's folder whose conversations are there. Those of conversations that can't be read
+    /// just now stay remembered without being returned.
     /// </summary>
     Task<IReadOnlyList<RememberedSession>> LoadAsync(string workspaceFolder, CancellationToken cancellationToken = default);
 
@@ -19,7 +20,7 @@ public interface IAgentSessionMemory
     Task SaveAsync(string workspaceFolder, IReadOnlyList<SavedAgentSession> tabs, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Finds the conversation a session holds; null before its first prompt.
+    /// Finds the conversation a session holds; null before its first prompt, or while it can't be told from another session's.
     /// </summary>
     Task<AgentConversation?> FindAsync(AgentConversationClue clue, CancellationToken cancellationToken = default);
 }

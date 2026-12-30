@@ -16,7 +16,7 @@ public interface IAgentHistory
     Task<IReadOnlyList<AgentMessage>> ReadAsync(AgentConversation conversation, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Finds the conversation a session began or continued; null when there is none, as before the first prompt.
+    /// Finds the conversation a session began or continued. There is none before the first prompt.
     /// </summary>
-    Task<AgentConversation?> FindAsync(AgentConversationClue clue, CancellationToken cancellationToken = default);
+    Task<AgentConversationMatch> FindAsync(AgentConversationClue clue, CancellationToken cancellationToken = default);
 }

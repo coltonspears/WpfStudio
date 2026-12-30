@@ -433,7 +433,7 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
                 await File.WriteAllTextAsync(Path.Combine(root, "artifacts/performance/ui-measurements.json"), json);
                 output.WriteLine(json);
             }
-            await VerifyAgentsAsync(root, window, manager, shell);
+            await VerifyAgentsAsync(root, data, window, manager, shell);
             await VerifyMemoryProfilerAsync(root, window, manager, shell);
             await VerifyPerformanceProfilerAsync(root, window, manager, shell);
             await VerifyProjectXamlAnalysisAsync(root, data, window, shell);
