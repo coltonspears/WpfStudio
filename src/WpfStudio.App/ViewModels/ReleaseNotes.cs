@@ -21,6 +21,13 @@ public static class ReleaseNoteCatalog
             "Questions and errors are shown in WpfStudio's own look instead of Windows message boxes.",
             "A submenu stays open while the mouse is on its way to it.",
         ]),
+        new("2026-12-29", "Set the editor's type, and put comments out of the way",
+        [
+            "Settings > Text editor lists fixed-width fonts under a heading of their own, and has the weights each font comes in, from light to black, and the line spacing. Ligatures such as => can be turned off for fonts that have them.",
+            "Hide documentation comments takes the /// comments above C# types and members out of sight. A small /// after the declaration stands for each: point at it to read the comment, click it to open and edit it in place (Ctrl+M, Ctrl+D).",
+            "The note about who last changed the caret's line opens its commit when you click it, and no longer when the pointer passes over it.",
+            "A shield beside the theme button says that WpfStudio runs as administrator. Buttons are squarer, and the main one is darker in the dark theme.",
+        ]),
         new("2026-12-29", "Menus and settings open at once",
         [
             "About, What's new, Settings and the other windows inside WpfStudio open without holding up the program. The first About took several seconds, because every one of them was made ready with it.",

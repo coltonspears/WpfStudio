@@ -44,6 +44,13 @@ public sealed partial class EditorSurface
     private void OnEditingCommand(object sender, ExecutedRoutedEventArgs e)
     {
         if (e.Handled || ViewModel is not { } vm || !ReferenceEquals(vm, _attached)) return;
+
+        if (_documentation.OpenBeforeDeleting(e.Command))
+        {
+            e.Handled = true;
+            return;
+        }
+
         if (e.Command == EditingCommands.Backspace) e.Handled = _typing.TryBackspace(vm);
         else if (e.Command == EditingCommands.Delete) e.Handled = _typing.TryDelete(vm);
     }
@@ -122,7 +129,11 @@ public sealed partial class EditorSurface
         if (IsReadOnly || TextArea.Selection is RectangleSelection) return;
         var (first, last) = TouchedLines();
         var neighbour = up ? first.PreviousLine : last.NextLine;
-        if (neighbour is null) return;
+        if (neighbour is null || _documentation.OpenBeforeMoving(neighbour))
+        {
+            return;
+        }
+
         int caret = CaretOffset, selectionStart = SelectionStart, selectionLength = SelectionLength;
         bool caretAtStart = selectionLength > 0 && caret == selectionStart;
         var block = Document.GetText(first.Offset, last.EndOffset - first.Offset);

@@ -32,7 +32,9 @@ internal sealed class RenameBox
         BorderThickness = default,
         Padding = new Thickness(Inset - 2, 0, Inset, 0),
         MinWidth = 180,
-        MaxWidth = 480
+        MaxWidth = 480,
+        // The line it stands over can be higher than its text.
+        VerticalContentAlignment = VerticalAlignment.Center
     };
     private readonly TextBlock _hint = new()
     {
@@ -93,6 +95,7 @@ internal sealed class RenameBox
         _current = name;
         _name.FontFamily = _owner.FontFamily;
         _name.FontSize = _owner.FontSize;
+        _name.FontWeight = _owner.TextArea.FontWeight;
         _name.Text = name;
         Explain();
         var answer = new TaskCompletionSource<RenameAnswer?>(TaskCreationOptions.RunContinuationsAsynchronously);

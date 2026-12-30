@@ -24,4 +24,13 @@ public sealed class SyntaxColourTests
         Assert.Equal(keywords, string.Join(' ', found));
         Assert.All(line.Sections, section => Assert.Null(section.Color.FontWeight));
     }
+
+    [Fact]
+    public void ForCSharpLeavesPunctuationInTheColourOfTheText()
+    {
+        var definition = SyntaxHighlightingSelector.For("Sample.cs");
+
+        Assert.NotNull(definition);
+        Assert.Null(definition.GetNamedColor("Punctuation").Foreground);
+    }
 }
