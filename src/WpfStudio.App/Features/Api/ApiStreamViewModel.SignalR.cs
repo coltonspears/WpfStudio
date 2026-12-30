@@ -167,8 +167,12 @@ public sealed partial class ApiStreamViewModel
     private void UseHub()
     {
         // An address that was the negotiate endpoint becomes the hub's own.
-        var address = _tab.UrlText.TrimEnd();
-        if (address.EndsWith("/negotiate", StringComparison.OrdinalIgnoreCase)) _tab.UrlText = address[..^"/negotiate".Length];
+        var address = _tab.Address.Text.TrimEnd();
+        if (address.EndsWith("/negotiate", StringComparison.OrdinalIgnoreCase))
+        {
+            _tab.Address.Text = address[..^"/negotiate".Length];
+        }
+
         IsHub = true;
         _tab.SendCommand.Execute(null);
     }

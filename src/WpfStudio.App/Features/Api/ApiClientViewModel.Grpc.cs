@@ -37,10 +37,6 @@ public sealed partial class ApiClientViewModel
         }
     }
 
-    internal Task<string?> PickProtoFileAsync() => _files.OpenFileAsync("Choose a .proto file that describes the service", "Protocol Buffers (*.proto)|*.proto|All files (*.*)|*.*", WorkspaceDirectory);
-
-    internal Task<string?> PickFolderAsync(string title, string? start) => _files.OpenFolderAsync(title, start ?? WorkspaceDirectory);
-
     /// <summary>
     /// Calls the tab's gRPC method and shows the reply: a server stream's messages as they arrive, then the status,
     /// headers, trailers and JSON in the response panel, with the request's tests and captures run on it.
@@ -49,7 +45,7 @@ public sealed partial class ApiClientViewModel
         OAuthToken? requestToken, OAuthToken? collectionToken, CancellationToken cancellationToken)
     {
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
-        var grpc = tab.Grpc;
+        var grpc = tab.Body.Grpc;
         var streaming = false;
         GrpcReply? reply = null;
         Status = $"Calling {request.Grpc?.Service}/{request.Grpc?.Method}…";
@@ -76,7 +72,11 @@ public sealed partial class ApiClientViewModel
                 : await Task.Run(() => ResponseChecks.Evaluate(request, response, new VariableResolver(sent?.Variables, environment?.Variables)), linked.Token);
             checks = await StoreCapturesAsync(checks, collection, environment);
             tab.ShowResponse(ApiResponseViewModel.FromGrpc(reply), checks);
-            if (streaming && tab.ResponseSection != ApiRequestTabViewModel.TestsSection) tab.ResponseSection = GrpcMessagesSection;
+            if (streaming && tab.ResponseSection != ApiSections.Tests)
+            {
+                tab.ResponseSection = GrpcMessagesSection;
+            }
+
             Status = $"{reply.Status.Text} in {reply.ElapsedMilliseconds:N0} ms"
                 + (streaming ? $" · {reply.MessageCount:N0} messages" : "")
                 + (reply.UnknownFields > 0 ? " · " + GrpcReply.UnknownFieldsText(reply.UnknownFields) : "")

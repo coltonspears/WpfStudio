@@ -3,7 +3,7 @@ using System.Windows.Controls;
 namespace WpfStudio.App.Features.Api;
 
 /// <summary>
-/// Hosts a gRPC request. The view is reused when another request tab is selected; whenever it shows a tab's gRPC
+/// Hosts a gRPC request body. The view is reused when another request tab is selected; whenever it shows a tab's gRPC
 /// section, that tab's .proto files are read if they have not been yet.
 /// </summary>
 public partial class GrpcRequestView : UserControl
@@ -17,6 +17,9 @@ public partial class GrpcRequestView : UserControl
 
     private void Shown()
     {
-        if (IsVisible && DataContext is ApiRequestTabViewModel { HasGrpcBody: true } tab) tab.Grpc.EnsureLoaded();
+        if (IsVisible && DataContext is RequestBodyViewModel { IsGrpc: true } body)
+        {
+            body.Grpc.EnsureLoaded();
+        }
     }
 }

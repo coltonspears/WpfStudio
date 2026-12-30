@@ -19,6 +19,74 @@ public sealed class MockServerViewModelTests : IAsyncLifetime
     private readonly List<ApiClientViewModel> _clients = [];
     private readonly HttpClient _http = new(new SocketsHttpHandler { UseProxy = false });
 
+    public static TheoryData<string, Action<MockServerViewModel>, Func<MockDefinition, bool>> RouteEdits => new()
+    {
+        { "path", mock => RouteOf(mock).Path = "/x", saved => saved.Routes[0].Path == "/x" },
+        { "switched off", mock => RouteOf(mock).IsEnabled = false, saved => !saved.Routes[0].Enabled },
+        {
+            "rule",
+            mock => RouteOf(mock).Rule = MockResponseRule.Sequence,
+            saved => saved.Routes[0].Rule == MockResponseRule.Sequence
+        },
+        {
+            "condition",
+            mock => RouteOf(mock).Query.Rows[0].Key = "x",
+            saved => saved.Routes[0].Query.Any(row => row.Key == "x")
+        },
+        { "body", mock => ResponseOf(mock).Body = "x", saved => saved.Routes[0].Responses.Last().Body == "x" },
+        {
+            "response header",
+            mock => ResponseOf(mock).Headers.Rows[0].Key = "x",
+            saved => saved.Routes[0].Responses.Last().Headers.Any(row => row.Key == "x")
+        },
+        {
+            "removed response",
+            mock => mock.Routes.RemoveResponseCommand.Execute(null),
+            saved => saved.Routes[0].Responses.Count == 1
+        },
+        {
+            "added response",
+            mock =>
+            {
+                mock.Routes.AddResponseCommand.Execute(null);
+                ResponseOf(mock).Body = "x";
+            },
+            saved => saved.Routes[0].Responses.Last().Body == "x"
+        },
+        {
+            "duplicate",
+            mock =>
+            {
+                mock.Routes.DuplicateCommand.Execute(null);
+                RouteOf(mock).Path = "/x";
+            },
+            saved => saved.Routes.Count == 2 && saved.Routes[1].Path == "/x"
+        },
+    };
+
+    public static TheoryData<string, Action<MockSettingsViewModel>, Func<MockDefinition, bool>> SettingEdits => new()
+    {
+        {
+            "port",
+            settings =>
+            {
+                settings.ShouldUseFreePort = false;
+                settings.Port = 5055;
+            },
+            saved => saved.Port == 5055
+        },
+        { "CORS", settings => settings.ShouldAllowCors = true, saved => saved.Cors },
+        { "variable", settings => settings.VariableName = " host ", saved => saved.BaseUrlVariable == "host" },
+    };
+
+    public static TheoryData<string, Action<MockServerViewModel>, HttpStatusCode> Switches => new()
+    {
+        { "route off", mock => RouteOf(mock).IsEnabled = false, HttpStatusCode.NotFound },
+        { "rule", mock => RouteOf(mock).Rule = MockResponseRule.First, HttpStatusCode.OK },
+        { "status", mock => ResponseOf(mock).StatusCode = 202, HttpStatusCode.Accepted },
+        { "removed response", mock => mock.Routes.RemoveResponseCommand.Execute(null), HttpStatusCode.OK },
+    };
+
     private ApiStore Store() => new(_root, PlainSecretProtector.Instance);
 
     private async Task<ApiClientViewModel> ClientAsync()
@@ -49,10 +117,10 @@ public sealed class MockServerViewModelTests : IAsyncLifetime
         var mock = client.MockServer;
         await mock.OpenCommand.ExecuteAsync(null);
         Assert.True(mock.IsOpen);
-        Assert.Equal("Shop", mock.SourceCollection?.Name);
+        Assert.Equal("Shop", mock.Import.Collection?.Name);
 
-        await mock.MockCollectionCommand.ExecuteAsync(null);
-        var route = Assert.Single(mock.Routes);
+        await mock.Import.MockCollectionCommand.ExecuteAsync(null);
+        var route = Assert.Single(mock.Routes.Items);
         Assert.Equal(("GET", "/orders/{id}", "Shop"), (route.Method, route.Path, route.Source));
         route.SelectedResponse!.Body = """{"id":"{{id}}"}""";
         route.SelectedResponse.StatusCode = 202;
@@ -66,8 +134,9 @@ public sealed class MockServerViewModelTests : IAsyncLifetime
             Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
             Assert.Equal("""{"id":"7"}""", await response.Content.ReadAsStringAsync());
         }
-        await UntilAsync(() => mock.Log.Count == 1);
-        Assert.Equal(("GET", "/orders/7", "GET /orders/{id}"), (mock.Log[0].Method, mock.Log[0].Target, mock.Log[0].RouteText));
+        await UntilAsync(() => mock.Log.Entries.Count == 1);
+        var logged = Assert.Single(mock.Log.Entries);
+        Assert.Equal(("GET", "/orders/7", "GET /orders/{id}"), (logged.Method, logged.Target, logged.RouteText));
 
         mock.CopyAddressCommand.Execute(null);
         Assert.Equal(mock.BaseAddress, _desktop.Copied[^1]);
@@ -79,8 +148,124 @@ public sealed class MockServerViewModelTests : IAsyncLifetime
 
         var again = (await ClientAsync()).MockServer;
         await again.OpenCommand.ExecuteAsync(null);
-        var kept = Assert.Single(again.Routes);
+        var kept = Assert.Single(again.Routes.Items);
         Assert.Equal((202, """{"id":"{{id}}"}"""), (kept.SelectedResponse!.StatusCode, kept.SelectedResponse.Body));
+    }
+
+    [Theory]
+    [MemberData(nameof(RouteEdits))]
+    public async Task EditOfAnyPartOfARouteIsSaved(
+        string part,
+        Action<MockServerViewModel> edit,
+        Func<MockDefinition, bool> isSaved)
+    {
+        var mock = await OpenMockAsync();
+        await mock.Routes.NewCommand.ExecuteAsync(null);
+        mock.Routes.AddResponseCommand.Execute(null);
+        await UntilAsync(async () => await SavedAsync() is { Routes: [{ Responses.Count: 2 }] });
+        var before = await SavedAsync();
+        Assert.NotNull(before);
+        Assert.False(isSaved(before), part);
+
+        edit(mock);
+
+        await UntilAsync(async () => await SavedAsync() is { } saved && isSaved(saved), part);
+    }
+
+    [Theory]
+    [MemberData(nameof(SettingEdits))]
+    public async Task EditOfAnySettingIsSaved(
+        string setting,
+        Action<MockSettingsViewModel> edit,
+        Func<MockDefinition, bool> isSaved)
+    {
+        var mock = await OpenMockAsync();
+
+        edit(mock.Settings);
+
+        await UntilAsync(async () => await SavedAsync() is { } saved && isSaved(saved), setting);
+    }
+
+    [Fact]
+    public async Task EditWhileRunningReachesTheServer()
+    {
+        var mock = await OpenMockAsync();
+        await mock.Routes.NewCommand.ExecuteAsync(null);
+        await mock.StartCommand.ExecuteAsync(null);
+
+        ResponseOf(mock).Body = "edited";
+
+        await UntilAsync(async () => await _http.GetStringAsync(mock.BaseAddress + "/items/1") == "edited");
+        await mock.StopCommand.ExecuteAsync(null);
+    }
+
+    [Theory]
+    [MemberData(nameof(Switches))]
+    public async Task SwitchWhileRunningReachesTheNextRequest(
+        string what,
+        Action<MockServerViewModel> change,
+        HttpStatusCode expected)
+    {
+        var mock = await OpenMockAsync();
+        await mock.Routes.NewCommand.ExecuteAsync(null);
+        mock.Routes.AddResponseCommand.Execute(null);
+        ResponseOf(mock).Name = "Gone";
+        ResponseOf(mock).StatusCode = 410;
+        await mock.StartCommand.ExecuteAsync(null);
+        Assert.Equal(HttpStatusCode.Gone, await StatusOfGoneAsync(mock));
+
+        change(mock);
+
+        var status = await StatusOfGoneAsync(mock);
+        Assert.True(status == expected, $"{what}: {status}");
+    }
+
+    [Fact]
+    public async Task OfferCollectionChosenBeforeStaysChosen()
+    {
+        await SaveShopAsync();
+        await Store().SaveCollectionAsync(new ApiCollection { Name = "Art" });
+        var mock = await OpenMockAsync();
+        var last = mock.Import.Collections.Last();
+        mock.Import.Collection = last;
+
+        await mock.OpenCommand.ExecuteAsync(null);
+
+        Assert.Equal(2, mock.Import.Collections.Count);
+        Assert.Same(last, mock.Import.Collection);
+    }
+
+    [Fact]
+    public async Task ConditionsLabelHeaderAddedCountsOnlyTheRoutesOwn()
+    {
+        var mock = await OpenMockAsync();
+        await mock.Routes.NewCommand.ExecuteAsync(null);
+        await mock.Routes.NewCommand.ExecuteAsync(null);
+        var (first, second) = (mock.Routes.Items.First(), mock.Routes.Items.Last());
+        var counted = new List<string>();
+        first.PropertyChanged += (_, e) => counted.Add("first " + e.PropertyName);
+        second.PropertyChanged += (_, e) => counted.Add("second " + e.PropertyName);
+
+        second.Headers.Rows[0].Key = "X-Tenant";
+        ResponseOf(mock).Headers.Rows[0].Key = "ETag";
+
+        Assert.Equal(["second " + nameof(MockRouteViewModel.ConditionsLabel)], counted);
+        Assert.Equal(("", "1"), (first.ConditionsLabel, second.ConditionsLabel));
+    }
+
+    [Fact]
+    public async Task DeleteRouteStopsHearingIt()
+    {
+        var mock = await OpenMockAsync();
+        await mock.Routes.NewCommand.ExecuteAsync(null);
+        await mock.Routes.NewCommand.ExecuteAsync(null);
+        var (first, second) = (mock.Routes.Items.First(), mock.Routes.Items.Last());
+
+        mock.Routes.DeleteCommand.Execute(first);
+
+        Assert.False(first.IsActive);
+        Assert.Same(second, Assert.Single(mock.Routes.Items));
+        Assert.Same(second, mock.Routes.Selected);
     }
 
     [Fact]
@@ -91,7 +276,7 @@ public sealed class MockServerViewModelTests : IAsyncLifetime
         var client = await ClientAsync();
         var mock = client.MockServer;
         await mock.OpenCommand.ExecuteAsync(null);
-        Assert.Equal("Local", mock.Environment?.Name);
+        Assert.Equal("Local", mock.Settings.Environment?.Name);
         Assert.False(mock.UseInEnvironmentCommand.CanExecute(null));
 
         await mock.StartCommand.ExecuteAsync(null);
@@ -117,14 +302,14 @@ public sealed class MockServerViewModelTests : IAsyncLifetime
         var mock = client.MockServer;
         await mock.OpenCommand.ExecuteAsync(null);
 
-        await mock.MockFromOpenApiCommand.ExecuteAsync(null);
-        var route = Assert.Single(mock.Routes);
+        await mock.Import.MockFromOpenApiCommand.ExecuteAsync(null);
+        var route = Assert.Single(mock.Routes.Items);
         Assert.Equal(MockResponseRule.ByHeader, route.Rule);
         Assert.Equal([200, 404], route.Responses.Select(response => response.StatusCode));
 
         _dialogs.Confirmations.Enqueue(true);
-        await mock.MockFromOpenApiCommand.ExecuteAsync(null);
-        Assert.Single(mock.Routes);
+        await mock.Import.MockFromOpenApiCommand.ExecuteAsync(null);
+        Assert.Single(mock.Routes.Items);
         Assert.Single(_dialogs.Confirmed);
     }
 
@@ -157,4 +342,29 @@ public sealed class MockServerViewModelTests : IAsyncLifetime
         try { if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true); }
         catch (IOException) { }
     }
+
+    private async Task<MockServerViewModel> OpenMockAsync()
+    {
+        var mock = (await ClientAsync()).MockServer;
+        await mock.OpenCommand.ExecuteAsync(null);
+
+        return mock;
+    }
+
+    private Task<MockDefinition?> SavedAsync() => Store().ReadSettingsAsync<MockDefinition>(MockDefinition.FileName);
+
+    private async Task<HttpStatusCode> StatusOfGoneAsync(MockServerViewModel mock)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, mock.BaseAddress + "/items/1");
+        request.Headers.Add("x-mock-response", "Gone");
+        using var answer = await _http.SendAsync(request);
+
+        return answer.StatusCode;
+    }
+
+    private static MockRouteViewModel RouteOf(MockServerViewModel mock) =>
+        mock.Routes.Selected ?? throw new InvalidOperationException("No route is selected.");
+
+    private static MockResponseViewModel ResponseOf(MockServerViewModel mock) =>
+        RouteOf(mock).SelectedResponse ?? throw new InvalidOperationException("The route shows no response.");
 }
