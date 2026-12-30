@@ -64,6 +64,7 @@
  <BooleanToVisibilityConverter x:Key="BooleanToVisibility"/>
  <c:PresenceVisibilityConverter x:Key="Presence"/>
  <c:FileIconKindConverter x:Key="FileIconKind"/>
+ <c:FirstItemConverter x:Key="FirstItem"/>
  <c:FileStemConverter x:Key="FileStem"/>
  <c:FileNameConverter x:Key="FileNameOf"/>
  <c:GroupTitleConverter x:Key="GroupTitle"/>
@@ -871,6 +872,8 @@
   <Setter Property="Padding" Value="0"/>
   <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
   <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+  <!-- Not used by the template below. Left out, WPF's own style binds it to the tree, which a row that is already gone has not. -->
+  <Setter Property="VerticalContentAlignment" Value="Center"/>
   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TreeViewItem">
    <StackPanel>
     <Border x:Name="Row" Background="Transparent" CornerRadius="5" Margin="4,0" MinHeight="26" SnapsToDevicePixels="True">

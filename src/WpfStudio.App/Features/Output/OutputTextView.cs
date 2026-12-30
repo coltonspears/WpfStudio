@@ -88,13 +88,26 @@ public sealed class OutputTextView : TextEditor
     {
         var follows = FollowsEnd;
         Document.Insert(Document.TextLength, text);
-        if (follows) ScrollToEnd();
+        if (follows)
+        {
+            ScrollToLastLine();
+        }
     }
 
     private void Replace()
     {
         Document.Text = Log?.Text ?? "";
-        ScrollToEnd();
+        ScrollToLastLine();
+    }
+
+    /// <summary>
+    /// As <see cref="TextEditor.ScrollToEnd"/>, which scrolls to infinity. The view stops at its last page only when it is next
+    /// measured, and until then the scroll bar is given infinity as its value and refuses it.
+    /// </summary>
+    private void ScrollToLastLine()
+    {
+        ScrollToHorizontalOffset(0);
+        ScrollToVerticalOffset(TextArea.TextView.DocumentHeight);
     }
 
     private bool FollowsEnd => VerticalOffset + ViewportHeight >= ExtentHeight - 2 * TextArea.TextView.DefaultLineHeight;

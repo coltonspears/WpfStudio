@@ -24,7 +24,13 @@ public sealed partial class DevOpsAccessViewModel(IDevOpsHost host) : Observable
     [ObservableProperty, NotifyPropertyChangedFor(nameof(BranchTemplateProblem), nameof(BranchTemplateNote)), NotifyCanExecuteChangedFor(nameof(SaveSettingsCommand))]
     public partial string BranchTemplate { get; set; } = "";
     [ObservableProperty] public partial string HiddenStates { get; set; } = "";
-    [ObservableProperty] public partial string RefreshSeconds { get; set; } = "";
+
+    /// <summary>
+    /// A number from the start: the box it is shown in cannot show an empty text.
+    /// </summary>
+    [ObservableProperty]
+    public partial string RefreshSeconds { get; set; } = new DevOpsSettings().RefreshSeconds.ToString(CultureInfo.InvariantCulture);
+
     [ObservableProperty] public partial bool KeepLogTimestamps { get; set; }
     [ObservableProperty] public partial bool DeleteSourceBranch { get; set; }
     [ObservableProperty] public partial bool CompleteWorkItems { get; set; }
