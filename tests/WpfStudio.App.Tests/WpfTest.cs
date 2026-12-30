@@ -1,3 +1,4 @@
+using System.Windows;
 using System.Windows.Threading;
 
 namespace WpfStudio.App.Tests;
@@ -43,6 +44,12 @@ internal static class WpfTest
         Dispatcher.PushFrame(frame);
         running.GetAwaiter().GetResult();
     });
+
+    /// <summary>
+    /// The studio's theme, for the resources of a test's own window or element: an Application is not needed for it.
+    /// </summary>
+    public static ResourceDictionary Theme() =>
+        (ResourceDictionary)Application.LoadComponent(new Uri("/WpfStudio;component/Resources/StudioTheme.xaml", UriKind.Relative));
 
     /// <summary>Lets everything that is queued on this thread run, down to and including <paramref name="priority"/>.</summary>
     public static void Settle(DispatcherPriority priority = DispatcherPriority.ContextIdle) => Dispatcher.CurrentDispatcher.Invoke(() => { }, priority);
