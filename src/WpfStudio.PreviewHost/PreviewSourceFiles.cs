@@ -17,7 +17,7 @@ internal static class PreviewSourceFiles
     };
 
     /// <summary>
-    /// Whether a file that the view names, or that a dictionary among them names in turn, was written after <paramref name="timeUtc"/>.
+    /// Whether a file that the view names, or that a dictionary among them names in turn, was written or removed after <paramref name="timeUtc"/>.
     /// A file that is only read from the build counts as well: saying yes costs a render, and saying no wrongly shows an old view.
     /// </summary>
     public static bool AnyWrittenSince(DateTime timeUtc, PreviewRequest request, XamlContent content)
@@ -33,7 +33,16 @@ internal static class PreviewSourceFiles
             {
                 if (!visited.Add(path)) continue;
                 var file = new FileInfo(path);
-                if (!file.Exists) continue;
+                if (!file.Exists)
+                {
+                    if (MayBeRemovedSince(timeUtc, file))
+                    {
+                        return true;
+                    }
+
+                    continue;
+                }
+
                 // A file copied over another keeps its old writing time, but its creation is new.
                 if (visited.Count > MaximumFiles || file.LastWriteTimeUtc >= timeUtc || file.CreationTimeUtc >= timeUtc) return true;
                 if (!file.Extension.Equals(".xaml", StringComparison.OrdinalIgnoreCase) || file.Length > MaximumDictionaryLength) continue;
@@ -43,17 +52,54 @@ internal static class PreviewSourceFiles
         return false;
     }
 
+    /// <summary>
+    /// Whether a file that is not there may have been until after <paramref name="timeUtc"/>. Removing or renaming something writes
+    /// the folder it was in, which is the nearest one still there when folders went with it.
+    /// </summary>
+    private static bool MayBeRemovedSince(DateTime timeUtc, FileInfo missing)
+    {
+        var folder = missing.Directory;
+        while (folder is not null && !folder.Exists)
+        {
+            folder = folder.Parent;
+        }
+
+        return folder is not null && folder.LastWriteTimeUtc >= timeUtc;
+    }
+
     /// <summary>The file names in a value: the value itself, or an argument of a markup extension such as <c>{d:DesignData Source=Customers.xaml}</c>.</summary>
     private static IEnumerable<string> FileNames(string value)
     {
         if (value.Length > 4096 || value.IndexOf('.') < 0) yield break;
-        string[] parts = value[0] == '{' ? value.Split('{', '}', ',', '=', '\'', ' ') : [value];
+        string[] parts = value[0] == '{' ? value.Split('{', '}', ',', '=', '\'') : [value];
         foreach (string part in parts)
         {
             string name = part.Trim();
-            int dot = name.LastIndexOf('.');
-            if (dot >= 0 && name.Length <= 1024 && Extensions.Contains(name[dot..])) yield return name;
+            if (HasKnownExtension(name))
+            {
+                yield return name;
+            }
+
+            // A font names its family after the file: Fonts/Brand.ttf#Brand.
+            int fragment = name.IndexOf('#');
+            if (fragment > 0 && HasKnownExtension(name[..fragment]))
+            {
+                yield return name[..fragment];
+            }
+
+            // An argument without a name stands behind that of its extension: {d:DesignData My Customers.xaml}.
+            int space = name.IndexOf(' ');
+            if (value[0] == '{' && space > 0 && HasKnownExtension(name[(space + 1)..]))
+            {
+                yield return name[(space + 1)..].TrimStart();
+            }
         }
+    }
+
+    private static bool HasKnownExtension(string name)
+    {
+        int dot = name.LastIndexOf('.');
+        return dot >= 0 && name.Length <= 1024 && Extensions.Contains(name[dot..]);
     }
 
     private static IEnumerable<string> Candidates(string name, string? folder, string? projectDirectory)
