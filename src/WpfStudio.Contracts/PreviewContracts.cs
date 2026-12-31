@@ -19,6 +19,10 @@ public sealed record PreviewScenarioProvenance(PreviewScenario Configuration, st
 /// searched last, for an assembly that is in neither the build output, the staged references nor a HintPath folder.
 /// <paramref name="Variant"/> renders the view in another culture, theme or scale (WPF › Preview variants…); null renders it as designed.
 /// <paramref name="Sample"/> chooses the situation and values of generated sample data; null generates the typical ones.
+/// <paramref name="ReuseUnchanged"/> lets a source preview keep the view it has when the text says the same as the last one
+/// and is only laid out differently. The answer then has the same picture and elements, at their positions in the new text.
+/// <paramref name="PictureScale"/> is the size the picture is shown at, 1 being the artboard's own. A picture that takes long to
+/// draw is then drawn no larger than that. <see cref="PreviewSnapshot.PictureScale"/> tells which size it has.
 /// </summary>
 public sealed record PreviewRequest(string Path, string Text, long Version, double Width = 960, double Height = 640,
     string? AssemblyPath = null, string? ProjectDirectory = null, PreviewMode Mode = PreviewMode.Source,
@@ -26,7 +30,7 @@ public sealed record PreviewRequest(string Path, string Text, long Version, doub
     PreviewScenario? Scenario = null, bool UseDesignTimeValues = true, bool SizeToRoot = false,
     string? ProjectAssetsPath = null, PreviewReferenceSet? References = null, bool InferDesignData = true,
     IReadOnlyList<string>? SymbolDirectories = null, PreviewVariantSettings? Variant = null,
-    PreviewSampleSettings? Sample = null);
+    PreviewSampleSettings? Sample = null, bool ReuseUnchanged = false, double PictureScale = 1);
 /// <summary>
 /// A non-package assembly the project references, as MSBuild resolved it: a HintPath or file reference, a project
 /// reference's output, or a dependency or satellite found beside one. <see cref="RelativePath"/> is its place in
@@ -67,10 +71,18 @@ public static class PreviewDesignDataKinds
     /// <summary>Objects loaded from a design data XAML file (d:DesignData).</summary>
     public const string File = "File";
 }
+/// <summary>
+/// <paramref name="PixelWidth"/> and <paramref name="PixelHeight"/> are the size of the whole picture. When
+/// <paramref name="PictureScale"/> is less than 1, <paramref name="PngBytes"/> is that much smaller.
+/// </summary>
 public sealed record PreviewSnapshot(long Version, bool Success, byte[]? PngBytes, int PixelWidth, int PixelHeight,
     IReadOnlyList<PreviewNode> Nodes, IReadOnlyList<PreviewDiagnostic> Diagnostics, string? Status = null,
     PreviewBuildProvenance? Build = null, PreviewScenarioProvenance? Scenario = null, PreviewSurfaceIdentity? Surface = null,
-    IReadOnlyList<PreviewDesignData>? DesignData = null);
+    IReadOnlyList<PreviewDesignData>? DesignData = null, double PictureScale = 1);
+/// <summary>Asks for the picture of the view as it is, in another size. <paramref name="PictureScale"/> is that of <see cref="PreviewRequest"/>.</summary>
+public sealed record PreviewPictureRequest(long Version, double PictureScale);
+/// <summary><paramref name="PngBytes"/> is null when the view the request names is gone.</summary>
+public sealed record PreviewPicture(long Version, byte[]? PngBytes, double PictureScale);
 /// <summary>Observes the existing preview instance without reloading source, recreating the view, or applying scenario data.</summary>
 public sealed record PreviewCaptureRequest(long Version);
 public sealed record PreviewNodeRequest(long Version, string NodeId);
@@ -102,6 +114,7 @@ public interface IPreviewRpc
     Task<PreviewSurfaceHeartbeat> HeartbeatSurfaceAsync(PreviewSurfaceHeartbeatRequest request, CancellationToken cancellationToken);
     Task<PreviewSnapshot> RenderAsync(PreviewRequest request, CancellationToken cancellationToken);
     Task<PreviewSnapshot> CaptureAsync(PreviewCaptureRequest request, CancellationToken cancellationToken);
+    Task<PreviewPicture> GetPictureAsync(PreviewPictureRequest request, CancellationToken cancellationToken);
     Task<PreviewInspection> InspectAsync(PreviewNodeRequest request, CancellationToken cancellationToken);
     Task<PreviewInspection> PickAsync(PreviewPickRequest request, CancellationToken cancellationToken);
     Task<PreviewEditResult> SetPropertyAsync(PreviewPropertyEdit request, CancellationToken cancellationToken);
@@ -128,6 +141,8 @@ public interface IPreviewRpc
     Task<PreviewSnapshot> RenderAsync(PreviewRequest request, CancellationToken cancellationToken);
     Task<PreviewSnapshot> CaptureAsync(PreviewCaptureRequest request, CancellationToken cancellationToken) =>
         Task.FromResult(new PreviewSnapshot(request.Version, false, null, 0, 0, [], [], "This preview host does not support updating snapshots."));
+    Task<PreviewPicture> GetPictureAsync(PreviewPictureRequest request, CancellationToken cancellationToken) =>
+        Task.FromResult(new PreviewPicture(request.Version, null, 1));
     Task<PreviewInspection> InspectAsync(PreviewNodeRequest request, CancellationToken cancellationToken);
     Task<PreviewInspection> PickAsync(PreviewPickRequest request, CancellationToken cancellationToken);
     Task<PreviewEditResult> SetPropertyAsync(PreviewPropertyEdit request, CancellationToken cancellationToken);

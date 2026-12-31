@@ -20,6 +20,8 @@ public sealed partial class PreviewEngine
                 : _demo is { Status.Stage: PreviewDemoStage.Recording } ? "The view is being recorded already."
                 : DemoRecording.Problem(request);
             if (problem is not null) return Task.FromResult(new PreviewDemoStatus(PreviewDemoStage.Failed, Error: problem));
+            // A recording works the view as a user would.
+            _rendered = null;
             var recording = new DemoRecording(_scene, request);
             _demo = recording;
             recording.Start();

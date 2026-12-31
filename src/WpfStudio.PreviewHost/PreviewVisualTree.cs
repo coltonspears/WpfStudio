@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
@@ -55,7 +56,8 @@ internal sealed class PreviewVisualTree(PreviewScene scene, PreviewDiagnosticLog
             _objects.Remove(_ids[stale]);
             _ids.Remove(stale);
         }
-        return ordered.Select(o => Node(o, parents[o])).ToArray();
+        var transforms = scene.Viewport is { } viewport ? new ViewportTransforms(viewport) : null;
+        return ordered.Select(o => Node(o, parents[o], transforms)).ToArray();
     }
 
     public string GetId(DependencyObject target)
@@ -67,23 +69,17 @@ internal sealed class PreviewVisualTree(PreviewScene scene, PreviewDiagnosticLog
         return id;
     }
 
-    public PreviewNode Node(DependencyObject target, DependencyObject? parent = null)
+    public PreviewNode Node(DependencyObject target) => Node(target, null, scene.Viewport is { } viewport ? new ViewportTransforms(viewport) : null);
+
+    private PreviewNode Node(DependencyObject target, DependencyObject? parent, ViewportTransforms? transforms)
     {
         string? name = target is FrameworkElement element ? element.Name : target is FrameworkContentElement content ? content.Name : null;
         parent ??= VisualParent(target) ?? LogicalTreeHelper.GetParent(target);
         DependencyObject? logicalParent = LogicalTreeHelper.GetParent(target);
         PreviewBounds? bounds = null;
-        if (target is Visual visual && scene.Viewport is not null)
-        {
-            try
-            {
-                Rect rectangle = target is UIElement ui ? new Rect(ui.RenderSize) : VisualTreeHelper.GetDescendantBounds(visual);
-                rectangle = visual.TransformToAncestor(scene.Viewport).TransformBounds(rectangle);
-                if (!rectangle.IsEmpty && double.IsFinite(rectangle.X) && double.IsFinite(rectangle.Y) && double.IsFinite(rectangle.Width) && double.IsFinite(rectangle.Height))
-                    bounds = new PreviewBounds(rectangle.X, rectangle.Y, rectangle.Width, rectangle.Height);
-            }
-            catch (InvalidOperationException) { }
-        }
+        if (target is Visual visual && transforms?.Bounds(visual) is { IsEmpty: false } rectangle
+            && double.IsFinite(rectangle.X) && double.IsFinite(rectangle.Y) && double.IsFinite(rectangle.Width) && double.IsFinite(rectangle.Height))
+            bounds = new PreviewBounds(rectangle.X, rectangle.Y, rectangle.Width, rectangle.Height);
         return new PreviewNode(GetId(target), parent is not null ? _ids.GetValueOrDefault(parent) : null,
             logicalParent is not null ? _ids.GetValueOrDefault(logicalParent) : null, target.GetType().FullName ?? target.GetType().Name,
             string.IsNullOrEmpty(name) ? null : name, bounds, scene.Document?.FindSource(target, ReferenceEquals(target, scene.Root)), target is Visual or Visual3D);
@@ -137,7 +133,19 @@ internal sealed class PreviewVisualTree(PreviewScene scene, PreviewDiagnosticLog
         };
     }
 
+    /// <summary>Whether a property is attached is a matter of the type. A view without its data asks for thousands of failed bindings, all of a few types.</summary>
+    private static readonly ConcurrentDictionary<(Type Type, DependencyProperty Property), bool> Attached = new();
+
     public static bool IsAttached(DependencyProperty property, DependencyObject target)
+    {
+        // Such an object can describe itself differently from others of its type.
+        if (target is ICustomTypeDescriptor) return ReadIsAttached(property, target);
+        var key = (target.GetType(), property);
+        if (!Attached.TryGetValue(key, out bool attached)) Attached[key] = attached = ReadIsAttached(property, target);
+        return attached;
+    }
+
+    private static bool ReadIsAttached(DependencyProperty property, DependencyObject target)
     {
         var wrapper = PropertyWrappers.Find(target.GetType(), property.Name);
         if (wrapper?.SetMethod?.IsPublic != true || wrapper.PropertyType != property.PropertyType) return true;

@@ -24,6 +24,14 @@ internal sealed partial class PreviewDocument
     internal XmlReader CreateSourceReader() => new OriginalPositionXmlReader(
         (_sourceDocument ?? throw new InvalidOperationException("The preview document has not been parsed.")).CreateReader());
 
+    /// <summary>How the text of a view is read. It is the user's own, but nothing in it may fetch anything.</summary>
+    internal static XmlReaderSettings ReaderSettings => new()
+    {
+        DtdProcessing = DtdProcessing.Prohibit,
+        XmlResolver = null,
+        MaxCharactersInDocument = 2_000_000
+    };
+
     /// <summary>
     /// What one parse works out more than once: where each line of the text starts, and the type of each element name. Every element
     /// asks for its source position, and for its own and each ancestor's type. Only types that were found are remembered, because a
@@ -50,12 +58,7 @@ internal sealed partial class PreviewDocument
     {
         var result = new PreviewDocument { _sampleData = new DesignSampleData(request.Sample) };
         result.InitializeLayoutSources(request);
-        using var reader = XmlReader.Create(new StringReader(request.Text), new XmlReaderSettings
-        {
-            DtdProcessing = DtdProcessing.Prohibit,
-            XmlResolver = null,
-            MaxCharactersInDocument = 2_000_000
-        }, Path.IsPathFullyQualified(request.Path) ? new Uri(Path.GetFullPath(request.Path), UriKind.Absolute).AbsoluteUri : "");
+        using var reader = XmlReader.Create(new StringReader(request.Text), ReaderSettings, Path.IsPathFullyQualified(request.Path) ? new Uri(Path.GetFullPath(request.Path), UriKind.Absolute).AbsoluteUri : "");
         var document = XDocument.Load(reader, LoadOptions.SetLineInfo | LoadOptions.SetBaseUri | LoadOptions.PreserveWhitespace);
         var root = document.Root ?? throw new InvalidOperationException("The document has no root element.");
         result.RememberBindingOrigins(root, request.Path);
@@ -210,22 +213,15 @@ internal sealed partial class PreviewDocument
     private static SourceLocation GetSource(PreviewRequest request, XElement element)
     {
         var info = (IXmlLineInfo)element;
-        int start;
-        if (_parse is { } parse && ReferenceEquals(parse.Text, request.Text))
-        {
-            var lines = parse.LineStarts ??= LineStarts(request.Text);
-            start = info.LineNumber <= 1 ? 0 : info.LineNumber - 1 < lines.Length ? lines[info.LineNumber - 1] : request.Text.Length;
-        }
-        else
-        {
-            start = 0;
-            for (int line = 1; line < info.LineNumber && start < request.Text.Length; line++)
-            {
-                while (start < request.Text.Length && request.Text[start] is not ('\r' or '\n')) start++;
-                if (start < request.Text.Length && request.Text[start++] == '\r' && start < request.Text.Length && request.Text[start] == '\n') start++;
-            }
-        }
-        start = Math.Min(request.Text.Length, start + Math.Max(0, info.LinePosition - 1));
+        var lineStarts = _parse is { } parse && ReferenceEquals(parse.Text, request.Text) ? parse.LineStarts ??= LineStarts(request.Text) : LineStarts(request.Text);
+        return StartTag(request, lineStarts, info.LineNumber, info.LinePosition, element.Name.LocalName);
+    }
+
+    /// <summary>The start tag whose name is at a position of the request's text, counted from 1.</summary>
+    internal static SourceLocation StartTag(PreviewRequest request, int[] lineStarts, int lineNumber, int linePosition, string? name)
+    {
+        int start = lineNumber <= 1 ? 0 : lineNumber - 1 < lineStarts.Length ? lineStarts[lineNumber - 1] : request.Text.Length;
+        start = Math.Min(request.Text.Length, start + Math.Max(0, linePosition - 1));
         // LINQ to XML positions the element on the first character of its name.
         if (start > 0 && request.Text[start - 1] == '<') start--;
         int end = start;
@@ -237,12 +233,12 @@ internal sealed partial class PreviewDocument
             else if (character is '\'' or '"') quote = character;
             else if (character == '>') break;
         }
-        return new SourceLocation(request.Path, start, Math.Min(request.Text.Length, end + 1) - start, info.LineNumber,
-            Math.Max(1, info.LinePosition - 1), element.Name.LocalName);
+        return new SourceLocation(request.Path, start, Math.Min(request.Text.Length, end + 1) - start, lineNumber,
+            Math.Max(1, linePosition - 1), name);
     }
 
-    /// <summary>The offset each line starts at, by the rule of the scan in <see cref="GetSource"/>: a line ends at \r\n, \r or \n.</summary>
-    private static int[] LineStarts(string text)
+    /// <summary>The offset each line starts at. A line ends at \r\n, \r or \n.</summary>
+    internal static int[] LineStarts(string text)
     {
         var starts = new List<int> { 0 };
         for (int index = 0; index < text.Length; index++)

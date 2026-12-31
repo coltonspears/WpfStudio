@@ -8,6 +8,11 @@ public static class ReleaseNoteCatalog
 {
     public static IReadOnlyList<ReleaseNote> All { get; } =
     [
+        new("Unreleased", "The designer keeps up with your typing",
+        [
+            "The view is drawn again in less than half the time for a large window, and sooner after you stop typing when it draws quickly.",
+            "Indenting, breaking a line or adding a comment no longer draws it again. The picture and your selection stay, and the outline still leads to the right lines.",
+        ]),
         new("Unreleased", "Show how a control is used",
         [
             "WPF > Open view in its own window shows a view, or a control of its project, live beside your code. Resize it, use it, copy or save its picture, or record yourself using it.",

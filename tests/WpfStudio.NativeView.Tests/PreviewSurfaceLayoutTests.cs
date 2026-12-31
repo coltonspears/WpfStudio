@@ -197,6 +197,51 @@ public sealed partial class NativePreviewPaneTests
         finally { window.Close(); await Idle(); }
     });
 
+    [Fact]
+    public Task ASmallerPictureFillsTheArtboardAndASharperOneDoesNotInterruptADrag() => RunStaAsync(async () =>
+    {
+        var (surface, command) = LayoutSurface();
+        surface.ImageBytes = SurfacePng(400, 300, Colors.Red);
+        surface.ArtboardWidth = 800;
+        surface.ArtboardHeight = 600;
+        // The designer's scrolling area gives the surface the size it asks for. The window alone would cut it to its own.
+        var window = OpenLayoutSurface(new Canvas { Children = { surface } });
+        try
+        {
+            await Idle();
+            Assert.Equal(new Size(800, 600), surface.RenderSize);
+            Assert.Equal(Colors.Red, ColorAt(surface, 790, 590));
+            // The handles are where the element is on the artboard, whatever the size of the picture.
+            Assert.Equal(XamlLayoutHandle.BottomRight, surface.LayoutHandleAt(new(440, 320)));
+            surface.HandlePointerDown(new(320, 240), ModifierKeys.None);
+            surface.HandlePointerMove(new(344, 256), ModifierKeys.Alt);
+            surface.SharperImageBytes = SurfacePng(800, 600, Colors.Blue);
+            await Idle();
+            Assert.True(surface.IsMouseCaptured);
+            Assert.DoesNotContain(command.Packets, packet => packet.Phase == PreviewLayoutGesturePhase.Cancel);
+            Assert.Equal(Colors.Blue, ColorAt(surface, 790, 590));
+            surface.HandlePointerUp(new(344, 256), ModifierKeys.Alt);
+            Assert.Single(command.Packets, packet => packet.Phase == PreviewLayoutGesturePhase.Commit);
+
+            surface.SharperImageBytes = null;
+            surface.Scale = 0.5;
+            await Idle();
+            Assert.Equal(new Size(400, 300), surface.RenderSize);
+            Assert.Equal(Colors.Red, ColorAt(surface, 395, 295));
+        }
+        finally { window.Close(); }
+    });
+
+    private static Color ColorAt(PreviewSurface surface, int x, int y)
+    {
+        surface.UpdateLayout();
+        var bitmap = new RenderTargetBitmap(x + 1, y + 1, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(surface);
+        var pixel = new byte[4];
+        bitmap.CopyPixels(new Int32Rect(x, y, 1, 1), pixel, 4, 0);
+        return Color.FromArgb(pixel[3], pixel[2], pixel[1], pixel[0]);
+    }
+
     private static (PreviewSurface Surface, LayoutPacketCommand Command) LayoutSurface(double scale = 1)
     {
         var command = new LayoutPacketCommand();
@@ -215,10 +260,11 @@ public sealed partial class NativePreviewPaneTests
         window.PreviewMouseMove += (_, args) => args.Handled = true;
         window.Show(); return window;
     }
-    private static byte[] SurfacePng()
+    private static byte[] SurfacePng() => SurfacePng(800, 600, Colors.White);
+    private static byte[] SurfacePng(int width, int height, Color color)
     {
-        var pixels = Enumerable.Repeat((byte)255, 800 * 600 * 4).ToArray();
-        var bitmap = BitmapSource.Create(800, 600, 96, 96, PixelFormats.Pbgra32, null, pixels, 800 * 4);
+        var pixels = Enumerable.Repeat(new[] { color.B, color.G, color.R, color.A }, width * height).SelectMany(pixel => pixel).ToArray();
+        var bitmap = BitmapSource.Create(width, height, 96, 96, PixelFormats.Pbgra32, null, pixels, width * 4);
         var encoder = new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(bitmap));
         using var stream = new MemoryStream(); encoder.Save(stream); return stream.ToArray();
     }

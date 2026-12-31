@@ -106,6 +106,12 @@ internal sealed partial class PreviewInspector(PreviewScene scene, PreviewVisual
                 var property = tree.FindProperty(target, new PreviewPropertyEdit(request.Revision, request.NodeId,
                     request.Property, null, OwnerType: request.OwnerType, OwnerAssembly: request.OwnerAssembly));
                 captured = ResourceStyleReader.Capture(target, property, _appearanceEvidence);
+                if (scene.Document is { } document)
+                    captured = captured with
+                    {
+                        Declarations = captured.Declarations.Select(item => item with { Source = document.CurrentPosition(item.Source) }).ToArray(),
+                        ResourceEvents = captured.ResourceEvents.Select(item => item with { Source = document.CurrentPosition(item.Source) }).ToArray()
+                    };
             }
         }
         catch (Exception exception) { captured = AppearanceSnapshot.Unavailable(exception.GetBaseException().Message); }

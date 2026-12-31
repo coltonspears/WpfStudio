@@ -154,6 +154,26 @@ public sealed class FrameworkPreviewTests
     }
 
     [Fact]
+    public async Task AnEditThatChangesNothingAndAPictureInAnotherSizeWorkInThisHostToo()
+    {
+        await using var client = new PreviewClient();
+        const string xaml = $"<Grid {Presentation}> <TextBlock x:Name='Target' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' Text='{{Binding Missing}}' Width='50'/></Grid>";
+        var before = await client.RenderAsync(Source(Application, xaml) with { Version = 1, ReuseUnchanged = true });
+        Assert.True(before.Success, string.Join(Environment.NewLine, before.Diagnostics.Select(diagnostic => diagnostic.Message)));
+        var after = await client.RenderAsync(Source(Application, xaml.Replace("<TextBlock", "\n\n  <TextBlock")) with { Version = 2, ReuseUnchanged = true });
+        Assert.Equal(before.Nodes.Select(node => node.Id), after.Nodes.Select(node => node.Id));
+        Assert.Equal(1, before.Nodes.First(node => node.Name == "Target").Source!.Line);
+        var target = after.Nodes.First(node => node.Name == "Target");
+        Assert.Equal((3, 3), (target.Source!.Line, target.Source.Column));
+        Assert.Equal(target.Source, (await client.InspectAsync(new(2, target.Id))).Node!.Source);
+
+        var picture = await client.GetPictureAsync(new(2, 0.5));
+        Assert.Equal((2, before.PngBytes!.Length), (picture.Version, picture.PngBytes!.Length));
+        var changed = await client.RenderAsync(Source(Application, xaml.Replace("'50'", "'60'")) with { Version = 3, ReuseUnchanged = true });
+        Assert.Equal(60, changed.Nodes.First(node => node.Name == "Target").Bounds!.Width);
+    }
+
+    [Fact]
     public async Task BindingsAreReadWithoutTheEventOnlyDotNetHas()
     {
         await using var client = new PreviewClient();

@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Globalization;
@@ -22,10 +23,16 @@ internal sealed class DesignSampleFactory(Assembly? projectAssembly, DesignSampl
     private const int MaximumObjects = 600;
     private const int MaximumLongListObjects = 5000;
     private static readonly Dictionary<Assembly, bool> FrameworkAssemblies = [];
-    private readonly Dictionary<Type, Type?> _implementations = [];
+    // A host shows one build, so what its types look like holds for every render. Every render of a view fills hundreds of sample
+    // objects of a few types, and looking up their fields again for each took longer than drawing the view.
+    private static readonly ConcurrentDictionary<Type, Member[]> Members = new();
+    private static readonly ConcurrentDictionary<(Type Type, Assembly? Project), Type?> Implementations = new();
     private readonly DesignSampleData _data = data ?? new DesignSampleData();
     private readonly int _budget = data?.Items(5, 0) > 5 ? MaximumLongListObjects : MaximumObjects;
     private int _objects;
+
+    /// <summary>A property to fill, and the field behind it when one follows a naming convention.</summary>
+    private sealed record Member(PropertyInfo Property, FieldInfo? Field, bool IsSelection);
 
     /// <summary>A populated instance of <paramref name="type"/>, or of a class that implements it. Null when the type has no shape to fill.</summary>
     public object? Create(Type type, int index = 0)
@@ -78,25 +85,36 @@ internal sealed class DesignSampleFactory(Assembly? projectAssembly, DesignSampl
 
     private void Populate(object instance, Type type, int index, int depth)
     {
-        var seen = new HashSet<string>(StringComparer.Ordinal);
         var firstItems = new List<object>();
-        var selections = new List<(PropertyInfo Property, FieldInfo? Field)>();
+        var members = Members.GetOrAdd(type, FindMembers);
+        foreach (var (property, field, isSelection) in members)
+        {
+            if (isSelection) continue;
+            object? value = Assign(instance, property, field, () => Value(property.PropertyType, property.Name, type, index, depth));
+            if (value is IEnumerable sequence and not string && sequence.Cast<object?>().FirstOrDefault() is { } first) firstItems.Add(first);
+        }
+        // "SelectedOrder" beside "Orders" is one of those orders, so a list shows its selection and the details match it.
+        foreach (var (property, field, _) in members.Where(member => member.IsSelection))
+            Assign(instance, property, field, () => firstItems.FirstOrDefault(property.PropertyType.IsInstanceOfType) ?? (_data.IsWithoutItems ? null : Value(property.PropertyType, property.Name, type, index, depth)));
+    }
+
+    /// <summary>The properties of a type that sample data can fill, the type's own before those of its base classes.</summary>
+    private static Member[] FindMembers(Type type)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var members = new List<Member>();
         for (Type? current = type; current is not null && !IsFramework(current.Assembly); current = current.BaseType)
         {
             foreach (var property in current.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
             {
                 if (property.GetIndexParameters().Length != 0 || property.GetMethod is not { IsPublic: true } || !seen.Add(property.Name)) continue;
                 var field = BackingField(current, property);
-                // A computed property has nothing to seed: it reads the fields filled here.
+                // A computed property has nothing to seed: it reads the fields that are filled.
                 if (field is null && property.SetMethod is not { IsPublic: true }) continue;
-                if (IsSelection(property)) { selections.Add((property, field)); continue; }
-                object? value = Assign(instance, property, field, () => Value(property.PropertyType, property.Name, type, index, depth));
-                if (value is IEnumerable sequence and not string && sequence.Cast<object?>().FirstOrDefault() is { } first) firstItems.Add(first);
+                members.Add(new(property, field, IsSelection(property)));
             }
         }
-        // "SelectedOrder" beside "Orders" is one of those orders, so a list shows its selection and the details match it.
-        foreach (var (property, field) in selections)
-            Assign(instance, property, field, () => firstItems.FirstOrDefault(property.PropertyType.IsInstanceOfType) ?? (_data.IsWithoutItems ? null : Value(property.PropertyType, property.Name, type, index, depth)));
+        return members.ToArray();
     }
 
     private static object? Assign(object instance, PropertyInfo property, FieldInfo? field, Func<object?> sample)
@@ -281,13 +299,13 @@ internal sealed class DesignSampleFactory(Assembly? projectAssembly, DesignSampl
     {
         if (!IsModel(type)) return null;
         if (!type.IsAbstract && !type.IsInterface) return type;
-        if (_implementations.TryGetValue(type, out var known)) return known;
+        if (Implementations.TryGetValue((type, projectAssembly), out var known)) return known;
         string expected = type.IsInterface && type.Name.Length > 1 && type.Name[0] == 'I' && char.IsUpper(type.Name[1]) ? type.Name.Substring(1) : type.Name;
         var found = new[] { type.Assembly, projectAssembly }.Where(assembly => assembly is not null && !IsFramework(assembly)).Distinct()
             .SelectMany(assembly => LoadableTypes(assembly!))
             .Where(candidate => candidate.IsClass && !candidate.IsAbstract && !candidate.ContainsGenericParameters && type.IsAssignableFrom(candidate) && IsModel(candidate))
             .OrderBy(candidate => candidate.Name == expected ? 0 : 1).ThenBy(candidate => candidate.FullName, StringComparer.Ordinal).FirstOrDefault();
-        return _implementations[type] = found;
+        return Implementations[(type, projectAssembly)] = found;
     }
 
     /// <summary>Whether a type is plain application data: a project class or struct with public properties, and none of the kinds that only work once constructed.</summary>

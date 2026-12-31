@@ -45,9 +45,13 @@ public sealed partial class DesignerViewModel
         if (snapshot.Success && snapshot.PngBytes is { Length: > 0 } bytes)
         {
             Canvas.SetArtboard(snapshot.PixelWidth, snapshot.PixelHeight);
+            SharperImage = null;
             DisplayImage = bytes;
+            _pictureScale = snapshot.PictureScale;
             SetRenderError(null, null);
             Canvas.ApplyFitZoom();
+            // The zoom can have grown since the picture was asked for.
+            SharpenPicture();
         }
         else if (!snapshot.Success)
         {
@@ -74,13 +78,16 @@ public sealed partial class DesignerViewModel
 
     private void ClearCanvas()
     {
-        DisplayImage = null; Canvas.SetArtboard(0, 0);
+        DisplayImage = null;
+        SharperImage = null;
+        Canvas.SetArtboard(0, 0);
         SetRenderError(null, null);
     }
 
     private void ResetCanvasForDocument()
     {
         ClearCanvas();
+        _lastRender = null;
         ForgetRememberedSelection();
     }
 
@@ -91,8 +98,11 @@ public sealed partial class DesignerViewModel
         OnPropertyChanged(nameof(CanvasNotice)); OnPropertyChanged(nameof(EmptyCanvasTitle)); OnPropertyChanged(nameof(EmptyCanvasText));
         OnPropertyChanged(nameof(CanvasNodes));
     }
+    private bool _replacingDiagnostics;
+
     private void NotifyDiagnosticCounts()
     {
+        if (_replacingDiagnostics) return;
         OnPropertyChanged(nameof(ErrorCount)); OnPropertyChanged(nameof(WarningCount)); OnPropertyChanged(nameof(DiagnosticsSummary));
     }
 

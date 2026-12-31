@@ -50,6 +50,6 @@ internal sealed partial class PreviewDocument
             reason = "This binding was loaded from another source document. Its location is not verified against the current preview buffer.";
         else if (!_bindingOrigins.Contains((source.Line, source.Column)))
             reason = "This binding has no retained authored runtime declaration at its loader position. Generated and design-only declarations cannot be navigated as runtime XAML.";
-        return reason is null ? declaration : declaration with { Source = null, UnavailableReason = reason };
+        return reason is null ? declaration with { Source = CurrentPosition(source) } : declaration with { Source = null, UnavailableReason = reason };
     }
 }
