@@ -2,6 +2,27 @@
 
 Validation was performed on this Windows 11 x64 workstation on 2026-09-26–28. The machine has a Ryzen 9 5900X, approximately 96 GiB of RAM, .NET SDKs 9 and 10, Desktop runtimes 8–10, WebView2, and SQL Server LocalDB. An isolated SDK 8.0.425 installation was also used for compatibility verification without changing the system toolchain. Full Visual Studio is installed on this workstation; this is not a clean-machine certification.
 
+## Submenus, overlays over terminals, dialogs and agent conversations (2026-12-30)
+
+**Submenus.** The report came from another PC, where a menu often closed while the mouse was on its way to its submenu; it does not happen on this one. With Windows' menu delay (`MenuShowDelay`) set to 0 inside the test process, the old code closed the submenu within 30 ms of the pointer leaving its entry; with the default of 400 ms it stayed open. With `SubmenuHover` it stays open in both. The other PC's setting has not been read, so this is the likely cause and not a confirmed one.
+
+**Terminals under overlays.** A terminal is a browser window of its own, which Windows draws over WPF. While an overlay is open, `OverlayCover` tells the terminals and each shows a still picture of itself instead. Tried in the running IDE at 1080 × 800 with an agent session running: Settings and Go to file are drawn over the terminal whole, and it takes input again once they close.
+
+**Dialogs.** Questions, prompts and errors are drawn by WpfStudio (`Features/Dialogs`). Two native message boxes stay on purpose: a failure before the theme is loaded, and the updater, which runs without the main window.
+
+**Conversations.** Reading the real histories on this workstation, counts only:
+
+| | First time | Again |
+| --- | --- | --- |
+| This repository, 15 conversations | 83 ms | 6 ms |
+| Every folder, 534 conversations | 4 s | 19 ms |
+
+Reading one conversation took at most 81 ms. Of the 111 conversations of Codex 6 could be read: it compresses the older ones, which can still be resumed. Of the 252 of Cursor 27 can be resumed in a terminal; the others were held in its window.
+
+Tried in the running IDE with a stand-in program that keeps its conversations as Claude Code does: a tab takes its conversation's title, comes back with its solution after a restart, and is resumed in place with `--resume`; the history lists, reads and continues the conversation in a new session, whose prompt is typed and not submitted; switching solutions in one window keeps the ended tab and brings back the other solution's; both menus open with the menu key.
+
+Not validated: resuming in the real Claude Code, Codex, Cursor, GitHub Copilot and opencode from WpfStudio. Their options were read from `--help` (Claude Code, Codex, Cursor), a changelog (GitHub Copilot) and source code (opencode). The submenus were not tried with a real mouse in the running IDE, only with a scripted pointer in tests. The display was asleep, so the pictures of the running IDE were drawn in software.
+
 ## The designer finds references, and waits less for them (2026-12-24)
 
 What kept views from being drawn, and what kept the designer waiting:

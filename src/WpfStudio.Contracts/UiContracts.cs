@@ -42,6 +42,12 @@ public enum SaveDecision { Save, Discard, Cancel }
 public interface IUserDialogService
 {
     Task<bool> ConfirmAsync(string title, string message);
+
+    /// <summary>
+    /// Asks a question whose buttons have names of their own. True when the user agreed.
+    /// </summary>
+    Task<bool> AskAsync(UserQuestion question) => ConfirmAsync(question.Title, question.Message);
+
     Task<SaveDecision> AskSaveAsync(string documentName);
     Task<string?> PromptAsync(string title, string message, string defaultValue = "");
     Task ShowErrorAsync(string title, string message);

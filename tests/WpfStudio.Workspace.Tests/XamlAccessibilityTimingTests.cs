@@ -11,6 +11,7 @@ namespace WpfStudio.Workspace.Tests;
 /// printed are for people. What is asserted are proportions of times taken side by side in one process, because the times
 /// themselves differ several times over between machines: a bound in milliseconds failed on a slow one with nothing wrong.
 /// </summary>
+[Collection(TimingCollection.Name)]
 public sealed class XamlAccessibilityTimingTests(ITestOutputHelper output)
 {
     /// <summary>

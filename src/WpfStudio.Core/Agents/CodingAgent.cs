@@ -30,6 +30,11 @@ public enum AgentFileNotation
 /// </summary>
 public sealed record CodingAgent
 {
+    /// <summary>
+    /// What stands for a conversation's id in <see cref="ResumeArguments"/> and <see cref="BeginArguments"/>.
+    /// </summary>
+    public const string ConversationPlaceholder = "{conversation}";
+
     public required string Id { get; init; }
     public required string Name { get; init; }
     /// <summary>The program: a name looked up on PATH, or a full path.</summary>
@@ -43,6 +48,22 @@ public sealed record CodingAgent
     /// <summary>One command that installs the program, taken from its vendor's instructions. Empty when only <see cref="InstallUrl"/> is known.</summary>
     public string InstallCommand { get; init; } = "";
     public string InstallUrl { get; init; } = "";
+
+    /// <summary>
+    /// Arguments that continue an earlier conversation; empty when the program can't be told which one.
+    /// </summary>
+    public string ResumeArguments { get; init; } = "";
+
+    /// <summary>
+    /// Arguments that choose the id of a new conversation; empty when the program chooses it.
+    /// </summary>
+    public string BeginArguments { get; init; } = "";
+
+    /// <summary>
+    /// Whether an earlier conversation can be continued.
+    /// </summary>
+    public bool CanResume => ResumeArguments.Length > 0;
+
     /// <summary>Added by the user rather than known to WpfStudio.</summary>
     public bool IsCustom { get; init; }
 }
@@ -60,6 +81,15 @@ public static class AgentCatalog
     public const string ClaudeCode = "claude";
     public const string Codex = "codex";
     public const string Cursor = "cursor";
+    /// <summary>
+    /// The id of GitHub Copilot's terminal agent.
+    /// </summary>
+    public const string Copilot = "copilot";
+
+    /// <summary>
+    /// The id of opencode.
+    /// </summary>
+    public const string Opencode = "opencode";
 
     /// <summary>
     /// The agents offered without any set-up, in the order of the dropdown. Install commands are the vendors' own,
@@ -71,6 +101,8 @@ public static class AgentCatalog
         {
             Id = ClaudeCode, Name = "Claude Code", Command = "claude",
             Wiring = AgentToolWiring.ConfigFile, ToolArguments = "--mcp-config {mcpConfigFile}", Files = AgentFileNotation.AtWithLines,
+            ResumeArguments = "--resume " + CodingAgent.ConversationPlaceholder,
+            BeginArguments = "--session-id " + CodingAgent.ConversationPlaceholder,
             InstallCommand = "winget install Anthropic.ClaudeCode", InstallUrl = "https://code.claude.com/docs/en/setup"
         },
         new()
@@ -80,12 +112,14 @@ public static class AgentCatalog
             Wiring = AgentToolWiring.Arguments,
             ToolArguments = $"-c mcp_servers.{ServerName}.url={{mcpUrl}} -c mcp_servers.{ServerName}.bearer_token_env_var={TokenVariable}",
             Files = AgentFileNotation.Plain,
+            ResumeArguments = "resume " + CodingAgent.ConversationPlaceholder,
             InstallCommand = "npm install -g @openai/codex", InstallUrl = "https://github.com/openai/codex"
         },
         new()
         {
             Id = Cursor, Name = "Cursor", Command = "cursor-agent",
             Wiring = AgentToolWiring.UserFile, Files = AgentFileNotation.At,
+            ResumeArguments = "--resume " + CodingAgent.ConversationPlaceholder,
             InstallUrl = "https://cursor.com/cli"
         },
         new()
@@ -96,8 +130,9 @@ public static class AgentCatalog
         },
         new()
         {
-            Id = "copilot", Name = "GitHub Copilot", Command = "copilot",
+            Id = Copilot, Name = "GitHub Copilot", Command = "copilot",
             Files = AgentFileNotation.At,
+            ResumeArguments = "--resume " + CodingAgent.ConversationPlaceholder,
             InstallCommand = "winget install GitHub.Copilot", InstallUrl = "https://github.com/github/copilot-cli"
         },
         new()
@@ -108,8 +143,9 @@ public static class AgentCatalog
         },
         new()
         {
-            Id = "opencode", Name = "opencode", Command = "opencode",
+            Id = Opencode, Name = "opencode", Command = "opencode",
             Files = AgentFileNotation.At,
+            ResumeArguments = "--session " + CodingAgent.ConversationPlaceholder,
             InstallCommand = "npm install -g @opencode/cli@latest", InstallUrl = "https://opencode.ai"
         }
     ];

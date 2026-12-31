@@ -95,6 +95,8 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         // Later registrations win: no real dialogs, and hosts built by this configuration rather than located next to the test.
         var dialogs = new TestDialogs();
         services.AddSingleton<IFileDialogService>(dialogs); services.AddSingleton<IUserDialogService>(dialogs);
+        // The conversations of the person who runs the tests are nobody's test data.
+        services.AddSingleton<Core.Agents.History.IAgentHistory>(new Core.Agents.History.AgentHistory(Core.Agents.History.AgentHistoryFolders.Below(Path.Combine(data, "home"))));
         var configuration = typeof(ShellSmokeTests).Assembly.GetCustomAttribute<AssemblyConfigurationAttribute>()?.Configuration ?? "Debug";
         services.AddSingleton(new WorkspaceClient(Environment.GetEnvironmentVariable("WPFSTUDIO_TEST_WORKSPACE_HOST") ?? Path.Combine(root, $"src/WpfStudio.WorkspaceHost/bin/{configuration}/net10.0/WpfStudio.WorkspaceHost.dll")));
         var profilingHost = Path.Combine(root, $"src/WpfStudio.App/bin/{configuration}/net10.0-windows/ProfilingHost/WpfStudio.ProfilingHost.dll");
@@ -431,7 +433,7 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
                 await File.WriteAllTextAsync(Path.Combine(root, "artifacts/performance/ui-measurements.json"), json);
                 output.WriteLine(json);
             }
-            await VerifyAgentsAsync(root, window, manager, shell);
+            await VerifyAgentsAsync(root, data, window, manager, shell);
             await VerifyMemoryProfilerAsync(root, window, manager, shell);
             await VerifyPerformanceProfilerAsync(root, window, manager, shell);
             await VerifyProjectXamlAnalysisAsync(root, data, window, shell);

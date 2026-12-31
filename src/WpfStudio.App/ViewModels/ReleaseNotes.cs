@@ -12,6 +12,15 @@ public static class ReleaseNoteCatalog
 
     private static IReadOnlyList<ReleaseNote> Written { get; } =
     [
+        new("2026-12-30", "Agent sessions you can come back to",
+        [
+            "History in the Agents pane lists your conversations with Claude Code, Codex, Cursor, GitHub Copilot and opencode, also those held outside WpfStudio. Search them, resume one, read it, or save it as Markdown to share.",
+            "Continue with hands a conversation to another agent: a new session starts and is asked to read it first.",
+            "A solution's agent tabs come back when you open it again, named after their conversations. Nothing starts until you choose Resume.",
+            "Settings and the other windows inside WpfStudio are no longer drawn under an agent's terminal, however wide the pane is.",
+            "Questions and errors are shown in WpfStudio's own look instead of Windows message boxes.",
+            "A submenu stays open while the mouse is on its way to it.",
+        ]),
         new("2026-12-29", "Set the editor's type, and put comments out of the way",
         [
             "Settings > Text editor lists fixed-width fonts under a heading of their own, and has the weights each font comes in, from light to black, and the line spacing. Ligatures such as => can be turned off for fonts that have them.",

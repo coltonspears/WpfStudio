@@ -474,7 +474,14 @@ public sealed partial class WorkspaceEngine : IWorkspaceRpc, IDisposable
         return document is not null && _pages.Pending && !CanAnswerBeforePages(document.Project) ? null : document;
     }
 
-    public async Task<DocumentUpdateResult> AnalyzeDocumentAsync(DocumentRequest request, CancellationToken cancellationToken)
+    /// <inheritdoc/>
+    // On a slow computer or in a large project this can take longer than the pause that a check of the project waits for. Such a check
+    // would compile the project a second time, compare the result with the reply to the text before the edit and announce that it
+    // differs, on which the editor gives this analysis up and starts it again.
+    public Task<DocumentUpdateResult> AnalyzeDocumentAsync(DocumentRequest request, CancellationToken cancellationToken = default) =>
+        AheadOfChecksAsync(() => AnalyzeCurrentVersionAsync(request, cancellationToken));
+
+    private async Task<DocumentUpdateResult> AnalyzeCurrentVersionAsync(DocumentRequest request, CancellationToken cancellationToken = default)
     {
         var path = Path.GetFullPath(request.Path);
         while (true)

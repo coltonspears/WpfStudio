@@ -502,9 +502,9 @@ public sealed class CodingAgentsViewModelTests
 
         Assert.Equal(
         [
-            ("Close the solution", "1 agent session is running in this solution. Closing the solution ends it, and an agent in the middle of a change leaves it unfinished. Close anyway?"),
-            ("Close the solution", "1 agent session is running in this solution. Closing the solution ends it, and an agent in the middle of a change leaves it unfinished. Close anyway?"),
-            ("Close WpfStudio", "2 agent sessions are running. Closing WpfStudio ends them, and an agent in the middle of a change leaves it unfinished. Close anyway?"),
+            ("End the agent session?", "Fake agent is still running. Closing the solution ends it, and an agent in the middle of a change leaves it unfinished."),
+            ("End the agent session?", "Fake agent is still running. Closing the solution ends it, and an agent in the middle of a change leaves it unfinished."),
+            ("End 2 agent sessions?", "2 sessions are still running (Fake agent). Closing WpfStudio ends them, and an agent in the middle of a change leaves it unfinished."),
         ], context.Dialogs.Confirmed);
         Assert.All(agents.Sessions, session => Assert.True(session.IsRunning));
         Assert.All(starter.Started, started => Assert.False(started.Process.Terminated));
@@ -518,6 +518,7 @@ public sealed class CodingAgentsViewModelTests
         public Task<int> SaveForAgentAsync() => Task.FromResult(0);
         public void ShowAgents() { }
         public void OpenAgentSettings() { }
+        public Task OpenFileAsync(string path) => Task.CompletedTask;
     }
 
     internal sealed class FakeAgentStarter : IAgentProcessStarter
