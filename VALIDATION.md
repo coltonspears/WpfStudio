@@ -23,6 +23,61 @@ Tried in the running IDE with a stand-in program that keeps its conversations as
 
 Not validated: resuming in the real Claude Code, Codex, Cursor, GitHub Copilot and opencode from WpfStudio. Their options were read from `--help` (Claude Code, Codex, Cursor), a changelog (GitHub Copilot) and source code (opencode). The submenus were not tried with a real mouse in the running IDE, only with a scripted pointer in tests. The display was asleep, so the pictures of the running IDE were drawn in software.
 
+## From an edit to the new picture in the designer (2026-12-24)
+
+Every pause in typing drew the whole view again. What took the time, by stage, for one edit of `MainWindow` (9,015 elements, 1480 × 940) in the preview process:
+
+| Stage | Before, ms | What was found |
+| --- | --- | --- |
+| Drawing the picture | 1,667 | 36 drop shadows with a blur of 40, drawn in software. Half the size takes a fifth of the time |
+| Collecting the outline | 807 | For each element WPF was asked the way up to the root, and measured everything inside every ancestor with a shadow each time |
+| Creating the elements and laying them out | 800 | About 250 of it went into writing 1,964 binding messages to a debugger that was not there |
+| Reading the markup, binding failures, the rest | 340 | |
+| Outside the preview process | about 400 | 3.4 MB of JSON for the outline |
+
+What changed:
+
+- An edit that only moves text, such as a line break, an indentation or a comment, keeps the view (`PreviewEngine.Reuse`). The outline, selection, source navigation, binding and resource origins and the layout handles follow to the new lines.
+- A picture that took longer than 100 ms at its whole size is drawn at the size the canvas shows it, and again in more detail after zooming in (`PreviewEngine.Picture`). Other pictures stay as they were.
+- The outline works out each place from the parent's (`ViewportTransforms`).
+- The hidden window is drawn in software until it is used, so a render no longer waits for the graphics card. Binding messages go to the debugger output only when a debugger is attached.
+- Between the editor and the .NET host, System.Text.Json replaces Newtonsoft.Json. No package was added, and the .NET Framework host keeps its own.
+- Sample data looks up the fields of each type once instead of once for each object.
+- A view that rendered within 200 ms is drawn again 200 ms after the last key instead of 400. Text with an open tag still waits the 400.
+
+Milliseconds from the request to the answer in the client, main at 94a2647b → this change, Release builds on a Ryzen 9 5900X. Each number is the middle of nine edits (four or five for `MainWindow`), and the two numbers are two runs, old and new in turn. The typing pause comes on top.
+
+| View | An edit that changes a value | An edit that only moves text |
+| --- | --- | --- |
+| Small: `DevOpsSignInView`, 51 elements | 117, 112 → 74, 62 | 113, 113 → 20, 19 |
+| `GitBranchesView`, 199 elements | 195, 215 → 110, 109 | 196, 190 → 17, 17 |
+| Medium: `PerformanceProfilerPane`, 1,221 elements | 470, 373 → 265, 278 | 347, 363 → 24, 24 |
+| `MainWindow`, 9,015 elements, shown at 60 % | 3,555, 3,376 → 1,408, 1,353 | 3,456, 3,306 → 59, 67 |
+| `MainWindow`, shown at 100 % | the same → 2,354 | the same → 55 |
+
+At their whole size the pictures of all four views, and the outlines with their places and source positions, are byte for byte those of the old host. The editor itself took 38 to 100 ms to show the answer for `MainWindow`, because it counted the errors again for each message in the list. It takes about 4 ms now, without the controls that show it.
+
+`MainWindow` cannot be drawn on this branch as it is, because of how the designer finds resource dictionaries here. For the measurement the addresses in all four views were written out in full and `x:Shared` was left out, for the old host as well.
+
+| Check | Result |
+| --- | --- |
+| `WpfStudio.sln`, Debug, with the net48 host | Built without warnings |
+| Preview | 408 of 408 |
+| Runtime | 155 of 155 |
+| Shell | 2,158 of 2,158 |
+| NativeView | 69 of 69 |
+| `ShellSmokeTests` in a real window: designer, layout editing, appearance and scenarios, each by itself | Passed |
+
+New tests compare an edit that kept the view with a full render of the same text: outline, picking, bindings, resource origins and layout handles. Others cover what must still render (a changed value, space that counts, a changed file the view names, a temporary property value, **Refresh**), smaller and sharper pictures, a drag that goes on while a sharper picture arrives, the typing pause, and both hosts.
+
+Not measured or known to be limited:
+
+- The time on the screen in the running IDE. The numbers end when the client has the answer.
+- .NET Framework projects, which were tested but not timed, and Visual Studio's own designer.
+- The first picture of a file is always drawn at its whole size, and so is one that has not yet been found to be slow.
+- Space put between two tags that had none between them counts as a change, because it can be one in WPF, so that edit renders.
+- One drawing of `MainWindow` took 5.7 to 5.9 s now and then, with the old host and the new. The cause was not found.
+
 ## The designer finds references, and waits less for them (2026-12-24)
 
 What kept views from being drawn, and what kept the designer waiting:

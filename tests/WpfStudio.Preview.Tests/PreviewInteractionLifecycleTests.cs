@@ -5,6 +5,7 @@ using System.Runtime.InteropServices;
 using System.Security;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Interop;
 using System.Windows.Threading;
 using WpfStudio.Contracts;
 using WpfStudio.Runtime.Design;
@@ -67,6 +68,49 @@ public sealed class PreviewInteractionLifecycleTests
             Assert.NotNull((await client.InspectAsync(new(next.Version, next.Nodes[0].Id))).Node);
         }
         finally { session.Abort("Native lifetime test cleanup."); }
+    }
+
+    [Fact]
+    public async Task AViewTheUserWorkedInIsDrawnByTheGraphicsCardAndRenderedAgainForAnEditThatChangesNothing()
+    {
+        await using var client = new PreviewClient(PreviewHostUnderTest.ExecutablePath);
+        using var bridge = await OwnedNativeBridge.CreateAsync();
+        PreviewRequest Next(long version, string end = "") => new("C:/preview/WorkedIn.xaml",
+            "<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><probe:RendererProbe Name='Probe' xmlns:probe='clr-namespace:WpfStudio.Preview.Tests;assembly=WpfStudio.Preview.Tests'/></Grid>" + end,
+            version, 400, 300, typeof(RendererProbe).Assembly.Location, AppContext.BaseDirectory, ReuseUnchanged: true);
+        var rendered = await client.RenderAsync(Next(1));
+        Assert.True(rendered.Success, string.Join("\n", rendered.Diagnostics.Select(diagnostic => diagnostic.Message)));
+        var kept = await client.RenderAsync(Next(2, "\n"));
+        Assert.Equal(rendered.Nodes.Select(node => node.Id), kept.Nodes.Select(node => node.Id));
+        // The kept view has a new version, so it can be worked in under that one only.
+        Assert.Null(client.CreateInteractionSession(rendered.Surface!));
+        await WaitForRenderer("SoftwareOnly");
+
+        var session = Assert.IsAssignableFrom<IPreviewInteractionSession>(client.CreateInteractionSession(kept.Surface!));
+        try
+        {
+            var attached = await session.UpdateAsync(bridge.Request(kept.Surface!));
+            Assert.True(attached.Success, attached.Status);
+            await WaitForRenderer("Default");
+            await session.DeactivateAsync();
+            var next = await client.RenderAsync(Next(3));
+            Assert.True(next.Success, next.Status);
+            Assert.Empty(kept.Nodes.Select(node => node.Id).Intersect(next.Nodes.Select(node => node.Id)));
+        }
+        finally { session.Abort("Renderer test cleanup."); }
+
+        async Task WaitForRenderer(string expected)
+        {
+            var node = Assert.Single(kept.Nodes, candidate => candidate.Name == "Probe");
+            string? seen = null;
+            for (var watch = Stopwatch.StartNew(); watch.Elapsed < TimeSpan.FromSeconds(10); await Task.Delay(30))
+            {
+                var inspection = await client.InspectAsync(new(kept.Version, node.Id));
+                seen = Assert.Single(inspection.Properties, property => property.Name == "Tag").Value;
+                if (seen == expected) return;
+            }
+            Assert.Fail($"The view's window is drawn with {seen}, not {expected}.");
+        }
     }
 
     [Fact]
@@ -267,4 +311,17 @@ public sealed class NativeCallbackHangControl : TextBlock
         }));
     public string MarkerPath { get => (string)GetValue(MarkerPathProperty); set => SetValue(MarkerPathProperty, value); }
     public bool Hang { get => (bool)GetValue(HangProperty); set => SetValue(HangProperty, value); }
+}
+
+/// <summary>Shows in its Tag how WPF draws the window it is in.</summary>
+public sealed class RendererProbe : FrameworkElement
+{
+    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(20) };
+
+    public RendererProbe()
+    {
+        _timer.Tick += (_, _) => Tag = (PresentationSource.FromVisual(this) as HwndSource)?.CompositionTarget?.RenderMode.ToString();
+        Loaded += (_, _) => _timer.Start();
+        Unloaded += (_, _) => _timer.Stop();
+    }
 }

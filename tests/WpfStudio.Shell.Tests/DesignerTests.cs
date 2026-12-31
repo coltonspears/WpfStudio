@@ -244,6 +244,9 @@ public sealed partial class DesignerTests
         public void Exit(string message) => Disconnected?.Invoke(this, message);
         public Task<PreviewSnapshot> RenderAsync(PreviewRequest request, CancellationToken cancellationToken) { Requests.Add(request); return Render(request); }
         public Task<PreviewSnapshot> CaptureAsync(PreviewCaptureRequest request, CancellationToken cancellationToken) { Captures.Add(request); return Capture(request); }
+        public List<PreviewPictureRequest> Pictures { get; } = [];
+        public Func<PreviewPictureRequest, Task<PreviewPicture>> Picture { get; set; } = request => Task.FromResult(new PreviewPicture(request.Version, null, 1));
+        public Task<PreviewPicture> GetPictureAsync(PreviewPictureRequest request, CancellationToken cancellationToken) { Pictures.Add(request); return Picture(request); }
         public Task<PreviewInspection> InspectAsync(PreviewNodeRequest request, CancellationToken cancellationToken) => Inspect(request);
         public Task<PreviewInspection> PickAsync(PreviewPickRequest request, CancellationToken cancellationToken) { Picks++; return Pick(request); }
         public Task<PreviewEditResult> SetPropertyAsync(PreviewPropertyEdit request, CancellationToken cancellationToken)

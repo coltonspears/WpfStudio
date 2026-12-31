@@ -181,6 +181,8 @@ internal sealed partial class PreviewNativeSurface(PreviewScene scene, Dispatche
             if (PreviewNativeMethods.GetParent(hwnd) != _bridgeHandle) throw new InvalidOperationException("The native preview parent was not applied.");
             InstallNativeInput();
             StartFocusObservation();
+            // From here on the user looks at the window itself, and it can animate.
+            scene.UseHardwareSurface(true);
             PositionNativeSurface(request);
             ValidateBridge(request);
             PreviewNativeMethods.ShowWindow(RequireOwnedSurface(request.Surface), 4); // SW_SHOWNOACTIVATE; input activation stays with the user.

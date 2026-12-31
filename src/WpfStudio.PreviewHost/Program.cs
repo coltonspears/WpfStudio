@@ -59,7 +59,8 @@ internal static class Program
                 if (parentProcessId > 0 && (!PreviewNativeMethods.GetNamedPipeClientProcessId(pipe.SafePipeHandle, out uint clientProcessId)
                     || clientProcessId != parentProcessId))
                     throw new InvalidOperationException("The preview pipe client is not the launching editor process.");
-                using var rpc = new JsonRpc(pipe);
+                using var rpc = new JsonRpc(new HeaderDelimitedMessageHandler(pipe, pipe,
+                    new SystemTextJsonFormatter { JsonSerializerOptions = PreviewWire.JsonOptions }));
                 rpc.AddLocalRpcTarget<IPreviewRpc>(engine, null);
                 rpc.StartListening();
                 await rpc.Completion;

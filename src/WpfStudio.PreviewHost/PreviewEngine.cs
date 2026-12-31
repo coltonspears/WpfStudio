@@ -55,6 +55,9 @@ public sealed partial class PreviewEngine : IPreviewRpc, IDisposable
     public Task<PreviewSnapshot> RenderAsync(PreviewRequest request, CancellationToken cancellationToken) =>
         OnDispatcher(async () =>
         {
+            if (AnswerFromRendered(request) is { } unchanged) return unchanged;
+            RequestPicture(request);
+            var startedUtc = DateTime.UtcNow;
             var failure = await TryRenderAsync(request, cancellationToken);
             // Design-time markup is an aid to the view, not part of it. When a render that ran some fails, the authored
             // view is still worth showing, so it is rendered again without any. A second failure is the view's own.
@@ -76,6 +79,7 @@ public sealed partial class PreviewEngine : IPreviewRpc, IDisposable
             var snapshot = Snapshot();
             // The view is built and drawn: the thread's cultures go back now, its theme when the preview is cleared.
             _variant?.RestoreCulture();
+            RememberRendered(request, snapshot, startedUtc);
             return snapshot;
         }, cancellationToken);
 
@@ -157,7 +161,9 @@ public sealed partial class PreviewEngine : IPreviewRpc, IDisposable
             await _dispatcher.InvokeAsync(() => { }, DispatcherPriority.ContextIdle, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             if (!Current()) return Unavailable();
-            return Snapshot();
+            var snapshot = Snapshot();
+            if (_rendered is { } rendered) _rendered = rendered with { Snapshot = snapshot };
+            return snapshot;
         }, cancellationToken);
 
     public Task<PreviewInspection> InspectAsync(PreviewNodeRequest request, CancellationToken cancellationToken) =>
@@ -169,6 +175,8 @@ public sealed partial class PreviewEngine : IPreviewRpc, IDisposable
     public Task<PreviewEditResult> SetPropertyAsync(PreviewPropertyEdit request, CancellationToken cancellationToken) =>
         OnDispatcher(async () =>
         {
+            // The next render starts from the source again, which takes the edit back.
+            _rendered = null;
             string? error = null;
             try
             {
@@ -213,7 +221,12 @@ public sealed partial class PreviewEngine : IPreviewRpc, IDisposable
             _dispatcher.InvokeAsync(() => _native.Heartbeat(request), DispatcherPriority.Normal, cancellationToken).Task;
 
     public Task<PreviewSurfaceResponse> UpdateSurfaceAsync(PreviewSurfaceRequest request, CancellationToken cancellationToken) =>
-        OnDispatcher(() => Task.FromResult(_native.Update(request)), cancellationToken);
+        OnDispatcher(() =>
+        {
+            // The user can change anything in a view they work with. The next render recreates it.
+            if (request.Action == PreviewSurfaceAction.Attach) _rendered = null;
+            return Task.FromResult(_native.Update(request));
+        }, cancellationToken);
 
     /// <summary>Holds <see cref="_requests"/> until the whole action ends: a render yields to the dispatcher, and nothing may interleave with it.</summary>
     private async Task<T> OnDispatcher<T>(Func<Task<T>> action, CancellationToken cancellationToken)
@@ -231,7 +244,7 @@ public sealed partial class PreviewEngine : IPreviewRpc, IDisposable
     {
         if (_scene.Viewport is null || _scene.Root is null) return new(_scene.Version, false, null, _scene.Width, _scene.Height, [], _log.Snapshot(), _status, _build, _scenario, LacksLibraries: _assemblies.LacksLibraries);
         var nodes = _tree.CollectNodes();
-        var image = _scene.CapturePng();
+        var image = DrawPicture();
         var bindingFailures = _inspector.BindingFailures();
         string? dataNotice = _scene.Root?.DataContext is null && bindingFailures.Any(failure => failure.UnavailableDataContext)
             ? "The preview has no root DataContext, and some binding sources are unavailable. Declare d:DataContext on the view, for example d:DataContext=\"{d:DesignInstance Type=local:MainViewModel}\", or choose a preview scenario with a data factory; application startup is not run." : null;
@@ -241,11 +254,12 @@ public sealed partial class PreviewEngine : IPreviewRpc, IDisposable
         string status = _status ?? "Isolated XAML preview. Code-behind and application startup are not executed. Source navigation tracks authored elements, including template instances.";
         return new(_scene.Version, true, image, _scene.PixelWidth, _scene.PixelHeight, nodes, diagnostics.Distinct().ToArray(),
             dataNotice is null ? status : dataNotice + " " + status, _build, _scenario, _native.Identity,
-            _scene.Document is { DesignData.Count: > 0 } document ? document.DescribeDesignData() : null, _assemblies.LacksLibraries);
+            _scene.Document is { DesignData.Count: > 0 } document ? document.DescribeDesignData() : null, _assemblies.LacksLibraries, _pictureScale);
     }
 
     private void ClearPreview()
     {
+        _rendered = null;
         _layout.Clear();
         _native.Clear();
         _inspector.ResetEdits();

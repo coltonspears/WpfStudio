@@ -12,6 +12,11 @@ public static class ReleaseNoteCatalog
 
     private static IReadOnlyList<ReleaseNote> Written { get; } =
     [
+        new("2026-12-31", "The designer keeps up with your typing",
+        [
+            "The view is drawn again in less than half the time for a large window, and sooner after you stop typing when it draws quickly.",
+            "Indenting, breaking a line or adding a comment no longer draws it again. The picture and your selection stay, and the outline still leads to the right lines.",
+        ]),
         new("2026-12-30", "Agent sessions you can come back to",
         [
             "History in the Agents pane lists your conversations with Claude Code, Codex, Cursor, GitHub Copilot and opencode, also those held outside WpfStudio. Search them, resume one, read it, or save it as Markdown to share.",

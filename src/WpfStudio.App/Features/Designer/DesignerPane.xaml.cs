@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
+using System.Windows.Media;
 using WpfStudio.Contracts;
 
 namespace WpfStudio.App.Features.Designer;
@@ -45,6 +46,12 @@ public partial class DesignerPane : UserControl
         PushViewport();
     }
 
+    protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
+    {
+        base.OnDpiChanged(oldDpi, newDpi);
+        PushViewport();
+    }
+
     private void ApplyPropertyFilter()
     {
         if (_model is { } model) CollectionViewSource.GetDefaultView(model.Properties).Refresh();
@@ -53,6 +60,7 @@ public partial class DesignerPane : UserControl
     private void PushViewport()
     {
         if (_model is null || !CanvasScroller.IsLoaded) return;
+        _model.Canvas.PixelsPerUnit = VisualTreeHelper.GetDpi(this).DpiScaleX;
         _model.Canvas.ViewportWidth = CanvasScroller.ActualWidth;
         _model.Canvas.ViewportHeight = CanvasScroller.ActualHeight;
     }

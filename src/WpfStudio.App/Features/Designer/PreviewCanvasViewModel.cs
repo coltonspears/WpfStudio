@@ -33,13 +33,17 @@ public sealed partial class PreviewCanvasViewModel(Func<string> documentName, Ac
 
     [ObservableProperty] public partial double PreviewWidth { get; set; } = 960;
     [ObservableProperty] public partial double PreviewHeight { get; set; } = 640;
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(ZoomText))] public partial double Zoom { get; set; } = 0.65;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ZoomText), nameof(PictureScale))] public partial double Zoom { get; set; } = 0.65;
     /// <summary>Uses the root element's own size for the artboard when it declares one.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ArtboardTitle))] public partial bool AutoSize { get; set; } = true;
     [ObservableProperty] public partial DesignerSizePreset? SelectedSizePreset { get; set; } = AutoSizePreset;
     [ObservableProperty] public partial bool IsZoomToFit { get; set; } = true;
-    [ObservableProperty] public partial double ViewportWidth { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(PictureScale))] public partial double ViewportWidth { get; set; }
     [ObservableProperty] public partial double ViewportHeight { get; set; }
+    /// <summary>The screen's pixels per unit where the canvas is: 1.5 on a display at 150%.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(PictureScale))] public partial double PixelsPerUnit { get; set; } = 1;
+    /// <summary>How large the picture has to be so that no pixel of it is lost on the screen, 1 being the artboard's own size. Also 1 until a view shows the canvas.</summary>
+    public double PictureScale => ViewportWidth > 0 ? Math.Min(1, Zoom * PixelsPerUnit) : 1;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ArtboardSizeText), nameof(ArtboardTitle))] public partial int ArtboardWidth { get; private set; }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(ArtboardSizeText), nameof(ArtboardTitle))] public partial int ArtboardHeight { get; private set; }
     public string ArtboardSizeText => ArtboardWidth > 0 && ArtboardHeight > 0 ? $"{ArtboardWidth} × {ArtboardHeight}" : "";

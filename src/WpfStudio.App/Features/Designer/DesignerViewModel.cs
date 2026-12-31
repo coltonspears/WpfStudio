@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -71,6 +72,7 @@ public sealed partial class DesignerViewModel : ObservableObject, IAsyncDisposab
     {
         _client = client; _dispatcher = dispatcher; _perf = perf; _symbols = symbols;
         Canvas = new(() => DocumentName, ArtboardSizeChanged);
+        Canvas.PropertyChanged += CanvasChanged;
         Scenarios = new(this, dispatcher);
         LayoutGesture = new(this);
         _client.Disconnected += Disconnected;
@@ -177,7 +179,7 @@ public sealed partial class DesignerViewModel : ObservableObject, IAsyncDisposab
         {
             if (debounce)
             {
-                await Task.Delay(TypingPause, token);
+                await WaitForTypingPauseAsync(text, token);
                 _renderQueued = false;
                 IsBusy = true; Status = "Rendering preview…";
             }
@@ -213,7 +215,10 @@ public sealed partial class DesignerViewModel : ObservableObject, IAsyncDisposab
                 string.IsNullOrWhiteSpace(ViewTypeName) ? null : ViewTypeName,
                 string.IsNullOrWhiteSpace(ApplicationResourcePath) ? null : ApplicationResourcePath,
                 scenario, UseDesignTimeValues, Canvas.AutoSize, _projectAssetsPath, _references, InferDesignData, _symbols?.Paths,
-                Sample: UseDesignTimeValues && !IsCompiledPreview ? SampleData.Settings : null);
+                Sample: UseDesignTimeValues && !IsCompiledPreview ? SampleData.Settings : null,
+                // Refresh always rebuilds the view. Typing rebuilds it only when the edit changed something in it.
+                ReuseUnchanged: debounce, PictureScale: Canvas.PictureScale);
+            long started = Stopwatch.GetTimestamp();
             var snapshot = await _client.RenderAsync(request, token);
             // The view lacks a library, and the references it was drawn with are not known or may be out of date. An error that goes
             // away by itself is not shown.
@@ -223,9 +228,12 @@ public sealed partial class DesignerViewModel : ObservableObject, IAsyncDisposab
                 if (Current(revision) && !IsDrawnWithAll(snapshot, request.References))
                 {
                     request = request with { References = _references };
+                    // Only the drawing that is shown counts, not the wait for the references before it.
+                    started = Stopwatch.GetTimestamp();
                     snapshot = await _client.RenderAsync(request, token);
                 }
             }
+            NoteRenderTime(snapshot, Stopwatch.GetElapsedTime(started));
             if (!Current(revision) || document.Version != sourceVersion || snapshot.Version != revision)
             {
                 if (Current(revision)) Status = "Source changed; updating preview…";
@@ -261,8 +269,6 @@ public sealed partial class DesignerViewModel : ObservableObject, IAsyncDisposab
         Invalidate();
         Status = "Symbol directories changed. Refresh to apply them.";
     }
-    /// <summary>How long typing must pause before live preview renders. A render that starts too early is superseded and drained, not killed.</summary>
-    private static readonly TimeSpan TypingPause = TimeSpan.FromMilliseconds(400);
     // A live render waits out the typing pause. The canvas says it is updating, but nothing shows as busy yet.
     private bool _renderQueued;
     private bool Current(long revision) => !_disposed && revision == _revision;
@@ -273,9 +279,20 @@ public sealed partial class DesignerViewModel : ObservableObject, IAsyncDisposab
         UpdateInteractionSnapshot();
         OnPropertyChanged(nameof(BuildDescription));
         NotifyDesignData();
-        Diagnostics.Clear(); foreach (var diagnostic in snapshot.Diagnostics.Distinct()) Diagnostics.Add(diagnostic);
-        foreach (var warning in Scenarios.Warnings) Diagnostics.Add(new(warning, "Warning"));
-        if (SampleData.Warning is { } sampleWarning) Diagnostics.Add(new(sampleWarning, "Warning"));
+        // A large view without its data has thousands of failed bindings. Counting them again after each one would take longer than adding them.
+        _replacingDiagnostics = true;
+        try
+        {
+            Diagnostics.Clear();
+            foreach (var diagnostic in snapshot.Diagnostics.Distinct()) Diagnostics.Add(diagnostic);
+            foreach (var warning in Scenarios.Warnings) Diagnostics.Add(new(warning, "Warning"));
+            if (SampleData.Warning is { } sampleWarning) Diagnostics.Add(new(sampleWarning, "Warning"));
+        }
+        finally
+        {
+            _replacingDiagnostics = false;
+        }
+        NotifyDiagnosticCounts();
         RebuildTree();
     }
     private void RebuildTree()
@@ -586,6 +603,6 @@ public sealed partial class DesignerViewModel : ObservableObject, IAsyncDisposab
         if (_document != null) _document.ContentChanged -= ContentChanged;
         _client.Disconnected -= Disconnected; _lifetime.Cancel(); _render?.Cancel();
         if (_symbols is not null) _symbols.Changed -= SymbolDirectoriesChanged;
-        await _client.DisposeAsync(); _render?.Dispose(); _question?.Dispose(); _lifetime.Dispose();
+        await _client.DisposeAsync(); _render?.Dispose(); _question?.Dispose(); _sharpening?.Dispose(); _lifetime.Dispose();
     }
 }

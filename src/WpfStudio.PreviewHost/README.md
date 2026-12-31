@@ -23,6 +23,28 @@ the exact trace-source instance for cleanup. Without that opt-in, WPF's first
 binding initialization can replace the source and silently drop the listener
 when no debugger is attached.
 
+Live preview asks with `PreviewRequest.ReuseUnchanged`. When the new text says the same
+as the last one and is only laid out differently (`XamlContent` compares elements,
+attributes, text and the spaces that count), `PreviewEngine.Reuse` keeps the view and
+answers with the same picture and node identities. Everything that points into the text
+moves with it: `XamlMoves` pairs the old positions with the new ones, and
+`PreviewDocument.CurrentPosition` does so for the positions WPF keeps from the text it
+read. Whatever returns a position of the document has to go through one of the two. A
+file the view names that was written since (`PreviewSourceFiles`), a temporary property
+value, an attached surface, a recording, any other difference in the request, and
+**Refresh** all render again.
+
+The picture is drawn in software. When the last whole picture of a file took longer than
+100 ms, as wide shadows and blurs over a large window do, the next one is drawn at
+`PreviewRequest.PictureScale`, the size the editor shows it at. `PixelWidth` and
+`PixelHeight` stay the artboard's, and `GetPictureAsync` returns a larger picture of the
+same view after the user zooms in. The hidden window itself is drawn in software too
+until it is attached to the editor, because each render otherwise waits for a graphics
+surface that nobody sees.
+
+The .NET host and the client write their messages with System.Text.Json, with the options
+in `PreviewWire`. The .NET Framework host keeps Newtonsoft.Json.
+
 Stop revokes active and queued requests before waiting for the transport gate.
 Requests made afterward wait for cleanup and can create a fresh host. Cleanup
 terminates only the pinned preview process; programs started by project code

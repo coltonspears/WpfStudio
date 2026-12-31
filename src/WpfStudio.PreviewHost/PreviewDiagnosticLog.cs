@@ -13,6 +13,7 @@ internal sealed class PreviewDiagnosticLog : IDisposable
     private BindingTraceListener? _trace;
     private TraceSource? _bindingTraceSource;
     private SourceLevels _previousTraceLevel;
+    private DefaultTraceListener[] _silenced = [];
 
     public void StartBindingTrace()
     {
@@ -26,11 +27,21 @@ internal sealed class PreviewDiagnosticLog : IDisposable
         _previousTraceLevel = _bindingTraceSource.Switch.Level;
         _bindingTraceSource.Switch.Level = SourceLevels.Information;
         _bindingTraceSource.Listeners.Add(_trace);
+        // WPF also writes each message to the debugger output. A view without its data has thousands, which took a quarter of a
+        // second for each render of a large one, and nobody reads them there unless a debugger is attached.
+        if (Debugger.IsAttached) return;
+        _silenced = _bindingTraceSource.Listeners.OfType<DefaultTraceListener>().ToArray();
+        foreach (var listener in _silenced) _bindingTraceSource.Listeners.Remove(listener);
     }
 
     public void Add(PreviewDiagnostic diagnostic) { lock (_diagnostics) _diagnostics.Add(diagnostic); }
     public void AddRange(IEnumerable<PreviewDiagnostic> diagnostics) { lock (_diagnostics) _diagnostics.AddRange(diagnostics); }
     public void Clear() { lock (_diagnostics) _diagnostics.Clear(); }
+    public void Move(XamlMoves moves)
+    {
+        lock (_diagnostics)
+            for (int index = 0; index < _diagnostics.Count; index++) _diagnostics[index] = moves.Move(_diagnostics[index]);
+    }
     public void ClearTrace() { lock (_traceDiagnostics) _traceDiagnostics.Clear(); }
 
     public IReadOnlyList<PreviewDiagnostic> Snapshot()
@@ -62,6 +73,8 @@ internal sealed class PreviewDiagnosticLog : IDisposable
     {
         if (_bindingTraceSource is null || _trace is null) return;
         _bindingTraceSource.Listeners.Remove(_trace);
+        _bindingTraceSource.Listeners.AddRange(_silenced);
+        _silenced = [];
         _bindingTraceSource.Switch.Level = _previousTraceLevel;
         _trace.Dispose();
     }

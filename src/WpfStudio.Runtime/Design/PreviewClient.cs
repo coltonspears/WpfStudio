@@ -60,6 +60,8 @@ public sealed partial class PreviewClient(string? hostPath = null, TimeSpan? req
     }
     public Task<PreviewSnapshot> CaptureAsync(PreviewCaptureRequest request, CancellationToken cancellationToken = default) =>
         ExecuteAsync(proxy => proxy.CaptureAsync(request, cancellationToken), null, cancellationToken);
+    public Task<PreviewPicture> GetPictureAsync(PreviewPictureRequest request, CancellationToken cancellationToken = default) =>
+        ExecuteAsync(proxy => proxy.GetPictureAsync(request, cancellationToken), null, cancellationToken);
     public Task<PreviewInspection> InspectAsync(PreviewNodeRequest request, CancellationToken cancellationToken = default) =>
         ExecuteAsync(proxy => proxy.InspectAsync(request, cancellationToken), null, cancellationToken);
     public Task<PreviewInspection> PickAsync(PreviewPickRequest request, CancellationToken cancellationToken = default) =>
@@ -298,11 +300,19 @@ public sealed partial class PreviewClient(string? hostPath = null, TimeSpan? req
         Volatile.Write(ref _lease, lease);
         try { await worker.ConnectAsync(token).ConfigureAwait(false); }
         catch (WorkerConnectionException ex) { throw new InvalidOperationException("Preview process could not connect. " + ex.Message, ex); }
-        _rpc = new JsonRpc(worker.Pipe);
+        _rpc = Connect(worker.Pipe, isFramework: runtime != PreviewRuntime.DotNet || File.Exists(host + ".config"));
         _proxy = _rpc.Attach<IPreviewRpc>();
         _rpc.StartListening();
         await ValidateSessionAsync(lease, token).ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// The .NET Framework host writes its messages with Newtonsoft.Json, which is also what StreamJsonRpc uses unless told otherwise.
+    /// For .NET both ends use System.Text.Json: the outline of a large view is megabytes, and this reads and writes it four times as fast.
+    /// </summary>
+    private static JsonRpc Connect(Stream pipe, bool isFramework) => isFramework
+        ? new JsonRpc(pipe)
+        : new JsonRpc(new HeaderDelimitedMessageHandler(pipe, pipe, new SystemTextJsonFormatter { JsonSerializerOptions = PreviewWire.JsonOptions }));
 
     private static string FindHost(PreviewRuntime runtime)
     {

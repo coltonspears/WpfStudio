@@ -15,16 +15,24 @@ public sealed record PreviewPoint(double X, double Y, bool Exact = false);
 public sealed partial class PreviewSurface : FrameworkElement
 {
     public static readonly DependencyProperty ImageBytesProperty = DependencyProperty.Register(nameof(ImageBytes), typeof(byte[]), typeof(PreviewSurface), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsMeasure | FrameworkPropertyMetadataOptions.AffectsRender, ImageChanged));
+    public static readonly DependencyProperty SharperImageBytesProperty = DependencyProperty.Register(nameof(SharperImageBytes), typeof(byte[]), typeof(PreviewSurface), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender, SharperImageChanged));
+    public static readonly DependencyProperty ArtboardWidthProperty = DependencyProperty.Register(nameof(ArtboardWidth), typeof(double), typeof(PreviewSurface), new FrameworkPropertyMetadata(0d, FrameworkPropertyMetadataOptions.AffectsMeasure | FrameworkPropertyMetadataOptions.AffectsRender));
+    public static readonly DependencyProperty ArtboardHeightProperty = DependencyProperty.Register(nameof(ArtboardHeight), typeof(double), typeof(PreviewSurface), new FrameworkPropertyMetadata(0d, FrameworkPropertyMetadataOptions.AffectsMeasure | FrameworkPropertyMetadataOptions.AffectsRender));
     public static readonly DependencyProperty ScaleProperty = DependencyProperty.Register(nameof(Scale), typeof(double), typeof(PreviewSurface), new FrameworkPropertyMetadata(1d, FrameworkPropertyMetadataOptions.AffectsMeasure | FrameworkPropertyMetadataOptions.AffectsRender, GestureContextChanged));
     public static readonly DependencyProperty SelectionProperty = DependencyProperty.Register(nameof(Selection), typeof(PreviewBounds), typeof(PreviewSurface), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender, GestureContextChanged));
     public static readonly DependencyProperty PickCommandProperty = DependencyProperty.Register(nameof(PickCommand), typeof(ICommand), typeof(PreviewSurface));
     public static readonly DependencyProperty LayoutOverlaysProperty = DependencyProperty.Register(nameof(LayoutOverlays), typeof(IReadOnlyList<LayoutOverlay>), typeof(PreviewSurface), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
     public static readonly DependencyProperty HoverNodesProperty = DependencyProperty.Register(nameof(HoverNodes), typeof(IReadOnlyList<PreviewNode>), typeof(PreviewSurface), new FrameworkPropertyMetadata(null, HoverNodesChanged));
     public static readonly DependencyProperty SelectionLabelProperty = DependencyProperty.Register(nameof(SelectionLabel), typeof(string), typeof(PreviewSurface), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
-    private BitmapSource? _bitmap;
+    private BitmapSource? _bitmap, _sharperBitmap;
     private (Rect Bounds, PreviewNode Node)[] _hoverTargets = [];
     private PreviewNode? _hover;
     public byte[]? ImageBytes { get => (byte[]?)GetValue(ImageBytesProperty); set => SetValue(ImageBytesProperty, value); }
+    /// <summary>The same picture with more pixels, for a larger zoom. The view behind it did not change, so a drag in progress goes on.</summary>
+    public byte[]? SharperImageBytes { get => (byte[]?)GetValue(SharperImageBytesProperty); set => SetValue(SharperImageBytesProperty, value); }
+    /// <summary>The artboard's own size. The picture can be smaller, because one that is costly to draw is drawn at the size it is shown at. Zero takes the picture's size.</summary>
+    public double ArtboardWidth { get => (double)GetValue(ArtboardWidthProperty); set => SetValue(ArtboardWidthProperty, value); }
+    public double ArtboardHeight { get => (double)GetValue(ArtboardHeightProperty); set => SetValue(ArtboardHeightProperty, value); }
     public double Scale { get => (double)GetValue(ScaleProperty); set => SetValue(ScaleProperty, value); }
     public PreviewBounds? Selection { get => (PreviewBounds?)GetValue(SelectionProperty); set => SetValue(SelectionProperty, value); }
     public ICommand? PickCommand { get => (ICommand?)GetValue(PickCommandProperty); set => SetValue(PickCommandProperty, value); }
@@ -36,22 +44,39 @@ public sealed partial class PreviewSurface : FrameworkElement
     private double SafeScale => double.IsFinite(Scale) ? Math.Clamp(Scale, .1, 3) : 1;
     private static void ImageChanged(DependencyObject owner, DependencyPropertyChangedEventArgs args)
     {
-        var surface = (PreviewSurface)owner; surface.CancelLayoutGesture(); surface._bitmap = null;
-        if (args.NewValue is not byte[] { Length: > 0 } bytes) return;
+        var surface = (PreviewSurface)owner;
+        surface.CancelLayoutGesture();
+        surface._bitmap = surface.Decode(args.NewValue as byte[]);
+    }
+    private static void SharperImageChanged(DependencyObject owner, DependencyPropertyChangedEventArgs args)
+    {
+        var surface = (PreviewSurface)owner;
+        surface._sharperBitmap = surface.Decode(args.NewValue as byte[]);
+    }
+    private BitmapSource? Decode(byte[]? bytes)
+    {
+        if (bytes is not { Length: > 0 }) return null;
         try
         {
             using var stream = new MemoryStream(bytes);
             var bitmap = new BitmapImage(); bitmap.BeginInit(); bitmap.CacheOption = BitmapCacheOption.OnLoad; bitmap.StreamSource = stream; bitmap.EndInit(); bitmap.Freeze();
-            surface._bitmap = bitmap;
+            return bitmap;
         }
-        catch (Exception exception) when (exception is IOException or NotSupportedException or System.Runtime.InteropServices.COMException) { surface.ToolTip = exception.Message; }
+        catch (Exception exception) when (exception is IOException or NotSupportedException or System.Runtime.InteropServices.COMException)
+        {
+            ToolTip = exception.Message;
+            return null;
+        }
     }
-    protected override Size MeasureOverride(Size availableSize) => _bitmap == null ? new(0, 0) : new(_bitmap.PixelWidth * SafeScale, _bitmap.PixelHeight * SafeScale);
+    private Size ShownSize => _bitmap is null ? new(0, 0)
+        : ArtboardWidth > 0 && ArtboardHeight > 0 ? new(ArtboardWidth * SafeScale, ArtboardHeight * SafeScale)
+        : new(_bitmap.PixelWidth * SafeScale, _bitmap.PixelHeight * SafeScale);
+    protected override Size MeasureOverride(Size availableSize) => ShownSize;
     protected override void OnRender(DrawingContext drawing)
     {
         if (_bitmap == null) return;
-        var imageBounds = new Rect(0, 0, _bitmap.PixelWidth * SafeScale, _bitmap.PixelHeight * SafeScale);
-        drawing.DrawImage(_bitmap, imageBounds);
+        var imageBounds = new Rect(ShownSize);
+        drawing.DrawImage(_sharperBitmap ?? _bitmap, imageBounds);
         // Remote geometry is in the same 96-DPI root coordinates as the bitmap.
         // Drawing directly adds no visual children or hit-test targets to picking.
         drawing.PushClip(new RectangleGeometry(imageBounds));

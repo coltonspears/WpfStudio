@@ -54,8 +54,14 @@ internal sealed partial class PreviewDocument
         else if (!_bindingOrigins.Contains((source.Line, source.Column)))
             reason = "This binding has no retained authored runtime declaration at its loader position. Generated and design-only declarations cannot be navigated as runtime XAML.";
         if (reason is not null) return declaration with { Source = null, UnavailableReason = reason };
+        // Positions are kept under the address the document was loaded from, so they are looked up before the address is replaced.
+        var current = CurrentPosition(source);
         // The caller's document is the file, whatever address it was loaded under.
-        return _bindingFileUri is null || _bindingFileUri == _bindingDocumentUri ? declaration
-            : declaration with { Source = source with { Uri = _bindingFileUri.AbsoluteUri } };
+        if (current is not null && _bindingFileUri is not null && _bindingFileUri != _bindingDocumentUri)
+        {
+            current = current with { Uri = _bindingFileUri.AbsoluteUri };
+        }
+
+        return declaration with { Source = current };
     }
 }

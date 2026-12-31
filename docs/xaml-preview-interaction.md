@@ -20,6 +20,8 @@ The designer is laid out as **Outline**, **canvas** and **inspector**. One toolb
 
 **Live preview continuity.** While a newer render is pending, the previous frame stays on the canvas, dimmed, with an *Updating preview* notice; picking and inspection wait for the current render. If the edited XAML cannot render, an error banner shows the first error over the last successful frame, and **Go to error** opens its line. After each re-render, the selection returns to the same element — by unique `x:Name`, then by its position among authored elements — together with the selected property row. Restoring a selection never moves the editor caret. When typing supersedes an in-flight render, the preview process finishes that render in the background instead of being restarted; a host still busy after three seconds is replaced.
 
+**How soon it redraws.** The view is drawn again 0.2 seconds after you stop typing when its last render took less than that, and after 0.4 seconds otherwise or while a tag is still open. An edit that only moves text, such as a line break, an indentation or a comment between elements, does not draw it again: the picture and the selection stay, and the outline and source navigation follow the text. **Refresh** always draws it again. A view that takes long to paint, usually because of wide shadows or blurs, is painted at the size the canvas shows it, and once more in more detail a moment after you zoom in.
+
 **Properties.** Search filters by name, value or binding path. **Set** limits the grid to values set on the element (local values, bindings, styles, templates, triggers and animations). Set values are emphasized, bound values carry a link marker, and the selected property always stays visible.
 
 ## Move and resize authored elements

@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Threading;
 
 namespace WpfStudio.App.Features.Designer;
@@ -65,8 +66,15 @@ public partial class XamlSplitPreview : UserControl
     private void PushViewport()
     {
         if (Designer is not { } designer || !CanvasScroller.IsLoaded || CanvasScroller.ActualWidth <= 0) return;
+        designer.Canvas.PixelsPerUnit = VisualTreeHelper.GetDpi(this).DpiScaleX;
         designer.Canvas.ViewportWidth = CanvasScroller.ActualWidth;
         designer.Canvas.ViewportHeight = CanvasScroller.ActualHeight;
+    }
+
+    protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
+    {
+        base.OnDpiChanged(oldDpi, newDpi);
+        PushViewport();
     }
 
     private void ShowSplitMenu(object sender, RoutedEventArgs args)

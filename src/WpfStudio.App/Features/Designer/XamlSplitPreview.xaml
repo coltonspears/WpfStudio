@@ -124,7 +124,7 @@
         <DataTrigger Binding="{Binding IsStale}" Value="True"><Setter Property="Opacity" Value="0.5"/></DataTrigger>
        </Style.Triggers></Style></Grid.Style>
        <Border Background="White" BorderBrush="{DynamicResource StrongBorderBrush}" BorderThickness="1" Margin="-1"/>
-       <local:PreviewSurface ImageBytes="{Binding DisplayImage}" Scale="{Binding Canvas.Zoom}" Selection="{Binding SelectionBounds}" LayoutOverlays="{Binding LayoutDetails.VisibleOverlays}"
+       <local:PreviewSurface ImageBytes="{Binding DisplayImage}" SharperImageBytes="{Binding SharperImage}" ArtboardWidth="{Binding Canvas.ArtboardWidth}" ArtboardHeight="{Binding Canvas.ArtboardHeight}" Scale="{Binding Canvas.Zoom}" Selection="{Binding SelectionBounds}" LayoutOverlays="{Binding LayoutDetails.VisibleOverlays}"
                              PickCommand="{Binding PickElementCommand}" IsEnabled="{Binding IsCurrent}" HorizontalAlignment="Left" VerticalAlignment="Top"
                              HoverNodes="{Binding CanvasNodes}" SelectionLabel="{Binding SelectionLabel}" AutomationProperties.Name="Preview canvas"/>
       </Grid>

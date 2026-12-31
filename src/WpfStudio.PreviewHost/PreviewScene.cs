@@ -48,6 +48,7 @@ internal sealed class PreviewScene
             window.SizeToContent = SizeToContent.Manual;
             window.ShowActivated = false; window.ShowInTaskbar = false; window.Topmost = false;
             window.WindowStyle = WindowStyle.None; window.ResizeMode = ResizeMode.NoResize;
+            window.SourceInitialized += DrawHiddenSurfaceInSoftware;
             window.Show();
             // Keep the managed Window and its ancestor/resource scopes;
             // hide only its native surface after offscreen initialization.
@@ -65,8 +66,30 @@ internal sealed class PreviewScene
             {
                 Width = Width, Height = Height, WindowStyle = unchecked((int)0x80000000),
                 PositionX = -32000, PositionY = -32000
-            }) { RootVisual = Viewport };
+            });
+            ChooseRenderer(Surface, hardware: false);
+            Surface.RootVisual = Viewport;
         }
+    }
+
+    /// <summary>
+    /// Whether WPF may draw the preview's own window on the graphics card, as it does for any window. The window stays hidden until
+    /// it is shown for interaction, and the picture is always drawn in software. Without this, the first picture of every render
+    /// waited for a graphics surface that nobody sees.
+    /// </summary>
+    public void UseHardwareSurface(bool hardware) => ChooseRenderer(Surface, hardware);
+
+    private static void ChooseRenderer(HwndSource? surface, bool hardware)
+    {
+        if (surface?.CompositionTarget is { } target) target.RenderMode = hardware ? RenderMode.Default : RenderMode.SoftwareOnly;
+    }
+
+    // A Window makes its native surface while it is being shown, so this is the first chance to choose, and still before anything is drawn.
+    private static void DrawHiddenSurfaceInSoftware(object? sender, EventArgs args)
+    {
+        if (sender is not Window window) return;
+        window.SourceInitialized -= DrawHiddenSurfaceInSoftware;
+        ChooseRenderer(HwndSource.FromHwnd(new WindowInteropHelper(window).Handle), hardware: false);
     }
 
     public async Task SettleLayoutAsync(Dispatcher dispatcher)
@@ -79,9 +102,12 @@ internal sealed class PreviewScene
         Viewport.UpdateLayout();
     }
 
-    public byte[] CapturePng()
+    /// <param name="pictureScale">The size of the picture, 1 being <see cref="PixelWidth"/> by <see cref="PixelHeight"/>.</param>
+    public byte[] CapturePng(double pictureScale = 1)
     {
-        var bitmap = new RenderTargetBitmap(PixelWidth, PixelHeight, 96 * Scale, 96 * Scale, PixelFormats.Pbgra32);
+        // A smaller picture is stretched over the artboard, so the view has to fill it to the last pixel.
+        int width = Math.Max(1, (int)Math.Round(PixelWidth * pictureScale)), height = Math.Max(1, (int)Math.Round(PixelHeight * pictureScale));
+        var bitmap = new RenderTargetBitmap(width, height, 96 * Scale * width / PixelWidth, 96 * Scale * height / PixelHeight, PixelFormats.Pbgra32);
         bitmap.Render(Viewport);
         var encoder = new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(bitmap));

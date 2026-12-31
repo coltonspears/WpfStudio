@@ -254,7 +254,7 @@
         <Border Background="White" BorderBrush="{DynamicResource StrongBorderBrush}" BorderThickness="1" Margin="-1">
          <Border.Effect><DropShadowEffect BlurRadius="16" ShadowDepth="3" Direction="270" Opacity="0.3" Color="Black" RenderingBias="Performance"/></Border.Effect>
         </Border>
-        <local:PreviewSurface ImageBytes="{Binding DisplayImage}" Scale="{Binding Canvas.Zoom}" Selection="{Binding SelectionBounds}" LayoutOverlays="{Binding LayoutDetails.VisibleOverlays}"
+        <local:PreviewSurface ImageBytes="{Binding DisplayImage}" SharperImageBytes="{Binding SharperImage}" ArtboardWidth="{Binding Canvas.ArtboardWidth}" ArtboardHeight="{Binding Canvas.ArtboardHeight}" Scale="{Binding Canvas.Zoom}" Selection="{Binding SelectionBounds}" LayoutOverlays="{Binding LayoutDetails.VisibleOverlays}"
                               PickCommand="{Binding PickElementCommand}" IsEnabled="{Binding IsCurrent}" HorizontalAlignment="Left" VerticalAlignment="Top"
                               LayoutEditing="{Binding LayoutGesture.Context}" LayoutDraft="{Binding LayoutGesture.Draft}" LayoutGestureCommand="{Binding LayoutGesture.GestureCommand}"
                               IsLayoutEditingEnabled="{Binding LayoutGesture.IsEnabled}" HoverNodes="{Binding CanvasNodes}" SelectionLabel="{Binding SelectionLabel}"
