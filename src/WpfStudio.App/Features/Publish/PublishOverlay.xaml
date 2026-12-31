@@ -43,7 +43,7 @@
     <Grid.InputBindings>
       <KeyBinding Key="Escape" Command="{Binding CloseCommand}" />
     </Grid.InputBindings>
-    <Border Style="{StaticResource OverlayCard}" Width="880" Margin="24" Padding="0" VerticalAlignment="Center" AutomationProperties.Name="Publish"
+    <Border Style="{StaticResource OverlayCard}" MaxWidth="880" Margin="24" Padding="0" VerticalAlignment="Center" AutomationProperties.Name="Publish"
             MaxHeight="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType=Grid}}">
       <DockPanel>
         <!-- Header -->

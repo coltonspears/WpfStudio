@@ -125,14 +125,14 @@ public sealed partial class ShellSmokeTests
         var view = recorder.Find<MockServerView>();
         await recorder.Choose(GuideRecorder.Named<ComboBox>(view, "Collection to mock"), GuideApi);
         await recorder.Click(GuideRecorder.Named<Button>(view, "Mock from OpenAPI"));
-        await recorder.Until(() => mock.Routes.Count >= 11, "the routes");
+        await recorder.Until(() => mock.Routes.Items.Count >= 11, "the routes");
         recorder.Focus(30, GuideRecorder.Named<DataGrid>(view, "Mock routes"));
         await recorder.Hold(1.5);
 
         recorder.Beat("Each operation is a route. Its first success answers; the errors wait for x-mock-response.",
             "Each operation is now a route. Select Get an order: it answers with its 200, and keeps the 401 and the 404 for requests that ask for them with the x-mock-response header.");
         var row = recorder.Find<DataGridRow>(row => row.Item is MockRouteViewModel { Method: "GET", Path: "/orders/{id}" });
-        await recorder.Click(row, () => mock.SelectedRoute = (MockRouteViewModel)row.Item);
+        await recorder.Click(row, () => mock.Routes.Selected = (MockRouteViewModel)row.Item);
         recorder.Focus(30, GuideRecorder.Named<ListBox>(view, "Responses"), GuideRecorder.Named<FrameworkElement>(view, "Response body"));
         await recorder.Hold(2.5);
 
@@ -245,7 +245,7 @@ public sealed partial class ShellSmokeTests
 
         recorder.Beat("Choose Get new token. The mock's token lasts an hour; sending renews it. Then Save.",
             "Choose Get new token. The mock hands back a token that lasts an hour, and sending renews it when it runs out. Then save.");
-        var auth = api.CollectionSettings!.Auth;
+        var auth = api.CollectionSettings?.Auth.OAuth ?? throw new InvalidOperationException("The collection's settings are not open.");
         await recorder.Click(GuideRecorder.Named<Button>(settings, "Get new token"));
         await recorder.Until(() => auth.TokenStatus.StartsWith("Expires", StringComparison.Ordinal), "the token");
         await recorder.Hold(2);
@@ -532,7 +532,11 @@ public sealed partial class ShellSmokeTests
         var tab = api.SelectedTab!;
         await recorder.Click(GuideSection(recorder, "Params"));
         recorder.Focus(30, recorder.Named<TextBox>("Request URL"), recorder.Find<TextBlock>(text => text.Text == "QUERY PARAMETERS"), GuideRowValue(recorder, "limit"));
-        if (!tab.Query.Rows.First(row => row.Key == "region").Enabled) await recorder.Click(GuideRowEnabled(recorder, "region"));
+        if (!tab.Address.Query.Rows.First(row => row.Key == "region").IsEnabled)
+        {
+            await recorder.Click(GuideRowEnabled(recorder, "region"));
+        }
+
         await recorder.Type(GuideRowValue(recorder, "region"), "{{region}}");
         await recorder.Hold(0.8);
         await recorder.Click(GuideSaveButton(recorder));
@@ -580,7 +584,7 @@ public sealed partial class ShellSmokeTests
         // Off camera: the runner forgets the file, and List orders asks for North again.
         await runner.Data.ClearCommand.ExecuteAsync(null);
         runner.CloseCommand.Execute(null);
-        tab.Query.Rows.First(row => row.Key == "region").Value = "North";
+        tab.Address.Query.Rows.First(row => row.Key == "region").Value = "North";
         await api.SaveTabAsync(tab, saveAs: false);
         GuideResetTab(api, "List orders");
         await Idle();
@@ -761,10 +765,10 @@ public sealed partial class ShellSmokeTests
         var mock = api.MockServer;
         if (mock.IsRunning) return;
         await mock.OpenCommand.ExecuteAsync(null);
-        mock.SourceCollection = mock.Collections.First(collection => collection.Name == GuideApi);
-        await mock.MockFromOpenApiCommand.ExecuteAsync(null);
-        mock.UseFreePort = false;
-        mock.Port = GuideMockPort;
+        mock.Import.Collection = mock.Import.Collections.First(collection => collection.Name == GuideApi);
+        await mock.Import.MockFromOpenApiCommand.ExecuteAsync(null);
+        mock.Settings.ShouldUseFreePort = false;
+        mock.Settings.Port = GuideMockPort;
         await mock.StartCommand.ExecuteAsync(null);
         await GuideWaitAsync(() => mock.IsRunning, "the mock server");
         await mock.CloseCommand.ExecuteAsync(null);
@@ -836,12 +840,12 @@ public sealed partial class ShellSmokeTests
         var log = GuideRecorder.Named<ListBox>(view, "Requests received");
         bool Match(MockLogEntryViewModel entry) => entry.Target == path || entry.Target.StartsWith(path + "?", StringComparison.Ordinal);
         // The log shows a request a moment after the panel opens; the video starts once it is there.
-        await GuideWaitAsync(() => mock.Log.Any(Match) && log.ItemContainerGenerator.ContainerFromItem(mock.Log.Last(Match)) is not null, "the request in the log");
+        await GuideWaitAsync(() => mock.Log.Entries.Any(Match) && log.ItemContainerGenerator.ContainerFromItem(mock.Log.Entries.Last(Match)) is not null, "the request in the log");
         recorder.Focus(20, log.Parent as FrameworkElement ?? log);
         await recorder.Hold(1.2);
-        var entry = mock.Log.Last(Match);
+        var entry = mock.Log.Entries.Last(Match);
         var item = (FrameworkElement)log.ItemContainerGenerator.ContainerFromItem(entry);
-        await recorder.Click(item, () => mock.SelectedLogEntry = entry);
+        await recorder.Click(item, () => mock.Log.Selected = entry);
         await recorder.Hold(3);
         await recorder.Click(Descendants<Button>(view).First(button => button.Command == mock.CloseCommand), 0.5);
         await recorder.Until(() => !mock.IsOpen, "the mock server to close");
@@ -937,8 +941,8 @@ public sealed partial class ShellSmokeTests
     {
         foreach (var tab in api.Tabs.Where(tab => tab.Name == name))
         {
-            tab.Section = ApiRequestTabViewModel.ParamsSection;
-            tab.ResponseSection = ApiRequestTabViewModel.BodySection;
+            tab.Section = ApiSections.Params;
+            tab.ResponseSection = ApiSections.Body;
         }
     }
 
@@ -973,7 +977,7 @@ public sealed partial class ShellSmokeTests
         if (GuideRequest(api, "Get an order").PathParameters.All(parameter => parameter.Value != "{{orderId}}"))
         {
             var get = await GuideTabAsync(api, "Get an order");
-            get.PathParameters.Rows.First(row => row.Key == "id").Value = "{{orderId}}";
+            get.Address.PathParameters.Rows.First(row => row.Key == "id").Value = "{{orderId}}";
             await api.SaveTabAsync(get, saveAs: false);
         }
         await Idle();

@@ -9,32 +9,66 @@ namespace WpfStudio.Core.Text;
 /// members are looked at. Of a conditional block only one branch is read, see <see cref="IsAssumedTrue"/>.
 /// </para>
 /// </summary>
-public static class CSharpDeclarations
+public static partial class CSharpDeclarations
 {
     /// <summary>The offsets at which the declarations start, attributes included, in the order of the text.</summary>
     /// <param name="text">The file.</param>
     /// <param name="limit">How many to look for.</param>
-    public static IReadOnlyList<int> Find(string text, int limit = int.MaxValue)
+    public static IReadOnlyList<int> Find(string text, int limit = int.MaxValue) => [.. FindSpans(text, limit).Select(found => found.Start)];
+
+    /// <summary>
+    /// Where the declarations start and end, in the order of the text. The end is after the last brace or semicolon. A type whose
+    /// closing brace was not read, because it is missing or the limit came first, goes on to the end of the file.
+    /// </summary>
+    /// <param name="text">The file.</param>
+    /// <param name="limit">How many to look for.</param>
+    public static IReadOnlyList<(int Start, int End)> FindSpans(string text, int limit = int.MaxValue)
     {
-        var found = new List<int>();
+        var found = new List<(int Start, int End)>();
         var scanner = new Scanner(text);
-        // Whether each open brace is the body of a type. The others still open are namespaces.
-        var bodies = new Stack<bool>();
+        // Whether each open brace is the body of a type, and which of those found that is. The others still open are namespaces.
+        var bodies = new Stack<(bool IsType, int? Found)>();
         while (found.Count < limit && scanner.Read())
         {
-            if (scanner.Is('}')) { bodies.TryPop(out _); continue; }
+            if (scanner.Is('}'))
+            {
+                if (bodies.TryPop(out var closed) && closed.Found is { } type) found[type] = (found[type].Start, scanner.End);
+                continue;
+            }
             if (scanner.Is(';')) continue;
             int start = scanner.Start;
-            switch (ReadHeader(ref scanner, inType: bodies.TryPeek(out var isType) && isType))
+            switch (ReadHeader(ref scanner, inType: bodies.TryPeek(out var body) && body.IsType))
             {
-                case Header.Counted: found.Add(start); break;
-                case Header.CountedType: found.Add(start); bodies.Push(true); break;
-                case Header.ExtensionBlock: bodies.Push(true); break;
-                case Header.Namespace: bodies.Push(false); break;
+                case Header.Counted:
+                    found.Add((start, scanner.End));
+                    break;
+                case Header.CountedType:
+                    bodies.Push((true, found.Count));
+                    found.Add((start, text.Length));
+                    break;
+                case Header.ExtensionBlock:
+                    bodies.Push((true, null));
+                    break;
+                case Header.Namespace:
+                    bodies.Push((false, null));
+                    break;
             }
         }
         return found;
     }
+
+    /// <summary>
+    /// Where the string or character on a line starts and ends that holds an offset, prefix and quotes included, or null. What is
+    /// written in braces in an interpolated string belongs to it, other strings among them.
+    /// </summary>
+    /// <param name="lineStart">Where the line starts, which must not be in a string.</param>
+    public static (int Start, int End)? LiteralAround(string text, int lineStart, int offset) => new Scanner(text).LiteralAround(lineStart, offset);
+
+    /// <summary>Where an expression in an interpolated string ends, with its brace. It starts after the opening one.</summary>
+    public static int HoleEnd(string text, int start) => new Scanner(text).SkipHole(start);
+
+    /// <summary>The next offset that is neither white space nor in a comment.</summary>
+    public static int NextCode(string text, int offset) => new Scanner(text).SkipTrivia(offset);
 
     private enum Header { Other, Counted, CountedType, ExtensionBlock, Namespace }
 
@@ -147,17 +181,21 @@ public static class CSharpDeclarations
         return off == negated;
     }
 
-    private ref struct Scanner(string text)
+    private ref struct Scanner(string text, int start = 0)
     {
         private readonly string _text = text;
-        private int _end;
+        private int _end = start;
         private char _before;
         private bool _wordBefore;
 
         /// <summary>Where the current token starts.</summary>
-        public int Start { get; private set; }
+        public int Start { get; private set; } = start;
+        /// <summary>Where the current token ends.</summary>
+        public readonly int End => _end;
         /// <summary>The current token when it is a keyword or a name; empty for punctuation, a literal and an escaped name.</summary>
         public readonly ReadOnlySpan<char> Word => Start < _text.Length && IsWordStart(_text[Start]) && _text[Start] != '@' ? _text.AsSpan(Start, _end - Start) : default;
+        /// <summary>The current token when it is a name, an escaped one without its @; empty otherwise.</summary>
+        public readonly string Name => Start < _text.Length && IsWordStart(_text[Start]) && !IsLiteralStart(Start) ? _text[Start.._end].TrimStart('@') : "";
         public readonly bool Is(char punctuation) => _end == Start + 1 && _text[Start] == punctuation;
         public readonly bool IsArrow => _end == Start + 2 && _text[Start] == '=' && _text[Start + 1] == '>';
         public readonly bool IsModifier => Word is "public" or "private" or "protected" or "internal" or "static" or "sealed" or "abstract" or "partial"
@@ -283,7 +321,7 @@ public static class CSharpDeclarations
             return end < 0 ? _text.Length : end;
         }
 
-        private readonly int SkipTrivia(int index)
+        public readonly int SkipTrivia(int index)
         {
             while (index < _text.Length)
             {
@@ -345,6 +383,22 @@ public static class CSharpDeclarations
             return At(index) is '"' or '\'';
         }
 
+        public readonly (int Start, int End)? LiteralAround(int index, int offset)
+        {
+            while (index < offset)
+            {
+                if (IsLiteralStart(index))
+                {
+                    int end = SkipLiteral(index);
+                    if (end > offset) return (index, end);
+                    index = end;
+                }
+                else if (_text[index] == '/' && At(index + 1) is '/' or '*') index = SkipTrivia(index);
+                else index++;
+            }
+            return null;
+        }
+
         private readonly int SkipLiteral(int index)
         {
             int dollars = 0;
@@ -387,7 +441,7 @@ public static class CSharpDeclarations
         }
 
         /// <summary>Past the expression in an interpolated string and the brace that closes it.</summary>
-        private readonly int SkipHole(int index)
+        public readonly int SkipHole(int index)
         {
             for (int depth = 1; index < _text.Length;)
             {

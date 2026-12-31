@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
@@ -13,6 +14,7 @@ namespace WpfStudio.App.Features.Documents;
 /// <summary>
 /// Shows a <see cref="DocumentPreviewViewModel"/>'s Markdown as a page. While the text is edited only the blocks that
 /// changed are built again, so the page neither flickers nor loses its place, and it scrolls along with the editor.
+/// A page is built from its top in short steps with room for input between them: a long file takes most of a second.
 /// </summary>
 public partial class MarkdownView : UserControl
 {
@@ -21,8 +23,14 @@ public partial class MarkdownView : UserControl
     private static readonly DependencyPropertyKey PageWidthPropertyKey = DependencyProperty.RegisterReadOnly(nameof(PageWidth), typeof(double), typeof(MarkdownView), new PropertyMetadata(600.0));
     public static readonly DependencyProperty PageWidthProperty = PageWidthPropertyKey.DependencyProperty;
 
-    /// <summary>What is on the page: for every block of the document, the element it became.</summary>
+    /// <summary>How long one step of building a page may take before the window gets its turn. Laying out what it made takes several times as long.</summary>
+    private static readonly TimeSpan Step = TimeSpan.FromMilliseconds(5);
+    /// <summary>The blocks of the first step, about what one screen shows, whatever they take: the page does not open empty.</summary>
+    private const int FirstBlocks = 16;
+    /// <summary>What is on the page: for every block of the document, or as many as are built so far, the element it became.</summary>
     private readonly List<Block> _blocks = [];
+    /// <summary>The next step of building the page, while it is not complete.</summary>
+    private DispatcherOperation? _building;
     private MarkdownDocument _shown = MarkdownDocument.Empty;
     private MarkdownRenderer? _renderer;
     private DocumentPreviewViewModel? _preview;
@@ -61,6 +69,9 @@ public partial class MarkdownView : UserControl
                 previous.ScrollOffset = _isPlaced && double.IsFinite(_place) ? _place : Scroller?.VerticalOffset ?? 0;
             }
             _preview = preview;
+            _building?.Abort();
+            _building = null;
+            Viewer.Opacity = 1;
             Page.Blocks.Clear(); _blocks.Clear(); _shown = MarkdownDocument.Empty; _renderer = null;
             _place = 0; _isPlaced = true;
             if (preview is not null)
@@ -87,7 +98,17 @@ public partial class MarkdownView : UserControl
     private void Update()
     {
         if (_preview?.Markdown is not { } document || _renderer is not { } renderer || ReferenceEquals(document, _shown)) return;
-        var isFirst = _blocks.Count == 0;
+        if (_blocks.Count == 0)
+        {
+            _shown = document;
+            if (document.Blocks.Count == 0) return;
+            Build(count: FirstBlocks);
+            // Until the place it was left at is there, the page would be seen sliding down to it.
+            if (_building is not null && (_preview.Mode == DocumentLayout.Split ? _observed is { VerticalOffset: > 0 } : _preview.ScrollOffset > 0)) Viewer.Opacity = 0;
+            RestoreScrollSoon();
+            return;
+        }
+        BuildRest();
         int start = 0, end = 0;
         // A link definition can change any paragraph, so after one changed nothing is known to look the same.
         if (document.References == _shown.References)
@@ -102,7 +123,31 @@ public partial class MarkdownView : UserControl
         if (start < _blocks.Count) foreach (var block in added) Page.Blocks.InsertBefore(_blocks[start], block); else Page.Blocks.AddRange(added);
         _blocks.InsertRange(start, added);
         _shown = document;
-        if (isFirst && _blocks.Count > 0) RestoreScrollSoon();
+    }
+
+    /// <summary>Adds the next blocks to the end of the page: at least so many, and more until the step is over.</summary>
+    private void Build(int count)
+    {
+        _building = null;
+        if (_renderer is not { } renderer) return;
+        var clock = Stopwatch.StartNew();
+        for (int added = 0; _blocks.Count < _shown.Blocks.Count && (added < count || clock.Elapsed < Step); added++)
+        {
+            var block = renderer.Create(_shown.Blocks[_blocks.Count]);
+            Page.Blocks.Add(block);
+            _blocks.Add(block);
+        }
+        // Background comes after input and after the layout of what was added.
+        if (_blocks.Count < _shown.Blocks.Count) _building = Dispatcher.BeginInvoke(DispatcherPriority.Background, () => Build(count: 1));
+        else if (Viewer.Opacity < 1) _ = Dispatcher.BeginInvoke(DispatcherPriority.Background, () => Viewer.Opacity = 1);
+    }
+
+    /// <summary>Completes the page at once, for what needs all of it.</summary>
+    private void BuildRest()
+    {
+        if (_building is not { } next) return;
+        next.Abort();
+        Build(count: int.MaxValue);
     }
 
     /// <summary>The text's width is the view's, less the page's margins and its scroll bar.</summary>
@@ -123,7 +168,9 @@ public partial class MarkdownView : UserControl
     private void Place(double offset)
     {
         _place = Math.Max(0, offset); _isPlaced = true;
-        Scroller?.ScrollToVerticalOffset(_place);
+        if (Scroller is not { } scroller) return;
+        scroller.ScrollToVerticalOffset(_place);
+        if (_place <= scroller.ScrollableHeight) Viewer.Opacity = 1;
     }
 
     /// <summary>Pictures arrive after the text and make the page longer, above the place it was put at or before there was room for it.</summary>
@@ -137,7 +184,7 @@ public partial class MarkdownView : UserControl
         }
         else if (!_isPlaced) return;
         else if (preview.Mode == DocumentLayout.Split) FollowEditorSoon();
-        else if (args.VerticalOffset < _place) scroller.ScrollToVerticalOffset(_place);
+        else if (args.VerticalOffset < _place) Place(_place);
     }
 
     private void EditorScrolled(object? sender, EventArgs args) => FollowEditorSoon();
@@ -166,6 +213,8 @@ public partial class MarkdownView : UserControl
         if (view.GetDocumentLineByVisualTop(at) is not { } beside) return;
         var line = beside.LineNumber + Math.Clamp((at - view.GetVisualTopByDocumentLine(beside.LineNumber)) / view.DefaultLineHeight, 0, 1);
         var index = IndexOfLine(line);
+        // Not built yet. The page grows by it, and that asks again.
+        if (index >= _blocks.Count) return;
         var (above, aboveLine) = index < 0 ? (0.0, 1.0) : (Top(index, scroller), _shown.Blocks[index].Line);
         var (below, belowLine) = index + 1 < _blocks.Count ? (Top(index + 1, scroller), _shown.Blocks[index + 1].Line) : (scroller.ExtentHeight, source.LineCount + 1);
         if (double.IsNaN(above) || double.IsNaN(below)) return;
@@ -192,6 +241,7 @@ public partial class MarkdownView : UserControl
     {
         if (Scroller is not { } scroller) return;
         if (anchor is "" or "top") { Place(0); return; }
+        BuildRest();
         for (var index = 0; index < _blocks.Count; index++)
             if (_shown.Blocks[index] is MarkdownHeading heading && heading.Anchor == anchor)
             {

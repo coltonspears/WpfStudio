@@ -32,6 +32,13 @@ public sealed partial class WorkspaceEngine
         return affected;
     }
 
+    /// <summary>
+    /// A name that no XAML, resource key or generated member can hold, so that a rename has nothing to warn about: a local, a parameter,
+    /// or a private field or method. One with an attribute may have a property or command generated from its name.
+    /// </summary>
+    internal static bool IsOnlyNamedInCode(ISymbol symbol) => IsLocalToABody(symbol) || symbol is IParameterSymbol
+        || symbol is IFieldSymbol or IMethodSymbol && symbol.DeclaredAccessibility == Accessibility.Private && symbol.GetAttributes().IsEmpty;
+
     /// <summary>A local variable, local function, label or range variable, or a parameter of a lambda or local function: nothing outside its body can name it.</summary>
     internal static bool IsLocalToABody(ISymbol symbol) => symbol switch
     {

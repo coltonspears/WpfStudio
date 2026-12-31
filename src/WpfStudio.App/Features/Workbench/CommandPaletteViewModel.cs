@@ -74,13 +74,17 @@ public sealed partial class CommandPaletteViewModel : ObservableObject, IDisposa
         PaletteMode.Commands => "Commands", PaletteMode.Symbols => "Symbols", PaletteMode.Outline => "File structure", PaletteMode.Recent => "Recent files", PaletteMode.Line => "Go to line", PaletteMode.Locations => "Recent locations", _ => "Files"
     };
     [ObservableProperty] public partial PaletteEntry? Selected { get; set; }
+    /// <summary>What an empty list says: that nothing matches, or that nothing was looked for yet.</summary>
+    [ObservableProperty]
+    public partial string EmptyText { get; private set; } = NoMatches;
+    private const string NoMatches = "No matches";
     public string Placeholder => Mode switch
     {
         PaletteMode.Commands => "Type a command name",
         PaletteMode.Recent => "Go to a file used recently",
         PaletteMode.Line => "A line, line:column, or +n and -n lines from here",
         PaletteMode.Locations => "Go to a place edited or visited recently",
-        _ => "Go to file by name — # for a type or member, @ for this file's members, : for a line, > to run a command"
+        _ => "File name · # type or member · @ in this file · : line · > command"
     };
     partial void OnQueryChanged(string value) { if (!_opening) Refresh(); }
 
@@ -119,6 +123,7 @@ public sealed partial class CommandPaletteViewModel : ObservableObject, IDisposa
     public void Refresh()
     {
         Results.Clear();
+        EmptyText = NoMatches;
         var query = Query.TrimStart();
         if (_locationsOnly) { EndLinePreview(); Mode = PaletteMode.Locations; RefreshLocations(query.Trim()); return; }
         Mode = query.Length == 0 ? _recentOnly ? PaletteMode.Recent : PaletteMode.Files : query[0] switch
@@ -220,7 +225,12 @@ public sealed partial class CommandPaletteViewModel : ObservableObject, IDisposa
         _symbolSearch?.Cancel(); _symbolSearch?.Dispose();
         _symbolSearch = new();
         Results.Clear(); Selected = null;
-        if (query.Length == 0) return;
+        if (query.Length == 0)
+        {
+            EmptyText = "Type part of the name of a type or member";
+            return;
+        }
+        EmptyText = "Searching…";
         SearchSymbolsAsync(query, _symbolSearch.Token).Forget();
     }
     private async Task SearchSymbolsAsync(string query, CancellationToken token)
@@ -228,15 +238,23 @@ public sealed partial class CommandPaletteViewModel : ObservableObject, IDisposa
         try
         {
             await Task.Delay(150, token); // Coalesce keystrokes into one worker query.
-            if (!_host.IsSymbolSearchAvailable) { _host.ReportStatus("Symbol search needs the language worker. Open a solution or restart the language service."); return; }
+            if (!_host.IsSymbolSearchAvailable)
+            {
+                EmptyText = "Symbol search needs the language worker. Open a solution or restart the language service.";
+                return;
+            }
             var results = await _host.SearchSymbolsAsync(query, token);
             if (token.IsCancellationRequested || !IsOpen) return;
             Results.Clear();
+            EmptyText = NoMatches;
             foreach (var result in results) Results.Add(SymbolEntry(result));
             Selected = Results.FirstOrDefault();
         }
         catch (OperationCanceledException) { }
-        catch (Exception ex) { if (!token.IsCancellationRequested) _host.ReportStatus("Symbol search: " + ex.Message); }
+        catch (Exception ex)
+        {
+            if (!token.IsCancellationRequested) EmptyText = "Symbol search: " + ex.Message;
+        }
     }
     private PaletteEntry SymbolEntry(SymbolSearchResult result)
     {

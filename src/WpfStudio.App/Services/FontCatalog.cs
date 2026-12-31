@@ -1,9 +1,9 @@
-using System.Globalization;
 using System.Windows;
-using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
+using WpfStudio.App.Features.EditorFonts;
 using WpfStudio.Contracts;
 using WpfStudio.Core;
+using WpfStudio.Core.ChoiceInputs;
 
 namespace WpfStudio.App.Services;
 
@@ -14,18 +14,33 @@ namespace WpfStudio.App.Services;
 public sealed class FontCatalog : ObservableObject
 {
     private bool _listingFamilies;
+    private FontListing _listing = FontListing.Empty;
+
+    /// <summary>
+    /// The names of <see cref="Choices"/>, for a list that needs no more than those.
+    /// </summary>
     public IReadOnlyList<string> Families
     {
         get
         {
-            if (field is null && !_listingFamilies)
-            {
-                _listingFamilies = true;
-                LoadFamiliesAsync().Forget();
-            }
+            StartListing();
+
             return field ?? [];
         }
         private set;
+    }
+
+    /// <summary>
+    /// The installed fonts with what a list says about each. It fills in as <see cref="Families"/> does, and with it.
+    /// </summary>
+    public IReadOnlyList<FontChoice> Choices
+    {
+        get
+        {
+            StartListing();
+
+            return _listing.Choices;
+        }
     }
 
     /// <summary>
@@ -34,45 +49,52 @@ public sealed class FontCatalog : ObservableObject
     /// </summary>
     public IReadOnlyCollection<string> Names { get; private set; } = [];
 
+    /// <summary>
+    /// The installed font that <paramref name="value"/>, a name or a list of names, is drawn with; null when none of them is installed
+    /// or the fonts have not been read yet.
+    /// </summary>
+    public FontChoice? Find(string? value) =>
+        ChoiceInputFonts
+            .Families(value)
+            .Select(name => _listing.ByName.GetValueOrDefault(name))
+            .FirstOrDefault(choice => choice is not null);
+
+    private void StartListing()
+    {
+        if (_listingFamilies)
+        {
+            return;
+        }
+
+        _listingFamilies = true;
+        LoadFamiliesAsync().Forget();
+    }
+
     private async Task LoadFamiliesAsync()
     {
         IReadOnlyList<string> families;
-        IReadOnlyCollection<string> names = [];
-        try { (families, names) = await Task.Run(ListFamilies).ConfigureAwait(false); }
-        catch (Exception) { families = [EditorSettings.DefaultFontFamily]; } // The settings page only needs something to offer.
-        Names = names;
-        Families = families;
-        // Not through the first reader's dispatcher: that reader may be on a thread that never runs one.
-        if (Application.Current?.Dispatcher is { } ui) _ = ui.BeginInvoke(() => OnPropertyChanged(nameof(Families)));
-        else OnPropertyChanged(nameof(Families));
-    }
 
-    private static (IReadOnlyList<string> Families, IReadOnlyCollection<string> Names) ListFamilies()
-    {
-        var language = System.Windows.Markup.XmlLanguage.GetLanguage(CultureInfo.CurrentUICulture.IetfLanguageTag);
-        var families = new List<(string Name, bool Monospace)>();
-        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var family in Fonts.SystemFontFamilies)
-        {
-            var name = family.FamilyNames.TryGetValue(language, out var localized) ? localized : family.Source;
-            families.Add((name, IsMonospace(family)));
-            names.Add(name); names.Add(family.Source);
-            foreach (var other in family.FamilyNames.Values) names.Add(other);
-        }
-        return (families.DistinctBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
-            .OrderBy(item => item.Monospace ? 0 : 1).ThenBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase).Select(item => item.Name).ToArray(), names);
-    }
-
-    private static bool IsMonospace(FontFamily family)
-    {
         try
         {
-            var typeface = family.GetTypefaces().FirstOrDefault(face => face.Style == FontStyles.Normal && face.Weight == FontWeights.Normal) ?? family.GetTypefaces().FirstOrDefault();
-            if (typeface is null || !typeface.TryGetGlyphTypeface(out var glyphs)) return false;
-            double Width(char character) => glyphs.CharacterToGlyphMap.TryGetValue(character, out var glyph) ? glyphs.AdvanceWidths[glyph] : -1;
-            var narrow = Width('i');
-            return narrow > 0 && Math.Abs(narrow - Width('W')) < 0.001 && Math.Abs(narrow - Width('.')) < 0.001;
+            _listing = await Task.Run(InstalledFonts.Read).ConfigureAwait(false);
+            families = [.. _listing.Choices.Select(choice => choice.Name)];
         }
-        catch (Exception exception) when (exception is ArgumentException or System.IO.IOException or UnauthorizedAccessException) { return false; }
+        catch (Exception)
+        {
+            // The settings page only needs something to offer.
+            families = [EditorSettings.DefaultFontFamily];
+        }
+
+        Names = [.. _listing.ByName.Keys];
+        Families = families;
+        // Not through the first reader's dispatcher: that reader may be on a thread that never runs one.
+        if (Application.Current?.Dispatcher is { } ui)
+        {
+            _ = ui.BeginInvoke(() => OnPropertyChanged(nameof(Families)));
+        }
+        else
+        {
+            OnPropertyChanged(nameof(Families));
+        }
     }
 }

@@ -191,7 +191,9 @@ public sealed class WorkbenchTests
     {
         Assert.NotEmpty(ReleaseNoteCatalog.All);
         Assert.All(ReleaseNoteCatalog.All, note => Assert.NotEmpty(note.Highlights));
-        Assert.Equal("Unreleased", ReleaseNoteCatalog.All[0].Date);
+        // Every entry says when, so the list tells what is new since the version someone had.
+        Assert.All(ReleaseNoteCatalog.All, note => Assert.True(DateOnly.TryParseExact(note.Date, "yyyy-MM-dd", out _), note.Title));
+        Assert.Equal(ReleaseNoteCatalog.All.Select(note => note.Date).OrderDescending(StringComparer.Ordinal), ReleaseNoteCatalog.All.Select(note => note.Date));
     }
 
     [Fact]

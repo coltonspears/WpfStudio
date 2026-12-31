@@ -17,6 +17,8 @@ public enum PasteAsKind
     Path,
     /// <summary>C# classes for a JSON sample.</summary>
     JsonClasses,
+    /// <summary>C# classes for an XML sample.</summary>
+    XmlClasses,
 }
 
 /// <summary>The kinds of file Paste as tells apart.</summary>
@@ -43,13 +45,14 @@ public static class PasteAsConversion
         PasteAsKind.Comment => "Comment",
         PasteAsKind.Path => "Path as a C# string or a pack URI",
         PasteAsKind.JsonClasses => "JSON as C# classes",
+        PasteAsKind.XmlClasses => "XML as C# classes",
         _ => kind.ToString(),
     };
 
     /// <summary>Whether the conversion makes sense in a file of this language.</summary>
     public static bool IsOffered(PasteAsKind kind, PasteAsLanguage language) => kind switch
     {
-        PasteAsKind.CSharpString or PasteAsKind.VerbatimString or PasteAsKind.RawString or PasteAsKind.JsonClasses => language == PasteAsLanguage.CSharp,
+        PasteAsKind.CSharpString or PasteAsKind.VerbatimString or PasteAsKind.RawString or PasteAsKind.JsonClasses or PasteAsKind.XmlClasses => language == PasteAsLanguage.CSharp,
         PasteAsKind.XmlEscaped => language is PasteAsLanguage.Xaml or PasteAsLanguage.Xml,
         PasteAsKind.Comment => language is PasteAsLanguage.CSharp or PasteAsLanguage.Xaml or PasteAsLanguage.Xml,
         PasteAsKind.Path => language is PasteAsLanguage.CSharp or PasteAsLanguage.Xaml,

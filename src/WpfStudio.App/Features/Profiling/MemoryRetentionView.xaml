@@ -43,7 +43,7 @@
    <TextBlock Grid.Row="1" Text="Building the dominator tree…" Style="{StaticResource Note}" Margin="14,6" Visibility="{Binding IsLoadingDominators, Converter={StaticResource BooleanToVisibility}}"/>
   </Grid>
 
-  <GridSplitter Grid.Column="1" Style="{StaticResource SplitterH}"/>
+  <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch"/>
 
   <Grid Grid.Column="2">
    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>

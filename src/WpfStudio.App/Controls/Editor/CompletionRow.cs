@@ -29,7 +29,10 @@ internal abstract class CompletionRow(FrameworkElement resources, string label, 
     public ImageSource? Image => null;
     public virtual string Text => label;
     public virtual object Content => label;
-    public abstract object? Description { get; }
+    // AvalonEdit would open its own tooltip for it at once; CompletionDetails shows the details instead.
+    object? ICompletionData.Description => null;
+    /// <summary>What the card beside the list shows: an element, or a text.</summary>
+    public abstract object? Details { get; }
     public virtual double Priority => 0;
     public abstract void Complete(TextArea textArea, ISegment completionSegment, EventArgs insertionRequestEventArgs);
 

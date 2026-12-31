@@ -41,7 +41,7 @@
       <Style.Triggers>
         <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="True">
           <Setter Property="Visibility" Value="Visible" />
-          <Setter Property="ContentTemplate"><Setter.Value><DataTemplate><ProgressBar Style="{StaticResource ActivityBar}" /></DataTemplate></Setter.Value></Setter>
+          <Setter Property="ContentTemplate"><Setter.Value><DataTemplate><ProgressBar AutomationProperties.Name="Rendering" Style="{StaticResource ActivityBar}" /></DataTemplate></Setter.Value></Setter>
         </DataTrigger>
       </Style.Triggers>
     </Style>

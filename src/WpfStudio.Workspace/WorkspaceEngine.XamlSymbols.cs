@@ -197,9 +197,9 @@ public sealed partial class WorkspaceEngine
                 // during review must not introduce an unseen reference silently.
                 edits[first.Path] = new(first.Path, first.Version, replacements, TextHash(first.Text));
             }
-            snapshot.Warnings.Add("Only verified XAML binding property segments and event handler values are updated. Review dynamic bindings, resource keys, x:Class, generated markup and reflection/string references.");
+            if (!IsOnlyNamedInCode(symbol)) snapshot.Warnings.Add("Only verified XAML binding property segments and event handler values are updated. Review dynamic bindings, resource keys, x:Class, generated markup and reflection/string references.");
         }
-        else snapshot.Warnings.Add("This symbol uses C# rename only. XAML type names, x:Class, namescopes, resource keys and reflection/string references are not updated.");
+        else if (!IsOnlyNamedInCode(symbol)) snapshot.Warnings.Add("This symbol uses C# rename only. XAML type names, x:Class, namescopes, resource keys and reflection/string references are not updated.");
         var apiChanges = await PublicSurface.ChangedAsync(snapshot.Solution, changed, token).ConfigureAwait(false);
         EnsureSymbolSnapshotCurrent(snapshot);
         return new(edits.Values.ToArray(), BoundedWarnings(snapshot.Warnings), ApiChanges: apiChanges);

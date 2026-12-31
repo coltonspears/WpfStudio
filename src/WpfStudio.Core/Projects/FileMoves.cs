@@ -63,6 +63,9 @@ public static class FileMoves
             .OrderBy(sibling => sibling, StringComparer.OrdinalIgnoreCase).ToArray();
     }
 
+    private static bool IsCompanion(string owner, string candidate) => string.Equals(Path.GetDirectoryName(owner), Path.GetDirectoryName(candidate), StringComparison.OrdinalIgnoreCase)
+        && CompanionSuffix(Path.GetFileName(owner), Path.GetFileName(candidate)) is not null;
+
     /// <summary>What a companion's name adds to its owner's stem (<c>.xaml.cs</c>, <c>.Designer.cs</c>); null when the file is no companion of the owner.</summary>
     private static string? CompanionSuffix(string ownerName, string candidateName)
     {
@@ -111,8 +114,8 @@ public static class FileMoves
     {
         destinationDirectory = Path.TrimEndingDirectorySeparator(Path.GetFullPath(destinationDirectory));
         var named = sources.Select(source => Path.TrimEndingDirectorySeparator(Path.GetFullPath(source))).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-        // What lies inside a folder that is going anyway goes with the folder.
-        var requested = named.Where(source => !named.Any(other => disk.DirectoryExists(other) && IsUnder(source, other))).ToArray();
+        // What lies inside a folder that is going anyway goes with the folder, and a code-behind with its window, under its name.
+        var requested = named.Where(source => !named.Any(other => disk.DirectoryExists(other) ? IsUnder(source, other) : IsCompanion(other, source))).ToArray();
         var moves = new List<FileMove>();
         foreach (var source in requested)
         {
@@ -122,7 +125,7 @@ public static class FileMoves
                 return FileMovePlan.Refused($"{Path.GetFileName(source)} cannot be {(copy ? "copied" : "moved")} into itself.");
             var here = string.Equals(Path.GetDirectoryName(source), destinationDirectory, StringComparison.OrdinalIgnoreCase);
             if (here && !copy) continue;
-            var group = isDirectory ? [] : Companions(source, disk).Where(companion => !requested.Contains(companion, StringComparer.OrdinalIgnoreCase)).ToArray();
+            var group = isDirectory ? [] : Companions(source, disk);
             if (here)
             {
                 moves.AddRange(DuplicateMoves(source, isDirectory, group, disk, moves, destinationDirectory));

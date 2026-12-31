@@ -19,6 +19,33 @@ public sealed class CSharpDeclarationTests
     }
 
     [Fact]
+    public void ADeclarationEndsAfterItsLastBraceOrSemicolon()
+    {
+        const string Text = """
+            namespace App
+            {
+                class Outer
+                {
+                    int Size { get; set; } = 3;
+                    enum Kind { A }
+                    class Inner { void Run() { } }
+                    int Twice => 2 * Size;
+                }
+                delegate void Handler();
+            }
+            """;
+        var found = CSharpDeclarations.FindSpans(Text).Select(span => Text[span.Start..span.End]).ToArray();
+        Assert.Equal(["int Size { get; set; } = 3;", "enum Kind { A }", "class Inner { void Run() { } }", "void Run() { }", "int Twice => 2 * Size;", "delegate void Handler();"], found[1..]);
+        Assert.StartsWith("class Outer", found[0], StringComparison.Ordinal);
+        Assert.EndsWith("Size;\n    }", found[0].ReplaceLineEndings("\n"), StringComparison.Ordinal);
+
+        // Without its brace, or when the limit comes first, a type goes on to the end.
+        const string Open = "class Outer { void Run() { }";
+        Assert.Equal([(0, Open.Length), (14, Open.Length)], CSharpDeclarations.FindSpans(Open));
+        Assert.Equal([(0, Open.Length)], CSharpDeclarations.FindSpans(Open, 1));
+    }
+
+    [Fact]
     public void TypesAndTheirMembersAreFound() => AssertMarked("""
         using System;
         [assembly: CLSCompliant(false)]

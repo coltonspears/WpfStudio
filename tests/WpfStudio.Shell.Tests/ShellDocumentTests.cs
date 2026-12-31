@@ -215,6 +215,22 @@ public sealed class ShellDocumentTests
     }
 
     [Fact]
+    public async Task LinesGoBackWithTheEditsThatAreDiscardedOnClosing()
+    {
+        await using var test = new ShellTestContext();
+        var path = await test.CreateFileAsync("Lines.cs", "class A\n{\n    int a;\n}\n");
+        await test.Shell.OpenDocumentAsync(path);
+        await test.Shell.Debugger.ToggleBreakpointAsync(path, 3);
+        var state = test.Shell.ActiveDocument!.State;
+        state.Content = "// one\n// two\n" + state.Content;
+        var breakpoint = Assert.Single(test.Shell.Debugger.Breakpoints);
+        Assert.Equal(5, breakpoint.Line);
+        test.Dialogs.SaveDecisions.Enqueue(SaveDecision.Discard);
+        Assert.True(await test.Shell.TryCloseAsync());
+        Assert.Equal(3, breakpoint.Line);
+    }
+
+    [Fact]
     public async Task SqlSaveDuringShutdownWritesThePendingQuery()
     {
         await using var test = new ShellTestContext();

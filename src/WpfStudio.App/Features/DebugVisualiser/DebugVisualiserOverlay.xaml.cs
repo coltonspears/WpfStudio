@@ -56,7 +56,7 @@ public static class DebugVisualiserEditor
         if (!(bool)editor.GetValue(SearchInstalledProperty))
         {
             editor.SetValue(SearchInstalledProperty, true);
-            ICSharpCode.AvalonEdit.Search.SearchPanel.Install(editor);
+            Controls.Editor.EditorFind.Install(editor.TextArea);
         }
         var text = args.NewValue as string ?? "";
         if (editor.Text == text) return;

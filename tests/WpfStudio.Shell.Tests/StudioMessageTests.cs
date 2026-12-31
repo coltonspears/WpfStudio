@@ -177,13 +177,19 @@ public sealed class StudioMessageTests
         var shell = test.Shell;
         var path = await test.CreateFileAsync("Frame.cs", "class Frame { }\n\n\n");
         await test.CreateFileAsync("Other.cs", "class Other { }");
-        shell.Debugger.Breakpoints.Add(new() { Path = path, Line = 2 });
+        shell.Debugger.Breakpoints.Add(new() { Path = path, Line = 3 });
         shell.Debugger.SelectedBreakpoint = shell.Debugger.Breakpoints[0];
 
-        shell.Debugger.NavigateBreakpointCommand.Execute(null);
+        shell.Debugger.IsStopped = true;
+        shell.Debugger.SelectedFrame = new(1, "Frame.Run", path, 2);
         using var patience = new CancellationTokenSource(TimeSpan.FromMinutes(1));
         while (shell.ActiveDocument?.ExecutionLine != 2) await Task.Delay(10, patience.Token);
         Assert.Equal(path, shell.ActiveDocument.State.Path);
+
+        // A look at a breakpoint is not where the program is.
+        shell.Debugger.NavigateBreakpointCommand.Execute(null);
+        while (shell.ActiveDocument.State.CaretLine != 3) await Task.Delay(10, patience.Token);
+        Assert.Equal(2, shell.ActiveDocument.ExecutionLine);
 
         await shell.CloseDocumentAsync(shell.ActiveDocument, discardChanges: true);
         await shell.DisposeAsync();

@@ -14,7 +14,6 @@ public sealed partial class EditorSurface
     private void AttachEditorConfig(EditorViewModel model)
     {
         model.PropertyChanged += EditorConfigChanged;
-        model.ApplyReplacementSteps = ApplyReplacementSteps;
         ApplyIndentation(model, model.Preferences);
     }
 

@@ -1,5 +1,6 @@
 using System.IO;
 using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
 using WpfStudio.Api.Export;
 using WpfStudio.Api.Import;
 using WpfStudio.Api.Models;
@@ -69,7 +70,11 @@ public sealed partial class ApiClientViewModel
         if (node.Request is null) { node.IsExpanded = !node.IsExpanded; return; }
         var open = Tabs.FirstOrDefault(tab => tab.SavedRequestId == node.Request.Id && tab.CollectionId == node.Collection.Id);
         if (open is not null) { SelectedTab = open; return; }
-        Open(new ApiRequestTabViewModel(this, ApiJson.Clone(node.Request), node.Collection.Id, node.Request.Id, isDirty: false));
+        Open(CreateTab(new OpenedRequest(ApiJson.Clone(node.Request))
+        {
+            CollectionId = node.Collection.Id,
+            SavedRequestId = node.Request.Id,
+        }));
     }
 
     // ------------------------------------------------------------------ creating
@@ -112,7 +117,11 @@ public sealed partial class ApiClientViewModel
         node.IsExpanded = true;
         await SaveCollectionAsync(node.Collection);
         RebuildTree();
-        Open(new ApiRequestTabViewModel(this, ApiJson.Clone(request), node.Collection.Id, request.Id, isDirty: false));
+        Open(CreateTab(new OpenedRequest(ApiJson.Clone(request))
+        {
+            CollectionId = node.Collection.Id,
+            SavedRequestId = request.Id,
+        }));
     }
 
     // ------------------------------------------------------------------ editing the tree
@@ -317,7 +326,11 @@ public sealed partial class ApiClientViewModel
         // Sends while the editor is open may capture values or renew the token; the editor's older copies must not undo that.
         var opened = ApiJson.Clone(collection);
         var (liveVariables, liveAuth) = (collection.Variables, collection.Auth);
-        var editor = new CollectionSettingsViewModel(collection, _proxy.Current, (settings, cancellationToken) => RequestTokenAsync(settings, null, collection, cancellationToken));
+        var editor = new CollectionSettingsViewModel(
+            new WeakReferenceMessenger(),
+            collection,
+            _proxy.Current,
+            (settings, cancellationToken) => RequestTokenAsync(settings, null, collection, cancellationToken));
         CollectionSettings = editor;
         var saved = await editor.Completion;
         CollectionSettings = null;

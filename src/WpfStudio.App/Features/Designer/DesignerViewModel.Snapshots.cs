@@ -47,6 +47,7 @@ public sealed partial class DesignerViewModel
         var settings = new SnapshotSettings(scenario?.Name ?? SnapshotSettings.DefaultScenario, width, height, Canvas.AutoSize, Mode,
             string.IsNullOrWhiteSpace(ViewTypeName) ? null : ViewTypeName, string.IsNullOrWhiteSpace(ApplicationResourcePath) ? null : ApplicationResourcePath,
             UseDesignTimeValues, InferDesignData);
-        return new(document.Path, document.Content, new(ProjectDirectory, AssemblyPath, _projectAssetsPath, _referenceResolver), settings, scenario, _symbols?.Paths);
+        Func<CancellationToken, Task<Contracts.PreviewReferenceSet>>? resolve = _referenceSource is { } source ? token => source.Resolve(false, token) : null;
+        return new(document.Path, document.Content, new(ProjectDirectory, AssemblyPath, _projectAssetsPath, resolve), settings, scenario, _symbols?.Paths);
     }
 }

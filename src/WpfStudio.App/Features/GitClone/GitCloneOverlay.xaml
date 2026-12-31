@@ -1,0 +1,88 @@
+<UserControl x:Class="WpfStudio.App.Features.GitClone.GitCloneOverlay"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:WpfStudio.App.Features.GitClone"
+             xmlns:c="clr-namespace:WpfStudio.App.Controls"
+             xmlns:b="clr-namespace:WpfStudio.App.Behaviors">
+  <!-- Clone a repository: the form, then the progress, then what to open. The DataContext is a GitCloneViewModel. -->
+  <Grid Background="{DynamicResource OverlayBrush}">
+    <Grid.InputBindings>
+      <KeyBinding Key="Escape" Command="{Binding CloseCommand}" />
+    </Grid.InputBindings>
+    <Border Style="{StaticResource OverlayCard}" MaxWidth="620" VerticalAlignment="Center" Margin="24" Padding="28,24" AutomationProperties.Name="Clone a repository">
+      <StackPanel>
+        <DockPanel Margin="0,0,0,16">
+          <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Close" Command="{Binding CloseCommand}" ToolTip="Close (Esc)" AutomationProperties.Name="Close" />
+          <c:Glyph DockPanel.Dock="Left" Kind="Git" Width="18" Height="18" Margin="0,0,10,0" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
+          <TextBlock Text="Clone a repository" FontSize="20" FontWeight="SemiBold" TextOptions.TextFormattingMode="Ideal" VerticalAlignment="Center" />
+        </DockPanel>
+
+        <StackPanel Visibility="{Binding IsFormShown, Converter={StaticResource BooleanToVisibility}}">
+          <TextBlock Text="ADDRESS" Style="{StaticResource SectionLabel}" />
+          <TextBox Text="{Binding Address, UpdateSourceTrigger=PropertyChanged}" c:Ui.Placeholder="https://github.com/owner/repository or git@host:owner/repository" b:Interaction.FocusCaretEnd="True" AutomationProperties.Name="Address of the repository">
+            <TextBox.InputBindings>
+              <KeyBinding Key="Return" Command="{Binding CloneCommand}" />
+            </TextBox.InputBindings>
+          </TextBox>
+
+          <Grid Margin="0,14,0,0">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="3*" />
+              <ColumnDefinition Width="12" />
+              <ColumnDefinition Width="2*" />
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+              <TextBlock Text="CLONE INTO" Style="{StaticResource SectionLabel}" />
+              <DockPanel>
+                <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="FolderOpen" Command="{Binding BrowseCommand}" ToolTip="Choose the folder" AutomationProperties.Name="Choose the folder" Margin="6,0,0,0" />
+                <TextBox Text="{Binding ParentFolder, UpdateSourceTrigger=PropertyChanged}" ToolTip="{Binding ParentFolder}" AutomationProperties.Name="Folder to clone into" />
+              </DockPanel>
+            </StackPanel>
+            <StackPanel Grid.Column="2">
+              <TextBlock Text="NEW FOLDER" Style="{StaticResource SectionLabel}" />
+              <TextBox Text="{Binding FolderName, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Name of the new folder" />
+            </StackPanel>
+          </Grid>
+
+          <TextBlock Text="BRANCH" Style="{StaticResource SectionLabel}" Margin="0,14,0,6" />
+          <TextBox Text="{Binding Branch, UpdateSourceTrigger=PropertyChanged}" c:Ui.Placeholder="The repository's default branch" AutomationProperties.Name="Branch to check out" />
+          <CheckBox Content="Only the latest commit" IsChecked="{Binding LatestOnly}" Margin="0,12,0,0" ToolTip="Leaves the history out (--depth 1). Much smaller for a large repository; git fetch --unshallow brings the rest later." />
+          <CheckBox Content="Include submodules" IsChecked="{Binding Submodules}" Margin="0,6,0,0" ToolTip="Also clones the repositories this one refers to" />
+        </StackPanel>
+
+        <StackPanel Visibility="{Binding IsRunning, Converter={StaticResource BooleanToVisibility}}">
+          <TextBlock Text="{Binding Address}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+          <TextBlock Text="{Binding Target, StringFormat=into {0}}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" Margin="0,3,0,14" />
+          <ProgressBar Value="{Binding Percent, Mode=OneWay}" Maximum="100" Height="4" AutomationProperties.Name="Progress of the clone" />
+          <TextBlock Text="{Binding Stage}" Foreground="{DynamicResource MutedBrush}" Margin="0,8,0,0" TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+
+        <StackPanel Visibility="{Binding IsDone, Converter={StaticResource BooleanToVisibility}}">
+          <TextBlock Text="{Binding Target, StringFormat=Cloned into {0}}" FontWeight="SemiBold" TextWrapping="Wrap" />
+          <TextBlock Text="{Binding DoneText}" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,10" />
+          <ListBox ItemsSource="{Binding Found}" MaxHeight="320" b:Interaction.ActivateOnClick="True" b:Interaction.ActivateCommand="{Binding OpenFoundCommand}" AutomationProperties.Name="Solutions in the repository"
+                   Visibility="{Binding Found.Count, Converter={StaticResource Presence}, FallbackValue=Collapsed}">
+            <ListBox.ItemTemplate>
+              <DataTemplate DataType="{x:Type local:ClonedWorkspace}">
+                <DockPanel ToolTip="{Binding Path}">
+                  <c:StudioIcon Kind="Solution" Width="16" Height="16" Margin="0,0,8,0" />
+                  <TextBlock Text="{Binding Name}" />
+                  <TextBlock Text="{Binding Folder}" Foreground="{DynamicResource SubtleBrush}" FontSize="11" Margin="8,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                </DockPanel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </StackPanel>
+
+        <TextBlock Text="{Binding Error}" Foreground="{DynamicResource DangerBrush}" TextWrapping="Wrap" MaxHeight="160" Margin="0,12,0,0" Visibility="{Binding Error, Converter={StaticResource Presence}}" />
+
+        <DockPanel Margin="0,18,0,0" LastChildFill="True">
+          <Button DockPanel.Dock="Right" Style="{StaticResource AccentButton}" c:Ui.Icon="Git" Content="Clone" Command="{Binding CloneCommand}" Margin="8,0,0,0" Visibility="{Binding IsFormShown, Converter={StaticResource BooleanToVisibility}}" />
+          <Button DockPanel.Dock="Right" Content="Cancel" Command="{Binding StopCommand}" ToolTip="Stop, and remove what was cloned so far" Visibility="{Binding IsRunning, Converter={StaticResource BooleanToVisibility}}" />
+          <Button DockPanel.Dock="Right" Content="Show in File Explorer" c:Ui.Icon="FolderOpen" Command="{Binding ShowFolderCommand}" Visibility="{Binding IsDone, Converter={StaticResource BooleanToVisibility}}" />
+          <TextBlock Text="{Binding Problem}" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" TextWrapping="Wrap" />
+        </DockPanel>
+      </StackPanel>
+    </Border>
+  </Grid>
+</UserControl>

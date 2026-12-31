@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using WpfStudio.Api.Storage;
 using WpfStudio.App.Features.Agents;
+using WpfStudio.App.Features.Agents.Conversations;
 using WpfStudio.App.Features.Api;
 using WpfStudio.App.Features.DevOps;
 using WpfStudio.App.Features.Designer;
@@ -235,6 +236,7 @@ public static class StudioServices
         services.AddSingleton<AgentServices>();
         services.AddSingleton(sp => new WpfStudio.Core.Agents.AgentSettingsStore(DataDirectory(sp)));
         services.AddSingleton<IAgentProcessStarter, ConPtyAgentStarter>();
+        services.AddAgentConversations();
         services.AddSingleton<CodingAgentsViewModel>();
         return services;
     }
@@ -242,6 +244,7 @@ public static class StudioServices
     public static IServiceCollection AddShell(this IServiceCollection services)
     {
         services.AddSingleton<FontCatalog>();
+        services.AddSingleton<SpellChecker>();
         services.AddSingleton<EditorPreferences>();
         services.AddSingleton<SymbolPreferences>();
         services.AddSingleton(sp => new WorkspaceStateStore<UserTaskItem>("tasks", DataDirectory(sp)));

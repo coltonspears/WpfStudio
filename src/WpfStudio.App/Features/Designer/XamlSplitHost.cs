@@ -115,8 +115,7 @@ public sealed class XamlSplitHost : Grid
         Place(splitter, 1, stacked);
         splitter.Visibility = layout.Collapsed == SplitSide.None ? Visibility.Visible : Visibility.Collapsed;
         splitter.ResizeDirection = stacked ? GridResizeDirection.Rows : GridResizeDirection.Columns;
-        splitter.Margin = stacked ? new Thickness(0, -3, 0, -3) : new Thickness(-3, 0, -3, 0);
-        splitter.BorderThickness = stacked ? new Thickness(0, 3, 0, 3) : new Thickness(3, 0, 3, 0);
+        splitter.Margin = stacked ? new Thickness(0, -2, 0, -2) : new Thickness(-2, 0, -2, 0);
         splitter.Tag = (markupIndex, previewIndex, stacked);
     }
 
@@ -147,9 +146,8 @@ public sealed class XamlSplitHost : Grid
         var splitter = new GridSplitter
         {
             HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch,
-            ResizeBehavior = GridResizeBehavior.PreviousAndNext, BorderBrush = System.Windows.Media.Brushes.Transparent, Focusable = false
+            ResizeBehavior = GridResizeBehavior.PreviousAndNext, Focusable = false
         };
-        splitter.SetResourceReference(BackgroundProperty, "BorderBrush");
         SetZIndex(splitter, 1);
         AutomationProperties.SetName(splitter, "Split between the XAML and the preview");
         splitter.DragCompleted += SplitterDragCompleted;

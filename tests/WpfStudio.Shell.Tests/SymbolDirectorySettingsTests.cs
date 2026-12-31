@@ -165,14 +165,14 @@ public sealed class SymbolDirectorySettingsTests
 
         await test.Shell.OpenSettingsCommand.ExecuteAsync(ShellViewModel.SymbolsPage);
         Assert.Equal(ShellViewModel.SymbolsPage, test.Shell.SettingsPage);
-        await WaitUntilAsync(() => test.Shell.Symbols.Directories[1].IsMissing);
+        await UntilAsync(() => test.Shell.Symbols.Directories[1].IsMissing);
         Assert.False(test.Shell.Symbols.Directories[0].IsMissing);
 
         // The folder came back while another page was showing; returning to this one finds it.
         test.Shell.ShowSettingsPageCommand.Execute(ShellViewModel.AppearancePage);
         Directory.CreateDirectory(gone);
         test.Shell.ShowSettingsPageCommand.Execute(ShellViewModel.SymbolsPage);
-        await WaitUntilAsync(() => !test.Shell.Symbols.Directories[1].IsMissing);
+        await UntilAsync(() => !test.Shell.Symbols.Directories[1].IsMissing);
     }
 
     [Fact]
@@ -185,12 +185,5 @@ public sealed class SymbolDirectorySettingsTests
         await test.Shell.Palette.ExecuteCommand.ExecuteAsync(null);
         Assert.True(test.Shell.IsSettingsOpen);
         Assert.Equal(ShellViewModel.SymbolsPage, test.Shell.SettingsPage);
-    }
-
-    private static async Task WaitUntilAsync(Func<bool> condition)
-    {
-        var deadline = DateTime.UtcNow.AddSeconds(30);
-        while (!condition() && DateTime.UtcNow < deadline) await Task.Delay(20);
-        Assert.True(condition());
     }
 }

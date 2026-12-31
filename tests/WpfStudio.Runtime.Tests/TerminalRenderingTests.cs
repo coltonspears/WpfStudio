@@ -20,7 +20,7 @@ public sealed class TerminalRenderingTests
     /// </summary>
     private static DirectoryInfo OwnDataFolder() => Directory.CreateTempSubdirectory("WpfStudio.Terminal.");
     /// <summary>The browser lets go of its profile a moment after its last view closes. A folder it still holds after ten seconds is left to the temporary folder's own clean-up.</summary>
-    private static async Task RemoveAsync(DirectoryInfo data)
+    internal static async Task RemoveAsync(DirectoryInfo data)
     {
         for (var attempt = 0; attempt < 40; attempt++)
         {

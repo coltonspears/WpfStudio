@@ -48,10 +48,10 @@
             <Button Content="Stop" c:Ui.Icon="Stop" MinWidth="88" Command="{Binding StopCommand}" Visibility="{Binding IsRunning, Converter={StaticResource BooleanToVisibility}}" />
             <StackPanel Orientation="Horizontal" Margin="12,0,0,0" IsEnabled="{Binding IsRunning, Converter={StaticResource Not}}" VerticalAlignment="Center">
               <TextBlock Text="Port" VerticalAlignment="Center" Margin="0,0,8,0" />
-              <c:NumberBox Value="{Binding Port}" Minimum="1" Maximum="65535" Width="96" IsEnabled="{Binding UseFreePort, Converter={StaticResource Not}}" AutomationProperties.Name="Port" ToolTip="The port to listen on" />
-              <CheckBox IsChecked="{Binding UseFreePort}" Content="Free port" Margin="10,0,0,0" VerticalAlignment="Center" ToolTip="Let Windows choose a port nothing else uses, each time the server starts" />
+              <c:NumberBox Value="{Binding Settings.Port}" Minimum="1" Maximum="65535" Width="96" IsEnabled="{Binding Settings.ShouldUseFreePort, Converter={StaticResource Not}}" AutomationProperties.Name="Port" ToolTip="The port to listen on" />
+              <CheckBox IsChecked="{Binding Settings.ShouldUseFreePort}" Content="Free port" Margin="10,0,0,0" VerticalAlignment="Center" ToolTip="Let Windows choose a port nothing else uses, each time the server starts" />
             </StackPanel>
-            <CheckBox IsChecked="{Binding Cors}" Content="CORS" Margin="14,0,0,0" VerticalAlignment="Center"
+            <CheckBox IsChecked="{Binding Settings.ShouldAllowCors}" Content="CORS" Margin="14,0,0,0" VerticalAlignment="Center"
                       ToolTip="Answer browsers' CORS preflight requests and allow any origin, so a page in a browser can call the mock" />
             <Border Width="1" Margin="14,4" Background="{DynamicResource BorderBrush}" />
             <Border CornerRadius="4" Padding="8,3" VerticalAlignment="Center" Background="{DynamicResource RaisedBrush}">
@@ -64,9 +64,9 @@
               </StackPanel>
             </Border>
             <StackPanel Orientation="Horizontal" Margin="14,0,0,0" VerticalAlignment="Center">
-              <ComboBox ItemsSource="{Binding Environments}" SelectedItem="{Binding Environment}" DisplayMemberPath="Name" Width="160" AutomationProperties.Name="Environment"
+              <ComboBox ItemsSource="{Binding Settings.Environments}" SelectedItem="{Binding Settings.Environment}" DisplayMemberPath="Name" Width="160" AutomationProperties.Name="Environment"
                         ToolTip="The environment whose variables fill in {{name}} in responses, and whose variable Use in environment sets" />
-              <ComboBox ItemsSource="{Binding VariableSuggestions}" Text="{Binding BaseUrlVariable, UpdateSourceTrigger=PropertyChanged}" IsEditable="True" Width="120" Margin="6,0,0,0"
+              <ComboBox ItemsSource="{Binding Settings.VariableSuggestions}" Text="{Binding Settings.VariableName, UpdateSourceTrigger=PropertyChanged}" IsEditable="True" Width="120" Margin="6,0,0,0"
                         FontFamily="{StaticResource CodeFont}" AutomationProperties.Name="Variable to set" ToolTip="The variable set to the mock's address" />
               <Button Content="Use in environment" c:Ui.Icon="Globe" Command="{Binding UseInEnvironmentCommand}" Margin="6,0,0,0"
                       ToolTip="Set this variable of the chosen environment to the mock's address, so requests that use it go to the mock" />
@@ -90,15 +90,15 @@
           <DockPanel Margin="20,10,14,0">
             <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
               <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                <Button Content="New route" c:Ui.Icon="Plus" Command="{Binding NewRouteCommand}" />
-                <Button Style="{StaticResource IconButton}" c:Ui.Icon="Copy" Command="{Binding DuplicateRouteCommand}" CommandParameter="{x:Null}" ToolTip="Duplicate the selected route" />
-                <Button Style="{StaticResource IconButton}" c:Ui.Icon="Trash" Command="{Binding DeleteRouteCommand}" CommandParameter="{x:Null}" ToolTip="Delete the selected route" />
+                <Button Content="New route" c:Ui.Icon="Plus" Command="{Binding Routes.NewCommand}" />
+                <Button Style="{StaticResource IconButton}" c:Ui.Icon="Copy" Command="{Binding Routes.DuplicateCommand}" CommandParameter="{x:Null}" ToolTip="Duplicate the selected route" />
+                <Button Style="{StaticResource IconButton}" c:Ui.Icon="Trash" Command="{Binding Routes.DeleteCommand}" CommandParameter="{x:Null}" ToolTip="Delete the selected route" />
               </StackPanel>
               <StackPanel Orientation="Horizontal">
-                <ComboBox ItemsSource="{Binding Collections}" SelectedItem="{Binding SourceCollection}" DisplayMemberPath="Name" Width="200" AutomationProperties.Name="Collection to mock" ToolTip="The collection to make routes from" />
-                <Button Content="Mock this collection" c:Ui.Icon="Layers" Command="{Binding MockCollectionCommand}" Margin="6,0,0,0"
+                <ComboBox ItemsSource="{Binding Import.Collections}" SelectedItem="{Binding Import.Collection}" DisplayMemberPath="Name" Width="200" AutomationProperties.Name="Collection to mock" ToolTip="The collection to make routes from" />
+                <Button Content="Mock this collection" c:Ui.Icon="Layers" Command="{Binding Import.MockCollectionCommand}" Margin="6,0,0,0"
                         ToolTip="One route per saved request. A request whose tab is open answers with the response it last received; the others with an empty 200 to fill in." />
-                <Button Content="Mock from OpenAPI" c:Ui.Icon="Braces" Command="{Binding MockFromOpenApiCommand}"
+                <Button Content="Mock from OpenAPI" c:Ui.Icon="Braces" Command="{Binding Import.MockFromOpenApiCommand}"
                         ToolTip="One route per operation of the OpenAPI description the collection was imported from, with its examples or bodies made from its schemas" />
               </StackPanel>
             </DockPanel>
@@ -111,20 +111,20 @@
               </Grid.ColumnDefinitions>
 
               <Grid>
-                <DataGrid ItemsSource="{Binding Routes}" SelectedItem="{Binding SelectedRoute}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" CanUserDeleteRows="False"
+                <DataGrid ItemsSource="{Binding Routes.Items}" SelectedItem="{Binding Routes.Selected}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" CanUserDeleteRows="False"
                           CanUserSortColumns="False" CanUserReorderColumns="False" SelectionMode="Single" RowHeight="34" HeadersVisibility="Column" RowStyle="{StaticResource RouteRow}" AutomationProperties.Name="Mock routes">
                   <DataGrid.Columns>
                     <DataGridTemplateColumn Header="On" Width="36">
                       <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
-                          <CheckBox IsChecked="{Binding Enabled, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" VerticalAlignment="Center" AutomationProperties.Name="Route on" ToolTip="Answer with this route" />
+                          <CheckBox IsChecked="{Binding IsEnabled, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" VerticalAlignment="Center" AutomationProperties.Name="Route on" ToolTip="Answer with this route" />
                         </DataTemplate>
                       </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
                     <DataGridTemplateColumn Header="Method" Width="96">
                       <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
-                          <ComboBox ItemsSource="{Binding DataContext.Methods, RelativeSource={RelativeSource AncestorType=DataGrid}}" Text="{Binding Method, UpdateSourceTrigger=PropertyChanged}" IsEditable="True"
+                          <ComboBox ItemsSource="{Binding DataContext.Routes.Methods, RelativeSource={RelativeSource AncestorType=DataGrid}}" Text="{Binding Method, UpdateSourceTrigger=PropertyChanged}" IsEditable="True"
                                     Foreground="{Binding Method, Converter={StaticResource MethodBrush}}" FontWeight="SemiBold" AutomationProperties.Name="Method" />
                         </DataTemplate>
                       </DataGridTemplateColumn.CellTemplate>
@@ -148,7 +148,7 @@
                     <DataGridTemplateColumn Header="Content type" Width="140">
                       <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
-                          <ComboBox ItemsSource="{Binding DataContext.ContentTypes, RelativeSource={RelativeSource AncestorType=DataGrid}}" Text="{Binding SelectedResponse.ContentType, UpdateSourceTrigger=PropertyChanged}"
+                          <ComboBox ItemsSource="{Binding DataContext.Routes.ContentTypes, RelativeSource={RelativeSource AncestorType=DataGrid}}" Text="{Binding SelectedResponse.ContentType, UpdateSourceTrigger=PropertyChanged}"
                                     IsEditable="True" AutomationProperties.Name="Content type" />
                         </DataTemplate>
                       </DataGridTemplateColumn.CellTemplate>
@@ -166,24 +166,24 @@
                 </DataGrid>
                 <TextBlock Text="No routes yet. Mock a collection or its OpenAPI description above, or add a route by hand. Requests no route matches get a 404 that lists the routes."
                            Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="12,40,12,0" VerticalAlignment="Top" IsHitTestVisible="False"
-                           Visibility="{Binding Routes.Count, Converter={StaticResource EqualsVisibility}, ConverterParameter=0}" />
+                           Visibility="{Binding Routes.Items.Count, Converter={StaticResource EqualsVisibility}, ConverterParameter=0}" />
               </Grid>
 
-              <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Stretch" Background="Transparent" />
+              <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch" Background="Transparent" />
 
               <!-- The selected route: its responses, and the conditions a request must meet. -->
-              <DockPanel Grid.Column="2" DataContext="{Binding SelectedRoute}" Visibility="{Binding Converter={StaticResource Presence}}">
+              <DockPanel Grid.Column="2" DataContext="{Binding Routes.Selected}" Visibility="{Binding Converter={StaticResource Presence}}">
                 <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,6">
                   <RadioButton Style="{StaticResource SectionTab}" Content="Responses" Tag="{Binding Responses.Count}"
-                               IsChecked="{Binding DataContext.EditorSection, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource Choice}, ConverterParameter=Responses}" />
+                               IsChecked="{Binding DataContext.Routes.EditorSection, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource Choice}, ConverterParameter=Responses}" />
                   <RadioButton Style="{StaticResource SectionTab}" Content="Conditions" Tag="{Binding ConditionsLabel}"
-                               IsChecked="{Binding DataContext.EditorSection, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource Choice}, ConverterParameter=Conditions}" />
+                               IsChecked="{Binding DataContext.Routes.EditorSection, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource Choice}, ConverterParameter=Conditions}" />
                   <TextBlock Text="{Binding Name}" Style="{StaticResource Caption}" VerticalAlignment="Center" Margin="10,0,0,0" TextTrimming="CharacterEllipsis" MaxWidth="260" ToolTip="{Binding Name}" />
                 </StackPanel>
 
                 <!-- Conditions -->
                 <ScrollViewer VerticalScrollBarVisibility="Auto"
-                              Visibility="{Binding DataContext.EditorSection, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource EqualsVisibility}, ConverterParameter=Conditions}">
+                              Visibility="{Binding DataContext.Routes.EditorSection, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource EqualsVisibility}, ConverterParameter=Conditions}">
                   <StackPanel>
                     <TextBlock Text="A request matches only when it has every enabled row. Among routes for the same path, the one with more conditions wins." Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,8" />
                     <TextBlock Text="QUERY PARAMETERS" Style="{StaticResource SectionLabel}" />
@@ -194,13 +194,13 @@
                 </ScrollViewer>
 
                 <!-- Responses -->
-                <DockPanel Visibility="{Binding DataContext.EditorSection, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource EqualsVisibility}, ConverterParameter=Responses}">
+                <DockPanel Visibility="{Binding DataContext.Routes.EditorSection, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource EqualsVisibility}, ConverterParameter=Responses}">
                   <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                      <Button Style="{StaticResource IconButton}" c:Ui.Icon="Plus" Command="{Binding DataContext.AddResponseCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" ToolTip="Add a response, such as an error" />
-                      <Button Style="{StaticResource IconButton}" c:Ui.Icon="Trash" Command="{Binding DataContext.RemoveResponseCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" ToolTip="Remove the selected response" />
+                      <Button Style="{StaticResource IconButton}" c:Ui.Icon="Plus" Command="{Binding DataContext.Routes.AddResponseCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" ToolTip="Add a response, such as an error" />
+                      <Button Style="{StaticResource IconButton}" c:Ui.Icon="Trash" Command="{Binding DataContext.Routes.RemoveResponseCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" ToolTip="Remove the selected response" />
                     </StackPanel>
-                    <ComboBox ItemsSource="{Binding DataContext.Rules, RelativeSource={RelativeSource AncestorType=UserControl}}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding Rule}"
+                    <ComboBox ItemsSource="{Binding DataContext.Routes.Rules, RelativeSource={RelativeSource AncestorType=UserControl}}" SelectedValuePath="Value" DisplayMemberPath="Label" SelectedValue="{Binding Rule}"
                               Width="260" HorizontalAlignment="Left" AutomationProperties.Name="Which response"
                               ToolTip="Which response a request gets. With the header, send x-mock-response: 404, or a response's name." />
                   </DockPanel>
@@ -224,12 +224,12 @@
             </Grid>
           </DockPanel>
 
-          <GridSplitter Grid.Row="1" Height="6" HorizontalAlignment="Stretch" Background="Transparent" />
+          <GridSplitter Grid.Row="1" Height="5" HorizontalAlignment="Stretch" Background="Transparent" />
 
           <!-- Requests received -->
           <DockPanel Grid.Row="2" Margin="20,0,14,10">
             <DockPanel DockPanel.Dock="Top" Margin="0,0,0,4">
-              <Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Content="Clear" c:Ui.Icon="Trash" Command="{Binding ClearLogCommand}" />
+              <Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Content="Clear" c:Ui.Icon="Trash" Command="{Binding Log.ClearCommand}" />
               <TextBlock Text="REQUESTS RECEIVED" Style="{StaticResource SectionLabel}" VerticalAlignment="Center" />
             </DockPanel>
             <Grid>
@@ -238,7 +238,7 @@
                 <ColumnDefinition Width="6" />
                 <ColumnDefinition Width="*" />
               </Grid.ColumnDefinitions>
-              <ListBox ItemsSource="{Binding Log}" SelectedItem="{Binding SelectedLogEntry}" HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+              <ListBox ItemsSource="{Binding Log.Entries}" SelectedItem="{Binding Log.Selected}" HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                        VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel" AutomationProperties.Name="Requests received">
                 <ListBox.ItemTemplate>
                   <DataTemplate DataType="{x:Type api:MockLogEntryViewModel}">
@@ -256,14 +256,14 @@
                 </ListBox.ItemTemplate>
               </ListBox>
               <TextBlock Text="Requests the mock server receives are listed here as they arrive." Style="{StaticResource Caption}" Margin="12,10" VerticalAlignment="Top" IsHitTestVisible="False"
-                         Visibility="{Binding Log.Count, Converter={StaticResource EqualsVisibility}, ConverterParameter=0}" />
-              <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Stretch" Background="Transparent" />
-              <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" DataContext="{Binding SelectedLogEntry}" Visibility="{Binding Converter={StaticResource Presence}}">
+                         Visibility="{Binding Log.Entries.Count, Converter={StaticResource EqualsVisibility}, ConverterParameter=0}" />
+              <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch" Background="Transparent" />
+              <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" DataContext="{Binding Log.Selected}" Visibility="{Binding Converter={StaticResource Presence}}">
                 <StackPanel Margin="4,0">
                   <TextBlock Text="HEADERS" Style="{StaticResource SectionLabel}" />
                   <ItemsControl ItemsSource="{Binding Headers}" ItemTemplate="{StaticResource ReadOnlyPair}" Focusable="False" />
                   <TextBlock Text="{Binding BodySummary, StringFormat='BODY · {0}'}" Style="{StaticResource SectionLabel}" Margin="0,10,0,0" />
-                  <TextBox Text="{Binding Body, Mode=OneWay}" Style="{StaticResource SelectableText}" FontFamily="{StaticResource CodeFont}" />
+                  <TextBox AutomationProperties.Name="Request body" Text="{Binding Body, Mode=OneWay}" Style="{StaticResource SelectableText}" FontFamily="{StaticResource CodeFont}" />
                 </StackPanel>
               </ScrollViewer>
             </Grid>

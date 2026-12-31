@@ -360,16 +360,6 @@ public sealed class ShowcaseViewModelTests : IAsyncLifetime
         Assert.Equal(Enum.GetValues<PreviewDemoAction>().Order(), UsageStepViewModel.Actions.Select(choice => choice.Action).Order());
     }
 
-    private static async Task UntilAsync(Func<bool> condition)
-    {
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(20);
-        while (!condition())
-        {
-            Assert.True(DateTime.UtcNow < deadline, "The condition was not met in time.");
-            await Task.Delay(10);
-        }
-    }
-
     private sealed class Host(string root) : IShowcaseHost
     {
         public const string View = "<UserControl xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" />";

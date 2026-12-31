@@ -59,7 +59,7 @@ public sealed class TestPlaylistShellTests
 
         // Open a playlist file… asks for one; when none is chosen, the list keeps what it showed.
         tests.SelectedPlaylist = TestPlaylistChoice.Open;
-        await WaitForAsync(() => ReferenceEquals(tests.SelectedPlaylist, smoke));
+        await UntilAsync(() => ReferenceEquals(tests.SelectedPlaylist, smoke));
         Assert.Equal("Smoke: 2 passed", tests.Status);
 
         // All tests lists and counts every test again.
@@ -78,7 +78,7 @@ public sealed class TestPlaylistShellTests
         var smoke = await test.CreateFileAsync("Smoke.playlist", TestPlaylistFile.Create(["Shop.CartTests.Adds"]));
         await RunAllOnceAsync(tests);
         tests.IsShown = true;
-        await WaitForAsync(() => tests.PlaylistMenu.Any(entry => entry.Label == "Smoke"));
+        await UntilAsync(() => tests.PlaylistMenu.Any(entry => entry.Label == "Smoke"));
         Assert.Equal(["Smoke", "New playlist…"], tests.PlaylistMenu.Select(entry => entry.Label));
 
         // Add to playlist ▸ Smoke, once.
@@ -160,11 +160,11 @@ public sealed class TestPlaylistShellTests
         tests.IsShown = true;
         // Opening the list looks again; only when it is needed, so that no search is left going after this.
         if (!tests.PlaylistChoices.Any(choice => choice.Label == name)) tests.IsPlaylistPickerOpen = true;
-        await WaitForAsync(() => tests.PlaylistChoices.Any(choice => choice.Label == name));
+        await UntilAsync(() => tests.PlaylistChoices.Any(choice => choice.Label == name));
         tests.IsPlaylistPickerOpen = false;
         var choice = tests.PlaylistChoices.Single(choice => choice.Label == name);
         tests.SelectedPlaylist = choice;
-        await WaitForAsync(() => tests.IsPlaylistShown && tests.Status.StartsWith(name, StringComparison.Ordinal));
+        await UntilAsync(() => tests.IsPlaylistShown && tests.Status.StartsWith(name, StringComparison.Ordinal));
         return choice;
     }
 

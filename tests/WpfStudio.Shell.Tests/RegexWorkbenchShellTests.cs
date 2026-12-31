@@ -1,5 +1,4 @@
 using System.Text.RegularExpressions;
-using System.Windows.Threading;
 using WpfStudio.App.Controls;
 using WpfStudio.App.Features.RegexWorkbench;
 using WpfStudio.App.Services;
@@ -277,25 +276,5 @@ public sealed class RegexWorkbenchShellTests
         await test.Shell.OpenRegexAtCaretCommand.ExecuteAsync(null);
         Assert.False(workbench.IsOpen);
         Assert.Equal("The caret is not in a string literal. Put it inside the pattern's quotes and try again.", test.Shell.Status);
-    }
-
-    private static Task OnDispatcherAsync(Func<Task> action)
-    {
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var thread = new Thread(() =>
-        {
-            var dispatcher = Dispatcher.CurrentDispatcher;
-            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(dispatcher));
-            dispatcher.BeginInvoke(async () =>
-            {
-                try { await action(); completion.SetResult(); }
-                catch (Exception exception) { completion.SetException(exception); }
-                finally { dispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
-            });
-            Dispatcher.Run();
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        return completion.Task.WaitAsync(TimeSpan.FromMinutes(1));
     }
 }

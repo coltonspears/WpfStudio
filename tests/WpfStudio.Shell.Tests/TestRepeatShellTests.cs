@@ -69,10 +69,10 @@ public sealed class TestRepeatShellTests
         await RunAllOnceAsync(tests);
         tests.IsShown = true;
         tests.IsPlaylistPickerOpen = true;
-        await WaitForAsync(() => tests.PlaylistChoices.Any(choice => choice.Label == "Smoke"));
+        await UntilAsync(() => tests.PlaylistChoices.Any(choice => choice.Label == "Smoke"));
         tests.IsPlaylistPickerOpen = false;
         tests.SelectedPlaylist = tests.PlaylistChoices.Single(choice => choice.Label == "Smoke");
-        await WaitForAsync(() => tests.IsPlaylistShown);
+        await UntilAsync(() => tests.IsPlaylistShown);
         tests.RepeatCount = 5;
 
         // The toolbar's button runs the playlist, whatever is selected.

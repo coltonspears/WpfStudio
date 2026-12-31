@@ -14,7 +14,7 @@ public sealed partial class ShellViewModel : IDebugThreadsHost
     string? IDebugThreadsHost.SolutionDirectory => Workspace?.Path is { Length: > 0 } path ? (Directory.Exists(path) ? path : Path.GetDirectoryName(path)) : null;
     void IDebugThreadsHost.ShowStatus(string status) => Status = status;
     // As the debugger's own frame selection does (DebuggerSourceMessage), so the execution line is marked and no navigation origin is recorded.
-    Task IDebugThreadsHost.ShowSourceAsync(string path, int line) => NavigateAsync(path, line, 1, execution: true);
+    Task IDebugThreadsHost.ShowSourceAsync(string path, int line) => NavigateAsync(path, Debugger.TextLineOf(path, line), 1, execution: true);
 
     void IDebugThreadsHost.DebugThreadsOpenChanged()
     {

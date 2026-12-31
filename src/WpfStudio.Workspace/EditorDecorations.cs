@@ -26,6 +26,21 @@ public static class EditorDecorations
         [ClassificationTypeNames.EventName] = "Event", [ClassificationTypeNames.ConstantName] = "Constant",
         [ClassificationTypeNames.EnumMemberName] = "EnumMember", [ClassificationTypeNames.ParameterName] = "Parameter",
         [ClassificationTypeNames.LocalName] = "Local", [ClassificationTypeNames.NamespaceName] = "Namespace",
+        [ClassificationTypeNames.StringEscapeCharacter] = "Escape",
+        // Regular expressions and JSON in strings, which Roslyn finds by the parameter they are for or a // lang=regex comment.
+        // Its names for their parts are not public. Parts left out, such as plain text, keep the string's colour.
+        ["regex - character class"] = "RegexClass",
+        ["regex - grouping"] = "RegexGroup",
+        ["regex - alternation"] = "RegexOperator",
+        ["regex - anchor"] = "RegexOperator",
+        ["regex - quantifier"] = "RegexOperator",
+        ["regex - self escaped character"] = "Escape",
+        ["regex - other escape"] = "Escape",
+        ["regex - comment"] = "Comment",
+        ["json - property name"] = "JsonName",
+        ["json - number"] = "Number",
+        ["json - keyword"] = "Keyword",
+        ["json - comment"] = "Comment",
     };
 
     public static async Task<IReadOnlyList<SemanticSpan>> ClassifyAsync(Document document, CancellationToken cancellationToken)

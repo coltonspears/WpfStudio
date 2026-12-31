@@ -25,6 +25,18 @@ public sealed class WorkspaceBoundary
     /// <summary>True when <paramref name="path"/> is one of the workspace's own folders, which no file command renames, moves or deletes.</summary>
     public bool IsRoot(string path) => _roots.Contains(Normalize(path), StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// Why no file command may rename, move or delete <paramref name="path"/>: it is one of the workspace's own folders, or one of
+    /// those is in it. Null when it may. A solution, and the projects that refer to one, name a project by where it is.
+    /// </summary>
+    public string? FixedProblem(string path)
+    {
+        var name = Path.GetFileName(Normalize(path));
+        if (IsRoot(path)) return $"{name} is a project or solution folder.";
+        var inside = Normalize(path) + Path.DirectorySeparatorChar;
+        return _roots.FirstOrDefault(root => root.StartsWith(inside, StringComparison.OrdinalIgnoreCase)) is { } held ? $"{name} holds the project folder {Path.GetFileName(held)}." : null;
+    }
+
     public bool Contains(string path) => Problem(path) is null;
 
     /// <summary>Throws with the reason when <paramref name="path"/> may not be touched.</summary>

@@ -149,6 +149,71 @@ public sealed class PreviewDependencyTests
     }
 
     [Fact]
+    public async Task ReferencesNamedLaterReplaceTheProcessOnlyWhenAViewNeedsOneOfThem()
+    {
+        string directory = Directory.CreateTempSubdirectory("WpfStudio-LateReferences-").FullName;
+        try
+        {
+            CopyFixture(Path.Combine(AppContext.BaseDirectory, "DependencyFixture"), directory);
+            string vendor = Directory.CreateDirectory(Path.Combine(directory, "vendor")).FullName;
+            string models = Path.Combine(vendor, "PreviewDependency.Models.dll");
+            File.Move(Path.Combine(directory, "bin", "PreviewDependency.Models.dll"), models);
+            await using var client = new PreviewClient(PreviewHostUnderTest.ExecutablePath);
+            var request = new PreviewRequest("C:/preview/View.xaml", "<Border xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Name='Subject'/>", 1, 400, 300,
+                Path.Combine(directory, "bin", "PreviewDependency.Controls.dll"), directory, ApplicationResourcePath: null);
+            var plain = await client.RenderAsync(request);
+            Assert.True(plain.Success, string.Join("\n", plain.Diagnostics.Select(d => d.Message)));
+            Assert.False(plain.LacksLibraries);
+            int first = client.ProcessId!.Value;
+
+            // MSBuild has answered meanwhile. This view does without what it named.
+            var known = request with { References = new([new(models, "PreviewDependency.Models.dll")], [vendor], []) };
+            Assert.True((await client.RenderAsync(known with { Version = 2 })).Success);
+            Assert.Equal(first, client.ProcessId);
+
+            // This one does not, and is drawn at the first attempt all the same.
+            var needing = await client.RenderAsync(known with { Version = 3, Text = DependencyButtonSource });
+            Assert.True(needing.Success, string.Join("\n", needing.Diagnostics.Select(d => d.Message)));
+            Assert.False(needing.LacksLibraries);
+            int second = client.ProcessId!.Value;
+            Assert.NotEqual(first, second);
+            Assert.True((await client.RenderAsync(known with { Version = 4, Text = DependencyButtonSource + " " })).Success);
+            Assert.Equal(second, client.ProcessId);
+
+            // The process does not say when it missed resources in another language, so new ones count at once.
+            string german = Path.Combine(Directory.CreateDirectory(Path.Combine(vendor, "de")).FullName, "PreviewDependency.Models.resources.dll");
+            await File.WriteAllTextAsync(german, "only its name matters here");
+            var localized = known with { References = known.References with { Assemblies = [.. known.References.Assemblies, new(german, "de/PreviewDependency.Models.resources.dll")] } };
+            Assert.True((await client.RenderAsync(localized with { Version = 5, Text = DependencyButtonSource })).Success);
+            int third = client.ProcessId!.Value;
+            Assert.NotEqual(second, third);
+
+            // So does a reference that is gone.
+            Assert.False((await client.RenderAsync(request with { Version = 6, Text = DependencyButtonSource })).Success);
+            Assert.NotEqual(third, client.ProcessId);
+        }
+        finally
+        {
+            Assert.Equal(Path.GetFullPath(Path.GetTempPath()).TrimEnd(Path.DirectorySeparatorChar), Path.GetDirectoryName(directory), ignoreCase: true);
+            Directory.Delete(directory, true);
+        }
+    }
+
+    [Theory]
+    [InlineData("<Border xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Width='wide'/>", false)]
+    [InlineData("<Border xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'", false)]
+    [InlineData("<v:Badge xmlns:v='clr-namespace:Vendor;assembly=Vendor.Controls'/>", true)]
+    [InlineData("<v:Badge xmlns:v='http://schemas.vendor.example/wpf'/>", true)]
+    public async Task AFailedViewSaysWhetherItLacksALibrary(string text, bool lacks)
+    {
+        await using var client = new PreviewClient(PreviewHostUnderTest.ExecutablePath);
+        string fixture = Path.Combine(AppContext.BaseDirectory, "CompiledFixture");
+        var snapshot = await client.RenderAsync(new("C:/preview/View.xaml", text, 1, 400, 300, Path.Combine(fixture, "WpfStudio.PreviewFixture.dll"), fixture));
+        Assert.False(snapshot.Success);
+        Assert.Equal(lacks, snapshot.LacksLibraries);
+    }
+
+    [Fact]
     public async Task TheBuildOutputsCopyOfALibraryWinsOverASymbolDirectorys()
     {
         string directory = Directory.CreateTempSubdirectory("WpfStudio-SymbolDirectory-").FullName;

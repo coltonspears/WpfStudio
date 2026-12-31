@@ -9,7 +9,7 @@
     <Grid.InputBindings>
       <KeyBinding Key="Escape" Command="{Binding CloseCommand}" />
     </Grid.InputBindings>
-    <Border Style="{StaticResource OverlayCard}" Width="900" Height="520" MaxWidth="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Grid}}" VerticalAlignment="Top" Margin="24,72,24,24" Padding="0"
+    <Border Style="{StaticResource OverlayCard}" MaxWidth="900" Height="520" VerticalAlignment="Top" Margin="24,72,24,24" Padding="0"
             AutomationProperties.Name="Paste from clipboard history">
       <DockPanel>
         <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="16,6,12,6">

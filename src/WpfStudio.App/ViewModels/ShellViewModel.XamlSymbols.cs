@@ -79,6 +79,14 @@ public sealed partial class ShellViewModel
             else Status = "Symbol references are unavailable while the language worker is disconnected.";
             return;
         }
+        if (await ReadSymbolReferencesAsync(editor) is not { } result) return;
+        if (editor.IsXaml && !result.SymbolFound) { FindResourceReferences(result.Warnings); return; }
+        PublishSymbolReferences(result);
+    }
+
+    /// <summary>The uses of the symbol at the caret, in C# and XAML. Null, with a status that says why, when the file or its types moved on meanwhile.</summary>
+    private async Task<SymbolReferenceResult?> ReadSymbolReferencesAsync(EditorViewModel editor)
+    {
         // A search reads and changes nothing, so it runs on the model that is loaded and says what that may leave out.
         var notes = new List<string>();
         if (XamlAnalysis.ProjectReloadRequired)
@@ -93,7 +101,7 @@ public sealed partial class ShellViewModel
         // A file read from disk while the search ran outdates it. That settles by itself, so look again rather than hand the retry to the user.
         for (int attempt = 0; attempt < 3 && result is null; attempt++)
         {
-            if (!ReferenceEquals(ActiveDocument, editor)) { EndProgressStatus("Finding references…"); return; }
+            if (!ReferenceEquals(ActiveDocument, editor)) { EndProgressStatus("Finding references…"); return null; }
             string? incomplete;
             try { incomplete = await SynchronizeSymbolBuffersAsync(editor, requireComplete: false); }
             // The project model was swapped, or a buffer changed, while the buffers were being synchronized.
@@ -106,10 +114,12 @@ public sealed partial class ShellViewModel
                 state.Content, editor.XamlProjectPath, SymbolXamlOverlays()), _lifetime.Token);
             if (current()) result = found;
         }
-        if (result is null) { Status = "The document or its types kept changing. Find references again."; return; }
-        if (notes.Count > 0) result = result with { Warnings = [.. notes, .. result.Warnings] };
-        if (editor.IsXaml && !result.SymbolFound) { FindResourceReferences(result.Warnings); return; }
-        PublishSymbolReferences(result);
+        if (result is null)
+        {
+            Status = "The document or its types kept changing. Try again.";
+            return null;
+        }
+        return notes.Count > 0 ? result with { Warnings = [.. notes, .. result.Warnings] } : result;
     }
 
     internal void PublishSymbolReferences(SymbolReferenceResult result)
@@ -179,19 +189,36 @@ public sealed partial class ShellViewModel
             if (!current()) throw new InvalidOperationException("The document or its types changed. Request rename again.");
             if (!symbol.SymbolFound) { await RenameResourceAtCaretAsync(symbol.Warnings); return; }
         }
-        // The name starts as what it is now: a rename usually changes part of a name, not all of it.
         var currentName = IdentifierAt(state.Content, state.CaretOffset) ?? "";
-        var name = await _dialogs.PromptAsync("Rename symbol", "New symbol name:", currentName);
-        if (string.IsNullOrWhiteSpace(name)) return;
+        if (await AskForSymbolNameAsync(editor, currentName) is not { } answer) return;
+        var name = answer.Name;
         if (name == currentName) { Status = "The name is unchanged"; return; }
         if (!current()) throw new InvalidOperationException("The document or its types changed. Request rename again.");
+        Status = $"Renaming {currentName} to {name}…";
         var result = await _workspace.RenameAsync(new(state.Path, state.CaretOffset, state.Version, name,
             state.Content, editor.XamlProjectPath, overlays), _lifetime.Token);
         if (!current()) throw new InvalidOperationException("The document or its types changed. Request rename again.");
         // Projects that are not loaded keep the old name: the user decides, and the preview and the status say so.
         if (await ConfirmUnloadedProjectsAsync("Rename symbol", result) is not { } note) return;
         if (note.Length > 0) result = result with { Warnings = [note, .. result.Warnings] };
-        await PreviewSymbolRenameAsync(editor, result, current);
+        await PreviewSymbolRenameAsync(editor, result, current, answer.Review);
+    }
+
+    /// <summary>
+    /// Asks for the new name in the code, or in a dialog when no editor shows the document. The name starts as what it is now: a
+    /// rename usually changes part of a name, not all of it.
+    /// </summary>
+    private async Task<RenameAnswer?> AskForSymbolNameAsync(EditorViewModel editor, string currentName)
+    {
+        if (currentName.Length > 0 && editor.NamePrompter is { } ask)
+        {
+            var text = editor.State.Content;
+            int start = Math.Clamp(editor.State.CaretOffset, 0, text.Length);
+            while (start > 0 && (char.IsLetterOrDigit(text[start - 1]) || text[start - 1] == '_')) start--;
+            return await ask(start, currentName);
+        }
+        var name = await _dialogs.PromptAsync("Rename symbol", "New symbol name:", currentName);
+        return string.IsNullOrWhiteSpace(name) ? null : new(name, Review: true);
     }
 
     private async Task RenameResourceAtCaretAsync(IReadOnlyList<string>? warnings = null)
@@ -206,10 +233,14 @@ public sealed partial class ShellViewModel
         await RenameResourceCommand.ExecuteAsync(null);
     }
 
-    internal Task PreviewSymbolRenameAsync(EditorViewModel editor, WorkspaceEditResult result, Func<bool>? requestCurrent = null) =>
-        _verifiedEdits.ReleasingOpenedTargetsAsync(result.Documents.Select(edit => edit.Path), () => PreviewSymbolRenameCoreAsync(editor, result, requestCurrent));
+    /// <summary>
+    /// Shows a rename's changes and makes them once they are accepted. Without <paramref name="review"/>, a rename that stays in the
+    /// file on screen and has nothing to warn about is made at once: every change is in sight, and Ctrl+Z takes it back.
+    /// </summary>
+    internal Task PreviewSymbolRenameAsync(EditorViewModel editor, WorkspaceEditResult result, Func<bool>? requestCurrent = null, bool review = true) =>
+        _verifiedEdits.ReleasingOpenedTargetsAsync(result.Documents.Select(edit => edit.Path), () => PreviewSymbolRenameCoreAsync(editor, result, requestCurrent, review));
 
-    private async Task PreviewSymbolRenameCoreAsync(EditorViewModel editor, WorkspaceEditResult result, Func<bool>? requestCurrent)
+    private async Task PreviewSymbolRenameCoreAsync(EditorViewModel editor, WorkspaceEditResult result, Func<bool>? requestCurrent, bool review)
     {
         var snapshotCurrent = CaptureSymbolContext(editor);
         bool SourceCurrent() => snapshotCurrent() && (requestCurrent?.Invoke() ?? true) && !editor.IsReadOnly;
@@ -235,7 +266,10 @@ public sealed partial class ShellViewModel
             foreach (var change in changes.Where(change => change.Before != change.After)) EnsureCodeActionTargetEditable(change.Path);
             return true;
         }
-        switch (await _verifiedEdits.ReviewAsync("Rename symbol", changes, string.Join(Environment.NewLine, result.Warnings), Current))
+        bool inSight = result.Warnings.Count == 0 && changes.Any(change => change.Before != change.After)
+            && changes.All(change => change.Before == change.After || change.Path.Equals(editor.State.Path, StringComparison.OrdinalIgnoreCase));
+        switch (!review && inSight ? (Current() ? VerifiedEditReview.Accepted : VerifiedEditReview.StaleBeforeReview)
+            : await _verifiedEdits.ReviewAsync("Rename symbol", changes, string.Join(Environment.NewLine, result.Warnings), Current))
         {
             case VerifiedEditReview.Unchanged: Status = "No symbol changes required" + SymbolWarnings(result.Warnings); return;
             case VerifiedEditReview.Declined: return;

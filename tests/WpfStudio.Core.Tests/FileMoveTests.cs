@@ -81,6 +81,18 @@ public sealed class FileMoveTests
     }
 
     [Fact]
+    public void ACopyOfAViewSelectedWithItsCodeBehindKeepsThePair()
+    {
+        (string, string)[] pair = [(At("View.xaml"), At("View - Copy.xaml")), (At("View.xaml.cs"), At("View - Copy.xaml.cs"))];
+        Assert.Equal(pair, Pairs(FileMoves.Transfer([At("View.xaml.cs"), At("View.xaml")], At(), copy: true, Disk(At("View.xaml"), At("View.xaml.cs")))));
+
+        // Only the window's name is taken in the other folder; both arrive under the same new one.
+        var taken = Disk(At("View.xaml"), At("View.xaml.cs"), At("Target", "View.xaml"));
+        Assert.Equal([(At("View.xaml"), At("Target", "View - Copy.xaml")), (At("View.xaml.cs"), At("Target", "View - Copy.xaml.cs"))],
+            Pairs(FileMoves.Transfer([At("View.xaml"), At("View.xaml.cs")], At("Target"), copy: false, taken, keepBoth: true)));
+    }
+
+    [Fact]
     public void MovingToWhereAFileAlreadyIsDoesNothingAndCopyingThereDuplicates()
     {
         var disk = Disk(At("Models", "Customer.cs"), At("Models", "Customer - Copy.cs"));
@@ -140,6 +152,9 @@ public sealed class FileMoveTests
         Assert.True(boundary.Contains(solution));
         Assert.True(boundary.IsRoot(Path.Combine(solution, "Shop.App") + Path.DirectorySeparatorChar));
         Assert.False(boundary.IsRoot(Path.Combine(solution, "Shop.App", "Views")));
+        Assert.Equal("Shop.App is a project or solution folder.", boundary.FixedProblem(Path.Combine(solution, "Shop.App")));
+        Assert.Equal("Shared holds the project folder Shared.Core.", boundary.FixedProblem(Path.GetDirectoryName(external)!));
+        Assert.Null(boundary.FixedProblem(Path.Combine(solution, "Shop.App", "Views")));
 
         Assert.Contains("outside the solution's folders", boundary.Problem(Path.Combine(solution, "..", "Other", "a.cs")));
         Assert.Contains("outside the solution's folders", boundary.Problem(Path.Combine(Path.GetTempPath(), "WpfStudio-Boundary", "ShopExtra", "a.cs")));

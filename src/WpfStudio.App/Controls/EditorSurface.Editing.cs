@@ -20,11 +20,17 @@ public sealed partial class EditorSurface
     private EditorTyping _typing = null!;
     private EditorGuides _guides = null!;
 
+    /// <summary>Where the name at the caret is used in this file.</summary>
+    internal SymbolUseMarks Uses { get; private set; } = null!;
+
     private void InitializeEditing()
     {
+        Uses = new SymbolUseMarks(this);
         _guides = new EditorGuides(this);
         // After the completion handler, which holds commands back while an accepted completion is still being applied.
         CommandManager.AddPreviewExecutedHandler(TextArea, OnEditingCommand);
+        // Knows pasted code by its text, which the next one changes.
+        InitializePastedUsings();
         DataObject.AddPastingHandler(TextArea, OnPasting);
         TextArea.PreviewMouseLeftButtonDown += OnFollowClick;
         TextArea.PreviewMouseMove += (_, e) => UpdateFollowLink(e);
@@ -38,6 +44,13 @@ public sealed partial class EditorSurface
     private void OnEditingCommand(object sender, ExecutedRoutedEventArgs e)
     {
         if (e.Handled || ViewModel is not { } vm || !ReferenceEquals(vm, _attached)) return;
+
+        if (_documentation.OpenBeforeDeleting(e.Command))
+        {
+            e.Handled = true;
+            return;
+        }
+
         if (e.Command == EditingCommands.Backspace) e.Handled = _typing.TryBackspace(vm);
         else if (e.Command == EditingCommands.Delete) e.Handled = _typing.TryDelete(vm);
     }
@@ -116,7 +129,11 @@ public sealed partial class EditorSurface
         if (IsReadOnly || TextArea.Selection is RectangleSelection) return;
         var (first, last) = TouchedLines();
         var neighbour = up ? first.PreviousLine : last.NextLine;
-        if (neighbour is null) return;
+        if (neighbour is null || _documentation.OpenBeforeMoving(neighbour))
+        {
+            return;
+        }
+
         int caret = CaretOffset, selectionStart = SelectionStart, selectionLength = SelectionLength;
         bool caretAtStart = selectionLength > 0 && caret == selectionStart;
         var block = Document.GetText(first.Offset, last.EndOffset - first.Offset);

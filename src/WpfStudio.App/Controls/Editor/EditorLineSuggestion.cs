@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Documents;
 using ICSharpCode.AvalonEdit.Rendering;
 using WpfStudio.App.ViewModels;
 using WpfStudio.Contracts;
@@ -96,9 +97,21 @@ internal sealed class EditorLineSuggestion(EditorSurface owner, Func<bool> compl
     {
         if (_text is not { } suggestion || offset != _offset || offset == _emittedAt) return null;
         _emittedAt = offset;
-        var text = new TextBlock { Text = suggestion, FontFamily = owner.FontFamily, FontSize = owner.FontSize, FontStyle = FontStyles.Italic, IsHitTestVisible = false };
+        var text = new TextBlock
+        {
+            Text = suggestion,
+            FontFamily = owner.FontFamily,
+            FontSize = owner.FontSize,
+            FontStyle = FontStyles.Italic,
+            FontWeight = owner.TextArea.FontWeight,
+            IsHitTestVisible = false,
+        };
+
+        Typography.SetStandardLigatures(text, owner.HasLigatures);
+        Typography.SetContextualLigatures(text, owner.HasLigatures);
+        Typography.SetContextualAlternates(text, owner.HasLigatures);
         text.SetResourceReference(TextBlock.ForegroundProperty, "InlayHintBrush");
         TextBlock.SetBaselineOffset(text, owner.FontSize * owner.FontFamily.Baseline);
-        return new HintElement(text);
+        return new BaselineNote(text);
     }
 }

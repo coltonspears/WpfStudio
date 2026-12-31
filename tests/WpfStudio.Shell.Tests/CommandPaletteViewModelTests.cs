@@ -58,7 +58,10 @@ public sealed class CommandPaletteViewModelTests
         var palette = new CommandPaletteViewModel(host);
         palette.OpenSymbols();
         Assert.Empty(palette.Results);
+        // Nothing was looked for yet, so nothing failed to match.
+        Assert.Equal("Type part of the name of a type or member", palette.EmptyText);
         palette.Query = "#cust";
+        Assert.Equal("Searching…", palette.EmptyText);
         // The palette waits 150 ms for more typing on a thread-pool timer, which on a four-core runner starting every test class
         // at once ran later than the 400 ms this used to allow.
         using (var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10)))

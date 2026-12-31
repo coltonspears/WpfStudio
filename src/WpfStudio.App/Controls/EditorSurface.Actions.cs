@@ -2,6 +2,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using ICSharpCode.AvalonEdit.Snippets;
 using WpfStudio.App.ViewModels;
+using WpfStudio.Contracts;
 using WpfStudio.Core.Text;
 
 namespace WpfStudio.App.Controls;
@@ -28,10 +29,14 @@ public sealed partial class EditorSurface
         _quickActions = menu;
         menu.IsOpen = true;
         // A failure shows as the menu's text below; the menu must not stay on "Finding quick actions…".
+        var spelling = Spelling.At(CaretOffset);
+        IReadOnlyList<string> corrections = [];
+        if (spelling is { } unknown && vm.Preferences?.Spelling is { } checker) corrections = await checker.SuggestAsync(unknown.Word);
         try { await vm.RefreshQuickFixesAsync(CaretOffset); }
         catch (Exception ex) { vm.LanguageStatus = ex.Message; }
         if (!ReferenceEquals(_quickActions, menu) || !menu.IsOpen || vm != ViewModel) return;
         menu.Items.Clear();
+        if (spelling is { } word) AddSpellingActions(menu, vm, word.Start, word.Word, corrections);
         // A string at the caret can move to a .resx whatever the language worker offers.
         if (vm.CanMoveStringAt(CaretOffset))
             menu.Items.Add(new MenuItem { Header = new TextBlock { Text = "Move to resource…" }, Command = vm.MoveToResourceCommand, ToolTip = "Put this string in a .resx and use the generated property" });
@@ -55,6 +60,22 @@ public sealed partial class EditorSurface
         }
         if (menu.Items[0] is MenuItem first) first.Focus();
     }
+    private void AddSpellingActions(ContextMenu menu, EditorViewModel vm, int start, string word, IReadOnlyList<string> corrections)
+    {
+        if (!IsReadOnly)
+            foreach (var correction in corrections)
+            {
+                var change = new MenuItem { Header = new TextBlock { Text = $"Change to \u201C{correction}\u201D" }, ToolTip = "Spelling" };
+                change.Click += (_, _) =>
+                {
+                    if (Spelling.At(start) is { } still && still == (start, word)) Document.Replace(start, word.Length, correction);
+                };
+                menu.Items.Add(change);
+            }
+        var add = new MenuItem { Header = new TextBlock { Text = $"Add \u201C{word}\u201D to your dictionary" }, ToolTip = "It is not underlined again, in any file" };
+        add.Click += (_, _) => vm.Preferences?.Spelling?.AddAsync(word).Forget(vm.ReportFault);
+        menu.Items.Add(add);
+    }
     /// <summary>Expands the snippet whose shortcut is the word before the caret. Returns false to let Tab indent.</summary>
     internal bool TryExpandSnippet()
     {
@@ -66,7 +87,7 @@ public sealed partial class EditorSurface
     }
     private void InsertRequestedSnippet(CodeSnippet snippet)
     {
-        if (IsReadOnly) return;
+        if (IsReadOnly || !Leads) return;
         // A snippet that wraps the selection takes the whole lines the selection touches, re-indented inside it.
         if (!snippet.WrapsSelection || TextArea.Selection.IsEmpty || !SurroundSelection(snippet)) InsertSnippet(snippet, CaretOffset, 0);
         Focus();

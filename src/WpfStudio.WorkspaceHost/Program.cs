@@ -32,6 +32,8 @@ try
     rpc.AddLocalRpcTarget(engine);
     rpc.AddLocalRpcTarget<IWorkerDiagnosticsRpc>(diagnostics, null);
     rpc.StartListening();
+    using var collector = new QuietCollector(perf);
+    collector.Start();
     await rpc.Completion;
     return 0;
 }

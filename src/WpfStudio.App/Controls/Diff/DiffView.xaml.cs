@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
@@ -33,7 +34,8 @@ public partial class DiffView : UserControl
     private static readonly DependencyPropertyKey EffectiveModePropertyKey = DependencyProperty.RegisterReadOnly(nameof(EffectiveMode), typeof(DiffViewMode), typeof(DiffView), new PropertyMetadata(DiffViewMode.SideBySide));
     public static readonly DependencyProperty EffectiveModeProperty = EffectiveModePropertyKey.DependencyProperty;
     public static readonly DependencyProperty ShowWholeFileProperty = DependencyProperty.Register(nameof(ShowWholeFile), typeof(bool), typeof(DiffView), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, (d, _) => ((DiffView)d).Rebuild(scrollToFirst: true)));
-    public static readonly DependencyProperty HeaderProperty = DependencyProperty.Register(nameof(Header), typeof(object), typeof(DiffView), new PropertyMetadata(null, (d, _) => ((DiffView)d).Adapt()));
+    public static readonly DependencyProperty IgnoreWhitespaceProperty = DependencyProperty.Register(nameof(IgnoreWhitespace), typeof(bool), typeof(DiffView), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, ContentChanged));
+    public static readonly DependencyProperty HeaderProperty = DependencyProperty.Register(nameof(Header), typeof(object), typeof(DiffView), new PropertyMetadata(null, HeaderChanged));
     public static readonly DependencyProperty OldLabelProperty = DependencyProperty.Register(nameof(OldLabel), typeof(string), typeof(DiffView), new PropertyMetadata("Before", (d, _) => ((DiffView)d).UpdateLabels()));
     public static readonly DependencyProperty NewLabelProperty = DependencyProperty.Register(nameof(NewLabel), typeof(string), typeof(DiffView), new PropertyMetadata("After", (d, _) => ((DiffView)d).UpdateLabels()));
 
@@ -49,8 +51,13 @@ public partial class DiffView : UserControl
     /// <summary>The presentation the toolbar shows: <see cref="Mode"/>, or inline when there is no room for a split.</summary>
     public DiffViewMode EffectiveMode => (DiffViewMode)GetValue(EffectiveModeProperty);
     public bool ShowWholeFile { get => (bool)GetValue(ShowWholeFileProperty); set => SetValue(ShowWholeFileProperty, value); }
+    /// <summary>Lines that differ only in white space count as unchanged.</summary>
+    public bool IgnoreWhitespace { get => (bool)GetValue(IgnoreWhitespaceProperty); set => SetValue(IgnoreWhitespaceProperty, value); }
     /// <summary>Content at the left of the toolbar, typically the file name.</summary>
     public object? Header { get => GetValue(HeaderProperty); set => SetValue(HeaderProperty, value); }
+
+    protected override IEnumerator LogicalChildren => Header is null ? base.LogicalChildren : new[] { Header, Content }.GetEnumerator();
+
     public string OldLabel { get => (string)GetValue(OldLabelProperty); set => SetValue(OldLabelProperty, value); }
     public string NewLabel { get => (string)GetValue(NewLabelProperty); set => SetValue(NewLabelProperty, value); }
 
@@ -202,17 +209,17 @@ public partial class DiffView : UserControl
         if (!string.IsNullOrEmpty(Message)) { Clear(); ShowMessage(Message!, "Info"); return; }
         if (Before is null && After is null) { Clear(); ShowMessage(EmptyText); return; }
         string before = Before ?? "", after = After ?? "";
-        if (before.Length + after.Length < 400_000) { Apply(TextDiff.Compute(before, after)); return; }
+        if (before.Length + after.Length < 400_000) { Apply(TextDiff.Compute(before, after, ignoreWhitespace: IgnoreWhitespace)); return; }
         ShowMessage("Comparing…");
         _compute = new CancellationTokenSource();
-        CompareInBackgroundAsync(before, after, version, _compute.Token).Forget();
+        CompareInBackgroundAsync(before, after, IgnoreWhitespace, version, _compute.Token).Forget();
     }
 
-    private async Task CompareInBackgroundAsync(string before, string after, int version, CancellationToken token)
+    private async Task CompareInBackgroundAsync(string before, string after, bool ignoreWhitespace, int version, CancellationToken token)
     {
         try
         {
-            var diff = await Task.Run(() => TextDiff.Compute(before, after, cancellationToken: token), token);
+            var diff = await Task.Run(() => TextDiff.Compute(before, after, cancellationToken: token, ignoreWhitespace: ignoreWhitespace), token);
             if (version == _computeVersion) Apply(diff);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
@@ -368,15 +375,29 @@ public partial class DiffView : UserControl
         }
     }
 
+    private bool OnlyWhitespaceDiffers => IgnoreWhitespace && _diff is { IsIdentical: true } diff && diff.Rows.Any(row => row.OldText != row.NewText);
+
     private void NotifyNavigation()
     {
         var count = Changes.Count;
-        ChangeText.Text = count == 0 ? (_diff is null ? "" : _compact ? "None" : "No text changes")
+        ChangeText.Text = count == 0 ? (_diff is null ? "" : _compact ? "None" : OnlyWhitespaceDiffers ? "Only white space differs" : "No text changes")
             : _compact ? $"{Math.Max(1, _current + 1)}/{count}"
             : $"{Math.Max(1, _current + 1)} of {count} change{(count == 1 ? "" : "s")}";
         NextChangeCommand.NotifyCanExecuteChanged();
         PreviousChangeCommand.NotifyCanExecuteChanged();
         UpdateChangeLines();
+    }
+
+    /// <summary>
+    /// The header is a child of the view from the moment it is set, and not only once the view is shown. WPF looks for what a binding
+    /// names before that and does not look again, so in a tab that was built before it was opened the header stayed empty.
+    /// </summary>
+    private static void HeaderChanged(DependencyObject owner, DependencyPropertyChangedEventArgs args)
+    {
+        var view = (DiffView)owner;
+        view.RemoveLogicalChild(args.OldValue);
+        view.AddLogicalChild(args.NewValue);
+        view.Adapt();
     }
 
     /// <summary>Fits the toolbar and the presentation to the available width.</summary>

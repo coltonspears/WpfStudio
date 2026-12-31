@@ -19,6 +19,14 @@ public sealed record StudioSettings
     public bool ShowQuickInfo { get; init; } = true;
     /// <summary>Solution Explorer nests code-behind under its XAML and partial files under their main file.</summary>
     public bool NestRelatedFiles { get; init; } = true;
+    /// <summary>Solution Explorer selects the file of the editor that comes to the front.</summary>
+    public bool TrackActiveFile { get; init; }
+    /// <summary>Solution Explorer shows the folder on disk in place of the projects.</summary>
+    public bool ShowFolderInExplorer { get; init; }
+    /// <summary>The folder the last repository was cloned into; empty before the first.</summary>
+    public string CloneFolder { get; init; } = "";
+    /// <summary>The Output pane wraps long lines.</summary>
+    public bool WrapOutput { get; init; }
     public EditorSettings Editor { get; init; } = new();
     public CodeAssistSettings CodeAssist { get; init; } = new();
     public DebuggingSettings Debugging { get; init; } = new();
@@ -37,6 +45,8 @@ public sealed record DebuggingSettings
     public bool XamlHotReload { get; init; } = true;
     /// <summary>Step over properties and operators instead of into them.</summary>
     public bool StepFiltering { get; init; } = true;
+    /// <summary>The call stack lists every call, also those of libraries.</summary>
+    public bool ShowExternalCode { get; init; }
     /// <summary>Pause on the program's first line.</summary>
     public bool StopAtEntry { get; init; }
     /// <summary>What Run without debugging and F5 build first. The launches with XAML inspection always rebuild the startup project and its references.</summary>

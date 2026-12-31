@@ -30,40 +30,38 @@
 
   <!-- Capture toolbar -->
   <Border Style="{StaticResource PaneToolbar}" Padding="10,6">
-   <Grid>
-    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*" MaxWidth="380"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,0">
-     <Border Width="26" Height="26" CornerRadius="6" Background="{DynamicResource AccentSoftBrush}" Margin="0,0,9,0">
-      <c:Glyph Kind="Chip" Width="16" Height="16" Foreground="{DynamicResource AccentBrush}"/>
-     </Border>
-     <TextBlock Text="Memory profiler" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
-    </StackPanel>
-    <TextBlock Grid.Column="1" Text="Choose a running .NET process…" Foreground="{DynamicResource SubtleBrush}" VerticalAlignment="Center" Margin="10,0,30,0" IsHitTestVisible="False" Panel.ZIndex="1"
-     Visibility="{Binding SelectedProcess, Converter={StaticResource Presence}, ConverterParameter=Invert}"/>
-    <ComboBox Grid.Column="1" ItemsSource="{Binding Processes}" SelectedItem="{Binding SelectedProcess}" IsEnabled="{Binding IsIdle}" MinWidth="170" b:Interaction.OpenedCommand="{Binding RefreshProcessesCommand}"
-     AutomationProperties.Name="Memory profiling process" ToolTip="Running .NET processes. The list refreshes when you open it." VerticalAlignment="Center">
-     <ComboBox.ItemTemplate>
-      <DataTemplate>
-       <DockPanel>
-        <TextBlock DockPanel.Dock="Right" Margin="12,0,0,0" Foreground="{DynamicResource MutedBrush}" FontSize="11" VerticalAlignment="Center"><Run Text="{Binding RuntimeHint, Mode=OneWay}"/><Run Text=" · "/><Run Text="{Binding WorkingSetBytes, Mode=OneWay, Converter={StaticResource Bytes}}"/></TextBlock>
-        <TextBlock TextTrimming="CharacterEllipsis"><Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold"/><Run Text="  "/><Run Text="{Binding Id, Mode=OneWay, StringFormat='PID {0}'}" Foreground="{DynamicResource MutedBrush}"/></TextBlock>
-       </DockPanel>
-      </DataTemplate>
-     </ComboBox.ItemTemplate>
-    </ComboBox>
-    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0,0,0">
-     <Button Style="{StaticResource IconButton}" c:Ui.Icon="Refresh" Command="{Binding RefreshProcessesCommand}" ToolTip="Refresh processes" AutomationProperties.Name="Refresh processes"/>
-     <Button Content="Capture" c:Ui.Icon="Camera" Command="{Binding CaptureCommand}" Style="{StaticResource AccentButton}" Margin="6,0,2,0" ToolTip="Snapshot the selected process's managed heap. The app keeps running; no GC is forced."/>
-     <Button Content="Open dump…" c:Ui.Icon="FolderOpen" Command="{Binding OpenDumpCommand}" AutomationProperties.Name="Open memory dump" ToolTip="Open a full .dmp file"/>
-     <Button Content="Cancel" Command="{Binding OpenDumpCancelCommand}" Style="{StaticResource QuietButton}" Visibility="{Binding OpenDumpCommand.IsRunning, Converter={StaticResource BooleanToVisibility}}"/>
-     <Button Content="Cancel" Command="{Binding CaptureCancelCommand}" Style="{StaticResource QuietButton}" Visibility="{Binding CaptureCommand.IsRunning, Converter={StaticResource BooleanToVisibility}}"/>
-    </StackPanel>
-    <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
+   <c:ToolbarRow>
+    <Border Width="26" Height="26" CornerRadius="6" Background="{DynamicResource AccentSoftBrush}" Margin="0,0,9,0">
+     <c:Glyph Kind="Chip" Width="16" Height="16" Foreground="{DynamicResource AccentBrush}"/>
+    </Border>
+    <TextBlock Text="Memory profiler" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,14,0" c:ToolbarRow.GivesWay="1" c:ToolbarRow.Hides="True"/>
+    <Grid c:ToolbarRow.Fills="True" MinWidth="230" MaxWidth="380" VerticalAlignment="Center">
+     <TextBlock Text="Choose a running .NET process…" Foreground="{DynamicResource SubtleBrush}" VerticalAlignment="Center" Margin="10,0,30,0" TextTrimming="CharacterEllipsis" IsHitTestVisible="False" Panel.ZIndex="1"
+      Visibility="{Binding SelectedProcess, Converter={StaticResource Presence}, ConverterParameter=Invert}"/>
+     <ComboBox ItemsSource="{Binding Processes}" SelectedItem="{Binding SelectedProcess}" IsEnabled="{Binding IsIdle}" b:Interaction.OpenedCommand="{Binding RefreshProcessesCommand}"
+      AutomationProperties.Name="Memory profiling process" ToolTip="Running .NET processes. The list refreshes when you open it." VerticalAlignment="Center">
+      <ComboBox.ItemTemplate>
+       <DataTemplate>
+        <DockPanel>
+         <TextBlock DockPanel.Dock="Right" Margin="12,0,0,0" Foreground="{DynamicResource MutedBrush}" FontSize="11" VerticalAlignment="Center"><Run Text="{Binding RuntimeHint, Mode=OneWay}"/><Run Text=" · "/><Run Text="{Binding WorkingSetBytes, Mode=OneWay, Converter={StaticResource Bytes}}"/></TextBlock>
+         <TextBlock TextTrimming="CharacterEllipsis"><Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold"/><Run Text="  "/><Run Text="{Binding Id, Mode=OneWay, StringFormat='PID {0}'}" Foreground="{DynamicResource MutedBrush}"/></TextBlock>
+        </DockPanel>
+       </DataTemplate>
+      </ComboBox.ItemTemplate>
+     </ComboBox>
+    </Grid>
+    <Button Style="{StaticResource IconButton}" c:Ui.Icon="Refresh" Command="{Binding RefreshProcessesCommand}" ToolTip="Refresh processes" AutomationProperties.Name="Refresh processes"/>
+    <Button c:ToolbarRow.GivesWay="3" Content="Capture" c:Ui.Icon="Camera" Command="{Binding CaptureCommand}" Style="{StaticResource AccentButton}" Margin="6,0,2,0" ToolTip="Snapshot the selected process's managed heap. The app keeps running; no GC is forced."/>
+    <Button c:ToolbarRow.GivesWay="2" Style="{StaticResource ToolbarButton}" Content="Open dump…" c:Ui.Icon="FolderOpen" Command="{Binding OpenDumpCommand}" AutomationProperties.Name="Open memory dump" ToolTip="Open a full .dmp file"/>
+    <Button Content="Cancel" Command="{Binding OpenDumpCancelCommand}" Style="{StaticResource QuietButton}" Visibility="{Binding OpenDumpCommand.IsRunning, Converter={StaticResource BooleanToVisibility}}"/>
+    <Button Content="Cancel" Command="{Binding CaptureCancelCommand}" Style="{StaticResource QuietButton}" Visibility="{Binding CaptureCommand.IsRunning, Converter={StaticResource BooleanToVisibility}}"/>
+    <FrameworkElement c:ToolbarRow.Fills="True"/>
+    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
      <Button Style="{StaticResource IconButton}" c:Ui.Icon="Export" Command="{Binding ExportReportCommand}" ToolTip="Export the investigation as a shareable HTML report, or as JSON data" AutomationProperties.Name="Export report"/>
      <ToggleButton Style="{StaticResource IconButton}" c:Ui.Icon="Settings" IsChecked="{Binding ShowOptions}" ToolTip="Capture options: runtime index, analysis budgets and DAC" AutomationProperties.Name="Capture options"/>
      <Button Style="{StaticResource IconButton}" c:Ui.Icon="Close" Command="{Binding CloseCaptureCommand}" ToolTip="Close the capture (the target keeps running)" AutomationProperties.Name="Close capture"/>
     </StackPanel>
-   </Grid>
+   </c:ToolbarRow>
   </Border>
 
   <!-- View switcher and snapshot context -->
@@ -192,7 +190,7 @@
     <p:MemoryGraphView Visibility="{Binding SelectedView, Converter={StaticResource EqualsVisibility}, ConverterParameter=3, FallbackValue=Collapsed}"/>
     <p:MemorySnapshotsView Visibility="{Binding SelectedView, Converter={StaticResource EqualsVisibility}, ConverterParameter=4, FallbackValue=Collapsed}"/>
    </Grid>
-   <GridSplitter Grid.Column="1" Style="{StaticResource SplitterH}" Visibility="{Binding IsBrowserVisible, Converter={StaticResource BooleanToVisibility}}"/>
+   <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch" Visibility="{Binding IsBrowserVisible, Converter={StaticResource BooleanToVisibility}}"/>
    <p:MemoryObjectBrowser Grid.Column="2" Visibility="{Binding IsBrowserVisible, Converter={StaticResource BooleanToVisibility}}"/>
   </Grid>
 
@@ -206,7 +204,7 @@
        <Style.Triggers>
         <DataTrigger Binding="{Binding IsBusy}" Value="True">
          <Setter Property="Visibility" Value="Visible"/>
-         <Setter Property="ContentTemplate"><Setter.Value><DataTemplate><ProgressBar Style="{StaticResource ActivityBar}" Height="3"/></DataTemplate></Setter.Value></Setter>
+         <Setter Property="ContentTemplate"><Setter.Value><DataTemplate><ProgressBar AutomationProperties.Name="Working" Style="{StaticResource ActivityBar}" Height="3"/></DataTemplate></Setter.Value></Setter>
         </DataTrigger>
        </Style.Triggers>
       </Style>

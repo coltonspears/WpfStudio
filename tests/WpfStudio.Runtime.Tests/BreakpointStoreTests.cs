@@ -18,11 +18,13 @@ public sealed class BreakpointStoreTests : IDisposable
         store.Breakpoints.Add(new BreakpointViewModel { Path = @"C:\work\App\a.cs", Line = 3, Condition = "x > 1", Enabled = false, HitCondition = ">=2", LogMessage = "at {x}" });
         store.Toggle(@"C:\work\App\b.cs", 9);
         store.WatchExpressions.Add("x");
+        store.Pinned.Add(new(@"C:\work\App\a.cs", 7, "order.Total"));
         await store.SaveAsync();
 
         var again = new BreakpointStore(directory);
         await again.LoadAsync(@"c:\WORK\app"); // The same workspace on a case-insensitive file system.
         Assert.Equal(["x"], again.WatchExpressions);
+        Assert.Equal([new(@"C:\work\App\a.cs", 7, "order.Total")], again.Pinned);
         Assert.Equal(2, again.Breakpoints.Count);
         var first = again.Breakpoints[0];
         Assert.Equal((@"C:\work\App\a.cs", 3, "x > 1", false, ">=2", "at {x}"), (first.Path, first.Line, first.Condition, first.Enabled, first.HitCondition, first.LogMessage));
@@ -210,6 +212,58 @@ public sealed class BreakpointStoreTests : IDisposable
         Assert.Same(store.Breakpoints[0], store.FindHit(new HashSet<int>(), @"C:\a.cs", 6));
         store.Breakpoints[0].Enabled = false;
         Assert.Null(store.FindHit(new HashSet<int>(), @"C:\a.cs", 6));
+    }
+
+    [Fact]
+    public void BreakpointsStayWithTheirStatementsWhileARunningProgramKeepsItsLines()
+    {
+        const string before = "one\ntwo\nthree\nfour\n", after = "zero\none\ntwo\nmore\nthree\nfour\n";
+        var store = new BreakpointStore(directory);
+        store.Toggle(@"C:\a.cs", 1);
+        store.Toggle(@"C:\a.cs", 3);
+        store.Toggle(@"C:\b.cs", 3);
+        var third = store.Breakpoints[1];
+        third.Apply(new DapBreakpoint(null, true, null, 4, null));
+
+        Assert.Equal(BreakpointMoves.Moved, store.Follow(@"C:\A.cs", before, after, running: true));
+        Assert.Equal([2, 5, 3], store.Breakpoints.Select(item => item.Line));
+        Assert.Equal((3, 6, 4), (third.ProgramLine, third.BoundLine, third.BoundProgramLine));
+        Assert.Equal(3, third.ToRequest().Line);
+        Assert.Equal(5, third.ToModel().Line);
+        // The program stops where it was built to, and answers in its own lines.
+        Assert.Same(third, store.FindHit(new HashSet<int>(), @"C:\a.cs", 4));
+        third.ApplyChange(new DapBreakpoint(null, true, null, 3, @"C:\a.cs"));
+        Assert.Equal(5, third.BoundLine);
+        Assert.Equal([third], store.Matching(new DapBreakpoint(null, true, null, 3, @"C:\a.cs")));
+
+        store.MarkPending();
+        Assert.Equal(5, third.ProgramLine);
+        Assert.Equal(BreakpointMoves.None, store.Follow(@"C:\a.cs", after, after + "five\n", running: false));
+    }
+
+    [Fact]
+    public void OfTwoBreakpointsWhoseLinesBecomeOneTheFirstIsKept()
+    {
+        var store = new BreakpointStore(directory);
+        store.Toggle(@"C:\a.cs", 2);
+        store.Toggle(@"C:\a.cs", 3);
+        store.Breakpoints[0].Condition = "kept";
+        Assert.True(store.Follow(@"C:\a.cs", "one\ntwo\nthree\nfour\n", "one\nfour\n", running: false).HasFlag(BreakpointMoves.Joined));
+        var left = Assert.Single(store.Breakpoints);
+        Assert.Equal(("kept", 2), (left.Condition, left.Line));
+    }
+
+    [Fact]
+    public void BreakpointsGoWithARenamedFile()
+    {
+        var store = new BreakpointStore(directory);
+        store.Toggle(@"C:\work\Order.cs", 4);
+        store.Toggle(@"C:\work\Other.cs", 4);
+        store.Pinned.Add(new(@"C:\work\Order.cs", 6, "total"));
+        Assert.True(store.FollowMoves([new(@"C:\work\Order.cs", @"C:\work\Invoice.cs", false)]));
+        Assert.Equal([@"C:\work\Invoice.cs", @"C:\work\Other.cs"], store.Files);
+        Assert.Equal(@"C:\work\Invoice.cs", Assert.Single(store.Pinned).Path);
+        Assert.False(store.FollowMoves([new(@"C:\work\Order.cs", @"C:\work\Again.cs", false)]));
     }
 
     [Fact]

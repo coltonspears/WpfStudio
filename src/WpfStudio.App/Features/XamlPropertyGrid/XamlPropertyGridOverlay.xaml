@@ -135,8 +135,7 @@
     <Grid.InputBindings>
       <KeyBinding Key="Escape" Command="{Binding CloseCommand}" />
     </Grid.InputBindings>
-    <Border Style="{StaticResource OverlayCard}" Width="780" Height="700" Margin="24" Padding="24,20" VerticalAlignment="Center"
-            MaxHeight="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType=Grid}}" AutomationProperties.Name="Element properties">
+    <Border Style="{StaticResource OverlayCard}" Width="780" MaxHeight="700" Margin="24" Padding="24,20" AutomationProperties.Name="Element properties">
       <DockPanel>
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,2">
           <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Close" Command="{Binding CloseCommand}" ToolTip="Close (Esc)" AutomationProperties.Name="Close" />

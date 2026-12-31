@@ -1,0 +1,44 @@
+<UserControl x:Class="WpfStudio.App.Features.Agents.Conversations.RestoredSessionView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:WpfStudio.App.Controls"
+             xmlns:agents="clr-namespace:WpfStudio.App.Features.Agents">
+    <!-- DataContext: AgentSessionViewModel. -->
+    <StackPanel MaxWidth="380"
+                Margin="18,16"
+                VerticalAlignment="Center">
+        <!-- Which conversation -->
+        <c:Glyph Width="22"
+                 Height="22"
+                 HorizontalAlignment="Center"
+                 Kind="Clock"
+                 Foreground="{DynamicResource MutedBrush}" />
+        <TextBlock Margin="0,8,0,0"
+                   Text="{Binding Title}"
+                   FontWeight="SemiBold"
+                   TextAlignment="Center"
+                   TextWrapping="Wrap" />
+        <TextBlock Margin="0,6,0,0"
+                   Style="{StaticResource Caption}"
+                   TextAlignment="Center"
+                   TextWrapping="Wrap">
+            <Run Text="{Binding Agent.Name, Mode=OneWay}" /><Run Text=" was working on this when the solution was closed. Resume to go on where it ended." />
+        </TextBlock>
+
+        <!-- What to do with it -->
+        <WrapPanel Margin="0,14,0,0"
+                   HorizontalAlignment="Center">
+            <Button Margin="0,0,6,0"
+                    c:Ui.Icon="Play"
+                    Content="Resume"
+                    Command="{Binding DataContext.ResumeSessionCommand, RelativeSource={RelativeSource AncestorType=agents:AgentsPane}}"
+                    CommandParameter="{Binding}"
+                    Style="{StaticResource AccentButton}" />
+            <Button Content="Read"
+                    Command="{Binding DataContext.ReadSessionCommand, RelativeSource={RelativeSource AncestorType=agents:AgentsPane}}"
+                    CommandParameter="{Binding}"
+                    IsEnabled="{Binding CanRead}"
+                    ToolTip="Open the conversation in an editor tab" />
+        </WrapPanel>
+    </StackPanel>
+</UserControl>

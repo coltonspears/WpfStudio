@@ -1,7 +1,9 @@
 using WpfStudio.App.Features.XamlPropertyGrid;
 using WpfStudio.App.ViewModels;
+using WpfStudio.Contracts;
 using WpfStudio.Core.Text;
 using WpfStudio.Core.Wpf.XamlPropertyGrid;
+using WpfStudio.Workspace;
 
 namespace WpfStudio.Shell.Tests;
 
@@ -43,16 +45,6 @@ public sealed class XamlPropertyGridShellTests
     }
 
     private static XamlPropertyGridRowViewModel Row(ShellTestContext test, string name) => test.Shell.XamlPropertyGrid.Rows.Single(row => row.Name == name);
-
-    private static async Task WaitForAsync(Func<bool> condition, string what)
-    {
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(30);
-        while (!condition())
-        {
-            Assert.True(DateTime.UtcNow < deadline, "Timed out waiting for " + what);
-            await Task.Delay(20);
-        }
-    }
 
     [Fact]
     public async Task OpensOnTheCaretsElementWithSetPropertiesFirstAndTheCommandInThePalette()
@@ -186,7 +178,7 @@ public sealed class XamlPropertyGridShellTests
         var font = Row(test, "FontFamily");
         Assert.Equal("Font", font.EditorTemplate);
         Assert.Equal(missing, font.FontChoices[0]);
-        await WaitForAsync(() => font.Fonts.Families.Count > 0 && font.FontNote.Length > 0, "the installed fonts");
+        await UntilAsync(() => font.Fonts.Families.Count > 0 && font.FontNote.Length > 0, "the installed fonts");
         Assert.Equal(missing, font.FontChoices[0]);
         Assert.Equal(font.Fonts.Families.Count + 1, font.FontChoices.Count);
         Assert.StartsWith(missing + " is not installed", font.FontNote, StringComparison.Ordinal);
@@ -197,14 +189,42 @@ public sealed class XamlPropertyGridShellTests
         font.SelectedFont = installed;
         Assert.Contains($"FontFamily=\"{installed}\"", editor.State.Content);
         Assert.Equal(1, steps());
-        await WaitForAsync(() => Row(test, "FontFamily").Value == installed, "the written family");
+        await UntilAsync(() => Row(test, "FontFamily").Value == installed, "the written family");
         Assert.Same(font.Fonts.Families, Row(test, "FontFamily").FontChoices);
         Assert.Equal("", Row(test, "FontFamily").FontNote);
 
         // A binding or resource is the attribute's own business: no note.
         Row(test, "FontFamily").EditText = "{StaticResource HeadingFont}";
-        await WaitForAsync(() => Row(test, "FontFamily").IsMarkup, "the resource reference");
+        await UntilAsync(() => Row(test, "FontFamily").IsMarkup, "the resource reference");
         Assert.Equal("", Row(test, "FontFamily").FontNote);
+    }
+
+    [Fact]
+    public async Task AProjectTypeIsListedByTheWorkerWhileItsFileIsAnOpenBuffer()
+    {
+        await using var test = new ShellTestContext();
+        var project = await test.CreateFileAsync("Fixture.csproj", "<Project Sdk='Microsoft.NET.Sdk'><PropertyGroup><TargetFramework>net10.0-windows</TargetFramework><UseWPF>true</UseWPF></PropertyGroup></Project>");
+        await test.CreateFileAsync("Gauge.cs", "namespace Demo; public class Gauge : System.Windows.Controls.Control { public double Level { get; set; } public string Caption { get; set; } = \"\"; }");
+        var view = $"<Window {Ns} xmlns:local=\"clr-namespace:Demo\">\n  <local:Gauge Level=\"3\"/>\n</Window>\n";
+        // Written before the load so the project owns it, and not again after: the source watcher would make a query running then stale.
+        var path = await test.CreateFileAsync("Views/MainWindow.xaml", view);
+        Assert.Equal(0, (await new BuildService().RunAsync(new(project, BuildOperation.Restore))).ExitCode);
+        test.Shell.Workspace = await test.Workspace.LoadAsync(new(project));
+
+        // Opening the view makes its text an open-buffer overlay; the worker's question carries a copy whose start tag is cut down.
+        await test.Shell.OpenDocumentAsync(path);
+        var editor = test.Shell.ActiveDocument!;
+        editor.State.CaretOffset = view.IndexOf("<local:Gauge", StringComparison.Ordinal) + 1;
+        await test.Shell.OpenXamlPropertyGridCommand.ExecuteAsync(null);
+        var grid = test.Shell.XamlPropertyGrid;
+
+        Assert.True(test.Workspace.IsConnected);
+        Assert.Equal(Path.GetFullPath(project), editor.XamlProjectPath);
+        Assert.True(grid.IsOpen);
+        Assert.Equal("", grid.Message);
+        Assert.Equal("Properties from the project's types", grid.Detail);
+        Assert.True(Row(test, "Level").IsSet);
+        Assert.False(Row(test, "Caption").IsSet);
     }
 
     [Fact]
@@ -260,7 +280,7 @@ public sealed class XamlPropertyGridShellTests
         Assert.Equal(changed, editor.State.Content);
         Assert.Equal(0, steps());
         Assert.Equal(XamlPropertyGridEdits.StaleMessage, grid.Message);
-        await WaitForAsync(() => grid.Element?.Start == changed.IndexOf("<Button", StringComparison.Ordinal) && grid.Rows.Any(row => row.Name == "Width" && row.Value == "90"), "the element to be read again");
+        await UntilAsync(() => grid.Element?.Start == changed.IndexOf("<Button", StringComparison.Ordinal) && grid.Rows.Any(row => row.Name == "Width" && row.Value == "90"), "the element to be read again");
 
         // The element read again takes the edit.
         Row(test, "IsDefault").CheckTrue = true;

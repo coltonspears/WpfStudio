@@ -40,7 +40,7 @@ public partial class GraphQLBodyView : UserControl
     // The model of the tab shown, while this editor is visible; none otherwise.
     private void Attach()
     {
-        var model = IsVisible && DataContext is ApiRequestTabViewModel { HasGraphQLBody: true } tab ? tab.GraphQL : null;
+        var model = IsVisible && DataContext is RequestBodyViewModel { IsGraphQL: true } body ? body.GraphQL : null;
         if (ReferenceEquals(model, _model)) return;
         Detach();
         _model = model;

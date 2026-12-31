@@ -95,6 +95,28 @@ public sealed class PackageManagementTests
         Assert.DoesNotContain(runner.Calls, x => x.Args[0] == "restore");
     }
 
+    [Fact]
+    public async Task TheFeedsAreReadBesideThePackages()
+    {
+        using var fixture = new Fixture();
+        // The feeds only answer once the packages have been asked for.
+        var asked = new TaskCompletionSource();
+        var runner = new FakeRunner(async (args, _) =>
+        {
+            if (args[0] == "nuget")
+            {
+                await asked.Task;
+                return new(0, "E https://api.nuget.org/v3/index.json");
+            }
+            if (args[0] == "list") asked.SetResult();
+            return new(0, args[0] == "--version" ? "10.0.400" : "{\"projects\":[]}");
+        });
+        using var service = new NuGetPackageService(new HttpClient(new HttpStub(_ => "{}")), runner);
+        var inventory = await service.ReadProjectAsync(fixture.Project, default).WaitAsync(TimeSpan.FromSeconds(20));
+        Assert.Single(inventory.Sources);
+        Assert.Null(inventory.Warning);
+    }
+
     [Theory]
     [InlineData(0, """{"version":1,"problems":[{"level":"error","text":"The project could not be read"}]}""", "The project could not be read")]
     [InlineData(1, """{"version":1,"problems":[{"project":"Example.csproj","level":"error","text":"No assets file was found"}],"projects":[{"path":"Example.csproj"}]}""", "No assets file was found")]
@@ -393,7 +415,7 @@ public sealed class PackageManagementTests
     {
         public List<(string Directory, IReadOnlyList<string> Args)> Calls { get; } = [];
         public Task<PackageProcessResult> RunAsync(string directory, IReadOnlyList<string> arguments, IProgress<string>? output, CancellationToken cancellationToken)
-        { Calls.Add((directory, arguments)); return run?.Invoke(arguments, cancellationToken) ?? Task.FromResult(new PackageProcessResult(0, "OK")); }
+        { lock (Calls) Calls.Add((directory, arguments)); return run?.Invoke(arguments, cancellationToken) ?? Task.FromResult(new PackageProcessResult(0, "OK")); }
     }
     private sealed class HttpStub(Func<Uri, string> response) : HttpMessageHandler
     {

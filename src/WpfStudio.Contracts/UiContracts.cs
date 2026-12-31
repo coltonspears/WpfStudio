@@ -9,6 +9,9 @@ public interface IUiDispatcher
 public interface IFileDialogService
 {
     Task<string?> OpenFileAsync(string title, string filter, string? initialDirectory = null);
+    /// <summary>One or more files; none when the user cancelled.</summary>
+    async Task<IReadOnlyList<string>> OpenFilesAsync(string title, string filter, string? initialDirectory = null) =>
+        await OpenFileAsync(title, filter, initialDirectory).ConfigureAwait(false) is { } path ? [path] : [];
     Task<string?> SaveFileAsync(string title, string filter, string? suggestedFileName = null);
     Task<string?> OpenFolderAsync(string title, string? initialDirectory = null);
 }
@@ -28,6 +31,10 @@ public interface IClipboardService
     bool TrySetText(string text);
     /// <summary>The text on the clipboard, or null when there is none or it could not be read.</summary>
     string? TryGetText();
+    /// <summary>Puts files and folders on the clipboard, for this program or File Explorer to copy. False as for text.</summary>
+    bool TrySetFiles(IReadOnlyList<string> paths) => false;
+    /// <summary>The files and folders on the clipboard, as File Explorer puts them there; none when it holds something else.</summary>
+    IReadOnlyList<string> TryGetFiles() => [];
 }
 
 public enum SaveDecision { Save, Discard, Cancel }
@@ -35,6 +42,12 @@ public enum SaveDecision { Save, Discard, Cancel }
 public interface IUserDialogService
 {
     Task<bool> ConfirmAsync(string title, string message);
+
+    /// <summary>
+    /// Asks a question whose buttons have names of their own. True when the user agreed.
+    /// </summary>
+    Task<bool> AskAsync(UserQuestion question) => ConfirmAsync(question.Title, question.Message);
+
     Task<SaveDecision> AskSaveAsync(string documentName);
     Task<string?> PromptAsync(string title, string message, string defaultValue = "");
     Task ShowErrorAsync(string title, string message);

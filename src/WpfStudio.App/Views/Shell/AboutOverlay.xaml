@@ -3,93 +3,135 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="clr-namespace:WpfStudio.App.Controls"
              xmlns:b="clr-namespace:WpfStudio.App.Behaviors">
+  <UserControl.Resources>
+    <Style x:Key="FactLabel" TargetType="TextBlock" BasedOn="{StaticResource Caption}">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Margin" Value="0,0,18,10" />
+    </Style>
+    <Style x:Key="Fact" TargetType="TextBlock">
+      <Setter Property="Grid.Column" Value="1" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+      <Setter Property="Margin" Value="0,0,0,10" />
+    </Style>
+    <DataTemplate x:Key="Highlight">
+      <DockPanel Margin="0,2">
+        <TextBlock DockPanel.Dock="Left" Text="•" Foreground="{DynamicResource AccentBrush}" Margin="2,0,8,0" />
+        <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+      </DockPanel>
+    </DataTemplate>
+    <DataTemplate x:Key="ReleaseNote">
+      <StackPanel Margin="0,0,14,20">
+        <DockPanel>
+          <TextBlock DockPanel.Dock="Right" Text="{Binding Date}" Style="{StaticResource Caption}" VerticalAlignment="Bottom" Margin="12,0,0,1" />
+          <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" />
+        </DockPanel>
+        <ItemsControl ItemsSource="{Binding Highlights}" ItemTemplate="{StaticResource Highlight}" Focusable="False" Margin="0,6,0,0" />
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.Resources>
+
   <Grid Background="{DynamicResource OverlayBrush}">
     <Grid.InputBindings>
       <KeyBinding Key="Escape" Command="{Binding CloseAboutCommand}" />
     </Grid.InputBindings>
-    <Border Style="{StaticResource OverlayCard}" Width="620" MaxHeight="640" VerticalAlignment="Center" Padding="28,24">
+    <!-- One size for all three pages, so the tabs stay under the pointer when another page is chosen. -->
+    <Border Style="{StaticResource OverlayCard}" Width="720" MaxHeight="600" Margin="24" Padding="28,20,28,24">
       <DockPanel>
-        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,20">
           <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Close" Command="{Binding CloseAboutCommand}" ToolTip="Close (Esc)" b:Interaction.FocusWhenVisible="True" />
-          <StackPanel Orientation="Horizontal">
-            <Button Style="{StaticResource QuietButton}" Content="About" Command="{Binding ShowAboutCommand}" FontWeight="SemiBold" />
-            <Button Style="{StaticResource QuietButton}" Content="What's new" Command="{Binding ShowWhatsNewCommand}" FontWeight="SemiBold" Margin="4,0,0,0" />
-            <Button Style="{StaticResource QuietButton}" Content="Updates" Command="{Binding ShowUpdatesCommand}" FontWeight="SemiBold" Margin="4,0,0,0" />
-          </StackPanel>
+          <Border Background="{DynamicResource EditorBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="7" HorizontalAlignment="Left">
+            <StackPanel Orientation="Horizontal">
+              <RadioButton Style="{StaticResource Segment}" Content="About" Command="{Binding ShowAboutCommand}" IsChecked="{Binding IsAboutPage, Mode=OneWay}" />
+              <RadioButton Style="{StaticResource Segment}" Content="What's new" Command="{Binding ShowWhatsNewCommand}" IsChecked="{Binding IsWhatsNewPage, Mode=OneWay}" />
+              <RadioButton Style="{StaticResource Segment}" Content="Updates" Command="{Binding ShowUpdatesCommand}" IsChecked="{Binding IsUpdatesPage, Mode=OneWay}" />
+            </StackPanel>
+          </Border>
         </DockPanel>
-        <!-- About -->
-        <StackPanel Visibility="{Binding IsAboutPage, Converter={StaticResource BooleanToVisibility}}">
-          <TextBlock Text="WpfStudio" FontSize="22" FontWeight="SemiBold" TextOptions.TextFormattingMode="Ideal" />
-          <TextBlock Text="A native IDE for WPF, C#, CommunityToolkit.Mvvm and SQL Server." Style="{StaticResource Caption}" FontSize="12" Margin="0,2,0,18" />
-          <TextBlock Text="VERSION" Style="{StaticResource SectionLabel}" />
-          <TextBlock Margin="0,0,0,12"><Run Text="{Binding ProductVersion, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding BuildCommit, Mode=OneWay}" Foreground="{DynamicResource SubtleBrush}" /></TextBlock>
-          <TextBlock Text="RUNTIME" Style="{StaticResource SectionLabel}" />
-          <TextBlock Text="{Binding RuntimeDescription}" Margin="0,0,0,2" />
-          <TextBlock Text="{Binding OperatingSystemDescription}" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,12" />
-          <TextBlock Text="DATA FOLDER" Style="{StaticResource SectionLabel}" />
-          <TextBlock Text="{Binding DataFolder}" FontFamily="{StaticResource CodeFont}" TextTrimming="CharacterEllipsis" ToolTip="{Binding DataFolder}" Margin="0,0,0,4" />
-          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,22,0,0">
-            <Button Content="Open data folder" c:Ui.Icon="FolderOpen" Command="{Binding OpenDataFolderCommand}" />
-            <Button Content="Copy version info" c:Ui.Icon="Copy" Command="{Binding CopyAboutTextCommand}" Style="{StaticResource AccentButton}" Margin="8,2,0,2" />
-          </StackPanel>
-        </StackPanel>
-        <!-- Updates: Help > Check for updates -->
-        <DockPanel DataContext="{Binding Updates}" Visibility="{Binding DataContext.IsUpdatesPage, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource BooleanToVisibility}}">
-          <StackPanel DockPanel.Dock="Top">
-            <TextBlock Text="UPDATES" Style="{StaticResource SectionLabel}" />
-            <TextBlock Text="{Binding Message}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" />
-            <TextBlock Text="{Binding Detail}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding Detail, Converter={StaticResource Presence}}" />
-            <ProgressBar Style="{StaticResource ActivityBar}" Margin="0,12,0,0" Visibility="{Binding ShowActivity, Converter={StaticResource BooleanToVisibility}}" />
-            <ProgressBar Height="4" Minimum="0" Maximum="1" Value="{Binding Progress, Mode=OneWay}" Margin="0,12,0,0" Visibility="{Binding ShowProgress, Converter={StaticResource BooleanToVisibility}}">
-              <ProgressBar.Template>
-                <ControlTemplate TargetType="ProgressBar">
-                  <Border Background="{DynamicResource BorderBrush}" CornerRadius="2">
-                    <Grid x:Name="PART_Track">
-                      <Border x:Name="PART_Indicator" HorizontalAlignment="Left" Background="{DynamicResource AccentBrush}" CornerRadius="2" />
-                    </Grid>
-                  </Border>
-                </ControlTemplate>
-              </ProgressBar.Template>
-            </ProgressBar>
-          </StackPanel>
-          <DockPanel DockPanel.Dock="Bottom" Margin="0,18,0,0" LastChildFill="False">
-            <Button DockPanel.Dock="Left" Style="{StaticResource QuietButton}" Content="Release page" c:Ui.Icon="Globe" Command="{Binding OpenReleasePageCommand}" ToolTip="Open the release on GitHub" />
-            <Button DockPanel.Dock="Right" Content="{Binding InstallLabel}" c:Ui.Icon="Restart" Command="{Binding InstallCommand}" Style="{StaticResource AccentButton}" Margin="8,2,0,2" Visibility="{Binding ShowInstall, Converter={StaticResource BooleanToVisibility}}" />
-            <Button DockPanel.Dock="Right" Content="Cancel" c:Ui.Icon="Close" Command="{Binding CancelCommand}" Margin="8,2,0,2" Visibility="{Binding IsBusy, Converter={StaticResource BooleanToVisibility}}" />
-            <Button DockPanel.Dock="Right" Content="Check again" c:Ui.Icon="Refresh" Command="{Binding CheckCommand}" Margin="8,2,0,2" Visibility="{Binding IsBusy, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
+        <Grid>
+          <!-- About -->
+          <DockPanel Visibility="{Binding IsAboutPage, Converter={StaticResource BooleanToVisibility}}">
+            <DockPanel DockPanel.Dock="Top" Margin="0,8,0,26">
+              <Image AutomationProperties.Name="WpfStudio" DockPanel.Dock="Left" Source="{StaticResource AppMark}" Width="52" Height="52" Margin="0,0,18,0" />
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="WpfStudio" FontSize="22" FontWeight="SemiBold" TextOptions.TextFormattingMode="Ideal" />
+                <TextBlock Text="A native IDE for WPF, C#, CommunityToolkit.Mvvm and SQL Server." Style="{StaticResource Caption}" FontSize="12" Margin="0,2,0,0" />
+              </StackPanel>
+            </DockPanel>
+            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right">
+              <Button Content="Open data folder" c:Ui.Icon="FolderOpen" Command="{Binding OpenDataFolderCommand}" />
+              <Button Content="Copy version info" c:Ui.Icon="Copy" Command="{Binding CopyAboutTextCommand}" Style="{StaticResource AccentButton}" Margin="8,2,0,2" />
+            </StackPanel>
+            <Grid VerticalAlignment="Top">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition />
+              </Grid.ColumnDefinitions>
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+              </Grid.RowDefinitions>
+              <TextBlock Text="Version" Style="{StaticResource FactLabel}" />
+              <TextBlock Style="{StaticResource Fact}"><Run Text="{Binding ProductVersion, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding BuildCommit, Mode=OneWay}" Foreground="{DynamicResource SubtleBrush}" /></TextBlock>
+              <TextBlock Grid.Row="1" Text="Runtime" Style="{StaticResource FactLabel}" />
+              <TextBlock Grid.Row="1" Text="{Binding RuntimeDescription}" Style="{StaticResource Fact}" />
+              <TextBlock Grid.Row="2" Text="System" Style="{StaticResource FactLabel}" />
+              <TextBlock Grid.Row="2" Text="{Binding OperatingSystemDescription}" Style="{StaticResource Fact}" />
+              <TextBlock Grid.Row="3" Text="Data folder" Style="{StaticResource FactLabel}" />
+              <TextBlock Grid.Row="3" Text="{Binding DataFolder}" Style="{StaticResource Fact}" />
+            </Grid>
           </DockPanel>
-          <StackPanel Margin="0,18,0,0" Visibility="{Binding HasRelease, Converter={StaticResource BooleanToVisibility}}">
-            <TextBlock Text="{Binding ReleaseHeading}" FontWeight="SemiBold" Margin="0,0,0,6" />
-            <ScrollViewer MaxHeight="300" VerticalScrollBarVisibility="Auto">
-              <TextBlock Text="{Binding ReleaseNotes}" TextWrapping="Wrap" />
-            </ScrollViewer>
-          </StackPanel>
-        </DockPanel>
-        <!-- What's new -->
-        <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding IsWhatsNewPage, Converter={StaticResource BooleanToVisibility}}">
-          <ItemsControl ItemsSource="{Binding ReleaseNotes}">
-            <ItemsControl.ItemTemplate>
+          <!-- Updates: Help > Check for updates -->
+          <c:DeferredContent Content="{Binding Updates}" Visibility="{Binding IsUpdatesPage, Converter={StaticResource BooleanToVisibility}}">
+            <c:DeferredContent.ContentTemplate>
               <DataTemplate>
-                <StackPanel Margin="0,0,0,18">
-                  <DockPanel>
-                    <TextBlock DockPanel.Dock="Right" Text="{Binding Date}" Style="{StaticResource Caption}" VerticalAlignment="Bottom" />
-                    <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" />
+                <DockPanel>
+                  <StackPanel DockPanel.Dock="Top">
+                    <TextBlock Text="{Binding Message}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding Detail}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0" Visibility="{Binding Detail, Converter={StaticResource Presence}}" />
+                    <ProgressBar AutomationProperties.Name="Looking for an update" Style="{StaticResource ActivityBar}" Margin="0,12,0,0" Visibility="{Binding ShowActivity, Converter={StaticResource BooleanToVisibility}}" />
+                    <ProgressBar AutomationProperties.Name="Update download" Height="4" Minimum="0" Maximum="1" Value="{Binding Progress, Mode=OneWay}" Margin="0,12,0,0" Visibility="{Binding ShowProgress, Converter={StaticResource BooleanToVisibility}}">
+                      <ProgressBar.Template>
+                        <ControlTemplate TargetType="ProgressBar">
+                          <Border Background="{DynamicResource BorderBrush}" CornerRadius="2">
+                            <Grid x:Name="PART_Track">
+                              <Border x:Name="PART_Indicator" HorizontalAlignment="Left" Background="{DynamicResource AccentBrush}" CornerRadius="2" />
+                            </Grid>
+                          </Border>
+                        </ControlTemplate>
+                      </ProgressBar.Template>
+                    </ProgressBar>
+                  </StackPanel>
+                  <DockPanel DockPanel.Dock="Bottom" Margin="0,18,0,0" LastChildFill="False">
+                    <Button DockPanel.Dock="Left" Style="{StaticResource QuietButton}" Content="Release page" c:Ui.Icon="Globe" Command="{Binding OpenReleasePageCommand}" ToolTip="Open the release on GitHub" />
+                    <Button DockPanel.Dock="Right" Content="{Binding InstallLabel}" c:Ui.Icon="Restart" Command="{Binding InstallCommand}" Style="{StaticResource AccentButton}" Margin="8,2,0,2" Visibility="{Binding ShowInstall, Converter={StaticResource BooleanToVisibility}}" />
+                    <Button DockPanel.Dock="Right" Content="Cancel" c:Ui.Icon="Close" Command="{Binding CancelCommand}" Margin="8,2,0,2" Visibility="{Binding IsBusy, Converter={StaticResource BooleanToVisibility}}" />
+                    <Button DockPanel.Dock="Right" Content="Check again" c:Ui.Icon="Refresh" Command="{Binding CheckCommand}" Margin="8,2,0,2" Visibility="{Binding IsBusy, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
                   </DockPanel>
-                  <ItemsControl ItemsSource="{Binding Highlights}" Margin="0,6,0,0">
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate>
-                        <DockPanel Margin="0,2">
-                          <TextBlock DockPanel.Dock="Left" Text="•" Foreground="{DynamicResource AccentBrush}" Margin="2,0,8,0" />
-                          <TextBlock Text="{Binding}" TextWrapping="Wrap" />
-                        </DockPanel>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                </StackPanel>
+                  <DockPanel Margin="0,18,0,0" Visibility="{Binding HasRelease, Converter={StaticResource BooleanToVisibility}}">
+                    <TextBlock DockPanel.Dock="Top" Text="{Binding ReleaseHeading}" FontWeight="SemiBold" Margin="0,0,0,6" />
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                      <TextBlock Text="{Binding ReleaseNotes}" TextWrapping="Wrap" />
+                    </ScrollViewer>
+                  </DockPanel>
+                </DockPanel>
               </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-        </ScrollViewer>
+            </c:DeferredContent.ContentTemplate>
+          </c:DeferredContent>
+          <!-- What's new. Only the entries in view are built: there are well over a hundred, and laying them all out took seconds. -->
+          <c:DeferredContent Content="{Binding WhatsNew}" Visibility="{Binding IsWhatsNewPage, Converter={StaticResource BooleanToVisibility}}">
+            <c:DeferredContent.ContentTemplate>
+              <DataTemplate>
+                <DockPanel>
+                  <TextBox DockPanel.Dock="Top" Margin="0,0,0,14" c:Ui.Placeholder="Search what's new" AutomationProperties.Name="Search what's new" Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged}" />
+                  <TextBlock DockPanel.Dock="Top" Text="Nothing in the release notes has that in it." Style="{StaticResource Caption}" Visibility="{Binding HasNotes, Converter={StaticResource Presence}, ConverterParameter=Invert}" />
+                  <ItemsControl ItemsSource="{Binding Notes}" ItemTemplate="{StaticResource ReleaseNote}" Style="{StaticResource ScrollingItems}" AutomationProperties.Name="Release notes" />
+                </DockPanel>
+              </DataTemplate>
+            </c:DeferredContent.ContentTemplate>
+          </c:DeferredContent>
+        </Grid>
       </DockPanel>
     </Border>
   </Grid>

@@ -30,12 +30,6 @@ public sealed class TypeFileShellTests
         await test.Shell.RefreshTypeFileOfferAsync();
     }
 
-    private static async Task WaitForAsync(Func<bool> condition)
-    {
-        for (var attempt = 0; attempt < 400 && !condition(); attempt++) await Task.Delay(25);
-        Assert.True(condition());
-    }
-
     [Fact]
     public async Task MoveIsEnabledOnlyOnATypeThatCanMoveAndRenameOnlyWhereTheNameDiffers()
     {
@@ -73,7 +67,7 @@ public sealed class TypeFileShellTests
         await OpenAtAsync(test, source, "class Order");
 
         Task cancelled = test.Shell.MoveTypeToFileCommand.ExecuteAsync(null);
-        await WaitForAsync(() => test.Shell.IsPreviewOpen);
+        await UntilAsync(() => test.Shell.IsPreviewOpen);
         Assert.Equal(2, test.Shell.ChangeReview.Changes.Count);
         test.Shell.ChangeReview.CancelCommand.Execute(null);
         await cancelled.WaitAsync(TimeSpan.FromSeconds(30));
@@ -81,7 +75,7 @@ public sealed class TypeFileShellTests
         Assert.Equal(TwoTypes, test.Store.Find(source)!.Content);
 
         Task operation = test.Shell.MoveTypeToFileCommand.ExecuteAsync(null);
-        await WaitForAsync(() => test.Shell.IsPreviewOpen);
+        await UntilAsync(() => test.Shell.IsPreviewOpen);
         Assert.False(File.Exists(target));
         Assert.Equal(TwoTypes, await File.ReadAllTextAsync(source));
         test.Shell.ChangeReview.AcceptCommand.Execute(null);
@@ -104,7 +98,7 @@ public sealed class TypeFileShellTests
         await OpenAtAsync(test, source, "class Invoice");
 
         Task operation = test.Shell.RenameFileToTypeCommand.ExecuteAsync(null);
-        await WaitForAsync(() => test.Shell.IsPreviewOpen);
+        await UntilAsync(() => test.Shell.IsPreviewOpen);
         Assert.Contains(test.Shell.ChangeReview.Changes, change => change.Path.Equals(target, StringComparison.OrdinalIgnoreCase));
         Assert.True(File.Exists(source));
         Assert.False(File.Exists(target));
@@ -125,7 +119,7 @@ public sealed class TypeFileShellTests
         await OpenAtAsync(test, source, "class Invoice");
 
         Task operation = test.Shell.MoveTypeToFileCommand.ExecuteAsync(null);
-        await WaitForAsync(() => test.Shell.IsPreviewOpen);
+        await UntilAsync(() => test.Shell.IsPreviewOpen);
         test.Shell.ChangeReview.CancelCommand.Execute(null);
         await operation.WaitAsync(TimeSpan.FromSeconds(30));
         Assert.True(File.Exists(source));
@@ -212,10 +206,10 @@ public sealed class TypeFileShellTests
         await test.Shell.OpenDocumentAsync(model);
 
         Task operation = test.Shell.SyncNamespacesCommand.ExecuteAsync(null);
-        await WaitForAsync(() => test.Shell.TypeFileSync.IsOpen);
+        await UntilAsync(() => test.Shell.TypeFileSync.IsOpen);
         test.Shell.TypeFileSync.Scope = test.Shell.TypeFileSync.Scopes.Single(scope => scope.Scope == TypeFileScope.CurrentFile);
         test.Shell.TypeFileSync.PreviewCommand.Execute(null);
-        await WaitForAsync(() => test.Shell.IsPreviewOpen);
+        await UntilAsync(() => test.Shell.IsPreviewOpen);
 
         var paths = test.Shell.ChangeReview.Changes.Select(change => Path.GetFileName(change.Path)).Order(StringComparer.Ordinal).ToArray();
         Assert.Equal(["Customer.cs", "Program.cs"], paths);
@@ -232,7 +226,7 @@ public sealed class TypeFileShellTests
         await using var test = new ShellTestContext();
         await LoadAsync(test, ("Models/Customer.cs", "namespace Shop;\n\npublic class Customer { }\n"));
         Task operation = test.Shell.SyncNamespacesCommand.ExecuteAsync(null);
-        await WaitForAsync(() => test.Shell.TypeFileSync.IsOpen);
+        await UntilAsync(() => test.Shell.TypeFileSync.IsOpen);
         Assert.Equal(TypeFileScope.Solution, test.Shell.TypeFileSync.Scope!.Scope);
         test.Shell.TypeFileSync.CancelCommand.Execute(null);
         await operation.WaitAsync(TimeSpan.FromSeconds(30));

@@ -14,7 +14,11 @@ public enum UiTestRecordDriver { FlaUI, UiAutomation }
 /// <paramref name="HasWindowsDesktop"/> says it targets Windows with WPF or Windows Forms, which System.Windows.Automation needs.
 /// </summary>
 public sealed record UiTestRecordTestProject(string Name, string ProjectPath, UiTestRecordTestFramework Framework, bool ReferencesFlaUI,
-    bool HasWindowsDesktop, string Namespace);
+    bool HasWindowsDesktop, string Namespace)
+{
+    /// <summary>Whether it runs on .NET Framework.</summary>
+    public bool TargetsFramework { get; init; }
+}
 
 /// <summary>Finds the solution's test projects and what they use, from their package references and project files. Never changes a project.</summary>
 public static class UiTestRecordTestProjects
@@ -46,7 +50,10 @@ public static class UiTestRecordTestProjects
             || (project.Dependencies ?? []).Any(dependency => dependency.Kind == "Framework" && dependency.Name.Equals("Microsoft.WindowsDesktop.App", StringComparison.OrdinalIgnoreCase));
         string? root = Regex.Match(text, @"<RootNamespace>\s*([^<]+?)\s*</RootNamespace>", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1)) is { Success: true } named ? named.Groups[1].Value : null;
         return new(project.Name, project.ProjectPath, framework.Value, packages.Contains(FlaUIPackage), windows && desktop,
-            UiTestRecordNames.Namespace(root is { Length: > 0 } && !root.Contains('$') ? root : project.AssemblyName ?? project.Name));
+            UiTestRecordNames.Namespace(root is { Length: > 0 } && !root.Contains('$') ? root : project.AssemblyName ?? project.Name))
+        {
+            TargetsFramework = project.TargetFramework is { } target && Regex.IsMatch(target, @"^(net4|v4)", RegexOptions.IgnoreCase)
+        };
     }
 
     /// <summary>The program the app's project builds: its apphost next to the output assembly, or the assembly itself when it has none.</summary>

@@ -278,7 +278,7 @@ public sealed class PackageFeedTests : IDisposable
         {
             await vm.ActivateAsync();
             vm.SelectedSource = vm.Sources.Single(source => source.Name == "company");
-            await WaitUntilAsync(() => service.Saved?.SourceByWorkspace is not null);
+            await UntilAsync(() => service.Saved?.SourceByWorkspace is not null);
         }
         Assert.Equal("company", service.Saved!.SourceByWorkspace![_project]);
         Assert.DoesNotContain(service.Saved.SourceByWorkspace.Values, value => value.Contains("://", StringComparison.Ordinal));
@@ -296,10 +296,10 @@ public sealed class PackageFeedTests : IDisposable
         await vm.ActivateAsync();
         Assert.True(vm.CheckVulnerabilitiesOnOpen);
         vm.SelectedSource = vm.Sources.Single(source => source.Name == "nuget.org");
-        await WaitUntilAsync(() => service.Saved is not null);
+        await UntilAsync(() => service.Saved is not null);
         Assert.True(service.Saved!.CheckVulnerabilitiesOnOpen);
         vm.CheckVulnerabilitiesOnOpen = false;
-        await WaitUntilAsync(() => service.Saved is { CheckVulnerabilitiesOnOpen: false });
+        await UntilAsync(() => service.Saved is { CheckVulnerabilitiesOnOpen: false });
         Assert.Equal("nuget.org", service.Saved!.SourceByWorkspace![_project]);
     }
 
@@ -349,7 +349,7 @@ public sealed class PackageFeedTests : IDisposable
         var vm = Create(service, dialogs);
         await vm.ActivateAsync();
         vm.Feeds.Shown(true);
-        await WaitUntilAsync(() => vm.Feeds.Sources.Count > 0 && !vm.Feeds.IsLoading);
+        await UntilAsync(() => vm.Feeds.Sources.Count > 0 && !vm.Feeds.IsLoading);
         return (vm, vm.Feeds);
     }
 
@@ -361,7 +361,7 @@ public sealed class PackageFeedTests : IDisposable
         await vm.ActivateAsync();
         Assert.Equal(0, service.ListCount);
         vm.Feeds.Shown(true);
-        await WaitUntilAsync(() => vm.Feeds.Sources.Count == 3);
+        await UntilAsync(() => vm.Feeds.Sources.Count == 3);
         Assert.Equal(["Enabled", "Enabled", "Disabled"], vm.Feeds.Sources.Select(row => row.StateText));
         Assert.Equal("From /repo/nuget.config", vm.Feeds.Sources[1].FromText);
         Assert.Equal("Enable", vm.Feeds.Sources[2].ToggleLabel);
@@ -416,7 +416,7 @@ public sealed class PackageFeedTests : IDisposable
         {
             await vm.ActivateAsync();
             vm.Feeds.Shown(true);
-            await WaitUntilAsync(() => vm.Feeds.Sources.Count > 0);
+            await UntilAsync(() => vm.Feeds.Sources.Count > 0);
             await vm.Feeds.ToggleCommand.ExecuteAsync(vm.Feeds.Sources[0]);
             Assert.Empty(service.Changes);
             Assert.Contains("could not be saved", vm.Feeds.Status);
@@ -585,7 +585,7 @@ public sealed class PackageFeedTests : IDisposable
         vm.SetWorkspace(new(_project, "10.0.405", [new("app", "App", _project, "net10.0", null, true, [])], []));
         await vm.ActivateAsync();
         vm.Feeds.Shown(true);
-        await WaitUntilAsync(() => !vm.Feeds.IsLoading && vm.Feeds.Targets.Count > 0);
+        await UntilAsync(() => !vm.Feeds.IsLoading && vm.Feeds.Targets.Count > 0);
         vm.Feeds.NewName = "Team"; vm.Feeds.NewAddress = "https://pkgs.example.test/v3/index.json"; vm.Feeds.NewUserName = "me";
         // A file in the test's folder, never the machine's own config.
         vm.Feeds.SelectedTarget = new("Test", Path.Combine(_root, "nuget.config"), false);
@@ -593,7 +593,7 @@ public sealed class PackageFeedTests : IDisposable
         await vm.Feeds.AddCommand.ExecuteAsync(null);
         Assert.Contains(runner.Calls, call => call.Args.Contains(password));
         // The output arrives through Progress, which may post it a moment later.
-        await WaitUntilAsync(() => vm.Output.Contains("--password ***", StringComparison.Ordinal) && vm.Output.Contains("Running", StringComparison.Ordinal));
+        await UntilAsync(() => vm.Output.Contains("--password ***", StringComparison.Ordinal) && vm.Output.Contains("Running", StringComparison.Ordinal));
         Assert.Contains("***", vm.Feeds.Problem);
         AssertNowhere(password, vm);
     }
@@ -771,16 +771,6 @@ public sealed class PackageFeedTests : IDisposable
         foreach (var target in vm.Feeds.Targets) Collect(target);
         Assert.NotEmpty(seen);
         Assert.All(seen, text => Assert.DoesNotContain(secret, text));
-    }
-
-    private static async Task WaitUntilAsync(Func<bool> condition)
-    {
-        var deadline = DateTime.UtcNow.AddSeconds(30);
-        while (!condition())
-        {
-            if (DateTime.UtcNow > deadline) throw new TimeoutException("The condition did not become true.");
-            await Task.Delay(10);
-        }
     }
 
     private sealed class SyncProgress(Action<string> report) : IProgress<string>

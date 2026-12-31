@@ -19,7 +19,7 @@ public sealed partial class EditorSurface
     private bool _findingSteps;
     private int _waitingSteps;
 
-    private void ResizeSelection(bool extend) { if (ViewModel is { } vm) ResizeSelectionAsync(extend).Forget(vm.ReportFault); }
+    private void ResizeSelection(bool extend) { if (Leads && ViewModel is { } vm) ResizeSelectionAsync(extend).Forget(vm.ReportFault); }
 
     /// <summary>Selects the next larger piece around the selection, or returns to the one before it.</summary>
     internal async Task ResizeSelectionAsync(bool extend)

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using WpfStudio.App.Features.Agents;
+using WpfStudio.App.Features.Output;
 using WpfStudio.App.Features.Testing;
 using WpfStudio.App.Features.Workbench;
 using WpfStudio.Contracts;
@@ -42,7 +43,8 @@ public sealed partial class ShellViewModel : IAgentIdeShell
         BuildResult result;
         bool refreshModel;
         // As the Build command does: the Output pane in front, emptied, and every unsaved document written first when the user allowed it.
-        ToolRequested?.Invoke(Workbenches.Output); Output = "";
+        ToolRequested?.Invoke(Workbenches.Output);
+        OutputLogs.Begin(OutputSources.Build);
         try
         {
             if (unsaved.Count > 0 && !await DocumentSessions.SaveAllDocumentsAsync())
@@ -427,7 +429,7 @@ public sealed partial class ShellViewModel : IAgentIdeShell
         var snapshot = await debugger.ReadStoppedStateAsync(frame, maxFrames, maxLocals, token);
         const string Paused = "Paused · ";
         string? reason = debugger.Status.StartsWith(Paused, StringComparison.Ordinal) ? debugger.Status[Paused.Length..] : null;
-        var frames = snapshot.Frames.Select((f, index) => new StudioFrame(index, f.Name, f.Path, f.Line)).ToArray();
+        var frames = snapshot.Frames.Select((f, index) => new StudioFrame(index, f.Name, f.Path, f.Path is null ? f.Line : debugger.TextLineOf(f.Path, f.Line))).ToArray();
         var locals = snapshot.Locals.Select(Variable).ToArray();
         return new(DebugRunState.Stopped, debugger.Status, reason, NullIfEmpty(debugger.ExceptionDetails), snapshot.ThreadId, debugger.Threads.FirstOrDefault(t => t.Id == snapshot.ThreadId)?.Name,
             frames, frame, locals, snapshot.MoreLocals, error);

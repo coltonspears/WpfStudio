@@ -153,10 +153,11 @@ public sealed class SplitDesignerCoordinator : ISplitDesignerHost
     }
 
     // The tracker closes the designer when the project context changes; it handles that change before the shell's
-    // dispatcher runs this, so the reopen waits for that close and then previews with the new context.
+    // dispatcher runs this, so the reopen waits for that close and then previews with the new context. A designer still open
+    // on the file has kept its project: every saved C# file comes through here twice, as its types are read again.
     void ISplitDesignerHost.ProjectContextChanged(XamlSplitViewModel split) => _shell.Post(() =>
     {
-        if (ReferenceEquals(_live, split)) Open(split);
+        if (ReferenceEquals(_live, split) && (split.Note.Length > 0 || !string.Equals(Designer.SourcePath, split.Path, StringComparison.OrdinalIgnoreCase))) Open(split);
     });
 
     Task ISplitDesignerHost.OpenDesignerAsync(XamlSplitViewModel split) => _shell.OpenDesignerAsync(split.Editor);

@@ -209,6 +209,8 @@ public sealed class McpServerControllerTests : IDisposable
         Assert.Equal("Running", page.StatusText);
         Assert.Equal($"http://127.0.0.1:{port}/mcp", page.Endpoint);
         Assert.Contains($"http://127.0.0.1:{port}/mcp", page.Setup);
+        Assert.Empty(page.Providers);
+        await page.ListToolsAsync();
         Assert.NotEmpty(page.Providers);
         ToolsPageSaysWhatEachToolDoesAndNeeds(page);
 
@@ -247,8 +249,12 @@ public sealed class McpServerControllerTests : IDisposable
         Assert.True(page.ShownProviders.Sum(provider => provider.Tools.Count) < tools.Count);
         page.ToolFilter = "no tool is called this";
         Assert.Empty(page.ShownProviders);
+        Assert.True(page.HasNoMatch);
         page.ToolFilter = "";
         Assert.Equal(page.Providers, page.ShownProviders);
+        // One list: each set's heading, then its tools.
+        Assert.Equal(page.Providers.Count + tools.Count, page.ToolRows.Count);
+        Assert.Equal([page.Providers[0], page.Providers[0].Tools[0]], page.ToolRows.Take(2));
     }
 
     [Theory]

@@ -11,8 +11,8 @@ namespace WpfStudio.Workspace.Tests;
 public sealed class LensDeclarationTests
 {
     private static readonly CSharpParseOptions Options = new(LanguageVersion.Preview, preprocessorSymbols: ["DEBUG", "TRACE", "NET", "NET10_0", "NET10_0_OR_GREATER", "WINDOWS"]);
-    private static int[] Sent(SyntaxTree tree) =>
-        [.. WorkspaceEngine.LensDeclarations(tree.GetRoot()).Select(found => WorkspaceEngine.DeclarationSpan(found.Identifier).Start)];
+    private static (int Start, int End)[] Sent(SyntaxTree tree) =>
+        [.. WorkspaceEngine.LensDeclarations(tree.GetRoot()).Select(found => WorkspaceEngine.DeclarationSpan(found.Identifier)).Select(span => (span.Start, span.End))];
 
     /// <summary>A literal that ends too early or too late turns text into code, or code into text, from there on.</summary>
     [Theory]
@@ -30,7 +30,7 @@ public sealed class LensDeclarationTests
         var tree = CSharpSyntaxTree.ParseText(text, Options);
         Assert.DoesNotContain(tree.GetDiagnostics(), diagnostic => diagnostic.Severity == DiagnosticSeverity.Error);
         Assert.Equal(3, Sent(tree).Length);
-        Assert.Equal(Sent(tree), CSharpDeclarations.Find(text));
+        Assert.Equal(Sent(tree), CSharpDeclarations.FindSpans(text));
     }
 
     [Fact]
@@ -46,11 +46,12 @@ public sealed class LensDeclarationTests
             var text = File.ReadAllText(path);
             var tree = CSharpSyntaxTree.ParseText(text, Options);
             var sent = Sent(tree);
-            var found = CSharpDeclarations.Find(text);
+            var found = CSharpDeclarations.FindSpans(text);
             files++; declarations += sent.Length;
-            wrong.AddRange(sent.Except(found).Select(start => $"missed {Place(start)}"));
-            wrong.AddRange(found.Except(sent).Select(start => $"extra {Place(start)}"));
-            string Place(int start) => $"{path}({tree.GetText().Lines.GetLinePosition(start).Line + 1})";
+            wrong.AddRange(sent.Except(found).Select(span => $"missed {Place(span)}"));
+            wrong.AddRange(found.Except(sent).Select(span => $"extra {Place(span)}"));
+            string Place((int Start, int End) span) => $"{path}({Line(span.Start)} to {Line(span.End)})";
+            int Line(int offset) => tree.GetText().Lines.GetLinePosition(offset).Line + 1;
         }
         Assert.True(files > 500 && declarations > 5000, $"Only {files} files with {declarations} declarations were compared.");
         Assert.True(wrong.Count == 0, string.Join(Environment.NewLine, wrong.Take(30)));

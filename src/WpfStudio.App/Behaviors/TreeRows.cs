@@ -32,6 +32,18 @@ internal static class TreeRows
         return container;
     }
 
+    /// <summary>The container of the last of these items, which lie one below the other from the root down; null when one is not in the tree.</summary>
+    public static TreeViewItem? RowOf(TreeView tree, IReadOnlyList<object> steps)
+    {
+        ItemsControl parent = tree;
+        foreach (var step in steps)
+        {
+            if (Realize(parent, step) is not { } row) return null;
+            parent = row;
+        }
+        return parent as TreeViewItem;
+    }
+
     // Depth first through the data, iteratively: a deep visual tree must not overflow the stack.
     private static bool Find(IEnumerable roots, ITreeRow target, List<object> path)
     {

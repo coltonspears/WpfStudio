@@ -100,6 +100,39 @@ public class WpfIndexTests
         Assert.Equal(2, index.Diagnostics.Count(d => d.Id == "XAML001"));
     }
 
+    [Fact]
+    public async Task OnlyWhatChangedIsReadAgain()
+    {
+        var fixture = await CreateAsync(new Dictionary<string, string>
+        {
+            ["Theme.xaml"] = $"<ResourceDictionary {Namespaces}><SolidColorBrush x:Key=\"Accent\" Color=\"Blue\" /></ResourceDictionary>",
+            ["View.xaml"] = $"<UserControl {Namespaces}><UserControl.Resources><ResourceDictionary Source=\"Theme.xaml\" /></UserControl.Resources><Border Background=\"{{StaticResource Accent}}\" /></UserControl>",
+            ["Model.cs"] = "namespace Shop; class CartViewModel;",
+        });
+        string theme = fixture.Projects[0].Files[0].Path, view = fixture.Projects[0].Files[1].Path, model = fixture.Projects[0].Files[2].Path;
+        var service = new WpfIndexService();
+        var first = await service.IndexAsync(fixture);
+        Assert.Equal(theme, Assert.Single(first.Usages).ResolvedPath);
+        Assert.Equal(["Shop"], first.Namespaces[model]);
+
+        // The page did not change, but what it refers to did.
+        await File.WriteAllTextAsync(theme, (await File.ReadAllTextAsync(theme)).Replace("Accent", "Other"));
+        var second = await service.IndexAsync(fixture);
+        Assert.Null(Assert.Single(second.Usages).ResolvedPath);
+        Assert.Equal("Other", Assert.Single(second.Resources).Key);
+        Assert.Same(first.Texts[view], second.Texts[view]);
+
+        // An open document counts instead of its file, and the file again once it is closed.
+        var typed = new Dictionary<string, string> { [model] = "namespace Shop; class OrderViewModel;" };
+        Assert.Contains((await service.IndexAsync(fixture, typed)).Items, item => item.Name == "OrderViewModel");
+        Assert.Contains((await service.IndexAsync(fixture)).Items, item => item.Name == "CartViewModel");
+
+        File.Delete(model);
+        Assert.DoesNotContain(model, (await service.IndexAsync(fixture)).Texts.Keys);
+        var fewer = fixture with { Projects = [fixture.Projects[0] with { Files = [fixture.Projects[0].Files[1]] }] };
+        Assert.Equal([view], (await service.IndexAsync(fewer)).Texts.Keys);
+    }
+
     [Theory]
     [InlineData("\r")]
     [InlineData("\n")]

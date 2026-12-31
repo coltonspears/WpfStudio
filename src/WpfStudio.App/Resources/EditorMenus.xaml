@@ -1,6 +1,7 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="clr-namespace:WpfStudio.App.ViewModels" xmlns:c="clr-namespace:WpfStudio.App.Controls">
  <ContextMenu x:Key="EditorContextMenu" x:Shared="False" DataContext="{Binding PlacementTarget.ViewModel, RelativeSource={RelativeSource Self}}">
   <MenuItem Header="Go to definition" c:Ui.Icon="Target" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.Definition}" InputGestureText="F12"/>
+  <MenuItem Header="Go to type definition" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.TypeDefinition}" IsEnabled="{Binding IsCSharp}"/>
   <MenuItem Header="Go to implementation" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.Implementation}" InputGestureText="Ctrl+F12" IsEnabled="{Binding IsCSharp}"/>
   <MenuItem Header="Find references" c:Ui.Icon="Search" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.References}" InputGestureText="Shift+F12"/>
   <MenuItem Header="Find callers" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.Callers}" InputGestureText="Ctrl+Alt+H" IsEnabled="{Binding IsCSharp}"/>
@@ -40,6 +41,7 @@
     </MenuItem.ItemContainerStyle>
    </MenuItem>
    <MenuItem Header="Rename symbol…" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.Rename}" InputGestureText="F2"/>
+   <MenuItem Header="Safe delete…" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.SafeDelete}" InputGestureText="Alt+Delete" IsEnabled="{Binding IsCSharp, Mode=OneWay}" ToolTip="Delete the type or member at the caret when nothing in C# or XAML uses it, and list the uses otherwise"/>
    <MenuItem Header="Organize usings…" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.OrganizeUsings}"/>
    <MenuItem Header="Use var…" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.UseVar}"/>
    <MenuItem Header="Use explicit type…" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.UseExplicitType}"/>
@@ -72,12 +74,20 @@
    <MenuItem Header="Show all breakpoints" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.ShowBreakpoints}"/>
    <Separator/>
    <MenuItem Header="Add watch" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.AddWatch}"/>
+   <MenuItem Header="Pin value to line" c:Ui.Icon="Pin" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.PinValue}" ToolTip="Keep the value of the expression at the caret on its line whenever the debugger stops there. Choose it again to take it off."/>
   </MenuItem>
   <Separator/>
   <MenuItem Header="Send to agent" c:Ui.Icon="Chat" InputGestureText="Ctrl+Shift+A" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.SendToAgent}" ToolTip="Type a reference to this file and the selected lines into the coding agent's prompt"/>
   <Separator/>
   <MenuItem Header="Cut" Command="ApplicationCommands.Cut" InputGestureText="Ctrl+X" CommandTarget="{Binding PlacementTarget.TextArea, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
   <MenuItem Header="Copy" Command="ApplicationCommands.Copy" InputGestureText="Ctrl+C" CommandTarget="{Binding PlacementTarget.TextArea, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
+  <MenuItem Header="Copy as">
+   <MenuItem Header="Link to these lines" c:Ui.Icon="Link" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.CopyWebLink}" ToolTip="The selected lines, or the caret's, on GitHub, Azure DevOps, GitLab or Bitbucket, as of the last commit"/>
+   <MenuItem Header="Path with line" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.CopyPathWithLine}" ToolTip="Relative to the solution's folder, such as src\App.xaml.cs:12"/>
+   <MenuItem Header="Name in full" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.CopyQualifiedName}" IsEnabled="{Binding IsCSharp}" ToolTip="The type or member at the caret with its namespace"/>
+  </MenuItem>
+  <MenuItem Header="History of these lines" c:Ui.Icon="Timeline" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.LineHistory}" ToolTip="Every commit that changed the selected lines, or the caret's, in the Git pane"/>
+  <MenuItem Header="Open lines in the browser" Command="{Binding ActionCommand}" CommandParameter="{x:Static vm:EditorAction.OpenWebLink}" ToolTip="Their page on GitHub, Azure DevOps, GitLab or Bitbucket, as of the last commit"/>
   <MenuItem Header="Paste" Command="ApplicationCommands.Paste" InputGestureText="Ctrl+V" CommandTarget="{Binding PlacementTarget.TextArea, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
   <MenuItem Header="Select all" Command="ApplicationCommands.SelectAll" InputGestureText="Ctrl+A" CommandTarget="{Binding PlacementTarget.TextArea, RelativeSource={RelativeSource AncestorType=ContextMenu}}"/>
  </ContextMenu>

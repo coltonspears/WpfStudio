@@ -349,6 +349,29 @@ public sealed class MockServerTests
     }
 
     [Fact]
+    public async Task StopWhileAnAnswerIsBeingLoggedEndsCleanly()
+    {
+        await using var server = new MockServer();
+        using var isCutOff = new ManualResetEventSlim();
+        var stopping = new TaskCompletionSource<Task>(TaskCreationOptions.RunContinuationsAsynchronously);
+        server.RequestHandled += _ =>
+        {
+            stopping.SetResult(server.StopAsync());
+            isCutOff.Wait(Deadline);
+        };
+        server.Start();
+        using var client = new TcpClient();
+        await client.ConnectAsync(IPAddress.Loopback, server.Port);
+        await client.GetStream().WriteAsync("GET / HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n"u8.ToArray());
+
+        await ReadToEndAsync(client);
+        isCutOff.Set();
+
+        await await stopping.Task;
+        Assert.False(server.IsRunning);
+    }
+
+    [Fact]
     public async Task ListensOnTheLoopbackAddressOnly()
     {
         await using var mock = Start(new MockDefinition());
@@ -464,5 +487,20 @@ public sealed class MockServerTests
         Assert.Equal("one", await mock.Client.GetStringAsync("/v"));
         mock.Server.Configure(new MockDefinition { Routes = [Route("GET", "/v", "two")] });
         Assert.Equal("two", await mock.Client.GetStringAsync("/v"));
+    }
+
+    private static async Task ReadToEndAsync(TcpClient client)
+    {
+        var buffer = new byte[4096];
+        try
+        {
+            while (await client.GetStream().ReadAsync(buffer) > 0)
+            {
+            }
+        }
+        catch (IOException)
+        {
+            // Closing the connection on the server's side can also reset it.
+        }
     }
 }

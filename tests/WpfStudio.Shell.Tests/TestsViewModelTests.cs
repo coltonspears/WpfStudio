@@ -50,7 +50,7 @@ public sealed class TestsViewModelTests
         // Nothing is looked for before the pane is seen.
         Assert.Empty(tests.Projects);
         tests.IsShown = true;
-        await WaitForAsync(() => tests.Projects.Count > 0);
+        await UntilAsync(() => tests.Projects.Count > 0);
         var root = Assert.Single(tests.Projects);
         Assert.Equal(("Shop.Tests", TestOutcome.NotRun, "4 not run"), (root.Name, root.Outcome, tests.Status));
         Assert.Equal(["CartTests", "OtherTests"], root.Children.Select(type => type.Name));
@@ -105,7 +105,7 @@ public sealed class TestsViewModelTests
         await shell.OpenDocumentAsync(cart);
         var editor = shell.ActiveDocument!;
         editor.State.CaretLine = 9;
-        await WaitForAsync(() => editor.CodeLenses.Any(entry => entry.Test is not null));
+        await UntilAsync(() => editor.CodeLenses.Any(entry => entry.Test is not null));
         var lens = editor.CodeLenses.Single(entry => entry.Name == "Fails");
         Assert.Equal(TestOutcome.NotRun, editor.TestOutcomes!(lens));
         int told = 0; editor.CodeLensChanged += () => told++;
@@ -153,7 +153,7 @@ public sealed class TestsViewModelTests
         shell.ActiveDocument!.State.Content = Cart.Replace("Adds() { }", $"Adds() {{ System.IO.File.WriteAllText(@\"{started}\", \"\"); System.Threading.Thread.Sleep(60_000); }}", StringComparison.Ordinal);
         var adds = tests.Projects[0].Methods().Single(row => row.Name == "Adds");
         var run = tests.RunCommand.ExecuteAsync(adds);
-        await WaitForAsync(() => File.Exists(started));
+        await UntilAsync(() => File.Exists(started));
         Assert.Equal((true, true, TestOutcome.Running), (tests.IsRunning, shell.IsBusy, adds.Outcome));
         Assert.False(tests.RunAllCommand.CanExecute(null));
         shell.CancelOperationCommand.Execute(null);
@@ -227,20 +227,20 @@ public sealed class TestsViewModelTests
         await shell.Breakpoints.ToggleCommand.ExecuteAsync(null);
         var run = shell.DebugTestAtCaretCommand.ExecuteAsync(null);
         // The frames are read once it has stopped.
-        await WaitForAsync(() => shell.Debugger.Frames.Count > 0 || run.IsCompleted);
+        await UntilAsync(() => shell.Debugger.Frames.Count > 0 || run.IsCompleted);
         Assert.True(shell.Debugger.IsStopped, shell.Status + "\n" + shell.Output);
         Assert.Contains("Fails", shell.Debugger.Frames[0].Name, StringComparison.Ordinal);
 
         // The assertion fails next. Only the test framework catches that, so the debugger stops there too and says why.
         await shell.Debugger.ContinueCommand.ExecuteAsync(null);
-        await WaitForAsync(() => shell.Debugger.ExceptionDetails.Length > 0 || run.IsCompleted);
+        await UntilAsync(() => shell.Debugger.ExceptionDetails.Length > 0 || run.IsCompleted);
         Assert.Contains("Assert.Equal() Failure", shell.Debugger.ExceptionDetails, StringComparison.Ordinal);
         Assert.True(shell.Debugger.IsStopped);
         await shell.Debugger.ContinueCommand.ExecuteAsync(null);
         await run.WaitAsync(TimeSpan.FromSeconds(30));
         Assert.Equal("The test failed", shell.Status);
         Assert.Equal(TestOutcome.Failed, tests.Outcome);
-        await WaitForAsync(() => !shell.Debugger.IsActive);
+        await UntilAsync(() => !shell.Debugger.IsActive);
     });
 
     [Fact]
@@ -249,13 +249,13 @@ public sealed class TestsViewModelTests
         var shell = test.Shell; var tests = shell.Tests;
         await OpenAsync(test);
         tests.IsShown = true;
-        await WaitForAsync(() => tests.Projects.Count > 0);
+        await UntilAsync(() => tests.Projects.Count > 0);
         tests.SelectedRow = tests.Projects[0];
 
         string plain = await test.CreateFileAsync(@"Plain\Plain.csproj", "<Project Sdk='Microsoft.NET.Sdk'><PropertyGroup><TargetFramework>net10.0</TargetFramework></PropertyGroup></Project>");
         Assert.Equal(0, (await new BuildService().RunAsync(new(plain, BuildOperation.Restore))).ExitCode);
         await shell.LoadWorkspaceAsync(plain);
-        await WaitForAsync(() => tests.Status.StartsWith("No tests yet", StringComparison.Ordinal));
+        await UntilAsync(() => tests.Status.StartsWith("No tests yet", StringComparison.Ordinal));
         Assert.Empty(tests.Projects);
         Assert.Null(tests.Selected);
         await shell.TestCommand.ExecuteAsync(null);
@@ -270,11 +270,5 @@ public sealed class TestsViewModelTests
         Assert.Equal(0, (await new BuildService().RunAsync(new(project, BuildOperation.Restore))).ExitCode);
         await test.Shell.LoadWorkspaceAsync(project);
         return (project, cart);
-    }
-
-    private static async Task WaitForAsync(Func<bool> condition)
-    {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
-        while (!condition()) await Task.Delay(20, timeout.Token);
     }
 }

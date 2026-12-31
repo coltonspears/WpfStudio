@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.IO;
 using CommunityToolkit.Mvvm.Input;
+using WpfStudio.App.Features.Output;
 using WpfStudio.App.Features.Workbench;
 using WpfStudio.App.Services;
 using WpfStudio.App.ViewModels;
@@ -90,12 +91,14 @@ internal sealed class LaunchSetRunner(IBuildAndLaunchHost host, WorkspaceLifecyc
         {
             if (e.PropertyName == nameof(DebuggerViewModel.IsActive) && !host.Debugger.IsActive) debugEnded.TrySetResult();
         }
-        var output = new BufferedBuildProgress(host.Dispatcher, batch => host.AppendOutput(string.Join(Environment.NewLine, batch.Select(entry => entry.Text))));
+        var output = new BufferedBuildProgress(host.Dispatcher, batch => host.AppendOutput(string.Join(Environment.NewLine, batch.Select(entry => entry.Text)), OutputSources.Run));
         var running = new List<(LaunchSetItem Item, Task<BuildResult> Exit)>();
         try
         {
-            host.RequestTool(Workbenches.Output); host.Output = "";
+            host.RequestTool(Workbenches.Output);
+            host.BeginOutput(OutputSources.Build, OutputSources.Run);
             if (!await documents.SaveAllDocumentsAsync()) return;
+            using var starting = host.Debugger.BeginProgram();
             var configuration = host.Configuration;
             if (!await BuildAsync(workspace, started, configuration, stop.Token)) return;
             debuggerStop.PropertyChanged += StopPressed;
@@ -117,6 +120,7 @@ internal sealed class LaunchSetRunner(IBuildAndLaunchHost host, WorkspaceLifecyc
                 // In order: the next project starts once this one's program is starting, or could not start.
                 await Task.WhenAny(first.Task, exit);
             }
+            starting.Dispose();
             whileStarting.Dispose();
             ready.TrySetResult();
             if (debugging && !host.Debugger.IsActive) { debugging = false; debugEnded.TrySetResult(); }
@@ -135,7 +139,7 @@ internal sealed class LaunchSetRunner(IBuildAndLaunchHost host, WorkspaceLifecyc
                     running.Remove(finished);
                     output.Flush();
                     var how = await ExitedAsync(finished.Exit);
-                    host.AppendOutput($"[{finished.Item.Name}] {how}");
+                    host.AppendOutput($"[{finished.Item.Name}] {how}", OutputSources.Run);
                     ended = $"{finished.Item.Name} {how}";
                 }
                 if (stop.IsCancellationRequested) continue;
@@ -217,18 +221,18 @@ internal sealed class LaunchSetRunner(IBuildAndLaunchHost host, WorkspaceLifecyc
         {
             var launch = await plumbing().ResolveLaunchAsync(item.ProjectPath, configuration, framework, item.Entry.LaunchProfile, token);
             await plumbing().DebugAsync(new DebugLaunchConfiguration(launch.Program, launch.WorkingDirectory, launch.Arguments, launch.Environment), token);
-            host.AppendOutput($"[{item.Name}] Started with the debugger; its output is in the Debugger pane.");
+            host.AppendOutput($"[{item.Name}] Started with the debugger; its output is in the Debugger pane.", OutputSources.Run);
             return host.Debugger.IsActive;
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { return false; }
         catch (FileNotFoundException exception) when (host.BuildBeforeRun == BuildBeforeRun.Nothing && exception.FileName is { Length: > 0 } program)
         {
-            host.AppendOutput($"[{item.Name}] " + ProjectBuilds.NoBuildToRun(item.ProjectPath, configuration, program));
+            host.AppendOutput($"[{item.Name}] " + ProjectBuilds.NoBuildToRun(item.ProjectPath, configuration, program), OutputSources.Run);
             return false;
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            host.AppendOutput($"[{item.Name}] Could not start with the debugger: {exception.Message}");
+            host.AppendOutput($"[{item.Name}] Could not start with the debugger: {exception.Message}", OutputSources.Run);
             return false;
         }
     }

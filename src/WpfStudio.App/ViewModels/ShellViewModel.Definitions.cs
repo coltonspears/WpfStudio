@@ -106,39 +106,51 @@ public sealed partial class ShellViewModel
     private async Task GoToNamedTypeAsync(EditorViewModel document, string reason)
     {
         if (IdentifierAt(document.State.Content, document.State.CaretOffset) is not { } name) { Status = reason; return; }
+        var found = (await DeclaredTypesAsync(name, declared => declared == name)).Select(type => type.Place).ToArray();
+        if (!ReferenceEquals(document, ActiveDocument)) return;
+        if (found.Length == 0) { Status = reason; return; }
+        await NavigateAsync(found[0].Path, found[0].Line, found[0].Column);
+        if (found.Length > 1) ShowResults($"{found.Length} types named {name}", found);
+        Status = found.Length == 1 ? $"Found {name} by its name; the language service could not resolve it."
+            : $"{found.Length} types are named {name}; the language service could not say which one this is.";
+    }
+
+    /// <summary>The types that the workspace's C# files declare under a name that is wanted, read from the text of the files. No more than twenty.</summary>
+    /// <param name="part">What every wanted name holds: a file without it is not looked at closely.</param>
+    private Task<List<(string Name, NavigationResult Place)>> DeclaredTypesAsync(string part, Func<string, bool> isWanted)
+    {
         var files = _allFiles.Where(path => Path.GetExtension(path).Equals(".cs", StringComparison.OrdinalIgnoreCase)).ToArray();
         var buffers = _store.Documents.ToDictionary(open => open.Path, open => open.Content, StringComparer.OrdinalIgnoreCase);
         var token = _lifetime.Token;
-        var found = await Task.Run(async () =>
+        return Task.Run(async () =>
         {
-            var declaration = new Regex(@"\b(?:class|struct|interface|enum|record(?:\s+(?:class|struct))?)\s+" + Regex.Escape(name) + @"\b", RegexOptions.CultureInvariant);
-            var results = new List<NavigationResult>();
+            var results = new List<(string Name, NavigationResult Place)>();
             foreach (var path in files)
             {
                 token.ThrowIfCancellationRequested();
                 string text;
                 try { text = buffers.GetValueOrDefault(path) ?? await SharedFile.ReadAllTextAsync(path, token); }
                 catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { continue; }
-                if (!text.Contains(name, StringComparison.Ordinal)) continue;
-                foreach (Match match in declaration.Matches(text))
+                if (!text.Contains(part, StringComparison.Ordinal)) continue;
+                foreach (Match match in TypeDeclaration().Matches(text))
                 {
-                    int start = match.Index + match.Length - name.Length;
+                    var name = match.Groups["name"];
+                    if (!isWanted(name.Value)) continue;
+                    int start = name.Index;
                     int lineStart = start == 0 ? 0 : text.LastIndexOf('\n', start - 1) + 1;
-                    int lineEnd = text.IndexOf('\n', start); if (lineEnd < 0) lineEnd = text.Length;
+                    int lineEnd = text.IndexOf('\n', start);
+                    if (lineEnd < 0) lineEnd = text.Length;
                     var line = text[lineStart..lineEnd].TrimEnd('\r');
-                    results.Add(new NavigationResult(path, text.AsSpan(0, start).Count('\n') + 1, start - lineStart + 1, line).WithLine(line, start - lineStart, name.Length));
+                    results.Add((name.Value, new NavigationResult(path, text.AsSpan(0, start).Count('\n') + 1, start - lineStart + 1, line).WithLine(line, start - lineStart, name.Length)));
                     if (results.Count >= 20) return results;
                 }
             }
             return results;
         }, token);
-        if (!ReferenceEquals(document, ActiveDocument)) return;
-        if (found.Count == 0) { Status = reason; return; }
-        await NavigateAsync(found[0].Path, found[0].Line, found[0].Column);
-        if (found.Count > 1) ShowResults($"{found.Count} types named {name}", found);
-        Status = found.Count == 1 ? $"Found {name} by its name; the language service could not resolve it."
-            : $"{found.Count} types are named {name}; the language service could not say which one this is.";
     }
+
+    [GeneratedRegex(@"\b(?:class|struct|interface|enum|record(?:\s+(?:class|struct))?)\s+(?<name>\w+)", RegexOptions.CultureInvariant)]
+    private static partial Regex TypeDeclaration();
 
     /// <summary>The identifier the caret is in or directly after.</summary>
     internal static string? IdentifierAt(string text, int caret)

@@ -4,6 +4,7 @@ using WpfStudio.App.Services;
 using WpfStudio.App.ViewModels;
 using WpfStudio.Contracts;
 using WpfStudio.Core;
+using WpfStudio.Core.Agents.History;
 using WpfStudio.Core.Documents;
 using WpfStudio.Workspace;
 
@@ -32,6 +33,8 @@ internal sealed class ShellTestContext : IAsyncDisposable
         services.AddSingleton<IDesktopService>(Desktop); services.AddSingleton<IClipboardService>(Desktop); services.AddSingleton<IThemeService>(Theme);
         // Every workspace load checks the machine's .NET; RuntimeCheckViewModelTests cover that, and here it would only add three dotnet processes per load.
         services.AddSingleton<WpfStudio.Workspace.Runtimes.IDotNetInventorySource>(new NothingInstalled());
+        // The conversations of the person who runs the tests are nobody's test data. A test puts its own below this folder.
+        services.AddSingleton<IAgentHistory>(new AgentHistory(AgentHistoryFolders.Below(Path.Combine(Root, "home"))));
         if (previewClient != null) services.AddSingleton(previewClient);
         configure?.Invoke(services);
         _services = services.BuildServiceProvider();
@@ -91,6 +94,12 @@ internal sealed class ShellTestContext : IAsyncDisposable
         if (!string.Equals(Path.GetDirectoryName(root), temporaryDirectory, StringComparison.OrdinalIgnoreCase)
             || !Path.GetFileName(root).StartsWith("WpfStudio-ShellTests-", StringComparison.Ordinal))
             throw new InvalidOperationException("Refusing to clean a path outside this test's temporary directory.");
+        // Git writes its objects read-only, and a folder with such a file in it cannot be deleted.
+        var git = Path.Combine(root, ".git");
+        if (Directory.Exists(git))
+        {
+            foreach (var file in Directory.EnumerateFiles(git, "*", SearchOption.AllDirectories)) File.SetAttributes(file, FileAttributes.Normal);
+        }
         // A disposed shell has waited for the processes that run in a project's
         // folder: the language worker and the launch-choice listing. Allow other
         // transient Windows handles, such as a scanner's, to close; persistent I/O
@@ -125,6 +134,8 @@ internal sealed class FakeDialogs : IFileDialogService, IUserDialogService
     public Queue<bool> Confirmations { get; } = new();
     public Queue<string?> Prompts { get; } = new();
     public Queue<string?> SavePaths { get; } = new();
+    /// <summary>The files the open dialog answers, one per question. With nothing queued it was cancelled.</summary>
+    public Queue<string?> OpenPaths { get; } = new();
     /// <summary>What the folder picker answers, one per question. With nothing queued the picker was cancelled.</summary>
     public Queue<string?> Folders { get; } = new();
     /// <summary>The folder each folder picker was asked to open in.</summary>
@@ -151,7 +162,7 @@ internal sealed class FakeDialogs : IFileDialogService, IUserDialogService
     }
     public Task<string?> PromptAsync(string title, string message, string defaultValue = "") => Task.FromResult(Prompts.TryDequeue(out string? value) ? value : defaultValue);
     public Task ShowErrorAsync(string title, string message) { Errors.Add(title + ": " + message); return Task.CompletedTask; }
-    public Task<string?> OpenFileAsync(string title, string filter, string? initialDirectory = null) => Task.FromResult<string?>(null);
+    public Task<string?> OpenFileAsync(string title, string filter, string? initialDirectory = null) => Task.FromResult(OpenPaths.TryDequeue(out string? path) ? path : null);
     public Task<string?> SaveFileAsync(string title, string filter, string? suggestedFileName = null) => Task.FromResult(SavePaths.TryDequeue(out string? path) ? path : null);
     public Task<string?> OpenFolderAsync(string title, string? initialDirectory = null)
     {

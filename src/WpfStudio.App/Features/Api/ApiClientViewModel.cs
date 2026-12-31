@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
 using WpfStudio.Api.Models;
 using WpfStudio.Api.Requests;
 using WpfStudio.Api.Storage;
@@ -16,7 +17,7 @@ namespace WpfStudio.App.Features.Api;
 /// runs, and C# model generation. It sends through the proxy in Settings › Network unless a collection or request
 /// chooses another.
 /// </summary>
-public sealed partial class ApiClientViewModel : ObservableObject, IAsyncDisposable
+public sealed partial class ApiClientViewModel : ObservableObject, IApiEditorHost, IAsyncDisposable
 {
     private static readonly ApiEnvironment NoEnvironment = new() { Id = "", Name = "No environment" };
     private readonly ApiStore _store;
@@ -43,6 +44,7 @@ public sealed partial class ApiClientViewModel : ObservableObject, IAsyncDisposa
         CodeGenerator = new ApiCodeGeneratorViewModel(this, store, files, clipboard);
         CodeSearch = new ApiCodeRequestsViewModel(this, workspace is null ? null : workspace.FindHttpCallsAsync);
         ResponseHistory = new WpfStudio.Api.History.ResponseHistoryStore(Path.Combine(store.Directory, "responses"), null);
+        _mockServer = new Lazy<MockServerViewModel>(CreateMockServer);
         Environments.Add(NoEnvironment);
         ActiveEnvironment = NoEnvironment;
         _proxy.Changed += ProxySettingsChanged;
@@ -82,10 +84,38 @@ public sealed partial class ApiClientViewModel : ObservableObject, IAsyncDisposa
     public void SetWorkspace(WorkspaceSnapshot? workspace)
     {
         WorkspaceDirectory = workspace is null ? null : Path.GetDirectoryName(workspace.Path);
-        _mockServer?.WorkspaceChanged(WorkspaceDirectory);
+        if (_mockServer.IsValueCreated)
+        {
+            _mockServer.Value.WorkspaceChanged(WorkspaceDirectory);
+        }
+
         CodeGenerator.WorkspaceChanged(workspace);
         WorkspaceChangedForStreams(workspace);
     }
+
+    /// <inheritdoc/>
+    public void Report(string status) => Status = status;
+
+    /// <inheritdoc/>
+    public void CopyText(string text, string done) =>
+        Status = _clipboard.TrySetText(text) ? done : "Another application is using the clipboard. Try again.";
+
+    /// <inheritdoc/>
+    public Task<string?> PickFileAsync(string title) => _files.OpenFileAsync(title, "All files (*.*)|*.*");
+
+    /// <inheritdoc/>
+    public Task<string?> PickProtoFileAsync() => _files.OpenFileAsync(
+        "Choose a .proto file that describes the service",
+        "Protocol Buffers (*.proto)|*.proto|All files (*.*)|*.*",
+        WorkspaceDirectory);
+
+    /// <inheritdoc/>
+    public Task<string?> PickFolderAsync(string title, string? start) =>
+        _files.OpenFolderAsync(title, start ?? WorkspaceDirectory);
+
+    /// <inheritdoc/>
+    public Task<string?> PromptAsync(string title, string message, string defaultValue) =>
+        _dialogs.PromptAsync(title, message, defaultValue);
 
     internal void OpenFile(string path) => _openFile?.Invoke(path);
 
@@ -118,7 +148,12 @@ public sealed partial class ApiClientViewModel : ObservableObject, IAsyncDisposa
                 // A saved request deleted since is reopened as a draft rather than lost.
                 var collection = FindCollection(tab.CollectionId);
                 var saved = tab.SavedRequestId is null ? null : collection?.AllRequests().FirstOrDefault(entry => entry.Request.Id == tab.SavedRequestId).Request;
-                Tabs.Add(new ApiRequestTabViewModel(this, tab.Request, collection?.Id, saved?.Id, tab.IsDirty || saved is null && tab.SavedRequestId is not null));
+                Tabs.Add(CreateTab(new OpenedRequest(tab.Request)
+                {
+                    CollectionId = collection?.Id,
+                    SavedRequestId = saved?.Id,
+                    IsDirty = tab.IsDirty || (saved is null && tab.SavedRequestId is not null),
+                }));
             }
             SelectedTab = Tabs.ElementAtOrDefault(Math.Clamp(session.SelectedIndex, 0, Math.Max(0, Tabs.Count - 1)));
         }
@@ -152,8 +187,6 @@ public sealed partial class ApiClientViewModel : ObservableObject, IAsyncDisposa
         foreach (var tab in Tabs) tab.DescribeProxy();
     }
 
-    internal void Report(string status) => Status = status;
-
     // ------------------------------------------------------------------ tabs
 
     partial void OnSelectedTabChanged(ApiRequestTabViewModel? value) => ScheduleSessionSave();
@@ -185,9 +218,13 @@ public sealed partial class ApiClientViewModel : ObservableObject, IAsyncDisposa
         var request = new ApiRequest { Name = "Untitled request" };
         // Started from a collection: it inherits that collection's variables and sign-in when sent.
         var collection = SelectedNode?.Collection;
-        Open(new ApiRequestTabViewModel(this, request, collection?.Id, null, isDirty: false));
+        Open(CreateTab(new OpenedRequest(request) { CollectionId = collection?.Id }));
         Status = collection is null ? "New request. Save it to a collection to keep it." : $"New request using {collection.Name}'s variables. Save it to keep it.";
     }
+
+    // Each tab gets a messenger of its own, so that what is edited in it reaches no other tab.
+    private ApiRequestTabViewModel CreateTab(OpenedRequest opened) =>
+        new(new WeakReferenceMessenger(), this, opened);
 
     internal void Open(ApiRequestTabViewModel tab)
     {
@@ -211,6 +248,7 @@ public sealed partial class ApiClientViewModel : ObservableObject, IAsyncDisposa
         tab.Stream.CloseAsync().Forget(fault => Report("The connection could not be closed: " + fault.Message));
         var index = Tabs.IndexOf(tab);
         Tabs.Remove(tab);
+        tab.IsActive = false;
         if (ReferenceEquals(SelectedTab, tab) || SelectedTab is null) SelectedTab = Tabs.ElementAtOrDefault(Math.Min(index, Tabs.Count - 1));
         OnPropertyChanged(nameof(HasTabs));
         ScheduleSessionSave();
@@ -232,7 +270,21 @@ public sealed partial class ApiClientViewModel : ObservableObject, IAsyncDisposa
         var collectionToken = sent?.Auth.OAuth?.Token;
         tab.History.ClearVerdict();
         if (tab.IsWebSocket) { await ConnectWebSocketAsync(tab, request, collection, sent, environment, requestToken, collectionToken, cancellationToken); return; }
-        if (tab.HasGrpcBody) { await tab.Stream.EndConnectionAsync(quiet: true); await SendGrpcAsync(tab, request, collection, sent, environment, requestToken, collectionToken, cancellationToken); return; }
+        if (tab.Body.IsGrpc)
+        {
+            await tab.Stream.EndConnectionAsync(quiet: true);
+            await SendGrpcAsync(
+                tab,
+                request,
+                collection,
+                sent,
+                environment,
+                requestToken,
+                collectionToken,
+                cancellationToken);
+            return;
+        }
+
         // The address no longer is a WebSocket one: a connection the tab still has ends before the stream area shows the send.
         await tab.Stream.EndConnectionAsync(quiet: true);
         Status = $"Sending {request.Method} {request.Url}…";
@@ -321,7 +373,12 @@ public sealed partial class ApiClientViewModel : ObservableObject, IAsyncDisposa
 
     internal void CopyCurl(ApiRequestTabViewModel tab)
     {
-        if (tab.HasGrpcBody) { CopyGrpcurl(tab, includeCredentials: true); return; }
+        if (tab.Body.IsGrpc)
+        {
+            CopyGrpcurl(tab, includeCredentials: true);
+            return;
+        }
+
         try
         {
             var command = CurlExporter.Export(tab.ToModel(), FindCollection(tab.CollectionId), ActiveEnvironment.Id.Length == 0 ? null : ActiveEnvironment);
@@ -370,7 +427,7 @@ public sealed partial class ApiClientViewModel : ObservableObject, IAsyncDisposa
         if (entry is null) return;
         var request = ApiJson.Clone(entry.Request);
         request.Id = ApiRequest.NewId();
-        Open(new ApiRequestTabViewModel(this, request, FindCollection(entry.CollectionId)?.Id, null, isDirty: false));
+        Open(CreateTab(new OpenedRequest(request) { CollectionId = FindCollection(entry.CollectionId)?.Id }));
     }
 
     [RelayCommand]
@@ -441,8 +498,6 @@ public sealed partial class ApiClientViewModel : ObservableObject, IAsyncDisposa
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { Status = $"{what} could not be saved: {exception.Message}"; return false; }
         catch (OperationCanceledException) { return false; }
     }
-
-    internal async Task<string?> PickFileAsync(string title) => await _files.OpenFileAsync(title, "All files (*.*)|*.*");
 
     internal Task<bool> ConfirmAsync(string title, string message) => _dialogs.ConfirmAsync(title, message);
 }

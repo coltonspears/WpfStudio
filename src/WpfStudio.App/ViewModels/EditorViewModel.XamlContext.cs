@@ -7,6 +7,7 @@ namespace WpfStudio.App.ViewModels;
 public sealed partial class EditorViewModel
 {
     private bool _updatingXamlProjects;
+    private bool _xamlProjectsSet;
     private long _xamlProjectRevision;
     private string? _xamlContextUnavailable;
     public ObservableCollection<WorkspaceProject> XamlProjects { get; } = [];
@@ -17,11 +18,17 @@ public sealed partial class EditorViewModel
     internal bool IsXamlContextAvailable => _xamlContextUnavailable is null;
     internal long XamlProjectRevision => Volatile.Read(ref _xamlProjectRevision);
     public bool HasXamlProjects => IsXaml && XamlProjects.Count > 0;
+    /// <summary>The file belongs to several projects, so which one its names are looked up in is a choice.</summary>
+    public bool CanChooseXamlProject => IsXaml && XamlProjects.Count > 1;
 
     public void SetXamlProjects(IEnumerable<WorkspaceProject> projects)
     {
         if (!IsXaml || _disposed) return;
         var choices = projects.ToArray();
+        // Asked again with every batch of files that change on disk, mostly with the projects it has. Telling everyone then would
+        // drop answers under way and open a live preview again each time.
+        if (_xamlProjectsSet && choices.SequenceEqual(XamlProjects, ReferenceEqualityComparer.Instance)) return;
+        _xamlProjectsSet = true;
         var selected = XamlProject;
         _updatingXamlProjects = true;
         try
@@ -36,6 +43,7 @@ public sealed partial class EditorViewModel
         }
         finally { _updatingXamlProjects = false; }
         OnPropertyChanged(nameof(HasXamlProjects));
+        OnPropertyChanged(nameof(CanChooseXamlProject));
         InvalidateXamlProject();
     }
 

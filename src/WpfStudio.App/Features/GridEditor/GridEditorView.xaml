@@ -10,8 +10,7 @@
       <KeyBinding Key="Escape" Command="{Binding EscapeCommand}" />
       <KeyBinding Key="Enter" Modifiers="Control" Command="{Binding ApplyCommand}" />
     </Grid.InputBindings>
-    <Border Style="{StaticResource OverlayCard}" MaxWidth="1160" Height="720" Margin="24" Padding="24,20" VerticalAlignment="Center"
-            MaxHeight="{Binding ActualHeight, RelativeSource={RelativeSource AncestorType=Grid}}" AutomationProperties.Name="Edit grid rows and columns">
+    <Border Style="{StaticResource OverlayCard}" MaxWidth="1160" MaxHeight="720" Margin="24" Padding="24,20" AutomationProperties.Name="Edit grid rows and columns">
       <DockPanel>
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,2">
           <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="Close" Command="{Binding CancelCommand}" ToolTip="Cancel: close and write nothing (Esc)" AutomationProperties.Name="Cancel" />

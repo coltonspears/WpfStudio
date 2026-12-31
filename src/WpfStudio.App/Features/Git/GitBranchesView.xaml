@@ -4,7 +4,7 @@
  xmlns:git="clr-namespace:WpfStudio.Core.Git;assembly=WpfStudio.Core" xmlns:local="clr-namespace:WpfStudio.App.Features.Git">
  <!-- DataContext: GitViewModel.BranchManager. -->
  <Grid Margin="10,10,10,8">
-  <Grid.ColumnDefinitions><ColumnDefinition Width="360" MinWidth="260"/><ColumnDefinition Width="16"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+  <Grid.ColumnDefinitions><ColumnDefinition Width="30*" MinWidth="220"/><ColumnDefinition Width="16"/><ColumnDefinition Width="70*" MinWidth="240"/></Grid.ColumnDefinitions>
   <DockPanel>
    <Grid DockPanel.Dock="Top">
     <TextBox Text="{Binding Filter, UpdateSourceTrigger=PropertyChanged, Delay=150}" Padding="26,0,26,0" c:Ui.Placeholder="Filter branches and tags" AutomationProperties.Name="Filter branches"/>

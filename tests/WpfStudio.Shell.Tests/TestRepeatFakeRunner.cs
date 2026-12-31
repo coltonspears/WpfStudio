@@ -94,10 +94,4 @@ internal static class TestRepeatShell
     public static TestNode Class(TestsViewModel tests, string name) => tests.Projects.SelectMany(row => row.Children).Single(row => row.Name == name);
     /// <summary>The tests the list shows, as "CartTests.Adds".</summary>
     public static string[] Shown(TestsViewModel tests) => [.. tests.Projects.SelectMany(row => row.Children).SelectMany(type => type.Children.Select(row => type.Name + "." + row.Name))];
-
-    public static async Task WaitForAsync(Func<bool> condition)
-    {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-        while (!condition()) await Task.Delay(20, timeout.Token);
-    }
 }

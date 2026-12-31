@@ -162,6 +162,32 @@ public sealed class LanguageFeatureWorkerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task OpeningAndClosingAFileAsItIsSavedTellsNobody()
+    {
+        await using var engine = new WorkspaceClient();
+        await engine.LoadAsync(new LoadWorkspaceRequest(Project));
+        int announced = 0;
+        engine.SemanticStateChanged += (_, _) => Interlocked.Increment(ref announced);
+        engine.CSharpModelChanged += (_, _) => Interlocked.Increment(ref announced);
+        engine.CSharpBodyChanged += (_, _) => Interlocked.Increment(ref announced);
+        engine.NameProjectionChanged += (_, _) => Interlocked.Increment(ref announced);
+        var saved = await File.ReadAllTextAsync(Source);
+
+        var opened = await engine.UpdateDocumentAsync(new(Source, saved, 1));
+        Assert.True(opened.Accepted);
+        Assert.False(opened.DeclarationsChanged || opened.TextChanged);
+        Assert.False(await engine.CloseDocumentAsync(Source));
+        Assert.Equal(0, Volatile.Read(ref announced));
+
+        // Unsaved text with another declaration, as after a crash, is news to the others, and so is its going away.
+        var recovered = await engine.UpdateDocumentAsync(new(Source, saved + "\npublic class Recovered { }\n", 2));
+        Assert.True(recovered.DeclarationsChanged && recovered.TextChanged);
+        Assert.Equal(2, Volatile.Read(ref announced));
+        Assert.True(await engine.CloseDocumentAsync(Source));
+        Assert.Equal(4, Volatile.Read(ref announced));
+    }
+
+    [Fact]
     public async Task ReferenceCountsAreOnlySearchedForAgainWhenAnEditTouchesTheirNames()
     {
         string other = Path.Combine(_directory, "Other.cs");
@@ -521,6 +547,123 @@ public sealed class LanguageFeatureWorkerTests : IAsyncLifetime
         var nothing = await engine.FindCallersAsync(new(Source, text.IndexOf("namespace", StringComparison.Ordinal), 1));
         Assert.Empty(nothing.Calls);
         Assert.NotNull(nothing.Status);
+    }
+
+    [Fact]
+    public async Task IntermediateLanguageIsShownForTheMemberAtTheCaretAsItStandsInTheEditor()
+    {
+        const string text = """
+            using System;
+            using System.Threading.Tasks;
+            namespace Shop;
+            public sealed class Basket
+            {
+                private int _count;
+                public int Count
+                {
+                    get => _count;
+                    set => _count = value + 1;
+                }
+                public async ValueTask<int> LoadAsync(int start)
+                {
+                    int doubled = start * 2;
+                    await Task.Yield();
+                    Func<int, int> add = more => doubled + more;
+                    return add(3);
+                }
+                public void Other() => Console.WriteLine("other");
+            }
+            """;
+        await using var engine = new WorkspaceClient();
+        await engine.LoadAsync(new LoadWorkspaceRequest(Project));
+        Assert.True((await engine.UpdateDocumentAsync(new(Source, text, 1, Analyze: false))).Accepted);
+
+        async Task<string> ReadAsync(string at)
+        {
+            var result = await engine.GetIntermediateLanguageAsync(new(Source, text.IndexOf(at, StringComparison.Ordinal) + 1, 1));
+            Assert.True(result.Path is not null, result.Status);
+            return await File.ReadAllTextAsync(result.Path);
+        }
+
+        // The body of an async method and of its lambda are elsewhere in the assembly, and still belong to it.
+        var load = await ReadAsync("Task.Yield");
+        Assert.StartsWith("// Basket.LoadAsync(int)\n", load, StringComparison.Ordinal);
+        Assert.Contains("MoveNext, which the compiler makes for it", load, StringComparison.Ordinal);
+        Assert.Contains("// 14: int doubled = start * 2;", load, StringComparison.Ordinal);
+        Assert.Contains("// 16: Func<int, int> add = more => doubled + more;", load, StringComparison.Ordinal);
+        Assert.Contains("<LoadAsync>b__0", load, StringComparison.Ordinal);
+        Assert.DoesNotContain("sequence point", load, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"other\"", load, StringComparison.Ordinal);
+
+        var count = await ReadAsync("value + 1");
+        Assert.Contains(".property instance int32 Count", count, StringComparison.Ordinal);
+        Assert.Contains("get_Count", count, StringComparison.Ordinal);
+        Assert.Contains("// 10: set => _count = value + 1;", count, StringComparison.Ordinal);
+
+        var type = await ReadAsync("Basket");
+        Assert.Contains(".class public auto ansi sealed beforefieldinit Shop.Basket", type, StringComparison.Ordinal);
+        Assert.Contains("\"other\"", type, StringComparison.Ordinal);
+
+        // Code that does not compile has none, and the answer says what is wrong.
+        Assert.True((await engine.UpdateDocumentAsync(new(Source, text.Replace("_count = value", "_missing = value", StringComparison.Ordinal), 2, Analyze: false))).Accepted);
+        var broken = await engine.GetIntermediateLanguageAsync(new(Source, text.IndexOf("Basket", StringComparison.Ordinal), 2));
+        Assert.Null(broken.Path);
+        Assert.Contains("Orders.cs, line 10: The name '_missing' does not exist", broken.Status, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task CopiedCodeKnowsTheUsingsItNeedsWhereItIsPasted()
+    {
+        const string code = """
+            using System.Text;
+            using IO = System.IO;
+            namespace Shop;
+            public class Copied
+            {
+                class Own { }
+                string Text(int[] numbers)
+                {
+                    var own = new Own();
+                    var text = new StringBuilder();
+                    text.Append(numbers.Where(n => n > 1).Count());
+                    text.Append(System.Globalization.CultureInfo.InvariantCulture.Name).Append(IO.Path.PathSeparator);
+                    return text.ToString() + nameof(OrderStore);
+                }
+            }
+            """;
+        await File.WriteAllTextAsync(Project, (await File.ReadAllTextAsync(Project)).Replace("<Nullable>", "<ImplicitUsings>enable</ImplicitUsings><Nullable>"));
+        string copied = Path.Combine(_directory, "Copied.cs");
+        await File.WriteAllTextAsync(copied, "namespace Shop;\npublic class Copied;\n");
+        await using var engine = new WorkspaceClient();
+        await engine.LoadAsync(new LoadWorkspaceRequest(Project));
+        int start = code.IndexOf("    string Text", StringComparison.Ordinal), end = code.LastIndexOf('}');
+
+        // The file does not hold this text, as it does not once the code was cut.
+        var used = await engine.GetUsedNamespacesAsync(new(copied, code, start, end - start));
+        Assert.Equal(["Shop", "System.Linq", "System.Text"], used);
+
+        const string target = "namespace Other;\npublic class Target\n{\n    \n}\n";
+        int place = target.IndexOf("    \n", StringComparison.Ordinal) + 4;
+        // System.Linq is a global using of the project, and it has no namespace called Elsewhere.
+        Assert.Equal(["Shop", "System.Text"], await engine.GetMissingUsingsAsync(new(copied, target, place, [.. used, "Elsewhere"])));
+        Assert.Equal(["System.Text"], await engine.GetMissingUsingsAsync(new(copied, target.Replace("Other", "Shop.Orders"), place + 6, used)));
+        Assert.Empty(await engine.GetMissingUsingsAsync(new(Path.Combine(_directory, "Unknown.cs"), target, place, used)));
+    }
+
+    [Fact]
+    public async Task FormattingARangeChangesNothingOutsideIt()
+    {
+        await using var engine = new WorkspaceClient();
+        await engine.LoadAsync(new LoadWorkspaceRequest(Project));
+        const string text = "namespace N;\npublic class C\n{\n    int  a=1;\n    int  b=2;\n    int  c=3;\n}\n";
+        await engine.UpdateDocumentAsync(new(Source, text, 1, Analyze: false));
+        const string line = "    int  b=2;";
+
+        var result = await engine.FormatRangeAsync(new(Source, 1, new(text.IndexOf(line, StringComparison.Ordinal), line.Length)));
+
+        var formatted = Assert.Single(result.Documents).Edits.OrderByDescending(edit => edit.Start)
+            .Aggregate(text, (current, edit) => current.Remove(edit.Start, edit.Length).Insert(edit.Start, edit.NewText));
+        Assert.Equal(text.Replace(line, "    int b = 2;"), formatted);
     }
 
     [Fact]

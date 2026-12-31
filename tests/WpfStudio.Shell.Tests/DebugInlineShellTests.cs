@@ -40,6 +40,30 @@ public sealed class DebugInlineShellTests
     }
 
     [Fact]
+    public Task AStopIsShownWhereEditsHaveMovedItsLine() => ShellTestContext.OnUiThreadAsync(async test =>
+    {
+        var shell = test.Shell;
+        var (document, path) = await OpenAsync(test, "Inline/Edited.cs", Sample);
+        shell.DebugInlineReader = (_, _) => Task.FromResult<DebugInlineFrameValues?>(new(1, [Var("count", "3"), Var("total", "6")], []));
+        await shell.InlineDebugValues.Loaded;
+
+        // The program runs, built from the text as it was before this edit.
+        using (shell.Debugger.BeginProgram())
+        {
+            document.State.Content = "// one\n// two\n" + Sample;
+            shell.Debugger.IsStopped = true;
+            shell.Debugger.SelectedFrame = new DebugFrame(1, "Sample.Run", path, 6);
+            Assert.Equal("total = 6", (await NotesAsync(document)).At(8)!.Text);
+            Assert.Equal(8, document.ExecutionLine);
+
+            // It stays with the statement while typing goes on.
+            document.State.Content = "// zero\n" + document.State.Content;
+            Assert.Equal(9, document.ExecutionLine);
+        }
+        shell.Debugger.IsStopped = false;
+    });
+
+    [Fact]
     public Task ValuesAppearWhenTheDebuggerStopsAndGoWhenItContinues() => ShellTestContext.OnUiThreadAsync(async test =>
     {
         var shell = test.Shell;
@@ -65,6 +89,62 @@ public sealed class DebugInlineShellTests
         shell.Debugger.IsStopped = true;
         Assert.Equal(1, reads);
         Assert.Null(document.DebugInlineNotes);
+    });
+
+    [Fact]
+    public Task APinnedExpressionShowsItsValueOnItsLineAtEveryStopInThatMember() => ShellTestContext.OnUiThreadAsync(async test =>
+    {
+        const string text = "class Sample\n{\n    void Run(int count)\n    {\n        var total = count * 2;\n        total++;\n        Use(total);\n    }\n\n    void Use(int total)\n    {\n        total--;\n    }\n}\n";
+        var shell = test.Shell;
+        var (document, path) = await OpenAsync(test, "Inline/Sample.cs", text);
+        await shell.InlineDebugValues.Loaded;
+        int stop = 1;
+        shell.DebugInlineReader = (_, _) => Task.FromResult<DebugInlineFrameValues?>(new(stop, [Var("count", "3"), Var("total", "6")], []));
+        shell.PinnedReader = (_, expressions, _) => Task.FromResult<IReadOnlyDictionary<string, string>?>(
+            expressions.Where(expression => expression != "gone").ToDictionary(expression => expression, _ => (stop * 10).ToString(System.Globalization.CultureInfo.InvariantCulture)));
+
+        // Pinned from the caret before anything runs: an expression below where the program will stop, and one it will not know.
+        document.State.CaretOffset = text.IndexOf("total);", StringComparison.Ordinal) + 1;
+        document.State.CaretLine = 7;
+        await shell.Breakpoints.PinValueCommand.ExecuteAsync(null);
+        Assert.StartsWith("total stays on line 7", shell.Status, StringComparison.Ordinal);
+        await shell.Debugger.TogglePinAsync(path, 6, "gone");
+        shell.Debugger.IsStopped = true;
+        shell.Debugger.SelectedFrame = new DebugFrame(1, "Sample.Run", path, 5);
+        var first = await NotesAsync(document);
+        Assert.Equal("total = 10", first.At(7)!.Text);
+        Assert.True(Assert.Single(first.At(7)!.Values).Pinned);
+        Assert.Null(first.At(6));
+
+        // It takes the place of the variable's own value on its line, before the others there.
+        await shell.Debugger.TogglePinAsync(path, 5, "count");
+        var second = await NotesAsync(document, first);
+        Assert.Equal("count = 10, total = 6", second.At(5)!.Text);
+
+        // Only the pinned ones are left without the others, and go up with their lines.
+        shell.InlineDebugValues.ShowValues = false;
+        var third = await NotesAsync(document, second);
+        Assert.Equal("count = 10", third.At(5)!.Text);
+        Assert.Null(third.At(3));
+        document.State.Content = "// Added.\n" + text;
+        var moved = await NotesAsync(document, third);
+        Assert.Equal("total = 10", moved.At(8)!.Text);
+        document.State.Content = text;
+
+        // A later stop marks what changed, and one in another member, where the name means something else, shows nothing.
+        shell.Debugger.IsStopped = false;
+        Assert.Null(document.DebugInlineNotes);
+        stop = 2;
+        shell.Debugger.IsStopped = true;
+        shell.Debugger.SelectedFrame = new DebugFrame(2, "Sample.Run", path, 6);
+        var later = await NotesAsync(document);
+        Assert.Equal(("20", true), (later.At(7)!.Values[0].Value, later.At(7)!.Values[0].Changed));
+        shell.Debugger.SelectedFrame = new DebugFrame(3, "Sample.Use", path, 12);
+        Assert.Equal(0, (await NotesAsync(document, later)).Count);
+
+        shell.Debugger.ClearPinnedCommand.Execute(null);
+        Assert.Null(document.DebugInlineNotes);
+        Assert.False(shell.Debugger.ClearPinnedCommand.CanExecute(null));
     });
 
     [Fact]

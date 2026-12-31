@@ -7,6 +7,10 @@ using WpfStudio.Contracts;
 
 namespace WpfStudio.App.Features.Workbench;
 
+/// <summary>A way to group the problems.</summary>
+/// <param name="Property">The property of <see cref="WorkspaceDiagnostic"/> that problems of one group share, or null for a plain list.</param>
+public sealed record ProblemGrouping(string Label, string? Property);
+
 /// <summary>The Problems pane: the shell's diagnostics narrowed by severity, scope and search text.</summary>
 public sealed partial class ProblemsViewModel : ObservableObject
 {
@@ -25,6 +29,18 @@ public sealed partial class ProblemsViewModel : ObservableObject
     /// <summary>The rows the pane shows.</summary>
     public BulkObservableCollection<WorkspaceDiagnostic> Visible { get; } = [];
     public IReadOnlyList<string> Scopes { get; } = [AllFilesScope, OpenFilesScope, CurrentFileScope];
+    /// <summary>What the pane offers to group its rows by.</summary>
+    public static IReadOnlyList<ProblemGrouping> Groupings { get; } =
+    [
+        new("Not grouped", null),
+        new("By file", nameof(WorkspaceDiagnostic.Path)),
+        new("By project", nameof(WorkspaceDiagnostic.ProjectName)),
+        new("By code", nameof(WorkspaceDiagnostic.Id)),
+    ];
+
+    [ObservableProperty]
+    public partial ProblemGrouping Grouping { get; set; } = Groupings[0];
+
     [ObservableProperty] public partial string Filter { get; set; } = "";
     [ObservableProperty] public partial string Scope { get; set; } = AllFilesScope;
     [ObservableProperty] public partial bool ShowErrors { get; set; } = true;
@@ -66,6 +82,32 @@ public sealed partial class ProblemsViewModel : ObservableObject
         if (selected != null && !Visible.Contains(selected)) Selected = null;
         OnPropertyChanged(nameof(ErrorCount)); OnPropertyChanged(nameof(WarningCount)); OnPropertyChanged(nameof(MessageCount));
         OnPropertyChanged(nameof(IsFilterActive)); OnPropertyChanged(nameof(FilterSummary));
+    }
+    /// <summary>
+    /// The error after or before a place, with its number and how many there are: through every file in the order of their paths,
+    /// and round again at the end. The pane's filters do not count here. Null when no error names a file.
+    /// </summary>
+    public (WorkspaceDiagnostic Error, int Number, int Count)? ErrorBeside(string? path, int line, int column, bool forward)
+    {
+        var errors = _all
+            .Where(diagnostic => diagnostic.Path is not null && diagnostic.Severity.Equals("Error", IgnoreCase))
+            .OrderBy(diagnostic => diagnostic.Path, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(diagnostic => diagnostic.Line)
+            .ThenBy(diagnostic => diagnostic.Column)
+            .ToList();
+        if (errors.Count == 0) return null;
+        int Compare(WorkspaceDiagnostic diagnostic) =>
+            (StringComparer.OrdinalIgnoreCase.Compare(diagnostic.Path, path), diagnostic.Line.CompareTo(line), diagnostic.Column.CompareTo(column)) switch
+            {
+                (not 0 and var byPath, _, _) => byPath,
+                (_, not 0 and var byLine, _) => byLine,
+                (_, _, var byColumn) => byColumn,
+            };
+        int at = forward
+            ? errors.FindIndex(diagnostic => Compare(diagnostic) > 0)
+            : errors.FindLastIndex(diagnostic => Compare(diagnostic) < 0);
+        if (at < 0) at = forward ? 0 : errors.Count - 1;
+        return (errors[at], at + 1, errors.Count);
     }
     private bool SeverityShown(string severity) =>
         severity.Equals("Error", IgnoreCase) ? ShowErrors : severity.Equals("Warning", IgnoreCase) ? ShowWarnings : ShowMessages;

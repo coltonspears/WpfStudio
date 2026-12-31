@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Microsoft.Extensions.DependencyInjection;
 using WpfStudio.App.Features.LaunchSets;
 using WpfStudio.Contracts;
@@ -11,11 +12,7 @@ public sealed class LaunchSetShellTests
 {
     private static readonly TimeSpan Patience = TimeSpan.FromMinutes(2);
 
-    private static async Task UntilAsync(Func<bool> condition)
-    {
-        using var patience = new CancellationTokenSource(Patience);
-        while (!condition()) await Task.Delay(20, patience.Token);
-    }
+    private static Task WaitForAsync(Func<bool> condition, [CallerArgumentExpression(nameof(condition))] string expression = "") => UntilAsync(condition, patience: Patience, expression: expression);
 
     /// <summary>The saved file's text, or empty while the store is writing it: a read that meets the writer fails, and the wait asks again.</summary>
     private static string SavedText(string path)
@@ -60,7 +57,7 @@ public sealed class LaunchSetShellTests
         Assert.Null(test.Shell.StartupChoice);
 
         test.Shell.StartupChoice = choices[^1];
-        await UntilAsync(() => test.Shell.LaunchSets.IsOpen);
+        await WaitForAsync(() => test.Shell.LaunchSets.IsOpen);
 
         // The dropdown goes on showing what Run starts.
         Assert.Null(test.Shell.StartupChoice);
@@ -98,7 +95,7 @@ public sealed class LaunchSetShellTests
 
         // Choosing one project leaves the set, which stays saved for later.
         test.Shell.StartupChoice = api;
-        await UntilAsync(() => SavedText(Path.Combine(test.Root, "state", LaunchSetStore.FileName)).Contains("\"Chosen\": null", StringComparison.Ordinal));
+        await WaitForAsync(() => SavedText(Path.Combine(test.Root, "state", LaunchSetStore.FileName)).Contains("\"Chosen\": null", StringComparison.Ordinal));
         Assert.Null(test.Shell.LaunchSets.Chosen);
         Assert.Same(api, test.Shell.StartupProject);
         Assert.Same(api, test.Shell.StartupChoice);
@@ -153,7 +150,7 @@ public sealed class LaunchSetShellTests
         await ChooseAsync(test, new("Everything", [new("src/Worker/Worker.csproj", LaunchAction.StartWithoutDebugging, "Fast"), new("src/Api/Api.csproj"), new("src/Client/Client.csproj", LaunchAction.Start)]));
 
         var running = test.Shell.RunCommand.ExecuteAsync(null);
-        await UntilAsync(() => plumbing.Snapshot().Count == 3);
+        await WaitForAsync(() => plumbing.Snapshot().Count == 3);
 
         Assert.Equal(["build App(Worker,Client)", "run Worker", "run Client"], plumbing.Snapshot());
         var worker = plumbing.Requests.Single(request => request.Operation == BuildOperation.Run && request.Path.EndsWith("Worker.csproj", StringComparison.Ordinal));
@@ -161,12 +158,12 @@ public sealed class LaunchSetShellTests
         Assert.Equal("Fast", worker.LaunchProfile);
         Assert.Equal("net10.0", worker.TargetFramework);
         Assert.True(test.Shell.IsBusy);
-        await UntilAsync(() => test.Shell.Status == "Running Worker and Client");
+        await WaitForAsync(() => test.Shell.Status == "Running Worker and Client");
         Assert.Contains("[Worker] hello from Worker", test.Shell.Output);
         Assert.Contains("[Client] hello from Client", test.Shell.Output);
 
         plumbing.Exit("Worker", 0);
-        await UntilAsync(() => test.Shell.Status == "Worker exited with code 0 · still running: Client");
+        await WaitForAsync(() => test.Shell.Status == "Worker exited with code 0 · still running: Client");
         Assert.Contains("[Worker] exited with code 0", test.Shell.Output);
         Assert.True(test.Shell.IsBusy);
 
@@ -189,7 +186,7 @@ public sealed class LaunchSetShellTests
         await ChooseAsync(test, new("Pair", [new("src/Api/Api.csproj", LaunchAction.StartWithoutDebugging), new("src/Worker/Worker.csproj", LaunchAction.StartWithoutDebugging)]));
 
         var running = test.Shell.RunCommand.ExecuteAsync(null);
-        await UntilAsync(() => plumbing.Snapshot().Count == 3);
+        await WaitForAsync(() => plumbing.Snapshot().Count == 3);
         await test.Shell.Debugger.StopCommand.ExecuteAsync(null);
         await running.WaitAsync(Patience);
 
@@ -213,7 +210,7 @@ public sealed class LaunchSetShellTests
             await ChooseAsync(test, new("Debug client", [new("src/Api/Api.csproj", LaunchAction.StartWithoutDebugging), new("src/Client/Client.csproj", LaunchAction.Start, "Local")]));
 
             var running = test.Shell.DebugCommand.ExecuteAsync(null);
-            await UntilAsync(() => plumbing.Snapshot().Count == 4);
+            await WaitForAsync(() => plumbing.Snapshot().Count == 4);
 
             Assert.Equal(["build App(Api,Client)", "run Api", "resolve Client with Local", "debug Client"], plumbing.Snapshot());
             Assert.Contains("[Client] Started with the debugger", test.Shell.Output);
@@ -222,7 +219,7 @@ public sealed class LaunchSetShellTests
             // Start debugging hands F5 back once everything has started; Cancel running operation ends the set.
             await running.WaitAsync(Patience);
             test.Shell.CancelOperationCommand.Execute(null);
-            await UntilAsync(() => !test.Shell.IsBusy);
+            await WaitForAsync(() => !test.Shell.IsBusy);
             Assert.Contains("[Api] was stopped", test.Shell.Output);
         }
         finally { File.Delete(adapter); }
@@ -254,7 +251,7 @@ public sealed class LaunchSetShellTests
             Assert.DoesNotContain("[Api] was stopped", test.Shell.Output);
 
             plumbing.Exit("Api", 0);
-            await UntilAsync(() => !test.Shell.IsBusy);
+            await WaitForAsync(() => !test.Shell.IsBusy);
             Assert.Contains("[Api] exited with code 0", test.Shell.Output);
         }
         finally { File.Delete(adapter); }
@@ -292,7 +289,7 @@ public sealed class LaunchSetShellTests
             await editor.SetWorkspaceAsync(Path.Combine(root, "App.sln"));
 
             await editor.OpenAsync([api, client], client.ProjectPath);
-            await UntilAsync(() => editor.Rows[0].HasFrameworkChoice);
+            await WaitForAsync(() => editor.Rows[0].HasFrameworkChoice);
 
             Assert.True(editor.IsOpen);
             Assert.Equal([LaunchAction.None, LaunchAction.Start], editor.Rows.Select(row => row.Action));

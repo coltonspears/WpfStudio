@@ -148,7 +148,7 @@ public sealed class ProjectXamlAnalysisLifecycleTests
         var events = new ConcurrentQueue<KnownSourceChange>();
         using var watcher = new KnownSourceFileWatcher([project, linked], events.Enqueue, TimeSpan.Zero);
         await File.WriteAllTextAsync(linked, "<StackPanel />");
-        await WaitAsync(() => events.Any(change => change.Path == linked));
+        await UntilAsync(() => events.Any(change => change.Path == linked));
         await fixture.WriteAsync("app/obj/Generated.cs", "class Generated { }");
         await fixture.WriteAsync("app/Logs/session.txt", "ordinary application output");
         await Task.Delay(150);
@@ -175,7 +175,7 @@ public sealed class ProjectXamlAnalysisLifecycleTests
         var events = new ConcurrentQueue<KnownSourceChange>();
         using var watcher = new KnownSourceFileWatcher([project], events.Enqueue, TimeSpan.Zero);
         var added = await fixture.WriteAsync("app/" + name, "new input");
-        await WaitAsync(() => events.Any(change => change.Path == added && change.RequiresReload));
+        await UntilAsync(() => events.Any(change => change.Path == added && change.RequiresReload));
     }
 
     [Fact]
@@ -187,7 +187,7 @@ public sealed class ProjectXamlAnalysisLifecycleTests
         using var watcher = new KnownSourceFileWatcher([source], events.Enqueue, TimeSpan.Zero);
         var temporary = await fixture.WriteAsync("app/replacement.tmp", "class After { }");
         File.Move(temporary, source, overwrite: true);
-        await WaitAsync(() => events.Any(change => change.Path == source));
+        await UntilAsync(() => events.Any(change => change.Path == source));
         await Task.Delay(300);
         Assert.DoesNotContain(events, change => change.RequiresReload);
     }
@@ -201,12 +201,12 @@ public sealed class ProjectXamlAnalysisLifecycleTests
         var events = new ConcurrentQueue<KnownSourceChange>();
         using var watcher = new KnownSourceFileWatcher([project, source], events.Enqueue, TimeSpan.Zero);
         Directory.Delete(Path.GetDirectoryName(source)!, recursive: true);
-        await WaitAsync(() => events.Any(change => change.RequiresReload));
+        await UntilAsync(() => events.Any(change => change.RequiresReload));
         while (events.TryDequeue(out _)) { }
         watcher.Reconcile();
         Assert.Contains(events, change => change.Path is null && change.RequiresReload);
         await fixture.WriteAsync("app/Views/Replacement.xaml", "<Button />");
-        await WaitAsync(() => events.Any(change => change.Path?.EndsWith("Replacement.xaml", StringComparison.Ordinal) == true && change.RequiresReload));
+        await UntilAsync(() => events.Any(change => change.Path?.EndsWith("Replacement.xaml", StringComparison.Ordinal) == true && change.RequiresReload));
     }
 
     [Fact]
@@ -220,7 +220,7 @@ public sealed class ProjectXamlAnalysisLifecycleTests
         await fixture.WriteAsync("unrelated/Other.cs", "class Other { }");
         await Task.Delay(100); Assert.Empty(events);
         await File.WriteAllTextAsync(configuration, "<Project />");
-        await WaitAsync(() => events.Any(change => change.Path == configuration && change.RequiresReload));
+        await UntilAsync(() => events.Any(change => change.Path == configuration && change.RequiresReload));
     }
 
     [Fact]
@@ -253,7 +253,7 @@ public sealed class ProjectXamlAnalysisLifecycleTests
 
         await test.CreateFileAsync("NewModel.cs", "class NewModel { }");
 
-        await WaitAsync(() => test.Shell.XamlAnalysis.Status.Contains("Reload the workspace", StringComparison.Ordinal));
+        await UntilAsync(() => test.Shell.XamlAnalysis.Status.Contains("Reload the workspace", StringComparison.Ordinal));
         Assert.Empty(editor.Diagnostics);
         Assert.Empty(test.Shell.WpfExplorer.Issues);
         Assert.Equal("<Grid><!-- unsaved --></Grid>", editor.State.Content);
@@ -307,12 +307,6 @@ public sealed class ProjectXamlAnalysisLifecycleTests
         await File.WriteAllTextAsync(source, "<Button />");
         await Task.Delay(150);
         Assert.Empty(events);
-    }
-
-    private static async Task WaitAsync(Func<bool> condition)
-    {
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-        while (!condition()) await Task.Delay(20, timeout.Token);
     }
 
     private sealed class WatcherFixture : IAsyncDisposable

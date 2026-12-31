@@ -50,7 +50,7 @@
       </ListBox>
     </DockPanel>
 
-    <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch" Background="{DynamicResource BorderBrush}" BorderThickness="2,0" BorderBrush="{DynamicResource SurfaceBrush}" />
+    <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch" />
 
     <!-- The chosen response, or the comparison. -->
     <DockPanel Grid.Column="2">

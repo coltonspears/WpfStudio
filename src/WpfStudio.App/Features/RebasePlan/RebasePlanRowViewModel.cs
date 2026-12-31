@@ -4,10 +4,12 @@ using WpfStudio.Core.Git.RebasePlan;
 namespace WpfStudio.App.Features.RebasePlan;
 
 /// <summary>An entry of a row's action dropdown. Squash and fix-up are disabled, with the reason, on the first kept commit.</summary>
-public sealed partial class RebasePlanActionChoice(RebasePlanAction action, string label) : ObservableObject
+public sealed partial class RebasePlanActionChoice(RebasePlanAction action, string label, string note) : ObservableObject
 {
     public RebasePlanAction Action => action;
     public string Label => label;
+    /// <summary>What the action does, shown beside its name in the open list.</summary>
+    public string Note => note;
     [ObservableProperty] public partial bool IsEnabled { get; set; } = true;
     /// <summary>Why the entry is disabled; shown as its tooltip.</summary>
     [ObservableProperty] public partial string? Reason { get; set; }
@@ -26,9 +28,11 @@ public sealed partial class RebasePlanRowViewModel : ObservableObject
         _changed = changed;
         Actions =
         [
-            new(RebasePlanAction.Pick, "Pick"), new(RebasePlanAction.Reword, "Reword"),
-            new(RebasePlanAction.Squash, "Squash into previous"), new(RebasePlanAction.Fixup, "Fixup into previous (discard this message)"),
-            new(RebasePlanAction.Drop, "Drop")
+            new(RebasePlanAction.Pick, "Pick", "Keep the commit as it is"),
+            new(RebasePlanAction.Reword, "Reword", "Keep its changes and write a new message"),
+            new(RebasePlanAction.Squash, "Squash", "Join it to the previous one, with both messages"),
+            new(RebasePlanAction.Fixup, "Fixup", "Join it to the previous one, without its message"),
+            new(RebasePlanAction.Drop, "Drop", "Leave the commit out")
         ];
         _quiet = true;
         Action = action;

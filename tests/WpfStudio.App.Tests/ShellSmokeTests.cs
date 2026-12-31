@@ -16,6 +16,7 @@ using Microsoft.Extensions.DependencyInjection;
 using WpfStudio.App.Behaviors;
 using WpfStudio.App.Controls;
 using WpfStudio.App.Services;
+using WpfStudio.App.Tests.BindingTrace;
 using WpfStudio.App.ViewModels;
 using WpfStudio.Contracts;
 using WpfStudio.Core;
@@ -94,6 +95,8 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         // Later registrations win: no real dialogs, and hosts built by this configuration rather than located next to the test.
         var dialogs = new TestDialogs();
         services.AddSingleton<IFileDialogService>(dialogs); services.AddSingleton<IUserDialogService>(dialogs);
+        // The conversations of the person who runs the tests are nobody's test data.
+        services.AddSingleton<Core.Agents.History.IAgentHistory>(new Core.Agents.History.AgentHistory(Core.Agents.History.AgentHistoryFolders.Below(Path.Combine(data, "home"))));
         var configuration = typeof(ShellSmokeTests).Assembly.GetCustomAttribute<AssemblyConfigurationAttribute>()?.Configuration ?? "Debug";
         services.AddSingleton(new WorkspaceClient(Environment.GetEnvironmentVariable("WPFSTUDIO_TEST_WORKSPACE_HOST") ?? Path.Combine(root, $"src/WpfStudio.WorkspaceHost/bin/{configuration}/net10.0/WpfStudio.WorkspaceHost.dll")));
         var profilingHost = Path.Combine(root, $"src/WpfStudio.App/bin/{configuration}/net10.0-windows/ProfilingHost/WpfStudio.ProfilingHost.dll");
@@ -106,9 +109,7 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         await using var provider = services.BuildServiceProvider();
         var messages = new MessageProbe(provider.GetRequiredService<IMessenger>());
         var shell = provider.GetRequiredService<ShellViewModel>();
-        var bindingErrors = new BindingErrors();
-        PresentationTraceSources.DataBindingSource.Listeners.Add(bindingErrors);
-        PresentationTraceSources.DataBindingSource.Switch.Level = SourceLevels.Error;
+        var bindingErrors = BindingErrorListener.Start();
         MainWindow? window = null;
         try
         {
@@ -135,6 +136,11 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
                 await RecordGuideAsync(root, data, window, shell, dialogs, guideScenes);
                 return;
             }
+            if (Environment.GetEnvironmentVariable("WPFSTUDIO_TEST_UI_REVIEW") is { Length: > 0 } reviewed)
+            {
+                await ReviewUiAsync(root, window, manager, shell, reviewed);
+                return;
+            }
             if (Environment.GetEnvironmentVariable("WPFSTUDIO_TEST_CODELENS_ONLY") == "1")
             {
                 await VerifyLensRowsKeepTheirPlaceAsync(root, window, shell);
@@ -148,6 +154,13 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
                 await VerifyTestsPaneAsync(root, data, window, manager, shell);
                 Assert.Empty(bindingErrors.Messages);
                 Assert.Empty(messages.OffThread);
+                return;
+            }
+            if (Environment.GetEnvironmentVariable("WPFSTUDIO_TEST_API_ONLY") == "1")
+            {
+                shell.ShowToolCommand.Execute("ApiClient");
+                await Idle();
+                await ApiRequestPaneCheck.ShowEveryEditorAsync(window, shell.Features.ApiClient, Idle);
                 return;
             }
             if (Environment.GetEnvironmentVariable("WPFSTUDIO_TEST_FILES_ONLY") == "1")
@@ -379,6 +392,7 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
             await VerifyEditorPopupsAsync(root);
             await VerifyLargeDiffsAsync();
             await VerifyDiffModeAsync();
+            await DiffHeaderCheck.IsBoundInATabThatOpensLaterAsync(Idle);
             await VerifyChangeSignatureOverlayAsync(root, window, shell);
             var performanceFixture = Path.Combine(root, "artifacts/performance/fixture/Performance.slnx");
             if (File.Exists(performanceFixture))
@@ -419,7 +433,7 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
                 await File.WriteAllTextAsync(Path.Combine(root, "artifacts/performance/ui-measurements.json"), json);
                 output.WriteLine(json);
             }
-            await VerifyAgentsAsync(root, window, manager, shell);
+            await VerifyAgentsAsync(root, data, window, manager, shell);
             await VerifyMemoryProfilerAsync(root, window, manager, shell);
             await VerifyPerformanceProfilerAsync(root, window, manager, shell);
             await VerifyProjectXamlAnalysisAsync(root, data, window, shell);
@@ -442,6 +456,9 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
             Assert.Contains(nameof(WorkspaceChangedMessage), messages.Seen);
             Assert.Contains(nameof(ThemeChangedMessage), messages.Seen);
             await VerifySaveMessagesAsync(data, shell, messages);
+            shell.ShowToolCommand.Execute("ApiClient");
+            await Idle();
+            await ApiRequestPaneCheck.ShowEveryEditorAsync(window, shell.Features.ApiClient, Idle);
             Assert.Empty(bindingErrors.Messages);
             Assert.Empty(messages.OffThread);
         }
@@ -452,7 +469,7 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
         }
         finally
         {
-            PresentationTraceSources.DataBindingSource.Listeners.Remove(bindingErrors);
+            bindingErrors.Dispose();
             if (window is not null) { window.ClearValue(Interaction.CloseGuardProperty); window.Close(); }
             foreach (var message in bindingErrors.Messages) output.WriteLine(message);
         }
@@ -893,8 +910,8 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
 
         async Task<Task> StartRenameAsync(string name)
         {
-            dialogs.Prompts.Enqueue(name);
             var operation = shell.RenameSymbolCommand.ExecuteAsync(null);
+            await RenameInTheCodeAsync(window, shell, name);
             using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
             while (!shell.IsPreviewOpen && !operation.IsCompleted) await Task.Delay(20, deadline.Token);
             Assert.True(shell.IsPreviewOpen, shell.Status + " | " + string.Join(" | ", dialogs.Errors));
@@ -1129,8 +1146,8 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
 
         async Task<Task> StartRenameAsync()
         {
-            dialogs.Prompts.Enqueue("EmailInput");
             var operation = shell.RenameSymbolCommand.ExecuteAsync(null);
+            await RenameInTheCodeAsync(window, shell, "EmailInput");
             using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
             while (!shell.IsPreviewOpen && !operation.IsCompleted) await Task.Delay(20, deadline.Token);
             Assert.True(shell.IsPreviewOpen, shell.Status + " | " + string.Join(" | ", dialogs.Errors));
@@ -2287,12 +2304,6 @@ public sealed partial class ShellSmokeTests(ITestOutputHelper output)
                 if (Environment.CurrentManagedThreadId != _uiThread) OffThread.Add(typeof(TMessage).Name);
             }
         });
-    }
-    private sealed class BindingErrors : TraceListener
-    {
-        public List<string> Messages { get; } = [];
-        public override void Write(string? message) { if (!string.IsNullOrWhiteSpace(message)) Messages.Add(message); }
-        public override void WriteLine(string? message) => Write(message);
     }
     private sealed class TestDialogs : IFileDialogService, IUserDialogService
     {

@@ -44,7 +44,7 @@ public static class CSharpCodeCleanup
         return (current, warnings);
     }
 
-    private static TextSpan Clamp(SourceRange range, int length)
+    internal static TextSpan Clamp(SourceRange range, int length)
     {
         var start = Math.Clamp(range.Start, 0, length);
         return new(start, Math.Clamp(range.Length, 0, length - start));

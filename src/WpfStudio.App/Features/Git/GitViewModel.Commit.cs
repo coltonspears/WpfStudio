@@ -25,6 +25,9 @@ public sealed partial class GitViewModel
     [ObservableProperty, NotifyPropertyChangedFor(nameof(AmendSummary), nameof(CommitBlockedReason), nameof(CanCommitNow), nameof(CommitAndPushBlockedReason))] public partial GitLastCommit? LastCommit { get; private set; }
     /// <summary>What the amended commit would hold: the last commit's files plus what is staged.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(AmendSummary))] public partial IReadOnlyList<GitCommitFile> AmendFiles { get; private set; } = [];
+    /// <summary>The list under the arrow beside the commit button. Starting a Git action or picking a message closes it.</summary>
+    [ObservableProperty]
+    public partial bool IsCommitMenuOpen { get; set; }
     [ObservableProperty] public partial bool IsMessageHistoryOpen { get; set; }
     /// <summary>A message picked from <see cref="RecentMessages"/>; picking one puts it in the box.</summary>
     [ObservableProperty] public partial string? ReusedMessage { get; set; }
@@ -89,7 +92,12 @@ public sealed partial class GitViewModel
         LoadListAsync(() => _service.GetRecentMessagesAsync(root, RecentMessageCount), RecentMessages).Forget();
     }
 
-    partial void OnReusedMessageChanged(string? value) { if (value is not null) CommitMessage = value; }
+    partial void OnReusedMessageChanged(string? value)
+    {
+        if (value is null) return;
+        CommitMessage = value;
+        IsCommitMenuOpen = false;
+    }
 
     partial void OnIsFixupListOpenChanged(bool value)
     {

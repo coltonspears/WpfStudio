@@ -48,10 +48,12 @@ public sealed partial class AgentItemViewModel : ObservableObject
     partial void OnToolArgumentsChanged(string value) { if (!_loading) _changed(this); }
 
     /// <summary>The program's full path, or null when it was not found.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsInstalled), nameof(LocationText))] public partial string? Path { get; internal set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(IsInstalled), nameof(LocationText), nameof(InstallNote))] public partial string? Path { get; internal set; }
     /// <summary>False until the first search for the program has finished.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(LocationText))] public partial bool IsDetected { get; internal set; }
     public bool IsInstalled => Path is not null;
+    /// <summary>What follows the name in the list of agents.</summary>
+    public string InstallNote => IsInstalled ? "" : " · not installed";
     public string LocationText => !IsDetected ? "Looking for it…" : Path ?? "Not installed";
 
     /// <summary>Puts back the built-in command and arguments.</summary>

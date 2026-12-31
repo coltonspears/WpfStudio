@@ -112,6 +112,11 @@ public sealed class XamlProjectContextTests
         editor.SetXamlContextUnavailable(null);
         editor.SetXamlProjects([second, first with { TargetFramework = "net9.0" }]);
         Assert.Null(editor.XamlProject);
+        // The choice shows only while there is one to make.
+        Assert.True(editor.CanChooseXamlProject);
+        editor.SetXamlProjects([first]);
+        Assert.False(editor.CanChooseXamlProject);
+        Assert.True(editor.HasXamlProjects);
         editor.SetXamlProjects([]);
         Assert.False(editor.HasXamlProjects);
         Assert.Null(editor.XamlProjectPath);

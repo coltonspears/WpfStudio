@@ -35,18 +35,12 @@ public sealed class CodingAgentsViewModelTests
         agents.NewAgentName = name; agents.NewAgentCommand = program; agents.NewAgentArguments = "--fast";
         agents.AddAgentCommand.Execute(null);
         var item = agents.Agents.Last();
-        await WaitAsync(() => item.IsDetected);
+        await UntilAsync(() => item.IsDetected);
         agents.DefaultAgent = item;
         return item;
     }
 
     private static string DataFolder(ShellTestContext context) => Path.Combine(context.Root, "state");
-
-    private static async Task WaitAsync(Func<bool> condition)
-    {
-        for (var attempt = 0; attempt < 200 && !condition(); attempt++) await Task.Delay(25);
-        Assert.True(condition());
-    }
 
     private static int FreePort()
     {
@@ -78,7 +72,7 @@ public sealed class CodingAgentsViewModelTests
 
         agents.StopCommand.Execute(session);
         Assert.True(first.Terminated);
-        await WaitAsync(() => session.IsExited);
+        await UntilAsync(() => session.IsExited);
         Assert.Equal("Stopped", session.StateText);
 
         await agents.RestartCommand.ExecuteAsync(session);
@@ -88,7 +82,7 @@ public sealed class CodingAgentsViewModelTests
         Assert.True(session.IsRunning);
         var second = starter.Started[1].Process;
         second.Exit(3);
-        await WaitAsync(() => session.IsExited);
+        await UntilAsync(() => session.IsExited);
         Assert.Equal("Ended with exit code 3", session.StateText);
 
         await agents.NewSessionCommand.ExecuteAsync(null);
@@ -184,7 +178,7 @@ public sealed class CodingAgentsViewModelTests
         Assert.Equal(other, item.Command);
         Assert.Equal(other, item.Agent.Command);
         // The picked file is looked for again and found.
-        await WaitAsync(() => item.IsDetected && item.IsInstalled);
+        await UntilAsync(() => item.IsDetected && item.IsInstalled);
     }
 
     [Fact]
@@ -269,12 +263,12 @@ public sealed class CodingAgentsViewModelTests
         await server.InitializeAsync();
         await server.ApplyAsync(configuration => configuration with { Enabled = true, Port = FreePort() });
         Assert.True(server.IsRunning, server.Error);
-        await WaitAsync(() => agents.IsConnected);
+        await UntilAsync(() => agents.IsConnected);
         Assert.StartsWith("Connected to WpfStudio's tools", agents.ConnectionText);
 
         var claude = agents.Agents.Single(item => item.Id == AgentCatalog.ClaudeCode);
         claude.Command = await context.CreateFileAsync(Path.Combine("bin", "claude.exe"), "");
-        await WaitAsync(() => claude.IsInstalled);
+        await UntilAsync(() => claude.IsInstalled);
         agents.DefaultAgent = claude;
         await agents.NewSessionCommand.ExecuteAsync(null);
 
@@ -388,7 +382,7 @@ public sealed class CodingAgentsViewModelTests
 
         context.Shell.Messenger.Send(new WorkspaceChangedMessage(null));
         Assert.True(starter.Started[1].Process.Terminated);
-        await WaitAsync(() => bound.IsExited);
+        await UntilAsync(() => bound.IsExited);
         // The tab stays with what the agent wrote, so the user can still read it.
         Assert.Equal(2, agents.Sessions.Count);
         Assert.True(unbound.IsRunning);
@@ -465,7 +459,7 @@ public sealed class CodingAgentsViewModelTests
 
         agents.ConnectToTools = false;
 
-        await WaitAsync(() => agents.Status.Contains("kept as agents.json.bak", StringComparison.Ordinal));
+        await UntilAsync(() => agents.Status.Contains("kept as agents.json.bak", StringComparison.Ordinal));
         Assert.Equal(Damaged, await File.ReadAllTextAsync(path + ".bak"));
         Assert.False((await new AgentSettingsStore(data).LoadAsync()).ConnectToTools);
     }
@@ -508,9 +502,9 @@ public sealed class CodingAgentsViewModelTests
 
         Assert.Equal(
         [
-            ("Close the solution", "1 agent session is running in this solution. Closing the solution ends it, and an agent in the middle of a change leaves it unfinished. Close anyway?"),
-            ("Close the solution", "1 agent session is running in this solution. Closing the solution ends it, and an agent in the middle of a change leaves it unfinished. Close anyway?"),
-            ("Close WpfStudio", "2 agent sessions are running. Closing WpfStudio ends them, and an agent in the middle of a change leaves it unfinished. Close anyway?"),
+            ("End the agent session?", "Fake agent is still running. Closing the solution ends it, and an agent in the middle of a change leaves it unfinished."),
+            ("End the agent session?", "Fake agent is still running. Closing the solution ends it, and an agent in the middle of a change leaves it unfinished."),
+            ("End 2 agent sessions?", "2 sessions are still running (Fake agent). Closing WpfStudio ends them, and an agent in the middle of a change leaves it unfinished."),
         ], context.Dialogs.Confirmed);
         Assert.All(agents.Sessions, session => Assert.True(session.IsRunning));
         Assert.All(starter.Started, started => Assert.False(started.Process.Terminated));
@@ -524,6 +518,7 @@ public sealed class CodingAgentsViewModelTests
         public Task<int> SaveForAgentAsync() => Task.FromResult(0);
         public void ShowAgents() { }
         public void OpenAgentSettings() { }
+        public Task OpenFileAsync(string path) => Task.CompletedTask;
     }
 
     internal sealed class FakeAgentStarter : IAgentProcessStarter

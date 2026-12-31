@@ -173,6 +173,8 @@ public sealed partial class ShellViewModel : ISolutionExplorerFileHost
 
     async Task ISolutionExplorerFileHost.FollowMovesAsync(IReadOnlyList<FileMove> moves)
     {
+        // Before the old tabs close, so that lines moved by unsaved edits stay where the text that goes along has them.
+        FollowFileMoves(moves);
         var active = ActiveTab;
         var activePath = active?.ContentId;
         foreach (var document in Documents.ToArray())

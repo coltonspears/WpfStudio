@@ -29,7 +29,7 @@ public sealed class SplitDesignerTests
         Assert.True(split.ShowsSplit);
         var view = new object();
         split.SetShown(view, true);
-        await WaitForAsync(() => split.HasLiveDesigner, "the split previews its file");
+        await UntilAsync(() => split.HasLiveDesigner, "the split previews its file");
 
         test.Shell.ToggleSplitCommand.Execute(null);
         Assert.False(split.IsSplit);
@@ -107,7 +107,7 @@ public sealed class SplitDesignerTests
             first.SetShown(firstView, true); second.SetShown(secondView, true);
 
             test.Shell.ActiveDocument = editors[0];
-            await WaitForAsync(() => first.HasLiveDesigner && test.Shell.Designer.IsCurrent, "the active split previews its file");
+            await UntilAsync(() => first.HasLiveDesigner && test.Shell.Designer.IsCurrent, "the active split previews its file");
             Assert.Same(first, test.Shell.SplitViews.Live);
             Assert.False(second.IsLive);
             Assert.Null(second.LiveDesigner);
@@ -123,7 +123,7 @@ public sealed class SplitDesignerTests
             Assert.Null(first.LiveDesigner);
             Assert.False(test.Shell.Designer.IsInteracting);
             Assert.False(test.Shell.Designer.InteractsInSplit);
-            await WaitForAsync(() => second.HasLiveDesigner, "the newly active split previews its file");
+            await UntilAsync(() => second.HasLiveDesigner, "the newly active split previews its file");
             Assert.True(client.Sessions.Single().Deactivations > 0);
 
             // A tab that is not on screen, or whose preview is folded away, holds nothing.
@@ -136,6 +136,38 @@ public sealed class SplitDesignerTests
     }
 
     [Fact]
+    public Task FilesChangingOnDiskLeaveAPreviewOpenAndAnotherProjectOpensItAgain()
+    {
+        var client = new SplitPreview();
+        return ShellTestContext.OnUiThreadAsync(async test =>
+        {
+            var editor = (await OpenViewsAsync(test, "MainWindow.xaml"))[0];
+            var split = editor.Split!;
+            test.Shell.ActiveDocument = editor;
+            split.IsSplit = true;
+            split.SetShown(new object(), true);
+            await UntilAsync(() => split.HasLiveDesigner && test.Shell.Designer.IsCurrent, "the split previews its file");
+            int renders = client.Renders;
+            long revision = editor.XamlContextRevision;
+
+            // As a saved C# file does: its types are unknown for a moment, and the project is the same all along.
+            for (int batch = 0; batch < 3; batch++)
+            {
+                editor.SetXamlContextUnavailable("Checking changed project source files…");
+                editor.SetXamlProjects([.. editor.XamlProjects]);
+            }
+            editor.SetXamlContextUnavailable(null);
+            await Task.Delay(200);
+            Assert.Equal(revision + 2, editor.XamlContextRevision);
+            Assert.Equal(renders, client.Renders);
+            Assert.True(split.HasLiveDesigner);
+
+            editor.SetXamlProjects([.. editor.XamlProjects.Select(project => project with { OutputPath = Path.Combine(test.Root, "elsewhere") })]);
+            await UntilAsync(() => client.Renders > renders && split.HasLiveDesigner, "the split previews its file with the project as it is now");
+        }, services => services.AddSingleton<IPreviewClient>(client));
+    }
+
+    [Fact]
     public Task TheDesignerPaneTakingAnotherFileReleasesTheSplit() => ShellTestContext.OnUiThreadAsync(async test =>
     {
         var editors = await OpenViewsAsync(test, "MainWindow.xaml", "OrdersView.xaml");
@@ -143,7 +175,7 @@ public sealed class SplitDesignerTests
         split.IsSplit = true;
         split.SetShown(new object(), true);
         test.Shell.ActiveDocument = editors[0];
-        await WaitForAsync(() => split.HasLiveDesigner, "the split previews its file");
+        await UntilAsync(() => split.HasLiveDesigner, "the split previews its file");
 
         test.Shell.ActiveDocument = editors[1];
         await test.Shell.OpenDesignerCommand.ExecuteAsync(null);
@@ -152,7 +184,7 @@ public sealed class SplitDesignerTests
         Assert.True(split.CanShowPreviewHere);
 
         split.ShowPreviewHereCommand.Execute(null);
-        await WaitForAsync(() => split.HasLiveDesigner, "the split takes the preview back when asked");
+        await UntilAsync(() => split.HasLiveDesigner, "the split takes the preview back when asked");
     }, Preview());
 
     [Fact]
@@ -167,7 +199,7 @@ public sealed class SplitDesignerTests
             var view = new object();
             split.SetShown(view, true);
             test.Shell.ActiveDocument = editor;
-            await WaitForAsync(() => split.HasLiveDesigner && test.Shell.Designer.IsCurrent, "the split previews its file");
+            await UntilAsync(() => split.HasLiveDesigner && test.Shell.Designer.IsCurrent, "the split previews its file");
 
             // Folded away, then behind another tab, the split's preview lets go of the file: edits render nothing.
             split.CollapsePreviewCommand.Execute(null);
@@ -179,7 +211,7 @@ public sealed class SplitDesignerTests
             Assert.Equal(renders, client.Renders);
 
             split.ShowBothCommand.Execute(null);
-            await WaitForAsync(() => split.HasLiveDesigner && test.Shell.Designer.IsCurrent, "the unfolded split previews its file again");
+            await UntilAsync(() => split.HasLiveDesigner && test.Shell.Designer.IsCurrent, "the unfolded split previews its file again");
             Assert.True(client.Renders > renders);
             split.SetShown(view, false);
             Assert.Null(test.Shell.Designer.SourcePath);
@@ -190,7 +222,7 @@ public sealed class SplitDesignerTests
 
             // A preview the designer pane opened stays when the split is hidden, and goes on following edits.
             split.SetShown(view, true);
-            await WaitForAsync(() => split.HasLiveDesigner && test.Shell.Designer.IsCurrent, "the split previews its file once shown");
+            await UntilAsync(() => split.HasLiveDesigner && test.Shell.Designer.IsCurrent, "the split previews its file once shown");
             await test.Shell.OpenDesignerCommand.ExecuteAsync(null);
             Assert.Equal(editor.State.Path, test.Shell.Designer.SourcePath);
             split.SetShown(view, false);
@@ -198,7 +230,7 @@ public sealed class SplitDesignerTests
             Assert.Equal(editor.State.Path, test.Shell.Designer.SourcePath);
             renders = client.Renders;
             editor.State.Content = View.Replace("Hello", "Hello, pane", StringComparison.Ordinal);
-            await WaitForAsync(() => client.Renders > renders, "the pane's preview renders the edit");
+            await UntilAsync(() => client.Renders > renders, "the pane's preview renders the edit");
         }, services => services.AddSingleton<IPreviewClient>(client));
     }
 
@@ -243,12 +275,6 @@ public sealed class SplitDesignerTests
             editors.Add(test.Shell.Documents.Single(document => document.State.Path == path));
         }
         return [.. editors];
-    }
-
-    private static async Task WaitForAsync(Func<bool> condition, string what)
-    {
-        for (int attempt = 0; attempt < 400 && !condition(); attempt++) await Task.Delay(25);
-        Assert.True(condition(), "Timed out waiting until " + what);
     }
 
     private sealed class SplitPreview : IPreviewClient

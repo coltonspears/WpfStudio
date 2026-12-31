@@ -50,6 +50,13 @@ public sealed partial class ShellViewModel
         await SavePinsAsync(except: null);
     });
 
+    /// <summary>Makes a preview tab one that stays.</summary>
+    [RelayCommand]
+    private void KeepTab(object? tab)
+    {
+        if (TabFor(tab) is { } target) target.IsPreview = false;
+    }
+
     /// <summary>Opens the tab closed last again, where its caret and scroll were, pinned if it was.</summary>
     [RelayCommand] private Task ReopenClosedTabAsync() => GuardAsync(async () =>
     {
@@ -70,12 +77,7 @@ public sealed partial class ShellViewModel
 
     [RelayCommand] private void CopyTabRelativePath(object? tab)
     {
-        if (TabFor(tab) is not { } target) return;
-        var root = WorkspaceRoot;
-        // A file outside the solution's folder has no path relative to it worth copying; its full path is.
-        var path = root.Length > 0 && Path.GetRelativePath(root, target.ContentId) is var relative && !relative.StartsWith("..", StringComparison.Ordinal) && !Path.IsPathRooted(relative)
-            ? relative : target.ContentId;
-        Status = _clipboard.TrySetText(path) ? "Relative path copied" : "Another application is using the clipboard. Try again.";
+        if (TabFor(tab) is { } target && TryCopy(RelativeToWorkspace(target.ContentId))) Status = "Relative path copied";
     }
 
     [RelayCommand] private void RevealTab(object? tab)
@@ -160,7 +162,8 @@ public sealed partial class ShellViewModel
     void IDocumentSessionHost.TabClosing(IDocumentTab tab)
     {
         var editor = tab as EditorViewModel;
-        _closedTabs.Push(new(tab.ContentId, editor?.State.CaretOffset ?? 0, editor?.ScrollOffset ?? 0, tab.IsPinned));
+        // A tab that was only a look at a file is not one to bring back.
+        if (!tab.IsPreview) _closedTabs.Push(new(tab.ContentId, editor?.State.CaretOffset ?? 0, editor?.ScrollOffset ?? 0, tab.IsPinned));
         // A closed file's places keep the text they were in, for their code in Recent locations; a file with none needs nothing kept.
         if (!_places.Items.Any(place => place.Path.Equals(tab.ContentId, StringComparison.OrdinalIgnoreCase))) _placeTexts.Remove(tab.ContentId);
         if (tab.IsPinned) SavePinsAsync(except: tab).Forget(ReportBackgroundFault);

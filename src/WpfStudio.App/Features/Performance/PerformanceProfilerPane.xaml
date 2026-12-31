@@ -35,56 +35,56 @@
 
   <!-- Recording toolbar -->
   <Border Style="{StaticResource PaneToolbar}" Padding="10,6">
-   <Grid>
-    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*" MaxWidth="340"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,14,0">
-     <Border Width="26" Height="26" CornerRadius="6" Background="{DynamicResource AccentSoftBrush}" Margin="0,0,9,0">
-      <c:Glyph Kind="Gauge" Width="16" Height="16" Foreground="{DynamicResource AccentBrush}"/>
+   <c:ToolbarRow>
+    <Border Width="26" Height="26" CornerRadius="6" Background="{DynamicResource AccentSoftBrush}" Margin="0,0,9,0">
+     <c:Glyph Kind="Gauge" Width="16" Height="16" Foreground="{DynamicResource AccentBrush}"/>
+    </Border>
+    <TextBlock Text="Performance profiler" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,14,0" c:ToolbarRow.GivesWay="1" c:ToolbarRow.Hides="True"/>
+    <Grid c:ToolbarRow.Fills="True" MinWidth="230" MaxWidth="340" VerticalAlignment="Center">
+     <TextBlock Text="Choose a running .NET process…" Foreground="{DynamicResource SubtleBrush}" VerticalAlignment="Center" Margin="10,0,30,0" TextTrimming="CharacterEllipsis" IsHitTestVisible="False" Panel.ZIndex="1"
+      Visibility="{Binding SelectedProcess, Converter={StaticResource Presence}, ConverterParameter=Invert}"/>
+     <ComboBox ItemsSource="{Binding Processes}" SelectedItem="{Binding SelectedProcess}" IsEnabled="{Binding IsIdle}" b:Interaction.OpenedCommand="{Binding RefreshProcessesCommand}"
+      AutomationProperties.Name="Process to record" ToolTip="Running .NET and .NET Framework processes. A .NET Framework process is recorded with Windows event tracing, which needs WpfStudio to run as administrator. The list refreshes when you open it." VerticalAlignment="Center">
+      <ComboBox.ItemTemplate>
+       <DataTemplate>
+        <DockPanel>
+         <TextBlock DockPanel.Dock="Right" Margin="12,0,0,0" Foreground="{DynamicResource MutedBrush}" FontSize="11" VerticalAlignment="Center" Text="{Binding RuntimeHint}"/>
+         <TextBlock TextTrimming="CharacterEllipsis"><Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold"/><Run Text="  "/><Run Text="{Binding Id, Mode=OneWay, StringFormat='PID {0}'}" Foreground="{DynamicResource MutedBrush}"/></TextBlock>
+        </DockPanel>
+       </DataTemplate>
+      </ComboBox.ItemTemplate>
+     </ComboBox>
+    </Grid>
+    <Button Style="{StaticResource IconButton}" c:Ui.Icon="Refresh" Command="{Binding RefreshProcessesCommand}" ToolTip="Refresh processes" AutomationProperties.Name="Refresh processes"/>
+    <Button c:ToolbarRow.GivesWay="4" Content="Record" c:Ui.Icon="Record" Command="{Binding StartCommand}" Style="{StaticResource AccentButton}" Margin="6,0,2,0"
+     ToolTip="Record the selected process: every thread's stack a thousand times a second, plus garbage collections, exceptions, lock waits, allocations and activities. The process keeps running."/>
+    <ToggleButton x:Name="LaunchButton" c:ToolbarRow.GivesWay="3" Content="Start a program" c:Ui.Icon="Play" Style="{StaticResource ToolbarToggle}" IsEnabled="{Binding IsIdle}" Foreground="{DynamicResource TextBrush}"
+     ToolTip="Start a program under the profiler, so that its startup is recorded from the first instruction"
+     IsHitTestVisible="{Binding IsChecked, RelativeSource={RelativeSource Self}, Converter={StaticResource Not}}"/>
+    <Popup IsOpen="{Binding IsChecked, ElementName=LaunchButton}" PlacementTarget="{Binding ElementName=LaunchButton}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
+     <Border Style="{StaticResource MenuCard}" MinWidth="250" ButtonBase.Click="CloseMenus">
+      <StackPanel>
+       <TextBlock Text="PROGRAMS OF THIS SOLUTION" Style="{StaticResource Eyebrow}" Margin="9,6,9,4" Visibility="{Binding HasLaunchTargets, Converter={StaticResource BooleanToVisibility}}"/>
+       <ItemsControl ItemsSource="{Binding LaunchTargets}" Focusable="False">
+        <ItemsControl.ItemTemplate>
+         <DataTemplate>
+          <Button Style="{StaticResource RowButton}" Command="{Binding DataContext.LaunchCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" ToolTip="{Binding Path}">
+           <StackPanel Orientation="Horizontal"><c:Glyph Kind="Play" Width="14" Height="14" Margin="0,0,8,0" Foreground="{DynamicResource SuccessBrush}"/><TextBlock Text="{Binding Name}"/></StackPanel>
+          </Button>
+         </DataTemplate>
+        </ItemsControl.ItemTemplate>
+       </ItemsControl>
+       <Button Style="{StaticResource RowButton}" Command="{Binding LaunchCommand}">
+        <StackPanel Orientation="Horizontal"><c:Glyph Kind="FolderOpen" Width="14" Height="14" Margin="0,0,8,0" Foreground="{DynamicResource MutedBrush}"/><TextBlock Text="Choose a program…"/></StackPanel>
+       </Button>
+      </StackPanel>
      </Border>
-     <TextBlock Text="Performance profiler" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
-    </StackPanel>
-    <TextBlock Grid.Column="1" Text="Choose a running .NET process…" Foreground="{DynamicResource SubtleBrush}" VerticalAlignment="Center" Margin="10,0,30,0" IsHitTestVisible="False" Panel.ZIndex="1"
-     Visibility="{Binding SelectedProcess, Converter={StaticResource Presence}, ConverterParameter=Invert}"/>
-    <ComboBox Grid.Column="1" ItemsSource="{Binding Processes}" SelectedItem="{Binding SelectedProcess}" IsEnabled="{Binding IsIdle}" MinWidth="170" b:Interaction.OpenedCommand="{Binding RefreshProcessesCommand}"
-     AutomationProperties.Name="Process to record" ToolTip="Running .NET and .NET Framework processes. A .NET Framework process is recorded with Windows event tracing, which needs WpfStudio to run as administrator. The list refreshes when you open it." VerticalAlignment="Center">
-     <ComboBox.ItemTemplate>
-      <DataTemplate>
-       <DockPanel>
-        <TextBlock DockPanel.Dock="Right" Margin="12,0,0,0" Foreground="{DynamicResource MutedBrush}" FontSize="11" VerticalAlignment="Center" Text="{Binding RuntimeHint}"/>
-        <TextBlock TextTrimming="CharacterEllipsis"><Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold"/><Run Text="  "/><Run Text="{Binding Id, Mode=OneWay, StringFormat='PID {0}'}" Foreground="{DynamicResource MutedBrush}"/></TextBlock>
-       </DockPanel>
-      </DataTemplate>
-     </ComboBox.ItemTemplate>
-    </ComboBox>
-    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0,0,0">
-     <Button Style="{StaticResource IconButton}" c:Ui.Icon="Refresh" Command="{Binding RefreshProcessesCommand}" ToolTip="Refresh processes" AutomationProperties.Name="Refresh processes"/>
-     <Button Content="Record" c:Ui.Icon="Record" Command="{Binding StartCommand}" Style="{StaticResource AccentButton}" Margin="6,0,2,0"
-      ToolTip="Record the selected process: every thread's stack a thousand times a second, plus garbage collections, exceptions, lock waits, allocations and activities. The process keeps running."/>
-     <ToggleButton x:Name="LaunchButton" Content="Start a program" c:Ui.Icon="Play" Style="{StaticResource ToolbarToggle}" IsEnabled="{Binding IsIdle}" Foreground="{DynamicResource TextBrush}"
-      ToolTip="Start a program under the profiler, so that its startup is recorded from the first instruction"/>
-     <Popup IsOpen="{Binding IsChecked, ElementName=LaunchButton}" PlacementTarget="{Binding ElementName=LaunchButton}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
-      <Border Style="{StaticResource MenuCard}" MinWidth="250" ButtonBase.Click="CloseMenus">
-       <StackPanel>
-        <TextBlock Text="PROGRAMS OF THIS SOLUTION" Style="{StaticResource Eyebrow}" Margin="9,6,9,4" Visibility="{Binding HasLaunchTargets, Converter={StaticResource BooleanToVisibility}}"/>
-        <ItemsControl ItemsSource="{Binding LaunchTargets}" Focusable="False">
-         <ItemsControl.ItemTemplate>
-          <DataTemplate>
-           <Button Style="{StaticResource RowButton}" Command="{Binding DataContext.LaunchCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" ToolTip="{Binding Path}">
-            <StackPanel Orientation="Horizontal"><c:Glyph Kind="Play" Width="14" Height="14" Margin="0,0,8,0" Foreground="{DynamicResource SuccessBrush}"/><TextBlock Text="{Binding Name}"/></StackPanel>
-           </Button>
-          </DataTemplate>
-         </ItemsControl.ItemTemplate>
-        </ItemsControl>
-        <Button Style="{StaticResource RowButton}" Command="{Binding LaunchCommand}">
-         <StackPanel Orientation="Horizontal"><c:Glyph Kind="FolderOpen" Width="14" Height="14" Margin="0,0,8,0" Foreground="{DynamicResource MutedBrush}"/><TextBlock Text="Choose a program…"/></StackPanel>
-        </Button>
-       </StackPanel>
-      </Border>
-     </Popup>
-     <Button Content="Open trace…" c:Ui.Icon="FolderOpen" Style="{StaticResource ToolbarButton}" Command="{Binding OpenTraceCommand}" ToolTip="Open a trace file: a .nettrace recorded here, by dotnet-trace or by an agent, or an .etl recorded here or by PerfView"/>
-    </StackPanel>
-    <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
-     <ToggleButton x:Name="ExportButton" Style="{StaticResource IconButton}" c:Ui.Icon="Export" IsEnabled="{Binding HasTrace}" ToolTip="Save or export the shown trace" AutomationProperties.Name="Export trace"/>
+    </Popup>
+    <Button c:ToolbarRow.GivesWay="2" Content="Open trace…" c:Ui.Icon="FolderOpen" Style="{StaticResource ToolbarButton}" Command="{Binding OpenTraceCommand}" ToolTip="Open a trace file: a .nettrace recorded here, by dotnet-trace or by an agent, or an .etl recorded here or by PerfView"/>
+    <FrameworkElement c:ToolbarRow.Fills="True"/>
+    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+     <ToggleButton x:Name="ExportButton" Style="{StaticResource IconButton}" c:Ui.Icon="Export" IsEnabled="{Binding HasTrace}" ToolTip="Save or export the shown trace" AutomationProperties.Name="Export trace"
+      IsHitTestVisible="{Binding IsChecked, RelativeSource={RelativeSource Self}, Converter={StaticResource Not}}"/>
      <Popup IsOpen="{Binding IsChecked, ElementName=ExportButton}" PlacementTarget="{Binding ElementName=ExportButton}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
       <Border Style="{StaticResource MenuCard}" MinWidth="230" ButtonBase.Click="CloseMenus">
        <StackPanel>
@@ -99,7 +99,7 @@
      </Popup>
      <ToggleButton Style="{StaticResource IconButton}" c:Ui.Icon="Settings" IsChecked="{Binding ShowOptions}" ToolTip="What a recording collects" AutomationProperties.Name="Recording options"/>
     </StackPanel>
-   </Grid>
+   </c:ToolbarRow>
   </Border>
 
   <!-- Recording options -->
@@ -289,7 +289,7 @@
     <f:TraceCompareView Visibility="{Binding SelectedView, Converter={StaticResource EqualsVisibility}, ConverterParameter=5, FallbackValue=Collapsed}"/>
     <ContentControl Style="{StaticResource BusyBar}" Tag="{Binding IsLoadingView}" VerticalAlignment="Top"/>
    </Grid>
-   <GridSplitter Grid.Column="1" Style="{StaticResource SplitterH}" Visibility="{Binding IsInspectorVisible, Converter={StaticResource BooleanToVisibility}}"/>
+   <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch" Visibility="{Binding IsInspectorVisible, Converter={StaticResource BooleanToVisibility}}"/>
    <f:TraceMethodInspector Grid.Column="2" Visibility="{Binding IsInspectorVisible, Converter={StaticResource BooleanToVisibility}}"/>
   </Grid>
 

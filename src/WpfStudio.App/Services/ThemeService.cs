@@ -18,6 +18,8 @@ public interface IThemeService
 public sealed class ThemeService(IMessenger messenger) : IThemeService
 {
     private bool _syntaxConfigured;
+    /// <summary>What the last <see cref="Apply"/> put into the application's resources.</summary>
+    private ResourceDictionary? _colors;
 
     public Palette Palette { get; private set; } = Palette.Dark;
 
@@ -43,29 +45,35 @@ public sealed class ThemeService(IMessenger messenger) : IThemeService
 
     private void ApplyResources(Application app)
     {
+        // One dictionary put in the place of the last one: WPF then goes through the elements of every window once, not once for each colour.
+        var colors = new ResourceDictionary { [Palette.ResourceKey] = Palette };
         foreach (var (key, color) in Palette.Colors)
         {
-            if (app.TryFindResource(key) is SolidColorBrush { IsFrozen: false } brush) brush.Color = color;
-            else app.Resources[key] = new SolidColorBrush(color);
+            var brush = new SolidColorBrush(color);
+            brush.Freeze();
+            colors[key] = brush;
         }
-        app.Resources[SystemColors.ControlBrushKey] = app.FindResource("SurfaceBrush");
-        app.Resources[SystemColors.ControlTextBrushKey] = app.FindResource("TextBrush");
-        app.Resources[SystemColors.WindowBrushKey] = app.FindResource("EditorBrush");
-        app.Resources[SystemColors.WindowTextBrushKey] = app.FindResource("TextBrush");
-        app.Resources[SystemColors.MenuBrushKey] = app.FindResource("SurfaceBrush");
-        app.Resources[SystemColors.MenuTextBrushKey] = app.FindResource("TextBrush");
-        app.Resources[SystemColors.HighlightBrushKey] = app.FindResource("SelectionBrush");
-        app.Resources[SystemColors.HighlightTextBrushKey] = app.FindResource("TextBrush");
-        app.Resources[SystemColors.InactiveSelectionHighlightBrushKey] = app.FindResource("InactiveSelectionBrush");
-        app.Resources[SystemColors.InactiveSelectionHighlightTextBrushKey] = app.FindResource("TextBrush");
-        app.Resources[SystemColors.GrayTextBrushKey] = app.FindResource("SubtleBrush");
+        colors[SystemColors.ControlBrushKey] = colors["SurfaceBrush"];
+        colors[SystemColors.ControlTextBrushKey] = colors["TextBrush"];
+        colors[SystemColors.WindowBrushKey] = colors["EditorBrush"];
+        colors[SystemColors.WindowTextBrushKey] = colors["TextBrush"];
+        colors[SystemColors.MenuBrushKey] = colors["SurfaceBrush"];
+        colors[SystemColors.MenuTextBrushKey] = colors["TextBrush"];
+        colors[SystemColors.HighlightBrushKey] = colors["SelectionBrush"];
+        colors[SystemColors.HighlightTextBrushKey] = colors["TextBrush"];
+        colors[SystemColors.InactiveSelectionHighlightBrushKey] = colors["InactiveSelectionBrush"];
+        colors[SystemColors.InactiveSelectionHighlightTextBrushKey] = colors["TextBrush"];
+        colors[SystemColors.GrayTextBrushKey] = colors["SubtleBrush"];
+        var merged = app.Resources.MergedDictionaries;
+        if (_colors is not null && merged.IndexOf(_colors) is >= 0 and var at) merged[at] = colors;
+        else merged.Add(colors);
+        _colors = colors;
         if (!_syntaxConfigured)
         {
             // Editors that name a definition themselves, such as a bound SyntaxHighlighting="C#", find these themed as well.
             foreach (var language in new[] { "C#", "XML", "JavaScript" }) SyntaxHighlightingSelector.Definition(language);
             _syntaxConfigured = true;
         }
-        app.Resources[Palette.ResourceKey] = Palette;
         foreach (Window window in app.Windows) { window.InvalidateVisual(); WindowChromeService.ApplyFrame(window, Palette); }
     }
 }

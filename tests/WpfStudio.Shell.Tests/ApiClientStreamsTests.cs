@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
-using System.Windows.Threading;
 using WpfStudio.Api.Storage;
 using WpfStudio.App.Features.Api;
 using WpfStudio.Core.Net;
@@ -31,9 +30,9 @@ public sealed class ApiClientStreamsTests : IAsyncLifetime
         client.NewRequestCommand.Execute(null);
         var tab = client.SelectedTab!;
 
-        tab.UrlText = "https://api.example.com/items";
+        tab.Address.Text = "https://api.example.com/items";
         Assert.Equal(("Send", false), (tab.SendLabel, tab.IsWebSocket));
-        tab.UrlText = "wss://api.example.com/live";
+        tab.Address.Text = "wss://api.example.com/live";
         Assert.Equal(("Connect", true), (tab.SendLabel, tab.IsWebSocket));
         Assert.False(tab.Stream.CanSend);
     }
@@ -44,12 +43,12 @@ public sealed class ApiClientStreamsTests : IAsyncLifetime
         var client = await ClientAsync();
         client.NewRequestCommand.Execute(null);
         var tab = client.SelectedTab!;
-        Assert.False(tab.ShowResponsePanel);
+        Assert.False(tab.IsResponseShown);
 
         tab.ShowHistoryCommand.Execute(null);
 
-        Assert.Equal(ApiRequestTabViewModel.HistorySection, tab.ResponseSection);
-        Assert.True(tab.ShowResponsePanel);
+        Assert.Equal(ApiSections.History, tab.ResponseSection);
+        Assert.True(tab.IsResponseShown);
         Assert.True(tab.History.IsDraft);
         Assert.False(tab.History.HasEntries);
         Assert.Contains("Save it to a collection", tab.History.Summary, StringComparison.Ordinal);
@@ -86,7 +85,7 @@ public sealed class ApiClientStreamsTests : IAsyncLifetime
         Assert.Equal(["1", "2", "3"], tab.Stream.Entries.Select(entry => entry.Data));
         Assert.False(tab.Stream.IsLive);
         Assert.StartsWith("The server ended the stream.", tab.Stream.StateText, StringComparison.Ordinal);
-        Assert.Equal(ApiRequestTabViewModel.StreamSection, tab.ResponseSection);
+        Assert.Equal(ApiSections.Stream, tab.ResponseSection);
         Assert.StartsWith("200", tab.Response!.StatusText, StringComparison.Ordinal);
         await client.DisposeAsync();
     });
@@ -104,7 +103,7 @@ public sealed class ApiClientStreamsTests : IAsyncLifetime
         Assert.False(tab.Stream.IsLive);
         Assert.StartsWith("The connection was lost: ", tab.Stream.StateText, StringComparison.Ordinal);
         Assert.False(tab.Response!.HasError);
-        Assert.Equal(ApiRequestTabViewModel.StreamSection, tab.ResponseSection);
+        Assert.Equal(ApiSections.Stream, tab.ResponseSection);
         Assert.StartsWith("The connection was lost: ", client.Status, StringComparison.Ordinal);
         await client.DisposeAsync();
     });
@@ -116,7 +115,7 @@ public sealed class ApiClientStreamsTests : IAsyncLifetime
         var (client, tab) = await EventTabAsync(server);
 
         var sending = tab.SendCommand.ExecuteAsync(null);
-        await WaitForAsync(() => tab.Stream.Entries.Count == 1);
+        await UntilAsync(() => tab.Stream.Entries.Count == 1);
         Assert.True(tab.Stream.IsLive);
         tab.Stream.StopCommand.Execute(null);
         await sending.WaitAsync(TimeSpan.FromSeconds(30));
@@ -135,37 +134,8 @@ public sealed class ApiClientStreamsTests : IAsyncLifetime
         await client.InitializeAsync();
         client.NewRequestCommand.Execute(null);
         var tab = client.SelectedTab!;
-        tab.UrlText = server.Address + "/events";
+        tab.Address.Text = server.Address + "/events";
         return (client, tab);
-    }
-
-    private static async Task WaitForAsync(Func<bool> condition)
-    {
-        for (var waited = 0; !condition(); waited += 25)
-        {
-            if (waited > 10_000) throw new TimeoutException("The condition did not become true.");
-            await Task.Delay(25);
-        }
-    }
-
-    private static Task OnDispatcherAsync(Func<Task> action)
-    {
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var thread = new Thread(() =>
-        {
-            var dispatcher = Dispatcher.CurrentDispatcher;
-            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(dispatcher));
-            dispatcher.BeginInvoke(async () =>
-            {
-                try { await action(); completion.SetResult(); }
-                catch (Exception exception) { completion.SetException(exception); }
-                finally { dispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
-            });
-            Dispatcher.Run();
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        return completion.Task;
     }
 
     /// <summary>Answers one request with the text given, then closes the connection, or keeps it open until disposed.</summary>

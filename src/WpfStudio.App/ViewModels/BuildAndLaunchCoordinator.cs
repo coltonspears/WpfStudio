@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using CommunityToolkit.Mvvm.Input;
 using WpfStudio.App.Features.Inspection;
+using WpfStudio.App.Features.Output;
 using WpfStudio.App.Features.Workbench;
 using WpfStudio.App.Services;
 using WpfStudio.Contracts;
@@ -27,7 +28,6 @@ internal interface IBuildAndLaunchHost
     string? TargetFramework { get; set; }
     string? LaunchProfile { get; set; }
     string Status { get; set; }
-    string Output { get; set; }
     ObservableCollection<WorkspaceProject> Projects { get; }
     ObservableCollection<string> TargetFrameworks { get; }
     ObservableCollection<string> LaunchProfiles { get; }
@@ -43,13 +43,20 @@ internal interface IBuildAndLaunchHost
     CancellationToken Lifetime { get; }
     Task GuardAsync(Func<Task> action);
     void RequestTool(string name);
-    void AppendOutput(string line);
+    /// <param name="source">One of <see cref="OutputSources"/>.</param>
+    void AppendOutput(string line, string source);
+    /// <summary>Empties the Output pane for an operation that writes to these sources.</summary>
+    void BeginOutput(params string[] sources);
     /// <summary>A project's app is about to start (Run, Debug, Hot Reload, live inspection): App logs… filters This run from here.</summary>
     void AppRunStarting(string projectPath);
     void RefreshEditorDiagnostics();
     Task RefreshProjectModelAfterBuildAsync();
     /// <summary>A build or rebuild succeeded and has let go of the workspace.</summary>
     void BuildSucceeded();
+    /// <summary>A build begins, alone or before a test run. It is over when the workspace is let go of.</summary>
+    void BuildStarted();
+    /// <summary>The build failed, and was not stopped by the user.</summary>
+    void BuildFailed();
     void ReportBackgroundFault(Exception fault);
 }
 
@@ -176,7 +183,9 @@ internal sealed partial class BuildAndLaunchCoordinator(
     public Task RunBuildAsync(BuildOperation operation, CancellationToken cancel, string? target = null, bool noDependencies = false) => host.GuardAsync(async () =>
     {
         if (host.Workspace == null || lifecycle.TryEnter(cancel) is not { } lease) return;
-        host.RequestTool(Workbenches.Output); host.Output = "";
+        var source = operation == BuildOperation.Run ? OutputSources.Run : OutputSources.Build;
+        host.RequestTool(Workbenches.Output);
+        host.BeginOutput(source);
         var refreshModel = false;
         try
         {
@@ -195,15 +204,16 @@ internal sealed partial class BuildAndLaunchCoordinator(
                 : request.NoBuild ? " · the last build, without building"
                 : request.NoDependencies ? " · the projects it references are left alone" : "";
             host.Status = label + scope + "…";
-            if (scope.Length > 0) host.AppendOutput(label + scope);
-            using var progress = CreateBuildProgress();
+            if (scope.Length > 0) host.AppendOutput(label + scope, source);
+            using var progress = CreateBuildProgress(source);
             BuildResult result;
             if (operation == BuildOperation.Run) host.AppRunStarting(path);
+            else host.BuildStarted();
             try { result = await host.Build.RunAsync(request, progress, lease.Token); }
             catch (FileNotFoundException exception) when (request.NoBuild)
             {
                 // "Nothing (run the last build)" with no build yet.
-                progress.Flush(); host.AppendOutput(exception.Message); host.Status = exception.Message;
+                progress.Flush(); host.AppendOutput(exception.Message, source); host.Status = exception.Message;
                 return;
             }
             progress.Flush();
@@ -211,8 +221,9 @@ internal sealed partial class BuildAndLaunchCoordinator(
             if (request.NoDependencies && ProjectBuilds.FailedForUnbuiltReference(result))
             {
                 var hint = $"{label} failed because a project {name} references has not been built yet. Build its references once first: Build {name} builds it with them.";
-                host.AppendOutput(hint); host.Status = hint;
+                host.AppendOutput(hint, source); host.Status = hint;
             }
+            if (!result.Cancelled && result.ExitCode != 0 && operation != BuildOperation.Run) host.BuildFailed();
             refreshModel = result.ExitCode == 0 && operation is BuildOperation.Build or BuildOperation.Rebuild or BuildOperation.Restore;
         }
         finally { lifecycle.EndOperation(lease); }
@@ -232,10 +243,13 @@ internal sealed partial class BuildAndLaunchCoordinator(
         try
         {
             if (!await documents.SaveAllDocumentsAsync()) return;
+            // They may be debugged.
+            using var starting = host.Debugger.BeginProgram();
             var paths = await targets(lease.Token);
             if (paths.Count == 0) return;
             var configuration = configurationOverride ?? host.Configuration;
-            host.Output = "";
+            host.BeginOutput(OutputSources.Build, OutputSources.Tests);
+            host.BuildStarted();
             using (var progress = CreateBuildProgress())
                 foreach (var path in paths)
                 {
@@ -245,6 +259,7 @@ internal sealed partial class BuildAndLaunchCoordinator(
                     if (result.Cancelled) { host.Status = "Cancelled"; return; }
                     if (result.ExitCode == 0) continue;
                     host.Status = "No test was run: the build failed";
+                    host.BuildFailed();
                     host.RequestTool(Workbenches.Output);
                     return;
                 }
@@ -275,6 +290,7 @@ internal sealed partial class BuildAndLaunchCoordinator(
         try
         {
             if (!await documents.SaveAllDocumentsAsync()) return;
+            using var starting = host.Debugger.BeginProgram();
             if (host.StartupProject is not { } project) return;
             var configuration = host.Configuration;
             var framework = host.TargetFramework;
@@ -340,6 +356,7 @@ internal sealed partial class BuildAndLaunchCoordinator(
         try
         {
             if (!await documents.SaveAllDocumentsAsync()) return;
+            using var starting = debug ? host.Debugger.BeginProgram() : null;
             var configuration = host.Configuration; var profile = host.LaunchProfile;
             var sourceWorkspace = host.Workspace;
             host.RequestTool(Workbenches.Output); host.Status = "Building with XAML source information for inspection…";
@@ -353,7 +370,7 @@ internal sealed partial class BuildAndLaunchCoordinator(
                 .Where(f => !f.IsGenerated && f.Kind is "Page" or "ApplicationDefinition")
                 .Select(f => f.Path) : []), operation.Token))
             {
-                foreach (var issue in lease.Issues) host.AppendOutput("XAML source navigation: " + issue);
+                foreach (var issue in lease.Issues) host.AppendOutput("XAML source navigation: " + issue, OutputSources.General);
                 result = await host.Build.RunAsync(new(project.ProjectPath, BuildOperation.Rebuild, configuration,
                     framework, XamlDebuggingInformation: true, SolutionPath: SolutionPathFor(project.ProjectPath)), progress, operation.Token);
                 buildSources = lease.Sources;
@@ -412,12 +429,12 @@ internal sealed partial class BuildAndLaunchCoordinator(
         catch (Win32Exception exception) when (PrivilegeLevel.WhyNotStarted(exception, start.FileName) is { } reason) { throw new InvalidOperationException(reason, exception); }
     }
 
-    public BufferedBuildProgress CreateBuildProgress()
+    public BufferedBuildProgress CreateBuildProgress(string source = OutputSources.Build)
     {
         _buildDiagnostics.Clear(); host.RefreshEditorDiagnostics();
         return new(host.Dispatcher, batch =>
         {
-            host.AppendOutput(string.Join(Environment.NewLine, batch.Select(e => e.Text)));
+            host.AppendOutput(string.Join(Environment.NewLine, batch.Select(e => e.Text)), source);
             foreach (var entry in batch.Where(e => e.Diagnostic != null))
             {
                 if (_buildDiagnostics.Count >= 2000) _buildDiagnostics.RemoveAt(0);

@@ -4,7 +4,7 @@
              xmlns:c="clr-namespace:WpfStudio.App.Controls"
              xmlns:api="clr-namespace:WpfStudio.App.Features.Api"
              xmlns:editor="http://icsharpcode.net/sharpdevelop/avalonedit">
-  <!-- A gRPC request: the service and method, the message as JSON, and where the descriptors come from. DataContext is ApiRequestTabViewModel; the gRPC parts are its Grpc. -->
+  <!-- A gRPC request: the service and method, the message as JSON, and where the descriptors come from. DataContext is RequestBodyViewModel; the gRPC parts are its Grpc. -->
   <UserControl.Resources>
     <ResourceDictionary>
       <ResourceDictionary.MergedDictionaries>
@@ -64,16 +64,16 @@
       <DockPanel DockPanel.Dock="Top" Margin="0,4,0,3">
         <Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Content="Reset message" c:Ui.Icon="Refresh" Command="{Binding Grpc.ResetMessageCommand}"
                 ToolTip="Replace the message with the method's fields and harmless values" />
-        <Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Content="Format JSON" c:Ui.Icon="Braces" Command="{Binding FormatBodyCommand}" />
+        <Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Content="Format JSON" c:Ui.Icon="Braces" Command="{Binding FormatCommand}" />
         <TextBlock Text="Message (JSON)" Style="{StaticResource Caption}" Margin="2,0,0,0" VerticalAlignment="Bottom"
                    ToolTip="The request message in the protobuf JSON mapping. Metadata is set in Headers; variables work in both." />
       </DockPanel>
       <Border Style="{StaticResource EditorFrame}">
-        <editor:TextEditor api:ApiEditor.Text="{Binding Body}" api:ApiEditor.Language="json" Style="{StaticResource CodeEditor}" AutomationProperties.Name="gRPC request message" />
+        <editor:TextEditor api:ApiEditor.Text="{Binding Text}" api:ApiEditor.Language="json" Style="{StaticResource CodeEditor}" AutomationProperties.Name="gRPC request message" />
       </Border>
     </DockPanel>
 
-    <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Stretch" Background="Transparent" />
+    <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch" Background="Transparent" />
 
     <!-- Where the descriptors come from. -->
     <Border Grid.Column="2" Style="{StaticResource EditorFrame}" Background="{DynamicResource SurfaceBrush}">

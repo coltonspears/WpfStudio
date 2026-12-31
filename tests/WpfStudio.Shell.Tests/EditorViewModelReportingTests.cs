@@ -1,4 +1,3 @@
-using System.Windows.Threading;
 using WpfStudio.App.Controls;
 using WpfStudio.App.Services;
 using WpfStudio.App.ViewModels;
@@ -24,6 +23,45 @@ public sealed class EditorViewModelReportingTests
         model.ReportCaret(2, 3, 9);
 
         Assert.Equal((9, 2, 3), (model.State.CaretOffset, model.State.CaretLine, model.State.CaretColumn));
+    }
+
+    [Theory]
+    [InlineData(0, 0, null, "")]
+    [InlineData(1, 2, null, "(2 selected)")]
+    [InlineData(0, 5, null, "(4 selected)")] // A whole line with its break, which is one character here.
+    [InlineData(1, 6, null, "(2 lines, 5 selected)")]
+    [InlineData(0, 10, null, "(2 lines, 8 selected)")]
+    [InlineData(0, 12, 4, "(3 lines, 4 selected)")]
+    [InlineData(0, 10, 2, "(3 lines, 2 selected)")] // A box whose last corner is at the start of a line.
+    [InlineData(5, 900, null, "(2 lines, 9 selected)")] // More than there is, as while the text is being replaced.
+    public async Task TheSizeOfTheSelectionIsSaid(int start, int length, int? inBox, string expected)
+    {
+        await using var workspace = new WorkspaceClient();
+        using var model = Model(workspace, Path.Combine(Path.GetTempPath(), "Selected.cs"), "one\r\ntwo\r\nthree");
+
+        model.UpdateSelection(start, length, inBox);
+
+        Assert.Equal(expected, model.SelectionSize);
+    }
+
+    [Theory]
+    [InlineData("one\ntwo\nthree")]
+    [InlineData("one\r\ntwo\r\n\r\nfour\r\n")]
+    [InlineData("one\rtwo\r\nthree\n\rfour")]
+    [InlineData("")]
+    public async Task GoingToAPlaceSetsItsLineAndColumnBeforeAnyEditorShowsTheFile(string text)
+    {
+        await using var workspace = new WorkspaceClient();
+        using var model = Model(workspace, Path.Combine(Path.GetTempPath(), "Unseen.cs"), text);
+        var document = new ICSharpCode.AvalonEdit.Document.TextDocument(text);
+
+        for (int offset = 0; offset <= text.Length; offset++)
+        {
+            model.Navigate(offset);
+
+            var expected = document.GetLocation(offset);
+            Assert.Equal((offset, expected.Line, expected.Column), (model.State.CaretOffset, model.State.CaretLine, model.State.CaretColumn));
+        }
     }
 
     [Fact]
@@ -87,24 +125,4 @@ public sealed class EditorViewModelReportingTests
         model.RestoreSelection(2, 0, 2);
         Assert.Equal((2, 1, 3), (model.State.CaretOffset, model.State.CaretLine, model.State.CaretColumn));
     });
-
-    private static Task OnDispatcherAsync(Func<Task> action)
-    {
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var thread = new Thread(() =>
-        {
-            var dispatcher = Dispatcher.CurrentDispatcher;
-            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(dispatcher));
-            dispatcher.BeginInvoke(async () =>
-            {
-                try { await action(); completion.SetResult(); }
-                catch (Exception exception) { completion.SetException(exception); }
-                finally { dispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
-            });
-            Dispatcher.Run();
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        return completion.Task;
-    }
 }

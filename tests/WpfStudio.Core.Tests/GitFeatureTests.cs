@@ -115,6 +115,16 @@ public sealed class GitFeatureTests
     [InlineData("https://dev.azure.com/contoso/Shop")]
     public void LocalAndIncompleteRemotesHaveNoWebLinks(string url) => Assert.Null(GitRemote.Parse(url));
 
+    [Theory]
+    [InlineData("using A;\r\nclass B\r\n{\r\n}\r\n", 2, 4, "#L1-L3")]
+    [InlineData("class B\n{\n}\n", 2, 2, "#L2")]
+    [InlineData("class B\n{\n    int a;\n}\n", 4, 4, "#L3")]
+    public void ALinkToLinesFollowsThemToTheCommit(string text, int first, int last, string place)
+    {
+        var link = GitLineLink.Create(GitRemote.Parse("git@github.com:owner/repo.git")!, "abc123", "src/B.cs", "class B\n{\n}\n", text, first, last);
+        Assert.Equal("https://github.com/owner/repo/blob/abc123/src/B.cs" + place, link.Url);
+    }
+
     [Fact]
     public void LinksFollowEachHostsConventions()
     {
@@ -127,6 +137,11 @@ public sealed class GitFeatureTests
         var github = GitRemote.Parse("git@github.com:owner/repo.git")!;
         Assert.Equal("https://github.com/owner/repo/blob/abc123/src/A.cs#L4", github.FileUrl("abc123", "src/A.cs", 4));
         Assert.Equal("https://github.com/owner/repo/compare/feature%2Flogin?expand=1", github.NewPullRequestUrl("feature/login"));
+        Assert.EndsWith("/src/A.cs#L4-L9", github.FileUrl("abc123", "src/A.cs", 4, lastLine: 9), StringComparison.Ordinal);
+        Assert.EndsWith("/src/A.cs#L4", github.FileUrl("abc123", "src/A.cs", 4, lastLine: 4), StringComparison.Ordinal);
+        Assert.EndsWith("&line=4&lineEnd=10&lineStartColumn=1&lineEndColumn=1&lineStyle=plain&_a=contents", azure.FileUrl("abc123", "A.cs", 4, lastLine: 9), StringComparison.Ordinal);
+        Assert.EndsWith("/A.cs#L4-9", GitRemote.Parse("https://gitlab.com/g/r")!.FileUrl("abc123", "A.cs", 4, lastLine: 9), StringComparison.Ordinal);
+        Assert.EndsWith("/A.cs#lines-4:9", GitRemote.Parse("https://bitbucket.org/g/r")!.FileUrl("abc123", "A.cs", 4, lastLine: 9), StringComparison.Ordinal);
         Assert.Equal("https://gitlab.com/g/r/-/commit/abc", GitRemote.Parse("https://gitlab.com/g/r")!.CommitUrl("abc"));
     }
 

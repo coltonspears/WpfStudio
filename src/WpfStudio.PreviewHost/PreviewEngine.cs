@@ -71,6 +71,7 @@ public sealed partial class PreviewEngine : IPreviewRpc, IDisposable
             if (failure is not null)
             {
                 _log.Record(failure, sourceCoordinates: failure is XmlException);
+                _assemblies.NoteFailure(failure);
                 // Name every assembly the loader asked for and could not find, with the places it looked.
                 _log.AddRange(_assemblies.UnresolvedAssemblies().Select(message => new PreviewDiagnostic(message, "Warning")));
             }
@@ -241,7 +242,7 @@ public sealed partial class PreviewEngine : IPreviewRpc, IDisposable
 
     private PreviewSnapshot Snapshot()
     {
-        if (_scene.Viewport is null || _scene.Root is null) return new(_scene.Version, false, null, _scene.Width, _scene.Height, [], _log.Snapshot(), _status, _build, _scenario);
+        if (_scene.Viewport is null || _scene.Root is null) return new(_scene.Version, false, null, _scene.Width, _scene.Height, [], _log.Snapshot(), _status, _build, _scenario, LacksLibraries: _assemblies.LacksLibraries);
         var nodes = _tree.CollectNodes();
         var image = DrawPicture();
         var bindingFailures = _inspector.BindingFailures();
@@ -253,7 +254,7 @@ public sealed partial class PreviewEngine : IPreviewRpc, IDisposable
         string status = _status ?? "Isolated XAML preview. Code-behind and application startup are not executed. Source navigation tracks authored elements, including template instances.";
         return new(_scene.Version, true, image, _scene.PixelWidth, _scene.PixelHeight, nodes, diagnostics.Distinct().ToArray(),
             dataNotice is null ? status : dataNotice + " " + status, _build, _scenario, _native.Identity,
-            _scene.Document is { DesignData.Count: > 0 } document ? document.DescribeDesignData() : null, _pictureScale);
+            _scene.Document is { DesignData.Count: > 0 } document ? document.DescribeDesignData() : null, _assemblies.LacksLibraries, _pictureScale);
     }
 
     private void ClearPreview()

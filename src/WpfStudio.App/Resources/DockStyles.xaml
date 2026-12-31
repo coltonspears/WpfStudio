@@ -2,6 +2,7 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:ad="clr-namespace:AvalonDock;assembly=AvalonDock"
                     xmlns:adc="clr-namespace:AvalonDock.Controls;assembly=AvalonDock"
+                    xmlns:b="clr-namespace:WpfStudio.App.Behaviors"
                     xmlns:c="clr-namespace:WpfStudio.App.Controls">
  <!-- Studio docking templates. Merged after the VS2013 theme so these implicit styles win,
       while behaviour (drag, float, auto-hide, context menus) stays with AvalonDock controls. -->
@@ -180,7 +181,8 @@
   <Setter Property="ContentTemplate">
    <Setter.Value>
     <DataTemplate>
-     <adc:LayoutDocumentControl Model="{Binding}"/>
+     <!-- A whole pane that has the focus shows it by its tab, without a dotted frame around all of it. -->
+     <adc:LayoutDocumentControl Model="{Binding}" FocusVisualStyle="{x:Null}"/>
     </DataTemplate>
    </Setter.Value>
   </Setter>
@@ -200,6 +202,7 @@
         <ColumnDefinition Width="Auto"/>
         <ColumnDefinition Width="Auto"/>
         <ColumnDefinition Width="Auto"/>
+        <ColumnDefinition Width="Auto"/>
        </Grid.ColumnDefinitions>
        <adc:DropDownControlArea VerticalAlignment="Stretch"
                                 DropDownContextMenu="{Binding Model.Root.Manager.AnchorableContextMenu, RelativeSource={RelativeSource TemplatedParent}}"
@@ -215,13 +218,17 @@
                            DropDownContextMenuDataContext="{Binding LayoutItem, RelativeSource={RelativeSource TemplatedParent}}">
         <c:Glyph Kind="More" Width="14" Height="14"/>
        </adc:DropDownButton>
-       <Button x:Name="PART_AutoHidePin" Grid.Column="2" Width="22" Height="22" Margin="2,0,0,0" VerticalAlignment="Center"
+       <Button x:Name="Room" Grid.Column="2" Width="22" Height="22" Margin="2,0,0,0" VerticalAlignment="Center" AutomationProperties.Name="Enlarge the pane"
+               Style="{StaticResource DockGlyphButton}" ToolTip="Enlarge (Ctrl+Shift+')" b:PaneRoom.Toggles="{Binding Model, RelativeSource={RelativeSource TemplatedParent}}">
+        <c:Glyph x:Name="RoomGlyph" Kind="Expand" Width="14" Height="14"/>
+       </Button>
+       <Button x:Name="PART_AutoHidePin" Grid.Column="3" Width="22" Height="22" Margin="2,0,0,0" VerticalAlignment="Center"
                Style="{StaticResource DockGlyphButton}" ToolTip="Auto hide"
                Command="{Binding LayoutItem.AutoHideCommand, RelativeSource={RelativeSource TemplatedParent}}"
                Visibility="{Binding IsEnabled, RelativeSource={RelativeSource Self}, Mode=OneWay, Converter={StaticResource DockBoolVisibility}}">
         <c:Glyph x:Name="PinGlyph" Kind="Pin" Width="14" Height="14"/>
        </Button>
-       <Button x:Name="PART_HidePin" Grid.Column="3" Width="22" Height="22" Margin="2,0,0,0" VerticalAlignment="Center"
+       <Button x:Name="PART_HidePin" Grid.Column="4" Width="22" Height="22" Margin="2,0,0,0" VerticalAlignment="Center"
                Style="{StaticResource DockGlyphButton}" ToolTip="Hide"
                Command="{Binding LayoutItem.HideCommand, RelativeSource={RelativeSource TemplatedParent}}"
                Visibility="{Binding IsEnabled, RelativeSource={RelativeSource Self}, Mode=OneWay, Converter={StaticResource DockBoolVisibility}}">
@@ -230,7 +237,16 @@
       </Grid>
      </Border>
      <ControlTemplate.Triggers>
+      <DataTrigger Binding="{Binding Model.Parent.(b:PaneRoom.IsEnlarged), RelativeSource={RelativeSource Self}, FallbackValue=False}" Value="True">
+       <Setter TargetName="RoomGlyph" Property="Kind" Value="Collapse"/>
+       <Setter TargetName="Room" Property="ToolTip" Value="Back to its size (Ctrl+Shift+')"/>
+       <Setter TargetName="Room" Property="AutomationProperties.Name" Value="Give the pane its size back"/>
+      </DataTrigger>
+      <DataTrigger Binding="{Binding Model.IsFloating, RelativeSource={RelativeSource Self}}" Value="True">
+       <Setter TargetName="Room" Property="Visibility" Value="Collapsed"/>
+      </DataTrigger>
       <DataTrigger Binding="{Binding Model.IsAutoHidden, RelativeSource={RelativeSource Self}}" Value="True">
+       <Setter TargetName="Room" Property="Visibility" Value="Collapsed"/>
        <Setter TargetName="PinGlyph" Property="LayoutTransform">
         <Setter.Value><RotateTransform Angle="90"/></Setter.Value>
        </Setter>
@@ -268,7 +284,7 @@
        <ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent" Margin="{TemplateBinding Padding}" SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"/>
       </Border>
       <Border Grid.Row="1" Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
-       <adc:AnchorablePaneTabPanel x:Name="HeaderPanel" IsItemsHost="True" Margin="6,0,6,0" Panel.ZIndex="1" KeyboardNavigation.TabIndex="1"/>
+       <c:ToolTabPanel x:Name="HeaderPanel" IsItemsHost="True" Margin="6,0,6,0" Panel.ZIndex="1" KeyboardNavigation.TabIndex="1"/>
       </Border>
      </Grid>
     </ControlTemplate>
@@ -305,7 +321,11 @@
       </Setter.Value>
      </Setter>
      <Style.Triggers>
-      <DataTrigger Binding="{Binding Items.Count, RelativeSource={RelativeSource AncestorType=TabControl}}" Value="1">
+      <Trigger Property="c:Ui.Compact" Value="True">
+       <Setter Property="ToolTip" Value="{Binding Title}"/>
+      </Trigger>
+      <!-- A pane that is alone in its group needs no tab. Asked of the layout, not of the tab control: a tab that a new layout replaced is in none. -->
+      <DataTrigger Binding="{Binding Parent.ChildrenCount}" Value="1">
        <Setter Property="Visibility" Value="Collapsed"/>
       </DataTrigger>
      </Style.Triggers>
@@ -322,7 +342,7 @@
   <Setter Property="ContentTemplate">
    <Setter.Value>
     <DataTemplate>
-     <adc:LayoutAnchorableControl Model="{Binding}"/>
+     <adc:LayoutAnchorableControl Model="{Binding}" FocusVisualStyle="{x:Null}"/>
     </DataTemplate>
    </Setter.Value>
   </Setter>
@@ -342,14 +362,26 @@
 
  <!-- Header templates used through DockingManager properties. -->
  <DataTemplate x:Key="StudioDocumentHeaderTemplate">
-  <StackPanel Orientation="Horizontal">
+  <!-- The name takes what is left between the icon and the pin, and ends in an ellipsis when that is too little. -->
+  <DockPanel>
    <Grid Width="16" Height="16" Margin="0,0,8,0" VerticalAlignment="Center">
     <c:StudioIcon Kind="{Binding ContentId, Converter={StaticResource DockFileIcon}}" Width="16" Height="16" Visibility="{Binding ContentId, Converter={StaticResource DockFileVisibility}}"/>
     <c:Glyph Kind="{Binding ContentId, Converter={StaticResource DockContentGlyph}}" Width="15" Height="15"/>
    </Grid>
-   <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-   <c:Glyph Kind="Pin" Width="12" Height="12" Margin="6,0,0,0" VerticalAlignment="Center" ToolTip="Pinned" Visibility="{Binding Content.IsPinned, Converter={StaticResource DockBoolVisibility}, FallbackValue=Collapsed}"/>
-  </StackPanel>
+   <c:Glyph Kind="Pin" DockPanel.Dock="Right" Width="12" Height="12" Margin="6,0,0,0" VerticalAlignment="Center" ToolTip="Pinned" Visibility="{Binding Content.IsPinned, Converter={StaticResource DockBoolVisibility}, FallbackValue=Collapsed}"/>
+   <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center">
+    <TextBlock.Style>
+     <Style TargetType="TextBlock">
+      <Style.Triggers>
+       <DataTrigger Binding="{Binding Content.IsPreview, FallbackValue=False}" Value="True">
+        <Setter Property="FontStyle" Value="Italic"/>
+        <Setter Property="ToolTip" Value="A preview: the next file you click takes this tab. Edit or double-click the file to keep it."/>
+       </DataTrigger>
+      </Style.Triggers>
+     </Style>
+    </TextBlock.Style>
+   </TextBlock>
+  </DockPanel>
  </DataTemplate>
  <!-- The menu of a document tab. Its DataContext is the tab's LayoutItem: Model is the document, and LayoutElement.Root.Manager.DataContext
       the shell, whose tab commands take the document so they act on this tab and not on the active one. -->
@@ -360,6 +392,7 @@
   <MenuItem Header="Close saved tabs" Command="{Binding LayoutElement.Root.Manager.DataContext.CloseSavedDocumentsCommand}" CommandParameter="{Binding Model}" ToolTip="Close every tab without unsaved edits"/>
   <MenuItem Header="Close all tabs" Command="{Binding LayoutElement.Root.Manager.DataContext.CloseAllDocumentsCommand}" CommandParameter="{Binding Model}" ToolTip="Pinned tabs stay open"/>
   <Separator/>
+  <MenuItem Header="Keep open" ToolTip="The next file you click does not take this tab" Command="{Binding LayoutElement.Root.Manager.DataContext.KeepTabCommand}" CommandParameter="{Binding Model}" Visibility="{Binding Model.Content.IsPreview, Converter={StaticResource DockBoolVisibility}, FallbackValue=Collapsed}"/>
   <MenuItem Header="Pin tab" c:Ui.Icon="Pin" Command="{Binding LayoutElement.Root.Manager.DataContext.TogglePinTabCommand}" CommandParameter="{Binding Model}" Visibility="{Binding Model.IsPinned, Converter={StaticResource DockPresence}, ConverterParameter=Invert, FallbackValue=Collapsed}"/>
   <MenuItem Header="Unpin tab" c:Ui.Icon="Pin" Command="{Binding LayoutElement.Root.Manager.DataContext.TogglePinTabCommand}" CommandParameter="{Binding Model}" Visibility="{Binding Model.IsPinned, Converter={StaticResource DockPresence}, FallbackValue=Collapsed}"/>
   <MenuItem Header="Reopen closed tab" Command="{Binding LayoutElement.Root.Manager.DataContext.ReopenClosedTabCommand}" InputGestureText="Alt+Shift+T"/>
@@ -377,8 +410,18 @@
  </ContextMenu>
  <DataTemplate x:Key="StudioAnchorableHeaderTemplate">
   <StackPanel Orientation="Horizontal">
-   <c:Glyph Kind="{Binding ContentId, Converter={StaticResource DockContentGlyph}}" Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center"/>
-   <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+   <c:Glyph Kind="{Binding ContentId, Converter={StaticResource DockContentGlyph}}" Width="14" Height="14" VerticalAlignment="Center"/>
+   <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="6,0,0,0">
+    <TextBlock.Style>
+     <Style TargetType="TextBlock">
+      <Style.Triggers>
+       <Trigger Property="c:Ui.Compact" Value="True">
+        <Setter Property="Visibility" Value="Collapsed"/>
+       </Trigger>
+      </Style.Triggers>
+     </Style>
+    </TextBlock.Style>
+   </TextBlock>
   </StackPanel>
  </DataTemplate>
  <DataTemplate x:Key="StudioAnchorableTitleTemplate">

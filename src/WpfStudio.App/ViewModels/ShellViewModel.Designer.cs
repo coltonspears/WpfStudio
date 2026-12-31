@@ -107,7 +107,8 @@ public sealed partial class ShellViewModel
         _previewOpenedForSplit = !showTool;
         await Designer.OpenAsync(document.State, assembly,
             project == null ? Path.GetDirectoryName(document.State.Path) : Path.GetDirectoryName(project.ProjectPath), project?.AssemblyName, project?.ProjectAssetsPath,
-            project is null ? null : token => _build.ResolvePreviewReferencesAsync(project.ProjectPath, Configuration, project.TargetFramework, token));
+            project is null ? null : new(() => _build.LastPreviewReferences(project.ProjectPath, Configuration, project.TargetFramework),
+                (again, token) => _build.ResolvePreviewReferencesAsync(project.ProjectPath, Configuration, project.TargetFramework, token, again)));
         return null;
     }
 }

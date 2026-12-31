@@ -84,10 +84,7 @@ internal sealed partial class PreviewAssemblyResolver
             throw MissingDependency(name.Name, missing);
         }
         if (StageFromSearchDirectories(name.Name + ".dll", name.CultureName) is { } staged) return LoadFromPath(staged);
-        // Satellite and serializer probes are optional; anything else is reported if the render fails.
-        if (string.IsNullOrEmpty(name.CultureName) && !name.Name.EndsWith(".resources", StringComparison.OrdinalIgnoreCase)
-            && !name.Name.EndsWith(".XmlSerializers", StringComparison.OrdinalIgnoreCase))
-            lock (_unresolved) _unresolved.Add(name.Name);
+        NoteUnresolved(name);
         return null;
     }
 }

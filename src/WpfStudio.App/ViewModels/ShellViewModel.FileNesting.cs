@@ -19,6 +19,11 @@ public sealed partial class ShellViewModel
     private void InitializeFileNesting()
     {
         Explorer.ReadSavedNesting = () => FileNestingStore.Read();
+        Explorer.Post = _dispatcher.Post;
+        Explorer.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(Explorer.TracksActiveFile)) Explorer.Track(CurrentEditor?.State.Path);
+        };
         Explorer.NestingChanged += mode => (_fileNestingSave = SaveFileNestingAsync(_fileNestingSave, mode)).Forget(ReportBackgroundFault);
     }
 
@@ -40,9 +45,22 @@ public sealed partial class ShellViewModel
         ToolRequested?.Invoke(Workbenches.Explorer);
     }
 
+    /// <summary>Turns following the active editor on or off; turning it on goes to its file at once.</summary>
+    [RelayCommand]
+    private void ToggleFileTracking()
+    {
+        Explorer.TracksActiveFile = !Explorer.TracksActiveFile;
+        Status = Explorer.TracksActiveFile ? "Solution Explorer follows the active file" : "Solution Explorer no longer follows the active file";
+    }
+
     private IEnumerable<PaletteEntry> FileNestingCommands()
     {
         yield return Command("View", "Solution Explorer: show the active document", ShowActiveDocumentInExplorerCommand, icon: "Folder", detail: "Select its file in the tree, opening the folders and files above it");
+        yield return Command("View", Explorer.TracksActiveFile ? "Solution Explorer: stop following the active file" : "Solution Explorer: follow the active file", ToggleFileTrackingCommand, icon: "Target",
+            detail: "Select the file of the editor that comes to the front");
+        yield return Command("View", Explorer.ShowsFolder ? "Solution Explorer: show the projects" : "Solution Explorer: show the folder on disk", Explorer.ToggleFolderViewCommand, icon: "Folder",
+            detail: "The files that are in no project too, such as read-me files, build properties and workflows");
+        yield return Command("View", "Solution Explorer: collapse all", Explorer.CollapseAllCommand, icon: "Collapse", detail: "Close every project and folder");
         yield return Command("View", "Solution Explorer: file nesting…", ChooseFileNestingCommand, icon: "Tree", detail: "Off, as Visual Studio does, or also partial-class files");
         foreach (var mode in FileNestingModes.All)
             yield return Command("View", "File nesting: " + FileNestingModes.Label(mode), Explorer.ChooseNestingCommand, mode, icon: "Tree",

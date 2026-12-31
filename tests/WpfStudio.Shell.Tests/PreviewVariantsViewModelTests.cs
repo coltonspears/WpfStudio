@@ -128,7 +128,7 @@ public sealed class PreviewVariantsViewModelTests : IDisposable
         await model.OpenAsync();
 
         var rendering = model.RenderCommand.ExecuteAsync(null);
-        await WaitUntilAsync(() => preview.Requests.Count == 1);
+        await UntilAsync(() => preview.Requests.Count == 1);
         Assert.True(model.IsRunning);
         Assert.True(model.Tiles[0].IsBusy);
         Assert.Equal(PreviewVariantTileState.Waiting, model.Tiles[1].State);
@@ -266,16 +266,6 @@ public sealed class PreviewVariantsViewModelTests : IDisposable
         var host = new FakeHost(document, Project);
         var preview = new FakeVariantPreview();
         return (new PreviewVariantsViewModel(host, () => preview), host, preview, document);
-    }
-
-    private static async Task WaitUntilAsync(Func<bool> condition)
-    {
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(20);
-        while (!condition())
-        {
-            Assert.True(DateTime.UtcNow < deadline, "The condition was not met in time.");
-            await Task.Delay(10);
-        }
     }
 
     private sealed class FakeHost(DocumentState document, string project) : IPreviewVariantHost

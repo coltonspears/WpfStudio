@@ -56,6 +56,52 @@ public sealed class EditorDecorationsTests
     }
 
     [Fact]
+    public async Task EscapesInStringsHaveAKindOfTheirOwn()
+    {
+        const string source = """
+            class Texts
+            {
+                string tab = "a\tb", path = @"C:\temp", said = $"{1}\n\u0041";
+                char line = '\n';
+            }
+            """;
+        using var fixture = RoslynFixture.Create(source);
+        var spans = await EditorDecorations.ClassifyAsync(fixture.Document, CancellationToken.None);
+        Assert.Equal([@"\t", @"\n", @"\u0041", @"\n"], spans.Where(span => span.Kind == "Escape").Select(span => source.Substring(span.Start, span.Length)));
+    }
+
+    [Fact]
+    public async Task RegularExpressionsAndJsonInStringsAreColouredByPart()
+    {
+        const string source = """"
+            using System.Text.Json;
+            using System.Text.RegularExpressions;
+            class Texts
+            {
+                Regex date = new(@"^(?<year>\d{4})|[a-z]+\.$");
+                JsonDocument order = JsonDocument.Parse("""{ "id": 12, "paid": true, "note": "\\d+" }""");
+                // lang=regex
+                string marked = @"\s*";
+                string plain = @"\s*";
+            }
+            """";
+        using var fixture = RoslynFixture.Create(source);
+
+        var spans = await EditorDecorations.ClassifyAsync(fixture.Document, CancellationToken.None);
+
+        string[] Parts(string kind) => [.. spans.Where(span => span.Kind == kind).Select(span => source.Substring(span.Start, span.Length))];
+        Assert.Equal("^{4}|+$*", string.Concat(Parts("RegexOperator")));
+        Assert.Equal("(?<>)", string.Concat(Parts("RegexGroup")).Replace("year", "", StringComparison.Ordinal));
+        Assert.Equal(@"\d[-]\s", string.Concat(Parts("RegexClass"))); // The letters of [a-z] stay text.
+        Assert.Equal(@"\.", string.Concat(Parts("Escape")));
+        Assert.Equal(["\"id\"", "\"paid\"", "\"note\""], Parts("JsonName"));
+        Assert.Equal(["12"], Parts("Number"));
+        Assert.Equal(["true"], Parts("Keyword"));
+        Assert.Equal(spans.OrderBy(span => span.Start), spans);
+        Assert.All(spans.Zip(spans.Skip(1)), pair => Assert.True(pair.First.Start + pair.First.Length <= pair.Second.Start));
+    }
+
+    [Fact]
     public async Task HintsNameLiteralArgumentsAndNonApparentVarTypes()
     {
         using var fixture = RoslynFixture.Create(Source);

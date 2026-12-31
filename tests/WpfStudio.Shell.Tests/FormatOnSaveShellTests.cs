@@ -71,6 +71,50 @@ public sealed class FormatOnSaveShellTests
     }
 
     [Fact]
+    public async Task SavingWithoutFormattingWritesTheTextAsItIs()
+    {
+        await using var test = new ShellTestContext();
+        string text = X("<Grid>\n<Button />  \n</Grid>\n");
+        string path = await test.CreateFileAsync("View.xaml", text);
+        await test.Shell.OpenDocumentAsync(path);
+        test.Shell.Editor.Formatting.FormatOnSave = FormatOnSaveMode.WholeFile;
+        test.Shell.ActiveDocument!.State.Content = text + "\n";
+
+        await test.Shell.SaveAsIsCommand.ExecuteAsync(null);
+
+        Assert.Equal(text + "\n", await File.ReadAllTextAsync(path));
+        Assert.False(test.Shell.ActiveDocument.State.IsDirty);
+    }
+
+    [Fact]
+    public async Task NextAndPreviousMemberStepThroughTheNamedElements()
+    {
+        await using var test = new ShellTestContext();
+        string path = await test.CreateFileAsync("View.xaml", X("<Grid>\n  <Button Name=\"One\" />\n  <Border />\n  <Button Name=\"Two\" />\n</Grid>\n"));
+        await test.Shell.OpenDocumentAsync(path);
+        var editor = test.Shell.ActiveDocument!;
+
+        await StepAsync(forward: true, line: 2);
+        await StepAsync(forward: true, line: 4);
+        Assert.False(await editor.GoToMemberAsync(forward: true));
+        await StepAsync(forward: false, line: 2);
+        // The root element.
+        await StepAsync(forward: false, line: 1);
+        Assert.False(await editor.GoToMemberAsync(forward: false));
+
+        // The shell follows each step with the caret, a moment later.
+        async Task StepAsync(bool forward, int line)
+        {
+            Assert.True(await editor.GoToMemberAsync(forward));
+            var waited = System.Diagnostics.Stopwatch.StartNew();
+            while (CaretLine() != line && waited.Elapsed < TimeSpan.FromSeconds(30)) await Task.Delay(10);
+            Assert.Equal(line, CaretLine());
+        }
+
+        int CaretLine() => editor.State.Content[..editor.State.CaretOffset].Count(letter => letter == '\n') + 1;
+    }
+
+    [Fact]
     public async Task AnEditorConfigDecidesIndentationLineEndingsAndTheFinalLineBreak()
     {
         await using var test = new ShellTestContext();

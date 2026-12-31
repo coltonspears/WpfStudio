@@ -190,10 +190,11 @@ public sealed class XamlLiveFieldShellTests
         int notifications = 0;
         client.NameProjectionChanged += (_, _) => Interlocked.Increment(ref notifications);
         Assert.True((await client.UpdateDocumentAsync(new(fixture.XamlPath, Markup, 1, Analyze: false))).Accepted);
-        Assert.Equal(1, Volatile.Read(ref notifications));
+        // The page as it is saved is what the worker loaded, so its first text is no news.
+        Assert.Equal(0, Volatile.Read(ref notifications));
         Assert.True((await client.UpdateDocumentAsync(new(fixture.XamlPath, Markup, 1, Analyze: false))).Accepted);
         Assert.True((await client.UpdateDocumentAsync(new(fixture.XamlPath, Markup, 2, Analyze: false))).Accepted);
-        Assert.Equal(1, Volatile.Read(ref notifications));
+        Assert.Equal(0, Volatile.Read(ref notifications));
 
         string changed = Markup.Replace("x:Name=\"Input\"", "x:Name=\"ContactEmail\"", StringComparison.Ordinal);
         using (var cancellation = new CancellationTokenSource())
@@ -202,24 +203,24 @@ public sealed class XamlLiveFieldShellTests
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.UpdateDocumentAsync(
                 new(fixture.XamlPath, changed, 3, Analyze: false), cancellation.Token));
         }
-        Assert.Equal(1, Volatile.Read(ref notifications));
+        Assert.Equal(0, Volatile.Read(ref notifications));
         Assert.True((await client.UpdateDocumentAsync(new(fixture.XamlPath, changed, 3, Analyze: false))).Accepted);
-        Assert.Equal(2, Volatile.Read(ref notifications));
+        Assert.Equal(1, Volatile.Read(ref notifications));
         Assert.True((await client.UpdateDocumentAsync(new(fixture.XamlPath, changed, 3, Analyze: false))).Accepted);
         Assert.False((await client.UpdateDocumentAsync(new(fixture.XamlPath, Markup, 1, Analyze: false))).Accepted);
         await Assert.ThrowsAnyAsync<InvalidOperationException>(() => client.UpdateDocumentAsync(new(fixture.XamlPath, Markup, 3, Analyze: false)));
-        Assert.Equal(2, Volatile.Read(ref notifications));
+        Assert.Equal(1, Volatile.Read(ref notifications));
 
         await client.RestartAsync();
         int afterRestart = Volatile.Read(ref notifications);
-        Assert.True(afterRestart > 2);
+        Assert.True(afterRestart > 1);
         Assert.True((await client.UpdateDocumentAsync(new(fixture.XamlPath, changed, 3, Analyze: false))).Accepted);
         Assert.Equal(afterRestart, Volatile.Read(ref notifications));
         await client.CloseDocumentAsync(fixture.XamlPath);
         Assert.True(Volatile.Read(ref notifications) > afterRestart);
         int afterClose = Volatile.Read(ref notifications);
         Assert.True((await client.UpdateDocumentAsync(new(fixture.XamlPath, Markup, 1, Analyze: false))).Accepted);
-        Assert.Equal(afterClose + 1, Volatile.Read(ref notifications));
+        Assert.Equal(afterClose, Volatile.Read(ref notifications));
         int beforeLoad = Volatile.Read(ref notifications);
         await client.LoadAsync(new(fixture.ProjectPath, "Release"));
         Assert.True(Volatile.Read(ref notifications) > beforeLoad);

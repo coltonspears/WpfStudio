@@ -25,6 +25,9 @@ public partial class App : Application
 #pragma warning restore VSTHRD100
     {
         base.OnStartup(e);
+        Behaviors.TrimmedText.ShowEverywhere();
+        Behaviors.MenuRoom.FollowScreens();
+        Behaviors.SubmenuHover.WatchMenus();
         // Started by Help > Check for updates from a staged package: install it over the closing WpfStudio instead of running the IDE.
         if (WpfStudio.Core.Updates.UpdateCommandLine.TryParseApply(e.Args, out var update)) { Shutdown(await UpdateInstallation.RunAsync(update)); return; }
         var faults = new UnhandledFaultReporter(Dispatcher, AppPaths.DataDirectory, () => _host?.Services.GetService<ILogger<App>>(), (status, details) =>
@@ -72,6 +75,7 @@ public partial class App : Application
             perf.Record(PerfAreas.Startup, "window shown, since the process started", SinceProcessStart());
             try { await shell.InitializeAsync(e.Args); }
             catch (Exception ex) { shell.Status = ex.Message; shell.AppendOutput(ex.ToString()); }
+            RecentSolutionsJumpList.Attach(this, shell.RecentWorkspaces);
             perf.Record(PerfAreas.Startup, "shell initialized, since the process started", SinceProcessStart());
         }
         catch (Exception ex)

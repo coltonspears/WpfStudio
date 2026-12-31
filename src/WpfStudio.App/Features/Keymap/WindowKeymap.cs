@@ -188,6 +188,7 @@ public sealed class WindowKeymap
             ShortcutCatalog.UncommentSelection => editor.SetLineComments(comment: false),
             ShortcutCatalog.ToggleLineComment => editor.ToggleComment(),
             ShortcutCatalog.ToggleOutlining => editor.ToggleFoldAtCaret(),
+            ShortcutCatalog.ToggleDocumentation => editor.ToggleDocumentationAtCaret(),
             _ => false,
         };
         if (!done) _service?.Report(name + " isn't available in this editor");

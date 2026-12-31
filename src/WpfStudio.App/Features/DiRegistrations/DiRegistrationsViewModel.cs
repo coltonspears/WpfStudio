@@ -110,7 +110,7 @@ public sealed partial class DiRegistrationsViewModel(IDiRegistrationsHost host) 
         Limits.Clear();
         foreach (var limit in report.Limits) Limits.Add(limit);
         var previous = SelectedProject?.ProjectPath;
-        Projects = [new("All projects", null), .. report.Projects.Select(project => new DiRegistrationProjectChoice(project.Name, project.ProjectPath))];
+        Projects = [AllProjects, .. report.Projects.Select(project => new DiRegistrationProjectChoice(project.Name, project.ProjectPath))];
         SelectedProject = Projects.FirstOrDefault(choice => string.Equals(choice.ProjectPath, previous, StringComparison.OrdinalIgnoreCase)) ?? Projects[0];
         BuildProblems(report);
         ApplyFilter();
@@ -124,8 +124,14 @@ public sealed partial class DiRegistrationsViewModel(IDiRegistrationsHost host) 
     public IReadOnlyList<string> Lifetimes { get; } = [AllLifetimes, "Singleton", "Scoped", "Transient"];
     [ObservableProperty] public partial string SelectedLifetime { get; set; } = AllLifetimes;
     partial void OnSelectedLifetimeChanged(string value) => ApplyFilter();
-    [ObservableProperty] public partial IReadOnlyList<DiRegistrationProjectChoice> Projects { get; private set; } = [new("All projects", null)];
-    [ObservableProperty] public partial DiRegistrationProjectChoice? SelectedProject { get; set; }
+    private static readonly DiRegistrationProjectChoice AllProjects = new("All projects", null);
+
+    [ObservableProperty]
+    public partial IReadOnlyList<DiRegistrationProjectChoice> Projects { get; private set; } = [AllProjects];
+
+    [ObservableProperty]
+    public partial DiRegistrationProjectChoice? SelectedProject { get; set; } = AllProjects;
+
     partial void OnSelectedProjectChanged(DiRegistrationProjectChoice? value) => ApplyFilter();
     /// <summary>Matches service and implementation names; the view sets it after a pause in typing.</summary>
     [ObservableProperty] public partial string Filter { get; set; } = "";

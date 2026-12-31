@@ -26,6 +26,7 @@ public sealed partial class ShellViewModel : ICodingAgentHost, IDesignerAgentHos
     }
 
     void ICodingAgentHost.ShowAgents() => ToolRequested?.Invoke(Workbenches.Agents);
+    Task ICodingAgentHost.OpenFileAsync(string path) => OpenDocumentAsync(path);
     void ICodingAgentHost.OpenAgentSettings() => OpenSettingsCommand.ExecuteAsync(AgentsPage).Forget(ReportBackgroundFault);
 
     /// <summary>The editor's file with the lines its selection covers; null for an editor without a file on disk to name.</summary>
@@ -79,6 +80,7 @@ public sealed partial class ShellViewModel : ICodingAgentHost, IDesignerAgentHos
     private IEnumerable<PaletteEntry> CodingAgentCommands()
     {
         yield return Command("Agents", "New agent session", CodingAgents.NewSessionCommand, icon: "Chat", detail: "Start " + (CodingAgents.DefaultAgent?.Name ?? "the default agent") + " in the solution's folder");
+        yield return Command("Agents", "Agent history", CodingAgents.ShowHistoryCommand, icon: "Clock", detail: "Resume, read or share earlier conversations with Claude Code, Codex, Cursor and other agents");
         yield return Command("Agents", "Send file to agent", SendToAgentCommand, shortcut: "Ctrl+Shift+A", icon: "Chat", detail: "Type a reference to the file and the selected lines into the agent's prompt");
         yield return Command("Agents", "Ask the agent to fix the selected problems", AskAgentAboutProblemsCommand, icon: "Warning");
         foreach (var prompt in CodingAgents.QuickPrompts)

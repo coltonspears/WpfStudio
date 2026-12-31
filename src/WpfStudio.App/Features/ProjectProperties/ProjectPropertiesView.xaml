@@ -58,6 +58,7 @@
           <DockPanel Visibility="{Binding IsEditableChoice, Converter={StaticResource BooleanToVisibility}}">
             <ToggleButton x:Name="ChecklistButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}" c:Ui.Icon="List" Width="26" Height="26" Margin="4,0,0,0"
                           IsEnabled="{Binding IsEditable}" ToolTip="Choose several target frameworks" AutomationProperties.Name="Choose several target frameworks"
+                          IsHitTestVisible="{Binding IsChecked, RelativeSource={RelativeSource Self}, Converter={StaticResource Not}}"
                           Visibility="{Binding HasFrameworkChecklist, Converter={StaticResource BooleanToVisibility}}" />
             <Popup IsOpen="{Binding IsChecked, ElementName=ChecklistButton}" PlacementTarget="{Binding ElementName=ChecklistButton}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
               <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource StrongBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12,8" MinWidth="220" MaxHeight="360">

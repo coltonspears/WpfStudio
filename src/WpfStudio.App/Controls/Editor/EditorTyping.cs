@@ -13,6 +13,7 @@ internal sealed class EditorTyping(EditorSurface owner)
 {
     private bool ClosesPairs => owner.ViewModel?.Preferences?.AutoCloseBrackets ?? true;
     private bool IsSmart => owner.ViewModel?.Preferences?.SmartBackspace ?? true;
+    private bool FillsDocumentation => owner.ViewModel?.Preferences?.FillDocumentationComments ?? true;
 
     // AvalonEdit must consume this in TextEntering: a single update contains the
     // typed character and generated suffix, including input replayed after completion.
@@ -31,12 +32,24 @@ internal sealed class EditorTyping(EditorSurface owner)
         else
         {
             if (!owner.TextArea.ReadOnlySectionProvider.CanInsert(owner.CaretOffset)) return false;
+            if (input == "/" && model.IsCSharp) return FillsDocumentation && TryDocument(newLine);
             // C# gets brace-aware indentation and paired brackets; XAML closes tags and quotes.
             plan = model.IsXaml
                 ? XamlTypingService.GetEdit(owner.Text, owner.CaretOffset, owner.SelectionLength, input, owner.Options.IndentationString, newLine)
                 : CSharpTypingService.GetEdit(owner.Text, owner.CaretOffset, owner.SelectionLength, input, owner.Options.IndentationString, newLine, ClosesPairs);
         }
         return plan is not null && Apply(plan);
+    }
+
+    /// <summary>The slash is one step and the comment another, so undoing once leaves the three slashes to write one by hand.</summary>
+    private bool TryDocument(string newLine)
+    {
+        if (CSharpTypingService.Document(owner.Text, owner.CaretOffset, newLine) is not { } plan) return false;
+        owner.Document.Insert(owner.CaretOffset, "/");
+        var (start, length, comment) = (plan.Edit.Start + 1, plan.Edit.Length, plan.Edit.NewText[1..]);
+        if (Apply(plan with { Edit = new(start, length, comment) })) return true;
+        owner.Document.UndoStack.Undo();
+        return false;
     }
 
     /// <summary>Backspace between an empty pair of brackets or quotes, or in indentation. False leaves the key to the editor.</summary>

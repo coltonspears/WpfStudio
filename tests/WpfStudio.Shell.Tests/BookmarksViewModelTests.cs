@@ -1,4 +1,3 @@
-using System.Windows.Threading;
 using CommunityToolkit.Mvvm.Messaging;
 using WpfStudio.App.Controls;
 using WpfStudio.App.Controls.Editor;
@@ -91,6 +90,16 @@ public sealed class BookmarksViewModelTests : IDisposable
             while (!((await store.LoadAsync(workspace)) is { Count: 2 } saved && saved.Any(item => item.Label == "Remember this")) && DateTime.UtcNow < deadline)
                 await Task.Delay(50);
         }
+        // Closing does not wait for the pause.
+        using (var closing = new BookmarksViewModel(new Host(_root), store, new WeakReferenceMessenger()))
+        {
+            await closing.LoadAsync();
+            closing.Toggle(kept, 1, "one");
+            await closing.SaveNowAsync();
+            Assert.Equal(3, (await store.LoadAsync(Path.Combine(_root, "App.sln"))).Count);
+            closing.Toggle(kept, 1, "one");
+            await closing.SaveNowAsync();
+        }
         System.IO.File.Delete(deleted);
         using var second = new BookmarksViewModel(new Host(_root), store, new WeakReferenceMessenger());
         await second.LoadAsync();
@@ -115,32 +124,6 @@ public sealed class BookmarksViewModelTests : IDisposable
     });
 
     private static (string, int)? Place(BookmarkEntry? entry) => entry is null ? null : (entry.Path, entry.Line);
-
-    private static async Task UntilAsync(Func<bool> condition)
-    {
-        for (int i = 0; i < 100 && !condition(); i++) await Task.Delay(20);
-        Assert.True(condition());
-    }
-
-    private static Task OnDispatcherAsync(Func<Task> action)
-    {
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var thread = new Thread(() =>
-        {
-            var dispatcher = Dispatcher.CurrentDispatcher;
-            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(dispatcher));
-            dispatcher.BeginInvoke(async () =>
-            {
-                try { await action(); completion.SetResult(); }
-                catch (Exception exception) { completion.SetException(exception); }
-                finally { dispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
-            });
-            Dispatcher.Run();
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        return completion.Task;
-    }
 
     private sealed class Host(string root) : IWorkbenchHost
     {

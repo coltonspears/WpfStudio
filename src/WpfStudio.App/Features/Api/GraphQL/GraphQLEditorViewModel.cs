@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
 using WpfStudio.Api.GraphQL;
 using WpfStudio.Api.Requests;
 using WpfStudio.Contracts;
@@ -11,26 +12,35 @@ namespace WpfStudio.App.Features.Api;
 /// <summary>
 /// The GraphQL body of one request: its schema (fetched, cached or loaded from a file), the problems in the query,
 /// the operation to send, completion, Prettify, and the schema explorer. The query is checked a moment after typing
-/// stops, off the UI thread, against a schema that was indexed once when it arrived.
+/// stops, off the UI thread, against a schema that was indexed once when it arrived. What is typed elsewhere in the
+/// request arrives as a message on the request's own messenger.
 /// </summary>
-public sealed partial class GraphQLEditorViewModel : ObservableObject
+public sealed partial class GraphQLEditorViewModel :
+    ObservableRecipient,
+    IRecipient<BodyTextChangedMessage>,
+    IRecipient<GraphQLOperationChangedMessage>,
+    IRecipient<AddressEditedMessage>,
+    IRecipient<AddressResolvedMessage>
 {
     /// <summary>How long typing must pause before the query is checked again.</summary>
     internal static TimeSpan AnalysisDelay { get; set; } = TimeSpan.FromMilliseconds(300);
     private const string NoSchema = "No schema yet: Fetch schema asks the server for it, so fields complete and the query is checked.";
     private readonly ApiRequestTabViewModel _tab;
+    private readonly RequestBodyViewModel _body;
     private readonly ApiClientViewModel _owner;
     private CancellationTokenSource? _analysis;
     private CancellationTokenSource? _lookup;
     private int _version;
-    private bool _active;
+    private bool _isShown;
     private string? _lookedUpEndpoint;
 
-    internal GraphQLEditorViewModel(ApiRequestTabViewModel tab, ApiClientViewModel owner)
+    internal GraphQLEditorViewModel(IMessenger messenger, ApiRequestTabViewModel tab, ApiClientViewModel owner)
+        : base(messenger)
     {
         _tab = tab;
+        _body = tab.Body;
         _owner = owner;
-        _tab.PropertyChanged += TabChanged;
+        IsActive = true;
     }
 
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasSchema))] public partial GraphQLSchemaEntry? SchemaEntry { get; private set; }
@@ -53,16 +63,20 @@ public sealed partial class GraphQLEditorViewModel : ObservableObject
     /// <summary>The operation sent, chosen in the dropdown when the document has several.</summary>
     public string? SelectedOperation
     {
-        get => _tab.GraphQLOperation;
-        set { if (_tab.GraphQLOperation != value) _tab.GraphQLOperation = value; }
+        get => _body.GraphQLOperation;
+        set => _body.GraphQLOperation = value;
     }
 
     /// <summary>Called when the body editor is shown: finds the schema for the address and checks the query.</summary>
     public void Activate()
     {
         // The endpoint can change without the address changing: {{baseUrl}} resolves to another server in another environment.
-        if (!_active) _owner.PropertyChanged += OwnerChanged;
-        _active = true;
+        if (!_isShown)
+        {
+            _owner.PropertyChanged += OwnerChanged;
+        }
+
+        _isShown = true;
         LookUpSchema(TimeSpan.Zero);
         ScheduleAnalysis(TimeSpan.Zero);
     }
@@ -70,30 +84,64 @@ public sealed partial class GraphQLEditorViewModel : ObservableObject
     /// <summary>Called when the body editor is hidden: typing elsewhere in the request no longer starts checks.</summary>
     public void Deactivate()
     {
-        if (_active) _owner.PropertyChanged -= OwnerChanged;
-        _active = false;
+        if (_isShown)
+        {
+            _owner.PropertyChanged -= OwnerChanged;
+        }
+
+        _isShown = false;
         _analysis?.Cancel();
         _lookup?.Cancel();
     }
 
-    private void TabChanged(object? sender, PropertyChangedEventArgs e)
+    /// <summary>
+    /// The query was typed into, so it is checked once typing pauses.
+    /// </summary>
+    public void Receive(BodyTextChangedMessage message)
     {
-        switch (e.PropertyName)
+        if (_isShown)
         {
-            case nameof(ApiRequestTabViewModel.Body) when _active: ScheduleAnalysis(AnalysisDelay); break;
-            case nameof(ApiRequestTabViewModel.GraphQLOperation):
-                OnPropertyChanged(nameof(SelectedOperation));
-                DescribeOperation();
-                if (Document is { } document) Explorer?.RefreshTicks(document, SelectedOperation);
-                break;
-            // The preview is resolved again when the environment or the collection's variables change.
-            case nameof(ApiRequestTabViewModel.UrlText) or nameof(ApiRequestTabViewModel.UrlPreview) when _active: LookUpSchema(AnalysisDelay); break;
+            ScheduleAnalysis(AnalysisDelay);
         }
     }
 
+    /// <summary>
+    /// Another operation is the one to send, so its note and the explorer's ticks follow.
+    /// </summary>
+    public void Receive(GraphQLOperationChangedMessage message)
+    {
+        OnPropertyChanged(nameof(SelectedOperation));
+        DescribeOperation();
+        if (Document is not null)
+        {
+            Explorer?.RefreshTicks(Document, SelectedOperation);
+        }
+    }
+
+    /// <summary>
+    /// The address was edited, so it may belong to another schema.
+    /// </summary>
+    public void Receive(AddressEditedMessage message) => LookUpSchemaWhileShown();
+
+    /// <summary>
+    /// A variable in the address has another value, so it may belong to another schema.
+    /// </summary>
+    public void Receive(AddressResolvedMessage message) => LookUpSchemaWhileShown();
+
     private void OwnerChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(ApiClientViewModel.ActiveEnvironment) && _active) LookUpSchema(AnalysisDelay);
+        if (e.PropertyName == nameof(ApiClientViewModel.ActiveEnvironment))
+        {
+            LookUpSchemaWhileShown();
+        }
+    }
+
+    private void LookUpSchemaWhileShown()
+    {
+        if (_isShown)
+        {
+            LookUpSchema(AnalysisDelay);
+        }
     }
 
     // ------------------------------------------------------------------ checking the query
@@ -120,7 +168,7 @@ public sealed partial class GraphQLEditorViewModel : ObservableObject
     internal async Task AnalyzeNowAsync(CancellationToken cancellationToken = default)
     {
         var version = ++_version;
-        var text = _tab.Body;
+        var text = _body.Text;
         var schema = Schema;
         var (document, diagnostics) = await Task.Run(() =>
         {
@@ -256,8 +304,7 @@ public sealed partial class GraphQLEditorViewModel : ObservableObject
     [RelayCommand]
     private void Prettify()
     {
-        var pretty = GraphQLFormatter.Format(_tab.Body);
-        if (pretty != _tab.Body) _tab.Body = pretty;
+        _body.Text = GraphQLFormatter.Format(_body.Text);
     }
 
     /// <summary>
@@ -267,13 +314,14 @@ public sealed partial class GraphQLEditorViewModel : ObservableObject
     internal void ToggleField(GraphQLFieldPath path, bool include)
     {
         if (Schema is not { } schema) return;
-        var result = include ? GraphQLQueryBuilder.Add(_tab.Body, schema, SelectedOperation, path) : GraphQLQueryBuilder.Remove(_tab.Body, SelectedOperation, path);
+        var result = include
+            ? GraphQLQueryBuilder.Add(_body.Text, schema, SelectedOperation, path)
+            : GraphQLQueryBuilder.Remove(_body.Text, SelectedOperation, path);
         if (result.Problem is { } problem) _owner.Report(problem);
-        if (result.Text != _tab.Body) _tab.Body = result.Text;
+        _body.Text = result.Text;
         if (result.AddedVariables.Count > 0)
         {
-            var variables = GraphQLQueryBuilder.AddToVariables(_tab.GraphQLVariables, result.AddedVariables, schema);
-            if (variables != _tab.GraphQLVariables) _tab.GraphQLVariables = variables;
+            _body.GraphQLVariables = GraphQLQueryBuilder.AddToVariables(_body.GraphQLVariables, result.AddedVariables, schema);
             _owner.Report("Added " + string.Join(", ", result.AddedVariables.Select(variable => "$" + variable.Name + ": " + variable.Type)) + ". Fill in the value under Variables.");
         }
         // The ticks follow the text at once rather than after the typing pause.

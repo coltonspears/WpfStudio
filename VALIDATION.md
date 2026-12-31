@@ -2,6 +2,27 @@
 
 Validation was performed on this Windows 11 x64 workstation on 2026-09-26–28. The machine has a Ryzen 9 5900X, approximately 96 GiB of RAM, .NET SDKs 9 and 10, Desktop runtimes 8–10, WebView2, and SQL Server LocalDB. An isolated SDK 8.0.425 installation was also used for compatibility verification without changing the system toolchain. Full Visual Studio is installed on this workstation; this is not a clean-machine certification.
 
+## Submenus, overlays over terminals, dialogs and agent conversations (2026-12-30)
+
+**Submenus.** The report came from another PC, where a menu often closed while the mouse was on its way to its submenu; it does not happen on this one. With Windows' menu delay (`MenuShowDelay`) set to 0 inside the test process, the old code closed the submenu within 30 ms of the pointer leaving its entry; with the default of 400 ms it stayed open. With `SubmenuHover` it stays open in both. The other PC's setting has not been read, so this is the likely cause and not a confirmed one.
+
+**Terminals under overlays.** A terminal is a browser window of its own, which Windows draws over WPF. While an overlay is open, `OverlayCover` tells the terminals and each shows a still picture of itself instead. Tried in the running IDE at 1080 × 800 with an agent session running: Settings and Go to file are drawn over the terminal whole, and it takes input again once they close.
+
+**Dialogs.** Questions, prompts and errors are drawn by WpfStudio (`Features/Dialogs`). Two native message boxes stay on purpose: a failure before the theme is loaded, and the updater, which runs without the main window.
+
+**Conversations.** Reading the real histories on this workstation, counts only:
+
+| | First time | Again |
+| --- | --- | --- |
+| This repository, 15 conversations | 83 ms | 6 ms |
+| Every folder, 534 conversations | 4 s | 19 ms |
+
+Reading one conversation took at most 81 ms. Of the 111 conversations of Codex 6 could be read: it compresses the older ones, which can still be resumed. Of the 252 of Cursor 27 can be resumed in a terminal; the others were held in its window.
+
+Tried in the running IDE with a stand-in program that keeps its conversations as Claude Code does: a tab takes its conversation's title, comes back with its solution after a restart, and is resumed in place with `--resume`; the history lists, reads and continues the conversation in a new session, whose prompt is typed and not submitted; switching solutions in one window keeps the ended tab and brings back the other solution's; both menus open with the menu key.
+
+Not validated: resuming in the real Claude Code, Codex, Cursor, GitHub Copilot and opencode from WpfStudio. Their options were read from `--help` (Claude Code, Codex, Cursor), a changelog (GitHub Copilot) and source code (opencode). The submenus were not tried with a real mouse in the running IDE, only with a scripted pointer in tests. The display was asleep, so the pictures of the running IDE were drawn in software.
+
 ## From an edit to the new picture in the designer (2026-12-24)
 
 Every pause in typing drew the whole view again. What took the time, by stage, for one edit of `MainWindow` (9,015 elements, 1480 × 940) in the preview process:
@@ -57,6 +78,46 @@ Not measured or known to be limited:
 - Space put between two tags that had none between them counts as a change, because it can be one in WPF, so that edit renders.
 - One drawing of `MainWindow` took 5.7 to 5.9 s now and then, with the old host and the new. The cause was not found.
 
+## The designer finds references, and waits less for them (2026-12-24)
+
+What kept views from being drawn, and what kept the designer waiting:
+
+- A view was loaded under its file's address, so `/Themes/Colors.xaml` was looked for at the root of the drive, and a neighboring dictionary was read without the project's types. It is now loaded under the address it has in the build, and `PreviewProjectFiles` reads a file from the project folder when it is newer than the build or not in it. `x:Shared`, which only compiled XAML may have, is left out.
+- A build outside the project's folder was refused.
+- MSBuild was started once for each project the view's project references, before anything was drawn, for every view opened and every Refresh. `PreviewReferenceGraph` asks one process about all of them, `PreviewReferenceCache` keeps the answer while its files are unchanged, and the view is drawn meanwhile. The preview process says when it missed a library (`PreviewSnapshot.LacksLibraries`), and only then can the answer make the designer draw the view again.
+- Any file written into the output folder replaced the preview process. `PreviewOutputFiles` leaves out what a running program writes.
+
+Release builds, main at 94a2647b → this change, on a Ryzen 9 5900X:
+
+| | Before | After |
+| --- | --- | --- |
+| WpfStudio.App's own XAML files that are drawn, of 163 | 127 | 161 |
+| Views drawn of a small project built to a folder beside it, of 6 | 0 | 6 |
+| References of WpfStudio.App (11 projects), first time | 7,980 ms, 2 false warnings | 1,652 ms |
+| References of a project with 9 others | 7,061 ms | 1,274 ms |
+| References of an old-style .NET Framework project and its library, Visual Studio's MSBuild | 1,006 ms | 390 ms |
+| The same question again, nothing changed | as the first time | 6 to 19 ms |
+| Drawing a view again after a line was added to a log in the output | 839 to 851 ms, new process | 69 to 76 ms, same process |
+
+Every library and folder the old way named is named by the new one, for these three projects and for the net48 build of WpfStudio.PreviewHost, where it also names one the old way missed. No view that was drawn before fails now. The two files that still fail, `DesignerPane.xaml` and `MemoryProfilerPane.xaml`, run code of their own that does not expect sample data.
+
+Tried by hand in the running IDE, both versions as Debug builds on the same projects, driven by the same script. Seconds from asking for the preview to its picture or its error, each measured once:
+
+| | Before | After |
+| --- | --- | --- |
+| `ApiRunnerView` of WpfStudio.App, the first view opened | 10.6, error | 3.6 |
+| `MainWindow` | 8.8, error | 6.6 |
+| `PullRequestsView` | 8.3, error | 0.2 |
+| A view with rooted sources, in a project with 9 others | 7.4, error | 1.0 |
+| The same view in a project built to a folder beside it | 1.1, error | 0.9 |
+| A view that needs a library the build does not copy, first and second time | 1.5, 1.5 | 1.4, 0.9 |
+| **Refresh** of that view | 0.7 | 0.1 |
+| An edit after a line was added to a log in the output, without the typing delay | 0.8, new process | 0.1, same process |
+
+A theme that was saved with another color and not built showed on **Refresh**, and one with a mistake in it was named in the error, with the position. This trial also found that the first view of a project was drawn twice when its references include a HintPath folder, which the tests had taken for right.
+
+Not measured: projects built against DevExpress, and Visual Studio's own designer. A scenario still gets a new process for each drawing, because its factories may keep state.
+
 ## Opening a solution with several tabs (2026-12-23)
 
 What held up the tabs after the project model was there, found with `tools/StartupBench`, a new tool that replays what the IDE asks of the language worker when a solution opens:
@@ -97,6 +158,28 @@ What each change does by itself, measured the same way against the one before it
 With 8 tabs in WpfStudio.sln the worker used 171 s of processor time instead of 140 s, and 296 s instead of 249 s when MSBuild refreshed the model. Its peak was 2,319 MiB instead of 2,419 MiB, and 3,392 MiB instead of 3,546 MiB. Compiling ahead by itself added up to 200 MiB.
 
 Output now says when MSBuild runs at every start because a project cannot be part of the saved model, and names the project and the reason (`SolutionCache.LeftOut`). Main already had two more ideas of the branch these come from: leaving a file alone that is opened with the text it has on disk, and compiling the projects with pages concurrently.
+
+## Checking the disk without reading it (2026-12-25)
+
+Every 15 seconds, and before each Find References and Rename, the language worker verifies the closed source files against the disk. It read all of them each time: 29 MB for WpfStudio.sln. It now keeps each file's change time from when it was read (`FileChangeStamp`) and leaves a file alone while that is the same.
+
+- The change time is not the last write time. It also moves when a program sets the write time back, or renames another file over this one, and tests cover both.
+- A stamp counts only once the change is more than three seconds old, because two writes can share a tick of the clock.
+- Files on a share or on another file system than NTFS and ReFS are read each time, as before. So is a file that something says changed.
+
+Milliseconds, main at 94a2647b → this change, WpfStudio.sln (47 projects, 2,898 C# and XAML files), Release, one version after the other (Ryzen 9 5900X):
+
+| | Median | Worst |
+| --- | --- | --- |
+| Check with nothing changed (10 runs) | 366 → 138 | 558 → 150 |
+| Processor time of the worker for one check (mean of 10) | 872 → 220 | |
+| `FindReferencesAsync` for `WorkspaceSnapshot`, 155 uses (9 runs) | 403 → 206 | 469 → 228 |
+
+WPF Explorer filled its list one row at a time. With the list shown, refreshing it took 60 → 11 ms with 5,000 items and 164 → 17 ms with 20,000, and one key in its filter 30 → 12 ms and 96 → 16 ms (medians of 9; a test ran beside the measurement of main). The items were generated, in a plain `ListBox` bound to the real view model, in a window placed beyond the edge of the screen; WpfStudio.sln itself has about 1,800.
+
+Tried for the worker's memory, about 1.9 GB with six files open, and left out: `GCConserveMemory=7` saved 6%, four heaps used more, and the workstation collector saved 17% for about 10% more processor time.
+
+Not validated: the running IDE's window, and Find References as the IDE's own pane asks for it.
 
 | Check | Result |
 | --- | --- |

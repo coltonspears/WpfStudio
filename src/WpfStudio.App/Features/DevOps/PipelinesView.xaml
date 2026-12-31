@@ -19,7 +19,7 @@
  </UserControl.Resources>
 
  <Grid>
-  <Grid.ColumnDefinitions><ColumnDefinition Width="340" MinWidth="250"/><ColumnDefinition Width="5"/><ColumnDefinition Width="*" MinWidth="460"/></Grid.ColumnDefinitions>
+  <Grid.ColumnDefinitions><ColumnDefinition Width="27*" MinWidth="220"/><ColumnDefinition Width="5"/><ColumnDefinition Width="73*" MinWidth="320"/></Grid.ColumnDefinitions>
 
   <DockPanel Margin="10,10,8,8">
    <DockPanel DockPanel.Dock="Top">
@@ -139,7 +139,7 @@
      </DockPanel>
     </Border>
     <Grid>
-     <Grid.ColumnDefinitions><ColumnDefinition Width="300" MinWidth="200"/><ColumnDefinition Width="5"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+     <Grid.ColumnDefinitions><ColumnDefinition Width="32*" MinWidth="160"/><ColumnDefinition Width="5"/><ColumnDefinition Width="68*" MinWidth="200"/></Grid.ColumnDefinitions>
      <TreeView ItemsSource="{Binding Timeline}" Margin="8" BorderThickness="0" Background="Transparent" AutomationProperties.Name="Stages, jobs and tasks">
       <TreeView.ItemContainerStyle>
        <Style TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">

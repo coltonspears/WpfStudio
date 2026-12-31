@@ -34,10 +34,12 @@ internal sealed record PreviewDependencyCatalog(IReadOnlyList<PreviewDependencyA
                     throw new IOException("A preview dependency directory is a filesystem link. Copy it into the build output first.");
                 foreach (string file in Directory.EnumerateFiles(directory))
                 {
+                    if (!PreviewOutputFiles.IsWatched(file)) continue;
                     if (inputs.Count >= 20_000) throw new IOException("The preview output exceeds 20,000 files. Use a project-specific output folder.");
                     inputs.Add(file);
                 }
-                foreach (string child in Directory.EnumerateDirectories(directory)) pending.Push(child);
+                foreach (string child in Directory.EnumerateDirectories(directory))
+                    if (!PreviewOutputFiles.IsLeftBehind(child)) pending.Push(child);
             }
         }
         string depsPath = Path.ChangeExtension(assembly, ".deps.json");
@@ -49,9 +51,11 @@ internal sealed record PreviewDependencyCatalog(IReadOnlyList<PreviewDependencyA
 #endif
         AddReferences(request.References, output, selected);
         foreach (var item in selected.Values) inputs.Add(item.Asset.Source);
-        // A rebuilt or newly added assembly in a HintPath folder must restart the preview like an output change.
+        // A rebuilt or newly added assembly in a HintPath folder must restart the preview like an output change. One the build has
+        // too is taken from there, so the folder's copy changes nothing.
         foreach (string directory in SearchDirectories(request))
-            foreach (string file in Directory.EnumerateFiles(directory, "*.dll").Take(2_000)) inputs.Add(file);
+            foreach (string file in Directory.EnumerateFiles(directory, "*.dll").Take(2_000))
+                if (!inputs.Contains(Path.Combine(output, Path.GetFileName(file)))) inputs.Add(file);
         // So must one in a symbol directory, which the host may have loaded from, or will find there now.
         var symbols = SymbolDirectories(request);
         foreach (string directory in symbols)
@@ -60,8 +64,10 @@ internal sealed record PreviewDependencyCatalog(IReadOnlyList<PreviewDependencyA
     }
 
     /// <summary>Existing local folders MSBuild resolved HintPath references from; the host searches them for late loads.</summary>
-    public static IReadOnlyList<string> SearchDirectories(PreviewRequest request) =>
-        (request.References?.SearchDirectories ?? []).Where(IsLocalAbsolute).Select(Path.GetFullPath).Where(Directory.Exists)
+    public static IReadOnlyList<string> SearchDirectories(PreviewRequest request) => SearchDirectories(request.References);
+
+    public static IReadOnlyList<string> SearchDirectories(PreviewReferenceSet? references) =>
+        (references?.SearchDirectories ?? []).Where(IsLocalAbsolute).Select(Path.GetFullPath).Where(Directory.Exists)
             .Distinct(StringComparer.OrdinalIgnoreCase).Take(64).ToArray();
 
     /// <summary>
@@ -248,4 +254,47 @@ internal sealed record PreviewDependencyCatalog(IReadOnlyList<PreviewDependencyA
         return JsonDocument.Parse(stream, new JsonDocumentOptions { MaxDepth = 64 });
     }
 #endif
+}
+
+/// <summary>
+/// Which files of a build output a preview has to do with. A program run from its output folder writes there too, and a log line
+/// must neither replace the preview's process nor keep it from starting. Any file not known to be of that kind counts.
+/// </summary>
+internal static class PreviewOutputFiles
+{
+    private static readonly HashSet<string> Diagnostic = new([".log", ".tmp", ".dmp", ".mdmp", ".etl", ".nettrace", ".binlog"], StringComparer.OrdinalIgnoreCase);
+    private static readonly HashSet<string> Database = new([".db", ".db3", ".sqlite", ".sqlite3", ".mdf", ".ldf", ".db-wal", ".db-shm", ".db-journal",
+        ".sqlite-wal", ".sqlite-shm", ".sqlite-journal"], StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>A file or folder a running program leaves in its output and no view reads: a log, a dump, or a WebView2 profile, whose files stay locked while it runs.</summary>
+    public static bool IsLeftBehind(string path)
+    {
+        string extension = Path.GetExtension(path);
+        return Diagnostic.Contains(extension) || extension.Equals(".WebView2", StringComparison.OrdinalIgnoreCase)
+            || extension.Equals(".txt", StringComparison.OrdinalIgnoreCase) && IsLogName(Path.GetFileNameWithoutExtension(path));
+    }
+
+    /// <summary>
+    /// Whether a change to the file means that the preview no longer shows the build. Symbols and documentation change with
+    /// their library, which is watched itself, and a database or a folder of logs is the program's own to write.
+    /// </summary>
+    public static bool IsWatched(string path)
+    {
+        string extension = Path.GetExtension(path);
+        if (extension.Equals(".dll", StringComparison.OrdinalIgnoreCase) || extension.Equals(".exe", StringComparison.OrdinalIgnoreCase)) return true;
+        if (IsLeftBehind(path) || Path.GetFileName(Path.GetDirectoryName(path)) is { } folder
+            && (folder.Equals("logs", StringComparison.OrdinalIgnoreCase) || folder.Equals("log", StringComparison.OrdinalIgnoreCase))) return false;
+        return !extension.Equals(".pdb", StringComparison.OrdinalIgnoreCase) && !Database.Contains(extension)
+            && !(extension.Equals(".xml", StringComparison.OrdinalIgnoreCase) && File.Exists(Path.ChangeExtension(path, ".dll")));
+    }
+
+    // "log.txt", "app.log.txt", "log-20261224.txt" and "errorlog.txt", but not "logo.txt" or "catalog.txt".
+    private static bool IsLogName(string name)
+    {
+        int index = name.IndexOf("log", StringComparison.OrdinalIgnoreCase);
+        if (index < 0) return false;
+        bool begins = index == 0 || !char.IsLetter(name[index - 1]);
+        bool ends = index + 3 == name.Length || !char.IsLetter(name[index + 3]);
+        return begins && ends || name.Equals("errorlog", StringComparison.OrdinalIgnoreCase);
+    }
 }

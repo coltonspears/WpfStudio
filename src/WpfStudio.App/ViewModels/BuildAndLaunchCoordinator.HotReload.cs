@@ -1,5 +1,6 @@
 using System.IO;
 using WpfStudio.App.Features.HotReload;
+using WpfStudio.App.Features.Output;
 using WpfStudio.App.Features.Workbench;
 using WpfStudio.App.Services;
 using WpfStudio.Contracts;
@@ -21,7 +22,8 @@ internal sealed partial class BuildAndLaunchCoordinator
         if (hotReload.IsRunning) { host.Status = "Hot Reload is already running. Stop it with Shift+F5 or the Stop button first."; return; }
         if (host.StartupProject is null) { host.Status = "Choose a startup project to run with Hot Reload"; return; }
         if (lifecycle.TryEnter(cancel) is not { } lease) { host.Status = "Wait for the current workspace operation to finish"; return; }
-        host.RequestTool(Workbenches.Output); host.Output = "";
+        host.RequestTool(Workbenches.Output);
+        host.BeginOutput(OutputSources.HotReload);
         try
         {
             if (!await documents.SaveAllDocumentsAsync()) return;
@@ -46,7 +48,7 @@ internal sealed partial class BuildAndLaunchCoordinator
                 catch (Exception exception) when (exception is NotSupportedException or ArgumentException or FileNotFoundException)
                 {
                     // A project dotnet watch cannot run: say why, without a stack trace.
-                    host.AppendOutput(exception.Message); host.Status = exception.Message;
+                    host.AppendOutput(exception.Message, OutputSources.HotReload); host.Status = exception.Message;
                     return;
                 }
                 finally { hotReload.SetRestart(null); }
@@ -54,7 +56,7 @@ internal sealed partial class BuildAndLaunchCoordinator
                 if (lease.Token.IsCancellationRequested) { host.Status = $"Stopped {project.Name} and Hot Reload"; return; }
                 if (restart.IsCancellationRequested || result is null)
                 {
-                    host.AppendOutput($"Restarting {project.Name} with Hot Reload…");
+                    host.AppendOutput($"Restarting {project.Name} with Hot Reload…", OutputSources.HotReload);
                     hotReload.Restarted();
                     continue;
                 }
@@ -75,7 +77,7 @@ internal sealed partial class BuildAndLaunchCoordinator
     /// </summary>
     private void AcceptWatchOutput(HotReloadViewModel hotReload, IReadOnlyList<BuildOutputEvent> batch, HashSet<WorkspaceDiagnostic> seen, DotnetWatchBuildBoundaries builds)
     {
-        host.AppendOutput(string.Join(Environment.NewLine, batch.Select(e => e.Text)));
+        host.AppendOutput(string.Join(Environment.NewLine, batch.Select(e => e.Text)), OutputSources.HotReload);
         var now = DateTimeOffset.Now;
         var diagnosticsChanged = false;
         foreach (var entry in batch)

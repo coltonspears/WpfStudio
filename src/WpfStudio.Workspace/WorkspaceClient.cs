@@ -16,6 +16,8 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
     private readonly CancellationTokenSource _shutdown = new();
     private readonly Dictionary<string, UpdateDocumentRequest> _buffers = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _acceptedDocumentTexts = new(StringComparer.OrdinalIgnoreCase);
+    // Documents whose last text the worker may have taken without answering. What it says of the next one compares with that text.
+    private readonly HashSet<string> _unansweredDocuments = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, XamlNameProjectionPlan> _nameProjections = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _bufferGate = new();
     private readonly PerfMonitor _perf;
@@ -241,7 +243,8 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
         if (analyze && result.Accepted && result.Version == request.Version)
         {
             bool declarationsChanged = result.DeclarationsChanged;
-            result = await AnalyzeDocumentAsync(worker, new(request.Path, request.Version), lifetime.Token).ConfigureAwait(false) with { DeclarationsChanged = declarationsChanged };
+            bool textChanged = result.TextChanged;
+            result = await AnalyzeDocumentAsync(worker, new(request.Path, request.Version), lifetime.Token).ConfigureAwait(false) with { DeclarationsChanged = declarationsChanged, TextChanged = textChanged };
         }
         if (result.Accepted && request.Analyze) DiagnosticsReceived?.Invoke(this, new WorkspaceDiagnosticEvent(request.Path, result.Version, result.Diagnostics));
         return result;
@@ -269,8 +272,9 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         bool changed = RememberBuffer(request);
         bool semanticChange = changed && !IsXaml(request.Path);
-        // With no acknowledged text there is no telling what the worker compared this edit with.
-        bool uncertain = !HasAcceptedDocument(request.Path);
+        // After a request without an answer there is no telling what the worker compared this edit with. The first text of a document it
+        // compares with the file it loaded, which is what everything shown so far was worked out from.
+        bool uncertain = IsUnanswered(request.Path);
         var proxy = Proxy;
         cancellationToken.ThrowIfCancellationRequested();
         DocumentUpdateResult result;
@@ -286,7 +290,7 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
             // its fields were projected when it was accepted. Analyses and XAML scans resend unchanged text and are cancelled
             // whenever they are superseded. Forgetting it made the next update announce a model or field change no edit
             // had made, and every C# editor then dropped its diagnostics and analyzed again.
-            if (!IsAcceptedText(request)) ForgetAcceptedDocument(request.Path);
+            if (!IsAcceptedText(request)) MarkUnanswered(request.Path);
             if (semanticChange) SemanticStateChanged?.Invoke(this, EventArgs.Empty);
             throw;
         }
@@ -298,9 +302,12 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
         // Replay buffers remember the latest requested text even if a worker
         // fails. Notification identity must instead follow accepted text, so a
         // successful retry after cancellation still refreshes unchanged C#.
-        if (result.Accepted && result.Version == request.Version && RememberAcceptedDocument(request))
+        if (result.Accepted && result.Version == request.Version && RememberAcceptedDocument(request) && (result.TextChanged || uncertain))
         {
-            if (IsXaml(request.Path)) NotifyNameProjectionChanged();
+            if (IsXaml(request.Path))
+            {
+                if (declarationsChanged) NotifyNameProjectionChanged();
+            }
             else if (IsCSharp(request.Path))
                 (declarationsChanged ? CSharpModelChanged : CSharpBodyChanged)?.Invoke(this, Path.GetFullPath(request.Path));
         }
@@ -327,6 +334,7 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
         {
             bool changed = !_acceptedDocumentTexts.TryGetValue(path, out var previous) || previous != request.Text;
             _acceptedDocumentTexts[path] = request.Text;
+            _unansweredDocuments.Remove(path);
             return changed;
         }
     }
@@ -336,9 +344,15 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
         lock (_bufferGate) return _buffers.ContainsKey(path);
     }
 
-    private bool HasAcceptedDocument(string path)
+    private bool IsUnanswered(string path)
     {
-        lock (_bufferGate) return _acceptedDocumentTexts.ContainsKey(Path.GetFullPath(path));
+        lock (_bufferGate) return _unansweredDocuments.Contains(Path.GetFullPath(path));
+    }
+
+    private void MarkUnanswered(string path)
+    {
+        ForgetAcceptedDocument(path);
+        lock (_bufferGate) _unansweredDocuments.Add(Path.GetFullPath(path));
     }
 
     private bool IsAcceptedText(UpdateDocumentRequest request)
@@ -351,10 +365,11 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
         lock (_bufferGate) _acceptedDocumentTexts.Remove(Path.GetFullPath(path));
     }
 
-    public async Task CloseDocumentAsync(string path, CancellationToken cancellationToken = default)
+    /// <summary>Forgets the unsaved text of a document, and says whether that changed anything for other files. Only then the other editors are told.</summary>
+    public async Task<bool> CloseDocumentAsync(string path, CancellationToken cancellationToken = default)
     {
         // The load under way holds the lock until the model is there. It knows nothing of a document opened meanwhile, so closing one need not wait for it.
-        if (IsLoading && !HasBuffer(path)) return;
+        if (IsLoading && !HasBuffer(path)) return false;
         using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _shutdown.Token);
         await EnterLifecycleAsync(lifetime.Token).ConfigureAwait(false);
         try
@@ -362,17 +377,23 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
             ObjectDisposedException.ThrowIf(_disposed, this);
             // Forget discarded text even if the worker is gone or crashes while processing close.
             lock (_bufferGate) _buffers.Remove(path);
+            bool changed = true;
             if (IsConnected)
             {
+                bool uncertain = IsUnanswered(path);
                 var proxy = Proxy;
                 lifetime.Token.ThrowIfCancellationRequested();
-                try { await _perf.TimeAsync(PerfAreas.WorkerCall, nameof(CloseDocumentAsync), PerfMonitor.Now, proxy.CloseDocumentAsync(path, lifetime.Token)).WaitAsync(lifetime.Token).ConfigureAwait(false); }
-                catch { ForgetAcceptedDocument(path); throw; }
+                try { changed = await _perf.TimeAsync(PerfAreas.WorkerCall, nameof(CloseDocumentAsync), PerfMonitor.Now, proxy.CloseDocumentAsync(path, lifetime.Token)).WaitAsync(lifetime.Token).ConfigureAwait(false); }
+                catch { MarkUnanswered(path); throw; }
+                changed |= uncertain;
             }
             ForgetAcceptedDocument(path);
+            lock (_bufferGate) _unansweredDocuments.Remove(Path.GetFullPath(path));
+            if (!changed) return false;
             SemanticStateChanged?.Invoke(this, EventArgs.Empty);
             if (IsXaml(path)) NotifyNameProjectionChanged();
             else if (IsCSharp(path)) CSharpModelChanged?.Invoke(this, Path.GetFullPath(path));
+            return true;
         }
         finally { _lifecycle.Release(); }
     }
@@ -495,10 +516,14 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
     public Task<StructuralSearchReplaceResult> ReplaceStructuralAsync(StructuralSearchReplaceRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.ReplaceStructuralAsync(request, cancellationToken), cancellationToken);
     public Task<QuickInfoResult?> GetCompletionDetailsAsync(CompletionEditRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.GetCompletionDetailsAsync(request, cancellationToken), cancellationToken);
     public Task<SignatureHelpResult> GetSignatureHelpAsync(DocumentPositionRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.GetSignatureHelpAsync(request, cancellationToken), cancellationToken);
+    public Task<SymbolUsesResult?> GetSymbolUsesAsync(DocumentPositionRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.GetSymbolUsesAsync(request, cancellationToken), cancellationToken);
+    public Task<string?> GetQualifiedNameAsync(DocumentPositionRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.GetQualifiedNameAsync(request, cancellationToken), cancellationToken);
+    public Task<IReadOnlyList<TextEdit>> FormatTypedAsync(DocumentPositionRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.FormatTypedAsync(request, cancellationToken), cancellationToken);
     public Task<QuickInfoResult?> GetQuickInfoAsync(DocumentPositionRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.GetQuickInfoAsync(request, cancellationToken), cancellationToken);
     public Task<IReadOnlyList<SourceLocation>> GetDefinitionAsync(DocumentPositionRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.GetDefinitionAsync(request, cancellationToken), cancellationToken);
     public Task<DefinitionResult> FindDefinitionAsync(DocumentPositionRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.FindDefinitionAsync(request, cancellationToken), cancellationToken);
     public Task<DecompiledSourceResult> GetDecompiledSourceAsync(DecompiledSourceRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.GetDecompiledSourceAsync(request, cancellationToken), cancellationToken);
+    public Task<IntermediateLanguageResult> GetIntermediateLanguageAsync(IntermediateLanguageRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.GetIntermediateLanguageAsync(request, cancellationToken), cancellationToken);
     public Task<TypeMembersResult> GetTypeMembersAsync(DocumentPositionRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.GetTypeMembersAsync(request, cancellationToken), cancellationToken);
     public Task<IReadOnlyList<SourceLocation>> FindReferencesAsync(DocumentPositionRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.FindReferencesAsync(request, cancellationToken), cancellationToken);
     public Task<HttpCallSearchResult> FindHttpCallsAsync(HttpCallSearchRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.FindHttpCallsAsync(request, cancellationToken), cancellationToken);
@@ -510,6 +535,7 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
     public Task<IReadOnlyList<SymbolSearchResult>> SearchSymbolsAsync(SymbolSearchRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.SearchSymbolsAsync(request, cancellationToken), cancellationToken);
     public Task<SymbolReferenceResult> FindSymbolReferencesAsync(SymbolReferenceRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.FindSymbolReferencesAsync(request, cancellationToken), cancellationToken);
     public Task<WorkspaceEditResult> FormatDocumentAsync(DocumentRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.FormatDocumentAsync(request, cancellationToken), cancellationToken);
+    public Task<WorkspaceEditResult> FormatRangeAsync(FormatRangeRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.FormatRangeAsync(request, cancellationToken), cancellationToken);
     public Task<WorkspaceEditResult> FormatXamlAsync(XamlFormattingRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.FormatXamlAsync(request, cancellationToken), cancellationToken);
     public Task<WorkspaceEditResult> CleanupDocumentAsync(CodeCleanupRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.CleanupDocumentAsync(request, cancellationToken), cancellationToken);
     public Task<WorkspaceEditResult> CleanupScopeAsync(CodeCleanupScopeRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.CleanupScopeAsync(request, cancellationToken), cancellationToken);
@@ -520,6 +546,8 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
     public Task<WorkspaceEditResult> RefactorAsync(RefactorRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.RefactorAsync(request, cancellationToken), cancellationToken);
     public Task<MemberRefactoringsResult> GetMemberRefactoringsAsync(MemberRefactoringsRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.GetMemberRefactoringsAsync(request, cancellationToken), cancellationToken);
     public Task<WorkspaceEditResult> ApplyMemberRefactoringAsync(ApplyMemberRefactoringRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.ApplyMemberRefactoringAsync(request, cancellationToken), cancellationToken);
+    public Task<IReadOnlyList<string>> GetUsedNamespacesAsync(SyntaxRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.GetUsedNamespacesAsync(request, cancellationToken), cancellationToken);
+    public Task<IReadOnlyList<string>> GetMissingUsingsAsync(MissingUsingsRequest request, CancellationToken cancellationToken = default) => AskAsync(proxy => proxy.GetMissingUsingsAsync(request, cancellationToken), cancellationToken);
     // These two read only the text they are sent, so they need not wait for a model.
     public Task<IReadOnlyList<SourceRange>> GetSelectionRangesAsync(SyntaxRequest request, CancellationToken cancellationToken = default) => Timed(PerfMonitor.Now, Proxy.GetSelectionRangesAsync(request, cancellationToken));
     public Task<IReadOnlyList<OutlineEntry>> GetOutlineAsync(SyntaxRequest request, CancellationToken cancellationToken = default) => Timed(PerfMonitor.Now, Proxy.GetOutlineAsync(request, cancellationToken));
@@ -695,7 +723,7 @@ public sealed class WorkspaceClient : IWorkspaceRpc, IAsyncDisposable
         _proxy = null;
         _diagnostics = null;
         _rpc?.Dispose(); _rpc = null;
-        lock (_bufferGate) _acceptedDocumentTexts.Clear();
+        lock (_bufferGate) { _acceptedDocumentTexts.Clear(); _unansweredDocuments.Clear(); }
         if (worker is not null)
         {
             SemanticStateChanged?.Invoke(this, EventArgs.Empty);

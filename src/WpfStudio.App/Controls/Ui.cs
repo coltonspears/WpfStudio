@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 
 namespace WpfStudio.App.Controls;
@@ -12,6 +13,33 @@ public static class Ui
     public static readonly DependencyProperty IconProperty = DependencyProperty.RegisterAttached("Icon", typeof(string), typeof(Ui), new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
     public static string? GetIcon(DependencyObject target) => (string?)target.GetValue(IconProperty);
     public static void SetIcon(DependencyObject target, string? value) => target.SetValue(IconProperty, value);
+
+    /// <summary>
+    /// Buttons with an icon show only the icon, and say their label in a tooltip when they have none. Inherited, so it can be set on
+    /// a whole group; <see cref="ToolbarRow"/> sets it when a row runs out of room.
+    /// </summary>
+    public static readonly DependencyProperty CompactProperty = DependencyProperty.RegisterAttached("Compact", typeof(bool), typeof(Ui),
+        new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.Inherits | FrameworkPropertyMetadataOptions.AffectsMeasure, CompactChanged));
+    public static bool GetCompact(DependencyObject target) => (bool)target.GetValue(CompactProperty);
+    public static void SetCompact(DependencyObject target, bool value) => target.SetValue(CompactProperty, value);
+
+    // The tooltip a compact button got from its label, so that only that one is taken away again.
+    private static readonly DependencyProperty LabelToolTipProperty = DependencyProperty.RegisterAttached("LabelToolTip", typeof(string), typeof(Ui), new PropertyMetadata(null));
+    private static void CompactChanged(DependencyObject target, DependencyPropertyChangedEventArgs args)
+    {
+        if (target is not ButtonBase { Content: string label } button || GetIcon(button) is null) return;
+        if ((bool)args.NewValue)
+        {
+            if (button.ToolTip is not null) return;
+            button.ToolTip = label;
+            button.SetValue(LabelToolTipProperty, label);
+        }
+        else if (button.GetValue(LabelToolTipProperty) is not null)
+        {
+            button.ClearValue(FrameworkElement.ToolTipProperty);
+            button.ClearValue(LabelToolTipProperty);
+        }
+    }
 
     /// <summary>Placeholder text shown by text inputs while they are empty.</summary>
     public static readonly DependencyProperty PlaceholderProperty = DependencyProperty.RegisterAttached("Placeholder", typeof(string), typeof(Ui), new FrameworkPropertyMetadata(null));

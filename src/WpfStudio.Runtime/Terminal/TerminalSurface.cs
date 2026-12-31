@@ -2,6 +2,7 @@ using System.IO;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
@@ -55,9 +56,90 @@ public sealed partial class TerminalSurface : ContentControl
     public static string? GetDataFolder(DependencyObject element) => (string?)element.GetValue(DataFolderProperty);
     public static void SetDataFolder(DependencyObject element, string? value) => element.SetValue(DataFolderProperty, value);
     internal string ProfileFolder => Path.Combine(GetDataFolder(this) is { Length: > 0 } folder ? folder : AppPaths.DataDirectory, "WebView2");
+
+    /// <summary>What the terminals under an element ask for their look, the clipboard and links. It is inherited, so a window sets it once.</summary>
+    public static readonly DependencyProperty HostProperty = DependencyProperty.RegisterAttached(nameof(Host), typeof(ITerminalHost), typeof(TerminalSurface),
+        new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.Inherits));
+
+    public static ITerminalHost? GetHost(DependencyObject element) => (ITerminalHost?)element.GetValue(HostProperty);
+
+    public static void SetHost(DependencyObject element, ITerminalHost? value) => element.SetValue(HostProperty, value);
+
+    /// <summary>
+    /// Whether something else in the window is shown over the terminals under an element. They are drawn over it unless they know.
+    /// It is inherited, so a window sets it once, where its terminals are.
+    /// </summary>
+    public static readonly DependencyProperty IsCoveredProperty = DependencyProperty.RegisterAttached(
+        "IsCovered",
+        typeof(bool),
+        typeof(TerminalSurface),
+        new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.Inherits, OnIsCoveredChanged));
+
+    /// <summary>
+    /// Gets whether something else in the window is shown over the terminals under an element.
+    /// </summary>
+    public static bool GetIsCovered(DependencyObject element) => (bool)element.GetValue(IsCoveredProperty);
+
+    /// <summary>
+    /// Sets whether something else in the window is shown over the terminals under an element.
+    /// </summary>
+    public static void SetIsCovered(DependencyObject element, bool value) => element.SetValue(IsCoveredProperty, value);
+
+    private readonly TerminalStill _still;
+
+    // A pane in a window of its own inherits nothing from the main window, which owns that window.
+    private ITerminalHost? Host => GetHost(this) ?? (Window.GetWindow(this)?.Owner is { } owner ? GetHost(owner) : null);
+
     public static readonly DependencyProperty SessionProperty = DependencyProperty.Register(nameof(Session), typeof(ConPtySession), typeof(TerminalSurface), new PropertyMetadata(null, Changed));
     public ConPtySession? Session { get => (ConPtySession?)GetValue(SessionProperty); set => SetValue(SessionProperty, value); }
-    public TerminalSurface() { Loaded += (_, _) => Attach(); Unloaded += (_, _) => Content = null; }
+    public TerminalSurface()
+    {
+        _still = new TerminalStill(this);
+        Loaded += (_, _) => Attach();
+        Unloaded += (_, _) => Content = null;
+    }
+
+    /// <inheritdoc/>
+    protected override void OnContentChanged(object oldContent, object newContent)
+    {
+        base.OnContentChanged(oldContent, newContent);
+        ShowOrCover();
+    }
+
+    /// <inheritdoc/>
+    protected override void OnRender(DrawingContext drawingContext)
+    {
+        base.OnRender(drawingContext);
+        _still.Draw(drawingContext, Host is { } host ? new SolidColorBrush((Color)ColorConverter.ConvertFromString(host.Look.Colours.Background)) : null);
+    }
+
+    private static void OnIsCoveredChanged(DependencyObject element, DependencyPropertyChangedEventArgs args)
+    {
+        if (element is TerminalSurface surface)
+        {
+            surface.ShowOrCover();
+        }
+    }
+
+    // A browser goes from one surface to another with its session, so each surface brings it into the state it is in itself.
+    private void ShowOrCover()
+    {
+        if (Content is not WebView2 browser)
+        {
+            _still.Clear();
+
+            return;
+        }
+
+        if (GetIsCovered(this))
+        {
+            _still.CoverAsync(browser).Forget();
+        }
+        else
+        {
+            _still.Uncover(browser);
+        }
+    }
     private static void Changed(DependencyObject value, DependencyPropertyChangedEventArgs args) { var surface = (TerminalSurface)value; if (surface.IsLoaded) surface.Attach(); }
     // AttachAsync reports a renderer that cannot start; this covers it failing while it does.
     private void Attach() => AttachAsync().Forget(fault => _ = Dispatcher.BeginInvoke(() => Content = new TextBlock { Text = "Terminal renderer stopped: " + fault.Message, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(16) }));
@@ -68,6 +150,7 @@ public sealed partial class TerminalSurface : ContentControl
         try
         {
             renderer = RendererFor(session, Dispatcher, ProfileFolder);
+            renderer.Host ??= Host;
             if (session.IsClosed)
             {
                 ForgetRenderer(session, renderer)?.Dispose();
@@ -101,7 +184,7 @@ public sealed partial class TerminalSurface : ContentControl
         }
     };
 
-    private sealed class Renderer : IDisposable
+    private sealed partial class Renderer : IDisposable
     {
         private readonly ConPtySession session;
         private readonly System.Windows.Threading.Dispatcher dispatcher;
@@ -141,6 +224,7 @@ public sealed partial class TerminalSurface : ContentControl
             core.PermissionRequested += (_, e) => e.State = CoreWebView2PermissionState.Deny;
             core.WebMessageReceived += OnMessage;
             core.ProcessFailed += ProcessFailed;
+            await FollowLookAsync(core);
             core.Navigate("https://terminal.wpfstudio.local/index.html");
             await ready.Task.WaitAsync(TimeSpan.FromSeconds(20), lifetime.Token);
             PumpAsync().Forget();
@@ -158,6 +242,7 @@ public sealed partial class TerminalSurface : ContentControl
                     case "ack": acknowledgement?.TrySetResult(); break;
                     case "input": SendInputAsync(root.GetProperty("data").GetString() ?? "").Forget(); break;
                     case "resize": session.Resize(root.GetProperty("cols").GetInt32(), root.GetProperty("rows").GetInt32()); break;
+                    default: OnHostMessage(root); break;
                 }
             }
             catch (Exception ex) when (ex is JsonException or InvalidOperationException or KeyNotFoundException or System.Runtime.InteropServices.COMException) { }
@@ -219,6 +304,7 @@ public sealed partial class TerminalSurface : ContentControl
         {
             if (Interlocked.Exchange(ref disposed, 1) != 0) return;
             session.Closed -= OnSessionClosed;
+            Host = null;
             lifetime.Cancel(); acknowledgement?.TrySetCanceled();
             ready.TrySetCanceled();
             if (Owner is not null) Owner.Content = null;

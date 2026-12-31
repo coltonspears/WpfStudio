@@ -72,6 +72,64 @@ public sealed class PreviewDependencyCatalogTests : IDisposable
         string fingerprint = catalog.Fingerprint();
         File.WriteAllText(Path.Combine(lib, "Vendor.Core.dll"), "core v2");
         Assert.NotEqual(fingerprint, PreviewDependencyCatalog.Read(request).Fingerprint());
+
+        // One the build has too is loaded from there, whatever happens to the copy beside the hint library.
+        File.WriteAllText(Path.Combine(Path.GetDirectoryName(request.AssemblyPath)!, "Vendor.Core.dll"), "core v2");
+        fingerprint = PreviewDependencyCatalog.Read(request).Fingerprint();
+        File.WriteAllText(Path.Combine(lib, "Vendor.Core.dll"), "core v3, longer");
+        Assert.Equal(fingerprint, PreviewDependencyCatalog.Read(request).Fingerprint());
+    }
+
+    [Theory]
+    [InlineData("app.log")]
+    [InlineData("log.txt")]
+    [InlineData("log-20261224.txt")]
+    [InlineData("errorlog.txt")]
+    [InlineData("logs/today.json")]
+    [InlineData("crash.dmp")]
+    [InlineData("App.exe.WebView2/EBWebView/Local State")]
+    [InlineData("app.db")]
+    [InlineData("app.db-wal")]
+    [InlineData("Project.pdb")]
+    [InlineData("Documented.xml")]
+    public void WhatARunningProgramLeavesInItsFolderDoesNotChangeTheFingerprint(string file)
+    {
+        var request = Fixture();
+        Build("Documented.dll");
+        string fingerprint = PreviewDependencyCatalog.Read(request).Fingerprint();
+        Build(file);
+        Assert.Equal(fingerprint, PreviewDependencyCatalog.Read(request).Fingerprint());
+    }
+
+    [Theory]
+    [InlineData("Library.dll")]
+    [InlineData("Tool.exe")]
+    [InlineData("Project.dll.config")]
+    [InlineData("settings.json")]
+    [InlineData("Themes/Dark.xaml")]
+    [InlineData("Images/logo.png")]
+    [InlineData("logo.txt")]
+    [InlineData("catalog.txt")]
+    [InlineData("data.xml")]
+    [InlineData("logs/Plugin.dll")]
+    [InlineData("noextension")]
+    public void WhatAViewCanReadFromTheOutputChangesTheFingerprint(string file)
+    {
+        var request = Fixture();
+        string before = PreviewDependencyCatalog.Read(request).Fingerprint();
+        string path = Build(file);
+        string added = PreviewDependencyCatalog.Read(request).Fingerprint();
+        Assert.NotEqual(before, added);
+        File.WriteAllText(path, "written again, and longer");
+        Assert.NotEqual(added, PreviewDependencyCatalog.Read(request).Fingerprint());
+    }
+
+    private string Build(string file)
+    {
+        string path = Path.Combine(_root, "bin", file);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, "built");
+        return path;
     }
 
     [Fact]

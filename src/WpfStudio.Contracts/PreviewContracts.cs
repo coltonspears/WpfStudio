@@ -75,10 +75,11 @@ public static class PreviewDesignDataKinds
 /// <paramref name="PixelWidth"/> and <paramref name="PixelHeight"/> are the size of the whole picture. When
 /// <paramref name="PictureScale"/> is less than 1, <paramref name="PngBytes"/> is that much smaller.
 /// </summary>
+/// <param name="LacksLibraries">Whether the preview process has looked for a library, in this render or one before it, that it did not find. References named since may have it.</param>
 public sealed record PreviewSnapshot(long Version, bool Success, byte[]? PngBytes, int PixelWidth, int PixelHeight,
     IReadOnlyList<PreviewNode> Nodes, IReadOnlyList<PreviewDiagnostic> Diagnostics, string? Status = null,
     PreviewBuildProvenance? Build = null, PreviewScenarioProvenance? Scenario = null, PreviewSurfaceIdentity? Surface = null,
-    IReadOnlyList<PreviewDesignData>? DesignData = null, double PictureScale = 1);
+    IReadOnlyList<PreviewDesignData>? DesignData = null, bool LacksLibraries = false, double PictureScale = 1);
 /// <summary>Asks for the picture of the view as it is, in another size. <paramref name="PictureScale"/> is that of <see cref="PreviewRequest"/>.</summary>
 public sealed record PreviewPictureRequest(long Version, double PictureScale);
 /// <summary><paramref name="PngBytes"/> is null when the view the request names is gone.</summary>
