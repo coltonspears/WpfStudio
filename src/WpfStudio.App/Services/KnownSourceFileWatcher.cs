@@ -105,6 +105,29 @@ public sealed class KnownSourceFileWatcher : IKnownSourceWatcher
         { if (Volatile.Read(ref _disposed) == 0) { if (reconcile is null) Notify(null); else Guarded(reconcile); } }, null, interval, interval);
     }
 
+    /// <summary>
+    /// Windows reports a rename as two records, the old name and the new one. While several threads or programs write, .NET can get
+    /// them apart and then raises an event for each. Such an event lacks the other name and gives the watched folder as its path,
+    /// so it is taken for a file that went or came, and never for a rename of that folder.
+    /// </summary>
+    internal void OnRenamed(RenamedEventArgs args)
+    {
+        if (string.IsNullOrEmpty(args.Name))
+        {
+            var watchedFolder = args.FullPath;
+            MembershipChanged(this, new(WatcherChangeTypes.Deleted, watchedFolder, args.OldName));
+            return;
+        }
+
+        if (string.IsNullOrEmpty(args.OldName))
+        {
+            OnRenamedFromUnknown(args);
+            return;
+        }
+
+        OnRenamedWithBothNames(args);
+    }
+
     private void Changed(object sender, FileSystemEventArgs args) => Guarded(() =>
     {
         if (Ignored(args.FullPath)) return;
@@ -127,7 +150,9 @@ public sealed class KnownSourceFileWatcher : IKnownSourceWatcher
         await Task.Delay(200).ConfigureAwait(false);
         Guarded(() => Notify(path, !File.Exists(path)));
     }
-    private void Renamed(object sender, RenamedEventArgs args) => Guarded(() =>
+    private void Renamed(object sender, RenamedEventArgs args) => Guarded(() => OnRenamed(args));
+
+    private void OnRenamedWithBothNames(RenamedEventArgs args)
     {
         if (Ignored(args.FullPath) && Ignored(args.OldFullPath)) return;
         // Atomic saves commonly rename a temporary file over an existing source.
@@ -135,7 +160,21 @@ public sealed class KnownSourceFileWatcher : IKnownSourceWatcher
         if (_paths.Contains(args.FullPath) && !_paths.Contains(args.OldFullPath) && !IsProjectShape(args.FullPath)) Notify(args.FullPath);
         else if (IsSource(args.FullPath) || IsSource(args.OldFullPath) || IsProjectShape(args.FullPath) || IsProjectShape(args.OldFullPath)
             || IsKnownSourceDirectory(args.OldFullPath) || Directory.Exists(args.FullPath)) Notify(args.FullPath, true);
-    });
+    }
+
+    private void OnRenamedFromUnknown(RenamedEventArgs args)
+    {
+        // A folder brings its source files along, and no event of their own tells of them.
+        if (Directory.Exists(args.FullPath) && !Ignored(args.FullPath))
+        {
+            Notify(args.FullPath, true);
+            return;
+        }
+
+        var watchedFolder = args.OldFullPath;
+        MembershipChanged(this, new(WatcherChangeTypes.Created, watchedFolder, args.Name));
+    }
+
     /// <summary>Runs a notification on a watcher or timer thread, where an escaping exception would end the process.</summary>
     private void Guarded(Action action)
     {
