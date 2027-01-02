@@ -25,9 +25,9 @@ internal sealed class RunningServer
         Settings = ServerSettings.Read(description.SettingsFiles, Root);
         Messages = new ServerMessages(description, services);
         Problems = new ServerProblems(description.Name, services);
-        Edits = new WorkspaceEdits(services.Documents);
         Abilities = new ServerAbilities(null);
         Texts = new SentTexts(connection, Abilities);
+        Edits = new WorkspaceEdits(services.Documents, Texts);
     }
 
     /// <summary>
@@ -68,7 +68,7 @@ internal sealed class RunningServer
     /// <summary>
     /// Makes the changes that it wants.
     /// </summary>
-    public WorkspaceEdits Edits { get; }
+    public WorkspaceEdits Edits { get; private set; }
 
     /// <summary>
     /// Ends with the connection.
@@ -198,6 +198,7 @@ internal sealed class RunningServer
         });
         Abilities = new ServerAbilities(answer.Part("capabilities"));
         Texts = new SentTexts(_connection, Abilities);
+        Edits = new WorkspaceEdits(services.Documents, Texts);
         _connection.Tell("initialized", new { });
         if (Description.Sections.Count > 0)
         {

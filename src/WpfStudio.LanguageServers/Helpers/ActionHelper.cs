@@ -4,6 +4,7 @@ using WpfStudio.Extensibility.Languages.Actions;
 using WpfStudio.LanguageServers.Connection;
 using WpfStudio.LanguageServers.Protocol;
 using WpfStudio.LanguageServers.Sessions;
+using WpfStudio.LanguageServers.Texts;
 
 namespace WpfStudio.LanguageServers.Helpers;
 
@@ -30,6 +31,7 @@ internal sealed class ActionHelper(IServerDirectory servers) : IActionHelper
         foreach (var known in servers.Find(place.Path, Ability.Actions))
         {
             var range = known.Text.RangeOf(place.SelectionStart, place.SelectionLength);
+            var asked = known.Server.Texts.Remember();
             var answer = await known.Server.AskAsync("textDocument/codeAction", new
             {
                 TextDocument = known.Text.Reference,
@@ -39,17 +41,17 @@ internal sealed class ActionHelper(IServerDirectory servers) : IActionHelper
                     Diagnostics = known.Server.Problems.At(place.Path, range)
                 }
             }, cancellationToken);
-            actions.AddRange((answer as JArray ?? []).Select(raw => ActionOf(known.Server, raw)).OfType<CodeAction>());
+            actions.AddRange((answer as JArray ?? []).Select(raw => ActionOf(known.Server, asked, raw)).OfType<CodeAction>());
         }
 
         return actions;
     }
 
-    private static CodeAction? ActionOf(RunningServer server, JToken raw) => Json.Read<ActionEntry>(raw) is { Disabled: null } entry
-        ? new CodeAction(entry.Title, entry.Kind?.StartsWith(Fix, StringComparison.Ordinal) == true ? CodeActionKind.Fix : CodeActionKind.Refactoring, _ => RunAsync(server, raw, entry))
+    private static CodeAction? ActionOf(RunningServer server, IReadOnlyList<SentText> asked, JToken raw) => Json.Read<ActionEntry>(raw) is { Disabled: null } entry
+        ? new CodeAction(entry.Title, entry.Kind?.StartsWith(Fix, StringComparison.Ordinal) == true ? CodeActionKind.Fix : CodeActionKind.Refactoring, _ => RunAsync(server, asked, raw, entry))
         : null;
 
-    private static async Task RunAsync(RunningServer server, JToken raw, ActionEntry entry)
+    private static async Task RunAsync(RunningServer server, IReadOnlyList<SentText> asked, JToken raw, ActionEntry entry)
     {
         var full = entry;
         if (entry.Edit is null && entry.Command is null && server.Abilities.Resolves(Ability.Actions))
@@ -57,7 +59,7 @@ internal sealed class ActionHelper(IServerDirectory servers) : IActionHelper
             full = Json.Read<ActionEntry>(await server.AskAsync("codeAction/resolve", raw)) ?? entry;
         }
 
-        if (full.Edit is { } edit && !await server.Edits.ApplyAsync(edit))
+        if (full.Edit is { } edit && !await server.Edits.ApplyAsync(edit, asked))
         {
             server.Messages.Log($"{entry.Title}: the change could not be made.");
 

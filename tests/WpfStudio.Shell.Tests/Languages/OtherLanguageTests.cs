@@ -95,6 +95,43 @@ public sealed class OtherLanguageTests
     }
 
     [Fact]
+    public async Task LayoutOfAnEarlierTextIsDropped()
+    {
+        var language = new ScriptedLanguage
+        {
+            Layout = [new DocumentEdit(0, 0, "  "), new DocumentEdit(15, 0, "  ")]
+        };
+        await using var context = Create(language);
+        var editor = await OpenAsync(context, caret: 3);
+        language.Meanwhile = () => editor.State.Content = "typed\r\n" + Text;
+
+        await context.Shell.FormatCommand.ExecuteAsync(null);
+
+        Assert.Equal("typed\r\n" + Text, editor.State.Content);
+        Assert.Equal("The document changed. Request formatting again.", context.Shell.Status);
+    }
+
+    [Theory]
+    [InlineData(true, "A document changed while the edit was being computed. Try again.")]
+    [InlineData(false, "The code changed while the new name was looked for. Try again.")]
+    public async Task RenamingOfAnEarlierTextIsDropped(bool isAnswered, string status)
+    {
+        var language = new ScriptedLanguage();
+        await using var context = Create(language);
+        var editor = await OpenAsync(context, caret: 23);
+        language.Renaming = isAnswered ? name => [new FileEdits(editor.State.Path, [new DocumentEdit(4, 5, name), new DocumentEdit(21, 5, name)])] : null;
+        language.Meanwhile = () => editor.State.Content = "typed\r\n" + Text;
+        context.Dialogs.Prompts.Enqueue("sum");
+
+        var renaming = context.Shell.RenameSymbolCommand.ExecuteAsync(null);
+        await Task.WhenAny(renaming, Task.Delay(TimeSpan.FromSeconds(5)));
+
+        Assert.False(context.Shell.IsPreviewOpen);
+        Assert.Equal("typed\r\n" + Text, editor.State.Content);
+        Assert.Equal(status, context.Shell.Status);
+    }
+
+    [Fact]
     public async Task ExtensionMayDoTheCommandsItself()
     {
         var language = new ScriptedLanguage();

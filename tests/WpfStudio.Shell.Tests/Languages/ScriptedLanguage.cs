@@ -32,6 +32,11 @@ internal sealed class ScriptedLanguage : INavigationHelper, IRewriteHelper, ICom
     public Func<string, IReadOnlyList<FileEdits>>? Renaming { get; set; }
 
     /// <summary>
+    /// What happens while it works out a layout or a renaming.
+    /// </summary>
+    public Action Meanwhile { get; set; } = () => { };
+
+    /// <summary>
     /// The commands it does itself.
     /// </summary>
     public HashSet<CodeCommand> Own { get; } = [];
@@ -86,6 +91,7 @@ internal sealed class ScriptedLanguage : INavigationHelper, IRewriteHelper, ICom
     public Task<IReadOnlyList<DocumentEdit>?> FormatAsync(CodePlace place, CancellationToken cancellationToken = default)
     {
         Asked.Add(place);
+        Meanwhile();
 
         return Task.FromResult(Layout);
     }
@@ -94,6 +100,7 @@ internal sealed class ScriptedLanguage : INavigationHelper, IRewriteHelper, ICom
     public Task<IReadOnlyList<FileEdits>?> RenameAsync(CodePlace place, string name, CancellationToken cancellationToken = default)
     {
         Asked.Add(place);
+        Meanwhile();
 
         return Task.FromResult(Renaming?.Invoke(name));
     }

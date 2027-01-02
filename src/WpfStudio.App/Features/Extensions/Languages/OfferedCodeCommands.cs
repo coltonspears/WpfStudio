@@ -78,6 +78,7 @@ public sealed class OfferedCodeCommands(IOfferedCodeHost host, DocumentStore sto
         }
 
         var place = editor.CaretPlace();
+        var versions = VersionsOfOpenFiles();
         if (await host.AskForNameAsync(editor, currentName) is not { } answer || answer.Name == currentName)
         {
             return;
@@ -85,13 +86,16 @@ public sealed class OfferedCodeCommands(IOfferedCodeHost host, DocumentStore sto
 
         if (await help.RenameAsync(place, answer.Name, host.Lifetime) is not { Count: > 0 } changes)
         {
-            host.ReportStatus($"No extension knows how to rename {currentName}");
+            host.ReportStatus(HasChangedSince(versions)
+                ? "The code changed while the new name was looked for. Try again."
+                : $"No extension knows how to rename {currentName}");
 
             return;
         }
 
         var title = $"Rename {currentName} to {answer.Name}";
-        if (await host.ReviewAndApplyAsync(title, new WorkspaceEditResult([.. changes.Select(file => EditsOf(file.Path, file.Edits))], [])))
+        var documents = changes.Select(file => EditsOf(file.Path, file.Edits, versions.GetValueOrDefault(Path.GetFullPath(file.Path))));
+        if (await host.ReviewAndApplyAsync(title, new WorkspaceEditResult([.. documents], [])))
         {
             host.ReportStatus(title);
         }
@@ -105,6 +109,7 @@ public sealed class OfferedCodeCommands(IOfferedCodeHost host, DocumentStore sto
     public async Task FormatAsync(EditorViewModel editor, CodeCommand command)
     {
         var place = editor.CaretPlace();
+        var version = editor.State.Version;
         var edits = editor.CodeHelp is { } help
             ? await help.FormatAsync(command == CodeCommand.FormatSelection ? place : new CodePlace(place.Path, place.Offset), host.Lifetime)
             : null;
@@ -115,12 +120,18 @@ public sealed class OfferedCodeCommands(IOfferedCodeHost host, DocumentStore sto
             return;
         }
 
+        if (editor.State.Version != version)
+        {
+            host.ReportStatus("The document changed. Request formatting again.");
+
+            return;
+        }
+
         List<DocumentEdits> documents = [];
         if (edits.Count > 0)
         {
-            documents.Add(EditsOf(editor.State.Path, edits) with
+            documents.Add(EditsOf(editor.State.Path, edits, version) with
             {
-                Version = editor.State.Version,
                 ExpectedTextHash = ProjectXamlAnalysisCoordinator.TextHash(editor.State.Content)
             });
         }
@@ -129,6 +140,14 @@ public sealed class OfferedCodeCommands(IOfferedCodeHost host, DocumentStore sto
     }
 
     private static string? NameAtCaret(EditorViewModel editor) => ShellViewModel.IdentifierAt(editor.State.Content, editor.State.CaretOffset);
+
+    private Dictionary<string, long> VersionsOfOpenFiles() => store.Documents.ToDictionary(
+        document => document.Path,
+        document => document.Version,
+        StringComparer.OrdinalIgnoreCase);
+
+    private bool HasChangedSince(Dictionary<string, long> versions) =>
+        store.Documents.Any(document => versions.TryGetValue(document.Path, out var version) && version != document.Version);
 
     // A file that is gone by now still has its row, which then says only where the place was.
     private async Task<IReadOnlyList<string>> LinesOfAsync(string path)
@@ -155,8 +174,8 @@ public sealed class OfferedCodeCommands(IOfferedCodeHost host, DocumentStore sto
             : row.WithLine(line, start, name is not null && string.CompareOrdinal(line, start, name, 0, name.Length) == 0 ? name.Length : 0);
     }
 
-    private static DocumentEdits EditsOf(string path, IReadOnlyList<DocumentEdit> edits) =>
-        new(path, 0, [.. edits.Select(edit => new TextEdit(edit.Start, edit.Length, edit.Text))]);
+    private static DocumentEdits EditsOf(string path, IReadOnlyList<DocumentEdit> edits, long version) =>
+        new(path, version, [.. edits.Select(edit => new TextEdit(edit.Start, edit.Length, edit.Text))]);
 
     private static SourceLocation PlaceOf(CodeLocation place) => new(place.Path, 0, 0, place.Line, place.Column);
 }

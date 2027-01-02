@@ -19,6 +19,11 @@ internal sealed class SentTexts(ServerConnection connection, ServerAbilities abi
     public IReadOnlyCollection<SentText> All => _texts.Values;
 
     /// <summary>
+    /// Keeps what the server knows at this moment, to go with a question until its answer has come.
+    /// </summary>
+    public IReadOnlyList<SentText> Remember() => [.. _texts.Values];
+
+    /// <summary>
     /// Finds a file.
     /// </summary>
     /// <param name="path">Its path.</param>

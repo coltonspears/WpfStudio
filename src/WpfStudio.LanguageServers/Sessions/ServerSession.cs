@@ -109,11 +109,16 @@ internal sealed class ServerSession : IServerControl, IDisposable
     }
 
     /// <summary>
-    /// Finds a file that the server knows, and tells it what has changed since.
+    /// Finds a file that the server knows, and tells it what has changed since in any file, because its answers can come from all of them.
     /// </summary>
     /// <param name="path">The file.</param>
     /// <returns>The file with the server. Null when the server doesn't know it.</returns>
-    public KnownText? Find(string path) => Server is { } server && server.Texts.Find(path) is { } text ? new KnownText(server, Sync(server, text)) : null;
+    public KnownText? Find(string path)
+    {
+        SyncAll();
+
+        return Server is { } server && server.Texts.Find(path) is { } text ? new KnownText(server, text) : null;
+    }
 
     /// <summary>
     /// Starts the server again when it runs for another solution than the open one.
@@ -245,15 +250,13 @@ internal sealed class ServerSession : IServerControl, IDisposable
         }
     }
 
-    private SentText Sync(RunningServer server, SentText text)
+    private void Sync(RunningServer server, SentText text)
     {
         var now = server.Texts.Sync(text);
         if (!ReferenceEquals(now, text))
         {
             Tell(server, now);
         }
-
-        return now;
     }
 
     private void Tell(RunningServer server, SentText text) => _messenger.Send(new TextSentMessage(new KnownText(server, text)));
