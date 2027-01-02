@@ -48,15 +48,16 @@ public sealed partial class InstalledExtensionsViewModel : ObservableRecipient, 
     [ObservableProperty]
     public partial string Status { get; private set; } = "";
 
+    // It takes no token, because the command would use it to stop a run that still reads rows, and those would stay unread.
     [RelayCommand(AllowConcurrentExecutions = true)]
-    private async Task RefreshAsync(CancellationToken cancellationToken = default)
+    private async Task RefreshAsync()
     {
         Fill();
         try
         {
             foreach (var item in Items.ToList())
             {
-                await item.InitializeAsync(cancellationToken);
+                await item.InitializeAsync();
             }
         }
         catch (Exception error) when (error is not OperationCanceledException)

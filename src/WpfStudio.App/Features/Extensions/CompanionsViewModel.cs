@@ -108,7 +108,10 @@ public sealed partial class CompanionsViewModel : ObservableRecipient, IRecipien
         Title = message.Companions.Any(companion => companion.IsNeeded) ? $"{message.Extension.Name} needs other extensions" : $"{message.Extension.Name} brings these extensions together";
         Fill();
         IsShown = true;
-        LoadCommand.Execute(null);
+        if (LoadCommand.CanExecute(null))
+        {
+            LoadCommand.Execute(null);
+        }
     }
 
     /// <inheritdoc/>

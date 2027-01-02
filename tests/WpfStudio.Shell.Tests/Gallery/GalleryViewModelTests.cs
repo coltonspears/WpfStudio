@@ -1,9 +1,12 @@
 using Microsoft.Extensions.DependencyInjection;
 using WpfStudio.App.Features.Extensions;
+using WpfStudio.App.Features.Extensions.Messages;
 using WpfStudio.App.Features.Extensions.Pictures;
 using WpfStudio.App.Services;
 using WpfStudio.Core;
 using WpfStudio.Extensions.Gallery;
+using WpfStudio.Extensions.Installed;
+using WpfStudio.Extensions.Packages;
 
 namespace WpfStudio.Shell.Tests.Gallery;
 
@@ -111,6 +114,42 @@ public sealed class GalleryViewModelTests : IDisposable
 
         Assert.Equal("The gallery is closed.", told);
         Assert.Equal("", page.Details.Download.Status);
+    }
+
+    [Fact]
+    public async Task RefreshMayBeginAgainWhileItRuns()
+    {
+        _gallery.Offer("One");
+        await using var services = NewServices();
+        var page = await LoadAsync(services);
+        _gallery.Wait = token => Task.Delay(Timeout.Infinite, token);
+        var first = page.RefreshCommand.ExecuteAsync(null);
+        _gallery.Wait = _ => Task.CompletedTask;
+        _gallery.Offer("Two");
+
+        await page.RefreshCommand.ExecuteAsync(null);
+        await first;
+
+        Assert.Equal("2 extensions", page.Status);
+    }
+
+    [Fact]
+    public async Task PackShownTwiceAsksTheGalleriesOnce()
+    {
+        _gallery.Offer("One");
+        await using var services = NewServices();
+        var companions = services.GetRequiredService<CompanionsViewModel>();
+        var answer = new TaskCompletionSource();
+        _gallery.Wait = _ => answer.Task;
+        var pack = new InstalledExtension("Pack", "1.0", "Pack", "Somebody", "", _data.FullName);
+
+        companions.Receive(new ShowCompanionsMessage(pack, []));
+        companions.Receive(new ShowCompanionsMessage(pack, [new Companion("One", "The first")]));
+        answer.SetResult();
+        await (companions.LoadCommand.ExecutionTask ?? Task.CompletedTask);
+
+        Assert.Equal(1, _gallery.Listings);
+        Assert.True(Assert.Single(companions.Rows).CanDownload);
     }
 
     private static IEnumerable<string> NamesIn(GalleryViewModel page) => page.Rows.Select(row => row.Extension.Name);

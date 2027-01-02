@@ -104,7 +104,7 @@ public sealed partial class ExtensionPaneViewModel : ObservableObject
         Status = $"{pane.Owner} has not opened this pane yet.";
         if (IsShown)
         {
-            OpenCommand.Execute(null);
+            OpenOnce();
         }
     }
 
@@ -121,6 +121,15 @@ public sealed partial class ExtensionPaneViewModel : ObservableObject
         }
 
         if (value)
+        {
+            OpenOnce();
+        }
+    }
+
+    // A command that is run again stops its first run, and the extension would have to begin anew.
+    private void OpenOnce()
+    {
+        if (OpenCommand.CanExecute(null))
         {
             OpenCommand.Execute(null);
         }

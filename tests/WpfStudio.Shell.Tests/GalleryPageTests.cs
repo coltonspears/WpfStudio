@@ -92,6 +92,27 @@ public sealed class GalleryPageTests : IDisposable
         Assert.Null(await services.GetRequiredService<IExtensionInstaller>().CheckAgainAsync(row.Extension));
     }
 
+    [Fact]
+    public async Task InstalledExtensionsAreAllReadWhenTheListIsRefreshedTwice()
+    {
+        await using var services = NewServices(new GalleryListing([], []));
+        var store = services.GetRequiredService<IExtensionStore>();
+        foreach (var name in new[] { "First", "Second", "Third" })
+        {
+            var file = Path.Combine(_data.FullName, $"{name}.vsix");
+            await File.WriteAllBytesAsync(file, NewPackage(name, """{ "extensions": [{ "vsixId": "Two", "name": "The second" }] }"""));
+            await store.InstallAsync(file, new InstallOptions { Compatibility = "Old words.", CheckedAgainst = "older" });
+        }
+
+        var installed = services.GetRequiredService<InstalledExtensionsViewModel>();
+
+        await Task.WhenAll(installed.RefreshCommand.ExecuteAsync(null), installed.RefreshCommand.ExecuteAsync(null));
+
+        Assert.Equal(3, installed.Items.Count);
+        Assert.All(installed.Items, row => Assert.True(row.HasCompanions));
+        Assert.Equal("", installed.Status);
+    }
+
     private static GalleryOffer NewOffer(string name) =>
         new(new FakeGallery(), new GalleryExtension(name, name, "Somebody", "1.0", new Uri("https://gallery.test/package.vsix")));
 

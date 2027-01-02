@@ -108,7 +108,11 @@ public sealed partial class GalleryViewModel : ObservableRecipient, IRecipient<E
             ShowCount();
             Selected ??= Rows.FirstOrDefault();
         }
-        catch (Exception error) when (error is not OperationCanceledException)
+        catch (OperationCanceledException)
+        {
+            // The galleries have changed in the meantime, and it began again.
+        }
+        catch (Exception error)
         {
             Status = error.Message;
         }

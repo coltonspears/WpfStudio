@@ -17,6 +17,10 @@ internal sealed class FakeGallery : IExtensionGallery, IGalleryCatalog
 
     public List<string> Asked { get; } = [];
 
+    public Func<CancellationToken, Task> Wait { get; set; } = _ => Task.CompletedTask;
+
+    public int Listings { get; private set; }
+
     public IReadOnlyList<IExtensionGallery> Galleries => [this];
 
     public IReadOnlyList<GallerySource> Added => [];
@@ -47,5 +51,11 @@ internal sealed class FakeGallery : IExtensionGallery, IGalleryCatalog
     Task<IReadOnlyList<GalleryExtension>> IExtensionGallery.ListAsync(CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<GalleryExtension>>([.. _offers.Select(offer => offer.Extension)]);
 
-    Task<GalleryListing> IGalleryCatalog.ListAsync(CancellationToken cancellationToken) => Task.FromResult(new GalleryListing(_offers, []));
+    async Task<GalleryListing> IGalleryCatalog.ListAsync(CancellationToken cancellationToken)
+    {
+        Listings++;
+        await Wait(cancellationToken);
+
+        return new GalleryListing(_offers, []);
+    }
 }

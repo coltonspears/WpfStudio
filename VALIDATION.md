@@ -31,10 +31,16 @@ What is built and what isn't is in [the plan](docs/vsix-support-plan.md#where-it
 
 **Packages for authors.** `WpfStudio.Extensibility` and `WpfStudio.Bridge` were packed, and a new project that knows nothing but the package builds a `.vsix` that the report calls good. Neither is on nuget.org.
 
-**Tests.** 14,105 tests in fourteen projects, 742 of them for extensions, 157 of them with the real window. One is skipped, because it needs the .NET SDK 8. All others pass. The first full run had three failures:
+**Tests.** 14,124 tests in fourteen projects, 754 of them for extensions, 157 of them with the real window. One is skipped, because it needs the .NET SDK 8. All others pass. The first full run had three failures:
 
 - **One was a fault, now fixed.** An extension's picture of a module led to an icon that WpfStudio doesn't have. `ExtensionIconTests` found it.
 - **Two came from the load of several suites at once.** One waits for the background worker, the other for the compiler. They passed alone, three and five times in a row, and then in their whole suites.
+
+After the first review of the pull request, the Shell, Extensions and App suites ran again in full, and a Release build. The other projects didn't change and weren't run again. The review and that run led to these changes, each with tests that fail without it:
+
+- **Changes for an earlier text are dropped.** Formatting, renaming and a language server's own edits are no longer made in a text that was typed in meanwhile (`WorkspaceEditTests`, `OtherLanguageTests`).
+- **Lists of extensions can be refreshed while they load.** The cancelled first run came out as an unexpected error, and in a test it ended the whole process (`GalleryPageTests`, `GalleryViewModelTests`). A pane that is shown again while it opens is made once (`ExtensionPaneTests`).
+- **One test outside this work failed once.** `DocumentPreviewTests.ATableSaysWhatIsWrongWithIt` reads a text that another thread sets just after the table it waits for. In the IDE both are set on the same thread.
 
 **The release.** `tools/Publish.ps1` ran to its end in a copy of the repository, without its tests and without downloading anything. The published program passes `tools/Smoke-Portable.ps1`. With the eleven extensions it starts them all, and shows File Explorer's folder, the colored braces, the clock, CodeShot's pane and a running F# session.
 
