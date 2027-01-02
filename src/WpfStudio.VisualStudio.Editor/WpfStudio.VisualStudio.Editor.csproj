@@ -1,0 +1,68 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The editor's types that Visual Studio extensions ask for: Microsoft's own source for most of them, and the view for WPF, which was
+       never published, as types of ours in this folder. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>Microsoft.VisualStudio.Text</RootNamespace>
+    <EditorSource>$(MSBuildThisFileDirectory)..\..\third_party\vs-editor-api\</EditorSource>
+    <!-- Almost everything here is somebody else's code, which stays as it is. So our rules, and the compiler's advice on it, are off. -->
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RunAnalyzers>false</RunAnalyzers>
+    <EnforceCodeStyleInBuild>false</EnforceCodeStyleInBuild>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <WarningLevel>0</WarningLevel>
+    <NoWarn>$(NoWarn);CS0618;CS0612;SYSLIB0050;SYSLIB0051</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="$(EditorSource)**\*.cs" LinkBase="vs-editor-api" />
+
+    <!-- The published source has an older form of these than the SDKs that extensions are built with. Ours are in the CodeLens folder. -->
+    <Compile Remove="$(EditorSource)**\CodeLens\Remoting\IAsyncCodeLensDataPoint.cs" />
+    <Compile Remove="$(EditorSource)**\CodeLens\Remoting\IAsyncCodeLensDataPointProvider.cs" />
+    <Compile Remove="$(EditorSource)**\CodeLens\Remoting\ICodeLensCallbackService.cs" />
+    <Compile Remove="$(EditorSource)**\CodeLens\Remoting\DataModels\CodeLensDetailsDescriptor.cs" />
+
+    <!-- The published source has moved most of these settings to another class than the one where extensions look for them. Ours are in the Editor\ViewOptions folder. -->
+    <Compile Remove="$(EditorSource)**\TextUIWpf\EditorOptions\WpfViewOptions.cs" />
+  </ItemGroup>
+
+  <!-- Each class of texts looks for its resource by this name. -->
+  <ItemGroup>
+    <EmbeddedResource Include="$(EditorSource)Core\Impl\ContentType\Strings.resx" ManifestResourceName="Microsoft.VisualStudio.CoreUtilityImplementation.ContentType.Strings" />
+    <EmbeddedResource Include="$(EditorSource)Language\Impl\Language\Strings.resx" ManifestResourceName="Microsoft.VisualStudio.Language.Intellisense.Implementation.Strings" />
+    <EmbeddedResource Include="$(EditorSource)Text\Def\TextData\Strings.resx" ManifestResourceName="Microsoft.VisualStudio.Text.Strings" />
+    <EmbeddedResource Include="$(EditorSource)Text\Impl\BraceCompletion\Strings.resx" ManifestResourceName="Microsoft.VisualStudio.Text.BraceCompletion.Implementation.Strings" />
+    <EmbeddedResource Include="$(EditorSource)Text\Impl\ClassificationType\Strings.resx" ManifestResourceName="Microsoft.VisualStudio.Logic.Text.Classification.LookUp.Implementation.Strings" />
+    <EmbeddedResource Include="$(EditorSource)Text\Impl\Commanding\CommandingStrings.resx" ManifestResourceName="Microsoft.VisualStudio.UI.Text.Commanding.Implementation.CommandingStrings" />
+    <EmbeddedResource Include="$(EditorSource)Text\Impl\EditorOperations\Strings.resx" ManifestResourceName="Microsoft.VisualStudio.UI.Text.EditorOperations.Implementation.Strings" />
+    <EmbeddedResource Include="$(EditorSource)Text\Impl\EditorPrimitives\Strings.resx" ManifestResourceName="Microsoft.VisualStudio.UI.Text.EditorPrimitives.Implementation.Strings" />
+    <EmbeddedResource Include="$(EditorSource)Text\Impl\TextBufferUndoManager\Strings.resx" ManifestResourceName="Microsoft.VisualStudio.Logic.Text.BufferUndoManager.Implementation.Strings" />
+    <EmbeddedResource Include="$(EditorSource)Text\Impl\TextModel\Strings.resx" ManifestResourceName="Microsoft.VisualStudio.Text.Implementation.Strings" />
+    <EmbeddedResource Include="$(EditorSource)Text\Impl\XPlat\MultiCaretImpl\Strings.resx" ManifestResourceName="Microsoft.VisualStudio.Text.MultiSelection.Implementation.Strings" />
+    <EmbeddedResource Include="$(EditorSource)Text\Util\TextUIUtil\Strings.resx" ManifestResourceName="Microsoft.VisualStudio.Text.UI.Utilities.Strings" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.VisualStudio.Threading.Only" Version="18.7.23" />
+    <PackageReference Include="Microsoft.VisualStudio.Validation" Version="17.13.22" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+    <PackageReference Include="StreamJsonRpc" Version="2.26.150" />
+    <PackageReference Include="System.ComponentModel.Composition" Version="10.0.12" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\WpfStudio.VisualStudio.Compat\WpfStudio.VisualStudio.Compat.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="WpfStudio.Extensions.Host" />
+    <InternalsVisibleTo Include="WpfStudio.Extensions.Tests" />
+  </ItemGroup>
+
+</Project>

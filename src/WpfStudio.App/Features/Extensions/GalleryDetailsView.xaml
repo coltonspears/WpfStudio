@@ -1,0 +1,39 @@
+<UserControl x:Class="WpfStudio.App.Features.Extensions.GalleryDetailsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:WpfStudio.App.Features.Extensions">
+    <Border Background="{DynamicResource EditorBrush}"
+            BorderBrush="{DynamicResource BorderBrush}"
+            BorderThickness="1"
+            CornerRadius="10">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition />
+            </Grid.RowDefinitions>
+
+            <!-- Extension and what to do with it -->
+            <local:GalleryHeaderView Grid.Row="0"
+                                     Margin="20,20,20,10" />
+
+            <!-- More about it -->
+            <TabControl Grid.Row="1"
+                        Margin="20,0,6,6">
+                <TabItem Header="Overview">
+                    <local:GalleryOverviewView />
+                </TabItem>
+                <TabItem Header="Licence">
+                    <TextBox Margin="0,8,0,0"
+                             AutomationProperties.Name="Licence"
+                             Background="Transparent"
+                             BorderThickness="0"
+                             FontSize="12"
+                             IsReadOnly="True"
+                             Text="{Binding Details.License, Mode=OneWay}"
+                             TextWrapping="Wrap"
+                             VerticalScrollBarVisibility="Auto" />
+                </TabItem>
+            </TabControl>
+        </Grid>
+    </Border>
+</UserControl>

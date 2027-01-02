@@ -94,7 +94,20 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
     [ObservableProperty, NotifyPropertyChangedFor(nameof(CanDetach)), NotifyCanExecuteChangedFor(nameof(DetachCommand))]
     public partial bool IsActive { get; set; }
     public bool CanDetach => IsActive && session.CanDetach;
+
+    /// <summary>
+    /// The process that is debugged. Null while there is none.
+    /// </summary>
+    [ObservableProperty]
+    public partial int? DebuggedProcessId { get; private set; }
+
     [ObservableProperty] public partial bool IsStopped { get; set; }
+
+    /// <summary>
+    /// Why the program stopped last, as the debug adapter says it, such as <c>breakpoint</c>, <c>step</c> or <c>exception</c>.
+    /// </summary>
+    public string StopReason { get; private set; } = "";
+
     partial void OnIsStoppedChanged(bool value)
     {
         messenger.Send(new DebuggerStateMessage(value));
@@ -176,6 +189,13 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
         var ends = sessionEnds;
         try { await session.AttachAsync(processId, StartingBreakpoints(), BreakOnThrown, cancellationToken); }
         catch { Status = "Not attached"; IsActive = false; throw; }
+
+        // The program may have ended meanwhile.
+        if (ends == sessionEnds)
+        {
+            DebuggedProcessId = processId;
+        }
+
         await EnterRunningAsync(ends);
     }
     /// <summary>The adapter accepted the start, but a program that exits at once may already have ended the session, and nothing here may reopen it.</summary>
@@ -294,7 +314,11 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
     {
         // Every other event, above all each line of the program's output, which the output buffer already batches,
         // would only queue an empty operation on the UI thread.
-        if (message.Name is not ("stopped" or "continued" or "terminated" or "exited" or "breakpoint" or "module" or "capabilities")) return;
+        if (message.Name is not ("stopped" or "continued" or "terminated" or "exited" or "breakpoint" or "module" or "capabilities" or "process"))
+        {
+            return;
+        }
+
         dispatcher.Post(() => ApplyDebugEvent(message));
     }
     private void ApplyDebugEvent(DebugEvent message)
@@ -319,6 +343,10 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
         }
         else if (message.Name == "module" && DapMessages.Module(message.Body) is { } module) ApplyModule(module);
         else if (message.Name == "capabilities") ApplyCapabilities(message.Body);
+        else if (message.Name == "process")
+        {
+            DebuggedProcessId = DapMessages.ProcessId(message.Body);
+        }
     }
 
     /// <summary>A new module is added, a changed one replaces the row with its id, and a removed one goes.</summary>
@@ -355,8 +383,14 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
 
     private void EnterStopped(DapStopped stopped)
     {
-        IsActive = true; IsStopped = true; threadId = stopped.ThreadId; stopVersion++; pauses++;
-        Status = "Paused · " + (stopped.Reason ?? "breakpoint");
+        // Before IsStopped, because those who hear of that read the stopped thread at once.
+        threadId = stopped.ThreadId;
+        StopReason = stopped.Reason ?? "breakpoint";
+        stopVersion++;
+        pauses++;
+        IsActive = true;
+        IsStopped = true;
+        Status = "Paused · " + StopReason;
         EndRunToCursor(stopped);
         if (stopped.Reason != "exception") ExceptionReport = null;
         _ = GuardAsync(async () =>
@@ -500,7 +534,27 @@ public sealed partial class DebuggerViewModel : ObservableObject, IAsyncDisposab
     }
     /// <summary>Empties the watches and supersedes any refresh still awaiting the adapter, whose answers would land on top of the newer rows.</summary>
     private int ResetWatchRows() { Watches.Clear(); return ++watchRefresh; }
-    private void EndSession() { sessionEnds++; runToCursor.Finish(); changesWhileApplying.Clear(); IsActive = false; IsStopped = false; Status = "Session ended"; store.MarkPending(); programTexts.Clear(); stopVersion++; SelectedThread = null; SelectedFrame = null; Threads.Clear(); Frames.Clear(); StackRows.Clear(); ForgetLocals(); }
+
+    private void EndSession()
+    {
+        sessionEnds++;
+        runToCursor.Finish();
+        changesWhileApplying.Clear();
+        IsActive = false;
+        DebuggedProcessId = null;
+        IsStopped = false;
+        Status = "Session ended";
+        store.MarkPending();
+        programTexts.Clear();
+        stopVersion++;
+        SelectedThread = null;
+        SelectedFrame = null;
+        Threads.Clear();
+        Frames.Clear();
+        StackRows.Clear();
+        ForgetLocals();
+    }
+
     // The session is torn down as well: left active after its adapter crashed or sent an unreadable frame, it would refuse
     // every later launch with "Stop the active debugging session first", and could leave the program frozen at a breakpoint.
     private void OnError(string value) => dispatcher.Post(() => { Error = value; EndSession(); session.DisposeAsync().AsTask().Forget(); });

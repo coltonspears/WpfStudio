@@ -25,6 +25,21 @@ public sealed class BranchStatusTests
     }
 
     [Fact]
+    public async Task TheRepositoryIsKnownWithoutTheGitPaneBeingLoaded()
+    {
+        using var f = await Fixture.CreateAsync();
+
+        await f.OpenAsync();
+        var opened = f.Status.RepositoryRoot;
+        f.Status.WorkspaceChanged(null);
+
+        Assert.NotNull(opened);
+        Assert.True(Path.Exists(Path.Combine(opened, ".git")));
+        Assert.Null(f.Status.RepositoryRoot);
+        Assert.Equal(0, f.Loads);
+    }
+
+    [Fact]
     public async Task OutsideARepositoryThereIsNoBranch()
     {
         using var f = await Fixture.CreateAsync();

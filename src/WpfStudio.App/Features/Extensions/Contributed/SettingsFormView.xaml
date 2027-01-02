@@ -1,0 +1,85 @@
+<UserControl x:Class="WpfStudio.App.Features.Extensions.Contributed.SettingsFormView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:settings="clr-namespace:WpfStudio.Extensibility.Contributions.Settings;assembly=WpfStudio.Extensibility"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=settings:SettingsForm}">
+  <UserControl.Resources>
+    <!-- On or off -->
+    <DataTemplate DataType="{x:Type settings:SwitchSetting}">
+      <CheckBox IsChecked="{Binding IsOn}"
+                IsEnabled="{Binding CanChange}"
+                AutomationProperties.Name="{Binding Name}" />
+    </DataTemplate>
+
+    <!-- One of a few -->
+    <DataTemplate DataType="{x:Type settings:ChoiceSetting}">
+      <ComboBox Width="220"
+                ItemsSource="{Binding Choices}"
+                SelectedItem="{Binding Text}"
+                IsEnabled="{Binding CanChange}"
+                AutomationProperties.Name="{Binding Name}" />
+    </DataTemplate>
+
+    <!-- Typed -->
+    <DataTemplate DataType="{x:Type settings:TextSetting}">
+      <TextBox Width="220"
+               Text="{Binding Text, UpdateSourceTrigger=LostFocus}"
+               IsEnabled="{Binding CanChange}"
+               AutomationProperties.Name="{Binding Name}" />
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <!-- Groups -->
+  <ItemsControl ItemsSource="{Binding Groups}"
+                Focusable="False">
+    <ItemsControl.ItemTemplate>
+      <DataTemplate>
+        <StackPanel Margin="0,0,0,18">
+          <TextBlock Margin="0,0,0,8"
+                     Text="{Binding Title}"
+                     FontWeight="SemiBold" />
+
+          <!-- Settings of a group -->
+          <ItemsControl ItemsSource="{Binding Settings}"
+                        Focusable="False">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Grid Margin="0,0,0,12">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="16" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+
+                  <!-- Name and detail -->
+                  <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Name}"
+                               TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding Detail}"
+                               TextWrapping="Wrap"
+                               FontSize="11.5"
+                               Foreground="{DynamicResource MutedBrush}"
+                               Visibility="{Binding Detail, Converter={StaticResource Presence}}" />
+                    <TextBlock Text="{Binding Problem}"
+                               TextWrapping="Wrap"
+                               FontSize="11.5"
+                               Foreground="{DynamicResource DangerBrush}"
+                               Visibility="{Binding Problem, Converter={StaticResource Presence}}" />
+                  </StackPanel>
+
+                  <!-- Value -->
+                  <ContentPresenter Grid.Column="2"
+                                    VerticalAlignment="Center"
+                                    Content="{Binding}" />
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </DataTemplate>
+    </ItemsControl.ItemTemplate>
+  </ItemsControl>
+</UserControl>

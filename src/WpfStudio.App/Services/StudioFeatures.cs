@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.Messaging;
 using WpfStudio.App.Features.Agents;
 using WpfStudio.App.Features.Api;
 using WpfStudio.App.Features.DevOps;
+using WpfStudio.App.Features.Extensions;
 using WpfStudio.App.Features.Git;
 using WpfStudio.App.Features.Packages;
 using WpfStudio.Contracts;
@@ -48,11 +49,12 @@ public sealed class StudioFeatures : IDisposable
     private IStudioToolsHost? _host;
     private bool _disposed;
     public StudioFeatures(INuGetPackageService packages, GitService git, CodingAgentsViewModel codingAgents, ApiClientViewModel apiClient, IUserDialogService dialogs, IDesktopService desktop, IMessenger messenger,
-        IDevOpsCredentials devOpsCredentials, DevOpsProviderFactory devOpsProviders, IClipboardService clipboard)
+        IDevOpsCredentials devOpsCredentials, DevOpsProviderFactory devOpsProviders, IClipboardService clipboard, ExtensionsViewModel extensions)
     {
         _messenger = messenger;
         CodingAgents = codingAgents;
         ApiClient = apiClient;
+        Extensions = extensions;
         GitService = git;
         Packages = new(packages, dialogs, () => Git?.IsBusy == true ? Task.FromException<bool>(new InvalidOperationException("Wait for the Git operation to finish.")) : Host.SaveBeforeMutationAsync(), () => Host.WorkspaceChangedAsync(),
             (title, changes, warnings) => Host.ReviewChangesAsync(title, changes, warnings), desktop);
@@ -84,6 +86,12 @@ public sealed class StudioFeatures : IDisposable
     public CodingAgentsViewModel CodingAgents { get; }
     /// <summary>The API client and model generator. The container disposes it, saving its open tabs.</summary>
     public ApiClientViewModel ApiClient { get; }
+
+    /// <summary>
+    /// Visual Studio extensions: the galleries and what is installed.
+    /// </summary>
+    public ExtensionsViewModel Extensions { get; }
+
     public void Dispose()
     {
         if (_disposed) return;

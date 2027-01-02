@@ -6,6 +6,7 @@ using WpfStudio.Core.Documents;
 using WpfStudio.Core.IO;
 using WpfStudio.Core.Projects;
 using WpfStudio.Core.Wpf;
+using WpfStudio.Extensions.Templates;
 
 namespace WpfStudio.App.Features.Workbench;
 
@@ -78,7 +79,7 @@ public sealed partial class SolutionExplorerViewModel
         var frameworks = DotNetTemplates.TargetFrameworks(sdks, runtimes);
         var boundary = new WorkspaceBoundary([solutionDirectory]);
         NewProjectForm? form = null;
-        form = new NewProjectForm("New project", $"The project is created with dotnet new and added to {Path.GetFileName(solution)}.", templates, frameworks, solutionDirectory,
+        form = new NewProjectForm("New project", $"The project is created with dotnet new and added to {Path.GetFileName(solution)}.", OfferedTemplates.ProjectsWith(templates), frameworks, solutionDirectory,
             (name, location) => NewProjectProblem(name.Trim(), location, boundary),
             location => host.Files.OpenFolderAsync("Choose where the project goes", location),
             () => _host.GuardAsync(() => CreateProjectAsync(solution, form!)), () => Form = null);
@@ -117,6 +118,13 @@ public sealed partial class SolutionExplorerViewModel
         var folder = Path.Combine(form.Location, name);
         var solutionDirectory = Path.GetDirectoryName(solution)!;
         RequireSavedBeforeDotNet(solution);
+        if (template is ExtensionProjectTemplate { Template: var own })
+        {
+            await CreateProjectFromTemplateAsync(own, folder, name);
+
+            return;
+        }
+
         _host.ReportStatus($"Creating {name}…");
         await host.RunDotNetAsync($"New project {name}", DotNetTemplates.NewProjectArguments(template.ShortName, name, folder, form.Framework), solutionDirectory);
         var projectPath = Directory.EnumerateFiles(folder, "*.csproj").FirstOrDefault() ?? throw new InvalidOperationException($"dotnet new did not create a project in {folder}. See Output.");
@@ -125,6 +133,22 @@ public sealed partial class SolutionExplorerViewModel
         await host.ReloadWorkspaceAsync();
         SelectProject(projectPath);
         _host.ReportStatus($"Created {name} and added it to the solution");
+    }
+
+    private async Task CreateProjectFromTemplateAsync(ExtensionTemplate template, string folder, string name)
+    {
+        _host.ReportStatus($"Creating {name}…");
+        var made = await OfferedTemplates.MakeProjectAsync(template, folder, name);
+        Form = null;
+        if (made.Count == 0)
+        {
+            _host.ReportStatus("Nothing was created");
+
+            return;
+        }
+
+        SelectProject(made[0]);
+        _host.ReportStatus($"Created {string.Join(", ", made.Select(Path.GetFileNameWithoutExtension))} and added it to the solution");
     }
 
     /// <summary>Add › Existing project: a project file anywhere, added to the solution as it is.</summary>

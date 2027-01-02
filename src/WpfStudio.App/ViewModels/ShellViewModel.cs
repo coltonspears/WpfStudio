@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using WpfStudio.App.Controls.Editor;
 using WpfStudio.App.Features.Documents;
+using WpfStudio.App.Features.Extensions.Explorer;
 using WpfStudio.App.Features.Output;
 using WpfStudio.App.Services;
 using WpfStudio.App.Features.Workbench;
@@ -58,6 +59,8 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         Theme.Apply(ThemeName);
         Designer.AttachSourceHost(this);
         _agents = tools.Agents; Agents = tools.Agents.Settings;
+        Keymap = ConnectKeymap(tools.Keymap);
+        OfferedCode = new(this, store);
         PerformanceProfiler.AttachHost(this); tools.Agents.Host.Attach(this);
         TaskList = new(this, tools.Tasks, messenger); FileGroups = new(this, tools.FileGroups, messenger); Problems = new(this, Diagnostics); ProjectErrors = new(_workspace, dispatcher, RefreshEditorDiagnostics, _lifetime.Token); ExternalChanges = new(this, store, dispatcher, tools.WatchOpenDocuments);
         Palette = new(this); ChangeReview = new(this, dispatcher); _verifiedEdits = new(this, store, _edits);
@@ -307,7 +310,16 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         }
     }
     [RelayCommand] private Task RestartWorkspaceAsync() => GuardAsync(async () => { Workspace = await _workspace.RestartAsync(_lifetime.Token); Status = "Language service restarted"; });
-    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanRunWorkspaceOperation))] private Task ReloadWorkspaceAsync(CancellationToken cancel) => GuardAsync(() => WorkspaceLifecycle.ReloadWorkspaceAsync(cancel));
+    [RelayCommand(IncludeCancelCommand = true, CanExecute = nameof(CanRunWorkspaceOperation))]
+    private Task ReloadWorkspaceAsync(CancellationToken cancel) => GuardAsync(async () =>
+    {
+        await WorkspaceLifecycle.ReloadWorkspaceAsync(cancel);
+        if (Explorer.Added is { } added)
+        {
+            await added.RefreshAsync(cancel);
+        }
+    });
+
     private Task RefreshLaunchChoicesAsync() => BuildAndLaunch.RefreshLaunchChoicesAsync();
     [RelayCommand] private Task OpenNodeAsync(ExplorerNode? node) => node switch
     {
@@ -315,11 +327,23 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         null or { IsFolder: true } => Task.CompletedTask,
         _ => GuardAsync(() => OpenDocumentAsync(node.Path))
     };
-    /// <summary>A click on a file, where the user has asked for it to show the file. The next click does not wait for the file of this one.</summary>
+    /// <summary>
+    /// A click on a file, or on the row of an extension that is like one, where the user has asked for it to show the file. The next click
+    /// does not wait for the file of this one.
+    /// </summary>
     [RelayCommand(AllowConcurrentExecutions = true)]
-    private Task PreviewNodeAsync(ExplorerNode? node) => Editor.PreviewOnClick && node is { Kind: ExplorerNodeKind.File, IsFolder: false }
-        ? GuardAsync(() => DocumentSessions.PreviewDocumentAsync(node.Path))
-        : Task.CompletedTask;
+    private Task PreviewNodeAsync(object? row)
+    {
+        if (!Editor.PreviewOnClick)
+        {
+            return Task.CompletedTask;
+        }
+
+        (row as EntryRow)?.Preview();
+
+        return row is ExplorerNode { Kind: ExplorerNodeKind.File, IsFolder: false } file ? GuardAsync(() => DocumentSessions.PreviewDocumentAsync(file.Path)) : Task.CompletedTask;
+    }
+
     /// <summary>A package opens the package manager for its project and a project reference opens that project file. Assemblies and frameworks have no source to open.</summary>
     private async Task OpenDependencyAsync(ExplorerNode node)
     {
@@ -360,6 +384,7 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
         // A build or task prints what is listed here already, but without its offsets or project.
         var known = live.Select(PlaceOf).ToHashSet();
         Diagnostics.ReplaceAll(live.Concat(XamlAnalysis.CurrentProjectDiagnostics()).Concat(CurrentWpfIndexDiagnostics())
+            .Concat(Features.Extensions.Added.Problems.All)
             .Concat(BuildAndLaunch.BuildDiagnostics.Concat(Tasks.Diagnostics).Where(diagnostic => !known.Contains(PlaceOf(diagnostic)))).Distinct());
         Problems.Refresh();
         RefreshWpfIssues();
@@ -626,7 +651,8 @@ public sealed partial class ShellViewModel : ObservableObject, IAsyncDisposable
     }
     [RelayCommand] private void QuickOpen() => Palette.OpenFiles();
     [RelayCommand] private void CommandPalette() => Palette.OpenCommands();
-    [RelayCommand] private void ToggleTheme() => ThemeName = ThemeName == "Dark" ? "Light" : "Dark";
+    [RelayCommand]
+    private void ToggleTheme() => ThemeName = Theme.Palette.IsLight ? "Dark" : "Light";
     [RelayCommand] private void ShowTool(string? name)
     {
         if (name == Workbenches.Packages) OpenPackagesCommand.ExecuteAsync(null).Forget(ReportBackgroundFault);

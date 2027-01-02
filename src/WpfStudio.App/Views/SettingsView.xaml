@@ -4,6 +4,7 @@
              xmlns:c="clr-namespace:WpfStudio.App.Controls"
              xmlns:fonts="clr-namespace:WpfStudio.App.Features.EditorFonts"
              xmlns:svc="clr-namespace:WpfStudio.App.Services"
+             xmlns:contributed="clr-namespace:WpfStudio.App.Features.Extensions.Contributed"
              xmlns:vm="clr-namespace:WpfStudio.App.ViewModels"
              xmlns:b="clr-namespace:WpfStudio.App.Behaviors"
              xmlns:views="clr-namespace:WpfStudio.App.Views"
@@ -110,6 +111,8 @@
             <ListBoxItem Tag="{x:Static vm:ShellViewModel.McpAccessPage}" c:Ui.Icon="Toggle" Content="Permissions" ContentTemplate="{StaticResource NavEntry}" ToolTip="Whether agents may only read, or also control the IDE, build, test and start programs" />
             <ListBoxItem Tag="{x:Static vm:ShellViewModel.McpToolsPage}" c:Ui.Icon="Build" Content="Tools" ContentTemplate="{StaticResource NavEntry}" ToolTip="Every tool an agent is offered, what it does and the permission it needs" />
             <ListBoxItem Tag="{x:Static vm:ShellViewModel.McpActivityPage}" c:Ui.Icon="Clock" Content="Activity" ContentTemplate="{StaticResource NavEntry}" ToolTip="What agents called, how long it took and what failed" />
+            <ListBoxItem Style="{StaticResource NavHeading}" Content="EXTENSIONS" />
+            <ListBoxItem Tag="{x:Static vm:ShellViewModel.ExtensionsPage}" c:Ui.Icon="Plug" Content="Extension settings" ContentTemplate="{StaticResource NavEntry}" ToolTip="The settings of the installed extensions" />
             <ListBoxItem Style="{StaticResource NavHeading}" Content="LAB" />
             <ListBoxItem Tag="{x:Static vm:ShellViewModel.ExperimentalPage}" c:Ui.Icon="Flask" Content="Experimental" ContentTemplate="{StaticResource NavEntry}" ToolTip="Features still being evaluated" />
           </ListBox>
@@ -180,6 +183,9 @@
               </StackPanel>
             </RadioButton>
           </UniformGrid>
+          <themes:ExtensionThemesView xmlns:themes="clr-namespace:WpfStudio.App.Features.Extensions.Themes"
+                                      DataContext="{Binding Features.Extensions.Added.Themes}"
+                                      Visibility="{Binding HasItems, Converter={StaticResource SettingsBoolVisibility}}" />
           <wl:WindowLayoutSettingsView xmlns:wl="clr-namespace:WpfStudio.App.Features.WindowLayouts" DataContext="{Binding WindowLayouts}" />
           <Border Style="{StaticResource Card}" Background="{DynamicResource AccentSoftBrush}" BorderThickness="0">
             <DockPanel>
@@ -668,6 +674,15 @@
       <ScrollViewer VerticalScrollBarVisibility="Auto" views:SettingsSearch.Page="{x:Static vm:ShellViewModel.McpActivityPage}" Visibility="{Binding SettingsPage, Converter={StaticResource EqualsVisibility}, ConverterParameter={x:Static vm:ShellViewModel.McpActivityPage}}">
         <agents:McpActivitySettings DataContext="{Binding Agents}" />
       </ScrollViewer>
+
+      <!-- ================================================== Extension settings -->
+      <ContentControl Content="{Binding Features.Extensions.Added.Options}" Focusable="False" IsTabStop="False" views:SettingsSearch.Page="{x:Static vm:ShellViewModel.ExtensionsPage}" Visibility="{Binding SettingsPage, Converter={StaticResource EqualsVisibility}, ConverterParameter={x:Static vm:ShellViewModel.ExtensionsPage}, FallbackValue=Collapsed}">
+        <ContentControl.ContentTemplate>
+          <DataTemplate>
+            <contributed:ExtensionOptionsView />
+          </DataTemplate>
+        </ContentControl.ContentTemplate>
+      </ContentControl>
 
       <!-- ================================================== Experimental -->
       <!-- A template, because a collapsed control is never measured: nothing here is built, and no model catalog is read, until the page is first shown. The fallback keeps it collapsed on the first layout pass, before the binding attaches. -->

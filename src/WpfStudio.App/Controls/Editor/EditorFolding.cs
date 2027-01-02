@@ -11,6 +11,7 @@ using ICSharpCode.AvalonEdit.Rendering;
 using WpfStudio.App.ViewModels;
 using WpfStudio.Core.Documents;
 using WpfStudio.Core.Text;
+using WpfStudio.Extensibility.Languages.Regions;
 
 namespace WpfStudio.App.Controls.Editor;
 
@@ -46,7 +47,11 @@ internal sealed class EditorFolding
     public void Install()
     {
         if (_owner.ViewModel?.Preferences is { ShowFolding: false } || _manager is not null) return;
-        if (_owner.ViewModel is not { } vm || (vm.State.Extension is not (".cs" or ".sln") && !vm.FileType.IsXml)) return;
+        if (_owner.ViewModel is not { } vm || !FoldsItself(vm) && OfferedRegions(vm).Count == 0)
+        {
+            return;
+        }
+
         _manager = FoldingManager.Install(_owner.TextArea);
         InstallVisuals(_manager);
         Update();
@@ -75,17 +80,77 @@ internal sealed class EditorFolding
     /// </summary>
     public void Refresh() => Update();
 
+    /// <summary>
+    /// Takes over what extensions say can be folded, which may be the first thing to fold in this file.
+    /// </summary>
+    public void OnRegionsOffered()
+    {
+        if (_manager is null)
+        {
+            Install();
+        }
+        else
+        {
+            ScheduleUpdate();
+        }
+    }
+
+    private static bool FoldsItself(EditorViewModel file) => file.State.Extension is ".cs" or ".sln" || file.FileType.IsXml;
+
+    private static IReadOnlyList<CodeRegion> OfferedRegions(EditorViewModel file) => file.CodeHelp?.FindRegions(file.State.Path) ?? [];
+
     private void Update()
     {
         _timer.Stop();
         if (_manager is null || _owner.ViewModel is not { } vm) return;
         if (_owner.Document.TextLength > MaximumFoldingCharacters) { _manager.Clear(); SetHoveredFold(null); return; }
-        if (vm.State.Extension is ".cs" or ".sln")
-            _manager.UpdateFoldings((vm.State.Extension == ".cs" ? CSharpRegions(vm) : SolutionFolding.Find(_owner.Text)).Select(region => new NewFolding(region.Start, region.End) { Name = region.Title }), -1);
-        else _xmlFolding.UpdateFoldings(_manager, _owner.Document); // Keeps the previous foldings while XML is malformed.
+        Update(_manager, vm);
         // A removed section keeps its last offsets and no longer follows edits, so it must not stay the one drawn as hovered.
         if (_hoveredFold is { } hovered && !_manager.AllFoldings.Contains(hovered)) SetHoveredFold(null);
     }
+
+    private void Update(FoldingManager manager, EditorViewModel file)
+    {
+        // Keeps the previous foldings behind the first error while XML is malformed.
+        var firstError = -1;
+        IEnumerable<NewFolding> own = file.State.Extension switch
+        {
+            ".cs"                      => CSharpRegions(file).Select(FoldingOf),
+            ".sln"                     => SolutionFolding.Find(_owner.Text).Select(FoldingOf),
+            _ when file.FileType.IsXml => _xmlFolding.CreateNewFoldings(_owner.Document, out firstError),
+            _                          => []
+        };
+        var offered = OfferedRegions(file)
+            .Where(region => region.Start >= 0 && region.End > region.Start && region.End <= _owner.Document.TextLength)
+            .ToList();
+        if (offered.Count == 0)
+        {
+            manager.UpdateFoldings(own, firstError);
+
+            return;
+        }
+
+        var before = manager.AllFoldings.ToHashSet();
+        manager.UpdateFoldings(
+            own
+                .Concat(offered.Select(region => new NewFolding(region.Start, region.End) { Name = region.Title }))
+                .OrderBy(folding => folding.StartOffset)
+                .ToList(),
+            firstError);
+        var folded = offered
+            .Where(region => region.IsFoldedAtStart)
+            .Select(region => region.Start)
+            .ToHashSet();
+        foreach (var section in manager.AllFoldings.Where(section => !before.Contains(section) && folded.Contains(section.StartOffset)))
+        {
+            section.IsFolded = true;
+        }
+    }
+
+    private static NewFolding FoldingOf(FoldRegion region) => new(region.Start, region.End)
+    {
+        Name = region.Title
+    };
 
     // Documentation comments that are hidden have a mark of their own to open them with.
     private IEnumerable<FoldRegion> CSharpRegions(EditorViewModel model)

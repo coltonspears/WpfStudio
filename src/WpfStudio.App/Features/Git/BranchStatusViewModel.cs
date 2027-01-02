@@ -76,6 +76,12 @@ public sealed partial class BranchStatusViewModel : ObservableObject, IDisposabl
     [NotifyPropertyChangedFor(nameof(ToolTip))]
     public partial string? WorktreeName { get; private set; }
 
+    /// <summary>
+    /// The folder of the repository that the workspace is in, known before the repository itself is read; null outside one.
+    /// </summary>
+    [ObservableProperty]
+    public partial string? RepositoryRoot { get; private set; }
+
     public bool HasBranch => Branch is not null;
     public string ToolTip => Branch is null
         ? ""
@@ -175,6 +181,7 @@ public sealed partial class BranchStatusViewModel : ObservableObject, IDisposabl
         _watcher?.Dispose();
         _watcher = null;
         _headFile = null;
+        RepositoryRoot = null;
         _worktrees = [];
         Worktrees.Clear();
         Branches.Clear();
@@ -197,8 +204,10 @@ public sealed partial class BranchStatusViewModel : ObservableObject, IDisposabl
         var headFile = await Task.Run(() => SessionGitHead.FindHeadFile(workspacePath), CancellationToken.None);
         var branch = headFile is null ? null : await Task.Run(() => SessionGitHead.Describe(headFile), CancellationToken.None);
         var worktree = headFile is null ? null : await Task.Run(() => SessionGitHead.WorktreeName(headFile), CancellationToken.None);
+        var root = await Task.Run(() => SessionGitHead.FindRoot(workspacePath), CancellationToken.None);
         if (token.IsCancellationRequested) return;
         _headFile = headFile;
+        RepositoryRoot = root;
         Branch = branch;
         WorktreeName = worktree;
         if (headFile is not null) _watcher = SessionHeadWatcher.Watch(headFile, HeadMayHaveChanged);

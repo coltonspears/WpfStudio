@@ -179,6 +179,7 @@ public sealed class SessionRestoreTests : IDisposable
 
         var head = SessionGitHead.FindHeadFile(Path.Combine(_root, "App", "src", "App.csproj"));
         Assert.Equal(Path.Combine(git, "HEAD"), head);
+        Assert.Equal(Path.GetDirectoryName(git), SessionGitHead.FindRoot(Path.Combine(_root, "App", "src", "App.csproj")));
         Assert.Equal("feature/login", SessionGitHead.ReadBranch(head!));
 
         await File.WriteAllTextAsync(head!, "3f786850e387550fdab836ed7e6dc881de23001b\n");
@@ -198,6 +199,7 @@ public sealed class SessionRestoreTests : IDisposable
         var head = SessionGitHead.FindHeadFile(Path.Combine(_root, "wt", "App.sln"));
 
         Assert.Equal(Path.Combine(worktreeGit, "HEAD"), head);
+        Assert.Equal(Path.Combine(_root, "wt"), SessionGitHead.FindRoot(Path.Combine(_root, "wt", "App.sln")));
         Assert.Equal("topic", SessionGitHead.ReadBranch(head!));
     }
 

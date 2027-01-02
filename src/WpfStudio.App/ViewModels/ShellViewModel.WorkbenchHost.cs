@@ -13,13 +13,17 @@ using WpfStudio.Core.Wpf;
 using WpfStudio.App.Features.XamlAnalysis;
 using WpfStudio.App.Services;
 using WpfStudio.Contracts;
+using WpfStudio.App.Features.Extensions.Languages;
+using WpfStudio.App.Features.Extensions.Messages;
+using WpfStudio.Extensibility.Ide;
+using WpfStudio.Extensibility.Languages;
 using WpfStudio.Runtime.Debugging;
 using WpfStudio.Workspace;
 
 namespace WpfStudio.App.ViewModels;
 
 /// <summary>The shell as seen by the tools that were split out of it: Task List, file groups, Problems and the external-changes review.</summary>
-public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewHost, IVerifiedEditHost, IExternalChangesHost, IProjectXamlAnalysisHost, IAutoSaveHost, IBreakpointEditingHost, ISolutionExplorerHost, IStudioToolsHost, IInspectionSourceHost, IDesignerSourceHost, IInspectionRequestHost, IWorkspaceLifecycleHost, IDocumentSessionHost, IBuildAndLaunchHost
+public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewHost, IVerifiedEditHost, IExternalChangesHost, IProjectXamlAnalysisHost, IAutoSaveHost, IBreakpointEditingHost, ISolutionExplorerHost, IStudioToolsHost, IInspectionSourceHost, IDesignerSourceHost, IInspectionRequestHost, IWorkspaceLifecycleHost, IDocumentSessionHost, IBuildAndLaunchHost, IOfferedCodeHost
 {
     public TaskListViewModel TaskList { get; }
     public FileGroupsViewModel FileGroups { get; }
@@ -38,6 +42,12 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
     internal WorkspaceLifecycleCoordinator WorkspaceLifecycle { get; }
     internal DocumentSessionManager DocumentSessions { get; }
     internal BuildAndLaunchCoordinator BuildAndLaunch { get; }
+
+    /// <summary>
+    /// The commands that depend on the language, in the files of languages that only extensions know.
+    /// </summary>
+    internal OfferedCodeCommands OfferedCode { get; }
+
     /// <summary>True while a change review is open; workspace operations wait for the decision.</summary>
     public bool IsPreviewOpen => ChangeReview.IsOpen;
     private Action? _openDocumentsChanged, _documentsChanged;
@@ -50,6 +60,8 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
     private void RegisterMessages()
     {
         Messenger.Register<ShellViewModel, ShowToolMessage>(this, static (shell, message) => shell.ShowToolCommand.Execute(message.ToolId));
+        Messenger.Register<ShellViewModel, ShowOptionsPageMessage>(this, static (shell, _) => shell.OpenSettingsCommand.Execute(ExtensionsPage));
+        Messenger.Register<ShellViewModel, ExtensionProblemsChangedMessage>(this, static (shell, _) => shell.RefreshEditorDiagnostics());
         Messenger.Register<ShellViewModel, DocumentSavedMessage>(this, static (shell, message) => { if (message.Document.Extension == ".xaml") shell._xamlResources.Invalidate(); });
         Messenger.Register<ShellViewModel, DebuggerSourceMessage>(this, static (shell, message) => shell.GuardAsync(() => shell.NavigateAsync(message.Path, message.Line, 1, execution: message.IsStop)).Forget(shell.ReportBackgroundFault));
         Messenger.Register<ShellViewModel, DebuggerCopyMessage>(this, static (shell, message) => shell.Status = shell._clipboard.TrySetText(message.Text) ? "Copied" : "The clipboard is in use by another program");
@@ -112,6 +124,18 @@ public sealed partial class ShellViewModel : ICommandPaletteHost, IChangeReviewH
     Task<bool> IVerifiedEditHost.ReviewChangesAsync(string title, IReadOnlyList<FileChange> changes, string warnings) => PreviewAsync(title, changes, warnings);
     void IVerifiedEditHost.ShowDocument(DocumentState document) => AddDocument(document);
     bool IVerifiedEditHost.IsDocumentOpen(DocumentState document) => Documents.Any(open => ReferenceEquals(open.State, document));
+
+    // ------------------------------------------------------------------ IOfferedCodeHost
+    Task IOfferedCodeHost.ShowDefinitionsAsync(IReadOnlyList<SourceLocation> places) => ShowDefinitionsAsync(places, null);
+
+    void IOfferedCodeHost.ShowResults(string title, IReadOnlyList<NavigationResult> rows) => ShowResults(title, rows);
+
+    Task<RenameAnswer?> IOfferedCodeHost.AskForNameAsync(EditorViewModel editor, string currentName) => AskForSymbolNameAsync(editor, currentName);
+
+    Task<bool> IOfferedCodeHost.ReviewAndApplyAsync(string title, WorkspaceEditResult changes) => ReviewAndApplyAsync(title, changes);
+
+    Task IOfferedCodeHost.ApplyFormattingAsync(EditorViewModel editor, WorkspaceEditResult changes, CodeCommand command) =>
+        FormatEditorAsync(editor, _ => Task.FromResult(changes), selectionOnly: command == CodeCommand.FormatSelection);
 
     // ------------------------------------------------------------------ IExternalChangesHost
     IReadOnlyList<EditorViewModel> IExternalChangesHost.Documents => Documents;

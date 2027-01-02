@@ -1,0 +1,15 @@
+namespace Microsoft.VisualStudio.OLE.Interop;
+
+/// <summary>
+/// The results of a command target.
+/// </summary>
+public enum Constants
+{
+    OLECMDERR_E_NOTSUPPORTED = -2147221248,
+    OLECMDERR_E_DISABLED = -2147221247,
+    OLECMDERR_E_NOHELP = -2147221246,
+    OLECMDERR_E_CANCELED = -2147221245,
+    OLECMDERR_E_UNKNOWNGROUP = -2147221244,
+    OLE_E_PROMPTSAVECANCELLED = -2147221492,
+    MSOCMDERR_E_FIRST = OLECMDERR_E_NOTSUPPORTED
+}

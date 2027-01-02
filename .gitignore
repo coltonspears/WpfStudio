@@ -58,6 +58,9 @@ lcov.info
 packages/
 !/src/WpfStudio.App/Features/Packages/
 !/src/WpfStudio.App/Features/Packages/**
+!/src/WpfStudio.Extensions/Packages/
+!/src/WpfStudio.Extensions.Host/Packages/
+!/tests/WpfStudio.Extensions.Tests/Packages/
 project.lock.json
 project.fragment.lock.json
 *.nupkg

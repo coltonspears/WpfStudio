@@ -64,6 +64,25 @@ public sealed partial class OutputViewModel : ObservableObject
     [RelayCommand]
     private Task OpenLocationAsync(OutputLocation? location) => location is null ? Task.CompletedTask : _open(location);
 
+    /// <summary>
+    /// Adds text that has its own line breaks, as extensions write it.
+    /// </summary>
+    public void Write(string text, string source)
+    {
+        LogOf(source).Write(text);
+        All.Write(text);
+    }
+
+    /// <summary>
+    /// Empties one log.
+    /// </summary>
+    public void Empty(string source) => LogOf(source).Clear();
+
+    /// <summary>
+    /// Shows one log.
+    /// </summary>
+    public void Select(string source) => Selected = LogOf(source);
+
     private OutputLog LogOf(string source)
     {
         if (Logs.FirstOrDefault(log => log.Name == source) is { } known) return known;

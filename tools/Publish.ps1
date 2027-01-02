@@ -86,9 +86,18 @@ function Invoke-DotNet([string[]]$Arguments) {
 function Export-PackageNotices {
     $noticeDirectory = Join-Path $staging 'licenses'
     New-Item -ItemType Directory -Path $noticeDirectory -Force | Out-Null
-    foreach ($license in @('AvalonEdit-LICENSE.txt', 'dotnet-wpf-LICENSE.txt', 'MaterialDesignInXamlToolkit-LICENSE.txt')) {
+    foreach ($license in @(
+        'AvalonEdit-LICENSE.txt',
+        'Community.VisualStudio.VSCT-LICENSE.txt',
+        'dotnet-wpf-LICENSE.txt',
+        'MaterialDesignInXamlToolkit-LICENSE.txt',
+        'Roslyn-Apache-2.0-LICENSE.txt',
+        'theme-converter-for-vs-LICENSE.txt',
+        'VS-Theme-Editor-LICENSE.txt'
+    )) {
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot "licenses/$license") -Destination $noticeDirectory
     }
+    Copy-Item -LiteralPath (Join-Path $repository 'third_party/vs-editor-api/LICENSE') -Destination (Join-Path $noticeDirectory 'vs-editor-api-LICENSE.txt')
     $inventory = [Collections.Generic.Dictionary[string, object]]::new([StringComparer]::OrdinalIgnoreCase)
     foreach ($project in @(
         'WpfStudio.App',
@@ -177,6 +186,13 @@ try {
     $required = @(
         'WpfStudio.exe',
         'WpfStudio.Mcp.dll',
+        'WpfStudio.Bridge.dll',
+        'WpfStudio.Extensibility.dll',
+        'WpfStudio.Extensions.dll',
+        'WpfStudio.Extensions.Host.dll',
+        'WpfStudio.LanguageServers.dll',
+        'WpfStudio.VisualStudio.Compat.dll',
+        'WpfStudio.VisualStudio.Editor.dll',
         'ModelContextProtocol.AspNetCore.dll',
         'WorkspaceHost/WpfStudio.WorkspaceHost.dll',
         'PreviewHost/WpfStudio.PreviewHost.exe',
@@ -222,7 +238,7 @@ try {
     foreach ($relative in $required) {
         if (-not (Test-Path -LiteralPath (Join-Path $staging $relative))) { throw "Published package is incomplete: $relative is missing." }
     }
-    Copy-Item -LiteralPath (Join-Path $repository 'README.md'), (Join-Path $repository 'VALIDATION.md'), (Join-Path $repository 'THIRD-PARTY-NOTICES.md'), (Join-Path $PSScriptRoot 'DEBUGGER-NOTICES.md') -Destination $staging
+    Copy-Item -LiteralPath (Join-Path $repository 'LICENSE'), (Join-Path $repository 'README.md'), (Join-Path $repository 'VALIDATION.md'), (Join-Path $repository 'THIRD-PARTY-NOTICES.md'), (Join-Path $PSScriptRoot 'DEBUGGER-NOTICES.md') -Destination $staging
     # Repository notice links must resolve inside the portable folder too.
     $packageNoticesText = [IO.File]::ReadAllText((Join-Path $staging 'THIRD-PARTY-NOTICES.md')).Replace(
         '(tools/DEBUGGER-NOTICES.md)', '(DEBUGGER-NOTICES.md)').Replace(

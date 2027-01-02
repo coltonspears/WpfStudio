@@ -1,0 +1,65 @@
+<Project>
+
+  <!--
+    Packs the built extension as a .vsix file beside its library. The project says what the manifest needs:
+      StudioExtensionId   stays the same over all versions; otherwise the assembly's name
+      Title, Description, Authors, Version, PackageProjectUrl   as for a NuGet package
+      StudioLicenseFile   the text of the extension's licence, which WpfStudio shows before it installs the extension
+  -->
+  <Target Name="PackStudioExtension" AfterTargets="Build" Condition="'$(PackStudioExtension)' == 'true'">
+
+    <PropertyGroup>
+      <StudioExtensionId Condition="'$(StudioExtensionId)' == ''">$(AssemblyName)</StudioExtensionId>
+      <_StudioTitle>$(Title)</_StudioTitle>
+      <_StudioTitle Condition="'$(_StudioTitle)' == ''">$(AssemblyName)</_StudioTitle>
+      <_StudioTitle>$(_StudioTitle.Replace('&amp;', '&amp;amp;').Replace('&lt;', '&amp;lt;'))</_StudioTitle>
+      <_StudioText>$(Description.Replace('&amp;', '&amp;amp;').Replace('&lt;', '&amp;lt;'))</_StudioText>
+      <_StudioAuthors>$(Authors.Replace('&amp;', '&amp;amp;').Replace('&lt;', '&amp;lt;').Replace('&quot;', '&amp;quot;'))</_StudioAuthors>
+      <!-- A manifest has no room for a suffix such as -beta. -->
+      <_StudioVersion>$(Version.Split('-')[0])</_StudioVersion>
+      <_StudioLicense Condition="'$(StudioLicenseFile)' != ''">
+    <License>LICENSE.txt</License></_StudioLicense>
+      <_StudioStaging>$([MSBuild]::NormalizeDirectory('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)', 'vsix'))</_StudioStaging>
+      <_StudioPackage>$(TargetDir)$(AssemblyName).vsix</_StudioPackage>
+      <_StudioManifest><![CDATA[<?xml version="1.0" encoding="utf-8"?>
+<PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011">
+  <Metadata>
+    <Identity Id="$(StudioExtensionId)" Version="$(_StudioVersion)" Language="en-US" Publisher="$(_StudioAuthors)" />
+    <DisplayName>$(_StudioTitle)</DisplayName>
+    <Description xml:space="preserve">$(_StudioText)</Description>
+    <MoreInfo>$(PackageProjectUrl)</MoreInfo>$(_StudioLicense)
+  </Metadata>
+  <Installation>
+    <InstallationTarget Id="WpfStudio" Version="[0.1,)" />
+  </Installation>
+  <Assets>
+    <Asset Type="WpfStudio.Extension" Path="$(TargetFileName)" />
+  </Assets>
+</PackageManifest>]]></_StudioManifest>
+      <_StudioContentTypes><![CDATA[<?xml version="1.0" encoding="utf-8"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="vsixmanifest" ContentType="text/xml" />
+  <Default Extension="dll" ContentType="application/octet-stream" />
+  <Default Extension="json" ContentType="application/json" />
+  <Default Extension="txt" ContentType="text/plain" />
+</Types>]]></_StudioContentTypes>
+    </PropertyGroup>
+
+    <ItemGroup>
+      <_StudioShared Include="@(StudioSharedLibrary->'%(Identity).dll')" />
+      <_StudioFile Include="@(ReferenceCopyLocalPaths)" />
+      <_StudioFile Remove="@(_StudioShared)" MatchOnMetadata="Filename" />
+      <_StudioFile Include="$(TargetPath)" />
+    </ItemGroup>
+
+    <RemoveDir Directories="$(_StudioStaging)" />
+    <Copy SourceFiles="@(_StudioFile)" DestinationFolder="$(_StudioStaging)%(_StudioFile.DestinationSubDirectory)" />
+    <Copy SourceFiles="$(StudioLicenseFile)" DestinationFiles="$(_StudioStaging)LICENSE.txt" Condition="'$(StudioLicenseFile)' != ''" />
+    <WriteLinesToFile File="$(_StudioStaging)extension.vsixmanifest" Lines="$(_StudioManifest.Replace(';', '%3B'))" Overwrite="true" Encoding="utf-8" />
+    <WriteLinesToFile File="$(_StudioStaging)[Content_Types].xml" Lines="$(_StudioContentTypes)" Overwrite="true" Encoding="utf-8" />
+    <ZipDirectory SourceDirectory="$(_StudioStaging)" DestinationFile="$(_StudioPackage)" Overwrite="true" />
+    <Message Importance="high" Text="$(AssemblyName) -> $(_StudioPackage)" />
+
+  </Target>
+
+</Project>

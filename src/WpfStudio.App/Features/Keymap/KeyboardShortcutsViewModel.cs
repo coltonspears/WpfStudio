@@ -91,9 +91,12 @@ public sealed partial class KeyboardShortcutsViewModel : ObservableObject
         {
             CancelRecording();
             _editorKeys = [.. _fixed.Where(key => !ids.Any(id => map.Defaults(id).Contains(key.Shortcut)))];
-            _all = [.. ids.Select(id => ShortcutCatalog.Describe(id)).Select(command => new KeymapRowViewModel(command.Id, command.Name, command.Category, isFixed: false))
+            _all = [.. ids
+                .Select(_keymap.Describe)
+                .Select(command => new KeymapRowViewModel(command.Id, command.Name, command.Category, isFixed: false))
                 .Concat(_editorKeys.Select((key, index) => new KeymapRowViewModel("Editor key " + index, key.Name, key.Category, isFixed: true) { Shortcuts = [new ShortcutChip("", key.Shortcut, IsFixed: true)] }))
-                .OrderBy(row => row.Category, StringComparer.CurrentCulture).ThenBy(row => row.Name, StringComparer.CurrentCulture)];
+                .OrderBy(row => row.Category, StringComparer.CurrentCulture)
+                .ThenBy(row => row.Name, StringComparer.CurrentCulture)];
             rebuilt = true;
         }
         foreach (var row in _all.Where(row => !row.IsFixed))
@@ -133,7 +136,12 @@ public sealed partial class KeyboardShortcutsViewModel : ObservableObject
     private IEnumerable<ShortcutConflict> KeymapConflicts(string id, Shortcut shortcut) => _keymap.Map.ConflictsWith(id, shortcut);
     private IEnumerable<(string Name, string Category, Shortcut Shortcut)> FixedConflicts(Shortcut shortcut) => _editorKeys.Where(key => ShortcutMap.Collide(key.Shortcut, shortcut));
 
-    private static string Describe(string id) { var command = ShortcutCatalog.Describe(id); return $"{command.Name} ({command.Category})"; }
+    private string Describe(string id)
+    {
+        var command = _keymap.Describe(id);
+
+        return $"{command.Name} ({command.Category})";
+    }
 
     [RelayCommand]
     private void Record(KeymapRowViewModel? row)

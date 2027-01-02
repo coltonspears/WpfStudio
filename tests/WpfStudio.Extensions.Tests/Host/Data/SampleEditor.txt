@@ -1,0 +1,49 @@
+using System;
+using System.ComponentModel.Composition;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Shapes;
+using Microsoft.VisualStudio.Text;
+using Microsoft.VisualStudio.Text.Editor;
+using Microsoft.VisualStudio.Utilities;
+
+namespace Sample
+{
+    [Export(typeof(IWpfTextViewCreationListener))]
+    [ContentType("text")]
+    [TextViewRole(PredefinedTextViewRoles.Document)]
+    internal sealed class CornerMarks : IWpfTextViewCreationListener
+    {
+        [Export(typeof(AdornmentLayerDefinition))]
+        [Name("CornerMarks")]
+        [Order(After = PredefinedAdornmentLayers.Caret)]
+        private AdornmentLayerDefinition layer;
+
+        public void TextViewCreated(IWpfTextView textView)
+        {
+            new CornerMark(textView);
+        }
+    }
+
+    internal sealed class CornerMark
+    {
+        private readonly IWpfTextView view;
+        private readonly IAdornmentLayer layer;
+        private readonly Rectangle mark = new Rectangle { Width = 30, Height = 30, Fill = Brushes.SteelBlue };
+
+        public CornerMark(IWpfTextView view)
+        {
+            this.view = view;
+            layer = view.GetAdornmentLayer("CornerMarks");
+            view.LayoutChanged += OnLayoutChanged;
+        }
+
+        private void OnLayoutChanged(object sender, EventArgs e)
+        {
+            layer.RemoveAllAdornments();
+            Canvas.SetLeft(mark, view.ViewportRight - 40);
+            Canvas.SetTop(mark, view.ViewportTop + 10);
+            layer.AddAdornment(AdornmentPositioningBehavior.ViewportRelative, null, null, mark, null);
+        }
+    }
+}

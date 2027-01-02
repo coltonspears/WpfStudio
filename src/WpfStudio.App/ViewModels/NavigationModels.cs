@@ -127,6 +127,19 @@ public sealed partial class ExplorerNode : ObservableObject
         }, project.ProjectPath, detail: framework is null ? matches : $"{framework} · {matches}");
     }
 
+    /// <summary>
+    /// A project in a filtered tree with no match among its own files. It is there for what extensions found below it.
+    /// </summary>
+    public static ExplorerNode ForProjectWithoutMatches(WorkspaceProject project)
+    {
+        var (name, framework) = ProjectNames.Shown(project);
+
+        return new ExplorerNode(name, project.ProjectPath, ExplorerNodeKind.Project, projectPath: project.ProjectPath, detail: framework)
+        {
+            IsExpanded = true
+        };
+    }
+
     /// <summary>Expands every node that has children, loading them, so a filtered tree shows all its matches.</summary>
     public static void ExpandAll(IEnumerable<ExplorerNode> nodes)
     {

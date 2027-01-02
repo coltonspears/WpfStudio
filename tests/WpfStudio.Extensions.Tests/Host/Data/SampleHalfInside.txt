@@ -1,0 +1,75 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.ServiceHub.Framework;
+using Microsoft.VisualStudio.Extensibility;
+
+namespace SampleHalves
+{
+    // The half in Visual Studio's own process. It calls the other half as it starts, and is called back by it.
+    [VisualStudioContribution]
+    internal class InsideEntry : Extension
+    {
+        public override ExtensionConfiguration ExtensionConfiguration => new()
+        {
+            RequiresInProcessHosting = true,
+            LoadedWhen = ActivationConstraint.SolutionState(SolutionState.NoSolution),
+        };
+
+        protected override void InitializeServices(IServiceCollection services)
+        {
+            base.InitializeServices(services);
+            services.ProfferBrokeredService(ShownText.BrokeredServiceConfiguration, IShownText.Descriptor, (moniker, options, provider, authorization, cancellationToken) => Task.FromResult<object>(new ShownText()));
+        }
+
+        protected override async Task OnInitializedAsync(VisualStudioExtensibility extensibility, CancellationToken cancellationToken)
+        {
+            await base.OnInitializedAsync(extensibility, cancellationToken);
+            var greeter = await extensibility.ServiceBroker.GetProxyAsync<IGreeter>(IGreeter.Descriptor, cancellationToken);
+            await greeter.GreetAsync(new Person { Name = "Ada" }, cancellationToken);
+            (greeter as IDisposable)?.Dispose();
+        }
+    }
+
+    public class Person
+    {
+        public string Name { get; set; }
+    }
+
+    public interface IGreeter
+    {
+        public static ServiceRpcDescriptor Descriptor => new ServiceJsonRpcDescriptor(new ServiceMoniker("Sample.Greeter", new Version("1.0")), ServiceJsonRpcDescriptor.Formatters.MessagePack, ServiceJsonRpcDescriptor.MessageDelimiters.BigEndianInt32LengthHeader);
+
+        Task GreetAsync(Person person, CancellationToken cancellationToken);
+    }
+
+    public interface IShownText
+    {
+        public static ServiceRpcDescriptor Descriptor => new ServiceJsonRpcDescriptor(new ServiceMoniker("Sample.ShownText", new Version("1.0")), ServiceJsonRpcDescriptor.Formatters.MessagePack, ServiceJsonRpcDescriptor.MessageDelimiters.BigEndianInt32LengthHeader);
+
+        Task ShowAsync(string text, CancellationToken cancellationToken);
+    }
+
+    [VisualStudioContribution]
+    public class ShownText : IShownText, IBrokeredService
+    {
+        [VisualStudioContribution]
+        public static BrokeredServiceConfiguration BrokeredServiceConfiguration => new("Sample.ShownText", new Version("1.0"), typeof(ShownText)) { ServiceAudience = BrokeredServiceAudience.Local };
+
+        public static ServiceRpcDescriptor ServiceDescriptor => IShownText.Descriptor;
+
+        public static List<string> Texts { get; } = new();
+
+        public Task ShowAsync(string text, CancellationToken cancellationToken)
+        {
+            lock (Texts)
+            {
+                Texts.Add(text);
+            }
+
+            return Task.CompletedTask;
+        }
+    }
+}

@@ -61,6 +61,7 @@ public sealed partial class DesignerViewModel : ObservableObject, IAsyncDisposab
     private long _revision;
     private long _selectionRevision;
     private string? _inspectedNodeId;
+
     private long _sourceVersion;
     private string? _sourceHash;
     private string? _sourceAssembly;
@@ -81,6 +82,11 @@ public sealed partial class DesignerViewModel : ObservableObject, IAsyncDisposab
         InitializePropertyFilter();
     }
     public ObservableCollection<DesignerNode> Tree { get; } = [];
+
+    /// <summary>
+    /// Whether the properties are those of the selected element. They follow a selection a moment later.
+    /// </summary>
+    public bool IsSelectionRead => SelectedNode?.Node.Id == _inspectedNodeId;
     public ObservableCollection<PreviewProperty> Properties { get; } = [];
     public ObservableCollection<PreviewProperty> Bindings { get; } = [];
     public ObservableCollection<PreviewDiagnostic> Diagnostics { get; } = [];
@@ -476,6 +482,7 @@ public sealed partial class DesignerViewModel : ObservableObject, IAsyncDisposab
                 && property.OwnerType == selected.OwnerType && property.OwnerAssembly == selected.OwnerAssembly);
         }
         finally { _updatingBindingProperties = false; }
+        OnPropertyChanged(nameof(IsSelectionRead));
         RefreshValueChoices();
         if (SelectedProperty is not null) EditedValue = draft;
         else EditedValue = "";

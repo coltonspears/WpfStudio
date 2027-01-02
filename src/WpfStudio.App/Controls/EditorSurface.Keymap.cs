@@ -1,4 +1,6 @@
 using ICSharpCode.AvalonEdit.Document;
+using WpfStudio.Contracts;
+using WpfStudio.Extensibility.Languages;
 
 namespace WpfStudio.App.Controls;
 
@@ -9,6 +11,24 @@ namespace WpfStudio.App.Controls;
 /// </summary>
 public sealed partial class EditorSurface
 {
+    /// <summary>
+    /// Comments the touched lines or takes their markers away. An extension that knows the language better does it in its own way.
+    /// </summary>
+    /// <param name="command">Which of the two.</param>
+    /// <returns>False when nobody knows how.</returns>
+    internal bool Comment(CodeCommand command) => Asks(command) || SetLineComments(command == CodeCommand.Comment);
+
+    /// <summary>
+    /// Opens the menu of what can be done at the caret.
+    /// </summary>
+    internal void ShowQuickActions()
+    {
+        if (ViewModel is { } file)
+        {
+            ShowQuickActionsAsync(file).Forget(file.ReportFault);
+        }
+    }
+
     /// <summary>
     /// Comments the touched lines (<paramref name="comment"/> true), even ones that already are, as Visual Studio does; or
     /// removes one comment marker from each touched line that has one. XAML and XML wrap or unwrap the lines in one
@@ -23,8 +43,12 @@ public sealed partial class EditorSurface
             if (IsBlockCommented("<!--", "-->") != comment) ToggleBlockComment("<!--", "-->");
             return true;
         }
-        var marker = extension switch { ".cs" => "//", ".sql" => "--", _ => null };
-        if (marker is null) return false;
+        var marker = extension switch { ".cs" => "//", ".sql" => "--", _ => vm.FileType.Rules?.LineComment };
+        if (marker is null)
+        {
+            return vm.FileType.Rules?.BlockComment is { } block && (IsBlockCommented(block.Open, block.Close) == comment || ToggleRuleComment(vm));
+        }
+
         var (first, last) = TouchedLines();
         var lines = new List<(DocumentLine Line, int Indent)>();
         for (var line = first; line is not null && line.LineNumber <= last.LineNumber; line = line.NextLine)
@@ -46,6 +70,8 @@ public sealed partial class EditorSurface
             }
         return true;
     }
+
+    private bool Asks(CodeCommand command) => ViewModel is { IsReadOnly: false, CodeHelp: { } help } file && help.TryRun(file.State.Path, command);
 
     // The same text that ToggleBlockComment looks at: the selection, or the touched lines without their indentation.
     private bool IsBlockCommented(string open, string close)

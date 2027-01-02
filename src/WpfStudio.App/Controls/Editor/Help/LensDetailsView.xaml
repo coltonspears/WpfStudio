@@ -1,0 +1,101 @@
+<UserControl x:Class="WpfStudio.App.Controls.Editor.Help.LensDetailsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:help="clr-namespace:WpfStudio.App.Controls.Editor.Help"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance help:LensDetailsCard}">
+
+    <UserControl.Resources>
+
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+
+        <ItemsPanelTemplate x:Key="InOneLine">
+            <StackPanel Orientation="Horizontal" />
+        </ItemsPanelTemplate>
+
+        <!-- One text in the table -->
+        <DataTemplate DataType="{x:Type help:LensCell}">
+            <TextBlock Width="{Binding Width}"
+                       Padding="0,0,8,0"
+                       Text="{Binding Text}"
+                       TextTrimming="CharacterEllipsis" />
+        </DataTemplate>
+
+        <!-- One row of the table -->
+        <DataTemplate DataType="{x:Type help:LensRow}">
+            <Button HorizontalContentAlignment="Left"
+                    Padding="4,3"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    Command="{Binding OpenCommand}"
+                    ToolTip="{Binding ToolTip}">
+                <ItemsControl Focusable="False"
+                              ItemsPanel="{StaticResource InOneLine}"
+                              ItemsSource="{Binding Cells}" />
+            </Button>
+        </DataTemplate>
+
+        <!-- One command below -->
+        <DataTemplate DataType="{x:Type help:LensLink}">
+            <Button Margin="0,0,6,0"
+                    Command="{Binding Command}"
+                    Content="{Binding Title}" />
+        </DataTemplate>
+
+    </UserControl.Resources>
+
+    <Border Padding="12,10"
+            Style="{DynamicResource EditorPopupChrome}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- The declaration -->
+            <TextBlock Grid.Row="0"
+                       FontSize="13"
+                       FontWeight="SemiBold"
+                       Foreground="{DynamicResource TextBrush}"
+                       Text="{Binding Title}" />
+
+            <!-- The titles of the columns -->
+            <ItemsControl Grid.Row="1"
+                          Margin="4,8,0,2"
+                          FontSize="11"
+                          Focusable="False"
+                          Foreground="{DynamicResource MutedBrush}"
+                          ItemsPanel="{StaticResource InOneLine}"
+                          ItemsSource="{Binding Columns}"
+                          Visibility="{Binding HasTitles, Converter={StaticResource BoolToVisibility}}" />
+
+            <!-- The table, and what the extension has drawn -->
+            <ScrollViewer Grid.Row="2"
+                          MaxHeight="360"
+                          VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <ItemsControl Focusable="False"
+                                  ItemsSource="{Binding Rows}" />
+                    <ItemsControl Focusable="False"
+                                  ItemsSource="{Binding Drawings}" />
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- Commands -->
+            <DockPanel Grid.Row="3"
+                       Margin="0,8,0,0">
+                <Button DockPanel.Dock="Right"
+                        Command="{Binding CloseCommand}"
+                        Content="Close" />
+                <ItemsControl Focusable="False"
+                              ItemsPanel="{StaticResource InOneLine}"
+                              ItemsSource="{Binding Commands}" />
+            </DockPanel>
+        </Grid>
+    </Border>
+
+</UserControl>

@@ -1,0 +1,8 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:packages="clr-namespace:WpfStudio.Extensions.Packages;assembly=WpfStudio.Extensions">
+    <!-- Names a static member that no code of this assembly names, so only the compiled XAML shows its use. -->
+    <Style x:Key="Sample" TargetType="ContentControl">
+        <Setter Property="Content" Value="{x:Static packages:VsixLimits.Default}" />
+    </Style>
+</ResourceDictionary>

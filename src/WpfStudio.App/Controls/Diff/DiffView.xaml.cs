@@ -9,6 +9,7 @@ using System.Windows.Threading;
 using CommunityToolkit.Mvvm.Input;
 using ICSharpCode.AvalonEdit;
 using ICSharpCode.AvalonEdit.Document;
+using WpfStudio.App.Controls.Editor.Grammars;
 using WpfStudio.App.Services;
 using WpfStudio.Contracts;
 using WpfStudio.Core.Text;
@@ -137,7 +138,7 @@ public partial class DiffView : UserControl
 
     private TextEditor CreateEditor(Func<IReadOnlyList<DiffDisplayLine>> lines, DiffNumberColumns columns)
     {
-        var editor = new TextEditor
+        var editor = new CodeEditor
         {
             IsReadOnly = true, ShowLineNumbers = false, WordWrap = false, FontSize = 12.5,
             FontFamily = new FontFamily("Cascadia Code, Cascadia Mono, Consolas"),

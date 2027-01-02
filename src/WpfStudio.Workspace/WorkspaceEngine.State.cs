@@ -5,6 +5,7 @@ using Microsoft.CodeAnalysis.CodeActions;
 using Microsoft.CodeAnalysis.Completion;
 using WpfStudio.Contracts;
 using WpfStudio.Core.IO;
+using WpfStudio.Workspace.ExtensionAnalyzers;
 using WpfStudio.Workspace.Xaml;
 using WorkspaceDiagnostic = WpfStudio.Contracts.WorkspaceDiagnostic;
 
@@ -27,6 +28,7 @@ public sealed partial class WorkspaceEngine
     private readonly LatestRequestEntries<CompletionItem> _completions;
     private readonly LatestRequestEntries<CodeAction> _codeActions;
     private readonly CodeLensCounts _codeLensCounts;
+    private ExtensionAnalyzerSet _extensionAnalyzers = new([]);
     // Files whose diagnostics are worked out at once. Every open tab asks at a start and after a changed declaration, and what is being
     // typed needs processors meanwhile. It is awaited, so never while the gate is held.
     private readonly SemaphoreSlim _analyses = new(Math.Clamp(Environment.ProcessorCount / 3, 1, 6));

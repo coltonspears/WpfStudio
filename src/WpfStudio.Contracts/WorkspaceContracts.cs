@@ -139,8 +139,11 @@ public sealed record TextEdit(int Start, int Length, string NewText);
 public sealed record DocumentEdits(string Path, long Version, IReadOnlyList<TextEdit> Edits, string? ExpectedTextHash = null, bool Create = false);
 /// <summary><paramref name="Display"/> is the parameter as its signature writes it, with modifiers and a default value.</summary>
 public sealed record SignatureParameter(string Name, string Type, string? Documentation, string? Display = null);
-/// <summary><paramref name="Prefix"/> is the signature up to its parameter list, such as <c>void Console.WriteLine</c>.</summary>
-public sealed record SignatureEntry(string Label, string? Documentation, IReadOnlyList<SignatureParameter> Parameters, string? Prefix = null);
+/// <summary>
+/// <paramref name="Prefix"/> is the signature up to its parameter list, such as <c>void Console.WriteLine</c>. With a
+/// <paramref name="Suffix"/>, which is what follows the parameters, both hold the brackets as well.
+/// </summary>
+public sealed record SignatureEntry(string Label, string? Documentation, IReadOnlyList<SignatureParameter> Parameters, string? Prefix = null, string? Suffix = null);
 /// <summary>
 /// The overloads of the call the position is in. <paramref name="ActiveParameter"/> is the argument being typed,
 /// <paramref name="ActiveSignature"/> the overload that argument list fits best, and <paramref name="Start"/> the offset
@@ -220,6 +223,10 @@ public interface IWorkspaceRpc
     /// <summary>What <see cref="GetProjectErrorsAsync"/> answers has changed.</summary>
     event EventHandler? ProjectErrorsChanged;
     Task<WorkspaceSnapshot> LoadAsync(LoadWorkspaceRequest request, CancellationToken cancellationToken);
+    /// <summary>
+    /// Gives every C# project the analyzers of extensions, now and after each load to come.
+    /// </summary>
+    Task SetExtensionAnalyzersAsync(ExtensionAnalyzersRequest request, CancellationToken cancellationToken = default) => Task.CompletedTask;
     /// <summary>Which of a loaded project's references its code and XAML use, per compilation; compiles the project, so ask on demand only.</summary>
     Task<ProjectDependencyUseResult> GetProjectDependencyUseAsync(ProjectDependencyUseRequest request, CancellationToken cancellationToken)
         => Task.FromResult(new ProjectDependencyUseResult([], "This language worker cannot tell which references are used. Restart the workspace."));

@@ -1,0 +1,123 @@
+<UserControl x:Class="WpfStudio.App.Features.Extensions.GalleryOverviewView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:WpfStudio.App.Controls"
+             xmlns:local="clr-namespace:WpfStudio.App.Features.Extensions">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/WpfStudio;component/Features/Extensions/GalleryStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+                  VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="0,12,14,14">
+            <!-- What it does -->
+            <TextBlock LineHeight="20"
+                       Text="{Binding Details.Row.Extension.Description}"
+                       TextWrapping="Wrap" />
+
+            <!-- Tags -->
+            <ItemsControl Margin="0,12,0,0"
+                          Focusable="False"
+                          ItemsSource="{Binding Details.Row.Extension.Tags}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Button Command="{Binding DataContext.SearchForCommand, RelativeSource={RelativeSource AncestorType={x:Type local:GalleryOverviewView}}}"
+                                CommandParameter="{Binding}"
+                                Content="{Binding}"
+                                Style="{StaticResource TagButton}"
+                                ToolTip="Show what has this tag" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <!-- Screenshots -->
+            <StackPanel Margin="0,8,0,0"
+                        Visibility="{Binding Details.HasScreenshots, Converter={StaticResource BooleanToVisibility}}">
+                <Border MaxHeight="300"
+                        Padding="8"
+                        Background="{DynamicResource CanvasBrush}"
+                        CornerRadius="8">
+                    <Image AutomationProperties.Name="Screenshot"
+                           RenderOptions.BitmapScalingMode="HighQuality"
+                           Source="{Binding Details.Screenshot}"
+                           StretchDirection="DownOnly" />
+                </Border>
+                <ListBox AutomationProperties.Name="Screenshots"
+                         ItemContainerStyle="{StaticResource Thumbnail}"
+                         ItemsSource="{Binding Details.Screenshots}"
+                         SelectedItem="{Binding Details.Screenshot}"
+                         Style="{StaticResource ChoiceRow}">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Image Height="46"
+                                   MaxWidth="110"
+                                   RenderOptions.BitmapScalingMode="HighQuality"
+                                   Source="{Binding}"
+                                   Stretch="Uniform" />
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </StackPanel>
+
+            <!-- Facts -->
+            <ItemsControl Margin="0,18,0,0"
+                          Focusable="False"
+                          ItemsSource="{Binding Details.Facts}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type local:GalleryFact}">
+                        <StackPanel Margin="0,0,30,12">
+                            <TextBlock Foreground="{DynamicResource SubtleBrush}"
+                                       FontSize="11"
+                                       Text="{Binding Label}" />
+                            <TextBlock Margin="0,2,0,0"
+                                       FontWeight="SemiBold"
+                                       Text="{Binding Value}" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <!-- Pages on the web -->
+            <ItemsControl Margin="-8,2,0,0"
+                          Focusable="False"
+                          ItemsSource="{Binding Details.Links}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type local:GalleryLink}">
+                        <Button Margin="0,0,6,0"
+                                c:Ui.Icon="{Binding Icon}"
+                                Command="{Binding DataContext.Details.OpenLinkCommand, RelativeSource={RelativeSource AncestorType={x:Type local:GalleryOverviewView}}}"
+                                CommandParameter="{Binding}"
+                                Content="{Binding Title}"
+                                Style="{StaticResource QuietButton}"
+                                ToolTip="{Binding Address}" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <!-- What is missing -->
+            <TextBlock Margin="0,8,0,0"
+                       Foreground="{DynamicResource WarningBrush}"
+                       Text="{Binding Details.Problem}"
+                       TextWrapping="Wrap"
+                       Visibility="{Binding Details.Problem, Converter={StaticResource Presence}}" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

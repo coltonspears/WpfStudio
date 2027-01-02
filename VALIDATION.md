@@ -2,6 +2,57 @@
 
 Validation was performed on this Windows 11 x64 workstation on 2026-09-26–28. The machine has a Ryzen 9 5900X, approximately 96 GiB of RAM, .NET SDKs 9 and 10, Desktop runtimes 8–10, WebView2, and SQL Server LocalDB. An isolated SDK 8.0.425 installation was also used for compatibility verification without changing the system toolchain. Full Visual Studio is installed on this workstation; this is not a clean-machine certification.
 
+## Visual Studio extensions (2027-01-01)
+
+What is built and what isn't is in [the plan](docs/vsix-support-plan.md#where-it-stands), and what you can do with it in [docs/extensions.md](docs/extensions.md). This entry says what was tried.
+
+**Twelve real extensions.** `SsmsResultsGrid` and eleven from the Open VSIX Gallery, run as they are in a separate copy of the IDE with its own settings. [The guide lists each result](docs/extensions.md#extensions-that-were-tried).
+
+- **Seen doing their main job:** SsmsResultsGrid, Blue Steel Theme Pack (three of its eight themes looked at), CodeShot, CsProjFormatter, Max Line Length, Rainbow Braces, Image Preview (PNG and SVG), File Explorer, VSIX Tree Viewer, VSClock, F# Interactive.
+- **Not seen to the end:** Copy Branch Name shows its command and starts, but wasn't run, because it would have overwritten the clipboard.
+- **All but SsmsResultsGrid together:** eleven in one window start without an error.
+
+**Solution Explorer.** In the running IDE, with File Explorer and VSIX Tree Viewer: opening and closing entries, a double click, Enter, the menus and the search. Delete leaves an extension's entries alone. Dragging and the preview on a single click are covered by tests only: `EntryDraggingTests` for the tree, and `ExplorerEntriesTests` for what reaches the extension. Nothing was dragged with a real mouse.
+
+**The gallery.** The list, the search, the details and the licence text of [the Open VSIX Gallery](https://www.vsixgallery.com) were read from the live site. A package was downloaded and checked from the page, up to the question about its licence. Blue Steel was installed from the page to the end, and its themes switched in the settings and the command palette. The page with the members of a pack was tried with a pack made by hand.
+
+**Themes, the sample, safe mode.** Tried in the running IDE: a theme from a package is offered and applied, `samples/TodoExtension` installs and opens its pane, and a start in safe mode loads none of it.
+
+**Typing.** One typed character in a C# file, middle of the run, in milliseconds:
+
+| | |
+| --- | --- |
+| No extensions | 0.42 to 0.62 |
+| The editor parts are loaded and none takes part | 0.64 to 1.16 |
+| Nine sample parts that color, draw and check | 2.6 to 3.5 |
+| Colored C#, no extensions | 0.65 to 0.79 |
+| Colored C#, none takes part | 0.95 to 1.05 |
+| Colored C#, and an extension asks after each character what kind of word stands where | 0.93 to 0.97 |
+
+**Packages for authors.** `WpfStudio.Extensibility` and `WpfStudio.Bridge` were packed, and a new project that knows nothing but the package builds a `.vsix` that the report calls good. Neither is on nuget.org.
+
+**Tests.** 14,124 tests in fourteen projects, 754 of them for extensions, 157 of them with the real window. One is skipped, because it needs the .NET SDK 8. All others pass. The first full run had three failures:
+
+- **One was a fault, now fixed.** An extension's picture of a module led to an icon that WpfStudio doesn't have. `ExtensionIconTests` found it.
+- **Two came from the load of several suites at once.** One waits for the background worker, the other for the compiler. They passed alone, three and five times in a row, and then in their whole suites.
+
+After the first review of the pull request, the Shell, Extensions and App suites ran again in full, and a Release build. The other projects didn't change and weren't run again. The review and that run led to these changes, each with tests that fail without it:
+
+- **Changes for an earlier text are dropped.** Formatting, renaming and a language server's own edits are no longer made in a text that was typed in meanwhile (`WorkspaceEditTests`, `OtherLanguageTests`).
+- **Lists of extensions can be refreshed while they load.** The cancelled first run came out as an unexpected error, and in a test it ended the whole process (`GalleryPageTests`, `GalleryViewModelTests`). A pane that is shown again while it opens is made once (`ExtensionPaneTests`).
+- **One test outside this work failed once.** `DocumentPreviewTests.ATableSaysWhatIsWrongWithIt` reads a text that another thread sets just after the table it waits for. In the IDE both are set on the same thread.
+
+**The release.** `tools/Publish.ps1` ran to its end in a copy of the repository, without its tests and without downloading anything. The published program passes `tools/Smoke-Portable.ps1`. With the eleven extensions it starts them all, and shows File Explorer's folder, the colored braces, the clock, CodeShot's pane and a running F# session.
+
+**Two windows at once.** They share one list of installed extensions. A change in one window keeps what the other installed, and a second window that opens while the first is still starting its extensions doesn't take that for a crash. Both have tests (`ExtensionStoreTests`, `StartRecordTests`, `ExtensionSessionTests`).
+
+Not validated:
+
+- Any extension beyond the twelve, and the parts of them that the guide doesn't mention.
+- In the running IDE: CodeLens rows and colors from a grammar that an extension brings, and turning an extension off after it crashed. Tests cover them.
+- The release with the .NET runtime included (`-SelfContained`), and the release workflow on GitHub.
+- The names and numbers listed as not confirmed in `src/WpfStudio.VisualStudio.Compat/SOURCES.md`.
+
 ## Submenus, overlays over terminals, dialogs and agent conversations (2026-12-30)
 
 **Submenus.** The report came from another PC, where a menu often closed while the mouse was on its way to its submenu; it does not happen on this one. With Windows' menu delay (`MenuShowDelay`) set to 0 inside the test process, the old code closed the submenu within 30 ms of the pointer leaving its entry; with the default of 400 ms it stayed open. With `SubmenuHover` it stays open in both. The other PC's setting has not been read, so this is the likely cause and not a confirmed one.

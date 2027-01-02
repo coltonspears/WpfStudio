@@ -1,0 +1,76 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.ServiceHub.Framework;
+using Microsoft.VisualStudio.Extensibility;
+
+[assembly: ServiceFactoryRegistration("Sample.Greeter", "1.0", typeof(Microsoft.Internal.VisualStudio.Extensibility.Framework.ExtensionProvidedDescriptorFactory), typeof(SampleHalves.Greeter), typeof(SampleHalves.IGreeter))]
+
+namespace SampleHalves
+{
+    // The half in a process of its own. It starts when somebody asks for its service.
+    [VisualStudioContribution]
+    internal class OutsideEntry : Extension
+    {
+        public override ExtensionConfiguration ExtensionConfiguration => new()
+        {
+            Metadata = new("Sample.Halves", ExtensionAssemblyVersion, "Ada Example", "Sample Halves", "Greets."),
+            LoadedWhen = ActivationConstraint.SolutionState(SolutionState.Building),
+        };
+
+        protected override void InitializeServices(IServiceCollection services)
+        {
+            base.InitializeServices(services);
+            services.AddScoped<Wording>();
+            services.ProfferBrokeredService<Greeter>();
+        }
+    }
+
+    public class Wording
+    {
+        public string For(Person person) => $"Hello, {person.Name}";
+    }
+
+    public class Person
+    {
+        public string Name { get; set; }
+    }
+
+    public interface IGreeter
+    {
+        Task GreetAsync(Person person, CancellationToken cancellationToken);
+    }
+
+    public interface IShownText
+    {
+        public static ServiceRpcDescriptor Descriptor => new ServiceJsonRpcDescriptor(new ServiceMoniker("Sample.ShownText", new Version("1.0")), ServiceJsonRpcDescriptor.Formatters.MessagePack, ServiceJsonRpcDescriptor.MessageDelimiters.BigEndianInt32LengthHeader);
+
+        Task ShowAsync(string text, CancellationToken cancellationToken);
+    }
+
+    [VisualStudioContribution]
+    public class Greeter : IGreeter, IBrokeredService
+    {
+        private readonly VisualStudioExtensibility _extensibility;
+        private readonly Wording _wording;
+
+        public Greeter(VisualStudioExtensibility extensibility, Wording wording)
+        {
+            _extensibility = extensibility;
+            _wording = wording;
+        }
+
+        [VisualStudioContribution]
+        public static BrokeredServiceConfiguration BrokeredServiceConfiguration => new("Sample.Greeter", new Version("1.0"), typeof(Greeter)) { ServiceAudience = BrokeredServiceAudience.Local };
+
+        public static ServiceRpcDescriptor ServiceDescriptor => new ServiceJsonRpcDescriptor(new ServiceMoniker("Sample.Greeter", new Version("1.0")), ServiceJsonRpcDescriptor.Formatters.MessagePack, ServiceJsonRpcDescriptor.MessageDelimiters.BigEndianInt32LengthHeader);
+
+        public async Task GreetAsync(Person person, CancellationToken cancellationToken)
+        {
+            var shown = await _extensibility.ServiceBroker.GetProxyAsync<IShownText>(IShownText.Descriptor, cancellationToken);
+            await shown.ShowAsync(_wording.For(person), cancellationToken);
+            (shown as IDisposable)?.Dispose();
+        }
+    }
+}

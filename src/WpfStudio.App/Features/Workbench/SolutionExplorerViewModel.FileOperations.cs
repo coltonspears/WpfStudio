@@ -8,6 +8,7 @@ using WpfStudio.Core.Documents;
 using WpfStudio.Core.IO;
 using WpfStudio.Core.Projects;
 using WpfStudio.Core.Wpf;
+using WpfStudio.Extensions.Templates;
 
 namespace WpfStudio.App.Features.Workbench;
 
@@ -71,9 +72,12 @@ public sealed partial class SolutionExplorerViewModel
         var (project, directory) = TargetFolder();
         var kind = ExplorerItemKind.All.FirstOrDefault(kind => kind.Label == kindLabel) ?? ExplorerItemKind.All[0];
         ExplorerNameForm? form = null;
-        form = new ExplorerNameForm($"Add to {Path.GetFileName(directory)}", $"The new item goes in {Relative(directory)}.", "Add", ExplorerItemKind.All, kind,
+        form = new ExplorerNameForm($"Add to {Path.GetFileName(directory)}", $"The new item goes in {Relative(directory)}.", "Add", OfferedTemplates.ItemKinds, kind,
             kind.IsCode ? "Class1" : "", (kind, name) => NewItemProblem(kind, name, directory),
-            () => _host.GuardAsync(() => CreateItemAsync(project, directory, form!.SelectedKind ?? ExplorerItemKind.All[0], form.Name.Trim())), () => Form = null);
+            () => _host.GuardAsync(() => CreateItemAsync(project, directory, form!.SelectedKind ?? ExplorerItemKind.All[0], form.Name.Trim())), () => Form = null)
+        {
+            SuggestName = template => OfferedTemplateChoices.SuggestedName(template, directory)
+        };
         if (kind.IsCode) form.Name = UnusedTypeName(directory, kind.Label);
         Form = form;
         return Task.CompletedTask;
@@ -90,6 +94,26 @@ public sealed partial class SolutionExplorerViewModel
         return File.Exists(path) || Directory.Exists(path) ? $"{fileName} already exists in this folder." : null;
     }
 
+    private async Task CreateFromTemplateAsync(WorkspaceProject project, string directory, ExtensionTemplate template, string name)
+    {
+        var made = await OfferedTemplates.MakeItemAsync(template, project.ProjectPath, directory, name);
+        Form = null;
+        if (made.Count == 0)
+        {
+            _host.ReportStatus("Nothing was added");
+
+            return;
+        }
+
+        foreach (var path in made)
+        {
+            Patch.Added(path, false, project.ProjectPath);
+        }
+
+        Patch.Select(made[0], project.ProjectPath);
+        FileHost.ProjectFilesChanged($"Added {string.Join(", ", made.Select(Path.GetFileName))}");
+    }
+
     private static string UnusedTypeName(string directory, string label)
     {
         for (var ordinal = 1; ; ordinal++)
@@ -101,6 +125,13 @@ public sealed partial class SolutionExplorerViewModel
         var host = FileHost;
         var boundary = Boundary();
         if (NewItemProblem(kind, name, directory) is { } problem) throw new InvalidOperationException(problem);
+        if (kind.Template is { } template)
+        {
+            await CreateFromTemplateAsync(project, directory, template, name);
+
+            return;
+        }
+
         if (kind.IsFolder)
         {
             var folder = Path.Combine(directory, name);

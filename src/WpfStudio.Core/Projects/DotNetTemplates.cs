@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 namespace WpfStudio.Core.Projects;
 
 /// <summary>A project template of the .NET SDK. <paramref name="ShortName"/> is what <c>dotnet new</c> takes.</summary>
-public sealed record ProjectTemplate(string Name, string ShortName, string Tags = "")
+public record ProjectTemplate(string Name, string ShortName, string Tags = "")
 {
     public override string ToString() => Name;
 }

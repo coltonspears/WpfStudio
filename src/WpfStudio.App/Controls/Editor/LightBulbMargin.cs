@@ -5,14 +5,16 @@ using System.Windows.Threading;
 using ICSharpCode.AvalonEdit.Document;
 using ICSharpCode.AvalonEdit.Editing;
 using ICSharpCode.AvalonEdit.Rendering;
+using WpfStudio.App.Features.Extensions.Languages;
 using WpfStudio.App.ViewModels;
+using WpfStudio.Extensibility.Languages.Actions;
 
 namespace WpfStudio.App.Controls.Editor;
 
 /// <summary>
-/// A light bulb beside the caret line of a C# file when Ctrl+. would offer something there: amber for a fix, quiet for a
-/// refactoring. It asks the language worker once the caret has rested, never while typing, and a newer caret or edit cancels the
-/// question. Clicking it opens the quick actions menu.
+/// A light bulb beside the caret line when Ctrl+. would offer something there: amber for a fix, quiet for a refactoring. It asks the
+/// language worker and extensions once the caret has rested, never while typing, and a newer caret or edit cancels the question.
+/// Clicking it opens the quick actions menu. In other files than C# ones there is only room for it once an extension has offered something.
 /// </summary>
 internal sealed class LightBulbMargin : AbstractMargin
 {
@@ -24,6 +26,7 @@ internal sealed class LightBulbMargin : AbstractMargin
     private CancellationTokenSource? _probe;
     private LightBulbKind _kind;
     private int _line;
+    private bool _hasOffers;
 
     private LightBulbMargin(EditorSurface owner)
     {
@@ -35,12 +38,12 @@ internal sealed class LightBulbMargin : AbstractMargin
         Unloaded += (_, _) => Hide();
     }
 
+    private bool CanOffer => _owner.ViewModel is { IsReadOnly: false } model && (model.IsCSharp || model.CodeHelp is not null);
+
     /// <summary>Puts the margin last, beside the text.</summary>
     public static void Install(EditorSurface owner) => owner.TextArea.LeftMargins.Add(new LightBulbMargin(owner));
 
-    private bool Applies => _owner.ViewModel is { IsCSharp: true, IsReadOnly: false };
-
-    protected override Size MeasureOverride(Size availableSize) => new(Applies ? BulbWidth : 0, 0);
+    protected override Size MeasureOverride(Size availableSize) => new(CanOffer && (_hasOffers || _owner.ViewModel is { IsCSharp: true }) ? BulbWidth : 0, 0);
 
     protected override void OnDocumentChanged(TextDocument? oldDocument, TextDocument? newDocument)
     {
@@ -48,6 +51,7 @@ internal sealed class LightBulbMargin : AbstractMargin
         base.OnDocumentChanged(oldDocument, newDocument);
         if (newDocument != null) newDocument.Changing += DocumentChanging;
         // Another file: it may not be C#, and the bulb belonged to the last one.
+        _hasOffers = false;
         Hide();
         InvalidateMeasure();
     }
@@ -68,7 +72,10 @@ internal sealed class LightBulbMargin : AbstractMargin
         _rest.Stop();
         _probe?.Cancel();
         if (_kind != LightBulbKind.None && _owner.TextArea.Caret.Line != _line) Hide();
-        if (Applies && IsLoaded) _rest.Start();
+        if (CanOffer && IsLoaded)
+        {
+            _rest.Start();
+        }
     }
 
     private void Hide()
@@ -83,22 +90,70 @@ internal sealed class LightBulbMargin : AbstractMargin
 
     private async Task ProbeAsync()
     {
-        if (_owner.ViewModel is not { IsCSharp: true, IsReadOnly: false } model || !IsVisible) return;
+        if (!CanOffer || _owner.ViewModel is not { } model || !IsVisible)
+        {
+            return;
+        }
+
         _probe?.Cancel(); _probe?.Dispose();
         _probe = new CancellationTokenSource();
         var token = _probe.Token;
         int offset = _owner.CaretOffset, line = _owner.TextArea.Caret.Line;
-        LightBulbKind kind;
-        try { kind = await model.ProbeQuickActionsAsync(offset, token); }
-        catch (OperationCanceledException) { return; }
-        // A stale buffer or a file outside the loaded projects has no answer; the bulb just stays away.
-        catch (Exception) { kind = LightBulbKind.None; }
+        var kind = LightBulbKind.None;
+        try
+        {
+            if (model.IsCSharp)
+            {
+                kind = await model.ProbeQuickActionsAsync(offset, token);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (Exception)
+        {
+            // A stale buffer or a file outside the loaded projects has no answer; the bulb just stays away.
+            kind = LightBulbKind.None;
+        }
+
+        if (kind != LightBulbKind.Fix && model.CodeHelp is { } help && !token.IsCancellationRequested)
+        {
+            kind = Max(kind, await ProbeExtensionsAsync(help, offset, token));
+        }
+
         if (token.IsCancellationRequested || _owner.CaretOffset != offset || !ReferenceEquals(model, _owner.ViewModel)) return;
         _kind = kind; _line = kind == LightBulbKind.None ? 0 : line;
         ToolTip = kind == LightBulbKind.Fix ? "Fixes and refactorings (Ctrl+.)" : kind == LightBulbKind.Refactoring ? "Refactorings (Ctrl+.)" : null;
         Cursor = kind == LightBulbKind.None ? null : Cursors.Hand;
         InvalidateVisual();
     }
+
+    private async Task<LightBulbKind> ProbeExtensionsAsync(ICodeHelp help, int offset, CancellationToken token = default)
+    {
+        try
+        {
+            var found = await help.ProbeActionsAsync(_owner.PlaceAt(offset), token);
+            if (found is not null && !_hasOffers)
+            {
+                _hasOffers = true;
+                InvalidateMeasure();
+            }
+
+            return found switch
+            {
+                CodeActionKind.Fix         => LightBulbKind.Fix,
+                CodeActionKind.Refactoring => LightBulbKind.Refactoring,
+                _                          => LightBulbKind.None
+            };
+        }
+        catch (OperationCanceledException)
+        {
+            return LightBulbKind.None;
+        }
+    }
+
+    private static LightBulbKind Max(LightBulbKind first, LightBulbKind second) => first > second ? first : second;
 
     protected override void OnRender(DrawingContext context)
     {

@@ -7,6 +7,7 @@ using System.Windows.Media.Effects;
 using System.Windows.Threading;
 using ICSharpCode.AvalonEdit;
 using ICSharpCode.AvalonEdit.Document;
+using WpfStudio.App.Controls.Editor.Grammars;
 using WpfStudio.App.Features.EditorFonts;
 using WpfStudio.App.ViewModels;
 
@@ -22,7 +23,7 @@ internal sealed class PeekCard : Border
     private const int VisibleLines = 16;
     private readonly PeekViewModel _model;
     private readonly TextBlock _header = new() { FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
-    private readonly TextEditor _code = new() { IsReadOnly = true, ShowLineNumbers = true, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+    private readonly CodeEditor _code = new() { IsReadOnly = true, ShowLineNumbers = true, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
     private readonly TextBlock _problem = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(12), Visibility = Visibility.Collapsed };
     private (PeekTarget? Selected, string? Text, string? Problem)? _shown;
     private readonly ListBox _targets = new() { Width = 230, BorderThickness = new Thickness(1, 0, 0, 0), Background = Brushes.Transparent };

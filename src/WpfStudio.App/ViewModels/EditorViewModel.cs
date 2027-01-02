@@ -2,7 +2,10 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using WpfStudio.App.Features.Extensions.Editors;
+using WpfStudio.App.Features.Extensions.Languages;
 using WpfStudio.App.Controls.Editor;
+using WpfStudio.Bridge.Code;
 using WpfStudio.CodeAssist;
 using WpfStudio.Contracts;
 using WpfStudio.Contracts.Diagnostics;
@@ -91,13 +94,39 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
     }
     /// <summary>Where this editor and its surface record what a keystroke costs; without one nothing is recorded.</summary>
     public PerfMonitor? Performance { get; init; }
+    /// <summary>
+    /// Where the editor says that it shows this file, so that extensions can get at it.
+    /// </summary>
+    public IShownEditors? ShownEditors { get; init; }
+
+    /// <summary>
+    /// What extensions know about the code. Without it only WpfStudio's own languages have lists, hover cards and the like.
+    /// </summary>
+    public ICodeHelp? CodeHelp { get; init; }
+
     /// <summary>Experimental member ranking and line suggestions. It decides for itself whether it is on.</summary>
     public CodeAssistEngine? CodeAssist { get; init; }
-    public bool SuggestsLines => CodeAssist is { SuggestsLines: true } && IsCSharp && !IsReadOnly;
+
+    /// <summary>
+    /// Whether a line can be suggested here, by WpfStudio or by an extension.
+    /// </summary>
+    public bool SuggestsLines => !IsReadOnly && (IsCodeAssistOn || CodeHelp?.SuggestsLines(State.Path) == true);
+    private bool IsCodeAssistOn => CodeAssist is { SuggestsLines: true } && IsCSharp;
     public string Title => State.Title;
     public string ContentId => State.Path;
     public bool IsReadOnly => State.Path.Contains(System.IO.Path.Combine("WpfStudio", "GeneratedSources"), StringComparison.OrdinalIgnoreCase);
     public BulkObservableCollection<WorkspaceDiagnostic> Diagnostics { get; } = [];
+
+    /// <summary>
+    /// What extensions found in the file and know a place for. The Problems pane has it from them.
+    /// </summary>
+    public BulkObservableCollection<WorkspaceDiagnostic> OfferedDiagnostics { get; } = [];
+
+    /// <summary>
+    /// Everything that is underlined in the file.
+    /// </summary>
+    public IReadOnlyList<WorkspaceDiagnostic> AllDiagnostics => OfferedDiagnostics.Count == 0 ? Diagnostics : [.. Diagnostics, .. OfferedDiagnostics];
+
     /// <summary>False until the first analysis has answered, when <see cref="Diagnostics"/> is empty because nothing is known yet.</summary>
     public bool HasAnalyzed { get; private set; }
     public ObservableCollection<XamlQuickFix> QuickFixes { get; } = [];
@@ -132,6 +161,17 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
     public string LanguageLabel => FileType.Language;
     /// <summary>What kind of file this is: its colours, folding, comments and preview.</summary>
     public FileType FileType => FileTypes.For(State.Path);
+
+    /// <summary>
+    /// An extension has made more types of files known, maybe this one.
+    /// </summary>
+    public void OnFileTypeChanged()
+    {
+        OnPropertyChanged(nameof(FileType));
+        OnPropertyChanged(nameof(KindLabel));
+        OnPropertyChanged(nameof(LanguageLabel));
+    }
+
     public string EncodingLabel => State.Encoding.WebName.Equals("utf-8", StringComparison.OrdinalIgnoreCase) ? (State.Encoding.GetPreamble().Length > 0 ? "UTF-8 BOM" : "UTF-8") : State.Encoding.WebName.ToUpperInvariant();
     public event Action? ContextChanged;
     public int SelectionStart { get; private set; }
@@ -329,7 +369,12 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
     public void ReportCaret(int line, int column, int offset) { State.CaretOffset = offset; State.CaretLine = line; State.CaretColumn = column; }
     /// <summary>The diagnostics covering an offset, most severe first, as many as the hover card has room for.</summary>
     public IReadOnlyList<WorkspaceDiagnostic> DiagnosticsAt(int offset) =>
-        Diagnostics.Where(d => offset >= d.Start && offset < d.Start + Math.Max(1, d.Length)).OrderBy(d => d.Severity switch { "Error" => 0, "Warning" => 1, _ => 2 }).Take(4).ToArray();
+    [
+        .. AllDiagnostics
+            .Where(problem => offset >= problem.Start && offset < problem.Start + Math.Max(1, problem.Length))
+            .OrderBy(problem => problem.Severity switch { "Error" => 0, "Warning" => 1, _ => 2 })
+            .Take(4)
+    ];
     public void ToggleBreakpoint(int line) => BreakpointRequested?.Invoke(line);
     /// <summary>Asks the attached editor to expand a snippet at the caret, wrapping any selection the snippet supports.</summary>
     public event Action<WpfStudio.Core.Text.CodeSnippet>? SnippetRequested;
@@ -400,7 +445,10 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
     /// </summary>
     public bool GoToIssue(bool forward)
     {
-        var issues = Diagnostics.Where(diagnostic => diagnostic.Start >= 0 && diagnostic.Start <= State.Content.Length).OrderBy(issue => issue.Start).ToArray();
+        var issues = AllDiagnostics
+            .Where(diagnostic => diagnostic.Start >= 0 && diagnostic.Start <= State.Content.Length)
+            .OrderBy(issue => issue.Start)
+            .ToArray();
         if (issues.Any(issue => issue.Severity is "Error" or "Warning")) issues = issues.Where(issue => issue.Severity is "Error" or "Warning").ToArray();
         if (issues.Length == 0) return false;
         int caret = State.CaretOffset;
@@ -600,8 +648,24 @@ public sealed partial class EditorViewModel : ObservableObject, IDocumentTab, ID
         var completions = await _workspace.GetCompletionsAsync(new(State.Path, offset, State.Version), token);
         return CodeAssist is { } assist ? await assist.RankCompletionsAsync(content, completions, token) : completions;
     }
-    public Task<string?> SuggestLineAsync(int offset, CancellationToken token = default) =>
-        SuggestsLines ? CodeAssist!.SuggestLineAsync(State.Content, offset, token) : Task.FromResult<string?>(null);
+    /// <summary>
+    /// How the line being typed could go on. Extensions are asked first, because the user has chosen them for it.
+    /// </summary>
+    public async Task<string?> SuggestLineAsync(int offset, CancellationToken token = default)
+    {
+        if (!SuggestsLines)
+        {
+            return null;
+        }
+
+        var text = State.Content;
+        if (CodeHelp is { } help && await help.SuggestLineAsync(new LineBeingTyped(State.Path, text, offset), token) is { } suggestion)
+        {
+            return suggestion;
+        }
+
+        return CodeAssist is { } assist && IsCodeAssistOn ? await assist.SuggestLineAsync(text, offset, token) : null;
+    }
     public async Task<TextEdit?> CompletionEditAsync(CompletionEntry entry, long version, CancellationToken token = default)
     {
         if (State.Extension != ".cs") return null;

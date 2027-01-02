@@ -92,7 +92,7 @@ jobs:
             name: Workspace and core
             projects: >-
               tests/WpfStudio.Core.Tests tests/WpfStudio.Workspace.Tests tests/WpfStudio.Database.Tests
-              tests/WpfStudio.Profiling.Tests tests/WpfStudio.CodeAssist.Tests tests/WpfStudio.Api.Tests tests/WpfStudio.Mcp.Tests
+              tests/WpfStudio.Profiling.Tests tests/WpfStudio.CodeAssist.Tests tests/WpfStudio.Api.Tests tests/WpfStudio.Mcp.Tests tests/WpfStudio.Extensions.Tests
           # Shell before App: the shell smoke test in App keeps its five-second start budget only once WPF has been used on the runner.
           - group: wpf
             name: Shell and WPF
@@ -115,7 +115,7 @@ jobs:
         env:
           ALL_GROUPS: >-
             tests/WpfStudio.Core.Tests tests/WpfStudio.Workspace.Tests tests/WpfStudio.Database.Tests
-            tests/WpfStudio.Profiling.Tests tests/WpfStudio.CodeAssist.Tests tests/WpfStudio.Api.Tests tests/WpfStudio.Mcp.Tests
+            tests/WpfStudio.Profiling.Tests tests/WpfStudio.CodeAssist.Tests tests/WpfStudio.Api.Tests tests/WpfStudio.Mcp.Tests tests/WpfStudio.Extensions.Tests
             tests/WpfStudio.Runtime.Tests tests/WpfStudio.NativeView.Tests tests/WpfStudio.Shell.Tests
             tests/WpfStudio.App.Tests tests/WpfStudio.Preview.Tests tests/WpfStudio.Inspection.Tests
         run: |

@@ -32,6 +32,7 @@ public sealed class DapMessagesTests
         Assert.Equal(new DapExceptionInfo("", "", null), DapMessages.ExceptionInfo(body));
         Assert.Null(DapMessages.ChangedBreakpoint(body));
         Assert.Null(DapMessages.Module(body));
+        Assert.Null(DapMessages.ProcessId(body));
         var stopped = DapMessages.Stopped(body);
         Assert.Null(stopped.Reason);
         Assert.Equal(0, stopped.ThreadId);
@@ -45,6 +46,11 @@ public sealed class DapMessagesTests
     [InlineData("""{"threads":null}""")]
     [InlineData("""{"threads":[1,"x",null,true,[]]}""")]
     public void AListOfTheWrongKindOrEntriesThatAreNotObjectsReadAsEmpty(string text) => Assert.Empty(DapMessages.Threads(Json(text)));
+
+    [Theory]
+    [InlineData("""{"name":"App.dll","systemProcessId":4711}""", 4711)]
+    [InlineData("""{"name":"App.dll"}""", null)]
+    public void ProcessEventsSayWhichProcessIsDebugged(string text, int? expected) => Assert.Equal(expected, DapMessages.ProcessId(Json(text)));
 
     [Fact]
     public void ModuleEventsReadStringAndNumberIdsAndSkipModulesWithoutOne()

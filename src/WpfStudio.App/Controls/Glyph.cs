@@ -203,6 +203,8 @@ public sealed class Glyph : FrameworkElement
         ["Request"] = new(Parse("M2.5,5.25 H12.5 M10,2.75 L12.5,5.25 L10,7.75 M13.5,10.75 H3.5 M6,8.25 L3.5,10.75 L6,13.25"), null),
         // Runs with an administrator's rights.
         ["Shield"] = new(Parse("M8,1.75 L13.25,3.75 V7.75 C13.25,10.9 11.1,13.2 8,14.25 C4.9,13.2 2.75,10.9 2.75,7.75 V3.75 Z"), null),
+        ["Lock"] = new(Parse("M4.5,7.25 H11.5 C12,7.25 12.5,7.75 12.5,8.25 V12.75 C12.5,13.25 12,13.75 11.5,13.75 H4.5 C4,13.75 3.5,13.25 3.5,12.75 V8.25 C3.5,7.75 4,7.25 4.5,7.25 Z M5.25,7.25 V5 A2.75,2.75 0 0 1 10.75,5 V7.25"), null),
+        ["Pencil"] = new(Parse("M2.75,13.25 L3.5,10.25 L10.75,3 L13,5.25 L5.75,12.5 Z M9,4.75 L11.25,7"), null),
         // The network: where outgoing requests go, and the proxy they pass.
         ["Globe"] = new(Parse("M8,1.75 A6.25,6.25 0 1 0 8,14.25 A6.25,6.25 0 1 0 8,1.75 Z M1.75,8 H14.25 M8,1.75 C5.6,4.4 5.6,11.6 8,14.25 M8,1.75 C10.4,4.4 10.4,11.6 8,14.25"), null),
     };

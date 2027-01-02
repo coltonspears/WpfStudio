@@ -11,6 +11,7 @@ using System.Windows.Media.Imaging;
 using ICSharpCode.AvalonEdit.Document;
 using ICSharpCode.AvalonEdit.Highlighting;
 using WpfStudio.App.Controls;
+using WpfStudio.App.Controls.Editor.Grammars;
 using WpfStudio.App.Services;
 using WpfStudio.Contracts;
 using WpfStudio.Core.Markdown;
@@ -245,7 +246,7 @@ internal sealed class MarkdownRenderer(DocumentPreviewViewModel preview, Framewo
         var text = code.Display;
         if (text.Length > MaximumColoredCode || Definition(code.Language) is not { } definition) { inlines.Add(new Run(text)); return; }
         var document = new TextDocument(text);
-        using var highlighter = new DocumentHighlighter(document, definition);
+        using var highlighter = definition.Highlight(document);
         for (var line = 1; line <= document.LineCount; line++)
         {
             if (line > 1) inlines.Add(new LineBreak());

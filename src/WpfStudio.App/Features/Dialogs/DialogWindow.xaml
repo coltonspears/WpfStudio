@@ -4,8 +4,6 @@
         xmlns:b="clr-namespace:WpfStudio.App.Behaviors"
         xmlns:dialogs="clr-namespace:WpfStudio.App.Features.Dialogs"
         Title="{Binding Title}"
-        Width="528"
-        SizeToContent="Height"
         ResizeMode="NoResize"
         WindowStyle="None"
         AllowsTransparency="True"
@@ -31,6 +29,19 @@
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="VisibleWhenTrue" />
     </Window.Resources>
+    <Window.Style>
+        <Style TargetType="Window">
+            <Setter Property="Width" Value="528" />
+            <Setter Property="SizeToContent" Value="Height" />
+            <Style.Triggers>
+                <!-- What an extension shows has a size of its own. -->
+                <DataTrigger Binding="{Binding HasContent}" Value="True">
+                    <Setter Property="Width" Value="Auto" />
+                    <Setter Property="SizeToContent" Value="WidthAndHeight" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Style>
 
     <!-- The margin is the room for the card's shadow. -->
     <Border Margin="34,24,34,46"
@@ -38,6 +49,7 @@
             Style="{DynamicResource OverlayCard}">
         <Grid>
             <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
@@ -80,8 +92,15 @@
                      Visibility="{Binding HasInput, Converter={StaticResource VisibleWhenTrue}}"
                      b:InitialFocus.IsWanted="{Binding HasInput}" />
 
+            <!-- What an extension shows -->
+            <ContentPresenter Grid.Row="2"
+                              Grid.ColumnSpan="2"
+                              Margin="0,16,0,0"
+                              Content="{Binding Content}"
+                              Visibility="{Binding HasContent, Converter={StaticResource VisibleWhenTrue}}" />
+
             <!-- Buttons -->
-            <ItemsControl Grid.Row="2"
+            <ItemsControl Grid.Row="3"
                           Grid.ColumnSpan="2"
                           Margin="0,22,-2,0"
                           HorizontalAlignment="Right"

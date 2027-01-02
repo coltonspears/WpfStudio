@@ -11,6 +11,7 @@ public sealed class KeymapService(KeymapStore store)
 {
     private readonly SemaphoreSlim _saving = new(1, 1);
     private IReadOnlyList<KeyValuePair<string, IReadOnlyList<Shortcut>>> _defaults = [];
+    private Dictionary<string, AddedShortcuts> _added = new(StringComparer.Ordinal);
     private Task? _loading;
 
     public ShortcutMap Map { get; private set; } = new([]);
@@ -30,9 +31,25 @@ public sealed class KeymapService(KeymapStore store)
     public void SetDefaults(IEnumerable<KeyValuePair<string, IReadOnlyList<Shortcut>>> defaults)
     {
         _defaults = [.. defaults];
-        Map = new(_defaults, Map.Overrides);
+        Map = new(AllDefaults(), Map.Overrides);
         Changed?.Invoke();
     }
+
+    /// <summary>
+    /// The commands that extensions added. WpfStudio's own shortcuts win over theirs.
+    /// </summary>
+    public void SetAdded(IReadOnlyList<AddedShortcuts> added)
+    {
+        _added = added.ToDictionary(command => command.Id, StringComparer.Ordinal);
+        Map = new(AllDefaults(), Map.Overrides);
+        Changed?.Invoke();
+    }
+
+    /// <summary>
+    /// The name and heading of a command, added ones included.
+    /// </summary>
+    public KeymapCommand Describe(string id) =>
+        _added.TryGetValue(id, out var added) ? new KeymapCommand(id, added.Name, added.Category) : ShortcutCatalog.Describe(id);
 
     /// <summary>Reads keymap.json once; later calls return the same task.</summary>
     public Task LoadAsync() => _loading ??= LoadCoreAsync();
@@ -40,7 +57,7 @@ public sealed class KeymapService(KeymapStore store)
     private async Task LoadCoreAsync()
     {
         var result = await Task.Run(() => store.LoadAsync());
-        Map = new(_defaults, result.Overrides);
+        Map = new(AllDefaults(), result.Overrides);
         LoadProblem = result.Problem;
         IsLoaded = true;
         Changed?.Invoke();
@@ -55,6 +72,19 @@ public sealed class KeymapService(KeymapStore store)
         change(Map);
         Changed?.Invoke();
         await SaveAsync();
+    }
+
+    private IReadOnlyList<KeyValuePair<string, IReadOnlyList<Shortcut>>> AllDefaults()
+    {
+        if (_added.Count == 0)
+        {
+            return _defaults;
+        }
+
+        var taken = _defaults.SelectMany(pair => pair.Value).ToHashSet();
+        var added = _added.Values.Select(command =>
+            KeyValuePair.Create(command.Id, (IReadOnlyList<Shortcut>)[.. command.Shortcuts.Where(shortcut => !taken.Contains(shortcut))]));
+        return [.. _defaults, .. added];
     }
 
     private async Task SaveAsync()

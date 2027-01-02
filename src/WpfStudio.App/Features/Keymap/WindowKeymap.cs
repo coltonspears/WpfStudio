@@ -6,6 +6,7 @@ using WpfStudio.App.Behaviors;
 using WpfStudio.App.Controls;
 using WpfStudio.Contracts;
 using WpfStudio.Core.Keymap;
+using WpfStudio.Extensibility.Languages;
 
 namespace WpfStudio.App.Features.Keymap;
 
@@ -170,7 +171,7 @@ public sealed class WindowKeymap
 
     private void Execute(string id)
     {
-        var name = ShortcutCatalog.Describe(id).Name;
+        var name = _service?.Describe(id).Name ?? id;
         if (ShortcutCatalog.IsEditorCommand(id)) { RunEditorCommand(id); return; }
         var (command, parameter) = Resolve(id);
         if (command is null) _service?.Report(name + " is not available in this window");
@@ -184,12 +185,12 @@ public sealed class WindowKeymap
         if (FocusedEditor() is not { } editor) { _service?.Report("Put the caret in a code editor to use " + name.ToLowerInvariant()); return; }
         bool done = id switch
         {
-            ShortcutCatalog.CommentSelection => editor.SetLineComments(comment: true),
-            ShortcutCatalog.UncommentSelection => editor.SetLineComments(comment: false),
-            ShortcutCatalog.ToggleLineComment => editor.ToggleComment(),
-            ShortcutCatalog.ToggleOutlining => editor.ToggleFoldAtCaret(),
+            ShortcutCatalog.CommentSelection    => editor.Comment(CodeCommand.Comment),
+            ShortcutCatalog.UncommentSelection  => editor.Comment(CodeCommand.Uncomment),
+            ShortcutCatalog.ToggleLineComment   => editor.ToggleComment(),
+            ShortcutCatalog.ToggleOutlining     => editor.ToggleFoldAtCaret(),
             ShortcutCatalog.ToggleDocumentation => editor.ToggleDocumentationAtCaret(),
-            _ => false,
+            _                                   => false,
         };
         if (!done) _service?.Report(name + " isn't available in this editor");
     }

@@ -14,6 +14,8 @@
                     xmlns:designer="clr-namespace:WpfStudio.App.Features.Designer"
                     xmlns:inspection="clr-namespace:WpfStudio.App.Features.Inspection"
                     xmlns:api="clr-namespace:WpfStudio.App.Features.Api"
+                    xmlns:contributed="clr-namespace:WpfStudio.App.Features.Extensions.Contributed"
+                    xmlns:extensions="clr-namespace:WpfStudio.App.Features.Extensions"
                     xmlns:resources="clr-namespace:WpfStudio.App.Features.Resources">
   <api:ChoiceConverter x:Key="PreviewChoice" />
   <!-- One of the views of a document that has several, small enough for the context bar. -->
@@ -123,7 +125,10 @@
             <DockPanel>
               <controls:EditorMarkerBar DockPanel.Dock="Right" Editor="{Binding ElementName=Surface}" AutomationProperties.Name="Problems, changes and occurrences in this file" />
               <Grid>
-                <controls:EditorSurface x:Name="Surface" ContextMenu="{StaticResource EditorContextMenu}" ViewModel="{Binding}" Background="{DynamicResource EditorBrush}" Foreground="{DynamicResource TextBrush}" LineNumbersForeground="{DynamicResource GutterTextBrush}" FontFamily="Cascadia Code, Cascadia Mono, Consolas" FontSize="13" />
+                <!-- What extensions put at the edges of the editor goes into the panel right around it. -->
+                <DockPanel>
+                  <controls:EditorSurface x:Name="Surface" ContextMenu="{StaticResource EditorContextMenu}" ViewModel="{Binding}" Background="{DynamicResource EditorBrush}" Foreground="{DynamicResource TextBrush}" LineNumbersForeground="{DynamicResource GutterTextBrush}" FontFamily="Cascadia Code, Cascadia Mono, Consolas" FontSize="13" />
+                </DockPanel>
                 <!-- A .resx shows its table over the XML text; both edit the same document. -->
                 <ContentControl Content="{Binding ResxTable}" Focusable="False" Visibility="{Binding ShowsResxTable, Converter={StaticResource BooleanToVisibility}}">
                   <ContentControl.ContentTemplate><DataTemplate><resources:ResxTableView /></DataTemplate></ContentControl.ContentTemplate>
@@ -151,6 +156,12 @@
   <DataTemplate DataType="{x:Type designer:DesignerViewModel}"><designer:DesignerPane /></DataTemplate>
   <DataTemplate DataType="{x:Type inspection:InspectionViewModel}"><inspection:InspectionPane /></DataTemplate>
   <DataTemplate DataType="{x:Type api:ApiClientViewModel}"><api:ApiClientPane /></DataTemplate>
+  <DataTemplate DataType="{x:Type contributed:ExtensionPaneViewModel}">
+    <contributed:ExtensionPaneView />
+  </DataTemplate>
+  <DataTemplate DataType="{x:Type extensions:ExtensionsViewModel}">
+    <extensions:ExtensionsPage />
+  </DataTemplate>
   <Style x:Key="DocumentContainer" TargetType="dc:LayoutDocumentItem">
     <Setter Property="Title" Value="{Binding Model.Title, RelativeSource={RelativeSource Self}}" />
     <Setter Property="ContentId" Value="{Binding Model.ContentId, RelativeSource={RelativeSource Self}}" />

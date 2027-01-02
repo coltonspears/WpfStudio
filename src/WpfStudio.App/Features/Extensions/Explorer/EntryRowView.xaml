@@ -1,0 +1,80 @@
+<UserControl x:Class="WpfStudio.App.Features.Extensions.Explorer.EntryRowView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:WpfStudio.App.Controls"
+             xmlns:added="clr-namespace:WpfStudio.App.Features.Extensions.Explorer"
+             HorizontalAlignment="Left"
+             Focusable="False">
+    <UserControl.Resources>
+        <DataTemplate DataType="{x:Type added:RowPicture}">
+            <Grid>
+                <controls:StudioIcon Kind="{Binding File}"
+                                     Visibility="{Binding File, Converter={StaticResource Presence}}" />
+                <controls:Glyph Kind="{Binding Glyph}"
+                                Visibility="{Binding Glyph, Converter={StaticResource Presence}}" />
+                <Image Source="{Binding Image}"
+                       Visibility="{Binding Image, Converter={StaticResource Presence}}" />
+            </Grid>
+        </DataTemplate>
+    </UserControl.Resources>
+    <StackPanel Orientation="Horizontal"
+                ToolTip="{Binding Entry.ToolTip}">
+        <StackPanel.Style>
+            <Style TargetType="StackPanel">
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding Entry.IsFaint}" Value="True">
+                        <Setter Property="Opacity" Value="0.55" />
+                    </DataTrigger>
+                </Style.Triggers>
+            </Style>
+        </StackPanel.Style>
+
+        <!-- Picture -->
+        <ContentControl Width="16"
+                        Height="16"
+                        Margin="0,0,7,0"
+                        VerticalAlignment="Center"
+                        Focusable="False">
+            <ContentControl.Content>
+                <MultiBinding Converter="{x:Static added:RowPictureConverter.Instance}">
+                    <Binding Path="Entry.Icon" />
+                    <Binding Path="Entry.OpenIcon" />
+                    <Binding Path="IsExpanded" />
+                    <Binding Path="Children.Count" />
+                </MultiBinding>
+            </ContentControl.Content>
+        </ContentControl>
+
+        <!-- Text -->
+        <TextBlock VerticalAlignment="Center"
+                   Text="{Binding Entry.Text}">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding Entry.IsBold}" Value="True">
+                            <Setter Property="FontWeight" Value="SemiBold" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding Entry.IsItalic}" Value="True">
+                            <Setter Property="FontStyle" Value="Italic" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+
+        <!-- State, such as a change that isn't committed -->
+        <ContentControl Width="12"
+                        Height="12"
+                        Margin="6,0,0,0"
+                        VerticalAlignment="Center"
+                        Focusable="False"
+                        ToolTip="{Binding Entry.StateText}"
+                        Visibility="{Binding Entry.StateIcon, Converter={StaticResource Presence}}">
+            <ContentControl.Content>
+                <MultiBinding Converter="{x:Static added:RowPictureConverter.Instance}">
+                    <Binding Path="Entry.StateIcon" />
+                </MultiBinding>
+            </ContentControl.Content>
+        </ContentControl>
+    </StackPanel>
+</UserControl>

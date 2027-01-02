@@ -46,6 +46,12 @@
           <fmt:DocumentFormatIndicators xmlns:fmt="clr-namespace:WpfStudio.App.Features.Formatting" VerticalAlignment="Center" Visibility="{Binding ActiveDocument, Converter={StaticResource Presence}}" />
           <TextBlock Style="{StaticResource StatusText}" Text="{Binding ActiveDocument.LanguageLabel}" Visibility="{Binding ActiveDocument, Converter={StaticResource Presence}}" />
         </StackPanel>
+        <!-- Extensions look for a panel of this name, as Visual Studio has it, and put their elements behind its first one. -->
+        <DockPanel x:Name="StatusBarPanel"
+                   DockPanel.Dock="Right"
+                   LastChildFill="False">
+          <FrameworkElement Visibility="Collapsed" />
+        </DockPanel>
         <!-- The messages come last and share what is left, so that a long one ends in an ellipsis. -->
         <DockPanel>
           <!-- Neither this button nor the branch's is clickable while its popup is open: the click that closes the popup must not open it again. -->

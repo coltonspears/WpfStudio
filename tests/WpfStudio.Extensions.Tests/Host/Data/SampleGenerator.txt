@@ -1,0 +1,30 @@
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+using Microsoft.VisualStudio.TextTemplating.VSHost;
+
+namespace SampleTools
+{
+    [Guid("77777777-2222-3333-4444-555555555555")]
+    public sealed class WordGenerator : BaseCodeGeneratorWithSite
+    {
+        public override string GetDefaultExtension()
+        {
+            return ".Words.cs";
+        }
+
+        protected override byte[] GenerateCode(string inputFileName, string inputFileContent)
+        {
+            if (inputFileContent.Contains("broken"))
+            {
+                GeneratorErrorCallback(false, 0, "This is broken.", 2, 4);
+
+                return null;
+            }
+
+            var item = (EnvDTE.ProjectItem)GetService(typeof(EnvDTE.ProjectItem));
+
+            return Encoding.UTF8.GetBytes("namespace " + FileNamespace + " { class Words { const string From = \"" + item.Name + "\"; const int Length = " + inputFileContent.Length + "; } }");
+        }
+    }
+}

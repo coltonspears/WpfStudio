@@ -1,0 +1,19 @@
+<Project>
+
+  <!-- An extension is loaded by WpfStudio, so its folder needs every library it uses. -->
+  <PropertyGroup>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <PackStudioExtension Condition="'$(PackStudioExtension)' == ''">true</PackStudioExtension>
+  </PropertyGroup>
+
+  <!-- WpfStudio's own copies of these are always used, so they stay out of the package. -->
+  <ItemGroup>
+    <StudioSharedLibrary Include="WpfStudio.Extensibility" />
+    <StudioSharedLibrary Include="WpfStudio.Bridge" />
+    <StudioSharedLibrary Include="CommunityToolkit.Mvvm" />
+    <StudioSharedLibrary Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <StudioSharedLibrary Include="Microsoft.Extensions.Options" />
+    <StudioSharedLibrary Include="Microsoft.Extensions.Primitives" />
+  </ItemGroup>
+
+</Project>

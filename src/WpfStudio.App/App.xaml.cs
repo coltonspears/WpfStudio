@@ -4,16 +4,25 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using WpfStudio.App.Features.Documents;
+using WpfStudio.App.Features.Extensions.Ide;
+using WpfStudio.App.Features.Extensions.Session;
 using WpfStudio.App.Services;
 using WpfStudio.App.ViewModels;
 using WpfStudio.Contracts.Diagnostics;
 using WpfStudio.Core;
+using WpfStudio.Extensions.Host.Contexts;
 
 namespace WpfStudio.App;
 
 [System.Diagnostics.CodeAnalysis.SuppressMessage("ApiDesign", "RS0030", Justification = "The composition root owns the main window and reports startup failures before any dialog service exists.")]
 public partial class App : Application
 {
+    /// <summary>
+    /// Starts WpfStudio without any extension.
+    /// </summary>
+    private const string SafeModeOption = "--safe-mode";
+
     private IHost? _host;
     private static TimeSpan SinceProcessStart()
     {
@@ -37,6 +46,13 @@ public partial class App : Application
         });
         DispatcherUnhandledException += (_, args) => args.Handled = faults.Report(args.Exception, "UI thread");
         TaskScheduler.UnobservedTaskException += (_, args) => { args.SetObserved(); faults.Report(args.Exception, "background task"); };
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+        {
+            if (args.ExceptionObject is Exception error)
+            {
+                _host?.Services.GetService<ExtensionSession>()?.Blame(error);
+            }
+        };
         AppDomain.CurrentDomain.UnhandledException += (_, args) => faults.Report(args.ExceptionObject as Exception ?? new InvalidOperationException(args.ExceptionObject?.ToString()), "process");
         UiThreadMonitor? uiThread = null;
         ResponsivenessProbe? threadPool = null;
@@ -66,6 +82,15 @@ public partial class App : Application
                 // The session's measurements, written while the host that owns the log is still whole.
                 try { uiThread?.Dispose(); threadPool?.Dispose(); performance.WriteReport(); }
                 catch (Exception) { /* A report that cannot be written must not keep the application from closing. */ }
+                try
+                {
+                    _host.Services.GetRequiredService<ExtensionSession>().Stop();
+                }
+                catch (Exception ex)
+                {
+                    File.AppendAllText(Path.Combine(AppPaths.DataDirectory, "shutdown-error.log"), ex.ToString());
+                }
+
                 try { await _host.StopAsync(TimeSpan.FromSeconds(5)); if (_host is IAsyncDisposable asyncHost) await asyncHost.DisposeAsync(); else _host.Dispose(); }
                 catch (Exception ex) { File.AppendAllText(Path.Combine(AppPaths.DataDirectory, "shutdown-error.log"), ex.ToString()); }
                 finally { Shutdown(); }
@@ -77,6 +102,21 @@ public partial class App : Application
             catch (Exception ex) { shell.Status = ex.Message; shell.AppendOutput(ex.ToString()); }
             RecentSolutionsJumpList.Attach(this, shell.RecentWorkspaces);
             perf.Record(PerfAreas.Startup, "shell initialized, since the process started", SinceProcessStart());
+
+            // Last, so that no extension can hold up the window or the solution.
+            try
+            {
+                _ = _host.Services.GetRequiredService<WindowStates>();
+                _host.Services.GetRequiredService<IdeStateWatcher>().Start();
+                _host.Services.GetRequiredService<EditorProblems>().Start();
+                FileTypes.Others = _host.Services.GetRequiredService<IFileTypeSource>();
+                await _host.Services.GetRequiredService<ExtensionSession>().StartAsync(e.Args.Contains(SafeModeOption) ? SessionMode.Safe : SessionMode.Normal);
+            }
+            catch (Exception ex)
+            {
+                shell.Status = "Extensions could not be read: " + ex.Message;
+                shell.AppendOutput(ex.ToString());
+            }
         }
         catch (Exception ex)
         {

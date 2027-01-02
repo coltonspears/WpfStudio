@@ -6,6 +6,8 @@ using System.Windows.Media;
 using System.Windows.Media.Effects;
 using ICSharpCode.AvalonEdit;
 using ICSharpCode.AvalonEdit.Rendering;
+using WpfStudio.App.Controls.Editor.Help;
+using WpfStudio.App.Features.Extensions.Languages;
 using WpfStudio.Contracts;
 
 namespace WpfStudio.App.Controls.Editor;
@@ -72,7 +74,12 @@ internal sealed class EditorSignatureHelp
     {
         _request?.Cancel(); _request?.Dispose();
         _request = null;
-        if (_owner.ViewModel is not { IsCSharp: true } vm) { Close(); return; }
+        if (_owner.ViewModel is not { } vm || vm is { IsCSharp: false, CodeHelp: null })
+        {
+            Close();
+            return;
+        }
+
         var request = _request = new CancellationTokenSource();
         RequestAsync(vm, follow, request.Token).Forget(vm.ReportFault);
     }
@@ -85,7 +92,8 @@ internal sealed class EditorSignatureHelp
             if (follow) await Task.Delay(FollowDelay, token);
             int offset = _owner.CaretOffset;
             long version = vm.State.Version;
-            var result = await vm.SignatureHelpAsync(offset, token);
+            var result = vm.IsCSharp ? await vm.SignatureHelpAsync(offset, token) : null;
+            result ??= await AskExtensionsAsync(vm, offset, token);
             if (token.IsCancellationRequested || !ReferenceEquals(vm, _owner.ViewModel)) return;
             // The caret or the text moved on while the worker answered, as when an argument is typed straight after its
             // bracket. The answer is for a place the caret has left: neither shown nor taken as "no call here", but asked
@@ -95,6 +103,17 @@ internal sealed class EditorSignatureHelp
             Show(result);
         }
         catch (OperationCanceledException) { }
+    }
+
+    private async Task<SignatureHelpResult?> AskExtensionsAsync(ViewModels.EditorViewModel vm, int offset, CancellationToken token = default)
+    {
+        if (vm.CodeHelp is null || await vm.CodeHelp.FindSignaturesAsync(_owner.PlaceAt(offset), token) is not { } call)
+        {
+            return null;
+        }
+
+        // They don't say where the call begins, so the card stays where it has opened.
+        return OfferedSignatures.ResultOf(call, vm.State.Version, _shown?.Start ?? offset);
     }
 
     private void Show(SignatureHelpResult result)
@@ -144,7 +163,7 @@ internal sealed class EditorSignatureHelp
         var text = new TextBlock { FontFamily = _owner.FontFamily, FontSize = _owner.FontSize, TextWrapping = TextWrapping.Wrap };
         text.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
         var prefix = signature.Prefix ?? (signature.Label.IndexOf('(') is > 0 and var paren ? signature.Label[..paren] : signature.Label);
-        text.Inlines.Add(new Run(prefix + "("));
+        text.Inlines.Add(new Run(signature.Suffix is null ? prefix + "(" : prefix));
         for (int index = 0; index < signature.Parameters.Count; index++)
         {
             if (index > 0) text.Inlines.Add(new Run(", "));
@@ -157,7 +176,7 @@ internal sealed class EditorSignatureHelp
             }
             text.Inlines.Add(run);
         }
-        text.Inlines.Add(new Run(")"));
+        text.Inlines.Add(new Run(signature.Suffix ?? ")"));
 
         var card = new StackPanel();
         if (result.Signatures.Count > 1)

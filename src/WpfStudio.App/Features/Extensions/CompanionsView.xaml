@@ -1,0 +1,79 @@
+<UserControl x:Class="WpfStudio.App.Features.Extensions.CompanionsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:WpfStudio.App.Features.Extensions">
+    <Grid Background="{DynamicResource SurfaceBrush}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- What it is about -->
+        <StackPanel Grid.Row="0"
+                    Margin="20,16,20,12">
+            <TextBlock FontSize="18"
+                       FontWeight="SemiBold"
+                       Text="{Binding Title}"
+                       TextWrapping="Wrap" />
+            <TextBlock Margin="0,3,0,0"
+                       Foreground="{DynamicResource MutedBrush}"
+                       Text="Each has its own publisher and licence, so you decide about each one. Nothing is installed until you have seen what it needs."
+                       TextWrapping="Wrap" />
+        </StackPanel>
+
+        <!-- Extensions -->
+        <ListBox Grid.Row="1"
+                 Margin="16,0"
+                 HorizontalContentAlignment="Stretch"
+                 AutomationProperties.Name="Extensions that belong to it"
+                 BorderThickness="0"
+                 ItemsSource="{Binding Rows}"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+            <ListBox.ItemTemplate>
+                <DataTemplate DataType="{x:Type local:CompanionRow}">
+                    <Grid Margin="4,6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock FontWeight="SemiBold"
+                                       Text="{Binding Companion.Name}"
+                                       TextWrapping="Wrap" />
+                            <TextBlock Foreground="{DynamicResource MutedBrush}"
+                                       FontSize="11"
+                                       Text="{Binding State}"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+                        <Button Grid.Column="1"
+                                Margin="10,0,0,0"
+                                VerticalAlignment="Center"
+                                Command="{Binding DataContext.DownloadCommand, RelativeSource={RelativeSource AncestorType={x:Type local:CompanionsView}}}"
+                                CommandParameter="{Binding}"
+                                Content="Download and check…"
+                                Visibility="{Binding CanDownload, Converter={StaticResource BooleanToVisibility}}" />
+                    </Grid>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+
+        <!-- Progress and the way back -->
+        <DockPanel Grid.Row="2"
+                   Margin="20,12,20,16">
+            <Button Margin="8,0,0,0"
+                    DockPanel.Dock="Right"
+                    Command="{Binding CloseCommand}"
+                    Content="Done" />
+            <Button Margin="12,0,0,0"
+                    DockPanel.Dock="Right"
+                    Command="{Binding DownloadCancelCommand}"
+                    Content="Cancel"
+                    Visibility="{Binding DownloadCommand.IsRunning, Converter={StaticResource BooleanToVisibility}}" />
+            <TextBlock VerticalAlignment="Center"
+                       Foreground="{DynamicResource MutedBrush}"
+                       Text="{Binding Status}"
+                       TextWrapping="Wrap" />
+        </DockPanel>
+    </Grid>
+</UserControl>

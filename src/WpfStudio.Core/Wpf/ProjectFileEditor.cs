@@ -32,7 +32,7 @@ public sealed partial class ProjectFileEditor
     /// The edited document as text that differs from <paramref name="original"/> only by the edit. <c>XDocument.ToString()</c>
     /// alone drops the XML declaration, and writes every line break in the operating system's style whatever the file used.
     /// </summary>
-    private static string Serialize(XDocument document, string original)
+    internal static string Serialize(XDocument document, string original)
     {
         var builder = new StringBuilder(original.Length + 256);
         using (var writer = XmlWriter.Create(builder, new XmlWriterSettings { OmitXmlDeclaration = true, NewLineHandling = NewLineHandling.None }))

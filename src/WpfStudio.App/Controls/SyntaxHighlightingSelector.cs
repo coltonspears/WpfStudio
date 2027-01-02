@@ -1,8 +1,5 @@
 using System.Text.RegularExpressions;
-using System.Windows;
-using System.Windows.Media;
 using ICSharpCode.AvalonEdit.Highlighting;
-using ICSharpCode.AvalonEdit.Rendering;
 using WpfStudio.App.Features.Documents;
 
 namespace WpfStudio.App.Controls;
@@ -23,6 +20,7 @@ public static partial class SyntaxHighlightingSelector
         ["HTML"] = new() { ["Slash"] = "TextBrush", ["Assignment"] = "TextBrush", ["Entities"] = "SyntaxNumber", ["EntityReference"] = "SyntaxNumber" },
         ["CSS"] = new() { ["Selector"] = "SyntaxType", ["Class"] = "SyntaxType", ["Property"] = "SyntaxAttribute", ["CurlyBraces"] = "TextBrush", ["Colon"] = "TextBrush" },
         [OwnHighlighting.IntermediateLanguage] = new() { ["Instruction"] = "SyntaxMethod", ["Label"] = "SubtleBrush", ["Assembly"] = "SubtleBrush" },
+        [OwnHighlighting.FSharp] = new() { ["Directive"] = "SyntaxComment", ["Function"] = "SyntaxMethod" },
         [OwnHighlighting.Solution] = new() { ["Section"] = "SyntaxType", ["Name"] = "SyntaxString", ["Identifier"] = "SyntaxComment", ["Setting"] = "SyntaxAttribute", ["Version"] = "SyntaxNumber" }
     };
 
@@ -83,10 +81,4 @@ public static partial class SyntaxHighlightingSelector
         )
         """, RegexOptions.IgnorePatternWhitespace | RegexOptions.ExplicitCapture)]
     private static partial Regex NewerKeywords();
-
-    private sealed class ResourceHighlightingBrush(string key) : HighlightingBrush
-    {
-        public override string ToString() => key;
-        public override Brush GetBrush(ITextRunConstructionContext context) => Application.Current?.TryFindResource(key) as Brush ?? Brushes.SteelBlue;
-    }
 }

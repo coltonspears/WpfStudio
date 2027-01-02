@@ -53,6 +53,11 @@ public static class DapMessages
         Member(body, "module") is { ValueKind: JsonValueKind.Object } module && Member(module, "id") is { ValueKind: JsonValueKind.String or JsonValueKind.Number } id
             ? new(Text(body, "reason"), new DebugModule(id.ToString(), Text(module, "name"), Text(module, "path"), Text(module, "symbolStatus"))) : null;
 
+    /// <summary>
+    /// The process that a <c>process</c> event tells of. Null when it doesn't say which one it is.
+    /// </summary>
+    public static int? ProcessId(JsonElement body) => Member(body, "systemProcessId") is { } id ? AsInt(id) : null;
+
     private static DapBreakpoint Breakpoint(JsonElement item) => new(Member(item, "id") is { } id ? AsInt(id) : null, Member(item, "verified")?.ValueKind == JsonValueKind.True, OptionalText(item, "message"), Int(item, "line"), SourcePath(item));
     private static string? SourcePath(JsonElement item) => Member(item, "source") is { } source ? Text(source, "path") : null;
     private static IReadOnlyList<T> Objects<T>(JsonElement body, string property, Func<JsonElement, T> read) =>

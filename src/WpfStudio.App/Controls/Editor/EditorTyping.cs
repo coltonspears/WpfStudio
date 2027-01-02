@@ -11,6 +11,8 @@ namespace WpfStudio.App.Controls.Editor;
 /// </summary>
 internal sealed class EditorTyping(EditorSurface owner)
 {
+    private readonly RuleTyping _rules = new(owner);
+
     private bool ClosesPairs => owner.ViewModel?.Preferences?.AutoCloseBrackets ?? true;
     private bool IsSmart => owner.ViewModel?.Preferences?.SmartBackspace ?? true;
     private bool FillsDocumentation => owner.ViewModel?.Preferences?.FillDocumentationComments ?? true;
@@ -19,6 +21,11 @@ internal sealed class EditorTyping(EditorSurface owner)
     // typed character and generated suffix, including input replayed after completion.
     public bool TryApply(EditorViewModel? model, string input)
     {
+        if (model?.FileType.Rules is { } rules)
+        {
+            return CanEditAtSelection() && _rules.Type(rules, input) is { } edit && Apply(edit);
+        }
+
         if (model is not ({ IsXaml: true } or { IsCSharp: true }) || owner.IsReadOnly || owner.TextArea.OverstrikeMode ||
             owner.Document.TextLength > XamlTypingService.MaximumCharacters) return false;
         var newLine = TextUtilities.GetNewLineFromDocument(owner.Document, owner.TextArea.Caret.Line);
@@ -57,6 +64,11 @@ internal sealed class EditorTyping(EditorSurface owner)
     {
         if (model is null || !CanEditAtCaret()) return false;
         var plan = model.IsCSharp && ClosesPairs ? CSharpTypingService.Backspace(owner.Text, owner.CaretOffset) : null;
+        if (model.FileType.Rules is { } rules)
+        {
+            plan = _rules.Backspace(rules);
+        }
+
         if (plan is null && IsSmart) plan = SmartEditing.Backspace(owner.Text, owner.CaretOffset, owner.Options.IndentationSize);
         return plan is not null && Apply(plan);
     }
@@ -77,6 +89,9 @@ internal sealed class EditorTyping(EditorSurface owner)
 
     private bool CanEditAtCaret() => !owner.IsReadOnly && owner.TextArea.Selection.IsEmpty && owner.TextArea.StackedInputHandlers.IsEmpty
         && owner.Document.TextLength <= XamlTypingService.MaximumCharacters && owner.TextArea.ReadOnlySectionProvider.CanInsert(owner.CaretOffset);
+
+    private bool CanEditAtSelection() => !owner.IsReadOnly && !owner.TextArea.OverstrikeMode && owner.Document.TextLength <= XamlTypingService.MaximumCharacters
+        && owner.TextArea.ReadOnlySectionProvider.CanInsert(owner.CaretOffset);
 
     private bool Apply(XamlTypingEdit plan)
     {

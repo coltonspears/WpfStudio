@@ -32,7 +32,7 @@ public sealed partial class ShellSmokeTests
             shell.ShowToolCommand.Execute(id); await Idle();
             return Assert.IsAssignableFrom<FrameworkElement>(Placed(id).Content);
         }
-        Assert.Equal(["Packages", "Git", "DevOps", "Profiler", "Performance", "ApiClient", "Designer", "LiveInspection"], shell.RetainedPanes.Select(pane => pane.ContentId));
+        Assert.Equal(["Packages", "Git", "DevOps", "Profiler", "Performance", "ApiClient", "Extensions", "Designer", "LiveInspection"], shell.RetainedPanes.Select(pane => pane.ContentId));
         var ids = shell.RetainedPanes.Select(pane => pane.ContentId).Append("Terminal").ToArray();
         var views = new Dictionary<string, FrameworkElement>();
         var built = new Dictionary<string, UserControl>();
@@ -46,6 +46,7 @@ public sealed partial class ShellSmokeTests
             built[pane.ContentId] = Descendants<UserControl>(view).First();
             Assert.Same(pane.Model, built[pane.ContentId].DataContext);
         }
+        await UntilAsync(() => shell.Features.Extensions.Gallery.Rows.Count == 1, "The gallery's list is shown");
         views["Terminal"] = await ShowAsync("Terminal");
         await shell.Terminal.NewSessionCommand.ExecuteAsync(null);
         // A machine without the WebView2 runtime shows a message instead, and there is no browser to move.

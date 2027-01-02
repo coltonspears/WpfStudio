@@ -118,7 +118,8 @@ public sealed class EditorSplitView : Grid
         AutomationProperties.SetName(Second, "Second view of the file");
         var marks = new EditorMarkerBar { Editor = Second };
         DockPanel.SetDock(marks, Dock.Right);
-        _second = new DockPanel { Children = { marks, Second } };
+        // What extensions put at the edges of the view goes into the panel right around it.
+        _second = new DockPanel { Children = { marks, new DockPanel { Children = { Second } } } };
         _splitter = new GridSplitter { HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Stretch, ResizeBehavior = GridResizeBehavior.PreviousAndNext };
         AutomationProperties.SetName(_splitter, "Resize the two views of the file");
         Children.Add(_splitter);

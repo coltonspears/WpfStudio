@@ -3,6 +3,8 @@ using CommunityToolkit.Mvvm.Input;
 using WpfStudio.App.Features.XamlAnalysis;
 using WpfStudio.Contracts;
 using WpfStudio.Core.Formatting;
+using WpfStudio.App.Features.Extensions.Languages;
+using WpfStudio.Extensibility.Languages;
 
 namespace WpfStudio.App.ViewModels;
 
@@ -37,7 +39,19 @@ public sealed partial class ShellViewModel
     {
         if (ActiveDocument is not { } editor) return;
         if (editor.IsReadOnly) { Status = "This document is read-only."; return; }
-        if (!editor.IsXaml && !editor.IsCSharp) { Status = "Format document is available for C# and XAML."; return; }
+        var command = selectionOnly ? CodeCommand.FormatSelection : CodeCommand.FormatDocument;
+        if (editor.RunsInExtension(command))
+        {
+            return;
+        }
+
+        if (!editor.IsXaml && !editor.IsCSharp)
+        {
+            await OfferedCode.FormatAsync(editor, command);
+
+            return;
+        }
+
         EnsureCodeActionTargetEditable(editor.State.Path);
         if (editor.IsCSharp)
         {

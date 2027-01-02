@@ -36,6 +36,7 @@ Status for each item on the wants list, ordered roughly by how much it gives for
 | Template wizards (models from DB/REST/CSV, SQL from model) | 🔵 Later | — |
 | Test list with run, debug and run failed | ✅ Done | View > Tests; `Features/Testing`, `WpfStudio.Workspace/Testing`, `WorkspaceEngine.Tests.cs` |
 | Extended testing (integration, end-to-end, UI) | 🔵 Later | — |
+| Visual Studio extensions (`.vsix`), and an extension API of our own | ✅ Done, but for .NET Framework extensions | Extensions > Manage extensions…; [guide](extensions.md), [state and what is left](vsix-support-plan.md#where-it-stands) |
 | Web tunnel, tracing, IDE-scoped debugging, record/replay, smart breakpoints | 💭 Pipedream | — |
 
 ## Done

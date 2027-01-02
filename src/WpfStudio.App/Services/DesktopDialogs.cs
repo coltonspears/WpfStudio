@@ -184,6 +184,18 @@ public sealed class DesktopDialogs(Func<Window?>? owner = null, IClipboardServic
         return Task.FromResult(Show(dialog) == DialogAnswer.Yes ? dialog.Input : null);
     }
 
+    /// <summary>
+    /// Shows a dialog with buttons of its own.
+    /// </summary>
+    /// <param name="dialog">The dialog.</param>
+    /// <returns>The chosen button, or null when the dialog was closed.</returns>
+    public DialogChoice? Choose(DialogViewModel dialog)
+    {
+        Show(dialog);
+
+        return dialog.Chosen;
+    }
+
     // Before the window is shown, or after it closed, WPF rejects it as an owner.
     private static Window? ShownMainWindow() => Application.Current?.MainWindow is { } main && new WindowInteropHelper(main).Handle != 0 ? main : null;
 

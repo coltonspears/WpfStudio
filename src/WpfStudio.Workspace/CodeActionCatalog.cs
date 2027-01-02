@@ -7,6 +7,7 @@ using Microsoft.CodeAnalysis.CodeFixes;
 using Microsoft.CodeAnalysis.CodeRefactorings;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Text;
+using WpfStudio.Workspace.ExtensionAnalyzers;
 
 namespace WpfStudio.Workspace;
 
@@ -69,7 +70,7 @@ public static class CodeActionCatalog
     }
 
     // MEF parts usually have a public parameterless [ImportingConstructor]. Parts that import services need a host.
-    private static T? Create<T>(Type type) where T : class
+    internal static T? Create<T>(Type type) where T : class
     {
         try
         {
@@ -93,7 +94,11 @@ public static class CodeActionCatalog
         try { diagnostics = await DiagnosticsAsync(document, span, providers, token).ConfigureAwait(false); }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { diagnostics = []; } // Budget spent; offer refactorings only.
 
-        var fixWork = diagnostics.SelectMany(diagnostic => providers.FixesById.GetValueOrDefault(diagnostic.Id, []).Select(provider => (diagnostic, provider)));
+        var extensions = document.Project.AnalyzerReferences.OfType<ExtensionAnalyzerReference>().ToArray();
+        var fixWork = diagnostics.SelectMany(diagnostic => providers.FixesById
+            .GetValueOrDefault(diagnostic.Id, [])
+            .Concat(extensions.SelectMany(extension => extension.FixesFor(diagnostic.Id)))
+            .Select(provider => (diagnostic, provider)));
         await IgnoreBudget(Parallel.ForEachAsync(fixWork, new ParallelOptions { CancellationToken = token, MaxDegreeOfParallelism = Environment.ProcessorCount }, async (item, ct) =>
         {
             var rank = item.diagnostic.Severity switch { DiagnosticSeverity.Error => 0, DiagnosticSeverity.Warning => 1, DiagnosticSeverity.Info => 2, _ => 3 };
@@ -113,7 +118,7 @@ public static class CodeActionCatalog
         // Refactorings get their own budget, so slow diagnostics do not hide them.
         using var refactoringBudget = Budget(cancellationToken, limit);
         token = refactoringBudget.Token;
-        await IgnoreBudget(Parallel.ForEachAsync(providers.Refactorings, new ParallelOptions { CancellationToken = token, MaxDegreeOfParallelism = Environment.ProcessorCount }, async (provider, ct) =>
+        await IgnoreBudget(Parallel.ForEachAsync(providers.Refactorings.Concat(extensions.SelectMany(extension => extension.Refactorings)), new ParallelOptions { CancellationToken = token, MaxDegreeOfParallelism = Environment.ProcessorCount }, async (provider, ct) =>
         {
             try
             {

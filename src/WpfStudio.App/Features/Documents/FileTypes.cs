@@ -1,4 +1,5 @@
 using System.IO;
+using WpfStudio.Extensions.Grammars.Typing;
 
 namespace WpfStudio.App.Features.Documents;
 
@@ -19,6 +20,11 @@ public sealed record FileType(string Label, string Language, string Icon = "File
     public const string MarkupComment = "<!--";
     /// <summary>Folded by element, whatever the extension.</summary>
     public bool IsXml => Highlighting == "XML";
+
+    /// <summary>
+    /// How an extension says that it is typed. Null when none does.
+    /// </summary>
+    public LanguageRules? Rules { get; init; }
 }
 
 /// <summary>
@@ -31,6 +37,7 @@ public static class FileTypes
 
     private static readonly FileType Xml = new("XML", "XML", Highlighting: "XML", Comment: FileType.MarkupComment);
     private static readonly FileType Project = Xml with { Label = "Project file", Icon = "Project" };
+    private static readonly FileType FSharp = new("F#", "F#", Highlighting: OwnHighlighting.FSharp, Comment: "//");
     private static readonly FileType Json = new("JSON", "JSON", Highlighting: "JavaScript");
     private static readonly FileType Script = new("JavaScript", "JavaScript", Highlighting: "JavaScript", Comment: "//");
     private static readonly FileType Html = new("HTML", "HTML", Highlighting: "HTML", Comment: FileType.MarkupComment);
@@ -45,6 +52,9 @@ public static class FileTypes
     {
         [".cs"] = new("C#", "C#", "CSharp", "C#", "//"),
         [".csx"] = new("C# script", "C#", "CSharp", "C#", "//"),
+        [".fs"] = FSharp,
+        [".fsi"] = FSharp with { Label = "F# signature" },
+        [".fsx"] = FSharp with { Label = "F# script" },
         [".xaml"] = new("XAML", "XAML", "Xaml", "XML", FileType.MarkupComment),
         [".sql"] = new("SQL", "SQL", "Sql", "TSQL", "--"),
         // Written by Show IL. The editor library does not know it either.
@@ -82,8 +92,24 @@ public static class FileTypes
         [".pdf"] = Binary, [".docx"] = Binary, [".xlsx"] = Binary, [".pptx"] = Binary
     };
 
+    /// <summary>
+    /// Knows the files that this table doesn't. Null until extensions run.
+    /// </summary>
+    public static IFileTypeSource? Others { get; set; }
+
     /// <summary>The type of a file name or path, judged by its extension.</summary>
-    public static FileType For(string? path) => Types.GetValueOrDefault(Path.GetExtension(path ?? ""), PlainText);
+    public static FileType For(string? path)
+    {
+        if (!Types.TryGetValue(Path.GetExtension(path ?? ""), out var type))
+        {
+            return Others?.Find(path ?? "") ?? PlainText;
+        }
+
+        // For a few files only the colors are missing.
+        return type is { Highlighting: null, Opening: FileOpening.Text, Preview: PreviewKind.None } && Others?.Find(path ?? "") is { Highlighting: { } highlighting }
+            ? type with { Highlighting = highlighting }
+            : type;
+    }
 
     /// <summary>Filters for the Open file dialog, the most likely first.</summary>
     public static string OpenFilter { get; } = string.Join('|',

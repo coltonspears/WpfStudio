@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<CommandTable xmlns="http://schemas.microsoft.com/VisualStudio/2005-10-18/CommandTable">
+  <Extern href="stdidcmd.h"/><Extern href="vsshlids.h"/>
+  <Commands package="guidPkg">
+    <Menus>
+      <Menu guid="guidSet" id="SubMenu" priority="0x0200" type="Menu"><Parent guid="guidSet" id="TopGroup"/><Strings><ButtonText>My Submenu</ButtonText></Strings></Menu>
+      <Menu guid="guidSet" id="Bar" type="Toolbar"><CommandFlag>DefaultDocked</CommandFlag><Strings><ButtonText>My Toolbar</ButtonText></Strings></Menu>
+    </Menus>
+    <Groups>
+      <Group guid="guidSet" id="TopGroup" priority="0x0600"><Parent guid="guidSHLMainMenu" id="IDM_VS_MENU_TOOLS"/></Group>
+      <Group guid="guidSet" id="SubGroup" priority="0x0000"><Parent guid="guidSet" id="SubMenu"/></Group>
+      <Group guid="guidSet" id="EditorGroup" priority="0x0700"><Parent guid="guidSHLMainMenu" id="IDM_VS_CTXT_CODEWIN"/></Group>
+    </Groups>
+    <Buttons>
+      <Button guid="guidSet" id="CmdA" priority="0x0100" type="Button"><Parent guid="guidSet" id="SubGroup"/><CommandFlag>DynamicVisibility</CommandFlag><CommandFlag>DefaultInvisible</CommandFlag><Strings><ButtonText>Do A</ButtonText><ToolTipText>Does A</ToolTipText></Strings></Button>
+    </Buttons>
+  </Commands>
+  <CommandPlacements><CommandPlacement guid="guidSet" id="CmdA" priority="0x0300"><Parent guid="guidSet" id="EditorGroup"/></CommandPlacement></CommandPlacements>
+  <VisibilityConstraints><VisibilityItem guid="guidSet" id="CmdA" context="solutionExists"/></VisibilityConstraints>
+  <KeyBindings><KeyBinding guid="guidSet" id="CmdA" editor="guidVSStd97" key1="K" mod1="Control" key2="J" mod2="Control"/></KeyBindings>
+  <Symbols>
+    <GuidSymbol name="guidPkg" value="{11111111-2222-3333-4444-555555555555}"/>
+    <GuidSymbol name="guidSet" value="{aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee}"><IDSymbol name="SubMenu" value="0x1000"/><IDSymbol name="Bar" value="0x1001"/><IDSymbol name="TopGroup" value="0x1010"/><IDSymbol name="SubGroup" value="0x1011"/><IDSymbol name="EditorGroup" value="0x1012"/><IDSymbol name="CmdA" value="0x0100"/></GuidSymbol>
+    <GuidSymbol name="solutionExists" value="{f1536ef8-92ec-443c-9ed7-fdadf150da82}"/>
+  </Symbols>
+</CommandTable>

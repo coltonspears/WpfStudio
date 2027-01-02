@@ -25,6 +25,26 @@ public static class SessionGitHead
         return null;
     }
 
+    /// <summary>
+    /// The folder of the repository, or of its linked worktree, that holds <paramref name="workspacePath"/>; null outside one.
+    /// </summary>
+    /// <param name="workspacePath">A solution, project or folder.</param>
+    public static string? FindRoot(string workspacePath)
+    {
+        if (FindHeadFile(workspacePath) is null)
+        {
+            return null;
+        }
+
+        var directory = Path.GetFullPath(workspacePath);
+        while (directory is not null && !Path.Exists(Path.Combine(directory, ".git")))
+        {
+            directory = Path.GetDirectoryName(directory);
+        }
+
+        return directory;
+    }
+
     /// <summary>A <c>.git</c> file says <c>gitdir: &lt;path&gt;</c>, absolute or relative to the file's folder.</summary>
     private static string? FollowGitFile(string dotGit)
     {

@@ -93,19 +93,37 @@ public sealed record Palette
         ("Chart8Brush",           "#E66767", "#E34948"),
     ];
 
-    public static Palette Dark { get; } = new(isLight: false);
-    public static Palette Light { get; } = new(isLight: true);
-    public static Palette For(string themeName) => themeName.Equals("Light", StringComparison.OrdinalIgnoreCase) ? Light : Dark;
-
-    private Palette(bool isLight)
+    private Palette(string name, bool isLight)
     {
+        Name = name;
         IsLight = isLight;
         Colors = Table.ToDictionary(row => row.Key, row => (Color)ColorConverter.ConvertFromString(isLight ? row.Light : row.Dark));
     }
 
+    /// <summary>
+    /// WpfStudio's own dark colours.
+    /// </summary>
+    public static Palette Dark { get; } = new("Dark", isLight: false);
+
+    /// <summary>
+    /// WpfStudio's own light colours.
+    /// </summary>
+    public static Palette Light { get; } = new("Light", isLight: true);
+
+    /// <summary>
+    /// The colours that a theme builds on. Every theme but the light one is a dark one until it says otherwise.
+    /// </summary>
+    /// <param name="themeName">What the theme is called.</param>
+    public static Palette For(string themeName) => themeName.Equals("Light", StringComparison.OrdinalIgnoreCase) ? Light : Dark;
+
+    /// <summary>
+    /// What the theme is called.
+    /// </summary>
+    public string Name { get; private init; }
+
     public bool IsLight { get; }
     /// <summary>Every colour by its application resource key.</summary>
-    public IReadOnlyDictionary<string, Color> Colors { get; }
+    public IReadOnlyDictionary<string, Color> Colors { get; private init; }
 
     public Color Window => Colors["WindowBrush"];
     public Color Surface => Colors["SurfaceBrush"];
@@ -120,4 +138,15 @@ public sealed record Palette
     public Color AccentFill => Colors["AccentFillBrush"];
     public Color OnAccent => Colors["OnAccentBrush"];
     public Color WindowFrame => Colors["WindowFrameBrush"];
+
+    /// <summary>
+    /// A theme that differs from this one in some colors.
+    /// </summary>
+    /// <param name="name">What it is called.</param>
+    /// <param name="colors">The colors that differ, by their keys.</param>
+    public Palette With(string name, IReadOnlyDictionary<string, Color> colors) => this with
+    {
+        Name = name,
+        Colors = Colors.ToDictionary(color => color.Key, color => colors.GetValueOrDefault(color.Key, color.Value))
+    };
 }
