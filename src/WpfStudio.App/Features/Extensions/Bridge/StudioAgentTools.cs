@@ -97,7 +97,7 @@ internal sealed partial class StudioAgentTools(Lazy<McpServerController> server,
     private void ReloadSoon()
     {
         var change = Interlocked.Increment(ref _changes);
-        ui.Post(() => ReloadAsync(change).Forget(error => LogReloadFailed(log, error)));
+        ui.Post(() => ReloadAsync(change).Forget(error => log.LogWarning(error, "The server for coding agents could not take over the tools of extensions")));
     }
 
     private async Task ReloadAsync(int change)
@@ -108,7 +108,4 @@ internal sealed partial class StudioAgentTools(Lazy<McpServerController> server,
             await server.Value.ReloadToolsAsync();
         }
     }
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "The server for coding agents could not take over the tools of extensions")]
-    private static partial void LogReloadFailed(ILogger logger, Exception error);
 }
